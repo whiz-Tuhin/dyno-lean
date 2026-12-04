@@ -1,0 +1,14 @@
+# Select both paths in operator-controlled Gym configuration before starting.
+# Pair this resources server with a compatible agent and environment server.
+dyno_lean_resources:
+  resources_servers:
+    dyno_lean:
+      entrypoint: app.py
+      domain: other
+      verified: false
+      description: Fixed Dyno-Lean schedule verification
+      manifest_path: ???
+      checker_path: ???
+      timeout: 10.0
+      max_candidate_bytes: 65536
+      num_workers: 1

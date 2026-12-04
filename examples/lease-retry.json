@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "kind": "router-lease",
+  "capture": {
+    "source": "synthetic",
+    "revision": "c16c23550f586b6a6bda9fb681798f843c2c437b",
+    "initialState": "empty",
+    "complete": true
+  },
+  "key": {"requestId": "lease-retry", "workerId": 1, "rank": 0},
+  "events": [
+    {"sequence": 0, "event": "book", "attempt": 0, "bookingAfter": 0},
+    {"sequence": 1, "event": "claim", "attempt": 0, "bookingAfter": 0},
+    {"sequence": 2, "event": "retryReleaseAcknowledged", "attempt": 0, "bookingAfter": null},
+    {"sequence": 3, "event": "book", "attempt": 1, "bookingAfter": 1},
+    {"sequence": 4, "event": "applyRelease", "attempt": 0, "bookingAfter": 1}
+  ]
+}

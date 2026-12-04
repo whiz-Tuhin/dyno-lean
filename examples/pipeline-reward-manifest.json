@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "kind": "dyno-lean-fixed-schedule",
+  "challengeId": "four-requests-five-slots-v1",
+  "workload": {
+    "path": "pipeline-workload.json",
+    "sha256": "45e2850c9932a4f8bc24c43f9580f6eef2174afc220642a48baad2e3a338751f"
+  },
+  "witness": {
+    "path": "pipeline-schedule.json",
+    "sha256": "64295a3f6d974b060f0090d1a5af00e1a85f46c94907272befd54af3f08aed3c"
+  }
+}

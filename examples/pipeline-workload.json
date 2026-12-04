@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "kind": "pipeline-workload",
+  "workloadId": "four-requests-five-slots",
+  "horizon": 5,
+  "minCompletions": 2,
+  "arrivals": [
+    {"request": 0, "arrival": 0},
+    {"request": 1, "arrival": 0},
+    {"request": 2, "arrival": 0},
+    {"request": 3, "arrival": 0}
+  ]
+}

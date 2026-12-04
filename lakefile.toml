@@ -1,0 +1,9 @@
+name = "dyno-lean"
+defaultTargets = ["dyno-lean"]
+
+[[lean_lib]]
+name = "DynamoVerification"
+
+[[lean_exe]]
+name = "dyno-lean"
+root = "Main"

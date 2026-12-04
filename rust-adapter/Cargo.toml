@@ -1,0 +1,11 @@
+[package]
+name = "dyno-lean-slot-trace"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+dynamo-router-protocol = { path = "../vendor/dynamo/lib/router/protocol" }
+dynamo-slot-tracker = { path = "../vendor/dynamo/lib/router/slot-tracker" }
+serde_json = "1"

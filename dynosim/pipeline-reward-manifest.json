@@ -1,0 +1,13 @@
+{
+  "challengeId": "dynosim-four-arrivals-toy-transfer-v1",
+  "kind": "dyno-lean-fixed-schedule",
+  "schemaVersion": 1,
+  "witness": {
+    "path": "pipeline-schedule.json",
+    "sha256": "fa31a584378bf389d9b623bf5ad80e6f3eb29b157b41e41c134bc5d27eaa03ff"
+  },
+  "workload": {
+    "path": "pipeline-workload.json",
+    "sha256": "6b808e00a5fa9d266c55430bf488f52014a9e07dba949459daa004b40c69b1e5"
+  }
+}

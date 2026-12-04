@@ -1,0 +1,41 @@
+import DynamoVerification
+
+open Lean DynamoVerification.Artifact
+
+private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <traces.jsonl> | dyno-lean check-schedule <workload.json> <candidate.json>"
+
+private def readFile (path : String) : IO (Except String String) := do
+  try
+    return .ok (← IO.FS.readFile path)
+  catch error =>
+    return .error s!"{path}: {error}"
+
+private def readArtifact (path : String) : IO (Except String Json) := do
+  return (← readFile path) >>= fun content =>
+    (Json.parse content).mapError (fun message => s!"{path}: {message}")
+
+private def run (args : List String) : IO (Except String Verdict) := do
+  match args with
+  | ["replay", path] =>
+    return (← readArtifact path).map checkTraceArtifact
+  | ["replay-batch", path] =>
+    return (← readFile path).map checkTraceBatch
+  | ["check-schedule", challengePath, candidatePath] =>
+    match ← readArtifact challengePath with
+    | .error message => return .error message
+    | .ok challenge =>
+      return (← readFile candidatePath).map fun content => checkScheduleArtifacts challenge (Json.parse content)
+  | _ => return .error usage
+
+def main (args : List String) : IO UInt32 := do
+  if args == ["--version"] then
+    IO.println "dyno-lean 0.3.0-dev"
+    return 0
+  if args == ["--help"] || args == ["-h"] then
+    IO.println usage
+    return 0
+  let verdict := match ← run args with
+    | .ok verdict => verdict
+    | .error message => invalidInput message
+  IO.println verdict.json.compress
+  return verdict.status.exitCode

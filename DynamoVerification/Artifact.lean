@@ -1,0 +1,338 @@
+import Lean.Data.Json
+import DynamoVerification.Envelope
+import DynamoVerification.Expiry
+import DynamoVerification.Lease
+import DynamoVerification.Pipeline
+
+namespace DynamoVerification.Artifact
+
+open Lean
+
+inductive Status where
+  | accepted | rejected | invalidInput | inconclusive
+
+def Status.label : Status → String
+  | .accepted => "accepted"
+  | .rejected => "rejected"
+  | .invalidInput => "invalid_input"
+  | .inconclusive => "inconclusive"
+
+def Status.exitCode : Status → UInt32
+  | .accepted => 0
+  | .rejected => 1
+  | .invalidInput => 2
+  | .inconclusive => 3
+
+structure Verdict where
+  status : Status
+  reason : String
+  details : List (String × Json) := []
+  reward : Option Nat := none
+
+def Verdict.json (verdict : Verdict) : Json :=
+  Json.mkObj [
+    ("schemaVersion", toJson (1 : Nat)),
+    ("status", toJson verdict.status.label),
+    ("reason", toJson verdict.reason),
+    ("details", Json.mkObj verdict.details),
+    ("reward", toJson verdict.reward)]
+
+def invalidInput (message : String) : Verdict :=
+  ⟨.invalidInput, "invalid_input", [("message", toJson message)], none⟩
+
+private def field [FromJson α] (json : Json) (key : String) : Except String α :=
+  (json.getObjVal? key >>= fromJson?).mapError (fun message => s!"{key}: {message}")
+
+private def nonemptyField (json : Json) (key : String) : Except String String := do
+  let value : String ← field json key
+  if value.toList.all Char.isWhitespace then
+    throw s!"{key}: expected a nonempty string"
+  pure value
+
+private def header (json : Json) (expectedKind : String) : Except String Unit := do
+  let version : Nat ← field json "schemaVersion"
+  unless version == 1 do
+    throw s!"unsupported schemaVersion {version}; expected 1"
+  let kind : String ← field json "kind"
+  unless kind == expectedKind do
+    throw s!"expected kind {expectedKind}; received {kind}"
+
+private def rows (json : Json) (key : String) (decode : Json → Except String α) : Except String (List α) := do
+  let values : Array Json ← field json key
+  values.toList.zipIdx.mapM fun (value, index) =>
+    (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+private structure TraceRow (α : Type) where
+  sequence : Nat
+  observation : α
+
+private def decodeLeaseRow (json : Json) : Except String (TraceRow Lease.Observation) := do
+  let sequence ← field json "sequence"
+  let kind : String ← field json "event"
+  let attempt ← field json "attempt"
+  let event ← match kind with
+    | "book" => pure (Lease.Event.book attempt)
+    | "progress" => pure (.progress attempt)
+    | "reap" => pure (.reap attempt)
+    | "claim" => pure (.claim attempt)
+    | "applyRelease" => pure (.applyRelease attempt)
+    | "retryReleaseAcknowledged" => pure (.retryReleaseAcknowledged attempt)
+    | _ => throw s!"unknown lease event {kind}"
+  let bookingAfter ← field json "bookingAfter"
+  pure ⟨sequence, ⟨event, bookingAfter⟩⟩
+
+private def replayTrace (json : Json) (kind : String) (decode : Json → Except String (TraceRow α))
+    (verify : List α → List (String × Json) → Verdict) : Except String Verdict := do
+  header json kind
+  let capture : Json ← field json "capture"
+  let source ← nonemptyField capture "source"
+  let revision ← nonemptyField capture "revision"
+  let initialState : String ← field capture "initialState"
+  unless initialState == "empty" do
+    throw s!"{kind} schema 1 requires initialState=empty"
+  let complete : Bool ← field capture "complete"
+  let key : Json ← field json "key"
+  let requestId ← nonemptyField key "requestId"
+  let workerId : Nat ← field key "workerId"
+  let rank : Nat ← field key "rank"
+  let provenance ← match capture.getObjVal? "trackedChanges" with
+    | .ok _ => do
+      let changed : Bool ← field capture "trackedChanges"
+      pure [("trackedChanges", toJson changed)]
+    | .error _ => pure []
+  let details := [
+    ("kind", toJson kind), ("source", toJson source), ("revision", toJson revision),
+    ("requestId", toJson requestId), ("workerId", toJson workerId), ("rank", toJson rank)] ++ provenance
+  if !complete then
+    return ⟨.inconclusive, "capture_incomplete", details, none⟩
+  let expectedEvents : Option Nat ← match capture.getObjVal? "expectedEvents" with
+    | .ok _ => (field capture "expectedEvents").map some
+    | .error _ => pure none
+  let records ← rows json "events" decode
+  if let some expected := expectedEvents then
+    if records.length != expected then
+      return ⟨.inconclusive, "event_count_mismatch", details ++ [
+        ("expectedEvents", toJson expected), ("recordedEvents", toJson records.length)], none⟩
+  if records.isEmpty then
+    return ⟨.inconclusive, "empty_trace", details, none⟩
+  if let some (row, expected) := records.zipIdx.find? (fun (row, index) => row.sequence != index) then
+    return ⟨.inconclusive, "noncontiguous_sequence", details ++ [
+      ("expectedSequence", toJson expected), ("observedSequence", toJson row.sequence)], none⟩
+  return verify (records.map TraceRow.observation) details
+
+private def verifyLease (records : List Lease.Observation) (details : List (String × Json)) : Verdict :=
+  match Lease.checkObservations .fixed records with
+  | .ok state =>
+    ⟨.accepted, "trace_conforms", details ++ [
+      ("eventsChecked", toJson records.length), ("finalBooking", toJson state.booking)], none⟩
+  | .error (.rejectedEvent index) =>
+    ⟨.rejected, "event_rejected", details ++ [("sequence", toJson index)], none⟩
+  | .error (.bookingMismatch index predicted observed) =>
+    ⟨.rejected, "booking_mismatch", details ++ [
+      ("sequence", toJson index), ("predictedBooking", toJson predicted),
+      ("observedBooking", toJson observed)], none⟩
+
+private def decodeExpiryRow (json : Json) : Except String (TraceRow Expiry.Observation) := do
+  let sequence ← field json "sequence"
+  let kind : String ← field json "event"
+  let attempt ← field json "attempt"
+  let event ← match kind with
+    | "book" => pure (Expiry.Event.book attempt)
+    | "expireLocal" => pure (.expireLocal attempt)
+    | "free" => pure (.free attempt)
+    | _ => throw s!"unknown expiry event {kind}"
+  let label : String ← field json "outcome"
+  let outcome ← match label with
+    | "applied" => pure Expiry.Mutation.applied
+    | "no_change" => pure Expiry.Mutation.noChange
+    | _ => throw s!"unknown expiry outcome {label}"
+  return ⟨sequence, ⟨event, ⟨← field json "bookingAfter", outcome, ← field json "publishedFreeCount"⟩⟩⟩
+
+private def snapshotJson (snapshot : Expiry.Snapshot) : Json :=
+  Json.mkObj [("booking", toJson snapshot.booking), ("publishedFreeCount", toJson snapshot.publishedFreeCount),
+    ("outcome", toJson (match snapshot.outcome with | .applied => "applied" | .noChange => "no_change"))]
+
+private def verifyExpiry (records : List Expiry.Observation) (details : List (String × Json)) : Verdict :=
+  match Trace.check Expiry.protocol records {} with
+  | .ok state =>
+    ⟨.accepted, "trace_conforms", details ++ [
+      ("eventsChecked", toJson records.length), ("finalBooking", toJson state.booking),
+      ("publishedFreeCount", toJson state.publishedFreeCount)], none⟩
+  | .error (.rejectedEvent index) =>
+    ⟨.rejected, "event_rejected", details ++ [("sequence", toJson index)], none⟩
+  | .error (.mismatch index predicted observed) =>
+    ⟨.rejected, "expiry_snapshot_mismatch", details ++ [
+      ("sequence", toJson index), ("predicted", snapshotJson predicted), ("observed", snapshotJson observed)], none⟩
+
+private def replayArtifact (json : Json) : Except String Verdict := do
+  let kind : String ← field json "kind"
+  match kind with
+  | "router-lease" => replayTrace json kind decodeLeaseRow verifyLease
+  | "router-expiry" => replayTrace json kind decodeExpiryRow verifyExpiry
+  | _ => throw s!"unsupported trace kind {kind}"
+
+def checkTraceArtifact (json : Json) : Verdict :=
+  match replayArtifact json with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
+
+/-- JSONL batches retain every line's verdict so one bad capture cannot hide the others. -/
+def checkTraceBatch (input : String) : Verdict := Id.run do
+  if input.toList.all Char.isWhitespace then
+    return invalidInput "expected at least one trace"
+  let lines := input.splitOn "\n"
+  let lines := if input.endsWith "\n" then lines.dropLast else lines
+  let results := lines.zipIdx.map fun (line, index) =>
+    (index + 1, match Json.parse line with
+      | .ok artifact => checkTraceArtifact artifact
+      | .error message => invalidInput message)
+  let count := fun label => (results.filter (fun (_, verdict) => verdict.status.label == label)).length
+  let accepted := count "accepted"
+  let rejected := count "rejected"
+  let invalid := count "invalid_input"
+  let inconclusive := count "inconclusive"
+  let status := if invalid > 0 then Status.invalidInput else if rejected > 0 then .rejected
+    else if inconclusive > 0 then .inconclusive else .accepted
+  return ⟨status, "batch_checked", [
+    ("counts", Json.mkObj [("accepted", toJson accepted), ("rejected", toJson rejected),
+      ("invalid_input", toJson invalid), ("inconclusive", toJson inconclusive)]),
+    ("results", Json.arr ((results.map fun (line, verdict) =>
+      Json.mkObj [("line", toJson line), ("verdict", verdict.json)]).toArray))], none⟩
+
+def checkLeaseArtifact (json : Json) : Verdict :=
+  match replayTrace json "router-lease" decodeLeaseRow verifyLease with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
+
+private def decodeArrival (json : Json) : Except String (Nat × Nat) := do
+  return (← field json "request", ← field json "arrival")
+
+private def decodeJob (json : Json) : Except String Pipeline.ScheduledRequest := do
+  let worker : Nat ← field json "decodeWorker"
+  if within : worker < 2 then
+    return ⟨← field json "request", ← field json "arrival", ← field json "prefill",
+      ← field json "transfer", ← field json "decode", ⟨worker, within⟩⟩
+  else
+    throw "decodeWorker: expected 0 or 1"
+
+private def decodeSchedule (candidate : Json) : Except String (List Pipeline.ScheduledRequest) := do
+  header candidate "pipeline-schedule"
+  rows candidate "jobs" decodeJob
+
+private def firstConflict (jobs : List α) (violates : α → α → Bool) : Option (α × α) :=
+  match jobs with
+  | [] => none
+  | job :: rest => match rest.find? (violates job) with
+    | some other => some (job, other)
+    | none => firstConflict rest violates
+
+private def explainConflicts (jobs : List α) (request : α → Nat)
+    (checks : List (String × (α → α → Bool))) : List (String × Json) := Id.run do
+  for (label, violates) in checks do
+    if let some (a, b) := firstConflict jobs violates then
+      return [("constraint", toJson label), ("requests", toJson [request a, request b])]
+  return []
+
+private def explainSchedule (workload : List (Nat × Nat)) (horizon : Nat)
+    (jobs : List Pipeline.ScheduledRequest) : List (String × Json) := Id.run do
+  if let some job := jobs.find? (fun job => !decide ((job.request, job.arrival) ∈ workload)) then
+    return [("constraint", toJson "workload_membership"), ("request", toJson job.request)]
+  if let some job := jobs.find? (fun job => !decide (Pipeline.OnTime horizon job)) then
+    return [("constraint", toJson "stage_timing"), ("request", toJson job.request)]
+  return explainConflicts jobs Pipeline.ScheduledRequest.request [
+    ("duplicate_request", fun a b => a.request == b.request),
+    ("prefill_order_or_overlap", fun a b => decide (b.prefill ≤ a.prefill)),
+    ("transfer_overlap", fun a b => a.transfer == b.transfer),
+    ("decode_overlap", fun a b => !decide (Pipeline.DecodeDisjoint a b))]
+
+private def scoreSchedule (challenge : Json) (candidate : Except String Json) : Except String Verdict := do
+  header challenge "pipeline-workload"
+  let workloadId ← nonemptyField challenge "workloadId"
+  let horizon ← field challenge "horizon"
+  let target ← field challenge "minCompletions"
+  let workload ← rows challenge "arrivals" decodeArrival
+  unless (workload.map Prod.fst).Nodup do
+    throw "arrivals: duplicate request IDs"
+  if target > min workload.length (horizon - 3) then
+    throw "minCompletions exceeds the workload size or the model's upper bound"
+  let details := [
+    ("workloadId", toJson workloadId), ("model", toJson "unit-pipeline-v1"),
+    ("horizon", toJson horizon), ("minCompletions", toJson target),
+    ("upperBound", toJson (horizon - 3))]
+  match candidate >>= decodeSchedule with
+  | .error message =>
+    return ⟨.rejected, "invalid_candidate", details ++ [("message", toJson message)], some 0⟩
+  | .ok jobs =>
+    if Pipeline.qualifies workload horizon target jobs then
+      return ⟨.accepted, "schedule_qualifies", details ++ [("completions", toJson jobs.length)], some 1⟩
+    if decide (Pipeline.Feasible workload horizon jobs) then
+      return ⟨.rejected, "below_target", details ++ [("completions", toJson jobs.length)], some 0⟩
+    return ⟨.rejected, "schedule_infeasible", details ++ explainSchedule workload horizon jobs, some 0⟩
+
+private def decodeEnvelopeJob (json : Json) : Except String Envelope.Job := do
+  return ⟨← field json "request", ← field json "arrival", ← field json "prefill",
+    ← field json "transfer", ← field json "decode", ← field json "decodeWorker"⟩
+
+private def explainEnvelope (offered : List (Nat × Nat)) (profile : Envelope.Profile)
+    (jobs : List Envelope.Job) : List (String × Json) := Id.run do
+  if let some job := jobs.find? (fun job => !decide ((job.request, job.arrival) ∈ offered)) then
+    return [("constraint", toJson "workload_membership"), ("request", toJson job.request)]
+  if let some job := jobs.find? (fun job => decide (profile.decodeWorkers ≤ job.decodeWorker)) then
+    return [("constraint", toJson "decode_worker"), ("request", toJson job.request)]
+  if let some job := jobs.find? (fun job => !decide (Envelope.OnTime profile job)) then
+    return [("constraint", toJson "stage_timing"), ("request", toJson job.request)]
+  return explainConflicts jobs Envelope.Job.request [
+    ("duplicate_request", fun a b => a.request == b.request),
+    ("prefill_overlap", fun a b => a.prefill == b.prefill),
+    ("transfer_overlap", fun a b => profile.handoffSlots != 0 &&
+      !decide (a.transfer + profile.handoffSlots ≤ b.transfer ∨ b.transfer + profile.handoffSlots ≤ a.transfer)),
+    ("decode_overlap", fun a b => a.decodeWorker == b.decodeWorker &&
+      !decide (a.decode + profile.decodeSlots ≤ b.decode ∨ b.decode + profile.decodeSlots ≤ a.decode))]
+
+private def scoreEnvelope (challenge : Json) (candidate : Except String Json) : Except String Verdict := do
+  header challenge "pipeline-envelope-workload"
+  let workloadId ← nonemptyField challenge "workloadId"
+  let profile : Envelope.Profile := ⟨← field challenge "horizon", ← field challenge "handoffSlots",
+    ← field challenge "decodeSlots", ← field challenge "decodeWorkers"⟩
+  if profile.decodeSlots == 0 || profile.decodeWorkers == 0 then
+    throw "decodeSlots and decodeWorkers must be positive"
+  let target : Nat ← field challenge "minCompletions"
+  let offered ← rows challenge "arrivals" decodeArrival
+  unless (offered.map Prod.fst).Nodup do
+    throw "arrivals: duplicate request IDs"
+  let cap := Envelope.upperBound offered profile
+  if target > cap then
+    throw "minCompletions exceeds the model's upper bound"
+  let bounds := [("offered", offered.length), ("prefill", Envelope.prefillCap profile),
+    ("decode", Envelope.decodeCap profile)] ++
+    (if profile.handoffSlots == 0 then [] else [("handoff", Envelope.handoffCap profile)])
+  let details := [("workloadId", toJson workloadId), ("model", toJson "pipeline-envelope-v1"),
+    ("horizon", toJson profile.horizon), ("minCompletions", toJson target), ("upperBound", toJson cap),
+    ("handoffSlots", toJson profile.handoffSlots), ("decodeSlots", toJson profile.decodeSlots),
+    ("decodeWorkers", toJson profile.decodeWorkers),
+    ("bounds", Json.mkObj (bounds.map fun (name, value) => (name, toJson value))),
+    ("limitingBounds", toJson ((bounds.filter fun (_, value) => value == cap).map Prod.fst))]
+  let decoded := candidate >>= fun json => do
+    header json "pipeline-schedule"
+    rows json "jobs" decodeEnvelopeJob
+  match decoded with
+  | .error message =>
+    return ⟨.rejected, "invalid_candidate", details ++ [("message", toJson message)], some 0⟩
+  | .ok jobs =>
+    if decide (Envelope.Feasible offered profile jobs) then
+      let details := details ++ [("completions", toJson jobs.length), ("boundTight", toJson (jobs.length == cap))]
+      if jobs.length ≥ target then
+        return ⟨.accepted, "schedule_qualifies", details, some 1⟩
+      return ⟨.rejected, "below_target", details, some 0⟩
+    return ⟨.rejected, "schedule_infeasible", details ++ explainEnvelope offered profile jobs, some 0⟩
+
+def checkScheduleArtifacts (challenge : Json) (candidate : Except String Json) : Verdict :=
+  let verdict := do
+    let kind : String ← field challenge "kind"
+    if kind == "pipeline-envelope-workload" then scoreEnvelope challenge candidate
+    else scoreSchedule challenge candidate
+  match verdict with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
+
+end DynamoVerification.Artifact

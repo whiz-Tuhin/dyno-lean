@@ -1,0 +1,221 @@
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BIN = ROOT / ".lake" / "build" / "bin" / "dyno-lean"
+
+
+def fixture(name):
+    return json.loads((ROOT / "examples" / name).read_text())
+
+
+def expiry_trace():
+    trace = fixture("lease-retry.json")
+    trace["kind"] = "router-expiry"
+    trace["events"] = [
+        {"sequence": i, "event": event, "attempt": attempt, "bookingAfter": booking,
+         "outcome": outcome, "publishedFreeCount": publications}
+        for i, (event, attempt, booking, outcome, publications) in enumerate([
+            ("book", 1, 1, "applied", 0),
+            ("expireLocal", 1, None, "applied", 0),
+            ("book", 2, 2, "applied", 0),
+            ("expireLocal", 1, 2, "no_change", 0),
+            ("free", 2, None, "applied", 1),
+        ])
+    ]
+    return trace
+
+
+class DynoLeanTests(unittest.TestCase):
+    def check(self, command, *artifacts):
+        with tempfile.TemporaryDirectory() as directory:
+            paths = []
+            for index, artifact in enumerate(artifacts):
+                path = Path(directory) / f"input-{index}.json"
+                path.write_text(artifact if isinstance(artifact, str) else json.dumps(artifact))
+                paths.append(str(path))
+            result = subprocess.run([BIN, command, *paths], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.stderr, "")
+        verdict = json.loads(result.stdout)
+        self.assertEqual(verdict["schemaVersion"], 1)
+        return result.returncode, verdict
+
+    def test_replays_late_cleanup_without_touching_the_replacement(self):
+        code, verdict = self.check("replay", fixture("lease-retry.json"))
+        self.assertEqual((code, verdict["status"], verdict["reward"]), (0, "accepted", None))
+        self.assertEqual(verdict["details"]["finalBooking"], 1)
+
+    def test_reports_first_booking_mismatch(self):
+        trace = fixture("lease-retry.json")
+        trace["events"][4]["bookingAfter"] = None
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["status"], verdict["reason"]), (1, "rejected", "booking_mismatch"))
+        self.assertEqual(verdict["details"]["sequence"], 4)
+        self.assertEqual(verdict["details"]["predictedBooking"], 1)
+
+    def test_loss_stays_inconclusive_even_if_the_remainder_could_match(self):
+        trace = fixture("lease-retry.json")
+        del trace["events"][1]
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["status"], verdict["reason"]),
+                         (3, "inconclusive", "noncontiguous_sequence"))
+        trace["capture"]["complete"] = False
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["reason"], verdict["reward"]), (3, "capture_incomplete", None))
+
+    def test_declared_incomplete_capture_does_not_decode_partial_events(self):
+        trace = fixture("lease-retry.json")
+        trace["capture"]["complete"] = False
+        del trace["events"][-1]["bookingAfter"]
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["reason"]), (3, "capture_incomplete"))
+        trace["capture"]["complete"] = True
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["status"]), (2, "invalid_input"))
+
+    def test_expected_event_count_detects_a_renumbered_or_truncated_suffix(self):
+        trace = fixture("lease-retry.json")
+        trace["capture"]["expectedEvents"] = len(trace["events"])
+        trace["events"].pop()
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["reason"]), (3, "event_count_mismatch"))
+        self.assertEqual((verdict["details"]["expectedEvents"], verdict["details"]["recordedEvents"]), (5, 4))
+
+    def test_batch_reports_mixed_outcomes_at_their_original_line_numbers(self):
+        good = fixture("lease-retry.json")
+        rejected = fixture("lease-retry.json")
+        rejected["events"][-1]["bookingAfter"] = None
+        incomplete = fixture("lease-retry.json")
+        incomplete["capture"]["complete"] = False
+        records = (json.dumps(good), "{", json.dumps(rejected), json.dumps(incomplete))
+        code, verdict = self.check("replay-batch", "\r\n".join(records) + "\r\n")
+        self.assertEqual((code, verdict["reason"], verdict["reward"]), (2, "batch_checked", None))
+        self.assertEqual(verdict["details"]["counts"], {
+            "accepted": 1, "invalid_input": 1, "rejected": 1, "inconclusive": 1,
+        })
+        self.assertEqual([(row["line"], row["verdict"]["status"]) for row in verdict["details"]["results"]],
+                         [(1, "accepted"), (2, "invalid_input"), (3, "rejected"), (4, "inconclusive")])
+
+    def test_missing_observation_is_not_an_explicit_null(self):
+        trace = fixture("lease-retry.json")
+        del trace["events"][2]["bookingAfter"]
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["status"], verdict["reward"]), (2, "invalid_input", None))
+        self.assertIn("events[2]: bookingAfter", verdict["details"]["message"])
+
+    def test_unsupported_version_does_not_reach_the_model(self):
+        trace = fixture("lease-retry.json")
+        trace["schemaVersion"] = 2
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["status"]), (2, "invalid_input"))
+        self.assertIn("unsupported schemaVersion", verdict["details"]["message"])
+
+    def test_expiry_checks_replica_publication(self):
+        trace = expiry_trace()
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["reason"], verdict["details"]["publishedFreeCount"]),
+                         (0, "trace_conforms", 1))
+        trace["events"][1]["publishedFreeCount"] = 1
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["reason"], verdict["details"]["sequence"]),
+                         (1, "expiry_snapshot_mismatch", 1))
+        self.assertEqual(verdict["details"]["predicted"]["publishedFreeCount"], 0)
+
+    def test_expiry_checks_stale_mutation_result(self):
+        trace = expiry_trace()
+        trace["events"][3]["outcome"] = "applied"
+        code, verdict = self.check("replay", trace)
+        self.assertEqual((code, verdict["reason"], verdict["details"]["sequence"]),
+                         (1, "expiry_snapshot_mismatch", 3))
+        self.assertEqual(verdict["details"]["predicted"]["outcome"], "no_change")
+
+    def test_schedule_earns_reward_at_the_proven_model_bound(self):
+        code, verdict = self.check("check-schedule", fixture("pipeline-workload.json"),
+                                   fixture("pipeline-schedule.json"))
+        self.assertEqual((code, verdict["status"], verdict["reward"]), (0, "accepted", 1))
+        self.assertEqual(verdict["details"]["completions"], 2)
+        self.assertEqual(verdict["details"]["upperBound"], 2)
+
+    def test_candidate_cannot_lower_the_trusted_target(self):
+        candidate = fixture("pipeline-schedule.json")
+        candidate["jobs"] = []
+        candidate["minCompletions"] = 0
+        code, verdict = self.check("check-schedule", fixture("pipeline-workload.json"), candidate)
+        self.assertEqual((code, verdict["reason"], verdict["reward"]), (1, "below_target", 0))
+
+    def test_schedule_rejects_resource_overlap(self):
+        candidate = fixture("pipeline-schedule.json")
+        candidate["jobs"][1]["decodeWorker"] = 0
+        code, verdict = self.check("check-schedule", fixture("pipeline-workload.json"), candidate)
+        self.assertEqual((code, verdict["reason"], verdict["reward"]), (1, "schedule_infeasible", 0))
+        self.assertEqual(verdict["details"]["constraint"], "decode_overlap")
+        self.assertEqual(verdict["details"]["requests"], [0, 1])
+
+    def test_envelope_identifies_the_link_as_limiting_even_with_decode_headroom(self):
+        from experiments.transfer_envelope import check_profile
+
+        baseline = check_profile(BIN, 7, 1, 2, [0, 1, 2, 3])["checked"]
+        slow_link = check_profile(BIN, 7, 2, 4, [0, 1, 2, 3])["checked"]
+        self.assertTrue(baseline["boundTight"])
+        self.assertEqual(baseline["completions"], 4)
+        self.assertTrue(slow_link["boundTight"])
+        self.assertEqual((slow_link["completions"], slow_link["limitingBounds"]), (2, ["handoff"]))
+
+    def test_envelope_disables_a_zero_duration_handoff_resource(self):
+        from experiments.transfer_envelope import check_profile
+
+        result = check_profile(BIN, 5, 0, 2, [0, 1, 2, 3])["checked"]
+        self.assertEqual((result["upperBound"], result["completions"], result["limitingBounds"]),
+                         (3, 3, ["prefill"]))
+        self.assertNotIn("handoff", result["bounds"])
+
+    def test_envelope_rejects_overlapping_transfer_with_request_ids(self):
+        from experiments.transfer_envelope import check_profile
+
+        example = check_profile(BIN, 7, 2, 2, [0, 1, 2, 3])
+        candidate = example["witness"]
+        candidate["jobs"][1]["transfer"] = 2
+        code, verdict = self.check("check-schedule", example["profile"], candidate)
+        self.assertEqual((code, verdict["reason"], verdict["details"]["constraint"]),
+                         (1, "schedule_infeasible", "transfer_overlap"))
+        self.assertEqual(verdict["details"]["requests"], [0, 1])
+
+    def test_schedule_rejects_unknown_and_duplicate_requests(self):
+        for request in (0, 99):
+            with self.subTest(request=request):
+                candidate = fixture("pipeline-schedule.json")
+                candidate["jobs"][1]["request"] = request
+                code, verdict = self.check("check-schedule", fixture("pipeline-workload.json"), candidate)
+                self.assertEqual((code, verdict["reason"], verdict["reward"]), (1, "schedule_infeasible", 0))
+
+    def test_horizon_floor_and_late_arrivals(self):
+        challenge = fixture("pipeline-workload.json")
+        challenge["minCompletions"] = 0
+        candidate = fixture("pipeline-schedule.json")
+        candidate["jobs"] = candidate["jobs"][:1]
+        challenge["horizon"] = 3
+        code, verdict = self.check("check-schedule", challenge, candidate)
+        self.assertEqual((code, verdict["reason"], verdict["details"]["upperBound"]), (1, "schedule_infeasible", 0))
+        challenge["horizon"] = 4
+        code, verdict = self.check("check-schedule", challenge, candidate)
+        self.assertEqual((code, verdict["reason"], verdict["details"]["upperBound"]), (0, "schedule_qualifies", 1))
+        challenge["arrivals"][0]["arrival"] = 1
+        candidate["jobs"][0]["arrival"] = 1
+        code, verdict = self.check("check-schedule", challenge, candidate)
+        self.assertEqual((code, verdict["reason"]), (1, "schedule_infeasible"))
+
+    def test_malformed_candidate_earns_zero_under_a_valid_challenge(self):
+        for candidate in ("{", {"schemaVersion": 1, "kind": "pipeline-schedule"}):
+            with self.subTest(candidate=candidate):
+                code, verdict = self.check("check-schedule", fixture("pipeline-workload.json"), candidate)
+                self.assertEqual((code, verdict["reason"], verdict["reward"]), (1, "invalid_candidate", 0))
+
+    def test_impossible_trusted_target_is_a_configuration_error(self):
+        challenge = fixture("pipeline-workload.json")
+        challenge["minCompletions"] = 3
+        code, verdict = self.check("check-schedule", challenge, fixture("pipeline-schedule.json"))
+        self.assertEqual((code, verdict["status"], verdict["reward"]), (2, "invalid_input", None))

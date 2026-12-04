@@ -1,0 +1,4 @@
+[submodule "vendor/dynamo"]
+	path = vendor/dynamo
+	url = https://github.com/ai-dynamo/dynamo.git
+	branch = main

@@ -1,0 +1,22 @@
+{
+  "jobs": [
+    {
+      "arrival": 0,
+      "decode": 2,
+      "decodeWorker": 0,
+      "prefill": 0,
+      "request": 0,
+      "transfer": 1
+    },
+    {
+      "arrival": 1,
+      "decode": 3,
+      "decodeWorker": 1,
+      "prefill": 1,
+      "request": 1,
+      "transfer": 2
+    }
+  ],
+  "kind": "pipeline-schedule",
+  "schemaVersion": 1
+}

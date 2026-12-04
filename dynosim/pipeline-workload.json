@@ -1,0 +1,25 @@
+{
+  "arrivals": [
+    {
+      "arrival": 0,
+      "request": 0
+    },
+    {
+      "arrival": 1,
+      "request": 1
+    },
+    {
+      "arrival": 2,
+      "request": 2
+    },
+    {
+      "arrival": 3,
+      "request": 3
+    }
+  ],
+  "horizon": 5,
+  "kind": "pipeline-workload",
+  "minCompletions": 2,
+  "schemaVersion": 1,
+  "workloadId": "dynosim-four-arrivals-toy-transfer-v1"
+}

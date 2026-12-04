@@ -1,0 +1,74 @@
+{
+  "anomalies": [],
+  "captureComplete": true,
+  "expectedRequests": 4,
+  "kind": "dynosim-offered-ledger",
+  "nativeRows": 4,
+  "records": [
+    {
+      "arrivalMs": 0,
+      "inputTokens": 16,
+      "observation": {
+        "arrivalMs": 0.0,
+        "inputTokens": 16,
+        "kind": "observed",
+        "requestedOutputTokens": 2,
+        "rowIndex": 0,
+        "terminalStatus": "completed",
+        "terminalTimeMs": 3.0
+      },
+      "request": 0,
+      "requestedOutputTokens": 2,
+      "uuid": "00000000-0000-0000-0000-000000000001"
+    },
+    {
+      "arrivalMs": 1,
+      "inputTokens": 16,
+      "observation": {
+        "arrivalMs": 1.0,
+        "inputTokens": 16,
+        "kind": "observed",
+        "requestedOutputTokens": 2,
+        "rowIndex": 1,
+        "terminalStatus": "completed",
+        "terminalTimeMs": 4.0
+      },
+      "request": 1,
+      "requestedOutputTokens": 2,
+      "uuid": "00000000-0000-0000-0000-000000000002"
+    },
+    {
+      "arrivalMs": 2,
+      "inputTokens": 16,
+      "observation": {
+        "arrivalMs": 2.0,
+        "inputTokens": 16,
+        "kind": "observed",
+        "requestedOutputTokens": 2,
+        "rowIndex": 2,
+        "terminalStatus": "completed",
+        "terminalTimeMs": 5.0
+      },
+      "request": 2,
+      "requestedOutputTokens": 2,
+      "uuid": "00000000-0000-0000-0000-000000000003"
+    },
+    {
+      "arrivalMs": 3,
+      "inputTokens": 16,
+      "observation": {
+        "arrivalMs": 3.0,
+        "inputTokens": 16,
+        "kind": "observed",
+        "requestedOutputTokens": 2,
+        "rowIndex": 3,
+        "terminalStatus": "completed",
+        "terminalTimeMs": 6.0
+      },
+      "request": 3,
+      "requestedOutputTokens": 2,
+      "uuid": "00000000-0000-0000-0000-000000000004"
+    }
+  ],
+  "schemaVersion": 1
+}

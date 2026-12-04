@@ -1,0 +1,46 @@
+{
+  "captureComplete": true,
+  "expectedOfferedRequests": 4,
+  "fileSha256": {
+    "native-per-request.jsonl": "2344d8957f638f95755c9249356eb1bd0c058b99197e9d1b6a6668835bcfd6b5",
+    "native-report.json": "2453e9d2ae92fd4c80d28a7bd644975af3a4c653ea0b73896955bcc2329bde5d",
+    "offered-ledger.json": "3d1c4e0cb2949638052875e738462d6dcb3e9398941b6923cde38caa514530d7",
+    "pipeline-reward-manifest.json": "91d7dcf68c850fd6aa7f7121c5de686085b17082ec0ed129517bb79c7bff3456",
+    "pipeline-schedule.json": "fa31a584378bf389d9b623bf5ad80e6f3eb29b157b41e41c134bc5d27eaa03ff",
+    "pipeline-workload.json": "6b808e00a5fa9d266c55430bf488f52014a9e07dba949459daa004b40c69b1e5",
+    "spec.json": "5caa65808bff5f5ff970a49540ef04cc72ff7ded7446286cc7a386e4b8b23b34"
+  },
+  "horizonMs": 5,
+  "interpretation": {
+    "hardwareCeilingOrEmpiricalMeasurement": false,
+    "leanScheduleIsConstructedWitness": true,
+    "leanTransferSlots": 1,
+    "nativeHandoffTimestampsAvailableForAllRows": true,
+    "nativeObservedSourceReleaseMinusDestinationActivationMs": [
+      0.0
+    ]
+  },
+  "kind": "dynosim-cpu-capture-manifest",
+  "nativeCompletedByHorizon": 3,
+  "nativePerRequestRows": 4,
+  "provenance": {
+    "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "dynamoTrackedOrUntrackedChanges": false,
+    "implementationSha256": {
+      "aisim/_runtime": "9d141aae8190788c43b9f675b95036f11067557e67870dd3d779930313678255",
+      "dynamo/_core": "ee34dfc32e75de27c4c8d988a030e0d84b4dfc51a03958f1e55fcfe37b30ad5b",
+      "dynamo/replay/simulation.py": "e7b51b2b6ca45e3ae5b7e0788ce28f45c571dc4e22bb3f7351659d0d0a5b0f1d"
+    },
+    "outputRequirements": {
+      "capture_per_request": true
+    },
+    "packages": {
+      "ai-dynamo": "1.8.0.dev20261204",
+      "ai-dynamo-runtime": "1.8.0.dev20261204",
+      "aisim": "0.15.0.dev202611230000000114"
+    },
+    "pythonVersion": "3.12.16",
+    "runner": "dynamo.replay.simulation.DynamoReplayRunnerFactory"
+  },
+  "schemaVersion": 1
+}

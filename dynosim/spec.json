@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "kind": "dynosim-cpu-replay-spec",
+  "backend_deployment": {
+    "deployment_mode": "disagg",
+    "backend": "vllm",
+    "backend_version": "current",
+    "num_prefill_workers": 1,
+    "num_decode_workers": 2,
+    "prefill_engine_args": {
+      "engine_type": "vllm",
+      "worker_type": "prefill",
+      "dp_size": 1,
+      "block_size": 4,
+      "num_gpu_blocks": 64,
+      "enable_prefix_caching": false,
+      "max_num_seqs": 1,
+      "timing_model": {"type": "fixed", "prefill_ms": 1.0, "decode_ms": 1.0}
+    },
+    "decode_engine_args": {
+      "engine_type": "vllm",
+      "worker_type": "decode",
+      "dp_size": 1,
+      "block_size": 4,
+      "num_gpu_blocks": 64,
+      "enable_prefix_caching": false,
+      "max_num_seqs": 1,
+      "timing_model": {"type": "fixed", "prefill_ms": 1.0, "decode_ms": 1.0}
+    }
+  },
+  "workload": {
+    "isl": 16,
+    "osl": 2,
+    "request_count": 4,
+    "arrival_interval_ms": 1,
+    "load_type": "constant_rate",
+    "arrival_seed": 42,
+    "turns_per_session": 1,
+    "shared_prefix_ratio": 0
+  },
+  "goal": {"target": "goodput", "sla": {"ttft_ms": 1000.0, "itl_ms": 1000.0}},
+  "lean_projection": {
+    "workloadId": "dynosim-four-arrivals-toy-transfer-v1",
+    "horizon": 5,
+    "minCompletions": 2,
+    "prefillSlots": 1,
+    "transferSlots": 1,
+    "decodeSlots": 2
+  }
+}

@@ -1,0 +1,63 @@
+# Dyno-Lean
+
+Dyno-Lean is a CPU research framework for checking NVIDIA Dynamo protocol traces, testing resource and scheduling assumptions, and scoring candidates against fixed Lean-checked challenges.
+
+## Upstream baseline
+
+`vendor/dynamo` pins NVIDIA Dynamo's public `main` at `e78fed08a42ecde86725f316bb15991086b98f75`, verified on December 4, 2026. The Rust adapter links that source directly. The checked-in CPU replay fixture uses Python orchestration from the same commit, the public `1.8.0.dev20261204` Dynamo and runtime wheels, and the AISim version pinned by upstream. The manifest records the exact loaded file hashes. [Upstream commit](https://github.com/ai-dynamo/dynamo/commit/e78fed08a42ecde86725f316bb15991086b98f75) · [Replay manifest](dynosim/manifest.json)
+
+## Build and test
+
+Clone recursively. Install the versions in `lean-toolchain` and `rust-toolchain.toml` with Elan and Rustup. Build the Rust adapter before running the test suite so its dependencies are available for offline replay tests.
+
+```bash
+git clone --recurse-submodules https://github.com/whiz-Tuhin/dyno-lean.git
+cd dyno-lean
+lake build
+cargo build --locked --manifest-path rust-adapter/Cargo.toml
+python3 -B -m unittest discover -s tests -v
+```
+
+### Replay real Rust traces
+
+```bash
+cargo run --quiet --locked --manifest-path rust-adapter/Cargo.toml -- --sweep-jsonl > .lake/lifecycle.jsonl
+.lake/build/bin/dyno-lean replay-batch .lake/lifecycle.jsonl
+```
+
+The sweep covers stale and current expiry and free calls, duplicate releases, and re-admission across four replacement depths. It observes sequential calls to Dynamo's slot tracker and tests local replica enqueueing. The checker reports one verdict per JSONL line. Disagreement yields `rejected`, malformed input yields `invalid_input`, and declared capture loss or an event-count mismatch yields `inconclusive`. [Trace checker](DynamoVerification/Trace.lean) · [Rust adapter](rust-adapter/src/main.rs)
+
+### Check schedules and rewards
+
+```bash
+.lake/build/bin/dyno-lean check-schedule dynosim/pipeline-workload.json dynosim/pipeline-schedule.json
+python3 -B reward/fixed_schedule.py --manifest dynosim/pipeline-reward-manifest.json < dynosim/pipeline-schedule.json
+```
+
+The unit-pipeline and parameterized envelope models check feasibility and completion bounds under explicit service and capacity rules. An attainable bound is an optimum for the stated model. The fixed verifier pins an operator-supplied challenge hash and feasible witness. It emits a binary candidate reward or a null reward for verifier failure. [Envelope proof](DynamoVerification/Envelope.lean) · [Fixed verifier](reward/fixed_schedule.py)
+
+The optional [NeMo Gym resource](reward/gym_plugin/resources_servers/dyno_lean/configs/dyno_lean.yaml) targets Gym 0.7.0. Add the clone root to `PYTHONPATH` and `reward/gym_plugin` to `NEMO_GYM_EXTRA_ROOTS`. Configure absolute paths to the trusted manifest and checker. Infrastructure failures are masked, with the null reward preserved in the structured verdict.
+
+## Repeat the CPU experiments
+
+Use Python 3.12 on Linux for the pinned wheels. The next command places the replay modules from the exact Dynamo checkout ahead of the packages from the installed wheels.
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python --extra-index-url https://pypi.nvidia.com/ -r requirements-dynosim.txt
+PYTHONPATH="$PWD/vendor/dynamo/components/src" .venv/bin/python -B -m dynosim.capture --output-dir .lake/new-dynosim-capture
+```
+
+The native capture and the Lean witness use different service models. The frozen native simulator completes three requests by 5 ms. Lean checks two completions by slot five in its serial, one-slot handoff model. These results are CPU simulation and formal model evidence. [Experiment commands](experiments/README.md) · [Native rows](dynosim/native-per-request.jsonl)
+
+## Advance the Dynamo pin
+
+```bash
+git submodule update --remote --depth 1 vendor/dynamo
+git -C vendor/dynamo rev-parse HEAD
+cargo build --manifest-path rust-adapter/Cargo.toml
+lake build
+python3 -B -m unittest discover -s tests -v
+```
+
+Review changes in upstream Rust, simulator APIs, and package pins before committing the new submodule revision. Refresh the simulator fixture and its recorded checksums when the replay producer changes. Keeping the exact commit in the submodule makes every Dyno-Lean revision reproducible.
