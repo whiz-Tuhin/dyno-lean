@@ -1,0 +1,30 @@
+diff --git a/lib/router/kv-hashing/src/routing.rs b/lib/router/kv-hashing/src/routing.rs
+index 695959a..7dc7373 100644
+--- a/lib/router/kv-hashing/src/routing.rs
++++ b/lib/router/kv-hashing/src/routing.rs
+@@ -61,6 +61,7 @@ fn hash_block_no_mm(chunk: &[u32], seed: u64, scratch_bytes: &mut Vec<u8>) -> Lo
+     #[cfg(not(target_endian = "little"))]
+     {
+         scratch_bytes.clear();
++        scratch_bytes.reserve_exact(std::mem::size_of_val(chunk));
+         for &token in chunk {
+             scratch_bytes.extend_from_slice(&token.to_le_bytes());
+         }
+@@ -133,7 +134,8 @@ fn for_each_block_hash_for_seq_with_seed(
+     let is_eagle_flag = options.is_eagle.unwrap_or(false);
+     let stride = kv_block_size as usize;
+     let window_size = if is_eagle_flag { stride + 1 } else { stride };
+-    let mut bytes = Vec::with_capacity(window_size * std::mem::size_of::<u32>());
++    // Little-endian text hashes borrow the token bytes directly.
++    let mut bytes = Vec::new();
+     let mut mm_hashes = Vec::new();
+     let mut block_idx = 0;
+     let mut start = 0;
+@@ -144,6 +146,7 @@ fn for_each_block_hash_for_seq_with_seed(
+             && let Some(Some(block_mm_info)) = mm_infos.get(block_idx)
+         {
+             bytes.clear();
++            bytes.reserve_exact(std::mem::size_of_val(chunk));
+             for &token in chunk {
+                 bytes.extend_from_slice(&token.to_le_bytes());
+             }

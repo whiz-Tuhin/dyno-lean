@@ -44,6 +44,36 @@ class DynoLeanTests(unittest.TestCase):
         self.assertEqual(verdict["schemaVersion"], 1)
         return result.returncode, verdict
 
+    def test_hash_check_counts_eagle_boundary_and_reports_chain_mismatch(self):
+        observation = {
+            "tokenCount": 9,
+            "blockSize": 4,
+            "eagle": True,
+            "blocks": [2**64 - 1, 5],
+            "sequence": [2**64 - 1, 7],
+            "referenceBlocks": [2**64 - 1, 5],
+            "referenceSequence": [2**64 - 1, 7],
+        }
+        case = {"schemaVersion": 1, "kind": "request-hash-layout", "cases": [observation]}
+        code, verdict = self.check("check-hashes", case)
+        self.assertEqual((code, verdict["details"]["windows"]), (0, 2))
+
+        observation["sequence"][1] = 8
+        code, verdict = self.check("check-hashes", case)
+        self.assertEqual((code, verdict["reason"]), (1, "hash_value_mismatch"))
+        self.assertEqual(verdict["details"], {
+            "case": 0, "stream": "sequence", "window": 1, "expected": 7, "observed": 8,
+        })
+
+        observation["tokenCount"] = 8
+        code, verdict = self.check("check-hashes", case)
+        self.assertEqual((code, verdict["reason"]), (1, "hash_window_count_mismatch"))
+        self.assertEqual(verdict["details"]["expected"], 1)
+
+        observation["blocks"][0] = 2**64
+        code, verdict = self.check("check-hashes", case)
+        self.assertEqual((code, verdict["status"]), (2, "invalid_input"))
+
     def test_transfer_oracle_checks_ties_boundaries_and_the_returned_prefix(self):
         case = {
             "schemaVersion": 1,

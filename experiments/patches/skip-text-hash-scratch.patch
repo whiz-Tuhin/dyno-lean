@@ -1,0 +1,21 @@
+diff --git a/lib/router/kv-hashing/src/routing.rs b/lib/router/kv-hashing/src/routing.rs
+index 695959a..7ee6fc3 100644
+--- a/lib/router/kv-hashing/src/routing.rs
++++ b/lib/router/kv-hashing/src/routing.rs
+@@ -133,7 +133,15 @@ fn for_each_block_hash_for_seq_with_seed(
+     let is_eagle_flag = options.is_eagle.unwrap_or(false);
+     let stride = kv_block_size as usize;
+     let window_size = if is_eagle_flag { stride + 1 } else { stride };
+-    let mut bytes = Vec::with_capacity(window_size * std::mem::size_of::<u32>());
++    if tokens.len() < window_size {
++        return;
++    }
++    // Little-endian text requests without multimodal metadata borrow token bytes.
++    let mut bytes = if cfg!(target_endian = "little") && options.block_mm_infos.is_none() {
++        Vec::new()
++    } else {
++        Vec::with_capacity(window_size * std::mem::size_of::<u32>())
++    };
+     let mut mm_hashes = Vec::new();
+     let mut block_idx = 0;
+     let mut start = 0;

@@ -331,11 +331,13 @@ name = "dyno-lean-slot-trace"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "dynamo-kv-hashing",
  "dynamo-kv-hints",
  "dynamo-kv-indexer",
  "dynamo-router-protocol",
  "dynamo-slot-tracker",
  "serde_json",
+ "xxhash-rust",
 ]
 
 [[package]]

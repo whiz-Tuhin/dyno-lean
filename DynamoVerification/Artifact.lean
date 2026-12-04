@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import DynamoVerification.Envelope
 import DynamoVerification.Expiry
+import DynamoVerification.HashLayout
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
 import DynamoVerification.TransferChoice
@@ -62,6 +63,54 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+private structure HashObservation where
+  tokenCount : Nat
+  blockSize : Nat
+  eagle : Bool
+  blocks : List Nat
+  sequence : List Nat
+  referenceBlocks : List Nat
+  referenceSequence : List Nat
+
+private def decodeHashObservation (value : Json) : Except String HashObservation := do
+  let observation : HashObservation := ⟨← field value "tokenCount", ← field value "blockSize",
+    ← field value "eagle", ← field value "blocks", ← field value "sequence",
+    ← field value "referenceBlocks", ← field value "referenceSequence"⟩
+  let lists := [observation.blocks, observation.sequence,
+    observation.referenceBlocks, observation.referenceSequence]
+  unless lists.all (fun hashes => hashes.all (· < 2 ^ 64)) do
+    throw "expected unsigned 64-bit hash values"
+  pure observation
+
+private def checkHashCases (json : Json) : Except String Verdict := do
+  header json "request-hash-layout"
+  let cases ← rows json "cases" decodeHashObservation
+  if cases.isEmpty then
+    throw "expected at least one hash case"
+  let mut checked := 0
+  for (observation, index) in cases.zipIdx do
+    let expected := HashLayout.completeWindows observation.tokenCount observation.blockSize observation.eagle
+    for (label, actual) in [("blocks", observation.blocks), ("sequence", observation.sequence),
+        ("referenceBlocks", observation.referenceBlocks), ("referenceSequence", observation.referenceSequence)] do
+      if actual.length != expected then
+        return ⟨.rejected, "hash_window_count_mismatch", [("case", toJson index), ("stream", toJson label),
+          ("expected", toJson expected), ("observed", toJson actual.length)], none⟩
+    for (label, actual, oracle) in [("blocks", observation.blocks, observation.referenceBlocks),
+        ("sequence", observation.sequence, observation.referenceSequence)] do
+      if let some ((observed, reference), mismatch) :=
+          (actual.zip oracle).zipIdx.find? (fun ((a, b), _) => a != b) then
+        return ⟨.rejected, "hash_value_mismatch", [
+          ("case", toJson index), ("stream", toJson label), ("window", toJson mismatch),
+          ("expected", toJson reference), ("observed", toJson observed)], none⟩
+    checked := checked + expected
+  return ⟨.accepted, "request_hashes_match", [
+    ("cases", toJson cases.length), ("windows", toJson checked)], none⟩
+
+def checkHashArtifact (json : Json) : Verdict :=
+  match checkHashCases json with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
 
 private structure TransferAnswer where
   localPrefix : Nat

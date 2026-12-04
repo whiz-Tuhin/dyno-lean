@@ -43,3 +43,31 @@ The native CPU simulator completed all 64 requests in each case below. The laten
 | 1,000 | 2 × 4 or 4 × 4 | 64/64 | 2 ms | 888.9 requests/s |
 
 The configured sequence limit and replica count can substitute for one another at some points in this fixed-service model. The measured phase breakdown shows decode admission queueing disappearing in the rows where every request meets the targets. The model uses fixed service times, so a GPU capacity comparison must account for how batch size changes those times.
+
+## Compare Dynamo request hashing
+
+Run on Linux with the Lean checker built. The default candidate skips the scratch allocation for little-endian text without multimodal metadata and returns early when no complete window fits. It retains the existing scratch behavior for requests with multimodal metadata.
+
+```bash
+python3 -B -m experiments.compare_hashing --cpu 0 --output .lake/request-hash
+python3 -B -m experiments.compare_hashing --cpu 0 --output .lake/request-hash-lazy \
+  --patch experiments/patches/lazy-request-hash-scratch.patch
+```
+
+The matrix covers public text and EAGLE block hashing, fused keyed sequence hashing, and sparse multimodal block hashing. The adapter builds a reference by explicitly serializing each canonical window, ordering multimodal IDs, and folding the keyed chain. Lean proves the window count is equivalent to the full-window bound and compares both observed hash streams against that reference. A mismatch reports the first case, stream, and window. The paired runner also requires that both builds emit identical observations and checksums. [Window proof](../DynamoVerification/HashLayout.lean) · [Text-path patch](patches/skip-text-hash-scratch.patch)
+
+Dynamo's upstream `request_hash` benchmark exercises `Request::into_blocks`, which uses a separate implementation. The paired matrix targets the changed router functions directly. It records CPU time for the selected operation on one synthetic input at a time.
+
+### CPU results
+
+Both candidates passed 43 upstream Dynamo hashing tests. Lean accepted both hash streams across nine inputs and 15 complete windows for each build. The paired run used one x86-64 core, standalone release builds, and 16 pairs per case. Allocation counts come from a separate invocation for each sample.
+
+| Request | Text-path candidate CPU time | Allocation calls |
+| --- | ---: | ---: |
+| Public text, 16 tokens | 9% lower | 2 → 1 |
+| Keyed sequence, 16 tokens | 10% lower | 2 → 1 |
+| Public text, 512 tokens | 5% lower | 2 → 1 |
+| Sparse multimodal, 512 tokens | Within 1% of baseline | 4 → 4 |
+| EAGLE, 2,048 tokens | 2% higher | 2 → 1 |
+
+The broader lazy-allocation patch slowed 512- and 2,048-token sparse multimodal inputs by roughly 3–4% in two runs. The text-path patch kept those cases within about 1.5% of baseline. Its small EAGLE regression at 2,048 tokens remains a follow-up, along with serving measurements and big-endian runtime verification. [Text-path paired samples](results/request-hash-cpu.json)
