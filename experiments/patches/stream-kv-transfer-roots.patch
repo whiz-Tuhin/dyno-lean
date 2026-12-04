@@ -1,0 +1,70 @@
+diff --git a/lib/router/kv-hints/src/transfer.rs b/lib/router/kv-hints/src/transfer.rs
+index 3890fc5..b5c57fc 100644
+--- a/lib/router/kv-hints/src/transfer.rs
++++ b/lib/router/kv-hints/src/transfer.rs
+@@ -365,35 +365,43 @@ impl KvTransferSourceSummary {
+             by_island: FxHashMap::default(),
+             scope,
+         };
+-        // Buckets take offers in nondecreasing start order: roots first, then continuations.
+-        let mut sources: Vec<_> = sources.into_iter().collect();
+-        sources.sort_by_key(|source| source.start);
++        // Offer roots in encounter order and buffer only continuations. Buckets require
++        // nondecreasing start order, and the stable sort preserves equal-start offers.
++        let mut continuations = Vec::new();
+         for source in sources {
+-            let ranked = RankedSource {
+-                choice: KvTransferSourceChoice {
+-                    source: source.source,
+-                    prefix_blocks: source.prefix_blocks,
+-                },
+-                attachment: source.attachment,
+-            };
+-            if summary.scope.any_island {
++            if source.start == 0 {
++                summary.offer(source);
++            } else {
++                continuations.push(source);
++            }
++        }
++        continuations.sort_by_key(|source| source.start);
++        for source in continuations {
++            summary.offer(source);
++        }
++        summary
++    }
++
++    fn offer(&mut self, source: ResolvedTransferSource) {
++        let ranked = RankedSource {
++            choice: KvTransferSourceChoice {
++                source: source.source,
++                prefix_blocks: source.prefix_blocks,
++            },
++            attachment: source.attachment,
++        };
++        if self.scope.any_island {
++            SourceBucket::offer(self.by_type.entry(source.worker_type), source.start, ranked);
++        }
++        for (domain, value) in source.topology {
++            if self.scope.covers(domain, value) {
+                 SourceBucket::offer(
+-                    summary.by_type.entry(source.worker_type),
++                    self.by_island.entry((source.worker_type, domain, value)),
+                     source.start,
+                     ranked,
+                 );
+             }
+-            for &(domain, value) in &source.topology {
+-                if summary.scope.covers(domain, value) {
+-                    SourceBucket::offer(
+-                        summary.by_island.entry((source.worker_type, domain, value)),
+-                        source.start,
+-                        ranked,
+-                    );
+-                }
+-            }
+         }
+-        summary
+     }
+
+     /// The source `worker` fetches from: the eligible source with the longest

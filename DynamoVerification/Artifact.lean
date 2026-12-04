@@ -3,6 +3,7 @@ import DynamoVerification.Envelope
 import DynamoVerification.Expiry
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
+import DynamoVerification.TransferChoice
 
 namespace DynamoVerification.Artifact
 
@@ -61,6 +62,57 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+private structure TransferAnswer where
+  localPrefix : Nat
+  selected : Option Nat
+  prefixBlocks : Option Nat
+
+private def decodeTransferSource (json : Json) : Except String TransferChoice.Source := do
+  let source : TransferChoice.Source := ⟨← field json "id", ← field json "start", ← field json "end"⟩
+  unless source.start < source.endBlock do
+    throw "expected a nonempty source interval"
+  pure source
+
+private def decodeTransferAnswer (json : Json) : Except String TransferAnswer := do
+  let answer : TransferAnswer := ⟨← field json "localPrefix", ← field json "selected",
+    ← field json "prefixBlocks"⟩
+  unless answer.selected.isSome == answer.prefixBlocks.isSome do
+    throw "source and resulting prefix must appear together"
+  pure answer
+
+private def checkTransferCases (json : Json) : Except String Verdict := do
+  header json "kv-transfer-source-choices"
+  let cases ← rows json "cases" fun value => do
+    let sources ← rows value "sources" decodeTransferSource
+    let answers ← rows value "answers" decodeTransferAnswer
+    unless decide (sources.map TransferChoice.Source.id).Nodup do
+      throw "duplicate source id"
+    unless !answers.isEmpty && decide (answers.map TransferAnswer.localPrefix).Nodup do
+      throw "expected at least one answer with unique local prefixes"
+    pure (sources, answers)
+  if cases.isEmpty then
+    throw "expected at least one transfer case"
+  let mut checked := 0
+  for ((sources, answers), index) in cases.zipIdx do
+    for answer in answers do
+      let predicted := TransferChoice.sourceFor sources answer.localPrefix
+      let expectedId := predicted.map TransferChoice.Source.id
+      let expectedPrefix := predicted.map TransferChoice.Source.endBlock
+      if expectedId != answer.selected || expectedPrefix != answer.prefixBlocks then
+        return ⟨.rejected, "transfer_source_mismatch", [
+          ("case", toJson index), ("localPrefix", toJson answer.localPrefix),
+          ("predictedId", toJson expectedId), ("observedId", toJson answer.selected),
+          ("predictedPrefixBlocks", toJson expectedPrefix),
+          ("observedPrefixBlocks", toJson answer.prefixBlocks)], none⟩
+      checked := checked + 1
+  return ⟨.accepted, "transfer_sources_match", [
+    ("cases", toJson cases.length), ("checked", toJson checked)], none⟩
+
+def checkTransferArtifact (json : Json) : Verdict :=
+  match checkTransferCases json with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
 
 private structure TraceRow (α : Type) where
   sequence : Nat

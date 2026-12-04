@@ -44,6 +44,42 @@ class DynoLeanTests(unittest.TestCase):
         self.assertEqual(verdict["schemaVersion"], 1)
         return result.returncode, verdict
 
+    def test_transfer_oracle_checks_ties_boundaries_and_the_returned_prefix(self):
+        case = {
+            "schemaVersion": 1,
+            "kind": "kv-transfer-source-choices",
+            "cases": [{
+                "sources": [
+                    {"id": 3, "start": 2, "end": 5},
+                    {"id": 2, "start": 0, "end": 4},
+                    {"id": 1, "start": 2, "end": 5},
+                ],
+                "answers": [
+                    {"localPrefix": 0, "selected": 2, "prefixBlocks": 4},
+                    {"localPrefix": 2, "selected": 1, "prefixBlocks": 5},
+                    {"localPrefix": 5, "selected": None, "prefixBlocks": None},
+                ],
+            }],
+        }
+        code, verdict = self.check("check-transfer", case)
+        self.assertEqual((code, verdict["status"], verdict["details"]["checked"]), (0, "accepted", 3))
+
+        answer = case["cases"][0]["answers"][1]
+        answer["prefixBlocks"] = 4
+        code, verdict = self.check("check-transfer", case)
+        self.assertEqual((code, verdict["reason"]), (1, "transfer_source_mismatch"))
+        self.assertEqual((verdict["details"]["predictedPrefixBlocks"],
+                          verdict["details"]["observedPrefixBlocks"]), (5, 4))
+
+        answer["prefixBlocks"] = 5
+        answer["selected"] = 3
+        code, verdict = self.check("check-transfer", case)
+        self.assertEqual((code, verdict["details"]["predictedId"]), (1, 1))
+
+        del answer["selected"]
+        code, verdict = self.check("check-transfer", case)
+        self.assertEqual((code, verdict["status"]), (2, "invalid_input"))
+
     def test_replays_late_cleanup_without_touching_the_replacement(self):
         code, verdict = self.check("replay", fixture("lease-retry.json"))
         self.assertEqual((code, verdict["status"], verdict["reward"]), (0, "accepted", None))

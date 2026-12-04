@@ -4,3 +4,5 @@ import DynamoVerification.Expiry
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
 import DynamoVerification.Trace
+import DynamoVerification.TransferChoice
+import DynamoVerification.TransferOrder

@@ -1,0 +1,19 @@
+diff --git a/lib/router/kv-hints/src/transfer.rs b/lib/router/kv-hints/src/transfer.rs
+index 3890fc5..919a37b 100644
+--- a/lib/router/kv-hints/src/transfer.rs
++++ b/lib/router/kv-hints/src/transfer.rs
+@@ -365,9 +365,12 @@ impl KvTransferSourceSummary {
+             by_island: FxHashMap::default(),
+             scope,
+         };
+-        // Buckets take offers in nondecreasing start order: roots first, then continuations.
++        // Keep the already-ordered root prefix out of the sort. The suffix can still
++        // contain roots, and the stable sort preserves their encounter order.
+         let mut sources: Vec<_> = sources.into_iter().collect();
+-        sources.sort_by_key(|source| source.start);
++        if let Some(first_continuation) = sources.iter().position(|source| source.start != 0) {
++            sources[first_continuation..].sort_by_key(|source| source.start);
++        }
+         for source in sources {
+             let ranked = RankedSource {
+                 choice: KvTransferSourceChoice {

@@ -50,6 +50,10 @@ PYTHONPATH="$PWD/vendor/dynamo/components/src" .venv/bin/python -B -m dynosim.ca
 
 The native capture and the Lean witness use different service models. The frozen native simulator completes three requests by 5 ms. Lean checks two completions by slot five in its serial, one-slot handoff model. These results are CPU simulation and formal model evidence. [Experiment commands](experiments/README.md) · [Native rows](dynosim/native-per-request.jsonl)
 
+## Compare router code candidates
+
+The KV-transfer experiment builds the pinned router code and an isolated patch, checks both arms with Lean, and captures paired CPU timings. Its report includes the measured suffix-sort gain and the regression from a different candidate. [Experiment commands and results](experiments/README.md#compare-dynamo-kv-transfer-candidates)
+
 ## Advance the Dynamo pin
 
 ```bash
