@@ -1,0 +1,14 @@
+diff --git a/lib/router/plugins/builtin/src/default/picker.rs b/lib/router/plugins/builtin/src/default/picker.rs
+index 9d9c697..e76638c 100644
+--- a/lib/router/plugins/builtin/src/default/picker.rs
++++ b/lib/router/plugins/builtin/src/default/picker.rs
+@@ -48,8 +48,5 @@ fn softmax_sample_index<T>(
+     let sum: f64 = probabilities.iter().sum();
+-    for probability in probabilities.iter_mut() {
+-        *probability /= sum;
+-    }
+     let mut cumulative = 0.0;
+     for (row, probability) in probabilities.iter().enumerate() {
+-        cumulative += probability;
++        cumulative += probability / sum;
+         if sample <= cumulative {

@@ -4,6 +4,7 @@ import DynamoVerification.Expiry
 import DynamoVerification.HashLayout
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
+import DynamoVerification.Picker
 import DynamoVerification.Projection
 import DynamoVerification.ProjectionFusion
 import DynamoVerification.Trace

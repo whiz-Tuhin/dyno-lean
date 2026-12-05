@@ -9,6 +9,7 @@ default-run = "dyno-lean-slot-trace"
 projection-bench = []
 transfer-bench = ["dep:dynamo-kv-hints", "dep:dynamo-kv-indexer"]
 hash-bench = ["dep:dynamo-kv-hashing", "dep:xxhash-rust"]
+picker-bench = []
 
 [dependencies]
 anyhow = "1"
@@ -34,3 +35,8 @@ required-features = ["hash-bench"]
 name = "load-projection"
 path = "src/bin/load-projection.rs"
 required-features = ["projection-bench"]
+
+[[bin]]
+name = "worker-picker"
+path = "src/bin/worker-picker.rs"
+required-features = ["picker-bench"]

@@ -75,3 +75,25 @@ The broader lazy-allocation patch slowed 512- and 2,048-token sparse multimodal 
 ## Slot-tracker projection
 
 The projection campaign pairs a Lean oracle and synthetic allocation measurements with Dynamo's deadline-driven Active Sequences replay. [Campaign status, commands, and results](PROJECTION-CAMPAIGN.md)
+
+## Default worker-picker sampling
+
+Run on Linux after `lake build` to compare the temperature-enabled picker.
+
+```bash
+python3 -B -m experiments.compare_picker --cpu 7 --output .lake/worker-picker
+```
+
+The candidate divides each weight by the sum as the cumulative scan reaches it. The sum and the order of arithmetic and comparisons stay the same for every reached row. The source-level benchmark compiles the exact sampler from each Dynamo checkout, with deterministic weights, fixed draws, and reused buffers. Its early, middle, and late draws expose how much of the pass the candidate can skip.
+
+The Lean proof equates eager normalization with division during traversal for the same ordered binary64 weights and draw. The executable checker compares the observed row against that model, including threshold equality and the last-row fallback. The full-policy benchmarks cover the production selection and lifecycle entry points. Temperature zero uses a separate minimum-cost path. [Lean model](../DynamoVerification/Picker.lean) · [Dynamo patch](patches/fuse-picker-normalization.patch)
+
+### Full-policy results
+
+The official Criterion runs used public Dynamo `607e59b69c36`. Its picker source is byte-identical to the recorded submodule's picker, so the direct experiment uses the repository pin. Both official arms passed 66 library and 21 default-policy tests. The official run alternated four separate-process pairs on one x86-64 P-core. Both release builds used optimization level 3, LTO disabled, and 16 codegen units.
+
+At temperature 0.7, the candidate was **1.25% slower at eight worker IDs** and **1.92% slower at 64**, using the median of paired Criterion slope ratios. Each was slower in all four pairs. The larger cases moved between about 1% faster and 1% slower. The eight-worker temperature-zero guard was 1.44% slower, and all lifecycle medians stayed within 1%. The official fixtures use two picker rows per worker ID.
+
+The x86-64 baseline used vector division for eager normalization. The candidate uses scalar division at reached rows. That helps explain why skipping divisions for a fixed early draw can look better in the isolated sampler. The full-policy results support keeping this as a measured experiment. [Official raw samples and build provenance](results/worker-picker-policy.json)
+
+The direct sampler comparison ran 16 pairs per cell and matched all 10 observed choices in both builds. Early draws were about 4–12% faster across the row counts. The 64-row late draw was 12% slower. The eight-row uniform case was about 29% faster. These cases use fixed draws and time the sampler body. [Direct paired samples](results/worker-picker-cpu.json)

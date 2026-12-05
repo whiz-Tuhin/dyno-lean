@@ -1,4 +1,5 @@
 import json
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -43,6 +44,31 @@ class DynoLeanTests(unittest.TestCase):
         verdict = json.loads(result.stdout)
         self.assertEqual(verdict["schemaVersion"], 1)
         return result.returncode, verdict
+
+    def test_picker_checks_binary64_threshold_and_last_row_fallback(self):
+        def bits(value):
+            return int.from_bytes(struct.pack(">d", value), "big")
+
+        weights = [bits(1.0), bits(1.0)]
+        # Seven sequential additions of 1/7 finish below the largest draw below 1.
+        cases = [
+            {"weights": weights, "sample": bits(0.5), "selected": 0},
+            {"weights": weights, "sample": bits(0.5) + 1, "selected": 1},
+            {"weights": [0, 0, 0], "sample": bits(0.25), "selected": 2},
+            {"weights": [bits(1.0)] * 7, "sample": bits(1.0) - 1, "selected": 6},
+        ]
+        artifact = {"schemaVersion": 1, "kind": "worker-picker-sampling", "cases": cases}
+        code, verdict = self.check("check-picker", artifact)
+        self.assertEqual((code, verdict["details"]["checked"]), (0, 4))
+
+        cases[1]["selected"] = 0
+        code, verdict = self.check("check-picker", artifact)
+        self.assertEqual((code, verdict["reason"]), (1, "picker_row_mismatch"))
+        self.assertEqual(verdict["details"], {"case": 1, "expectedRow": 1, "observedRow": 0})
+
+        cases[1]["sample"] = 2**64
+        code, verdict = self.check("check-picker", artifact)
+        self.assertEqual((code, verdict["status"]), (2, "invalid_input"))
 
     def test_hash_check_counts_eagle_boundary_and_reports_chain_mismatch(self):
         observation = {

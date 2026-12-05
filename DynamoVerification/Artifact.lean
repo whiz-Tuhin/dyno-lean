@@ -4,6 +4,7 @@ import DynamoVerification.Expiry
 import DynamoVerification.HashLayout
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
+import DynamoVerification.Picker
 import DynamoVerification.Projection
 import DynamoVerification.TransferChoice
 
@@ -64,6 +65,32 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+private def checkPickerCases (json : Json) : Except String Verdict := do
+  header json "worker-picker-sampling"
+  let cases ← rows json "cases" fun value => do
+    let weights : List Nat ← field value "weights"
+    let sample : Nat ← field value "sample"
+    let selected : Nat ← field value "selected"
+    unless !weights.isEmpty && (sample :: weights).all (· < 2 ^ 64) do
+      throw "expected nonempty weights and unsigned 64-bit binary64 values"
+    unless selected < weights.length do
+      throw "selected row lies outside the weights"
+    pure (weights, sample, selected)
+  if cases.isEmpty then
+    throw "expected at least one picker case"
+  for ((weights, sample, selected), index) in cases.zipIdx do
+    let values := weights.map (Float.ofBits ∘ Nat.toUInt64)
+    let predicted := Picker.normalizedPick values (Float.ofBits sample.toUInt64)
+    if predicted != selected then
+      return ⟨.rejected, "picker_row_mismatch", [
+        ("case", toJson index), ("expectedRow", toJson predicted), ("observedRow", toJson selected)], none⟩
+  return ⟨.accepted, "picker_rows_match", [("checked", toJson cases.length)], none⟩
+
+def checkPickerArtifact (json : Json) : Verdict :=
+  match checkPickerCases json with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
 
 private structure HashObservation where
   tokenCount : Nat

@@ -1,5 +1,6 @@
 use std::env;
 use std::error::Error;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -29,6 +30,27 @@ fn git_output(checkout: &Path, args: &[&str]) -> Result<Vec<u8>, Box<dyn Error>>
     Ok(output.stdout)
 }
 
+fn extract_picker_function(manifest: &Path) -> Result<(), Box<dyn Error>> {
+    let picker = manifest.join("../vendor/dynamo/lib/router/plugins/builtin/src/default/picker.rs");
+    println!("cargo:rerun-if-changed={}", picker.display());
+
+    let source = fs::read_to_string(&picker)?;
+    let start_marker = "fn softmax_sample_index<T>(";
+    let end_marker = "/// The (row, cost) pairs and softmax weights a sampled pick fills.";
+    let start = source
+        .find(start_marker)
+        .ok_or("could not find softmax_sample_index in the vendored picker")?;
+    let end = start
+        + source[start..]
+            .find(end_marker)
+            .ok_or("could not find the doc comment following softmax_sample_index")?;
+    let function = &source[start..end];
+
+    let out_dir = PathBuf::from(env::var("OUT_DIR")?);
+    fs::write(out_dir.join("softmax_sample_index.rs"), function)?;
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
     let checkout = manifest.join("../vendor/dynamo");
@@ -41,6 +63,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!("cargo:rustc-env=DYNAMO_BUILD_REVISION={revision}");
     println!("cargo:rustc-env=DYNAMO_BUILD_TRACKED_CHANGES={tracked_changes}");
+
+    if env::var_os("CARGO_FEATURE_PICKER_BENCH").is_some() {
+        extract_picker_function(&manifest)?;
+    }
+
     let head_ref = String::from_utf8(git_output(
         &checkout,
         &["rev-parse", "--symbolic-full-name", "HEAD"],
