@@ -118,6 +118,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "crossbeam-queue"
+version = "0.3.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0f58bbc28f91df819d0aa2a2c00cd19754769c2fad90579b3592b1c9ba7a3115"
+dependencies = [
+ "crossbeam-utils",
+]
+
+[[package]]
 name = "crossbeam-utils"
 version = "0.8.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -215,6 +224,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "dynamo-admission"
+version = "1.8.0"
+dependencies = [
+ "async-trait",
+ "dynamo-router-protocol",
+ "dynamo-session-affinity",
+ "dynamo-slot-tracker",
+ "dynamo-tokens",
+ "dynamo-worker-selection",
+ "futures-util",
+ "ordered-float",
+ "parking_lot",
+ "rustc-hash",
+ "serde",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "dynamo-kv-events"
 version = "1.8.0"
 dependencies = [
@@ -290,6 +320,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "dynamo-session-affinity"
+version = "1.8.0"
+dependencies = [
+ "blake3",
+ "dashmap",
+ "dynamo-router-protocol",
+ "serde",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "dynamo-slot-tracker"
 version = "1.8.0"
 dependencies = [
@@ -327,16 +371,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "dynamo-worker-selection"
+version = "1.8.0"
+dependencies = [
+ "async-trait",
+ "crossbeam-queue",
+ "dynamo-router-protocol",
+ "dynamo-session-affinity",
+ "dynamo-slot-tracker",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
 name = "dyno-lean-slot-trace"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "dynamo-admission",
  "dynamo-kv-hashing",
  "dynamo-kv-hints",
  "dynamo-kv-indexer",
  "dynamo-router-protocol",
  "dynamo-slot-tracker",
  "serde_json",
+ "tokio",
  "xxhash-rust",
 ]
 
@@ -591,6 +653,15 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "ordered-float"
+version = "4.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7bb71e1b3fa6ca1c61f383464aaf2bb0e2f8e772a1f01d486832464de363b951"
+dependencies = [
+ "num-traits",
+]
 
 [[package]]
 name = "parking_lot"

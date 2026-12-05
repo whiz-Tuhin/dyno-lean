@@ -8,6 +8,7 @@ use std::process::Command;
 const INPUTS: &[&str] = &[
     "Cargo.toml",
     "Cargo.lock",
+    "lib/router/admission",
     "lib/router/protocol",
     "lib/router/slot-tracker",
     "lib/tokens",
