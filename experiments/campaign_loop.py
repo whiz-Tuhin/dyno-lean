@@ -204,8 +204,10 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
         offered = sum(arm["requests"] for arm in arms)
         qualified = sum(arm["offeredLoad"]["qualifiedRequests"] for arm in arms)
         mode = "A/B" if job.get("candidate") else "A/A"
+        ttft = 100 * (receipt["medianPairedRatios"]["ttftMs.p95"] - 1)
         serving.append(f"- **{mode} at {job['rate']:,} requests/s.** {qualified:,} of {offered:,} "
-                       f"offers met both latency objectives. [Paired results]({path.relative_to(state)})")
+                       f"offers met both latency objectives. Median paired TTFT p95 {ttft:+.2f}%. "
+                       f"[Paired results]({path.relative_to(state)})")
     for path, result in recent:
         if result["measurementScope"] in ("component CPU", "live CPU") and result["evidence"]:
             showcase.append(f"- **{result['outcome']} · {result['measurementScope']}**. "
