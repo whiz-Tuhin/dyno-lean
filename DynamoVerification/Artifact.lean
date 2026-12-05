@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import DynamoVerification.EngineReplay
 import DynamoVerification.Envelope
 import DynamoVerification.Expiry
 import DynamoVerification.HashLayout
@@ -65,6 +66,32 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+private def engineRequest (row : Json) : Except String EngineReplay.Request := do
+  return ⟨← nonemptyField row "id", ← field row "arrivalUs", ← field row "inputTokens",
+    ← field row "outputTokens"⟩
+
+private def checkEngineReplay (workload observations : Json) : Except String Verdict := do
+  header workload "engine-replay-workload"
+  header observations "engine-replay-completions"
+  let limits : EngineReplay.Limits := ⟨← field workload "ttftUs", ← field workload "meanItlUs"⟩
+  let offered ← rows workload "requests" engineRequest
+  if offered.isEmpty then throw "expected at least one offered request"
+  let completed ← rows observations "requests" fun row => do
+    let completion : EngineReplay.Completion :=
+      ⟨← engineRequest row, ← field row "firstTokenUs", ← field row "lastTokenUs",
+        ← field row "terminalUs"⟩
+    return completion
+  let counts := [("offered", toJson offered.length), ("completed", toJson completed.length)]
+  match EngineReplay.check limits offered completed with
+  | none => return ⟨.rejected, "invalid_completion_ledger", counts, none⟩
+  | some qualifying => return ⟨.accepted, "completion_ledger_checked",
+      counts ++ [("qualifying", toJson qualifying)], none⟩
+
+def checkEngineReplayArtifacts (workload observations : Json) : Verdict :=
+  match checkEngineReplay workload observations with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
 
 private def checkPickerCases (json : Json) : Except String Verdict := do
   header json "worker-picker-sampling"

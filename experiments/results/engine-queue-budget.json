@@ -1,0 +1,2766 @@
+{
+  "schemaVersion": 1,
+  "kind": "dynamo-native-cpu-engine-queue-replay",
+  "producer": {
+    "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "dynamoTrackedOrUntrackedChanges": false,
+    "implementationSha256": {
+      "aisim/_runtime": "9d141aae8190788c43b9f675b95036f11067557e67870dd3d779930313678255",
+      "dynamo/_core": "ee34dfc32e75de27c4c8d988a030e0d84b4dfc51a03958f1e55fcfe37b30ad5b",
+      "dynamo/replay/simulation.py": "e7b51b2b6ca45e3ae5b7e0788ce28f45c571dc4e22bb3f7351659d0d0a5b0f1d"
+    },
+    "outputRequirements": {
+      "capture_per_request": true
+    },
+    "packages": {
+      "ai-dynamo": "1.8.0.dev20261204",
+      "ai-dynamo-runtime": "1.8.0.dev20261204",
+      "aisim": "0.15.0.dev202611230000000114"
+    },
+    "pythonVersion": "3.12.16",
+    "runner": "dynamo.replay.simulation.DynamoReplayRunnerFactory"
+  },
+  "checkerSha256": "34ee1f4d1581c6fc934550f69e838f35ba402f23e4e4c419b529e9a6dc69d86f",
+  "runnerSha256": "6fa37620a0b450b0e6f214a400beff24e0799a164db34e59375d466e296dee03",
+  "numAggregatedWorkers": 2,
+  "maxTtftMs": 30,
+  "maxMeanItlMs": 3,
+  "runs": 120,
+  "checkedCompletions": 5760,
+  "workloads": [
+    {
+      "workload": {
+        "arrival_interval_ms": 1.0,
+        "arrival_seed": 42,
+        "isl": 64,
+        "load_type": "constant_rate",
+        "osl": 8,
+        "request_count": 48,
+        "shared_prefix_ratio": 0,
+        "turns_per_session": 1
+      },
+      "workloadSha256": "3385779fce1bcdfdb928311b2ef4efe12c9f7d7d983e753d62802de48ab9402b",
+      "cases": [
+        {
+          "backendModel": "vllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "vllm",
+            "max_num_batched_tokens": 32,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 22
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "c2b29c14c08c60f61264e8386e13d3d1215e2efef879084aa9c0445a470cf3a4",
+              "nativeSloQualified": 22,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 22
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "785591cdfb56775d2e776206bab71c5ac61d5e2f4095fea121e85f22287e9d6a",
+              "nativeSloQualified": 22,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 22
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "443e108301bac84a167ec3ee242ad763e20101e3f492740fa3fc0d75608cd0dc",
+              "nativeSloQualified": 22,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 22
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "d9326546cf4b8d8c49f3ebf8fb80997b7c0c648ec5c91c1a93cd1bc2e8ed42d0",
+              "nativeSloQualified": 22,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 22
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "07f63bd0bc30ea540192d9f4b9d6524867f2f620122dc42ceadc2d18789d3b3d",
+              "nativeSloQualified": 22,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "vllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "vllm",
+            "max_num_batched_tokens": 32,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 10
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "06f90fa0655074004e34ed2fc798d925d938b38177668c0c2bcab37f0ae56318",
+              "nativeSloQualified": 10,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 10
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "06f90fa0655074004e34ed2fc798d925d938b38177668c0c2bcab37f0ae56318",
+              "nativeSloQualified": 10,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 10
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "774587fcc3d13ce0fa8fc9a1643db3e323f4fa6d9aa1297710deff8a26efa283",
+              "nativeSloQualified": 10,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 10
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "06f90fa0655074004e34ed2fc798d925d938b38177668c0c2bcab37f0ae56318",
+              "nativeSloQualified": 10,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 10
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "774587fcc3d13ce0fa8fc9a1643db3e323f4fa6d9aa1297710deff8a26efa283",
+              "nativeSloQualified": 10,
+              "routedViaQueue": 44
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "vllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "vllm",
+            "max_num_batched_tokens": 96,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "8d398fcca8b395731fb0b676ec9a4e534bbd8b099304acb9adb8a98afc8017c2",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "46306230cdb9f97971c49295dda371fc0b5a137ce66f3b790da6236af81a707a",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "4cdbc2d6fb7ee3d9ebe132ce8105fff22f82f4cffe8bbf2c8d65e71e88e299b8",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "cc6c37f1f9df22601e4d9d4d925984d98b960990387d33da8263bd6791be7652",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "50ab75953a8f35219c24302da3b16e042402f7813372ddca1a224c64eeb534f4",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "vllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "vllm",
+            "max_num_batched_tokens": 96,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "bf00a3f4328d63b58127f2d14fe741473db80d39ac4c287fe017a500b2a1e8bd",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "c680bdb73e910274a838ec2cb6fc3fbc1470b4c0df7c3a3e3c14cc7e7b31d38c",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "68aced0007cc04f033489d13b1a96ada96e95c9a082e97a96d1cc2b842ff0fce",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "c680bdb73e910274a838ec2cb6fc3fbc1470b4c0df7c3a3e3c14cc7e7b31d38c",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "c680bdb73e910274a838ec2cb6fc3fbc1470b4c0df7c3a3e3c14cc7e7b31d38c",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 44
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "sglang",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "sglang",
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "sglang": {
+              "chunked_prefill_size": 32
+            },
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "306bbbb6cf92f891181a4fd153d812ea844066855cdcb57f7a971056adcfae81",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "c556abfdc1d2a98a5b6d3692bf65362885ab0b3774e3fd89deeddd568123c335",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "0e477e9114241cc55321c1be790a910c1b5f8aa1188ead847fc5e5901e7a9e89",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "2eef0b208f02276a456c8229a3503de7e95623115d88bce50dd03f950d98adae",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "e04d7e3b1d3b99a89a2d31abbc175f42ff653d340e471d1d54275905348a6598",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "sglang.chunked_prefill_size"
+        },
+        {
+          "backendModel": "sglang",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "sglang",
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "sglang": {
+              "chunked_prefill_size": 32
+            },
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "2bfb58cde32e87f97bdb0664711d3475b028f8c987b238705d834713396435e3",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "6a13ff6ec47c237a1a36d7363290991c6bafb7147b7e9caa2a9fe9b24b9837f6",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "d784ab728ec3a823c1c5a717194073d153445fae4a568e833c8ebe0ba539ccb1",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "276d39fc9ab7b825e1624a16da371d386fc885db5a5e512397597390fe7cf5e8",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "acfcfd4caa99a7e4f52928371425e51018feb87cb7e120163048eb5673ad8bbb",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "sglang.chunked_prefill_size"
+        },
+        {
+          "backendModel": "sglang",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "sglang",
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "sglang": {
+              "chunked_prefill_size": 96
+            },
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "f3fcfd172422d37aeeb1096ca062b6be6abf96c80807b0ee3d2d202b3232454d",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "61113359dc15a0a10cdc65419f42334fe68fd4e13a7348add243eb943667cbc6",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "fd3bcf46c68b4eb223c70dc66a189bd4cfbaacf6af1705570bf546a90a5ced78",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "31388eaff0fd97f221d63ded06c0e3f5a2ae524b08ec59bbc6b25e44d203dd94",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "9f87763fa8fa3e43cb5ec3673c0c8fe166f2d44cd1bafcf19c277c9fae84568e",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "sglang.chunked_prefill_size"
+        },
+        {
+          "backendModel": "sglang",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "sglang",
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "sglang": {
+              "chunked_prefill_size": 96
+            },
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "26a483f3b98e8e4735eb4acc5c44a5820d39e499f03c7e513362498ee64afd3f",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "4111a858404249130d462e1d015dc676f974399ff6799492e359d162272802e0",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "86173bfdd2d42252d2446358dfff60468dee9aeb14e62060eb29de8d445eff22",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "3379e45d63b0ca13437e9ae1856459f6d9743afbf8f9689a217c80b898241f0a",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "e79b4358ca6d934a42635fb9c2b10ad560a975de48e7bbb984eadc7b59dbc9a7",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "sglang.chunked_prefill_size"
+        },
+        {
+          "backendModel": "trtllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "trtllm",
+            "max_num_batched_tokens": 32,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 24
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "ed53dce97feeba77b28bcbeadea4f713e0a46a1edbc086e3145d6096da2c6db7",
+              "nativeSloQualified": 24,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 24
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "d0e0392b83d22e596d0c58e37f2c019a6e024a897bdc21e0266323044b65e12c",
+              "nativeSloQualified": 24,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 24
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "70c4fce12ffb2eb7a512da7ee7e0749f8259e8641099c82b97e2fc98baa41da4",
+              "nativeSloQualified": 24,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 24
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "4d2dbf8c67bb048dd8cca2d0a1bf200149b6b7fc91383e329386d92cf548386d",
+              "nativeSloQualified": 24,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 24
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "7eb54add0727f63fb8bee4f1a002912455e21bd8423aeaba3b25c466e79c98d8",
+              "nativeSloQualified": 24,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "trtllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "trtllm",
+            "max_num_batched_tokens": 32,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 16
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "5e54e7b707d02181653545d1a9b65b85228eeb5767c8207c811efec251bfc492",
+              "nativeSloQualified": 16,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 16
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "5e54e7b707d02181653545d1a9b65b85228eeb5767c8207c811efec251bfc492",
+              "nativeSloQualified": 16,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 16
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "5e54e7b707d02181653545d1a9b65b85228eeb5767c8207c811efec251bfc492",
+              "nativeSloQualified": 16,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 16
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "5e54e7b707d02181653545d1a9b65b85228eeb5767c8207c811efec251bfc492",
+              "nativeSloQualified": 16,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 16
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "5e54e7b707d02181653545d1a9b65b85228eeb5767c8207c811efec251bfc492",
+              "nativeSloQualified": 16,
+              "routedViaQueue": 44
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "trtllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "trtllm",
+            "max_num_batched_tokens": 96,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "03fded5ba38ce1a68069aeed98bbfc1456140963ca2b16f0f8911c4fbb3f6aca",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "fe533151184ea5429b65de8cf12413bec3d4d052d4142a5a7f1d39e8910098d6",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "d6e3e6a2df486fdd20f3d7a3437ecd3da42622a5b0a4edd436138c30919777fd",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "8222ad14c40b6db119242b7e221736f1b26f31a55300af32b8a2721eb7f28ff1",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "51cae224db3a10796417a5e0df897bf367fff7c297752cfbcf5601c0b8cc12a6",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "trtllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "trtllm",
+            "max_num_batched_tokens": 96,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "5f31b1c20e1241a9f362ad0c649a10dc41bc27b28a293cca270854e001eede20",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 31
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "9f66087dde2202415c1a2b6b252613240e70ec2a3cab50faf66bbc7beb283a17",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 30
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "e03bd995014685d576569606ce4fbf03f38606083eddc9998ecb44cecef23002",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 31
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "8e179c6ece74fb869c111e7ce7c98fb1ef82a992ec67c16ce4256cfecc7243c9",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 30
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "5f31b1c20e1241a9f362ad0c649a10dc41bc27b28a293cca270854e001eede20",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 31
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "max_num_batched_tokens"
+        }
+      ]
+    },
+    {
+      "workload": {
+        "arrival_interval_ms": 0.5,
+        "arrival_seed": 42,
+        "isl": 64,
+        "load_type": "constant_rate",
+        "osl": 8,
+        "request_count": 48,
+        "shared_prefix_ratio": 0,
+        "turns_per_session": 1
+      },
+      "workloadSha256": "a7f78648728975e4aa8a33aa057f411b37936493e36117ca2d92e7daca11bb0f",
+      "cases": [
+        {
+          "backendModel": "vllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "vllm",
+            "max_num_batched_tokens": 32,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 16
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "3050bcff408a2bee861e5987ee0ccfcc55ceac00bd3dcc3a1f533cfc0f11ac8e",
+              "nativeSloQualified": 16,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 16
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "672847039d4c44a26f9b1ad6793606841ec696f2875ec2320628182b78ffcee7",
+              "nativeSloQualified": 16,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 16
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "116974143200fa4254b7c09ff8a23012ad2e3d2361786fd35c9907eda08815e4",
+              "nativeSloQualified": 16,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 16
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "8bd81eb0e779b23ce3e0a6f6c3cdc782062e515eb33d7d0edc74b9aea5e9ea26",
+              "nativeSloQualified": 16,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 17
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "7ff7a1c1fb40804125d9b98e70ab790113bcc63ee3acd6c810fd3198c2d4f762",
+              "nativeSloQualified": 17,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "vllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "vllm",
+            "max_num_batched_tokens": 32,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 10
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "f3a675ad1f7c70a4efe31d0ac05d65d1a2d8eb5cd63d7772e7cfeea431ba6c8c",
+              "nativeSloQualified": 10,
+              "routedViaQueue": 46
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 10
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "f3a675ad1f7c70a4efe31d0ac05d65d1a2d8eb5cd63d7772e7cfeea431ba6c8c",
+              "nativeSloQualified": 10,
+              "routedViaQueue": 46
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 10
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "0b111deaab1d48e47b803a919dc967dfa424e7b30a334e50a753f670c0c15519",
+              "nativeSloQualified": 10,
+              "routedViaQueue": 46
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 10
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "f3a675ad1f7c70a4efe31d0ac05d65d1a2d8eb5cd63d7772e7cfeea431ba6c8c",
+              "nativeSloQualified": 10,
+              "routedViaQueue": 46
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 10
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "0b111deaab1d48e47b803a919dc967dfa424e7b30a334e50a753f670c0c15519",
+              "nativeSloQualified": 10,
+              "routedViaQueue": 46
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "vllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "vllm",
+            "max_num_batched_tokens": 96,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 46
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "659c8a6742e01981ca010d5bc675d28ff250e52821565d73420bf1e973e4ac3a",
+              "nativeSloQualified": 46,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 46
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "f9088eaaa28be36b7f6f0a15ee0b1c3e60a287ca244ec299903e6c9ff3cf2a4e",
+              "nativeSloQualified": 46,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 46
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "93a1bf4d47571dbec4c37a4085821506a412dfca47ea5c92f5e95e0d216eea1c",
+              "nativeSloQualified": 46,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 46
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "5041a64a57ff8db9ec23e5e3e605dbb6aa72134ed2eceb99a3fcaf90b7112484",
+              "nativeSloQualified": 46,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 46
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "0b81b99f072367b24fdb9b0370aec0014c902aa74cb9e5f6102a3600615da456",
+              "nativeSloQualified": 46,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "vllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "vllm",
+            "max_num_batched_tokens": 96,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 20
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "c4b1637bf3ac0f4fac7899d4623c0ce13aae3c828efabf16310955662ff5e176",
+              "nativeSloQualified": 20,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 20
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "81c352d76a49138afa8229d99d6687d332a14db7ae2f096e319f37c8a54713b9",
+              "nativeSloQualified": 20,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 20
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "c4b1637bf3ac0f4fac7899d4623c0ce13aae3c828efabf16310955662ff5e176",
+              "nativeSloQualified": 20,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 20
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "81c352d76a49138afa8229d99d6687d332a14db7ae2f096e319f37c8a54713b9",
+              "nativeSloQualified": 20,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 20
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "81c352d76a49138afa8229d99d6687d332a14db7ae2f096e319f37c8a54713b9",
+              "nativeSloQualified": 20,
+              "routedViaQueue": 44
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "sglang",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "sglang",
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "sglang": {
+              "chunked_prefill_size": 32
+            },
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "84066be11aecd610d1cd04de500e58114af7834ed52d16061d32d39b3d490df4",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "6aba244a22a70605311af2be205078dc5586750e6048e49a9b13102285a5d8a2",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "1ad2d86dd8fea664d1402bce152aee2f02a04804ea2f091efd56eb379b07e23e",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "ec0fa8a3520c6ba42f8ce14ed08ab0c3501af0e3d6a4ad53f125493f8bd17f89",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "4e708702b47fa85316b40801c3455f89f6cdbac259b1efd0ff375812efff0363",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "sglang.chunked_prefill_size"
+        },
+        {
+          "backendModel": "sglang",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "sglang",
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "sglang": {
+              "chunked_prefill_size": 32
+            },
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "eac84b7b057a937a82bd4a7c2db6164e401b3f62f08af12d6827f4aabf968dce",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "5318eecfc5f1b98ad3343063a5fc5850177260b535ac65a6357f64c866ea6868",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "6e8f9b7c68603f6aa4a18acc80c89b1a529e7416bbcccb2ad09d97c824cff4b3",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "21dcb144d09d4822577dac99ac90e851eacfba22943e0eca7c860ba008c114fa",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 30
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "0f8b100f6ff3a4c5cdb09c9692170627b4aa50f30a91eca9e015eecd3dc736f8",
+              "nativeSloQualified": 30,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "sglang.chunked_prefill_size"
+        },
+        {
+          "backendModel": "sglang",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "sglang",
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "sglang": {
+              "chunked_prefill_size": 96
+            },
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "59ea21329134744a232c27b7549db5fd55782f787de05ac421062bc674960c75",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "3cb18a1b1f0f14dbf14c250bbe1ba92796028df855483e1933b3729e623bb4a1",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "6814930392e008ae8709e73dae0b1b96f0f7b26500ab7a3aab59c3f03109eb8d",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "b050574ae972617dbb27f9f23d874242af0194489ffd064de8cc50a857d50eb0",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "9cef64a021785934603b2ecc2675a4183b0f496eb1f3bddc8123b79fbda9a477",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "sglang.chunked_prefill_size"
+        },
+        {
+          "backendModel": "sglang",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "sglang",
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "sglang": {
+              "chunked_prefill_size": 96
+            },
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "8b596a2a6614ebceddbc646931deb033728017ba36c43d1304a26c84653c9be9",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "72b32585db114f31130087c71eefa15de5afc625c22b2a121a68accc179cdbb7",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "beabeb48d9496bad93d0777c0c27eb05a5842d200e215b13d3f8d7dfa0a543fe",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "b3a0e663cb1398f15686de3d15beac653f0089a86bd77c08c06223e98329fb71",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "ea42304dfff191f1d9a5e76acf3e9d613b33c9ec0029919ce93f6558c6101a2e",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "sglang.chunked_prefill_size"
+        },
+        {
+          "backendModel": "trtllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "trtllm",
+            "max_num_batched_tokens": 32,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 18
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "999e1a0bf78298f4173f1b396d3881573daf2c162ebd502b95de42689aee1b32",
+              "nativeSloQualified": 18,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 18
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "4f225cd7bc53b1adae38f5c9b0e53086ed3696b85568c16a119719ee30a86509",
+              "nativeSloQualified": 18,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 18
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "4779065fb68405b582971b76652f52a4e38c2bfabe0519709b5dbf87e99164ec",
+              "nativeSloQualified": 18,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 18
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "1911bd02d9bd780b04d9f500732af530a15127f6a62bdb3626d2ad2a7214ea63",
+              "nativeSloQualified": 18,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 18
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "555e04125e75db3a44fb26ac5ec140048bb742c4d3c3fe8bdd5867ae20f8550a",
+              "nativeSloQualified": 18,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "trtllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "trtllm",
+            "max_num_batched_tokens": 32,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 12
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "56784d9572d89d726c420b525e1e5414601df33c8cf17d69bd20bd250d3e7195",
+              "nativeSloQualified": 12,
+              "routedViaQueue": 46
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 12
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "6f6944569e45422ef34634b133571735f6f13c9da797c80b792e496145438ebb",
+              "nativeSloQualified": 12,
+              "routedViaQueue": 46
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 12
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "56784d9572d89d726c420b525e1e5414601df33c8cf17d69bd20bd250d3e7195",
+              "nativeSloQualified": 12,
+              "routedViaQueue": 46
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 12
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "6f6944569e45422ef34634b133571735f6f13c9da797c80b792e496145438ebb",
+              "nativeSloQualified": 12,
+              "routedViaQueue": 46
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 12
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "6f6944569e45422ef34634b133571735f6f13c9da797c80b792e496145438ebb",
+              "nativeSloQualified": 12,
+              "routedViaQueue": 46
+            }
+          ],
+          "tokenBudget": 32,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "trtllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "trtllm",
+            "max_num_batched_tokens": 96,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": null,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "badc84c5e5987dc1513788354fb121e0e44b47ebccf96917aa90b83570ba8af2",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "58c252c658a27d3e77500d4503dc1077c3e59c3ef58bc3a8a668092b7fddcd8f",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "7210f918da1864445945d9d5f62845f611b4102c0dd4d63d005865a80feefef1",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "1eda562fc7e699eecba74feca7a56d6f8b38698b919524cfe4235a8230bf63ab",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "1613e623404a7620c3a7d11e33df57afe4d716665545a5abdbfb65966b792b3e",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 0
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "max_num_batched_tokens"
+        },
+        {
+          "backendModel": "trtllm",
+          "engineArgs": {
+            "block_size": 4,
+            "dp_size": 1,
+            "enable_chunked_prefill": true,
+            "enable_prefix_caching": false,
+            "engine_type": "trtllm",
+            "max_num_batched_tokens": 96,
+            "max_num_seqs": 16,
+            "num_gpu_blocks": 128,
+            "timing_model": {
+              "decode_ms": 1.0,
+              "prefill_ms": 1.0,
+              "type": "fixed"
+            },
+            "worker_type": "aggregated"
+          },
+          "routerConfig": {
+            "router_queue_threshold": 0.35,
+            "router_temperature": 0.0
+          },
+          "samples": [
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "f2557d155a6f06f9f567b79baccc69cc48f09f82188e5f7bf2e445791b484475",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "444573543a03d470606d30321c7774e77c6a1351ec65a1c46bd3e6a02e7eddac",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "f2557d155a6f06f9f567b79baccc69cc48f09f82188e5f7bf2e445791b484475",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "444573543a03d470606d30321c7774e77c6a1351ec65a1c46bd3e6a02e7eddac",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 44
+            },
+            {
+              "leanVerdict": {
+                "details": {
+                  "completed": 48,
+                  "offered": 48,
+                  "qualifying": 48
+                },
+                "reason": "completion_ledger_checked",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "nativeCompleted": 48,
+              "nativeRowsSha256": "444573543a03d470606d30321c7774e77c6a1351ec65a1c46bd3e6a02e7eddac",
+              "nativeSloQualified": 48,
+              "routedViaQueue": 44
+            }
+          ],
+          "tokenBudget": 96,
+          "tokenKnob": "max_num_batched_tokens"
+        }
+      ]
+    }
+  ]
+}

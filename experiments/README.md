@@ -101,3 +101,7 @@ The direct sampler comparison ran 16 pairs per cell and matched all 10 observed 
 ## Live serving
 
 The HTTP experiment pairs independently built Dynamo frontends against the same worker build and verifies output completion and router activity. [Commands and measured results](LIVE-SERVING.md)
+
+## Dynamo admission and engine scheduling
+
+The CPU replay varies Dynamo's queue threshold and modeled engine token budgets. Lean independently checks the offered and completed request ledgers and recomputes SLO-qualified completions. [Cross-system source review, commands, and results](ENGINE-SCHEDULING.md)
