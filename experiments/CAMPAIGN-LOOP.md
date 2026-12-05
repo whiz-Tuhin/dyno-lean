@@ -2,7 +2,7 @@
 
 The Linux workstation runs `dyno-lean-campaign.timer` through its user systemd manager. The timer starts a round every two hours on Pacific time. The timer catches up once when the workstation comes back after a missed interval. The user manager has lingering enabled, so the timer can run with your Mac disconnected.
 
-Each round runs three Codex CLI agents in order. A GPT‑6.2 Sol designer chooses one bounded experiment at extra-high effort. A GPT‑6 Luna executor runs it at max effort in the isolated checkout. A GPT‑6.2 Sol reviewer audits the evidence at high effort. The designer and reviewer use read-only shells. The executor uses workspace-write, and the round has a 30-minute service timeout. The checkout starts from the framework and Dynamo revisions installed at setup and can accumulate local experiment changes.
+Each round runs three Codex CLI agents in order. A GPT‑6.2 Sol designer chooses one bounded experiment at extra-high effort. A GPT‑6 Luna executor runs it at max effort in the isolated checkout. A GPT‑6.2 Sol reviewer audits the evidence at high effort. The designer and reviewer use read-only shells. The executor uses workspace-write, and the round has a 30-minute service timeout. A clean checkout can fast-forward to the local framework revision while the Dynamo pin is the same. Local experiment edits and divergent history stay in the checkout.
 
 ## Follow the work
 
