@@ -1,6 +1,7 @@
-use std::alloc::{GlobalAlloc, Layout, System};
+#[path = "../allocation_count.rs"]
+mod allocation_count;
+
 use std::hint::black_box;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
@@ -25,45 +26,6 @@ const TOKEN_WORDS: [u32; 8] = [
     0xffff_fffe,
     0xffff_ffff,
 ];
-
-static COUNT_ALLOCATIONS: AtomicBool = AtomicBool::new(false);
-static ALLOCATION_COUNT: AtomicUsize = AtomicUsize::new(0);
-
-struct CountingAllocator;
-
-#[global_allocator]
-static GLOBAL_ALLOCATOR: CountingAllocator = CountingAllocator;
-
-unsafe impl GlobalAlloc for CountingAllocator {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        if COUNT_ALLOCATIONS.load(Ordering::Relaxed) {
-            ALLOCATION_COUNT.fetch_add(1, Ordering::Relaxed);
-        }
-        // SAFETY: forwarding the caller-provided layout to the system allocator.
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        if COUNT_ALLOCATIONS.load(Ordering::Relaxed) {
-            ALLOCATION_COUNT.fetch_add(1, Ordering::Relaxed);
-        }
-        // SAFETY: forwarding the caller-provided layout to the system allocator.
-        unsafe { System.alloc_zeroed(layout) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        // SAFETY: forwarding the original pointer and layout to the system allocator.
-        unsafe { System.dealloc(ptr, layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        if COUNT_ALLOCATIONS.load(Ordering::Relaxed) {
-            ALLOCATION_COUNT.fetch_add(1, Ordering::Relaxed);
-        }
-        // SAFETY: forwarding the caller-provided pointer and layouts to the system allocator.
-        unsafe { System.realloc(ptr, layout, new_size) }
-    }
-}
 
 #[derive(Clone, Copy)]
 enum Shape {
@@ -238,24 +200,6 @@ fn output_checksum(output: &HashOutput) -> u64 {
     }
 }
 
-struct CountGuard;
-
-impl Drop for CountGuard {
-    fn drop(&mut self) {
-        COUNT_ALLOCATIONS.store(false, Ordering::SeqCst);
-    }
-}
-
-fn count_one_operation(input: &BenchInput) -> usize {
-    COUNT_ALLOCATIONS.store(false, Ordering::SeqCst);
-    ALLOCATION_COUNT.store(0, Ordering::SeqCst);
-    COUNT_ALLOCATIONS.store(true, Ordering::SeqCst);
-    let guard = CountGuard;
-    black_box(hash_once(input));
-    drop(guard);
-    ALLOCATION_COUNT.load(Ordering::SeqCst)
-}
-
 fn bench(shape_name: &str, token_count: usize, iterations: usize) -> Result<Value> {
     if iterations == 0 {
         bail!("iterations must be positive");
@@ -272,7 +216,9 @@ fn bench(shape_name: &str, token_count: usize, iterations: usize) -> Result<Valu
         keyed_block_seed: keyed_block_seed()?,
     };
 
-    let allocations_per_operation = count_one_operation(&input);
+    let allocations_per_operation = allocation_count::count_allocations(|| {
+        black_box(hash_once(&input));
+    });
     let checksum = output_checksum(&hash_once(&input));
     let start = Instant::now();
     for _ in 0..iterations {

@@ -4,6 +4,7 @@ import DynamoVerification.Expiry
 import DynamoVerification.HashLayout
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
+import DynamoVerification.Projection
 import DynamoVerification.TransferChoice
 
 namespace DynamoVerification.Artifact
@@ -160,6 +161,87 @@ private def checkTransferCases (json : Json) : Except String Verdict := do
 
 def checkTransferArtifact (json : Json) : Verdict :=
   match checkTransferCases json with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
+
+private structure ProjectionObservation where
+  workerRank : Projection.WorkerRank
+  blocks : Projection.Blocks
+
+private structure ProjectionCase where
+  registeredRanks : List Projection.WorkerRank
+  activePrompts : List Projection.ActivePrompt
+  query : Option (List Nat)
+  projections : List ProjectionObservation
+
+private def decodeProjectionRank (json : Json) : Except String Projection.WorkerRank := do
+  let workerRank : Projection.WorkerRank := ⟨← field json "workerId", ← field json "rank"⟩
+  unless workerRank.workerId < 2 ^ 64 do
+    throw "workerId must fit in an unsigned 64-bit integer"
+  unless workerRank.rank < 2 ^ 32 do
+    throw "rank must fit in an unsigned 32-bit integer"
+  pure workerRank
+
+private def validateProjectionSequence (key : String) (hashes : List Nat) : Except String Unit := do
+  unless hashes.all (· < 2 ^ 64) do
+    throw s!"{key}: expected unsigned 64-bit sequence hashes"
+
+private def decodeProjectionCase (json : Json) : Except String ProjectionCase := do
+  let registeredRanks ← rows json "registeredRanks" decodeProjectionRank
+  let registered := Std.HashSet.ofList registeredRanks
+  unless registered.size == registeredRanks.length do
+    throw "registeredRanks contains a duplicate worker rank"
+  let activePrompts ← rows json "activePrompts" fun value => do
+    let workerRank ← decodeProjectionRank value
+    unless registered.contains workerRank do
+      throw "expected a registered worker rank"
+    let sequence ← field value "sequence"
+    validateProjectionSequence "sequence" sequence
+    pure (⟨workerRank, sequence⟩ : Projection.ActivePrompt)
+  let query ← field json "query"
+  validateProjectionSequence "query" (query.getD [])
+  let projections ← rows json "projections" fun value => do
+    let workerRank ← decodeProjectionRank value
+    let blocks : Projection.Blocks := ⟨← field value "overlapBlocks", ← field value "additionalActiveBlocks"⟩
+    pure (⟨workerRank, blocks⟩ : ProjectionObservation)
+  pure ⟨registeredRanks, activePrompts, query, projections⟩
+
+private def projectionRankDetails (index : Nat) (workerRank : Projection.WorkerRank) : List (String × Json) :=
+  [("case", toJson index), ("workerId", toJson workerRank.workerId), ("rank", toJson workerRank.rank)]
+
+private def projectionBlocksJson (blocks : Projection.Blocks) : Json :=
+  Json.mkObj [
+    ("overlapBlocks", toJson blocks.overlapBlocks), ("additionalActiveBlocks", toJson blocks.additionalActiveBlocks)]
+
+private def checkProjectionCases (json : Json) : Except String Verdict := do
+  header json "slot-tracker-projections"
+  let cases ← rows json "cases" decodeProjectionCase
+  if cases.isEmpty then
+    throw "expected at least one projection case"
+  let mut checked := 0
+  for (observation, index) in cases.zipIdx do
+    let registered := Std.HashSet.ofList observation.registeredRanks
+    let mut seen : Std.HashSet Projection.WorkerRank := {}
+    for actual in observation.projections do
+      let workerRank := actual.workerRank
+      let details := projectionRankDetails index workerRank
+      unless registered.contains workerRank do
+        return ⟨.rejected, "unexpected_projection_rank", details, none⟩
+      if seen.contains workerRank then
+        return ⟨.rejected, "duplicate_projection_rank", details, none⟩
+      seen := seen.insert workerRank
+      let expected := Projection.project observation.activePrompts workerRank observation.query
+      if actual.blocks != expected then
+        return ⟨.rejected, "projection_blocks_mismatch", details ++ [
+          ("expected", projectionBlocksJson expected), ("observed", projectionBlocksJson actual.blocks)], none⟩
+      checked := checked + 1
+    if let some missing := observation.registeredRanks.find? (fun workerRank => !seen.contains workerRank) then
+      return ⟨.rejected, "missing_projection_rank", projectionRankDetails index missing, none⟩
+  return ⟨.accepted, "slot_tracker_projections_match", [
+    ("cases", toJson cases.length), ("checked", toJson checked)], none⟩
+
+def checkProjectionArtifact (json : Json) : Verdict :=
+  match checkProjectionCases json with
   | .ok verdict => verdict
   | .error message => invalidInput message
 

@@ -110,6 +110,75 @@ class DynoLeanTests(unittest.TestCase):
         code, verdict = self.check("check-transfer", case)
         self.assertEqual((code, verdict["status"]), (2, "invalid_input"))
 
+    def test_projection_oracle_checks_longest_prefix_for_each_registered_rank(self):
+        first_hash = 2**64 - 1
+        first_rank = {"workerId": 7, "rank": 0}
+        second_rank = {"workerId": 7, "rank": 1}
+        other_worker = {"workerId": 8, "rank": 0}
+        idle_rank = {"workerId": 9, "rank": 0}
+        query = [first_hash, 2, 3, 4, 5]
+        observation = {
+            "registeredRanks": [first_rank, second_rank, other_worker, idle_rank],
+            "activePrompts": [
+                {**first_rank, "sequence": [first_hash, 2, 8, 4, 5]},
+                {**first_rank, "sequence": [first_hash, 2, 3, 8]},
+                {**first_rank, "sequence": [first_hash, 2, 3, 8]},
+                {**second_rank, "sequence": query},
+                {**other_worker, "sequence": [first_hash, 9, 3, 4]},
+            ],
+            "query": query,
+            "projections": [
+                {**idle_rank, "overlapBlocks": 0, "additionalActiveBlocks": 5},
+                {**first_rank, "overlapBlocks": 3, "additionalActiveBlocks": 2},
+                {**other_worker, "overlapBlocks": 1, "additionalActiveBlocks": 4},
+                {**second_rank, "overlapBlocks": 5, "additionalActiveBlocks": 0},
+            ],
+        }
+        without_hashes = {
+            **observation,
+            "query": None,
+            "projections": [
+                {**rank, "overlapBlocks": 0, "additionalActiveBlocks": 0}
+                for rank in observation["registeredRanks"]
+            ],
+        }
+        artifact = {
+            "schemaVersion": 1,
+            "kind": "slot-tracker-projections",
+            "cases": [observation, without_hashes, {**without_hashes, "query": []}],
+        }
+        code, verdict = self.check("check-projections", artifact)
+        self.assertEqual((code, verdict["status"], verdict["details"]["checked"]), (0, "accepted", 12))
+
+        first_projection = observation["projections"][1]
+        first_projection["additionalActiveBlocks"] = 1
+        code, verdict = self.check("check-projections", artifact)
+        self.assertEqual((code, verdict["reason"]), (1, "projection_blocks_mismatch"))
+        self.assertEqual(verdict["details"], {
+            "case": 0, **first_rank,
+            "expected": {"overlapBlocks": 3, "additionalActiveBlocks": 2},
+            "observed": {"overlapBlocks": 3, "additionalActiveBlocks": 1},
+        })
+
+        first_projection["additionalActiveBlocks"] = 2
+        first_projection["overlapBlocks"] = 4
+        code, verdict = self.check("check-projections", artifact)
+        self.assertEqual((code, verdict["reason"]), (1, "projection_blocks_mismatch"))
+        first_projection["overlapBlocks"] = 3
+
+        last_projection = observation["projections"].pop()
+        code, verdict = self.check("check-projections", artifact)
+        self.assertEqual((code, verdict["reason"]), (1, "missing_projection_rank"))
+        self.assertEqual(verdict["details"], {"case": 0, **second_rank})
+
+        observation["projections"].append(first_projection)
+        code, verdict = self.check("check-projections", artifact)
+        self.assertEqual((code, verdict["reason"]), (1, "duplicate_projection_rank"))
+
+        observation["projections"][-1] = {**last_projection, "rank": 2}
+        code, verdict = self.check("check-projections", artifact)
+        self.assertEqual((code, verdict["reason"]), (1, "unexpected_projection_rank"))
+
     def test_replays_late_cleanup_without_touching_the_replacement(self):
         code, verdict = self.check("replay", fixture("lease-retry.json"))
         self.assertEqual((code, verdict["status"], verdict["reward"]), (0, "accepted", None))

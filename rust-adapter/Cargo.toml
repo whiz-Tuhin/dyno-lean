@@ -6,6 +6,7 @@ publish = false
 default-run = "dyno-lean-slot-trace"
 
 [features]
+projection-bench = []
 transfer-bench = ["dep:dynamo-kv-hints", "dep:dynamo-kv-indexer"]
 hash-bench = ["dep:dynamo-kv-hashing", "dep:xxhash-rust"]
 
@@ -28,3 +29,8 @@ required-features = ["transfer-bench"]
 name = "request-hash"
 path = "src/bin/request-hash.rs"
 required-features = ["hash-bench"]
+
+[[bin]]
+name = "load-projection"
+path = "src/bin/load-projection.rs"
+required-features = ["projection-bench"]

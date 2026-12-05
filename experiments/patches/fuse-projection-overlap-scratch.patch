@@ -1,0 +1,88 @@
+diff --git a/lib/router/slot-tracker/src/prompt_membership_trie.rs b/lib/router/slot-tracker/src/prompt_membership_trie.rs
+index 9b8cbb0..3ecb020 100644
+--- a/lib/router/slot-tracker/src/prompt_membership_trie.rs
++++ b/lib/router/slot-tracker/src/prompt_membership_trie.rs
+@@ -437,8 +437,9 @@ impl PromptMembershipTrie {
+             return FxHashMap::default();
+         }
+ 
++        // A zero entry is still following the path. Finalized entries have positive depth.
++        const PENDING_DEPTH: usize = 0;
+         let mut matched_depth = FxHashMap::default();
+-        let mut active = FxHashSet::default();
+         let mut active_count = 0usize;
+         let mut query_pos = 0usize;
+         let mut depth = 0usize;
+@@ -478,8 +479,13 @@ impl PromptMembershipTrie {
+                 if first_node {
+                     matched_depth
+                         .reserve(guard.full_edge_workers.len() + guard.worker_cutoffs.len());
+-                    active = guard.full_edge_workers.clone();
+-                    active_count = active.len();
++                    active_count = guard.full_edge_workers.len();
++                    matched_depth.extend(
++                        guard
++                            .full_edge_workers
++                            .iter()
++                            .map(|&worker| (worker, PENDING_DEPTH)),
++                    );
+                     for (&worker, &cutoff) in &guard.worker_cutoffs {
+                         let contribution = cutoff.min(edge_match_len);
+                         if contribution > 0 {
+@@ -487,31 +493,17 @@ impl PromptMembershipTrie {
+                         }
+                     }
+                     first_node = false;
+-                } else if !guard.worker_cutoffs.is_empty() {
+-                    active.retain(|worker| {
+-                        if guard.full_edge_workers.contains(worker) {
+-                            true
+-                        } else if let Some(&cutoff) = guard.worker_cutoffs.get(worker) {
+-                            matched_depth.insert(*worker, prev_depth + cutoff.min(edge_match_len));
+-                            false
+-                        } else {
+-                            matched_depth.insert(*worker, prev_depth);
+-                            false
++                } else if !guard.worker_cutoffs.is_empty()
++                    || guard.full_edge_workers.len() != active_count
++                {
++                    for (worker, worker_depth) in &mut matched_depth {
++                        if *worker_depth == PENDING_DEPTH
++                            && !guard.full_edge_workers.contains(worker)
++                        {
++                            let cutoff = guard.worker_cutoffs.get(worker).copied().unwrap_or(0);
++                            *worker_depth = prev_depth + cutoff.min(edge_match_len);
++                            active_count -= 1;
+                         }
+-                    });
+-                    active_count = active.len();
+-                } else {
+-                    let full_count = guard.full_edge_workers.len();
+-                    if full_count != active_count {
+-                        active.retain(|worker| {
+-                            if guard.full_edge_workers.contains(worker) {
+-                                true
+-                            } else {
+-                                matched_depth.insert(*worker, prev_depth);
+-                                false
+-                            }
+-                        });
+-                        active_count = active.len();
+                     }
+                 }
+ 
+@@ -539,8 +531,12 @@ impl PromptMembershipTrie {
+             query_pos += edge_match_len;
+         }
+ 
+-        for worker in active {
+-            matched_depth.insert(worker, depth);
++        if active_count > 0 {
++            for worker_depth in matched_depth.values_mut() {
++                if *worker_depth == PENDING_DEPTH {
++                    *worker_depth = depth;
++                }
++            }
+         }
+ 
+         matched_depth

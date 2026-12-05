@@ -2,7 +2,7 @@ import DynamoVerification
 
 open Lean DynamoVerification.Artifact
 
-private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <traces.jsonl> | dyno-lean check-schedule <workload.json> <candidate.json> | dyno-lean check-transfer <observations.json> | dyno-lean check-hashes <observations.json>"
+private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <traces.jsonl> | dyno-lean check-schedule <workload.json> <candidate.json> | dyno-lean check-transfer <observations.json> | dyno-lean check-hashes <observations.json> | dyno-lean check-projections <observations.json>"
 
 private def readFile (path : String) : IO (Except String String) := do
   try
@@ -24,6 +24,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map checkTransferArtifact
   | ["check-hashes", path] =>
     return (← readArtifact path).map checkHashArtifact
+  | ["check-projections", path] =>
+    return (← readArtifact path).map checkProjectionArtifact
   | ["check-schedule", challengePath, candidatePath] =>
     match ← readArtifact challengePath with
     | .error message => return .error message

@@ -71,3 +71,7 @@ Both candidates passed 43 upstream Dynamo hashing tests. Lean accepted both hash
 | EAGLE, 2,048 tokens | 2% higher | 2 → 1 |
 
 The broader lazy-allocation patch slowed 512- and 2,048-token sparse multimodal inputs by roughly 3–4% in two runs. The text-path patch kept those cases within about 1.5% of baseline. Its small EAGLE regression at 2,048 tokens remains a follow-up, along with serving measurements and big-endian runtime verification. [Text-path paired samples](results/request-hash-cpu.json)
+
+## Slot-tracker projection
+
+The projection campaign pairs a Lean oracle and synthetic allocation measurements with Dynamo's deadline-driven Active Sequences replay. [Campaign status, commands, and results](PROJECTION-CAMPAIGN.md)
