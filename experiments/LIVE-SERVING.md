@@ -32,6 +32,14 @@ Changes are medians of candidate/baseline ratios within each pair. This pilot es
 
 The test used one logical CPU for the frontend, the default Dynamo request logging, and token IDs supplied directly by the client. Frontend CPU differences of about one percent are near process-tick resolution at this sample size. The workload bypasses text tokenization and zero model GPU resources were used.
 
+## Picker repeat with RAM-backed logs
+
+The repeat reused the same baseline and picker binaries, eight workers, 32 client lanes, and the same 64-token prompts with 32 shared tokens. It used eight alternating pairs, 3,600 measured requests per arm and 256 warmup requests. All 57,600 measured requests completed with exactly four output tokens and one block-hashing observation each. [Paired results and provenance](results/live-picker-tmpfs.json)
+
+Trial files and process logs stayed on tmpfs during timing. Both arms used `--dynamo-log 'error,request_span=error'` and still emitted one route completion log per request. The pinned source enables `request_span` after applying the supplied filter, so log formatting remained part of the workload.
+
+Median paired throughput moved by +0.16%, with four of eight pairs faster. Frontend CPU per request moved by +0.78%, and time to first token p95 rose 0.82%. Time to first token p99 was 6.8% lower at the paired median and lower in five of eight pairs, with changes ranging from 15.7% lower to 20.9% higher. Median frontend occupancy was about 31% of one logical core in both arms. The workload gives a latency and throughput comparison below frontend CPU saturation.
+
 ## GPU showcase
 
 Use AgentX with the public Weka replay or AgentPerf with the authorized trajectory set. Run matching baseline and candidate arms for each model on the same GB300 allocation with the same engine image, workload, node and GPU placement, concurrency, and warmup. Pin the actual imported ARM64 Dynamo library for every arm. Report request validity, throughput per GPU, TTFT, ITL, and the router measurements that confirm the changed path.
