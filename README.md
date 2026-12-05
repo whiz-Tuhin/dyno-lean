@@ -2,6 +2,8 @@
 
 Dyno-Lean is a CPU research framework for checking NVIDIA Dynamo protocol traces, testing resource and scheduling assumptions, and scoring candidates against fixed Lean-checked challenges.
 
+Start with the [experiment explainer](explainer.md) for a plain-language walkthrough of what Dyno-Lean tests and how to read the results.
+
 New to proof assistants? [Learn Lean through Dyno-Lean](LEARN-LEAN.md) starts with runnable examples and connects them to the current serving experiments.
 
 ## Upstream baseline
