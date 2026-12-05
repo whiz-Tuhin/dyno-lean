@@ -105,3 +105,7 @@ The HTTP experiment pairs independently built Dynamo frontends against the same 
 ## Dynamo admission and engine scheduling
 
 The CPU replay varies Dynamo's queue threshold and modeled engine token budgets. Lean independently checks the offered and completed request ledgers and recomputes SLO-qualified completions. [Cross-system source review, commands, and results](ENGINE-SCHEDULING.md)
+
+## Unattended experiment rounds
+
+The workstation timer launches a designer, executor, and reviewer. The runner keeps a live status artifact, benchmark thread draft, and per-round evidence. [Control the loop and find results](CAMPAIGN-LOOP.md)

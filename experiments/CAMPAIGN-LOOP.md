@@ -1,0 +1,25 @@
+# Unattended Dyno-Lean rounds
+
+The Linux workstation runs `dyno-lean-campaign.timer` through its user systemd manager. The timer starts a round every two hours on Pacific time. The timer catches up once when the workstation comes back after a missed interval. The user manager has lingering enabled, so the timer can run with your Mac disconnected.
+
+Each round runs three Codex CLI agents in order. A GPT‑6.2 Sol designer chooses one bounded experiment at extra-high effort. A GPT‑6 Luna executor runs it at max effort in the isolated checkout. A GPT‑6.2 Sol reviewer audits the evidence at high effort. The designer and reviewer use read-only shells. The executor uses workspace-write, and the round has a 30-minute service timeout. The checkout starts from the framework and Dynamo revisions installed at setup and can accumulate local experiment changes.
+
+## Follow the work
+
+- `.lake/agent-campaign/STATUS.md` shows the current phase, experiment, and recent outcomes. It updates as phases change. The current agent's JSONL event log shows activity within the phase.
+- `.lake/agent-campaign/SHOWCASE.md` is the benchmark thread draft. It starts with linked benchmark evidence already in this repo. The loop adds reviewed CPU benchmark results and keeps proof and simulation results in the status history.
+- `.lake/agent-campaign/runs/` stores each round's inputs, model responses, CLI event logs, code status and tracked diffs, and final verdict. Raw benchmark outputs may also live in the isolated `.lake/agent-campaign/checkout/.lake/campaign/` tree. A result is always read with its workload and measurement scope.
+
+The showcase stays local. The round can run local CPU tests and benchmarks within the executor's sandbox. A GPU or other cluster benchmark uses its separate approved launch path. The underlying `codex exec` sessions are ephemeral and their event logs are retained in the round directory.
+
+## Control the timer
+
+```bash
+systemctl --user list-timers dyno-lean-campaign.timer
+systemctl --user status dyno-lean-campaign.service
+journalctl --user -u dyno-lean-campaign.service -n 30
+```
+
+Run an extra round with `systemctl --user start --no-block dyno-lean-campaign.service`. One lock covers the entire round so a second invocation cannot compete with the first. Use `systemctl --user disable --now dyno-lean-campaign.timer` to pause future starts and `systemctl --user stop dyno-lean-campaign.service` to stop an active round. Re-enable the timer with `systemctl --user enable --now dyno-lean-campaign.timer`.
+
+If a model loses access or credentials can no longer refresh, the runner writes `.lake/agent-campaign/BLOCKED`. After restoring access, remove that marker and start another round. Each failed attempt retains its logs. For a manual run on a configured workstation, use `python3 -B -m experiments.campaign_loop` from the repo root with Codex and the repository toolchains on `PATH`.
