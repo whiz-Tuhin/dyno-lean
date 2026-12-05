@@ -110,7 +110,8 @@ def render_workstreams(state: Path, served: bool) -> str:
 
 def render_serving(state: Path) -> str:
     rows = []
-    for job in read_json(state / "serving.json").get("jobs", []):
+    config = read_json(state / "serving.json")
+    for job in config.get("jobs", []):
         name = job["id"]
         if not campaign_serving.JOB_ID.fullmatch(name):
             continue
@@ -130,7 +131,8 @@ def render_serving(state: Path) -> str:
         elif (directory / "error.json").is_file():
             detail = "Failed"
         else:
-            detail = "Queued"
+            gate = campaign_serving.control_status(state, config, job)
+            detail = "Queued" if gate == "Ready" else gate
         rows.append(f'<article><h3>{name} · {int(job["rate"]):,} req/s</h3><p>{detail}</p></article>')
     return "".join(rows)
 

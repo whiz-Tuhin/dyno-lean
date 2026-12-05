@@ -23,6 +23,32 @@ def read(path: Path) -> dict:
         return {}
 
 
+def control_status(state: Path, config: dict, job: dict) -> str:
+    if not job.get("candidate"):
+        return "Ready"
+    control = job["control"]
+    if not JOB_ID.fullmatch(control):
+        raise ValueError("invalid serving control ID")
+    receipt = read(state / "serving" / control / "results.json")
+    if not receipt:
+        return "Awaiting calibration"
+    profile = {**config["profile"], **job.get("profile", {})}
+    arms = [pair[arm] for pair in receipt["pairs"] for arm in ("baseline", "candidate")]
+    if not (
+        receipt.get("kind") == "dynamo-cpu-mocker-http-aa"
+        and receipt["config"]["offered_rps"] == job["rate"]
+        and receipt["config"]["dynamo_revision"] == config["revision"]
+        and len(receipt["pairs"]) == profile["pairs"]
+        and all(receipt["config"][field] == profile[field] for field in PROFILE)
+        and all(arm["nativeSha256"] == config["baselineSha256"]
+                and arm.get("leanVerdict", {}).get("status") == "accepted" for arm in arms)
+    ):
+        return "Held for a matched calibration"
+    if any(arm["offeredLoad"]["dispatchDelayP99Ms"] > profile["ttft_slo_ms"] / 10 for arm in arms):
+        return "Held for client dispatch delay"
+    return "Ready"
+
+
 def next_job(state: Path) -> tuple[dict, dict, Path] | None:
     config = read(state / "serving.json")
     for job in config.get("jobs", []):
@@ -32,26 +58,8 @@ def next_job(state: Path) -> tuple[dict, dict, Path] | None:
         directory = state / "serving" / name
         if any((directory / file).exists() for file in ("results.json", "running", "error.json")):
             continue
-        candidate = job.get("candidate")
-        if candidate:
-            profile = {**config["profile"], **job.get("profile", {})}
-            control = job["control"]
-            if not JOB_ID.fullmatch(control):
-                raise ValueError("invalid serving control ID")
-            receipt = read(state / "serving" / control / "results.json")
-            if not (
-                receipt.get("kind") == "dynamo-cpu-mocker-http-aa"
-                and receipt["config"]["offered_rps"] == job["rate"]
-                and receipt["config"]["dynamo_revision"] == config["revision"]
-                and len(receipt["pairs"]) == profile["pairs"]
-                and all(pair[arm]["nativeSha256"] == config["baselineSha256"]
-                        and pair[arm]["leanVerdict"]["status"] == "accepted"
-                        and pair[arm]["offeredLoad"]["dispatchDelayP99Ms"] <= profile["ttft_slo_ms"] / 10
-                        for pair in receipt["pairs"] for arm in ("baseline", "candidate"))
-                and all(receipt["config"][field] == profile[field] for field in PROFILE)
-            ):
-                continue
-        return config, job, directory
+        if control_status(state, config, job) == "Ready":
+            return config, job, directory
     return None
 
 

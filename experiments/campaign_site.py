@@ -25,7 +25,8 @@ def snapshot(state: Path) -> dict:
     active = campaign_dashboard.round_is_active(state)
     phase = "Campaign waiting for the next round"
     serving = []
-    for job in read(state / "serving.json").get("jobs", []):
+    config = read(state / "serving.json")
+    for job in config.get("jobs", []):
         if not campaign_serving.JOB_ID.fullmatch(job["id"]):
             continue
         directory = state / "serving" / job["id"]
@@ -46,6 +47,10 @@ def snapshot(state: Path) -> dict:
                 phase = f"Running {job['id']} on CPU Mocker"
         elif (directory / "error.json").is_file():
             row["status"] = "Failed"
+        else:
+            gate = campaign_serving.control_status(state, config, job)
+            if gate != "Ready":
+                row["status"] = gate
         serving.append(row)
 
     rounds = sorted((state / "runs").glob("*"), reverse=True)
