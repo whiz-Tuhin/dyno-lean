@@ -1,0 +1,16 @@
+{
+  "workstreams": [
+    {
+      "title": "Dynamo admission actor",
+      "state": "Verified · native CPU",
+      "summary": "Eight upstream tests and seven native actor scenarios passed. At or before capacity release, the actor rejected expired requests without booking a slot. A one-nanosecond-before-expiry control admitted.",
+      "evidence": "admission-actor.json"
+    },
+    {
+      "title": "vLLM scheduler trace",
+      "state": "Validated · synthetic fixture",
+      "summary": "The adapter joined 2 Dynamo requests across 2 source-shaped scheduler iterations and rejected seven malformed capture cases. Live engine capture is pending.",
+      "evidence": "engine-scheduler-fixture.json"
+    }
+  ]
+}

@@ -6,11 +6,14 @@ Each round runs three Codex CLI agents in order. A GPT‑6.2 Sol designer choose
 
 ## Follow the work
 
+- `.lake/agent-campaign/DASHBOARD.html` is the dashboard artifact. The workstation's `dyno-lean-dashboard.service` refreshes the file as results change and serves the live version at `http://127.0.0.1:8769/`. It shows the active phase, next scheduled round, parallel workstreams, and links to the measured run data. Open the URL in a Codex desktop Browser tab. When the Browser runs on your Mac, forward desk port 8769 through your existing SSH connection first.
 - `.lake/agent-campaign/STATUS.md` shows the current phase, experiment, and recent outcomes. It updates as phases change. The current agent's JSONL event log shows activity within the phase.
 - `.lake/agent-campaign/SHOWCASE.md` is the benchmark thread draft. It starts with linked benchmark evidence already in this repo. The loop adds reviewed CPU benchmark results and keeps proof and simulation results in the status history.
 - `.lake/agent-campaign/runs/` stores each round's inputs, model responses, CLI event logs, code status and tracked diffs, and final verdict. Raw benchmark outputs may also live in the isolated `.lake/agent-campaign/checkout/.lake/campaign/` tree. A result is always read with its workload and measurement scope.
 
 The showcase stays local. The round can run local CPU tests and benchmarks within the executor's sandbox. A GPU or other cluster benchmark uses its separate approved launch path. The underlying `codex exec` sessions are ephemeral and their event logs are retained in the round directory.
+
+The dashboard refreshes every ten seconds and listens only on loopback. Its evidence routes serve the selected benchmark JSON files and reviewed round results. For a manual preview, run `python3 -B -m experiments.campaign_dashboard --port 8769` from the repo root. Manage the installed view with `systemctl --user status dyno-lean-dashboard.service`.
 
 ## Control the timer
 

@@ -1,0 +1,74 @@
+{
+  "captureSha256": "cb8b005f84497323f39ade6a798df7cb0f6a9f4d706b058d2532369945c37785",
+  "dpRank": 0,
+  "evidenceClass": "fixture",
+  "iterations": [
+    {
+      "dpRank": 0,
+      "finishedRequestIds": [],
+      "outputReceivedNs": 1800000,
+      "preemptedRequestIds": [],
+      "requests": [
+        {
+          "dynamoRequestId": "ctx-1",
+          "numComputedTokens": 0,
+          "numOutputTokens": 0,
+          "phase": "new",
+          "promptTokens": 64,
+          "scheduledTokens": 64,
+          "vllmRequestId": "ctx-1"
+        }
+      ],
+      "scheduleEnteredNs": 1000000,
+      "scheduleReturnedNs": 1010000,
+      "schedulerSequence": 1,
+      "totalScheduledTokens": 64,
+      "updateCompletedNs": 1810000,
+      "workerId": "runtime-worker-fixture"
+    },
+    {
+      "dpRank": 0,
+      "finishedRequestIds": [],
+      "outputReceivedNs": 2500000,
+      "preemptedRequestIds": [],
+      "requests": [
+        {
+          "dynamoRequestId": "ctx-1",
+          "numComputedTokens": 64,
+          "numOutputTokens": 1,
+          "phase": "cached",
+          "promptTokens": null,
+          "scheduledTokens": 1,
+          "vllmRequestId": "ctx-1"
+        },
+        {
+          "dynamoRequestId": "ctx-2",
+          "numComputedTokens": 0,
+          "numOutputTokens": 0,
+          "phase": "new",
+          "promptTokens": 8,
+          "scheduledTokens": 8,
+          "vllmRequestId": "ctx-2"
+        }
+      ],
+      "scheduleEnteredNs": 2000000,
+      "scheduleReturnedNs": 2010000,
+      "schedulerSequence": 2,
+      "totalScheduledTokens": 9,
+      "updateCompletedNs": 2510000,
+      "workerId": "runtime-worker-fixture"
+    }
+  ],
+  "kind": "dyno-lean-vllm-dynamo-scheduler-join",
+  "missingOfferIds": [],
+  "offeredCount": 2,
+  "offersSha256": "5242d7ce844fcf47ffe3b206a7d0f12c17254b7a6629c7007ab92c446691f770",
+  "scheduledRequestCount": 2,
+  "schemaVersion": 1,
+  "sourcePins": {
+    "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "dynamoWheel": "1.8.0.dev20261204",
+    "vllm": "0.34.0"
+  },
+  "workerId": "runtime-worker-fixture"
+}

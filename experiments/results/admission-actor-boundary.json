@@ -1,0 +1,80 @@
+{
+  "capture": {
+    "clock": "paused Tokio 1.54.1",
+    "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "privateRevision": "2ab24799f8923580d1b4523f3818a0d0f19c5b1d",
+    "source": "dynamo-scheduler::SchedulerQueue"
+  },
+  "scenarios": [
+    {
+      "candidateAttemptIssued": false,
+      "deadlineDeltaNs": -1,
+      "deadlineRejections": 1,
+      "eventOrder": "expiry_observed_before_release",
+      "followerAdmitted": false,
+      "outcome": "deadline_exceeded",
+      "pendingAfter": 0,
+      "slotsDrainedAfterCleanup": true
+    },
+    {
+      "candidateAttemptIssued": false,
+      "deadlineDeltaNs": 0,
+      "deadlineRejections": 1,
+      "eventOrder": "expiry_observed_before_release",
+      "followerAdmitted": false,
+      "outcome": "deadline_exceeded",
+      "pendingAfter": 0,
+      "slotsDrainedAfterCleanup": true
+    },
+    {
+      "candidateAttemptIssued": false,
+      "deadlineDeltaNs": -1,
+      "deadlineRejections": 1,
+      "eventOrder": "release_posted_before_next_actor_poll",
+      "followerAdmitted": false,
+      "outcome": "deadline_exceeded",
+      "pendingAfter": 0,
+      "slotsDrainedAfterCleanup": true
+    },
+    {
+      "candidateAttemptIssued": false,
+      "deadlineDeltaNs": 0,
+      "deadlineRejections": 1,
+      "eventOrder": "release_posted_before_next_actor_poll",
+      "followerAdmitted": false,
+      "outcome": "deadline_exceeded",
+      "pendingAfter": 0,
+      "slotsDrainedAfterCleanup": true
+    },
+    {
+      "candidateAttemptIssued": true,
+      "deadlineDeltaNs": 1,
+      "deadlineRejections": 0,
+      "eventOrder": "release_posted_before_next_actor_poll",
+      "followerAdmitted": false,
+      "outcome": "admitted",
+      "pendingAfter": 0,
+      "slotsDrainedAfterCleanup": true
+    },
+    {
+      "candidateAttemptIssued": false,
+      "deadlineDeltaNs": 0,
+      "deadlineRejections": 0,
+      "eventOrder": "caller_closed_before_release",
+      "followerAdmitted": true,
+      "outcome": "caller_cancelled",
+      "pendingAfter": 0,
+      "slotsDrainedAfterCleanup": true
+    },
+    {
+      "candidateAttemptIssued": false,
+      "deadlineDeltaNs": 1,
+      "deadlineRejections": 0,
+      "eventOrder": "caller_closed_before_release",
+      "followerAdmitted": true,
+      "outcome": "caller_cancelled",
+      "pendingAfter": 0,
+      "slotsDrainedAfterCleanup": true
+    }
+  ]
+}
