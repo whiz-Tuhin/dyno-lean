@@ -19,6 +19,8 @@ from time import sleep
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+from . import agentx_dashboard
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_STATE = ROOT / ".lake/agent-campaign"
@@ -177,7 +179,7 @@ def render(state: Path, *, served: bool) -> str:
     return Template(TEMPLATE.read_text()).substitute(
         phase=html.escape(phase), timer=html.escape(timer_label), next_run=html.escape(next_run or "Unavailable"),
         activity=html.escape(activity), stamp=html.escape(local_time(stamp or "")), steps=role_steps(current, active_role),
-        workstreams=render_workstreams(state, served),
+        workstreams=render_workstreams(state, served), agentx=agentx_dashboard.render(state),
         measurements="".join(evidence_rows), reviewed="".join(reviewed) or '<p class="secondary">No reviewed rounds yet.</p>',
         replay_link=result_link("engine-queue-budget.json", served), pilot_link=result_link("live-http-serving.json", served),
     )
@@ -210,6 +212,9 @@ def handler_for(state: Path) -> type[BaseHTTPRequestHandler]:
                     content, kind = render(state, served=True).encode(), "text/html; charset=utf-8"
                 elif path == "/SHOWCASE.md":
                     content, kind = (state / "SHOWCASE.md").read_bytes(), "text/plain; charset=utf-8"
+                elif path.startswith("/agentx/"):
+                    content = agentx_dashboard.evidence(state, path).read_bytes()
+                    kind = "application/json"
                 else:
                     match = re.fullmatch(r"/runs/([0-9]{8}T[0-9]{6,12}Z)/result\.json", path)
                     filename = path.removeprefix("/data/")

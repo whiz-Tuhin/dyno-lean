@@ -15,6 +15,8 @@ The showcase stays local. The round can run local CPU tests and benchmarks withi
 
 The dashboard refreshes every ten seconds and listens only on loopback. Its evidence routes serve the selected benchmark JSON files and reviewed round results. For a manual preview, run `python3 -B -m experiments.campaign_dashboard --port 8769` from the repo root. Manage the installed view with `systemctl --user status dyno-lean-dashboard.service`.
 
+The GB300 AgentX panel reads `.lake/agent-campaign/agentx/status.json`. Record `state` and `summary` while preparing the run, then record the numeric `job_id` returned by Slurm. Stage that job’s output receipts under `agentx/<job_id>/` in the same dashboard state directory. The panel links `run.json` and `pair-result.json`. It displays the A/B metrics when both AgentX profiles pass submission validity and their imported ARM64 runtimes match `input-lock.json`, `baseline-imports.json`, and `candidate-imports.json`. A smoke pass appears as startup status. Publish each downloaded receipt with an atomic rename so refreshes see complete files.
+
 ## Control the timer
 
 ```bash
