@@ -34,7 +34,79 @@ theorem qualifyingCountLeLength (results : List Bool) :
 
 Read the statement before the proof. The goal follows the final `:`. `exact` supplies evidence that matches that goal. For file-based practice, save one Lean block per scratch file and run `lake env lean <path>` from this checkout. The repository pins Lean 4.24.0. [Lean learning resources](https://lean-lang.org/learn/)
 
-## 2. Turn a serving question into a check
+## 2. Lean in mathematics
+
+Mathematicians use Lean to write definitions and proofs in a form that other people can check and build on. **Mathlib** is a shared library of those definitions and theorems, covering areas such as algebra, analysis, and topology. Much of the work is splitting a big argument into smaller lemmas and making their assumptions explicit so the pieces fit together. [Mathlib community](https://leanprover-community.github.io/) · [Mathlib paper](https://arxiv.org/abs/1910.09336)
+
+- **Learning and teaching.** Terence Tao's Lean companion to *Analysis I* lets you practice formalizing arguments from the textbook. [Analysis I companion](https://github.com/teorth/analysis)
+- **Checking research proofs.** The Liquid Tensor Experiment formalized a theorem of Clausen and Scholze on liquid vector spaces. Yaël Dillies, Terence Tao, and collaborators also organized a Lean formalization of the proof of Marton's conjecture in additive combinatorics. Both projects assembled many smaller results into a proof that Lean can check. [Liquid Tensor Experiment](https://leanprover-community.github.io/blog/posts/lte-final/) · [Marton's conjecture project](https://github.com/teorth/pfr)
+
+### A proof for every natural number
+
+To prove `0 + n = n` for every `n`, **induction** asks for a base case at zero and a step that shows how a proof at `n` yields a proof at `n + 1`. In the step, `ih` is the induction hypothesis, `0 + n = n`. The `rw` tactic rewrites using equalities. `Nat.add_succ` moves the successor outside the addition, then `ih` reduces the remaining `0 + n` to `n`. The examples here use Lean's included `Std` library. [Induction and recursion](https://leanprover.github.io/theorem_proving_in_lean4/Induction-and-Recursion/)
+
+```lean
+import Std
+
+example (n : Nat) : 0 + n = n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [Nat.add_succ, ih]
+```
+
+### Learn from three mistakes
+
+Run each starter in its own scratch file with `lake env lean <path>`. Each starter has a deliberate error. Before looking at the answers, write down what Lean needs to prove, what you gave it, and one change you think will help.
+
+**Exercise 1. A boundary mistake.** Suppose a budget of five means using all five units is allowed. Predict whether the statement below is true, then run it. Repair the statement to express the intended rule.
+
+```lean
+import Std
+
+example : (5 : Nat) < 5 := by
+  decide
+```
+
+**Exercise 2. A tactic that needs more evidence.** `rfl` closes an equality when both sides reduce to the same expression. Try proving `0 + n = n` in one step with `rfl`. Next swap the sides of the *addition* to `n + 0` and compare. Use the working induction above or find a standard library lemma to prove the original statement.
+
+```lean
+import Std
+
+example (n : Nat) : 0 + n = n := by
+  rfl
+```
+
+**Exercise 3. Evidence for a different claim.** Given `h : used ≤ budget`, we want to show that adding one to both sides preserves the inequality. Try supplying `h` directly. Read both types in Lean's error and find a lemma that turns one into the other.
+
+```lean
+import Std
+
+example (used budget : Nat) (h : used ≤ budget) : used + 1 ≤ budget + 1 := by
+  exact h
+```
+
+### Check your repairs
+
+1. `5 < 5` is false. The allowance includes equality, so use `≤`. The same distinction matters for a request that meets its TTFT limit exactly.
+2. `0 + n = n` is true. Lean's definition of natural-number addition reduces on the second argument, so `n + 0` reduces directly and `0 + n` needs an argument when `n` is unknown. Use the induction proof or reuse `Nat.zero_add`.
+3. The type of `h` is `used ≤ budget`. The goal is `used + 1 ≤ budget + 1`. `Nat.add_le_add_right` takes the first proposition's proof and returns evidence for the second.
+
+```lean
+import Std
+
+example : (5 : Nat) ≤ 5 := by decide
+
+example (n : Nat) : n + 0 = n := by rfl
+example (n : Nat) : 0 + n = n := Nat.zero_add n
+
+example (used budget : Nat) (h : used ≤ budget) : used + 1 ≤ budget + 1 := by
+  exact Nat.add_le_add_right h 1
+```
+
+The same debugging habit applies to Dynamo. A strict boundary can drop a valid request. A theorem may need an extra premise about the workload. And a proof about one quantity must be connected to the quantity we actually measure.
+
+## 3. Turn a serving question into a check
 
 Say we offer two requests, A and B. We want to count completions with time to first token (TTFT) at most **5 μs** and mean time between output tokens (ITL) at most **2 μs**. These toy units keep the arithmetic visible. Each request produces three tokens, so there are **two** inter-token intervals.
 
@@ -71,7 +143,7 @@ example : check limits [requestA, requestB] [finishedA, finishedB] = some 1 := b
 
 **Try it.** Change B's last-token and terminal times from 10 to 9, then predict the result before running it. Keeping the original first example's assertion gives you a proof failure to read. Update the assertion to `some 2` after you have explained why. Next, try removing B's completion or making A arrive after its first token. Predict which errors invalidate the entire ledger.
 
-## 3. What has happened so far
+## 4. What has happened so far
 
 | Evidence | Result | Scope |
 | --- | --- | --- |
@@ -83,7 +155,9 @@ example : check limits [requestA, requestB] [finishedA, finishedB] = some 1 := b
 
 The latest experiment used the same idea as the two-request example. Produce the offered workload independently, capture each completion, and check the count from the rows. We also read the actual scheduler source. vLLM allocates work within a per-step token budget, SGLang has its own prefill and cache rules, and TensorRT-LLM separates capacity and microbatch decisions. We need to record those engine-specific decisions before claiming that a property holds inside the engine. [Engine scheduler sources](experiments/ENGINE-SCHEDULING.md#source-review)
 
-## 4. What we're focusing on now
+**Can Lean help us find a speedup?** It can prove that a cheaper algorithm preserves an output under stated conditions, or show how much headroom a scheduling model leaves. The benchmark measures the effect. Our projection work shows why both matter. The earlier patch lowered p99 projection time by 26% and raised p99 add time by 12% in the same replay. The revised model proves that copying a terminal rank snapshot and filling the result after releasing the read guard preserves overlap depths for the same observed trie path. The next replay needs to measure both operation types to show whether releasing the guard earlier helps writers. [Projection theorem](DynamoVerification/ProjectionFusion.lean) · [Measured tradeoff](experiments/PROJECTION-CAMPAIGN.md)
+
+## 5. What we're focusing on now
 
 **The active focus is Dynamo admission plus engine scheduling.** Dynamo decides which worker receives the request and when it leaves the router queue. The engine decides which requests get tokens in each iteration. Their interaction affects how long a request waits for its first token and how often it gets subsequent tokens.
 
