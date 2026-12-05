@@ -13,6 +13,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import agentx_dashboard
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_STATE = ROOT / ".lake/agent-campaign"
@@ -139,6 +141,12 @@ def show_status(state: Path, detail: str, directory: Path | None = None, role: s
         outcome = result["outcome"]
         lines.append(f"- **{outcome} · {scope}**. {summary} [{path.parent.name}]({path.relative_to(state)})")
     atomic(state / "STATUS.md", "\n".join(lines) + "\n")
+    write_showcase(state, recent)
+
+
+def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -> None:
+    if recent is None:
+        recent = records(state, None)
     showcase = [
         "# Dyno-Lean benchmark thread draft", "",
         "We are using Lean checks and matched benchmarks to improve NVIDIA Dynamo.", "",
@@ -160,7 +168,10 @@ def show_status(state: Path, detail: str, directory: Path | None = None, role: s
         if result["measurementScope"] in ("component CPU", "live CPU") and result["evidence"]:
             showcase.append(f"- **{result['outcome']} · {result['measurementScope']}**. "
                             f"{summary_line(result['summary'])} [{path.parent.name}]({path.relative_to(state)})")
-    atomic(state / "SHOWCASE.md", "\n".join(showcase) + "\n")
+    with (state / "showcase.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        showcase.extend(agentx_dashboard.showcase(state))
+        atomic(state / "SHOWCASE.md", "\n".join(showcase) + "\n")
 
 
 def run_role(role: str, checkout: Path, directory: Path, instruction: str) -> dict:

@@ -75,6 +75,30 @@ def comparison(job: Path, run: dict, pair: dict) -> list[tuple[str, str, str, st
     return rows
 
 
+def showcase(state: Path) -> list[str]:
+    root = state / "agentx"
+    try:
+        status = load(root / "status.json")
+        job_id = str(status.get("job_id", ""))
+        if status.get("state") != "Completed and verified" or not JOB_ID.fullmatch(job_id):
+            return []
+        job = root / job_id
+        run = load(evidence(state, f"/agentx/{job_id}/run.json"))
+        pair = load(evidence(state, f"/agentx/{job_id}/pair-result.json"))
+        rows = comparison(job, run, pair)
+    except (OSError, ValueError, TypeError, KeyError, OverflowError):
+        return []
+    return [
+        "", "## GB300 AgentX A/B", "",
+        f"One completed pair on four GB300 GPUs for `{run['model']}`. "
+        "Both profiles passed AgentX submission validity. A reverse-order repeat is pending.", "",
+        "| Metric | Baseline | Dyno-Lean | Change |",
+        "| --- | ---: | ---: | ---: |",
+        *(f"| {title} | {baseline} | {candidate} | {delta} |" for title, baseline, candidate, delta in rows),
+        "", f"[Slurm job {job_id} and paired evidence](agentx/{job_id}/pair-result.json)",
+    ]
+
+
 def render(state: Path) -> str:
     root = state / "agentx"
     try:
