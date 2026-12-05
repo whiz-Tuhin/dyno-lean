@@ -34,6 +34,7 @@ def next_job(state: Path) -> tuple[dict, dict, Path] | None:
             continue
         candidate = job.get("candidate")
         if candidate:
+            profile = {**config["profile"], **job.get("profile", {})}
             control = job["control"]
             if not JOB_ID.fullmatch(control):
                 raise ValueError("invalid serving control ID")
@@ -42,11 +43,12 @@ def next_job(state: Path) -> tuple[dict, dict, Path] | None:
                 receipt.get("kind") == "dynamo-cpu-mocker-http-aa"
                 and receipt["config"]["offered_rps"] == job["rate"]
                 and receipt["config"]["dynamo_revision"] == config["revision"]
-                and len(receipt["pairs"]) == config["profile"]["pairs"]
+                and len(receipt["pairs"]) == profile["pairs"]
                 and all(pair[arm]["nativeSha256"] == config["baselineSha256"]
                         and pair[arm]["leanVerdict"]["status"] == "accepted"
+                        and pair[arm]["offeredLoad"]["dispatchDelayP99Ms"] <= profile["ttft_slo_ms"] / 10
                         for pair in receipt["pairs"] for arm in ("baseline", "candidate"))
-                and all(receipt["config"][field] == config["profile"][field] for field in PROFILE)
+                and all(receipt["config"][field] == profile[field] for field in PROFILE)
             ):
                 continue
         return config, job, directory
@@ -54,9 +56,10 @@ def next_job(state: Path) -> tuple[dict, dict, Path] | None:
 
 
 def run(config: dict, job: dict, directory: Path) -> None:
-    profile = [arg for field in PROFILE if config["profile"][field] is not None
-               for arg in ("--" + field.replace("_", "-"), str(config["profile"][field]))]
-    arguments = [sys.executable, "-B", "-m", "experiments.live_http_ab", *config["commonArgs"], *profile,
+    profile = {**config["profile"], **job.get("profile", {})}
+    options = [arg for field in PROFILE if profile[field] is not None
+               for arg in ("--" + field.replace("_", "-"), str(profile[field]))]
+    arguments = [sys.executable, "-B", "-m", "experiments.live_http_ab", *config["commonArgs"], *options,
                  "--baseline-sha256", config["baselineSha256"],
                  "--dynamo-revision", config["revision"], "--output", directory / "benchmark",
                  "--offered-rps", str(job["rate"]), "--lean", ROOT / ".lake/build/bin/dyno-lean"]
