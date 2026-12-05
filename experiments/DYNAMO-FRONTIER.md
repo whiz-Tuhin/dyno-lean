@@ -53,6 +53,8 @@ The desk controller starts one ready serving job per timer tick under the existi
 
 The next research comparison targets [Dynamis issue 045](https://gitlab-master.nvidia.com/peili/dynamis/-/blob/41d8716c4c70b3ed0b9e43c26d472fd5c09d584c/issues/045-replay-misses-router-queue-harm.md), where a prefill queue looked faster in replay and slower in two hardware trials. Join queue wait, engaged scheduler policy, prefill occupancy, and KV transfer progress. Predict the sign of a held-out load point before reading the hardware result. On GB300, match model, engine runtime, placement, arrivals, quality and warmup, then reverse arm order and repeat before reporting a gain.
 
+The initial DeepSeek V4.1 Flash AgentX pair measured +0.61% total tokens/s/GPU, +0.55% output tokens/s/GPU, +2.59% p90 TTFT, and −2.38% p90 ITL. The candidate-first job reuses the original input seal and native builds. Keep the two pair results visible independently so any run-order effect can be inspected.
+
 ## Desk and website
 
 The controller reads its private `serving.json` profile from the campaign state directory. It records jobs by ID and rate, with a candidate build path and control ID for comparisons. Run `lake build` for the verifier and provision the matching Dynamo native libraries before enabling the queue. Archive interrupted or failed directories before retrying so the next attempt has clean output. The [owner-private website](https://dyno-lean-performance-campaign.nvidia.chatgpt.site) receives numeric evidence and run status. The workstation dashboard retains raw results.

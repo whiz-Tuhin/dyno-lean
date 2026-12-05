@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import campaign_dashboard, campaign_serving
+from . import agentx_dashboard, campaign_dashboard, campaign_serving
 
 
 SITE = "https://dyno-lean-performance-campaign.nvidia.chatgpt.site"
@@ -65,19 +65,28 @@ def snapshot(state: Path) -> dict:
                 break
 
     hardware = []
-    for path in sorted((state / "agentx").glob("*/pair-result.json"), reverse=True):
-        receipt = read(path)
-        if receipt.get("phase") == "profile" and receipt.get("pair_valid"):
-            for metric, label in HARDWARE_METRICS.items():
-                before = receipt["results"]["baseline"][metric]
-                after = receipt["results"]["candidate"][metric]
-                hardware.append({"label": label, "baseline": before, "candidate": after,
-                                 "delta": 100 * (after / before - 1)})
-            break
+    hardware_pairs = []
+    for _job, run, receipt, _rows in agentx_dashboard.verified_pairs(state):
+        metrics = []
+        for metric, label in HARDWARE_METRICS.items():
+            before = receipt["results"]["baseline"][metric]
+            after = receipt["results"]["candidate"][metric]
+            metrics.append({"label": label, "baseline": before, "candidate": after,
+                            "delta": 100 * (after / before - 1)})
+        hardware_pairs.append({"first": run["order"][0], "metrics": metrics})
+    if hardware_pairs:
+        hardware = hardware_pairs[0]["metrics"]
+    status = read(state / "agentx" / "status.json").get("state", "")
+    hardware_status = status if status in {
+        "Profile pending", "Profile running", "Completed and verified", "Cluster status unavailable",
+        "Awaiting Slurm status", "Awaiting valid paired evidence", "Profile failed", "Profile cancelled",
+        "Profile timeout",
+    } else ""
     timer, next_run = campaign_dashboard.timer_status()
     return {"schema": 1, "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
-            "serving": serving, "component": components, "hardware": hardware}
+            "serving": serving, "component": components, "hardware": hardware,
+            "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status}
 
 
 class NoRedirects(HTTPRedirectHandler):

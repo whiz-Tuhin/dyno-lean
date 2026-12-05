@@ -75,28 +75,33 @@ def comparison(job: Path, run: dict, pair: dict) -> list[tuple[str, str, str, st
     return rows
 
 
-def showcase(state: Path) -> list[str]:
+def verified_pairs(state: Path):
     root = state / "agentx"
-    try:
-        status = load(root / "status.json")
-        job_id = str(status.get("job_id", ""))
-        if status.get("state") != "Completed and verified" or not JOB_ID.fullmatch(job_id):
-            return []
-        job = root / job_id
-        run = load(evidence(state, f"/agentx/{job_id}/run.json"))
-        pair = load(evidence(state, f"/agentx/{job_id}/pair-result.json"))
-        rows = comparison(job, run, pair)
-    except (OSError, ValueError, TypeError, KeyError, OverflowError):
-        return []
-    return [
-        "", "## GB300 AgentX A/B", "",
-        f"One completed pair on four GB300 GPUs for `{run['model']}`. "
-        "Both profiles passed AgentX submission validity. A reverse-order repeat is pending.", "",
-        "| Metric | Baseline | Dyno-Lean | Change |",
-        "| --- | ---: | ---: | ---: |",
-        *(f"| {title} | {baseline} | {candidate} | {delta} |" for title, baseline, candidate, delta in rows),
-        "", f"[Slurm job {job_id} and paired evidence](agentx/{job_id}/pair-result.json)",
-    ]
+    for job in sorted(root.glob("*"), key=lambda path: int(path.name) if JOB_ID.fullmatch(path.name) else 0, reverse=True):
+        if not JOB_ID.fullmatch(job.name):
+            continue
+        try:
+            run = load(evidence(state, f"/agentx/{job.name}/run.json"))
+            pair = load(evidence(state, f"/agentx/{job.name}/pair-result.json"))
+            rows = comparison(job, run, pair)
+        except (OSError, ValueError, TypeError, KeyError, OverflowError):
+            continue
+        yield job.name, run, pair, rows
+
+
+def showcase(state: Path) -> list[str]:
+    lines = []
+    for job_id, run, _pair, rows in verified_pairs(state):
+        lines.extend([
+            "", "## GB300 AgentX A/B", "",
+            f"Matched four-GPU pair for `{run['model']}`, {run['order'][0]} first. "
+            "Both profiles passed AgentX submission validity.", "",
+            "| Metric | Baseline | Dyno-Lean | Change |",
+            "| --- | ---: | ---: | ---: |",
+            *(f"| {title} | {baseline} | {candidate} | {delta} |" for title, baseline, candidate, delta in rows),
+            "", f"[Slurm job {job_id} and paired evidence](agentx/{job_id}/pair-result.json)",
+        ])
+    return lines
 
 
 def render(state: Path) -> str:
@@ -128,7 +133,7 @@ def render(state: Path) -> str:
             else:
                 rows = comparison(job, run, pair)
                 phase = "Valid profile · one pair"
-                summary = "Observed change for this pair. A reverse-order repeat checks for run-order effects."
+                summary = "Observed changes for this measured pair."
                 body = "".join(f'<tr><th scope="row">{title}</th><td data-label="Baseline">{base}</td>'
                                f'<td data-label="Dyno-Lean">{cand}</td><td data-label="Change">{delta}</td></tr>'
                                for title, base, cand, delta in rows)
@@ -140,5 +145,9 @@ def render(state: Path) -> str:
         except (OSError, ValueError, TypeError, KeyError, OverflowError) as error:
             phase = "Awaiting valid paired evidence"
             summary = f"The comparison is unavailable. {html.escape(str(error))}"
+    for previous, run, _pair, _rows in verified_pairs(state):
+        if previous != job_id:
+            details += (f'<p><a href="agentx/{previous}/pair-result.json" target="_blank" rel="noopener">'
+                        f'Verified comparison {previous}, {html.escape(run["order"][0])} first</a></p>')
     return (f'<div class="activity"><div class="activity-head"><span class="phase">{phase}</span></div>'
             f'<p>{summary}</p>{details}{table}</div>')
