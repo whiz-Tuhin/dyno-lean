@@ -1,0 +1,351 @@
+"""Pair two Dynamo frontends against the same CPU Mocker worker over HTTP."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+import hashlib
+import http.client
+import json
+import math
+import os
+from pathlib import Path
+import random
+import signal
+import socket
+import statistics
+import subprocess
+import threading
+import time
+
+
+LOOPBACK = "127.0.0.1"
+
+
+def free_port() -> int:
+    with socket.socket() as listener:
+        listener.bind((LOOPBACK, 0))
+        return listener.getsockname()[1]
+
+
+def fetch(port: int, endpoint: str) -> bytes:
+    conn = http.client.HTTPConnection(LOOPBACK, port, timeout=3)
+    try:
+        conn.request("GET", endpoint)
+        response = conn.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f"{endpoint} returned HTTP {response.status}")
+        return response.read()
+    finally:
+        conn.close()
+
+
+@contextmanager
+def process(args: list, env: dict[str, str], log: Path):
+    with log.open("wb") as stream:
+        child = subprocess.Popen(args, env=env, stdout=stream, stderr=subprocess.STDOUT,
+                                 start_new_session=True)
+        try:
+            yield child
+        finally:
+            if child.poll() is None:
+                try:
+                    os.killpg(child.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                try:
+                    child.wait(5)
+                except subprocess.TimeoutExpired:
+                    os.killpg(child.pid, signal.SIGKILL)
+                    child.wait()
+
+
+def wait_for_model(port: int, children: tuple, timeout: int = 45) -> str:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if any(child.poll() is not None for child in children):
+            raise RuntimeError("a Dynamo process exited during startup; see frontend and worker logs")
+        try:
+            models = json.loads(fetch(port, "/v1/models"))["data"]
+            if len(models) == 1:
+                return models[0]["id"]
+        except (OSError, http.client.HTTPException, RuntimeError):
+            pass
+        time.sleep(0.25)
+    raise TimeoutError("Dynamo model registration did not reach the frontend")
+
+
+def payloads(args, model: str, count: int, seed: int) -> list[bytes]:
+    rng = random.Random(seed)
+    shared = [rng.randrange(args.token_min, args.token_max) for _ in range(args.shared_tokens)]
+    bodies = []
+    for _ in range(count):
+        tail = [rng.randrange(args.token_min, args.token_max)
+                for _ in range(args.prompt_tokens - args.shared_tokens)]
+        bodies.append(json.dumps({
+            "model": model, "prompt": shared + tail, "stream": True,
+            "temperature": 0, "max_tokens": args.output_tokens,
+            "stream_options": {"include_usage": True},
+            "nvext": {"extra_fields": ["completion_token_ids"]},
+        }, separators=(",", ":")).encode())
+    return bodies
+
+
+def request(conn: http.client.HTTPConnection, payload: bytes) -> dict:
+    start = time.perf_counter_ns()
+    conn.request("POST", "/v1/completions", body=payload, headers={"Content-Type": "application/json"})
+    response = conn.getresponse()
+    if response.status != 200:
+        body = response.read()
+        raise RuntimeError(f"HTTP {response.status}: {body[:240]!r}")
+    first = None
+    finish = None
+    done = False
+    output = None
+    for line in iter(response.readline, b""):
+        arrival = time.perf_counter_ns()
+        if not line.startswith(b"data:"):
+            continue
+        data = line[5:].strip()
+        if data == b"[DONE]":
+            done = True
+            continue
+        chunk = json.loads(data)
+        if "error" in chunk:
+            raise RuntimeError(f"SSE error: {chunk['error']!r}")
+        if chunk.get("usage"):
+            output = chunk["usage"]["completion_tokens"]
+        if first is None and (chunk.get("nvext") or {}).get("completion_token_ids"):
+            first = arrival
+        for choice in chunk.get("choices", []):
+            if choice.get("finish_reason"):
+                finish = choice["finish_reason"]
+    end = time.perf_counter_ns()
+    if not done or first is None or finish is None or output is None or output <= 0:
+        raise RuntimeError(f"incomplete stream: done={done}, finish={finish}, output={output}")
+    return {"ttftNs": first - start, "elapsedNs": end - start, "finish": finish,
+            "completionTokens": output}
+
+
+def load(port: int, bodies: list[bytes], concurrency: int) -> tuple[int, list[dict]]:
+    ready = threading.Barrier(concurrency + 1)
+
+    def lane(index: int) -> list[dict]:
+        conn = http.client.HTTPConnection(LOOPBACK, port, timeout=25)
+        result = []
+        ready.wait()
+        try:
+            for ordinal in range(index, len(bodies), concurrency):
+                try:
+                    row = request(conn, bodies[ordinal])
+                except (OSError, http.client.HTTPException, RuntimeError, ValueError) as error:
+                    conn.close()
+                    row = {"error": str(error)}
+                result.append({"ordinal": ordinal, **row})
+        finally:
+            conn.close()
+        return result
+
+    with ThreadPoolExecutor(max_workers=concurrency) as pool:
+        futures = [pool.submit(lane, index) for index in range(concurrency)]
+        start = time.perf_counter_ns()
+        ready.wait()
+        rows = [row for future in futures for row in future.result()]
+        wall = time.perf_counter_ns() - start
+    return wall, sorted(rows, key=lambda row: row["ordinal"])
+
+
+def cpu_ticks(pid: int) -> int:
+    fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    return int(fields[11]) + int(fields[12])
+
+
+def router_metrics(port: int) -> dict[str, float]:
+    totals: Counter[str] = Counter()
+    names = tuple(
+        f"router_overhead_{stage}_ms_{stat}"
+        for stage in ("block_hashing", "seq_hashing", "scheduling", "total")
+        for stat in ("count", "sum")
+    )
+    for line in fetch(port, "/metrics").decode().splitlines():
+        if line.startswith("#"):
+            continue
+        for name in names:
+            if name in line:
+                totals[name] += float(line.rsplit(maxsplit=1)[-1])
+                break
+    return dict(totals)
+
+
+def percentile(values: list[int], fraction: float) -> float:
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(len(ordered) * fraction) - 1)] / 1_000_000
+
+
+def measure(args, arm: str, output: Path) -> dict:
+    output.mkdir()
+    port = free_port()
+    base_env = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
+    discovery = output / "discovery"
+    discovery.mkdir()
+    base_env.update(DYN_FILE_KV=str(discovery), DYN_EVENT_PLANE="zmq",
+                    DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK, RUST_LOG="error")
+    # The unpatched worker build is shared across all measured frontend trials.
+    worker_env = {**base_env, "DYN_SYSTEM_PORT": "0", "PYTHONPATH": os.pathsep.join((str(args.baseline), args.pythonpath))}
+    frontend_env = {**base_env, "PYTHONPATH": os.pathsep.join((str(getattr(args, arm)), args.pythonpath))}
+    if args.trace:
+        frontend_env.update(
+            DYN_REQUEST_TRACE="1", DYN_REQUEST_TRACE_RECORDS="request_end,router_selection",
+            DYN_REQUEST_TRACE_SINKS="jsonl", DYN_REQUEST_TRACE_FILE_PATH=str(output / "trace.jsonl"),
+            DYN_REQUEST_TRACE_ROUTER_SELECTION_TOP_K="0", DYN_REQUEST_TRACE_FILE_FLUSH_INTERVAL_MS="20",
+        )
+    runtime = Path(subprocess.check_output(
+        [args.python, "-c", "import dynamo._core as core; print(core.__file__)"],
+        env=frontend_env, text=True,
+    ).strip()).resolve()
+    expected = getattr(args, arm).resolve() / "dynamo" / "_core.abi3.so"
+    if runtime != expected.resolve():
+        raise RuntimeError(f"unexpected native frontend library for {arm}")
+    with runtime.open("rb") as file:
+        binary_sha = hashlib.file_digest(file, "sha256").hexdigest()
+
+    common = ["--discovery-backend", "file", "--request-plane", "tcp"]
+    mocker = ["taskset", "-c", args.worker_cpus, args.python, "-m", "dynamo.mocker", *common,
+              "--model-path", args.model, "--endpoint", "dyn://dynamo.backend.generate",
+              "--num-workers", str(args.workers), "--speedup-ratio", "1000000",
+              "--block-size", str(args.block_size)]
+    frontend = ["taskset", "-c", args.frontend_cpus, args.python, "-m", "dynamo.frontend",
+                *common, "--http-host", LOOPBACK, "--http-port", str(port), "--router-mode", "kv",
+                "--router-assume-kv-reuse", "--router-temperature", str(args.router_temperature),
+                "--kv-cache-block-size", str(args.block_size)]
+
+    with process(mocker, worker_env, output / "worker.log") as worker:
+        with process(frontend, frontend_env, output / "frontend.log") as server:
+            model = wait_for_model(port, (worker, server))
+            _, warmup = load(port, payloads(args, model, args.warmup, 1), args.concurrency)
+            if any("error" in row for row in warmup):
+                (output / "warmup-errors.json").write_text(json.dumps(warmup))
+                raise RuntimeError("warmup requests failed")
+            bodies = payloads(args, model, args.requests, 2)
+            before = router_metrics(port)
+            cpu_before = cpu_ticks(server.pid)
+            wall, rows = load(port, bodies, args.concurrency)
+            cpu_after = cpu_ticks(server.pid)
+            after = router_metrics(port)
+            counters = {key: value - before.get(key, 0.0) for key, value in after.items()}
+            hashes = counters.get("router_overhead_block_hashing_ms_count", 0.0)
+
+    with (output / "requests.jsonl").open("w") as file:
+        for row in rows:
+            file.write(json.dumps(row) + "\n")
+    if any("error" in row for row in rows):
+        raise RuntimeError(f"{arm} has failed measured requests; see {output / 'requests.jsonl'}")
+    if any(row["completionTokens"] != args.output_tokens for row in rows):
+        raise RuntimeError(f"{arm} produced a different number of tokens than the fixed workload")
+    if hashes < len(rows):
+        raise RuntimeError(f"{arm} recorded {hashes} block-hashing observations for {len(rows)} requests")
+    cpu_ms = (cpu_after - cpu_before) * 1000 / os.sysconf("SC_CLK_TCK")
+    tokens = sum(row["completionTokens"] for row in rows)
+    summary = {
+        "arm": arm, "nativeSha256": binary_sha, "requests": len(rows), "errors": 0,
+        "blockHashObservations": hashes, "completionTokens": tokens,
+        "routerCounters": counters,
+        "finishReasons": dict(Counter(row["finish"] for row in rows)),
+        "wallNs": wall, "requestsPerSecond": len(rows) * 1e9 / wall,
+        "outputTokensPerSecond": tokens * 1e9 / wall,
+        "frontendCpuMsPerRequest": cpu_ms / len(rows),
+        "ttftMs": {name: percentile([row["ttftNs"] for row in rows], fraction)
+                   for name, fraction in (("p50", .50), ("p95", .95), ("p99", .99))},
+        "e2eMs": {name: percentile([row["elapsedNs"] for row in rows], fraction)
+                  for name, fraction in (("p50", .50), ("p95", .95), ("p99", .99))},
+    }
+    (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    return summary
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--python", type=Path, required=True)
+    parser.add_argument("--pythonpath", required=True, help="common source and dependency paths")
+    parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--candidate", type=Path)
+    parser.add_argument("--smoke-only", action="store_true")
+    parser.add_argument("--trace", action="store_true")
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--dynamo-revision", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--frontend-cpus", default="2")
+    parser.add_argument("--worker-cpus", default="4-5")
+    parser.add_argument("--client-cpus", default="12-15")
+    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--pairs", type=int, default=3)
+    parser.add_argument("--concurrency", type=int, default=24)
+    parser.add_argument("--requests", type=int, default=1500)
+    parser.add_argument("--warmup", type=int, default=200)
+    parser.add_argument("--block-size", type=int, default=16)
+    parser.add_argument("--prompt-tokens", type=int, default=16)
+    parser.add_argument("--shared-tokens", type=int, default=0)
+    parser.add_argument("--output-tokens", type=int, default=4)
+    parser.add_argument("--token-min", type=int, default=8)
+    parser.add_argument("--token-max", type=int, default=44)
+    parser.add_argument("--router-temperature", type=float, default=0)
+    args = parser.parse_args()
+    if args.trace and not args.smoke_only:
+        parser.error("--trace requires --smoke-only")
+    if args.candidate is None and not args.smoke_only:
+        parser.error("--candidate is required for a paired run")
+    if (args.pairs < 1 or args.concurrency < 1 or min(args.requests, args.warmup) < args.concurrency
+            or not 0 <= args.shared_tokens <= args.prompt_tokens or args.token_max <= args.token_min):
+        parser.error("invalid paired load or token range")
+    output = args.output.resolve()
+    output.mkdir(parents=True)
+    # Bind only the client. Child taskset commands can select other allowed cores.
+    allowed = os.sched_getaffinity(0)
+    cpus = set()
+    for item in args.client_cpus.split(","):
+        first, sep, last = item.partition("-")
+        cpus.update(range(int(first), int(last if sep else first) + 1))
+    if not cpus or not cpus <= allowed:
+        parser.error("client CPUs must be in the current affinity mask")
+    os.sched_setaffinity(0, cpus)
+    if args.smoke_only:
+        print(json.dumps(measure(args, "baseline", output / "smoke")))
+        return
+    pairs = []
+    for index in range(args.pairs):
+        order = ("baseline", "candidate") if index % 2 == 0 else ("candidate", "baseline")
+        pair = {arm: measure(args, arm, output / f"pair-{index + 1}-{arm}") for arm in order}
+        baseline, candidate = pair["baseline"], pair["candidate"]
+        if baseline["nativeSha256"] == candidate["nativeSha256"]:
+            raise RuntimeError("baseline and candidate resolved to identical native binaries")
+        if (baseline["completionTokens"], baseline["finishReasons"]) != (
+                candidate["completionTokens"], candidate["finishReasons"]):
+            raise RuntimeError("the serving arms produced different token counts or finish reasons")
+        pairs.append({"order": order, **pair})
+        print(f"pair {index + 1}: {baseline['requestsPerSecond']:.1f} → "
+              f"{candidate['requestsPerSecond']:.1f} requests/s", flush=True)
+    ratios = {
+        field: statistics.median(pair["candidate"][field] / pair["baseline"][field]
+                                 for pair in pairs)
+        for field in ("requestsPerSecond", "frontendCpuMsPerRequest")
+    }
+    for metric in ("ttftMs", "e2eMs"):
+        for percentile_name in ("p50", "p95", "p99"):
+            ratios[f"{metric}.{percentile_name}"] = statistics.median(
+                pair["candidate"][metric][percentile_name] / pair["baseline"][metric][percentile_name]
+                for pair in pairs
+            )
+    results = {
+        "schemaVersion": 1, "kind": "dynamo-cpu-mocker-http-ab",
+        "config": {key: value for key, value in vars(args).items()
+                   if key not in {"python", "pythonpath", "baseline", "candidate", "output", "model"}},
+        "pairs": pairs,
+        "medianPairedRatios": ratios,
+    }
+    (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

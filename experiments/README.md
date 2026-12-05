@@ -97,3 +97,7 @@ At temperature 0.7, the candidate was **1.25% slower at eight worker IDs** and *
 The x86-64 baseline used vector division for eager normalization. The candidate uses scalar division at reached rows. That helps explain why skipping divisions for a fixed early draw can look better in the isolated sampler. The full-policy results support keeping this as a measured experiment. [Official raw samples and build provenance](results/worker-picker-policy.json)
 
 The direct sampler comparison ran 16 pairs per cell and matched all 10 observed choices in both builds. Early draws were about 4–12% faster across the row counts. The 64-row late draw was 12% slower. The eight-row uniform case was about 29% faster. These cases use fixed draws and time the sampler body. [Direct paired samples](results/worker-picker-cpu.json)
+
+## Live serving
+
+The HTTP experiment pairs independently built Dynamo frontends against the same worker build and verifies output completion and router activity. [Commands and measured results](LIVE-SERVING.md)

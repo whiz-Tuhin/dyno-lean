@@ -1,0 +1,39 @@
+# Live Dynamo serving comparisons
+
+This experiment starts the real Dynamo HTTP frontend, KV router, and scheduler with CPU Mocker workers. It measures streamed HTTP requests and frontend CPU on the local workstation. Model compute and output tokens come from Mocker.
+
+## Reproduce
+
+Build two native `dynamo._core` libraries for the same upstream revision and Python interpreter with the same features and release profile. Put each library at `dynamo/_core.abi3.so` beneath a separate arm directory. Pass the shared upstream Python sources and dependency paths as `--pythonpath`. The runner checks the path and digest of the actual library before each trial.
+
+```bash
+python3 -B -m experiments.live_http_ab \
+  --python "$DYNAMO_PYTHON" --pythonpath "$DYNAMO_PYTHONPATH" \
+  --baseline "$BASELINE_ARM" --candidate "$CANDIDATE_ARM" \
+  --model "$PWD/examples/live-mocker-tokenizer" \
+  --dynamo-revision 5539b33dd328b4d25b0a933d3f261de28a0fb884 \
+  --output .lake/live-http-ab --pairs 4 --concurrency 16 --requests 1800 --warmup 240
+```
+
+Choose allowed, disjoint cores with `--frontend-cpus`, `--worker-cpus`, and `--client-cpus`. Both arms use the same baseline Mocker binaries. The runner starts a fresh loopback stack with file discovery, uses a fixed closed-loop token-ID workload, and records every request. Each successful stream must contain a generated token, a finish reason, the fixed output-token count, and `[DONE]`. Router histogram counts identify live block hashing. Frontend CPU time comes from process ticks. Separate `--smoke-only --trace` runs can check picker eligibility without tracing the timed comparisons.
+
+## Measured comparisons
+
+All arms were built from upstream `5539b33`. Each row used four alternating pairs, with 1,800 measured requests per arm and four output tokens per request. All 57,600 measured requests completed with the expected token counts. Every request recorded one block-hashing histogram observation. The [paired results](results/live-http-serving.json) include build digests, configurations, and per-trial metrics.
+
+| Candidate | Workload | Requests/s | Frontend CPU/request | TTFT p95 |
+| --- | --- | ---: | ---: | ---: |
+| [Text hash](patches/skip-text-hash-scratch.patch) | 16 tokens | −0.1% | 0.0% | +1.6% |
+| [Text hash](patches/skip-text-hash-scratch.patch) | 512 tokens, 384 shared | +0.2% | +1.4% | −1.7% |
+| [Terminal slot tracking](patches/skip-terminal-projection-active-set.patch) | 64 fully shared tokens, 8 workers | −0.7% | +1.6% | +1.2% |
+| [Picker normalization](patches/fuse-picker-normalization.patch) | 64 tokens, 32 shared, 8 workers | −1.6% | +0.7% | +2.5% |
+
+Changes are medians of candidate/baseline ratios within each pair. This pilot establishes no serving speedup. Picker throughput was lower in three of four pairs. Separate untimed traces recorded unpinned eight-row selections for all 24 measured requests in each picker arm, plus 16 warmup requests per arm. The slot test exercised live scheduling with slot tracking and the same fully shared prompt. It did not count invocations of the specific terminal-projection branch.
+
+The test used one logical CPU for the frontend, the default Dynamo request logging, and token IDs supplied directly by the client. Frontend CPU differences of about one percent are near process-tick resolution at this sample size. The workload bypasses text tokenization and zero model GPU resources were used.
+
+## GPU showcase
+
+Use AgentX with the public Weka replay or AgentPerf with the authorized trajectory set. Run matching baseline and candidate arms for each model on the same GB300 allocation with the same engine image, workload, node and GPU placement, concurrency, and warmup. Pin the actual imported ARM64 Dynamo library for every arm. Report request validity, throughput per GPU, TTFT, ITL, and the router measurements that confirm the changed path.
+
+The first two models selected for launch validation are DeepSeek V4.1 Flash and Qwen3.6-35B-A3B. The former has a one-node AgentX reference. The latter has a documented GB300 Dynamo configuration with multiple replicas available within one node. Transfer suffix measurement requires a separate transfer-capable worker deployment with real continuation intervals.

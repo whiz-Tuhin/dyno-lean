@@ -1,0 +1,110 @@
+{
+  "version": "1.0",
+  "truncation": null,
+  "padding": null,
+  "added_tokens": [
+    {
+      "id": 1,
+      "content": "<s>",
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false,
+      "special": true
+    },
+    {
+      "id": 2,
+      "content": "</s>",
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false,
+      "special": true
+    },
+    {
+      "id": 3,
+      "content": "<|im_start|>",
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false,
+      "special": true
+    },
+    {
+      "id": 4,
+      "content": "<|im_sep|>",
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false,
+      "special": true
+    },
+    {
+      "id": 5,
+      "content": "<|im_end|>",
+      "single_word": false,
+      "lstrip": false,
+      "rstrip": false,
+      "normalized": false,
+      "special": true
+    }
+  ],
+  "normalizer": {
+    "type": "Lowercase"
+  },
+  "pre_tokenizer": {
+    "type": "Whitespace"
+  },
+  "post_processor": null,
+  "decoder": null,
+  "model": {
+    "type": "WordLevel",
+    "vocab": {
+      "<unk>": 0,
+      "<s>": 1,
+      "</s>": 2,
+      "<|im_start|>": 3,
+      "<|im_sep|>": 4,
+      "<|im_end|>": 5,
+      "you": 6,
+      "are": 7,
+      "a": 8,
+      "helpful": 9,
+      "assistant": 10,
+      "say": 11,
+      "hello": 12,
+      "in": 13,
+      "five": 14,
+      "words": 15,
+      "system": 16,
+      "user": 17,
+      "ignore": 18,
+      "eos": 19,
+      "text": 20,
+      "smoke": 21,
+      "response": 22,
+      "local": 23,
+      "dynamo": 24,
+      "this": 25,
+      "is": 26,
+      "one": 27,
+      "small": 28,
+      "request": 29,
+      "through": 30,
+      "the": 31,
+      "frontend": 32,
+      "two": 33,
+      "repeat": 34,
+      "please": 35,
+      "thank": 36,
+      "ok": 37,
+      ".": 38,
+      ",": 39,
+      ":": 40,
+      "!": 41,
+      "?": 42,
+      "\n": 43
+    },
+    "unk_token": "<unk>"
+  }
+}
