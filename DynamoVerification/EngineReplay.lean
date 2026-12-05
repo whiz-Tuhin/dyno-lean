@@ -51,3 +51,43 @@ theorem accepted_count_le_offered (limits : Limits) (offered : List Request)
   · simp at accepted
 
 end DynamoVerification.EngineReplay
+
+namespace DynamoVerification.LiveServing
+
+structure Request where
+  ordinal : Nat
+  dispatchDelayNs : Nat
+  ttftNs : Nat
+  elapsedNs : Nat
+  completionTokens : Nat
+
+structure Workload where
+  requests : Nat
+  outputTokens : Nat
+  ttftSloNs : Nat
+  responseSloNs : Nat
+
+def qualifies (workload : Workload) (row : Request) : Bool :=
+  decide (row.dispatchDelayNs + row.ttftNs ≤ workload.ttftSloNs ∧
+    row.dispatchDelayNs + row.elapsedNs ≤ workload.responseSloNs)
+
+/-- A valid observation contains one ordered, well-formed stream for every offer. -/
+def check (workload : Workload) (rows : List Request) : Option Nat :=
+  if rows.map Request.ordinal = List.range workload.requests ∧
+      rows.all (fun row => decide (0 < row.ttftNs ∧ row.ttftNs ≤ row.elapsedNs ∧
+        row.completionTokens = workload.outputTokens)) then
+    some (rows.countP (qualifies workload))
+  else none
+
+theorem accepted_count_le_offered (workload : Workload) (rows : List Request)
+    (count : Nat) (accepted : check workload rows = some count) : count ≤ workload.requests := by
+  unfold check at accepted
+  split at accepted
+  · rename_i ledger
+    have size : rows.length = workload.requests := by
+      simpa using congrArg List.length ledger.1
+    rw [← Option.some.inj accepted, ← size]
+    exact List.countP_le_length
+  · simp at accepted
+
+end DynamoVerification.LiveServing

@@ -157,6 +157,41 @@ def load(port: int, bodies: list[bytes], concurrency: int) -> tuple[int, list[di
     return wall, sorted(rows, key=lambda row: row["ordinal"])
 
 
+def offered_load(port: int, bodies: list[bytes], concurrency: int, rate: int) -> tuple[int, list[dict]]:
+    """Offer every request on the same clock, including when all client lanes are busy."""
+    local = threading.local()
+    connections = []
+
+    def send(ordinal: int, due: int) -> dict:
+        started = time.perf_counter_ns()
+        delay = started - due
+        if not hasattr(local, "connection"):
+            local.connection = http.client.HTTPConnection(LOOPBACK, port, timeout=25)
+            connections.append(local.connection)
+        try:
+            row = request(local.connection, bodies[ordinal])
+        except (OSError, http.client.HTTPException, RuntimeError, ValueError) as error:
+            local.connection.close()
+            row = {"error": str(error)}
+        return {"ordinal": ordinal, "dispatchDelayNs": delay, **row}
+
+    try:
+        with ThreadPoolExecutor(max_workers=concurrency) as pool:
+            futures = []
+            start = time.perf_counter_ns()
+            for ordinal in range(len(bodies)):
+                due = start + ordinal * 1_000_000_000 // rate
+                remaining = due - time.perf_counter_ns()
+                if remaining > 0:
+                    time.sleep(remaining / 1e9)
+                futures.append(pool.submit(send, ordinal, due))
+            rows = [future.result() for future in futures]
+            return time.perf_counter_ns() - start, rows
+    finally:
+        for connection in connections:
+            connection.close()
+
+
 def cpu_ticks(pid: int) -> int:
     fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
     return int(fields[11]) + int(fields[12])
@@ -182,6 +217,28 @@ def router_metrics(port: int) -> dict[str, float]:
 def percentile(values: list[int], fraction: float) -> float:
     ordered = sorted(values)
     return ordered[max(0, math.ceil(len(ordered) * fraction) - 1)] / 1_000_000
+
+
+def qualify_ledger(args, rows: list[dict], output: Path) -> tuple[int, dict | None]:
+    ttft = int(args.ttft_slo_ms * 1e6)
+    response = int(args.e2e_slo_ms * 1e6)
+    good = sum(row["dispatchDelayNs"] + row["ttftNs"] <= ttft
+               and row["dispatchDelayNs"] + row["elapsedNs"] <= response for row in rows)
+    if args.lean is None:
+        return good, None
+    path = output / "lean-observations.json"
+    payload = {"schemaVersion": 1, "kind": "fixed-offer-http", "requests": args.requests,
+               "outputTokens": args.output_tokens, "ttftSloNs": ttft, "responseSloNs": response,
+               "observations": rows}
+    path.write_text(json.dumps(payload) + "\n")
+    result = subprocess.run([args.lean, "check-live-serving", path], text=True, capture_output=True, timeout=30)
+    (output / "lean-verdict.json").write_text(result.stdout)
+    verdict = json.loads(result.stdout)
+    if result.returncode or verdict.get("status") != "accepted" or verdict.get("reward") != good:
+        raise RuntimeError("Lean rejected the fixed-offer ledger or disagreed with the SLO count")
+    with args.lean.open("rb") as file:
+        verdict["checkerSha256"] = hashlib.file_digest(file, "sha256").hexdigest()
+    return good, verdict
 
 
 def measure(args, arm: str, output: Path) -> dict:
@@ -212,6 +269,8 @@ def measure(args, arm: str, output: Path) -> dict:
         raise RuntimeError(f"unexpected native frontend library for {arm}")
     with runtime.open("rb") as file:
         binary_sha = hashlib.file_digest(file, "sha256").hexdigest()
+    if arm == "baseline" and args.baseline_sha256 and binary_sha != args.baseline_sha256:
+        raise RuntimeError("baseline native digest changed since calibration")
 
     common = ["--discovery-backend", "file", "--request-plane", "tcp"]
     mocker = ["taskset", "-c", args.worker_cpus, args.python, "-m", "dynamo.mocker", *common,
@@ -233,7 +292,10 @@ def measure(args, arm: str, output: Path) -> dict:
             bodies = payloads(args, model, args.requests, 2)
             before = router_metrics(port)
             cpu_before = cpu_ticks(server.pid)
-            wall, rows = load(port, bodies, args.concurrency)
+            if args.offered_rps:
+                wall, rows = offered_load(port, bodies, args.concurrency, args.offered_rps)
+            else:
+                wall, rows = load(port, bodies, args.concurrency)
             cpu_after = cpu_ticks(server.pid)
             after = router_metrics(port)
             counters = {key: value - before.get(key, 0.0) for key, value in after.items()}
@@ -263,6 +325,18 @@ def measure(args, arm: str, output: Path) -> dict:
         "e2eMs": {name: percentile([row["elapsedNs"] for row in rows], fraction)
                   for name, fraction in (("p50", .50), ("p95", .95), ("p99", .99))},
     }
+    if args.offered_rps:
+        good, verdict = qualify_ledger(args, rows, output)
+        summary["offeredLoad"] = {
+            "requestsPerSecond": args.offered_rps,
+            "qualifiedRequests": good,
+            "qualificationRate": good / len(rows),
+            "goodputPerSecond": good * args.offered_rps / len(rows),
+            "dispatchDelayP99Ms": percentile([row["dispatchDelayNs"] for row in rows], .99),
+        }
+        summary["workloadSha256"] = hashlib.sha256(b"\n".join(bodies)).hexdigest()
+        if verdict:
+            summary["leanVerdict"] = verdict
     (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
 
@@ -272,7 +346,9 @@ def main() -> None:
     parser.add_argument("--python", type=Path, required=True)
     parser.add_argument("--pythonpath", required=True, help="common source and dependency paths")
     parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--baseline-sha256", help="expected native digest from calibration")
     parser.add_argument("--candidate", type=Path)
+    parser.add_argument("--aa", action="store_true", help="pair the baseline binary with itself")
     parser.add_argument("--smoke-only", action="store_true")
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--model", required=True)
@@ -285,6 +361,10 @@ def main() -> None:
     parser.add_argument("--pairs", type=int, default=3)
     parser.add_argument("--concurrency", type=int, default=24)
     parser.add_argument("--requests", type=int, default=1500)
+    parser.add_argument("--offered-rps", type=int, help="issue a fixed number of requests per second")
+    parser.add_argument("--ttft-slo-ms", type=float)
+    parser.add_argument("--e2e-slo-ms", type=float)
+    parser.add_argument("--lean", type=Path, help="verify each fixed-offer ledger independently")
     parser.add_argument("--warmup", type=int, default=200)
     parser.add_argument("--block-size", type=int, default=16)
     parser.add_argument("--prompt-tokens", type=int, default=16)
@@ -297,8 +377,19 @@ def main() -> None:
     args = parser.parse_args()
     if args.trace and not args.smoke_only:
         parser.error("--trace requires --smoke-only")
+    if args.aa:
+        if args.candidate is not None or args.smoke_only:
+            parser.error("--aa is a paired run using only --baseline")
+        args.candidate = args.baseline
     if args.candidate is None and not args.smoke_only:
         parser.error("--candidate is required for a paired run")
+    if (args.offered_rps is not None and args.offered_rps <= 0
+            or args.offered_rps and (
+                args.ttft_slo_ms is None or args.e2e_slo_ms is None
+                or not math.isfinite(args.ttft_slo_ms) or not math.isfinite(args.e2e_slo_ms)
+                or not 0 < args.ttft_slo_ms <= args.e2e_slo_ms)
+            or args.offered_rps is None and any(value is not None for value in (args.ttft_slo_ms, args.e2e_slo_ms, args.lean))):
+        parser.error("fixed offered load requires a positive rate and finite, ordered TTFT/response SLOs")
     if (args.pairs < 1 or args.concurrency < 1 or min(args.requests, args.warmup) < args.concurrency
             or not 0 <= args.shared_tokens <= args.prompt_tokens or args.token_max <= args.token_min):
         parser.error("invalid paired load or token range")
@@ -321,11 +412,13 @@ def main() -> None:
         order = ("baseline", "candidate") if index % 2 == 0 else ("candidate", "baseline")
         pair = {arm: measure(args, arm, output / f"pair-{index + 1}-{arm}") for arm in order}
         baseline, candidate = pair["baseline"], pair["candidate"]
-        if baseline["nativeSha256"] == candidate["nativeSha256"]:
-            raise RuntimeError("baseline and candidate resolved to identical native binaries")
+        if (baseline["nativeSha256"] == candidate["nativeSha256"]) != args.aa:
+            raise RuntimeError("native binary digests do not match the selected A/A or A/B mode")
         if (baseline["completionTokens"], baseline["finishReasons"]) != (
                 candidate["completionTokens"], candidate["finishReasons"]):
             raise RuntimeError("the serving arms produced different token counts or finish reasons")
+        if baseline.get("workloadSha256") != candidate.get("workloadSha256"):
+            raise RuntimeError("the serving arms used different offered workloads")
         pairs.append({"order": order, **pair})
         print(f"pair {index + 1}: {baseline['requestsPerSecond']:.1f} → "
               f"{candidate['requestsPerSecond']:.1f} requests/s", flush=True)
@@ -340,10 +433,15 @@ def main() -> None:
                 pair["candidate"][metric][percentile_name] / pair["baseline"][metric][percentile_name]
                 for pair in pairs
             )
+    if args.offered_rps:
+        ratios["offeredLoad.qualificationRateDelta"] = statistics.median(
+            pair["candidate"]["offeredLoad"]["qualificationRate"]
+            - pair["baseline"]["offeredLoad"]["qualificationRate"] for pair in pairs
+        )
     results = {
-        "schemaVersion": 1, "kind": "dynamo-cpu-mocker-http-ab",
+        "schemaVersion": 1, "kind": "dynamo-cpu-mocker-http-aa" if args.aa else "dynamo-cpu-mocker-http-ab",
         "config": {key: value for key, value in vars(args).items()
-                   if key not in {"python", "pythonpath", "baseline", "candidate", "output", "model"}},
+                   if key not in {"python", "pythonpath", "baseline", "candidate", "output", "model", "lean"}},
         "pairs": pairs,
         "medianPairedRatios": ratios,
     }

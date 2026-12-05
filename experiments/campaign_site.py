@@ -1,0 +1,114 @@
+"""Send allowlisted campaign measurements to the owner-private status site."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from . import campaign_dashboard, campaign_serving
+
+
+SITE = "https://dyno-lean-performance-campaign.nvidia.chatgpt.site"
+HARDWARE_METRICS = {
+    "total_tokens_per_second_per_gpu": "Total tokens/s/GPU",
+    "output_tokens_per_second_per_gpu": "Output tokens/s/GPU",
+    "ttft_ms_p90": "TTFT p90 (ms)",
+    "full_response_itl_ms_p90": "ITL p90 (ms)",
+}
+
+
+def snapshot(state: Path) -> dict:
+    read = campaign_dashboard.read_json
+    active = campaign_dashboard.round_is_active(state)
+    phase = "Campaign waiting for the next round"
+    serving = []
+    for job in read(state / "serving.json").get("jobs", []):
+        if not campaign_serving.JOB_ID.fullmatch(job["id"]):
+            continue
+        directory = state / "serving" / job["id"]
+        result = read(directory / "results.json")
+        row = {"id": job["id"], "rate": job["rate"], "status": "Queued"}
+        if result:
+            arms = [pair[arm] for pair in result["pairs"] for arm in ("baseline", "candidate")]
+            pairs = [{arm: {**pair[arm]["offeredLoad"], "ttftP95Ms": pair[arm]["ttftMs"]["p95"]}
+                      for arm in ("baseline", "candidate")} for pair in result["pairs"]]
+            requests = sum(arm["requests"] for arm in arms)
+            qualified = sum(arm["offeredLoad"]["qualifiedRequests"] for arm in arms)
+            row.update(status="A/B complete" if job.get("candidate") else "A/A complete",
+                       requests=requests, qualified=qualified / requests, pairs=pairs,
+                       delta=100 * result["medianPairedRatios"]["offeredLoad.qualificationRateDelta"])
+        elif (directory / "running").is_file():
+            row["status"] = "Running" if active else "Interrupted"
+            if active:
+                phase = f"Running {job['id']} on CPU Mocker"
+        elif (directory / "error.json").is_file():
+            row["status"] = "Failed"
+        serving.append(row)
+
+    rounds = sorted((state / "runs").glob("*"), reverse=True)
+    components = []
+    for directory in rounds[:12]:
+        result = read(directory / "result.json")
+        receipt = result.get("optimization")
+        if receipt and receipt.get("track") in ("hashing", "transfer"):
+            low, high = receipt["targetInterval"]
+            components.append({"track": receipt["track"], "shape": receipt["shape"], "size": receipt["size"],
+                               "status": result["outcome"], "delta": 100 * (receipt["targetMedianRatio"] - 1),
+                               "low": 100 * (low - 1), "high": 100 * (high - 1)})
+    if active and phase.startswith("Campaign") and rounds:
+        for role in reversed(campaign_dashboard.ROLES):
+            if (rounds[0] / f"{role}.prompt.txt").is_file():
+                phase = f"{role.capitalize()} working on a component experiment"
+                break
+
+    hardware = []
+    for path in sorted((state / "agentx").glob("*/pair-result.json"), reverse=True):
+        receipt = read(path)
+        if receipt.get("phase") == "profile" and receipt.get("pair_valid"):
+            for metric, label in HARDWARE_METRICS.items():
+                before = receipt["results"]["baseline"][metric]
+                after = receipt["results"]["candidate"][metric]
+                hardware.append({"label": label, "baseline": before, "candidate": after,
+                                 "delta": 100 * (after / before - 1)})
+            break
+    timer, next_run = campaign_dashboard.timer_status()
+    return {"schema": 1, "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
+            "serving": serving, "component": components, "hardware": hardware}
+
+
+class NoRedirects(HTTPRedirectHandler):
+    def redirect_request(self, *_args, **_kwargs):
+        return None
+
+
+def publish(data: dict, credential: Path) -> None:
+    if credential.stat().st_mode & 0o077:
+        raise PermissionError("The Sites service credential requires owner-only access")
+    keys = json.loads(credential.read_text())
+    request = Request(f"{SITE}/snapshot", method="PUT", headers={
+        "OAI-Sites-Authorization": f"Bearer {keys['service']}",
+        "X-Campaign-Write-Key": keys["writer"], "Content-Type": "application/json",
+    }, data=json.dumps(data, allow_nan=False).encode())
+    with build_opener(NoRedirects).open(request, timeout=10) as response:
+        if response.status != 204:
+            raise OSError(f"Unexpected Sites response {response.status}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state", type=Path, default=campaign_dashboard.DEFAULT_STATE)
+    parser.add_argument("--credential", type=Path, help="owner-only Sites service credential file")
+    args = parser.parse_args()
+    data = snapshot(args.state)
+    if args.credential:
+        publish(data, args.credential)
+    else:
+        print(json.dumps(data, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

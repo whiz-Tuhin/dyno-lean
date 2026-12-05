@@ -1,0 +1,79 @@
+"""Schedule the configured fixed-offer live Mocker queue under the campaign lock."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+JOB_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+ROOT = Path(__file__).resolve().parents[1]
+PROFILE = ("workers", "pairs", "concurrency", "requests", "warmup", "prompt_tokens", "shared_tokens",
+           "router_temperature", "ttft_slo_ms", "e2e_slo_ms", "frontend_cpus", "worker_cpus", "client_cpus",
+           "block_size", "output_tokens", "token_min", "token_max", "dynamo_log")
+
+
+def read(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        return {}
+
+
+def next_job(state: Path) -> tuple[dict, dict, Path] | None:
+    config = read(state / "serving.json")
+    for job in config.get("jobs", []):
+        name = job["id"]
+        if not JOB_ID.fullmatch(name):
+            raise ValueError("invalid serving experiment ID")
+        directory = state / "serving" / name
+        if any((directory / file).exists() for file in ("results.json", "running", "error.json")):
+            continue
+        candidate = job.get("candidate")
+        if candidate:
+            control = job["control"]
+            if not JOB_ID.fullmatch(control):
+                raise ValueError("invalid serving control ID")
+            receipt = read(state / "serving" / control / "results.json")
+            if not (
+                receipt.get("kind") == "dynamo-cpu-mocker-http-aa"
+                and receipt["config"]["offered_rps"] == job["rate"]
+                and receipt["config"]["dynamo_revision"] == config["revision"]
+                and len(receipt["pairs"]) == config["profile"]["pairs"]
+                and all(pair[arm]["nativeSha256"] == config["baselineSha256"]
+                        and pair[arm]["leanVerdict"]["status"] == "accepted"
+                        for pair in receipt["pairs"] for arm in ("baseline", "candidate"))
+                and all(receipt["config"][field] == config["profile"][field] for field in PROFILE)
+            ):
+                continue
+        return config, job, directory
+    return None
+
+
+def run(config: dict, job: dict, directory: Path) -> None:
+    profile = [arg for field in PROFILE if config["profile"][field] is not None
+               for arg in ("--" + field.replace("_", "-"), str(config["profile"][field]))]
+    arguments = [sys.executable, "-B", "-m", "experiments.live_http_ab", *config["commonArgs"], *profile,
+                 "--baseline-sha256", config["baselineSha256"],
+                 "--dynamo-revision", config["revision"], "--output", directory / "benchmark",
+                 "--offered-rps", str(job["rate"]), "--lean", ROOT / ".lake/build/bin/dyno-lean"]
+    if job.get("candidate"):
+        arguments.extend(["--candidate", job["candidate"]])
+    else:
+        arguments.append("--aa")
+    directory.mkdir(parents=True, exist_ok=True)
+    marker = directory / "running"
+    marker.touch(exist_ok=False)
+    try:
+        with (directory / "runner.log").open("w") as log:
+            subprocess.run(arguments, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                           check=True, timeout=1200)
+        (directory / "benchmark" / "results.json").replace(directory / "results.json")
+    except (OSError, subprocess.SubprocessError) as error:
+        (directory / "error.json").write_text(json.dumps({"kind": type(error).__name__}) + "\n")
+        raise
+    finally:
+        marker.unlink()

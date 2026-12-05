@@ -19,7 +19,7 @@ from time import sleep
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from . import agentx_dashboard
+from . import agentx_dashboard, campaign_serving
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,6 +108,33 @@ def render_workstreams(state: Path, served: bool) -> str:
     return "".join(articles)
 
 
+def render_serving(state: Path) -> str:
+    rows = []
+    for job in read_json(state / "serving.json").get("jobs", []):
+        name = job["id"]
+        if not campaign_serving.JOB_ID.fullmatch(name):
+            continue
+        directory = state / "serving" / name
+        result = read_json(directory / "results.json")
+        if result:
+            arms = [pair[arm] for pair in result["pairs"] for arm in ("baseline", "candidate")]
+            requests = sum(arm["requests"] for arm in arms)
+            qualified = sum(arm["offeredLoad"]["qualifiedRequests"] for arm in arms)
+            detail = f"{qualified:,} of {requests:,} offers within SLO"
+            if all(arm.get("leanVerdict", {}).get("status") == "accepted" for arm in arms):
+                detail += " · Lean checked"
+            link = f"serving/{name}/results.json"
+            detail += f' · <a href="{link}">Paired data</a>'
+        elif (directory / "running").is_file():
+            detail = "Running" if round_is_active(state) else "Interrupted"
+        elif (directory / "error.json").is_file():
+            detail = "Failed"
+        else:
+            detail = "Queued"
+        rows.append(f'<article><h3>{name} · {int(job["rate"]):,} req/s</h3><p>{detail}</p></article>')
+    return "".join(rows)
+
+
 def percent_change(ratio: float, places: int = 0) -> str:
     return f"{(ratio - 1) * 100:+.{places}f}%".replace("-", "−")
 
@@ -186,6 +213,7 @@ def render(state: Path, *, served: bool) -> str:
         phase=html.escape(phase), timer=html.escape(timer_label), next_run=html.escape(next_run or "Unavailable"),
         activity=html.escape(activity), stamp=html.escape(local_time(stamp or "")), steps=role_steps(current, active_role),
         workstreams=render_workstreams(state, served), agentx=agentx_dashboard.render(state),
+        serving=render_serving(state),
         measurements="".join(evidence_rows), reviewed="".join(reviewed) or '<p class="secondary">No reviewed rounds yet.</p>',
         replay_link=result_link("engine-queue-budget.json", served), pilot_link=result_link("live-http-serving.json", served),
     )
@@ -223,10 +251,14 @@ def handler_for(state: Path) -> type[BaseHTTPRequestHandler]:
                     kind = "application/json"
                 else:
                     match = re.fullmatch(r"/runs/([0-9]{8}T[0-9]{6,12}Z)/(result\.json|benchmark/results\.json)", path)
+                    serving = re.fullmatch(r"/serving/([a-z0-9][a-z0-9-]{0,63})/results\.json", path)
                     filename = path.removeprefix("/data/")
                     if match:
                         source = state / "runs" / match[1] / match[2]
                         evidence_root = state / "runs"
+                    elif serving:
+                        evidence_root = state / "serving"
+                        source = evidence_root / serving[1] / "results.json"
                     elif path.startswith("/data/") and filename in WORKSTREAM_EVIDENCE:
                         source = WORKSTREAM_EVIDENCE[filename]
                         evidence_root = RESULTS

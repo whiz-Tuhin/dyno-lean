@@ -1,0 +1,482 @@
+{
+  "schemaVersion": 1,
+  "kind": "dynamo-cpu-mocker-http-aa",
+  "config": {
+    "aa": true,
+    "smoke_only": false,
+    "trace": false,
+    "dynamo_revision": "5539b33dd328b4d25b0a933d3f261de28a0fb884",
+    "frontend_cpus": "2",
+    "worker_cpus": "4-7",
+    "client_cpus": "12-19",
+    "workers": 8,
+    "pairs": 4,
+    "concurrency": 64,
+    "requests": 1800,
+    "offered_rps": 600,
+    "ttft_slo_ms": 50.0,
+    "e2e_slo_ms": 65.0,
+    "warmup": 256,
+    "block_size": 16,
+    "prompt_tokens": 64,
+    "shared_tokens": 32,
+    "output_tokens": 4,
+    "token_min": 8,
+    "token_max": 44,
+    "router_temperature": 0.7,
+    "dynamo_log": "error,request_span=error"
+  },
+  "pairs": [
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "arm": "baseline",
+        "nativeSha256": "f794c7fa68be4d2a9330306d255f71c9f0c9f705c0d62c58fe402fa18dfc6d18",
+        "requests": 1800,
+        "errors": 0,
+        "blockHashObservations": 1800.0,
+        "completionTokens": 7200,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 0.6099390000000002,
+          "router_overhead_block_hashing_ms_count": 1800.0,
+          "router_overhead_scheduling_ms_sum": 68.76889099999994,
+          "router_overhead_scheduling_ms_count": 1800.0,
+          "router_overhead_seq_hashing_ms_sum": 0.5126930000000007,
+          "router_overhead_seq_hashing_ms_count": 1800.0,
+          "router_overhead_total_ms_sum": 73.30038800000008,
+          "router_overhead_total_ms_count": 1800.0
+        },
+        "finishReasons": {
+          "length": 1800
+        },
+        "wallNs": 3002628239,
+        "requestsPerSecond": 599.4748123062597,
+        "outputTokensPerSecond": 2397.8992492250386,
+        "frontendCpuMsPerRequest": 0.4,
+        "ttftMs": {
+          "p50": 2.154679,
+          "p95": 4.205995,
+          "p99": 40.349452
+        },
+        "e2eMs": {
+          "p50": 2.258171,
+          "p95": 4.357897,
+          "p99": 40.474258
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 600,
+          "qualifiedRequests": 1794,
+          "qualificationRate": 0.9966666666666667,
+          "goodputPerSecond": 598.0,
+          "dispatchDelayP99Ms": 0.455691
+        },
+        "leanVerdict": {
+          "details": {
+            "offered": 1800,
+            "qualified": 1794
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 1794,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      },
+      "candidate": {
+        "arm": "candidate",
+        "nativeSha256": "f794c7fa68be4d2a9330306d255f71c9f0c9f705c0d62c58fe402fa18dfc6d18",
+        "requests": 1800,
+        "errors": 0,
+        "blockHashObservations": 1800.0,
+        "completionTokens": 7200,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 0.6261719999999994,
+          "router_overhead_block_hashing_ms_count": 1800.0,
+          "router_overhead_scheduling_ms_sum": 41.37604600000002,
+          "router_overhead_scheduling_ms_count": 1800.0,
+          "router_overhead_seq_hashing_ms_sum": 0.535994,
+          "router_overhead_seq_hashing_ms_count": 1800.0,
+          "router_overhead_total_ms_sum": 46.11816300000002,
+          "router_overhead_total_ms_count": 1800.0
+        },
+        "finishReasons": {
+          "length": 1800
+        },
+        "wallNs": 3000860045,
+        "requestsPerSecond": 599.8280402976941,
+        "outputTokensPerSecond": 2399.3121611907764,
+        "frontendCpuMsPerRequest": 0.4,
+        "ttftMs": {
+          "p50": 2.076551,
+          "p95": 2.651673,
+          "p99": 5.42874
+        },
+        "e2eMs": {
+          "p50": 2.173439,
+          "p95": 2.807184,
+          "p99": 5.539908
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 600,
+          "qualifiedRequests": 1800,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 600.0,
+          "dispatchDelayP99Ms": 0.469737
+        },
+        "leanVerdict": {
+          "details": {
+            "offered": 1800,
+            "qualified": 1800
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 1800,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": {
+        "arm": "candidate",
+        "nativeSha256": "f794c7fa68be4d2a9330306d255f71c9f0c9f705c0d62c58fe402fa18dfc6d18",
+        "requests": 1800,
+        "errors": 0,
+        "blockHashObservations": 1800.0,
+        "completionTokens": 7200,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 0.6208970000000001,
+          "router_overhead_block_hashing_ms_count": 1800.0,
+          "router_overhead_scheduling_ms_sum": 41.436530999999874,
+          "router_overhead_scheduling_ms_count": 1800.0,
+          "router_overhead_seq_hashing_ms_sum": 0.5515610000000002,
+          "router_overhead_seq_hashing_ms_count": 1800.0,
+          "router_overhead_total_ms_sum": 46.20162699999995,
+          "router_overhead_total_ms_count": 1800.0
+        },
+        "finishReasons": {
+          "length": 1800
+        },
+        "wallNs": 3002734119,
+        "requestsPerSecond": 599.4536741066684,
+        "outputTokensPerSecond": 2397.8146964266734,
+        "frontendCpuMsPerRequest": 0.39444444444444443,
+        "ttftMs": {
+          "p50": 2.094343,
+          "p95": 2.636214,
+          "p99": 3.342463
+        },
+        "e2eMs": {
+          "p50": 2.191616,
+          "p95": 2.785959,
+          "p99": 3.486937
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 600,
+          "qualifiedRequests": 1800,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 600.0,
+          "dispatchDelayP99Ms": 0.429345
+        },
+        "leanVerdict": {
+          "details": {
+            "offered": 1800,
+            "qualified": 1800
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 1800,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      },
+      "baseline": {
+        "arm": "baseline",
+        "nativeSha256": "f794c7fa68be4d2a9330306d255f71c9f0c9f705c0d62c58fe402fa18dfc6d18",
+        "requests": 1800,
+        "errors": 0,
+        "blockHashObservations": 1800.0,
+        "completionTokens": 7200,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 0.6397839999999982,
+          "router_overhead_block_hashing_ms_count": 1800.0,
+          "router_overhead_scheduling_ms_sum": 41.59261200000001,
+          "router_overhead_scheduling_ms_count": 1800.0,
+          "router_overhead_seq_hashing_ms_sum": 0.5127640000000021,
+          "router_overhead_seq_hashing_ms_count": 1800.0,
+          "router_overhead_total_ms_sum": 46.27832300000001,
+          "router_overhead_total_ms_count": 1800.0
+        },
+        "finishReasons": {
+          "length": 1800
+        },
+        "wallNs": 3000745136,
+        "requestsPerSecond": 599.8510098059858,
+        "outputTokensPerSecond": 2399.404039223943,
+        "frontendCpuMsPerRequest": 0.4,
+        "ttftMs": {
+          "p50": 2.128931,
+          "p95": 2.586047,
+          "p99": 2.974397
+        },
+        "e2eMs": {
+          "p50": 2.24104,
+          "p95": 2.765541,
+          "p99": 3.168945
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 600,
+          "qualifiedRequests": 1800,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 600.0,
+          "dispatchDelayP99Ms": 0.492875
+        },
+        "leanVerdict": {
+          "details": {
+            "offered": 1800,
+            "qualified": 1800
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 1800,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "arm": "baseline",
+        "nativeSha256": "f794c7fa68be4d2a9330306d255f71c9f0c9f705c0d62c58fe402fa18dfc6d18",
+        "requests": 1800,
+        "errors": 0,
+        "blockHashObservations": 1800.0,
+        "completionTokens": 7200,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 0.6544310000000008,
+          "router_overhead_block_hashing_ms_count": 1800.0,
+          "router_overhead_scheduling_ms_sum": 42.501291999999964,
+          "router_overhead_scheduling_ms_count": 1800.0,
+          "router_overhead_seq_hashing_ms_sum": 0.5542129999999992,
+          "router_overhead_seq_hashing_ms_count": 1800.0,
+          "router_overhead_total_ms_sum": 47.40952899999998,
+          "router_overhead_total_ms_count": 1800.0
+        },
+        "finishReasons": {
+          "length": 1800
+        },
+        "wallNs": 3001759894,
+        "requestsPerSecond": 599.6482275607351,
+        "outputTokensPerSecond": 2398.5929102429404,
+        "frontendCpuMsPerRequest": 0.40555555555555556,
+        "ttftMs": {
+          "p50": 2.123349,
+          "p95": 2.951149,
+          "p99": 3.778885
+        },
+        "e2eMs": {
+          "p50": 2.227337,
+          "p95": 3.069679,
+          "p99": 3.917771
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 600,
+          "qualifiedRequests": 1800,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 600.0,
+          "dispatchDelayP99Ms": 0.457456
+        },
+        "leanVerdict": {
+          "details": {
+            "offered": 1800,
+            "qualified": 1800
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 1800,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      },
+      "candidate": {
+        "arm": "candidate",
+        "nativeSha256": "f794c7fa68be4d2a9330306d255f71c9f0c9f705c0d62c58fe402fa18dfc6d18",
+        "requests": 1800,
+        "errors": 0,
+        "blockHashObservations": 1800.0,
+        "completionTokens": 7200,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 0.6354259999999995,
+          "router_overhead_block_hashing_ms_count": 1800.0,
+          "router_overhead_scheduling_ms_sum": 41.86381199999999,
+          "router_overhead_scheduling_ms_count": 1800.0,
+          "router_overhead_seq_hashing_ms_sum": 0.5406980000000006,
+          "router_overhead_seq_hashing_ms_count": 1800.0,
+          "router_overhead_total_ms_sum": 46.72882399999989,
+          "router_overhead_total_ms_count": 1800.0
+        },
+        "finishReasons": {
+          "length": 1800
+        },
+        "wallNs": 3001987943,
+        "requestsPerSecond": 599.6026746866918,
+        "outputTokensPerSecond": 2398.410698746767,
+        "frontendCpuMsPerRequest": 0.4,
+        "ttftMs": {
+          "p50": 2.070932,
+          "p95": 2.619401,
+          "p99": 3.218949
+        },
+        "e2eMs": {
+          "p50": 2.175337,
+          "p95": 2.765302,
+          "p99": 3.285131
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 600,
+          "qualifiedRequests": 1800,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 600.0,
+          "dispatchDelayP99Ms": 0.437564
+        },
+        "leanVerdict": {
+          "details": {
+            "offered": 1800,
+            "qualified": 1800
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 1800,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": {
+        "arm": "candidate",
+        "nativeSha256": "f794c7fa68be4d2a9330306d255f71c9f0c9f705c0d62c58fe402fa18dfc6d18",
+        "requests": 1800,
+        "errors": 0,
+        "blockHashObservations": 1800.0,
+        "completionTokens": 7200,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 0.6488709999999994,
+          "router_overhead_block_hashing_ms_count": 1800.0,
+          "router_overhead_scheduling_ms_sum": 41.423383000000136,
+          "router_overhead_scheduling_ms_count": 1800.0,
+          "router_overhead_seq_hashing_ms_sum": 0.5411909999999991,
+          "router_overhead_seq_hashing_ms_count": 1800.0,
+          "router_overhead_total_ms_sum": 46.09594800000003,
+          "router_overhead_total_ms_count": 1800.0
+        },
+        "finishReasons": {
+          "length": 1800
+        },
+        "wallNs": 3000868116,
+        "requestsPerSecond": 599.8264270271583,
+        "outputTokensPerSecond": 2399.305708108633,
+        "frontendCpuMsPerRequest": 0.4,
+        "ttftMs": {
+          "p50": 2.126435,
+          "p95": 2.531218,
+          "p99": 2.736957
+        },
+        "e2eMs": {
+          "p50": 2.249572,
+          "p95": 2.691477,
+          "p99": 2.91335
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 600,
+          "qualifiedRequests": 1800,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 600.0,
+          "dispatchDelayP99Ms": 0.489174
+        },
+        "leanVerdict": {
+          "details": {
+            "offered": 1800,
+            "qualified": 1800
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 1800,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      },
+      "baseline": {
+        "arm": "baseline",
+        "nativeSha256": "f794c7fa68be4d2a9330306d255f71c9f0c9f705c0d62c58fe402fa18dfc6d18",
+        "requests": 1800,
+        "errors": 0,
+        "blockHashObservations": 1800.0,
+        "completionTokens": 7200,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 0.6493949999999988,
+          "router_overhead_block_hashing_ms_count": 1800.0,
+          "router_overhead_scheduling_ms_sum": 42.67265499999999,
+          "router_overhead_scheduling_ms_count": 1800.0,
+          "router_overhead_seq_hashing_ms_sum": 0.5506970000000003,
+          "router_overhead_seq_hashing_ms_count": 1800.0,
+          "router_overhead_total_ms_sum": 47.59554899999994,
+          "router_overhead_total_ms_count": 1800.0
+        },
+        "finishReasons": {
+          "length": 1800
+        },
+        "wallNs": 3000996622,
+        "requestsPerSecond": 599.800741795037,
+        "outputTokensPerSecond": 2399.202967180148,
+        "frontendCpuMsPerRequest": 0.40555555555555556,
+        "ttftMs": {
+          "p50": 2.105611,
+          "p95": 2.755836,
+          "p99": 6.470578
+        },
+        "e2eMs": {
+          "p50": 2.218457,
+          "p95": 2.932535,
+          "p99": 6.5816
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 600,
+          "qualifiedRequests": 1800,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 600.0,
+          "dispatchDelayP99Ms": 0.663204
+        },
+        "leanVerdict": {
+          "details": {
+            "offered": 1800,
+            "qualified": 1800
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 1800,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      }
+    }
+  ],
+  "medianPairedRatios": {
+    "requestsPerSecond": 0.9999834284734643,
+    "frontendCpuMsPerRequest": 0.9863013698630138,
+    "ttftMs.p50": 0.9795336727049129,
+    "ttftMs.p95": 0.9030402666432773,
+    "ttftMs.p99": 0.6374050040538072,
+    "e2eMs.p50": 0.977299844297683,
+    "e2eMs.p95": 0.90932139708508,
+    "e2eMs.p99": 0.64058557360719,
+    "offeredLoad.qualificationRateDelta": 0.0
+  }
+}

@@ -71,6 +71,27 @@ private def engineRequest (row : Json) : Except String EngineReplay.Request := d
   return ⟨← nonemptyField row "id", ← field row "arrivalUs", ← field row "inputTokens",
     ← field row "outputTokens"⟩
 
+def checkLiveServingArtifact (input : Json) : Verdict :=
+  let decoded : Except String (LiveServing.Workload × List LiveServing.Request) := do
+    header input "fixed-offer-http"
+    let workload : LiveServing.Workload := ⟨← field input "requests", ← field input "outputTokens",
+      ← field input "ttftSloNs", ← field input "responseSloNs"⟩
+    unless 0 < workload.requests && 0 < workload.outputTokens &&
+        0 < workload.ttftSloNs && workload.ttftSloNs ≤ workload.responseSloNs do
+      throw "expected a nonempty fixed workload and positive ordered SLOs"
+    let observations ← rows input "observations" fun row => do
+      let observation : LiveServing.Request := ⟨← field row "ordinal", ← field row "dispatchDelayNs",
+        ← field row "ttftNs", ← field row "elapsedNs", ← field row "completionTokens"⟩
+      pure observation
+    pure (workload, observations)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (workload, observations) =>
+    match LiveServing.check workload observations with
+    | none => ⟨.rejected, "invalid_completion_ledger", [], none⟩
+    | some qualified => ⟨.accepted, "fixed_offer_ledger_conforms",
+      [("offered", toJson workload.requests), ("qualified", toJson qualified)], some qualified⟩
+
 private def checkEngineReplay (workload observations : Json) : Except String Verdict := do
   header workload "engine-replay-workload"
   header observations "engine-replay-completions"

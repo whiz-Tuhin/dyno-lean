@@ -19,7 +19,7 @@ if __package__ in (None, ""):
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from experiments import agentx_dashboard, campaign_optimization
+from experiments import agentx_dashboard, campaign_optimization, campaign_serving
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -191,12 +191,29 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
         "[CPU model and Lean evidence](https://github.com/whiz-Tuhin/dyno-lean/blob/825ed8e/experiments/ENGINE-SCHEDULING.md)",
         "", "## New reviewed benchmark rounds", "",
     ]
+    serving = []
+    for job in campaign_serving.read(state / "serving.json").get("jobs", []):
+        name = job["id"]
+        if not campaign_serving.JOB_ID.fullmatch(name):
+            continue
+        path = state / "serving" / name / "results.json"
+        receipt = campaign_serving.read(path)
+        if not receipt:
+            continue
+        arms = [pair[arm] for pair in receipt["pairs"] for arm in ("baseline", "candidate")]
+        offered = sum(arm["requests"] for arm in arms)
+        qualified = sum(arm["offeredLoad"]["qualifiedRequests"] for arm in arms)
+        mode = "A/B" if job.get("candidate") else "A/A"
+        serving.append(f"- **{mode} at {job['rate']:,} requests/s.** {qualified:,} of {offered:,} "
+                       f"offers met both latency objectives. [Paired results]({path.relative_to(state)})")
     for path, result in recent:
         if result["measurementScope"] in ("component CPU", "live CPU") and result["evidence"]:
             showcase.append(f"- **{result['outcome']} · {result['measurementScope']}**. "
                             f"{summary_line(result['summary'])} [{path.parent.name}]({path.relative_to(state)})")
     with (state / "showcase.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if serving:
+            showcase.extend(["", "## Fixed-offer CPU Mocker", "", *serving, ""])
         showcase.extend(agentx_dashboard.showcase(state))
         atomic(state / "SHOWCASE.md", "\n".join(showcase) + "\n")
 
@@ -256,6 +273,16 @@ def run_round(state: Path) -> int:
         except BlockingIOError:
             print("A Dyno-Lean round is already running.")
             return 0
+        try:
+            serving = campaign_serving.next_job(state)
+            if serving:
+                config, job, directory = serving
+                show_status(state, f"Fixed-offer CPU Mocker experiment `{job['id']}` is running.")
+                campaign_serving.run(config, job, directory)
+                show_status(state, f"Fixed-offer CPU Mocker experiment `{job['id']}` finished.")
+                return 0
+        except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"Serving experiment could not complete: {type(error).__name__}", flush=True)
         if (state / "BLOCKED").is_file():
             show_status(state, (state / "BLOCKED").read_text().strip())
             return 0
