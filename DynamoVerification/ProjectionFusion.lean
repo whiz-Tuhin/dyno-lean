@@ -222,6 +222,37 @@ def separateDepths : List Edge → WorkerRank → Option Nat
   | [] => fun _ => none
   | first :: rest => walkSeparate first.fullRanks first.matchingBlocks (startSeparate first) rest
 
+/-- A first edge can continue if it consumed its whole label, the query has blocks left,
+    a full rank can continue, and the next query block names a child under the read guard. -/
+def firstEdgeHasNext (first : Edge) (edgeBlocks queryBlocks : Nat) (hasMatchingChild : Bool) : Bool :=
+  !first.fullRanks.isEmpty && (first.matchingBlocks == edgeBlocks) &&
+    decide (first.matchingBlocks < queryBlocks) && hasMatchingChild
+
+/-- On a terminal first edge, take a bounded copy of the full ranks and assign their depths
+    after releasing the guard. A cutoff rank keeps its depth from the guarded read. -/
+def boundedTerminalSnapshotDepths (capacity edgeBlocks queryBlocks : Nat) (hasMatchingChild : Bool)
+    (first : Edge) (rest : List Edge) : WorkerRank → Option Nat :=
+  if firstEdgeHasNext first edgeBlocks queryBlocks hasMatchingChild = false ∧
+      first.fullRanks.length ≤ capacity then
+    let snapshot := first.fullRanks.take capacity
+    fun rank => if rank ∈ snapshot then some first.matchingBlocks else first.initialDepth rank
+  else separateDepths (first :: rest)
+
+/-- The bounded snapshot preserves every rank's depth on the same observed path. The path
+    observation must end at the first edge when the guarded continuation check fails. -/
+theorem boundedTerminalSnapshotDepths_eq_separateDepths (capacity edgeBlocks queryBlocks : Nat)
+    (hasMatchingChild : Bool) (first : Edge) (rest : List Edge)
+    (pathEnds : firstEdgeHasNext first edgeBlocks queryBlocks hasMatchingChild = false → rest = []) :
+    boundedTerminalSnapshotDepths capacity edgeBlocks queryBlocks hasMatchingChild first rest =
+      separateDepths (first :: rest) := by
+  by_cases useSnapshot : firstEdgeHasNext first edgeBlocks queryBlocks hasMatchingChild = false ∧
+      first.fullRanks.length ≤ capacity
+  · rw [boundedTerminalSnapshotDepths, if_pos useSnapshot, List.take_of_length_le useSnapshot.2,
+      pathEnds useSnapshot.1]
+    funext rank
+    simp [separateDepths, walkSeparate, startSeparate, finishSeparate, Edge.covers]
+  · simp [boundedTerminalSnapshotDepths, useSnapshot]
+
 def fusedDepths : List Edge → WorkerRank → Option Nat
   | [] => fun _ => none
   | first :: rest => walkFused first.fullRanks first.matchingBlocks (startFused first) rest

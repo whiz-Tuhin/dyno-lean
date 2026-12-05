@@ -1,0 +1,157 @@
+diff --git a/lib/router/slot-tracker/src/prompt_membership_trie.rs b/lib/router/slot-tracker/src/prompt_membership_trie.rs
+index 9b8cbb0..0484c3a 100644
+--- a/lib/router/slot-tracker/src/prompt_membership_trie.rs
++++ b/lib/router/slot-tracker/src/prompt_membership_trie.rs
+@@ -13,6 +13,8 @@ use dynamo_router_protocol::worker::WorkerWithDpRank;
+
+ type SharedNode = Arc<RwLock<PromptTrieNode>>;
+
++const TERMINAL_SNAPSHOT_CAPACITY: usize = 128;
++
+ #[derive(Debug, Default)]
+ pub(super) struct PromptTrieNode {
+     edge: Vec<SequenceHash>,
+@@ -474,58 +476,88 @@ impl PromptMembershipTrie {
+                 }
+                 edge_match_len = match_len;
+
++                let child_after_edge = || {
++                    if edge_match_len == edge_len && query_pos + edge_match_len < query.len() {
++                        guard
++                            .children
++                            .get(&query[query_pos + edge_match_len])
++                            .cloned()
++                    } else {
++                        None
++                    }
++                };
++
+                 let prev_depth = depth;
+                 if first_node {
+-                    matched_depth
+-                        .reserve(guard.full_edge_workers.len() + guard.worker_cutoffs.len());
+-                    active = guard.full_edge_workers.clone();
+-                    active_count = active.len();
++                    let full_workers = &guard.full_edge_workers;
++                    matched_depth.reserve(full_workers.len() + guard.worker_cutoffs.len());
+                     for (&worker, &cutoff) in &guard.worker_cutoffs {
+                         let contribution = cutoff.min(edge_match_len);
+                         if contribution > 0 {
+                             matched_depth.insert(worker, contribution);
+                         }
+                     }
+-                    first_node = false;
+-                } else if !guard.worker_cutoffs.is_empty() {
+-                    active.retain(|worker| {
+-                        if guard.full_edge_workers.contains(worker) {
+-                            true
+-                        } else if let Some(&cutoff) = guard.worker_cutoffs.get(worker) {
+-                            matched_depth.insert(*worker, prev_depth + cutoff.min(edge_match_len));
+-                            false
+-                        } else {
+-                            matched_depth.insert(*worker, prev_depth);
+-                            false
++                    next_child = if full_workers.is_empty() {
++                        None
++                    } else {
++                        child_after_edge()
++                    };
++                    if next_child.is_none() && full_workers.len() <= TERMINAL_SNAPSHOT_CAPACITY {
++                        // Every full worker finishes here. Copy the observed ranks under the
++                        // guard so inserting their depths does not keep writers waiting.
++                        let mut terminal_ranks =
++                            [WorkerWithDpRank::new(0, 0); TERMINAL_SNAPSHOT_CAPACITY];
++                        let terminal_ranks = &mut terminal_ranks[..full_workers.len()];
++                        for (slot, &worker) in terminal_ranks.iter_mut().zip(full_workers) {
++                            *slot = worker;
+                         }
+-                    });
++                        drop(guard);
++                        matched_depth.extend(
++                            terminal_ranks
++                                .iter()
++                                .map(|&worker| (worker, edge_match_len)),
++                        );
++                        return matched_depth;
++                    }
++                    active = full_workers.clone();
+                     active_count = active.len();
++                    first_node = false;
+                 } else {
+-                    let full_count = guard.full_edge_workers.len();
+-                    if full_count != active_count {
++                    if !guard.worker_cutoffs.is_empty() {
+                         active.retain(|worker| {
+                             if guard.full_edge_workers.contains(worker) {
+                                 true
++                            } else if let Some(&cutoff) = guard.worker_cutoffs.get(worker) {
++                                matched_depth
++                                    .insert(*worker, prev_depth + cutoff.min(edge_match_len));
++                                false
+                             } else {
+                                 matched_depth.insert(*worker, prev_depth);
+                                 false
+                             }
+                         });
+                         active_count = active.len();
++                    } else {
++                        let full_count = guard.full_edge_workers.len();
++                        if full_count != active_count {
++                            active.retain(|worker| {
++                                if guard.full_edge_workers.contains(worker) {
++                                    true
++                                } else {
++                                    matched_depth.insert(*worker, prev_depth);
++                                    false
++                                }
++                            });
++                            active_count = active.len();
++                        }
+                     }
+-                }
+
+-                next_child = if edge_match_len == edge_len
+-                    && active_count > 0
+-                    && query_pos + edge_match_len < query.len()
+-                {
+-                    guard
+-                        .children
+-                        .get(&query[query_pos + edge_match_len])
+-                        .cloned()
+-                } else {
+-                    None
+-                };
++                    next_child = if active_count > 0 {
++                        child_after_edge()
++                    } else {
++                        None
++                    };
++                }
+             }
+
+             if active_count == 0 {
+@@ -651,6 +683,24 @@ mod tests {
+         WorkerWithDpRank::new(worker_id, dp_rank)
+     }
+
++    #[test]
++    fn terminal_projection_preserves_depths_at_and_above_the_snapshot_capacity() {
++        let cutoff_worker = worker(u64::MAX, 0);
++        for full_count in [TERMINAL_SNAPSHOT_CAPACITY, TERMINAL_SNAPSHOT_CAPACITY + 1] {
++            let trie = PromptMembershipTrie::default();
++            let mut expected = FxHashMap::default();
++            for id in 0..full_count as u64 {
++                let full_worker = worker(id, 0);
++                trie.store_path(full_worker, &[1, 2, 3], 0);
++                expected.insert(full_worker, 3);
++            }
++            trie.store_path(cutoff_worker, &[1, 2], 0);
++            expected.insert(cutoff_worker, 2);
++
++            assert_eq!(trie.compute_overlap_depths(Some(&[1, 2, 3])), expected);
++        }
++    }
++
+     #[test]
+     fn full_path_continuations_extend_and_trim() {
+         let trie = PromptMembershipTrie::default();

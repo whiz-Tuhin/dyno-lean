@@ -72,3 +72,13 @@ The terminal-only patch was compared with the pinned baseline in two independent
 Each paired change uses candidate divided by its own baseline arm, with the median taken across all 11 ratios. Projection p99 improved in both timing windows. Add p99 increased by 22% in the first window and 8% in the repeat. Scheduled-completion p99.9 changed direction between windows. Projection p99.9 is the second-largest observation per trial at this sample count. [Raw upstream trials and paired statistics](results/slot-tracker-active-sequences.json)
 
 The terminal-only patch improves projection service in this shared-prefix replay and remains an experimental candidate. It inserts result entries under a trie read guard, which makes mutation latency a relevant follow-up. The cause of the slower add p99 remains unverified. The fused patch remains rejected based on its reproducible regression under deep narrowing.
+
+## Bounded snapshot candidate
+
+The [bounded snapshot patch](patches/snapshot-terminal-projection-ranks.patch) copies at most 128 full ranks while holding the terminal first edge's read guard. It releases the guard before inserting those ranks into the result map. Cutoff entries retain their guarded depths. The existing active-set walk handles continuation and overflow.
+
+The [Lean theorem](../DynamoVerification/ProjectionFusion.lean) equates the resulting overlap depth for each rank with the baseline on the same observed trie path. Its terminal case assumes the observed path ends when the guarded continuation check fails. This proves what to return for an observation. Native tests and concurrent replay determine whether the implementation observes the expected branches and how it affects writers.
+
+The candidate passed all 139 tests in the pinned Dynamo slot-tracker crate. The added test checks the inline path at 128 full ranks and the fallback at 129, both with an interior cutoff. Concurrent replay timing for this revision is pending.
+
+Collect first-edge terminal reasons, rank counts, cutoff counts, and snapshot versus overflow counts in a diagnostic build. Time separate builds without those probes. Compare the 128-rank shared-prefix case against 8- and 32-rank and low-overlap controls. Keep the arrival schedule fixed and record projection p99, add p99, scheduled-to-completed latency, and generator validity. The previous replay's add p99 regression makes both projection and mutation distributions necessary to assess this candidate.

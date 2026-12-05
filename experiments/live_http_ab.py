@@ -192,6 +192,8 @@ def measure(args, arm: str, output: Path) -> dict:
     discovery.mkdir()
     base_env.update(DYN_FILE_KV=str(discovery), DYN_EVENT_PLANE="zmq",
                     DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK, RUST_LOG="error")
+    if args.dynamo_log:
+        base_env["DYN_LOG"] = args.dynamo_log
     # The unpatched worker build is shared across all measured frontend trials.
     worker_env = {**base_env, "DYN_SYSTEM_PORT": "0", "PYTHONPATH": os.pathsep.join((str(args.baseline), args.pythonpath))}
     frontend_env = {**base_env, "PYTHONPATH": os.pathsep.join((str(getattr(args, arm)), args.pythonpath))}
@@ -291,6 +293,7 @@ def main() -> None:
     parser.add_argument("--token-min", type=int, default=8)
     parser.add_argument("--token-max", type=int, default=44)
     parser.add_argument("--router-temperature", type=float, default=0)
+    parser.add_argument("--dynamo-log", help="DYN_LOG filter for the frontend and Mocker workers")
     args = parser.parse_args()
     if args.trace and not args.smoke_only:
         parser.error("--trace requires --smoke-only")
