@@ -149,7 +149,10 @@ def render(state: Path, *, served: bool) -> str:
     if result:
         phase = f"Round {result['outcome']}"
     elif current and round_is_active(state):
-        phase = f"{active_role.capitalize()} active" if active_role else "Round starting"
+        if active_role == "executor" and (current / "benchmark.started").is_file():
+            phase = "Paired CPU benchmark active"
+        else:
+            phase = f"{active_role.capitalize()} active" if active_role else "Round starting"
     elif current:
         phase = "Round interrupted"
         active_role = ""
@@ -174,8 +177,11 @@ def render(state: Path, *, served: bool) -> str:
             heading += f" · {scope}"
         elif record["outcome"] == "verified":
             heading += " · Correctness"
+        raw_benchmark = ""
+        if (run / "benchmark/results.json").is_file():
+            raw_benchmark = f' · <a href="runs/{run.name}/benchmark/results.json" target="_blank" rel="noopener">Paired timings</a>'
         reviewed.append(f'<article><div class="result-heading"><h3>{html.escape(heading)}</h3><time>{local_time(record.get("finishedAt", ""))}</time></div>'
-                        f'<p>{html.escape(record["summary"])}</p><a href="runs/{run.name}/result.json" target="_blank" rel="noopener">Round record</a></article>')
+                        f'<p>{html.escape(record["summary"])}</p><a href="runs/{run.name}/result.json" target="_blank" rel="noopener">Round record</a>{raw_benchmark}</article>')
     return Template(TEMPLATE.read_text()).substitute(
         phase=html.escape(phase), timer=html.escape(timer_label), next_run=html.escape(next_run or "Unavailable"),
         activity=html.escape(activity), stamp=html.escape(local_time(stamp or "")), steps=role_steps(current, active_role),
@@ -216,10 +222,10 @@ def handler_for(state: Path) -> type[BaseHTTPRequestHandler]:
                     content = agentx_dashboard.evidence(state, path).read_bytes()
                     kind = "application/json"
                 else:
-                    match = re.fullmatch(r"/runs/([0-9]{8}T[0-9]{6,12}Z)/result\.json", path)
+                    match = re.fullmatch(r"/runs/([0-9]{8}T[0-9]{6,12}Z)/(result\.json|benchmark/results\.json)", path)
                     filename = path.removeprefix("/data/")
                     if match:
-                        source = state / "runs" / match[1] / "result.json"
+                        source = state / "runs" / match[1] / match[2]
                         evidence_root = state / "runs"
                     elif path.startswith("/data/") and filename in WORKSTREAM_EVIDENCE:
                         source = WORKSTREAM_EVIDENCE[filename]
