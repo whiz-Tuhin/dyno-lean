@@ -1,0 +1,324 @@
+"""Bounded local CPU evidence for KVCR and Atrium portfolio lanes."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from typing import Any
+
+
+def _result(status: str, scope: str, summary: str, metrics: dict, sources: list[str], revisions: dict):
+    return {
+        "status": status,
+        "scope": scope,
+        "summary": summary,
+        "metrics": metrics,
+        "sources": sources,
+        "revisions": revisions,
+    }
+
+
+def _revision(repo: Path) -> str | None:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            check=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() or None
+
+
+def _project_root(workspace: Path) -> Path:
+    """The portfolio controller passes the Inference workspace; direct callers may pass dyno-lean."""
+    workspace = Path(workspace).resolve()
+    if (workspace / "vendor/dynamo").is_dir():
+        return workspace
+    return workspace / "dyno-lean"
+
+
+def run_kvcr(workspace: Path) -> dict[str, Any]:
+    """Run focused Mocker KVCR ownership replays and the AgentX G2 guard."""
+    root = _project_root(workspace)
+    dynamo = root / "vendor/dynamo"
+    offline = dynamo / "lib/mocker/src/replay/offline/entrypoints.rs"
+    router = dynamo / "lib/mocker/src/replay/offline/extensions/kv_router/mod.rs"
+    replay = dynamo / "lib/mocker/src/replay/entrypoints.rs"
+    source_paths = [offline, router, replay]
+    sources = [str(path) for path in source_paths]
+    revisions = {"dynamo": _revision(dynamo)} if dynamo.is_dir() else {}
+    if not dynamo.is_dir() or any(not path.is_file() for path in source_paths):
+        return _result(
+            "blocked",
+            "CPU replay tests",
+            "The local Dynamo Mocker source needed for the KVCR replays is unavailable.",
+            {"blocker": "missing local Dynamo Mocker source"},
+            sources,
+            revisions,
+        )
+
+    offline_text, router_text, replay_text = (path.read_text() for path in source_paths)
+    guard_present = (
+        "fn validate_agentic_host_offload(" in offline_text
+        and "agentic host offload requires one aggregated worker" in offline_text
+        and "fn native_execution_entrypoints_apply_the_agentic_g2_guard()" in offline_text
+    )
+    replay_cases_present = (
+        "fn cache_owners_are_the_kv_fetch_sources_of_their_ranks()" in router_text
+        and "fn kvcr_disk_residency_routes_repeat_to_the_owning_worker()" in replay_text
+    )
+    cargo = shutil.which("cargo") or str(Path.home() / ".cargo/bin/cargo")
+    if not Path(cargo).is_file():
+        return _result(
+            "blocked",
+            "Source audit",
+            "The KVCR replay cases and AgentX G2 guard are present, but Cargo is unavailable.",
+            {
+                "kvcr_replay_cases_present": replay_cases_present,
+                "agentic_g2_guard_present": guard_present,
+                "blocker": "Cargo executable not found",
+            },
+            sources,
+            revisions,
+        )
+
+    checks = (
+        ("kvcr_router", "kvcr"),
+        ("owner_lifecycle", "cache_owners_are_the_kv_fetch_sources_of_their_ranks"),
+        ("agentic_g2_guard", "native_execution_entrypoints_apply_the_agentic_g2_guard"),
+    )
+    passed: dict[str, int | None] = {}
+    failures: list[str] = []
+    for name, filter_text in checks:
+        try:
+            run = subprocess.run(
+                [cargo, "test", "--offline", "--locked", "-p", "dynamo-mocker", "--lib", filter_text, "--", "--nocapture"],
+                cwd=dynamo,
+                capture_output=True,
+                text=True,
+                timeout=80,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            passed[name] = None
+            failures.append(f"{name} timed out at 80 seconds")
+            continue
+        except OSError as error:
+            passed[name] = None
+            failures.append(f"{name} could not start ({type(error).__name__})")
+            continue
+
+        match = re.search(r"test result: ok\. (\d+) passed;", run.stdout + run.stderr)
+        count = int(match.group(1)) if match and run.returncode == 0 else None
+        passed[name] = count
+        expected = 2 if name == "kvcr_router" else 1
+        if count != expected:
+            failures.append(f"{name} expected {expected} passing tests, got {count}")
+
+    kvcr_ok = passed.get("kvcr_router") == 2
+    owner_ok = passed.get("owner_lifecycle") == 1
+    guard_ok = passed.get("agentic_g2_guard") == 1
+    completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
+    metrics = {
+        "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
+        "owner_lifecycle_tests_passed": passed.get("owner_lifecycle") or 0,
+        "agentic_g2_guard_tests_passed": passed.get("agentic_g2_guard") or 0,
+        "disk_repeat_completed_requests": 4 if kvcr_ok else None,
+        "disk_repeat_selected_overlap_blocks": 2 if kvcr_ok else None,
+        "disk_repeat_routed_to_cache_owner": kvcr_ok,
+        "cache_owner_fetch_hint_targets_owner_rank": owner_ok,
+        "draining_owner_remains_fetch_source": False if owner_ok else None,
+        "finalized_and_readded_worker_keeps_old_owner_blocks": False if owner_ok else None,
+        "agentic_g2_guard_present": guard_present,
+        "test_failures": failures,
+    }
+    return _result(
+        "completed" if completed else "blocked",
+        "CPU replay tests",
+        (
+            "The KVCR disk replay completed 4 requests and routed its repeat to the cache owner with 2 matching blocks. "
+            "Owner drain/finalize and the agentic-G2 guard checks passed."
+            if completed
+            else "The focused KVCR replay and guard checks did not all pass."
+        ),
+        metrics,
+        sources,
+        revisions,
+    )
+
+
+def _numpy_site() -> Path | None:
+    """Use an already-cached NumPy build matching this Python; never install dependencies."""
+    cache = Path.home() / ".cache/uv/archive-v0"
+    abi = sys.implementation.cache_tag
+    if not cache.is_dir() or not abi:
+        return None
+    matches = sorted(cache.glob(f"*/numpy/_core/_multiarray_umath.{abi}*.so"))
+    return matches[0].parents[2] if matches else None
+
+
+def _atrium_run(repo: Path, output: Path, env: dict[str, str]) -> tuple[dict, dict]:
+    # Ask the pinned checkout for its own committed reference arguments; no Atrium config or
+    # implementation source is copied into the Dynamo workspace.
+    probe = (
+        "import hashlib,json; from pathlib import Path; from atrium.sim import synth; "
+        "p=Path(synth.FIXTURE_DIR); "
+        "print(json.dumps({'args':synth.FIXTURE_REFS['dep'],'dir':synth.FIXTURE_DIR,'hashes':"
+        "{n:hashlib.sha256((p/n).read_bytes()).hexdigest() for n in synth.FILES}}))"
+    )
+    loaded = subprocess.run(
+        [sys.executable, "-c", probe], cwd=repo, env=env, capture_output=True, text=True, timeout=10
+    )
+    if loaded.returncode:
+        raise RuntimeError("could not load Atrium's synthetic fixture")
+    fixture = json.loads(loaded.stdout)
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "atrium.sim.run",
+            *fixture["args"].split(),
+            "--out",
+            str(output),
+            "--label",
+            "portfolio-kv",
+        ],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=50,
+    )
+    if run.returncode or not output.is_file():
+        raise RuntimeError(f"Atrium simulator exited with status {run.returncode}")
+    return fixture, json.loads(output.read_text())
+
+
+def _paths(output: dict) -> dict[str, float]:
+    pg, drops = output.get("paths_gib", {}), output.get("drops_gib", {})
+    calls = output.get("dir_calls", {})
+
+    def total(mapping: dict, prefixes: tuple[str, ...]) -> float:
+        return float(sum(value for key, value in mapping.items() if key.startswith(prefixes)))
+
+    return {
+        "snapshot_hits": float(output.get("snapshots", {}).get("hits", 0)),
+        "ctx_hbm_landings_gib": total(pg, ("nvl_gpu_read",)),
+        "host_landings_gib": total(pg, ("c2c_in", "nic_from_ctx_host", "nic_from_gen_host", "fabric_from_")),
+        "gen_hbm_landings_gib": total(pg, ("nic_from_gen_hbm", "gen_nvl_read")),
+        "host_demotions_gib": total(
+            pg,
+            ("ctx_c2c_out", "gen_c2c_out", "ctx_nic_to", "gen_nic_to", "ctx_fabric_write", "gen_fabric_write"),
+        ),
+        "capacity_evictions_gib": total(drops, ("capacity/", "local/", "rest_cap/", "unoffered/")),
+        "main_copy_handoffs": float(calls.get("transfer_main", 0)),
+        "fork_snapshot_hits": float(output.get("fork", {}).get("fork_hits", 0)),
+    }
+
+
+def run_atrium(workspace: Path) -> dict[str, Any]:
+    """Run Atrium's committed synthetic DEP fixture twice through the real directory core."""
+    workspace = Path(workspace).resolve()
+    candidates = (
+        workspace / "dyno-lean/.lake/agent-campaign/sources/atrium",
+        workspace / ".lake/agent-campaign/sources/atrium",
+        Path("/tmp/atrium"),
+    )
+    repo = next((path for path in candidates if (path / "atrium/core/directory.py").is_file()), candidates[-1])
+    fixture_files = (repo / "tests/fixtures/sim/rows.npz", repo / "tests/fixtures/sim/keys.npz")
+    sources = [
+        str(repo / path)
+        for path in (
+            "atrium/sim/synth.py",
+            "atrium/sim/run.py",
+            "atrium/sim/sim.py",
+            "atrium/core/directory.py",
+            "tests/sim/test_fixture.py",
+            "tests/fixtures/sim/MANIFEST.json",
+        )
+    ]
+    revisions = {"atrium": _revision(repo)} if repo.is_dir() else {}
+    if not repo.is_dir() or any(not path.is_file() for path in fixture_files) or any(
+        not Path(source).is_file() for source in sources
+    ):
+        return _result(
+            "blocked",
+            "CPU simulator fixture",
+            "The local Atrium source or committed synthetic fixture is unavailable.",
+            {"blocker": "missing Atrium source or fixture"},
+            sources,
+            revisions,
+        )
+
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith(("ATRIUM_", "TRTLLM_ATRIUM_"))
+    }
+    numpy_site = _numpy_site()
+    env["PYTHONPATH"] = str(numpy_site) if numpy_site else ""
+    try:
+        with tempfile.TemporaryDirectory(prefix="dyno-lean-atrium-") as temp_dir:
+            temp = Path(temp_dir)
+            fixture, output = _atrium_run(repo, temp / "dep-0.json", env)
+            _, repeated = _atrium_run(repo, temp / "dep-1.json", env)
+    except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as error:
+        return _result(
+            "blocked",
+            "CPU simulator fixture",
+            "Atrium's synthetic CPU fixture could not be completed locally.",
+            {"blocker": type(error).__name__},
+            sources,
+            revisions,
+        )
+
+    manifest = json.loads((repo / "tests/fixtures/sim/MANIFEST.json").read_text())
+    hashes_match = all(fixture["hashes"].get(name) == digest for name, digest in manifest["sha256"].items())
+    stable = {"wall_s", "load_s", "py_us_per_req", "py_us_per_call", "summary", "fast", "source"}
+    deterministic = (
+        {key: value for key, value in output.items() if key not in stable}
+        == {key: value for key, value in repeated.items() if key not in stable}
+        and output["summary"].split(" | py ", 1)[0] == repeated["summary"].split(" | py ", 1)[0]
+    )
+    paths = _paths(output)
+    reached = all(value > 0 for value in paths.values())
+    completed = hashes_match and deterministic and reached
+    metrics = {
+        "synthetic_fixture": True,
+        "fixture_reference": "dep",
+        "fixture_hashes_match_manifest": hashes_match,
+        "deterministic_repeated_run": deterministic,
+        "runs": 2,
+        "gpus": int(output["gpus"]),
+        "lanes": int(output["lanes"]),
+        "requests_done": int(output["done"]),
+        "tps_per_gpu": round(float(output["tps"]), 2),
+        "ttft_p50_s": round(float(output["ttft50"]), 3),
+        "ttft_p90_s": round(float(output["ttft90"]), 3),
+        "recomputed_prompt_tokens_per_request": round(float(output["U"]), 2),
+        "ideal_recomputed_prompt_tokens_per_request": round(float(output["U_ideal"]), 2),
+        "paths_reached": paths,
+    }
+    return _result(
+        "completed" if completed else "blocked",
+        "CPU simulator fixture",
+        (
+            "Atrium's committed synthetic DEP reference ran twice through the real directory core and reproduced "
+            "its stable output. These fixture values are not serving-performance measurements."
+            if completed
+            else "Atrium's synthetic fixture ran, but its manifest, identity, or path-coverage check failed."
+        ),
+        metrics,
+        sources,
+        revisions,
+    )

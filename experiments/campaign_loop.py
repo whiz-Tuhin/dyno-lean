@@ -19,7 +19,7 @@ if __package__ in (None, ""):
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from experiments import agentx_dashboard, campaign_optimization, campaign_serving
+from experiments import agentx_dashboard, campaign_optimization, campaign_portfolio, campaign_serving
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,7 +27,7 @@ DEFAULT_STATE = ROOT / ".lake/agent-campaign"
 ROLES = {
     "designer": ("gpt-6.2-sol", "xhigh", "read-only", 240),
     "executor": ("gpt-6-luna", "max", "workspace-write", 1080),
-    "reviewer": ("gpt-6.2-sol", "high", "read-only", 300),
+    "reviewer": ("gpt-6.2-astra", "high", "read-only", 300),
 }
 SCOPES = ("proof", "simulation", "component CPU", "live CPU", "none")
 OUTCOMES = ("verified", "improvement", "flat", "regression", "mixed", "inconclusive")
@@ -216,6 +216,12 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
         fcntl.flock(lock, fcntl.LOCK_EX)
         if serving:
             showcase.extend(["", "## Fixed-offer CPU Mocker", "", *serving, ""])
+        portfolio = [item for item in campaign_portfolio.cards(state, False) if "scope" in item]
+        if portfolio:
+            showcase.extend(["", "## System portfolio checks", ""])
+            for item in portfolio:
+                showcase.append(f"- **{item['title']} · {item['scope']}**. {item['status'].capitalize()}. "
+                                f"[Check receipt](portfolio/{item['id']}/result.json)")
         showcase.extend(agentx_dashboard.showcase(state))
         atomic(state / "SHOWCASE.md", "\n".join(showcase) + "\n")
 
@@ -285,6 +291,13 @@ def run_round(state: Path) -> int:
                 return 0
         except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
             print(f"Serving experiment could not complete: {type(error).__name__}", flush=True)
+        track = campaign_portfolio.next_track(state)
+        if track:
+            title = campaign_portfolio.TRACKS[track][0]
+            show_status(state, f"Running the {title} portfolio check.")
+            receipt = campaign_portfolio.run_track(track, state)
+            show_status(state, f"The {title} portfolio check is {receipt['status']}.")
+            return 0
         if (state / "BLOCKED").is_file():
             show_status(state, (state / "BLOCKED").read_text().strip())
             return 0

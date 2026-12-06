@@ -1,5 +1,7 @@
 # Dynamo whole-system performance campaign
 
+The [system portfolio](CAMPAIGN-PORTFOLIO.md) covers KVCR, Atrium, SCALA, Dynamo Sandbox, and ARX.
+
 Maximize valid, SLO-qualified work per accelerator-second at a fixed offered workload and quality target. Measure the best sustainable goodput on the same hardware and report the distance to the applicable resource bound. Evaluate whether the agents help by running a conventional search with the same time and GPU budget.
 
 ```mermaid

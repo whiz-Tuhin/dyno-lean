@@ -4,7 +4,9 @@ The [whole-system campaign](DYNAMO-FRONTIER.md) documents the research prioritie
 
 The Linux workstation runs `dyno-lean-campaign.timer` through its user systemd manager. The timer starts a round every two hours on Pacific time. The timer catches up once when the workstation comes back after a missed interval. The user manager has lingering enabled, so the timer can run with your Mac disconnected.
 
-Each round runs three Codex CLI agents in order. A GPT‑6.2 Sol designer chooses one bounded experiment at extra-high effort. A GPT‑6 Luna executor prepares and tests it at max effort in the isolated checkout. A GPT‑6.2 Sol reviewer audits the evidence at high effort. The designer and reviewer use read-only shells, and the executor uses workspace-write. A clean checkout can fast-forward to the local framework revision while the Dynamo pin is the same. Local experiment edits and divergent history stay in the checkout.
+Each component round runs three Codex CLI agents in order. A GPT‑6.2 Sol designer chooses one bounded experiment at extra-high effort. A GPT‑6 Luna executor prepares and tests it at max effort in the isolated checkout. A GPT‑6.2 Astra reviewer audits the evidence at high effort. The designer and reviewer use read-only shells, and the executor uses workspace-write. A clean checkout can fast-forward to the local framework revision while the Dynamo pin is the same. Local experiment edits and divergent history stay in the checkout.
+
+The [system portfolio](CAMPAIGN-PORTFOLIO.md) registers bounded checks for KVCR, Atrium, SCALA, Dynamo Sandbox, and ARX under the same campaign lock.
 
 ## Optimize a component
 

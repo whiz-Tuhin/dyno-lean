@@ -316,6 +316,16 @@ class DynoLeanTests(unittest.TestCase):
         self.assertEqual(verdict["details"]["constraint"], "decode_overlap")
         self.assertEqual(verdict["details"]["requests"], [0, 1])
 
+    def test_resource_floor_checks_claim_and_elapsed_budget(self):
+        artifact = {"schemaVersion": 1, "kind": "resource-floor", "bytes": 5,
+                    "peakBytesPerSecond": 2_000_000_000, "claimedFloorNs": 2, "elapsedNs": 3}
+        for update, expected in (({}, "resource_floor_conforms"),
+                                 ({"claimedFloorNs": 1}, "resource_floor_mismatch"),
+                                 ({"elapsedNs": 2}, "observation_exceeds_rate_ceiling")):
+            with self.subTest(update=update):
+                code, verdict = self.check("check-resource-floor", {**artifact, **update})
+                self.assertEqual((code, verdict["reason"]), (int(bool(update)), expected))
+
     def test_envelope_identifies_the_link_as_limiting_even_with_decode_headroom(self):
         from experiments.transfer_envelope import check_profile
 

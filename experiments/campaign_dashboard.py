@@ -19,7 +19,7 @@ from time import sleep
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from . import agentx_dashboard, campaign_serving
+from . import agentx_dashboard, campaign_portfolio, campaign_serving
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -137,6 +137,20 @@ def render_serving(state: Path) -> str:
     return "".join(rows)
 
 
+def render_portfolio(state: Path, active: bool) -> str:
+    rows = []
+    for item in campaign_portfolio.cards(state, active):
+        track = item["id"]
+        status = html.escape(item["status"].capitalize())
+        caption = html.escape(item.get("summary", ""))
+        scope = html.escape(item.get("scope", ""))
+        evidence = (f'<a href="portfolio/{track}/result.json">Check receipt</a>'
+                    if item["status"] in ("completed", "blocked") else "")
+        rows.append(f'<article><div class="result-heading"><h3>{html.escape(item["title"])}</h3>'
+                    f'<span>{status}</span></div><small>{scope}</small><p>{caption}</p>{evidence}</article>')
+    return "".join(rows)
+
+
 def percent_change(ratio: float, places: int = 0) -> str:
     return f"{(ratio - 1) * 100:+.{places}f}%".replace("-", "−")
 
@@ -216,6 +230,7 @@ def render(state: Path, *, served: bool) -> str:
         activity=html.escape(activity), stamp=html.escape(local_time(stamp or "")), steps=role_steps(current, active_role),
         workstreams=render_workstreams(state, served), agentx=agentx_dashboard.render(state),
         serving=render_serving(state),
+        portfolio=render_portfolio(state, round_is_active(state)),
         measurements="".join(evidence_rows), reviewed="".join(reviewed) or '<p class="secondary">No reviewed rounds yet.</p>',
         replay_link=result_link("engine-queue-budget.json", served), pilot_link=result_link("live-http-serving.json", served),
     )
@@ -254,6 +269,7 @@ def handler_for(state: Path) -> type[BaseHTTPRequestHandler]:
                 else:
                     match = re.fullmatch(r"/runs/([0-9]{8}T[0-9]{6,12}Z)/(result\.json|benchmark/results\.json)", path)
                     serving = re.fullmatch(r"/serving/([a-z0-9][a-z0-9-]{0,63})/results\.json", path)
+                    portfolio = re.fullmatch(r"/portfolio/([a-z]+)/result\.json", path)
                     filename = path.removeprefix("/data/")
                     if match:
                         source = state / "runs" / match[1] / match[2]
@@ -261,6 +277,9 @@ def handler_for(state: Path) -> type[BaseHTTPRequestHandler]:
                     elif serving:
                         evidence_root = state / "serving"
                         source = evidence_root / serving[1] / "results.json"
+                    elif portfolio and portfolio[1] in campaign_portfolio.TRACKS:
+                        evidence_root = state / "portfolio"
+                        source = evidence_root / portfolio[1] / "result.json"
                     elif path.startswith("/data/") and filename in WORKSTREAM_EVIDENCE:
                         source = WORKSTREAM_EVIDENCE[filename]
                         evidence_root = RESULTS

@@ -7,6 +7,7 @@ import DynamoVerification.Lease
 import DynamoVerification.Pipeline
 import DynamoVerification.Picker
 import DynamoVerification.Projection
+import DynamoVerification.ResourceFloor
 import DynamoVerification.TransferChoice
 
 namespace DynamoVerification.Artifact
@@ -66,6 +67,28 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+def checkResourceFloorArtifact (input : Json) : Verdict :=
+  let decoded : Except String (Nat × Nat × Nat × Nat) := do
+    header input "resource-floor"
+    let bytes : Nat ← field input "bytes"
+    let rate : Nat ← field input "peakBytesPerSecond"
+    let claimed : Nat ← field input "claimedFloorNs"
+    let elapsed : Nat ← field input "elapsedNs"
+    unless 0 < bytes && 0 < rate do
+      throw "expected positive byte count and rate ceiling"
+    pure (bytes, rate, claimed, elapsed)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (bytes, rate, claimed, elapsed) =>
+    let floor := ResourceFloor.floorNs bytes rate
+    let details := [("floorNs", toJson floor), ("elapsedNs", toJson elapsed)]
+    if claimed != floor then
+      ⟨.rejected, "resource_floor_mismatch", details, none⟩
+    else if ¬ResourceFloor.fits bytes rate elapsed then
+      ⟨.rejected, "observation_exceeds_rate_ceiling", details, none⟩
+    else
+      ⟨.accepted, "resource_floor_conforms", details, some 1⟩
 
 private def engineRequest (row : Json) : Except String EngineReplay.Request := do
   return ⟨← nonemptyField row "id", ← field row "arrivalUs", ← field row "inputTokens",

@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import agentx_dashboard, campaign_dashboard, campaign_serving
+from . import agentx_dashboard, campaign_dashboard, campaign_portfolio, campaign_serving
 
 
 SITE = "https://dyno-lean-performance-campaign.nvidia.chatgpt.site"
@@ -54,6 +54,16 @@ def snapshot(state: Path) -> dict:
         serving.append(row)
 
     rounds = sorted((state / "runs").glob("*"), reverse=True)
+    portfolio = []
+    for item in campaign_portfolio.cards(state, active):
+        row = {key: item[key] for key in ("id", "title", "status")}
+        if item.get("scope") in {"Model + archived GPU trace", "CPU simulator fixture", "Native CPU fixture",
+                                 "CPU fixture", "CPU replay tests", "Source audit", "Archived runtime receipts",
+                                 "Archived hardware analysis", "Unverified"}:
+            row["scope"] = item["scope"]
+        portfolio.append(row)
+        if item["status"] == "running":
+            phase = f"Running the {item['title']} portfolio check"
     components = []
     for directory in rounds[:12]:
         result = read(directory / "result.json")
@@ -91,7 +101,8 @@ def snapshot(state: Path) -> dict:
     return {"schema": 1, "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
             "serving": serving, "component": components, "hardware": hardware,
-            "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status}
+            "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
+            "portfolio": portfolio}
 
 
 class NoRedirects(HTTPRedirectHandler):
