@@ -80,7 +80,24 @@ flowchart LR
 
 Read the comparison in terms a user can feel. **Time to first token** measures how long the first word-like piece takes to appear. **Inter-token latency** measures the gap between pieces after generation starts. **p90** is the value that 90% of observations are at or below. **Tokens per second per GPU** measures how much work each GPU gets through. A useful result may improve one metric while making another worse, so the dashboard shows them together. [Dashboard publication rules](experiments/CAMPAIGN-LOOP.md#follow-the-work)
 
-As of December 5, 2026, the project has CPU hash measurements and no completed GB300 pair. Once both AgentX profiles pass validation, their numbers describe that pair. Repeating the run with the candidate first checks whether running in a particular order affected the difference.
+Two GB300 AgentX pairs exercised the hashing change in opposite orders. Total tokens per second per GPU increased 0.61% and 1.64% in the two pairs. The profiles served different request counts, and one baseline recorded an empty response. Those differences leave the effect on requests that meet the latency targets open. [Paired results and limits](experiments/DYNAMO-FRONTIER.md#from-a-model-to-a-real-run)
+
+## Example 4. Do two individually measured changes work well together?
+
+Dynamo decides when and where to send requests. The engine decides how much generation work it can take in each step. Changing Dynamo's queue can change the batch that reaches an engine, so we test the four combinations on identical arrivals.
+
+```mermaid
+flowchart LR
+    A[Same 48 requests and latency targets] --> B[Neither change]
+    A --> C[Dynamo queue only]
+    A --> D[Engine token budget only]
+    A --> E[Both changes]
+    B & C & D & E --> F[Lean checks each offer and counts requests meeting the targets]
+```
+
+In one vLLM Mocker replay the four counts were 16, 10, 46, and 20. The queue-only change cost six qualified requests and the engine-only change added 30. If those changes added independently, applying both would score 40. The observed score was 20. We call that 20-request shortfall the **interaction**. It is a reason to profile where the queue holds work as the engine's budget changes. The engine timings in this replay came from a model. [Experiment and evidence](experiments/DYNAMO-FRONTIER.md#dynamo--engine-experiment)
+
+**Exercise.** Imagine the queue-only run leaves a failed request out of its log. All other rows show the same outputs and timings. Would the four-way comparison still be valid? Then try recomputing the interaction if the joint score were 40. Lean's two checks follow the same reasoning. Every scheduled request needs an outcome, and a score of 40 would imply zero interaction. [Checker and proof](DynamoVerification/EngineReplay.lean)
 
 ## How to read a Dyno-Lean result
 
