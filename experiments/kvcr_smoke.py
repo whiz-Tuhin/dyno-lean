@@ -1,11 +1,78 @@
 """Exercise real peer KV transfer through a local Dynamo HTTP frontend."""
 
 import argparse
+from decimal import Decimal
 import json
+import re
 import time
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
+
+
+TRANSFER_BLOCKS = "vllm:kvcr_transfer_blocks_total"
+COUNTERS = {
+    "locallyFilledBlocks": (TRANSFER_BLOCKS, "operation", "local_fill"),
+    "tierWriteBytes": ("vllm:kv_offload_tiering_write_bytes_total", "tier", "1:kvcr"),
+    "peerDeliveredBlocks": (TRANSFER_BLOCKS, "operation", "remote_deliver"),
+    "tierReadBytes": ("vllm:kv_offload_tiering_read_bytes_total", "tier", "1:kvcr"),
+    "externalPromptTokens": ("vllm:prompt_tokens_by_source_total", "source", "external_kv_transfer"),
+}
+SAMPLE = re.compile(r"([a-zA-Z_:][a-zA-Z0-9_:]*)\{(.*)\}\s+([^\s]+)(?:\s+\d+)?")
+LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"')
+
+
+def counters(exposition):
+    found = {key: {} for key in COUNTERS}
+    for line in exposition.splitlines():
+        match = SAMPLE.fullmatch(line)
+        if not match:
+            continue
+        metric, label_text, value_text = match.groups()
+        labels = dict(LABEL.findall(label_text))
+        series = tuple(sorted(labels.items()))
+        for key, (name, label, expected) in COUNTERS.items():
+            if metric == name and labels.get(label) == expected:
+                count = Decimal(value_text)
+                if (not count.is_finite() or count < 0 or count != count.to_integral_value()
+                        or series in found[key]):
+                    raise ValueError(f"invalid or duplicate series for {key}")
+                found[key][series] = int(count)
+    return found
+
+
+def counter_delta(before, after):
+    result = {}
+    for key in COUNTERS:
+        initial, final = before[key], after[key]
+        if any(final.get(series, -1) < value for series, value in initial.items()):
+            raise ValueError(f"{key} reset or lost a metric series")
+        result[key] = sum(final.values()) - sum(initial.values())
+    return result
+
+
+def metrics(url):
+    with urlopen(url, timeout=3) as response:
+        return response.read().decode()
+
+
+def wait_for_counters(url, initial, required, output):
+    deadline = time.monotonic() + 45
+    while True:
+        exposition = metrics(url)
+        final = counters(exposition)
+        try:
+            delta = counter_delta(initial, final)
+        except ValueError:
+            output.write_text(exposition)
+            raise
+        if all(delta[key] > 0 for key in required):
+            output.write_text(exposition)
+            return delta, final
+        if time.monotonic() >= deadline:
+            output.write_text(exposition)
+            raise RuntimeError(f"metrics did not confirm {', '.join(required)}: {delta}")
+        time.sleep(1)
 
 
 def call(base, path, payload=None, headers=None):
@@ -15,7 +82,7 @@ def call(base, path, payload=None, headers=None):
         return json.load(response)
 
 
-def run(base, output):
+def run(base, metrics_url, output):
     deadline = time.monotonic() + 240
     while time.monotonic() < deadline:
         try:
@@ -37,6 +104,9 @@ def run(base, output):
     identity = complete("Which worker accepted this request?", 1)
     worker_id = identity["nvext"]["worker_id"]["decode_worker_id"]
     prefix = " ".join(f"dynamo-transfer-smoke-{index} read cached context data" for index in range(150))
+    exposition = metrics(metrics_url)
+    (output / "metrics-before-seed.prom").write_text(exposition)
+    before = counters(exposition)
     observations = {}
     for rank, stage, prompt in ((0, "source", prefix + " seed source"), (1, "target", prefix + " retrieve on target")):
         response = complete(prompt, 8, {"x-dynamo-worker-instance-id": str(worker_id),
@@ -52,15 +122,24 @@ def run(base, output):
         if (rank == 0 and cached != 0) or (rank == 1 and (cached <= 0 or cached % 64)):
             raise RuntimeError(f"{stage} did not exhibit expected cold or peer cache behavior: {cached}")
         observations[stage] = {"rank": rank, "cachedTokens": cached,
-                               "generatedTokens": usage["completion_tokens"]}
+                               "promptTokens": usage["prompt_tokens"], "generatedTokens": usage["completion_tokens"]}
         if rank == 0:
-            time.sleep(15)
+            delta, before = wait_for_counters(metrics_url, before, ("locallyFilledBlocks", "tierWriteBytes"),
+                                              output / "metrics-before-target.prom")
+            if any(delta[key] for key in ("peerDeliveredBlocks", "tierReadBytes", "externalPromptTokens")):
+                raise RuntimeError(f"the cold seed unexpectedly retrieved KV: {delta}")
+        else:
+            delta, _ = wait_for_counters(metrics_url, before,
+                                        ("peerDeliveredBlocks", "tierReadBytes", "externalPromptTokens"),
+                                        output / "metrics-after-target.prom")
+        observations[stage]["metricDelta"] = delta
     (output / "http-receipt.json").write_text(json.dumps({"workerId": worker_id, **observations}, indent=2) + "\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", required=True)
+    parser.add_argument("--metrics-url", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    run(args.base_url, args.output)
+    run(args.base_url, args.metrics_url, args.output)

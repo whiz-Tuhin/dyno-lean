@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 
 export DYN_DISCOVERY_BACKEND=file DYN_REQUEST_PLANE=tcp DYN_EVENT_PLANE=zmq
-export DYN_HOST_IP=127.0.0.1 DYN_EVENT_PLANE_HOST=127.0.0.1
+export DYN_HOST_IP=127.0.0.1 DYN_EVENT_PLANE_HOST=127.0.0.1 DYN_SYSTEM_HOST=127.0.0.1
 export CUDA_VISIBLE_DEVICES=0,1 VLLM_LOGGING_LEVEL=DEBUG
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 unset NATS_SERVER UCX_REG_NONBLOCK_MEM_TYPES UCX_IB_ODP_PREFETCH
@@ -58,13 +58,9 @@ PY
             --disable-hybrid-kv-cache-manager --enforce-eager --gpu-memory-utilization 0.35 \
             --kv-transfer-config "$kv_transfer" --kv-events-config "$kv_events" > "$directory/worker.log" 2>&1 &
         worker=$!
-        python3 -B /probe/kvcr_smoke.py --base-url http://127.0.0.1:18769 --output "$directory"
-        for _ in $(seq 1 10); do
-            if grep -Eq "kvcr_transfer_blocks:.*'remote_deliver'.*=[1-9][0-9]*" "$directory/worker.log"; then break; fi
-            sleep 2
-        done
+        python3 -B /probe/kvcr_smoke.py --base-url http://127.0.0.1:18769 \
+            --metrics-url http://127.0.0.1:8092/metrics --output "$directory"
         grep -E 'kvcr_(transfer_blocks|transfer_bytes|duration_seconds)|kv_offload_tiering_read_bytes' \
-            "$directory/worker.log" > "$directory/transfer-metrics.txt"
-        grep -Eq "kvcr_transfer_blocks:.*'remote_deliver'.*=[1-9][0-9]*" "$directory/transfer-metrics.txt"
+            "$directory/worker.log" > "$directory/transfer-metrics.txt" || true
     )
 done
