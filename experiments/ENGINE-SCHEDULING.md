@@ -45,6 +45,25 @@ Each cell repeats the same 48 offered requests five times. Values below are SLO-
 
 With a 96-token budget at the higher offered rate, the vLLM settings with threshold 0.35 queued 44 requests and qualified 20. The corresponding TensorRT-LLM setting also queued 44 requests and qualified 48. None of the SGLang settings entered the router queue, even when the smaller prefill chunk reduced qualification. Equal-cost worker choices can vary with the same arrival seed, so compare the distribution across repeats and record the selected workers. The replay ranks configurations under fixed modeled service times. Identical work submitted at a larger batch size can take more time per step on hardware. [Replay reproducibility](https://github.com/ai-dynamo/dynamo/blob/2ca07f6057ab3ad1a38023952a69be1ed47991c9/lib/mocker/src/replay/offline/README.md)
 
+## Match the queue threshold across engine budgets
+
+Dynamo considers a worker rank full when its active prefill tokens strictly exceed the configured fraction times its advertised batch budget. At fraction 0.35, budgets of 32 and 96 tokens imply thresholds of 11.2 and 33.6 tokens. The follow-up set both engine budgets to each of those effective thresholds. In both workload profiles, the qualified counts remained the same as with fraction 0.35. Under both thresholds, a single 64-token prompt can put a worker over the limit. [Pinned fullness rule](https://github.com/ai-dynamo/dynamo/blob/e78fed08a42ecde86725f316bb15991086b98f75/lib/router/slot-tracker/src/busy.rs) · [Exact-rational Lean argument](../DynamoVerification/EngineReplay.lean)
+
+Wider thresholds showed the transition. With 64-token prompts arriving every 0.5 ms and the vLLM budget set to 96, the numbers below are medians across five replays of the same trace. Lean checked all 800 replays across the two backends and four workload profiles for complete ledgers and correct latency qualification. All 38,400 offers completed. [Sweep results and raw trace digests](results/queue-threshold-sweep.json)
+
+| Effective queue threshold | Qualified out of 48 | Requests queued | p95 queue wait among queued requests |
+| --- | ---: | ---: | ---: |
+| Queue off | 46 | 0 | — |
+| 33.6 tokens | 20 | 44 | 63 ms |
+| 63 tokens | 20 | 44 | 63 ms |
+| 64 tokens | 38 | 42 | 30 ms |
+| 128 tokens | 44 | 40 | 23 ms |
+| 192 tokens | 46 | 36 | 21 ms |
+
+The first jump moved from 63→64 to 47→48 and 79→80 on the two prompt-length holdouts. A threshold of three prompt lengths matched queue-off qualification for all three fixed prompt lengths at the higher load while queueing 36 requests in each profile. At the lower load it also matched queue-off qualification and queued seven or eight. This is a candidate for the mixed-prompt GB300 experiment. TensorRT-LLM with the 96-token budget already qualified all 48 at every tested threshold. SGLang's chunk-size knob leaves the advertised router capacity unchanged in this replay, so matching its queue threshold needs a separate advertised-capacity control.
+
+For the 64-token high-rate sweep, run `python -B -m experiments.engine_queue_budget --output .lake/queue-threshold-double --arrival-interval-ms 0.5 --absolute-queue-threshold-tokens 11.2 33.6 48 63 64 96 128 192` in the pinned simulation environment above. Each run records its source revision, implementation hashes, workload digest and per-arm Lean verdict.
+
 ## Where to extend Dyno-Lean
 
 1. **Join Dynamo admission and engine iterations.** Start with a timed-event differential test of the actual [`PolicyQueue`](https://github.com/ai-dynamo/dynamo/blob/2ca07f6057ab3ad1a38023952a69be1ed47991c9/lib/router/admission/src/queue.rs) against a Lean model, using controlled clock offsets, explicit deadlines, cancellation and capacity transitions. Then record stable request and attempt IDs, worker generation, effective per-step capacity, and issued versus committed work at the real engine. Check budgets and reservation cleanup across cancel, preempt, and retry. Under a calibrated service model, a feasible schedule and a separately proved resource bound can establish how far a candidate is from the model's optimum. A matched real-engine run should measure goodput, p99 TTFT and inter-token latency, and recompute under fixed offered load.

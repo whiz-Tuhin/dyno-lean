@@ -7,6 +7,7 @@ from decimal import Decimal
 import hashlib
 import http.client
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -29,7 +30,9 @@ def file_sha256(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def router_factor(threshold: float | None) -> str:
+def router_factor(threshold: float | None, token_limit: int | None = None) -> str:
+    if token_limit is not None:
+        return f"prefill-queue-tokens:{token_limit}"
     return "prefill-queue:off" if threshold is None else f"prefill-queue:{threshold:g}"
 
 
@@ -49,17 +52,29 @@ def model_cards(discovery: Path, model: str) -> list[dict]:
     return entries
 
 
-def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | None, budget: int) -> dict:
+def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | None, budget: int,
+                 token_limit: int | None = None) -> dict:
     actual_threshold = json.loads(dump.read_bytes())["config"]["router_queue_threshold"]
     cards = model_cards(discovery, plan["model"])
     observed = {(card["card_json"]["runtime_config"]["max_num_batched_tokens"],
                  card["card_json"]["runtime_config"]["data_parallel_size"]) for card in cards}
     if actual_threshold != threshold or observed != {(budget, plan["gpuCount"])}:
         raise RuntimeError(f"configuration readback differed: threshold={actual_threshold}, workers={observed}")
-    return {"router": router_factor(actual_threshold), "engine": engine_factor(budget),
+    if token_limit is not None and (actual_threshold is None or actual_threshold * budget != token_limit):
+        raise RuntimeError("the loaded fractional threshold does not realize the sealed token limit")
+    return {"router": router_factor(actual_threshold, token_limit), "engine": engine_factor(budget),
             "prefillQueueFraction": actual_threshold, "advertisedBatchTokens": budget,
-            "busyAboveTokens": None if threshold is None else float(Decimal(str(threshold)) * budget),
+            "busyAboveTokens": token_limit if token_limit is not None else (
+                None if threshold is None else float(Decimal(str(threshold)) * budget)),
             "modelDeploymentCards": cards}
+
+
+def queue_settings(args, arm: str, budget: int) -> tuple[float | None, int | None]:
+    if arm not in ("routerOnly", "joint"):
+        return None, None
+    if args.queue_threshold_tokens is not None:
+        return args.queue_threshold_tokens / budget, args.queue_threshold_tokens
+    return args.queue_threshold, None
 
 
 def sample_queue(port: int, stop: Event, samples: list[dict]) -> None:
@@ -76,8 +91,8 @@ def sample_queue(port: int, stop: Event, samples: list[dict]) -> None:
 
 
 def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
-    threshold = args.queue_threshold if arm in ("routerOnly", "joint") else None
     budget = args.engine_budget if arm in ("engineOnly", "joint") else args.base_budget
+    threshold, token_limit = queue_settings(args, arm, budget)
     output = args.output / arm
     output.mkdir()
     port = free_port()
@@ -101,7 +116,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
         with process(frontend, env, output / "frontend.log") as server, process(worker, env, output / "worker.log") as backend:
             if wait_for_model(port, (server, backend), timeout=240) != plan["model"]:
                 raise RuntimeError("registered HTTP model differs from the plan")
-            runtime = read_runtime(dump, discovery, plan, threshold, budget)
+            runtime = read_runtime(dump, discovery, plan, threshold, budget, token_limit)
             require_factors(plan, arm, runtime["router"], runtime["engine"])
             runtime.update(frontendArgv=frontend, workerArgv=worker, warmupRequests=args.warmup)
             (output / "runtime.json").write_bytes(json_bytes(runtime))
@@ -144,7 +159,9 @@ def main():
     parser.add_argument("--overlay", type=Path, required=True, help="unpacked matched ARM64 Dynamo wheels")
     parser.add_argument("--base-budget", type=int, required=True)
     parser.add_argument("--engine-budget", type=int, required=True)
-    parser.add_argument("--queue-threshold", type=float, default=0.35)
+    queue = parser.add_mutually_exclusive_group()
+    queue.add_argument("--queue-threshold", type=float, default=0.35)
+    queue.add_argument("--queue-threshold-tokens", type=int, help="hold the token cutoff fixed across both budgets")
     parser.add_argument("--warmup", type=int, default=8)
     parser.add_argument("--block-size", type=int, default=16)
     parser.add_argument("--max-seqs", type=int, default=16)
@@ -157,15 +174,19 @@ def main():
     overlay = args.overlay.resolve(strict=True)
     plan, digest = load_plan(args.plan)
     if (set(args.order) != ARMS.keys() or not 0 <= args.warmup <= len(plan["requests"])
-            or not 0 <= args.queue_threshold <= 1 or not 0 < args.gpu_memory_utilization < 1
+            or not math.isfinite(args.queue_threshold) or args.queue_threshold < 0
+            or args.queue_threshold_tokens is not None and not 0 <= args.queue_threshold_tokens < 2**53
+            or not 0 < args.gpu_memory_utilization < 1
             or min(args.block_size, args.max_model_len, args.max_seqs) <= 0
             or min(args.base_budget, args.engine_budget) < max(args.block_size, args.max_seqs)
             or any(len(row["prompt"]) + row["outputTokens"] > args.max_model_len for row in plan["requests"])):
         parser.error("invalid arm order, warmup, budget, context length, or GPU settings")
     for arm in args.order:
-        threshold = args.queue_threshold if arm in ("routerOnly", "joint") else None
         budget = args.engine_budget if arm in ("engineOnly", "joint") else args.base_budget
-        require_factors(plan, arm, router_factor(threshold), engine_factor(budget))
+        threshold, token_limit = queue_settings(args, arm, budget)
+        if token_limit is not None and threshold * budget != token_limit:
+            parser.error(f"the ratio for budget {budget} does not realize the requested token cutoff exactly")
+        require_factors(plan, arm, router_factor(threshold, token_limit), engine_factor(budget))
     common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,

@@ -88,6 +88,7 @@
       </div>
       <p class="simulation secondary"><a href="$pilot_link" target="_blank" rel="noopener">Initial live HTTP runs</a> · <a href="$replay_link" target="_blank" rel="noopener">120 modeled scheduling replays</a> · 5,760 Lean-checked completions</p>
       <p class="simulation secondary">At the higher load in Mocker, the vLLM model met SLOs on 46 of 48 offers with the engine change and 20 of 48 with both changes. <a href="$codesign_link" target="_blank" rel="noopener">Four-condition Lean checks</a></p>
+      <p class="simulation secondary">A 192-token threshold recovered 46 of 48 qualified requests in the vLLM replay while still queueing 36. The first improvement moved with prompt length in two holdout profiles. <a href="$threshold_link" target="_blank" rel="noopener">Threshold sweep evidence</a></p>
     </section>
     <div class="columns">
       <section aria-labelledby="workstreams-title"><h2 id="workstreams-title">Parallel workstreams</h2>$workstreams</section>

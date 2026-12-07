@@ -32,7 +32,7 @@ BENCHMARK_FILES = frozenset({
     "kv-transfer-cpu.json", "request-hash-cpu.json", "slot-tracker-active-sequences.json",
     "live-http-serving.json", "live-picker-tmpfs.json", "engine-queue-budget.json",
     "live-kv-transfer-ab-500.json", "live-kv-transfer-aa-500.json",
-    "vllm-handoff-scheduler-probe.json", "engine-codesign-replay.json",
+    "vllm-handoff-scheduler-probe.json", "engine-codesign-replay.json", "queue-threshold-sweep.json",
 })
 RUN_ID = re.compile(r"[0-9]{8}T[0-9]{6,12}Z")
 STATUS_TIMEZONE = ZoneInfo("America/Los_Angeles")
@@ -250,6 +250,8 @@ def render(state: Path, *, served: bool) -> str:
         replay_link=result_link("engine-queue-budget.json", served), pilot_link=result_link("live-http-serving.json", served),
         codesign_link="data/engine-codesign-replay.json" if served else
         os.path.relpath(RESULTS / "engine-codesign-replay.json", state),
+        threshold_link="data/queue-threshold-sweep.json" if served else
+        os.path.relpath(RESULTS / "queue-threshold-sweep.json", state),
     )
 
 

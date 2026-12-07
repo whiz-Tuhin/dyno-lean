@@ -6,6 +6,7 @@ import argparse
 import json
 import subprocess
 from decimal import Decimal
+import math
 from pathlib import Path
 
 from dynosim.capture import (
@@ -91,9 +92,10 @@ def check_run(report, workload, expected_path, directory, checker):
     }
 
 
-def run(output: Path, checker: Path, arrival_interval_ms: float):
+def run(output: Path, checker: Path, arrival_interval_ms: float,
+        absolute_thresholds: tuple[Decimal, ...] = (), prompt_tokens: int = 64):
     base = load_spec()
-    workload = dict(base["workload"], isl=64, osl=8, request_count=48,
+    workload = dict(base["workload"], isl=prompt_tokens, osl=8, request_count=48,
                     arrival_interval_ms=arrival_interval_ms)
     base_engine_args = dict(base["backend_deployment"]["prefill_engine_args"],
                             worker_type="aggregated", num_gpu_blocks=128, max_num_seqs=16,
@@ -110,9 +112,12 @@ def run(output: Path, checker: Path, arrival_interval_ms: float):
         ],
     }))
     cases = []
-    for backend in BACKENDS:
+    # SGLang's nested chunk-size knob does not set the router's advertised batching capacity.
+    backends = ("vllm", "trtllm") if absolute_thresholds else BACKENDS
+    for backend in backends:
         for budget in TOKEN_BUDGETS:
-            for threshold in QUEUE_THRESHOLDS:
+            fractions = dict.fromkeys((*QUEUE_THRESHOLDS, *(float(limit / budget) for limit in absolute_thresholds)))
+            for threshold in fractions:
                 engine_args = dict(base_engine_args, engine_type=backend)
                 if backend == "sglang":
                     token_knob = "sglang.chunked_prefill_size"
@@ -136,6 +141,7 @@ def run(output: Path, checker: Path, arrival_interval_ms: float):
         "producer": _source_provenance(), "checkerSha256": sha256(checker.read_bytes()),
         "runnerSha256": sha256(Path(__file__).read_bytes()), "workloadSha256": sha256(expected.read_bytes()),
         "workload": workload, "numAggregatedWorkers": 2, "maxTtftMs": TTFT_MS, "maxMeanItlMs": MEAN_ITL_MS,
+        "absoluteQueueThresholdTokens": list(map(str, absolute_thresholds)),
         "cases": cases,
     }))
 
@@ -145,10 +151,21 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--checker", type=Path, default=ROOT / ".lake/build/bin/dyno-lean")
     parser.add_argument("--arrival-interval-ms", type=float, default=1.0)
+    parser.add_argument("--prompt-tokens", type=int, default=64)
+    parser.add_argument("--absolute-queue-threshold-tokens", nargs="+", type=Decimal, default=(),
+                        help="add thresholds scaled to the engine budget for vLLM and TensorRT-LLM")
     args = parser.parse_args()
-    if args.arrival_interval_ms not in (0.5, 1.0):
-        parser.error("--arrival-interval-ms must be 0.5 or 1")
-    run(args.output, args.checker.resolve(strict=True), args.arrival_interval_ms)
+    try:
+        interval_us = microseconds(args.arrival_interval_ms)
+    except ValueError as error:
+        parser.error(str(error))
+    if not interval_us or args.prompt_tokens < 1:
+        parser.error("arrival interval and prompt length must be positive")
+    if any(not limit.is_finite() or limit < 0 or not math.isfinite(float(limit))
+           for limit in args.absolute_queue_threshold_tokens):
+        parser.error("queue thresholds must be nonnegative and finite")
+    run(args.output, args.checker.resolve(strict=True), args.arrival_interval_ms,
+        tuple(args.absolute_queue_threshold_tokens), args.prompt_tokens)
 
 
 if __name__ == "__main__":

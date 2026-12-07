@@ -113,6 +113,13 @@ theorem joint_effect (baseline router engine joint : Int) :
   unfold interaction
   omega
 
+/-- Set the configured fraction to numerator / (denominator * capacity) to keep
+    the exact rational prefill threshold fixed when the engine budget changes. -/
+theorem fixed_threshold_is_independent_of_engine_capacity
+    (active capacity numerator denominator : Nat) (positive : 0 < capacity) :
+    capacity * numerator < active * (denominator * capacity) ↔ numerator < active * denominator := by
+  rw [Nat.mul_comm capacity numerator, ← Nat.mul_assoc, Nat.mul_lt_mul_right positive]
+
 end DynamoVerification.CoDesign
 
 namespace DynamoVerification.LiveServing

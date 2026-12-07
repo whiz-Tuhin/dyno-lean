@@ -27,6 +27,12 @@ class GB300CodesignTests(unittest.TestCase):
             self.assertEqual(runtime["engine"], "vllm-token-budget:128")
             with self.assertRaisesRegex(RuntimeError, "readback differed"):
                 read_runtime(dump, discovery, plan, 0.35, 512)
+            dump.write_bytes(json_bytes({"config": {"router_queue_threshold": 6.0}}))
+            normalized = read_runtime(dump, discovery, plan, 6.0, 128, 768)
+            self.assertEqual(normalized["router"], "prefill-queue-tokens:768")
+            self.assertEqual(normalized["busyAboveTokens"], 768)
+            with self.assertRaisesRegex(RuntimeError, "does not realize"):
+                read_runtime(dump, discovery, plan, 6.0, 128, 767)
 
     def test_hardware_receipt_links_the_same_captures_and_runtime_data(self):
         with TemporaryDirectory() as tmp:

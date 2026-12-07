@@ -139,13 +139,22 @@ def snapshot(state: Path) -> dict:
     } else ""
     handoff = read(campaign_dashboard.RESULTS / "vllm-handoff-scheduler-probe.json")
     codesign = read(campaign_dashboard.RESULTS / "engine-codesign-replay.json")
+    sweep = read(campaign_dashboard.RESULTS / "queue-threshold-sweep.json")
+    threshold_profiles = [{
+        "promptTokens": profile["inputTokens"], "arrivalIntervalMs": profile["arrivalIntervalMs"],
+        "cells": [{
+            "tokenThreshold": case["nominalThresholdTokens"],
+            "qualified": median(run["qualified"] for run in case["samples"]),
+            "queued": median(run["queued"] for run in case["samples"]),
+        } for case in profile["cases"] if case["backendModel"] == "vllm" and case["engineBudget"] == 96],
+    } for profile in sweep.get("profiles", [])]
     timer, next_run = campaign_dashboard.timer_status()
     return {"schema": 1, "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
             "serving": serving, "component": components, "hardware": hardware,
             "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
             "portfolio": portfolio, "review": review, "handoffProbe": handoff or None,
-            "codesignReplay": codesign or None}
+            "codesignReplay": codesign or None, "queueThresholdReplay": threshold_profiles}
 
 
 class NoRedirects(HTTPRedirectHandler):

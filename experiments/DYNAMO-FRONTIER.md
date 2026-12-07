@@ -77,6 +77,8 @@ The [Slurm recipe](ops/gb300_engine_codesign.sbatch) launches Dynamo and vLLM wi
 
 The first profile schedules 48 tokenized offers on two GB300s, staggered by 500 µs. It alternates 64-token and 256-token prompts, requests eight output tokens, and compares 128 versus 512 batched tokens with queueing off or set to 0.35. The respective nominal queue thresholds are 44.8 and 179.2 active prefill tokens. Use this profile to qualify setup and queue engagement. A quality reference and repeated measurements of sustained load are required for a production performance claim.
 
+The [CPU threshold sweep](ENGINE-SCHEDULING.md#match-the-queue-threshold-across-engine-budgets) nominates a second profile with an absolute cutoff. For a first mixed-prompt trial, use 768 tokens, three times the longest test prompt, and declare `prefill-queue-tokens:768` as the plan's `routerCandidate`. Replace the recipe's `--queue-threshold 0.35` with `--queue-threshold-tokens 768`. Both engine budgets then get the same queue trigger. The launcher computes the fraction for each budget, verifies it through the live config, and requires that its product with the advertised budget realizes the declared cutoff exactly.
+
 Stage the source, sealed plan, and model in shared storage. Use the existing Lyris account and partition workflow and request the GPU count in the plan. Pass the runtime root used for job `4079204` as the first argument.
 
 ```bash
