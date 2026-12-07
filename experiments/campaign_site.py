@@ -51,6 +51,21 @@ def checked_scheduling(state: Path, job: dict) -> dict | None:
     }
 
 
+def checked_kvcr(job: dict) -> dict | None:
+    if job["state"] != "COMPLETED":
+        return None
+    receipt = campaign_dashboard.read_json(campaign_dashboard.RESULTS / f"gb300-kvcr-smoke-{job['jobId']}.json")
+    if (receipt.get("verified") is not True or str(receipt.get("slurmJobId")) != str(job["jobId"])
+            or receipt.get("kind") != "gb300-kvcr-peer-reuse-smoke"
+            or receipt.get("arms", {}).keys() != {"baseline", "candidate"}):
+        return None
+    keys = ("sourcePublishedBlocks", "peerDeliveredBlocks", "peerReadBytes", "externalPromptTokens")
+    return {
+        "distinctNativeBuilds": receipt["distinctNativeBuilds"],
+        "arms": {arm: {key: measured[key] for key in keys} for arm, measured in receipt["arms"].items()},
+    }
+
+
 def snapshot(state: Path) -> dict:
     read = campaign_dashboard.read_json
     active = campaign_dashboard.round_is_active(state)
@@ -162,12 +177,14 @@ def snapshot(state: Path) -> dict:
     sustained = cluster_job(state, "gb300-codesign-sustained.json")
     holdout = cluster_job(state, "gb300-codesign-holdout.json")
     client_control = cluster_job(state, "gb300-codesign-client-control.json")
+    midpoint = cluster_job(state, "gb300-codesign-midpoint.json")
     kvcr = cluster_job(state, "gb300-kvcr-smoke.json")
     kvcr_build = cluster_job(state, "gb300-kvcr-build.json")
     kvcr_distinct = cluster_job(state, "gb300-kvcr-distinct-smoke.json")
     hardware_checks = []
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
-                       ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control)):
+                       ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control),
+                       ("GB300 96 requests/s scheduling", midpoint)):
         if not job:
             continue
         hardware_checks.append({"title": title, **job})
@@ -175,22 +192,13 @@ def snapshot(state: Path) -> dict:
             job["result"] = result
             if not active:
                 phase = f"{title} · job {job['jobId']} checked"
-    if kvcr:
-        hardware_checks.append({"title": "GB300 KVCR smoke", **kvcr})
-        if kvcr["state"] == "COMPLETED":
-            receipt = read(campaign_dashboard.RESULTS / f"gb300-kvcr-smoke-{kvcr['jobId']}.json")
-            if (receipt.get("verified") is True and str(receipt.get("slurmJobId")) == str(kvcr["jobId"])
-                    and receipt.get("kind") == "gb300-kvcr-peer-reuse-smoke"
-                    and receipt.get("arms", {}).keys() == {"baseline", "candidate"}):
-                keys = ("sourcePublishedBlocks", "peerDeliveredBlocks", "peerReadBytes", "externalPromptTokens")
-                kvcr["result"] = {
-                    "distinctNativeBuilds": receipt["distinctNativeBuilds"],
-                    "arms": {arm: {key: measured[key] for key in keys} for arm, measured in receipt["arms"].items()},
-                }
+    for title, job in (("GB300 KVCR smoke", kvcr), ("GB300 KVCR distinct-build smoke", kvcr_distinct)):
+        if job:
+            hardware_checks.append({"title": title, **job})
+            if result := checked_kvcr(job):
+                job["result"] = result
     if kvcr_build:
         hardware_checks.append({"title": "ARM64 KVCR candidate rebuild", **kvcr_build})
-    if kvcr_distinct:
-        hardware_checks.append({"title": "GB300 KVCR distinct-build smoke", **kvcr_distinct})
     live_checks = [f"{job['title']} {job['jobId']} {job['state'].lower()}"
                    for job in hardware_checks if job["state"] in ("PENDING", "RUNNING")]
     if live_checks:
@@ -255,7 +263,8 @@ def snapshot(state: Path) -> dict:
             "sglangQueueReplay": sglang_profiles, "vllmReadmissionReplay": readmission_profiles,
             "gb300Codesign": gb300, "gb300CodesignRepeat": repeat,
             "gb300CodesignSustained": sustained, "gb300CodesignHoldout": holdout,
-            "gb300CodesignClientControl": client_control, "gb300KvcrSmoke": kvcr,
+            "gb300CodesignClientControl": client_control, "gb300CodesignMidpoint": midpoint,
+            "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}
 
 
