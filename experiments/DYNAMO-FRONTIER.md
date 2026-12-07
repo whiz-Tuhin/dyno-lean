@@ -72,11 +72,13 @@ An ARIA channel report started from an already tuned Qwen3.8 Pareto point, profi
 
 The first Astra review recommends a baseline-only trace before changing scheduling. Check the active NIXL connector and Dynamo's precomputed bootstrap branch. The NIXL push scheduler can already register destination blocks at allocation. A request wait exposes an optimization only when it lies on the critical path and the GPU has no feasible alternative decode work. Record reserved HBM block-seconds and preemptions so any earlier reservation is charged to the result.
 
+[HandoffReplay.lean](../DynamoVerification/HandoffReplay.lean) starts with one request, two attempts, and separate KV reservations. It accepts a reordered copy with a duplicate completion and a late completion from a cancelled attempt. It rejects stale or incomplete decode, duplicate release, release during DMA or decode, and reservation beyond capacity. The model still needs an adapter that derives attempt identity, block validity, and event ordering from real engine telemetry.
+
 ## Desk and website
 
 The controller reads its private `serving.json` profile from the campaign state directory. It records jobs by ID and rate, with a candidate build path and control ID for comparisons. Run `lake build` for the verifier and provision the matching Dynamo native libraries before enabling the queue. Archive interrupted or failed directories before retrying so the next attempt has clean output. The [owner-private website](https://dyno-lean-performance-campaign.nvidia.chatgpt.site) receives numeric evidence and run status. The workstation dashboard retains raw results.
 
-The desk reviewer checks new evidence at :00 and :30 Pacific. It uses GPT-6.2 Astra at high effort and keeps its input digests and verdict in the campaign's `reviews` directory. The experiment round starts at :10 and :40, with Sol designing the local experiment and Luna executing it. The designer receives Astra's latest recommendation and uses the existing experiment and evidence checks. The reviewer reads saved scouting notes. Slack research uses the live connector, and the desk reviewer requires no Slack credentials.
+When enabled, the desk reviewer checks new evidence at :00 and :30 Pacific. It uses GPT-6.2 Astra at high effort and keeps its input digests and verdict in the campaign's `reviews` directory. The experiment round starts at :10 and :40, with Sol designing the local experiment and Luna executing it. The designer receives Astra's latest recommendation and uses the existing experiment and evidence checks. The reviewer reads saved scouting notes. Slack research uses the live connector, and the desk reviewer requires no Slack credentials.
 
 ## Energeia contribution
 
