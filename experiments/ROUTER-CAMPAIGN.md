@@ -1,0 +1,42 @@
+# Dyno-Lean router performance campaign
+
+The campaign improves the Dynamo router's decisions about where requests run, how long they wait and when transferring a KV cache is worth the cost. The primary metric is reference-validated, SLO-qualified requests per allocated GPU-second. We also track per-class tails and the fraction of offered work each class completes. A scheduling change that improves the aggregate by starving one class fails its acceptance check.
+
+## What Dyno-Lean has demonstrated
+
+| Finding | Result on real GB300 serving |
+| --- | --- |
+| A vLLM budget can dominate the effect of a Dynamo queue setting | At 96 requests/s, changing the vLLM prefill budget from 128 to 512 took strict SLO attainment from 29 to 960 out of 960 offers, or 0.69 to 22.86 qualified requests per allocated GPU-second. Queueing alone still qualified 29. All completed outputs checked against the sealed reference matched. A separate 120 requests/s run reproduced the direction. [96 requests/s](results/gb300-engine-codesign-4081319.json) · [120 requests/s](results/gb300-engine-codesign-4081183.json) |
+| Fixed disaggregation lost goodput on this workload | At 72 requests/s, two aggregate workers qualified 720 of 720 offers. One prefill and one decode worker qualified 129 at the 512-token budget and 225 at 1,024. Both layouts completed every request. The decode worker verified live KV reuse, and every SLO miss exceeded the first-token target. [Matched GB300 layouts](results/gb300-engine-codesign-4081679.json) |
+| Output and telemetry checks change which candidates can be promoted | Two prompts changed output in both disaggregated arms. The differences reproduced with one request in flight. For those isolated disaggregated requests, the median client time to first token was 64–65 ms, while the frontend trace reported about 21 ms. All 64 request traces joined to their HTTP observations. [Isolated correctness and timing run](results/gb300-handoff-isolation-4081743.json) |
+
+These are controlled Qwen3-0.6B workloads. The scheduling result establishes a configuration improvement in those loads. The layout and output results identify conditions for the next router experiment. The [private dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site) displays the runs and their receipts.
+
+## Experiment order
+
+| Priority | Question and first comparison | Decision |
+| --- | --- | --- |
+| Conditional prefill/decode | Compare the shipping unconditional and conditional policies with one prefill and one decode GPU. Start with the `prefill_load` trigger and a decode busy guard. Measure cache-based bypass once live engine KV events are qualified. Use fixed two-worker aggregate as a reference point on the same node. [Pinned conditional-disaggregation guide](../vendor/dynamo/docs/fern/pages/developer-guide/advanced-customizations/conditional-disaggregation.md) | Infer the region where bypass brings enough earlier first tokens to outweigh local prefill's effect on decode interactivity. Consider a cost-based policy only where the current triggers leave a repeatable gap. |
+| Service-class admission | Replay identical mixed interactive and batch arrivals through the current policy-class scheduler. Compare the incumbent queue with one change to deadline handling or quantum. Run near the goodput knee with one idle-to-burst transition, then hold out a different turn-length mix. [Pinned policy configuration](../vendor/dynamo/docs/fern/pages/reference/components/frontend-configuration.mdx) | Increase qualified interactive work at fixed total GPU cost while retaining the predeclared batch service floor. Check expiry, cancellation, FIFO within the incumbent class where applicable, and exactly-once release. |
+| KV-aware placement across turns | Compare the incumbent placement policy with one narrowly scoped change to the cost of remote fetch versus local recompute. First reproduce actual peer delivery and the targeted router condition. Replay varying cache pressure, reuse distance, and tool pauses. | Count remote bytes, recomputed tokens, and topology-constrained source choices per request. Promote only when verified goodput or GPU cost improves on held-out session sequences. |
+
+The first conditional comparison uses the sealed short/long prompt mix from `4081679`, the same 150 ms first-token, 30 ms mean ITL, and 400 ms response targets, and a fixed 512-token engine budget. Use 48, 72 and 96 requests/s for the first load sweep. At 72 requests/s, repeat the unconditional setup on the same node as the conditional arm and reverse the order in a repeat. Keep the two isolated divergent prompts in the quality check. A deterministic digest difference remains visible even if the latency count improves. Retain all offers and actual route choices. Confirm that both bypass and remote prefill occurred before interpreting a conditional-policy result. The next workload is a held-out multi-turn agent trace with warm prefixes and tool waits, followed by an AgentPerf or AgentX candidate matching the intended serving setup.
+
+## Run the campaign
+
+1. Seal a workload and a falsifiable prediction. Record the current policy, candidate, expected effect, mechanism, and what would disprove it. Keep changes in private campaign branches.
+2. Screen the candidate against native Dynamo Mocker and an equal-budget parameter sweep. Save A/A variation and failed predictions. Use the replay to rank candidates and select rates for hardware trials.
+3. Measure on GB300 with the same workload, warmup, model, engine build and GPU count. Record the settings the running processes report. Use the client clock for SLOs, and join router choices and engine counters to the same requests where available.
+4. Run `check-codesign` to verify scheduled offers, latency accounting and sealed output digests. Use `check-handoff` for captures with the required per-attempt block events. Missing route or reservation evidence limits what can be concluded about that mechanism. [Checker commands](../README.md#compare-changes-to-dynamo-and-an-engine-together)
+5. Promote only a gain that exceeds A/A variation and repeats under a held-out load or workload. Record regressions and inconclusive runs alongside the wins. The campaign tracker holds the hypothesis, branch and revision, settings, job IDs, receipts, verdict, and next decision. [Experiment tracker](EXPERIMENT-TRACKER.md)
+
+Native tests cover API and failure behavior. Lean checks the invariants and comparisons we can express from the traces. The first scenario additions should cover prefill-only cancellation, decode bypass, and stale handoff completion because those cases can misstate capacity or client latency. Keep those checks beside the experiment that needs them.
+
+## Branches
+
+| Branch | Work |
+| --- | --- |
+| `campaign/dynamo-codesign` | Checked cross-system receipts and current campaign baseline |
+| `campaign/dynamo-router-performance` | Router experiment design and implementation |
+| `campaign/dynamo-ttft-reporting` | Candidate Dynamo timing correction and native build |
+| `campaign/dynamo-handoff-output` | Isolated token-divergence investigation |
