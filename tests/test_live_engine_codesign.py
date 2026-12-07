@@ -2,6 +2,7 @@ import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -79,9 +80,26 @@ class LiveCodeSignTests(unittest.TestCase):
             self.assertIsNone(summary["arms"]["joint"]["qualityValidatedGoodputPerGpuSecond"])
             recorded = json.loads(paths[1].read_text())["outcomes"][0]
             self.assertEqual((recorded["status"], recorded["emittedTokens"]), ("failed", 1))
+            self.assertNotIn("tokenIds", recorded)
             self.assertEqual(recorded["firstTokenUs"], recorded["lastTokenUs"])
             with self.assertRaisesRegex(ValueError, "sealed plan"):
                 compare(SimpleNamespace(output=root / "rejected", captures=paths, checker=CHECKER), plan, "other")
+
+    def test_diagnostic_request_correlates_header_and_retains_token_ids(self):
+        class RecordingConnection(StreamConnection):
+            def request(self, method, path, *, body, headers):
+                self.headers = headers
+                super().request(method, path, body=body, headers=headers)
+
+        row = {"id": "case-1-repeat-1", "arrivalUs": 0, "prompt": [21, 22], "outputTokens": 2}
+        connection = RecordingConnection("127.0.0.1", 9100, timeout=1)
+        origin = time.perf_counter_ns()
+        with patch("experiments.live_engine_codesign.http.client.HTTPConnection", return_value=connection):
+            payload = json_bytes({"prompt": row["prompt"], "max_tokens": row["outputTokens"]})
+            capture = observe(9100, row, payload, origin, origin + 1_000_000_000, capture_token_ids=True)
+        self.assertEqual(connection.headers["X-Request-Id"], row["id"])
+        self.assertEqual(capture["tokenIds"], [11, 12])
+        self.assertEqual(capture["tokenSha256"], sha256(json_bytes(capture["tokenIds"])))
 
     def test_dispatch_after_window_retains_offer_without_contacting_worker(self):
         row = {"id": "late", "arrivalUs": 3, "prompt": [21, 22], "outputTokens": 2}

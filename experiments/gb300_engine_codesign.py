@@ -235,8 +235,13 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
         discovery = Path(temp) / "discovery"
         discovery.mkdir()
         env = {**common, "DYN_FILE_KV": str(discovery), "DYN_SYSTEM_HOST": LOOPBACK, "DYN_SYSTEM_PORT": "0"}
+        frontend_env = env
+        if plan.get("captureTokenIds", False):
+            frontend_env = {**env, "DYN_REQUEST_TRACE_RECORDS": "request_end", "DYN_REQUEST_TRACE_SINKS": "file",
+                            "DYN_REQUEST_TRACE_FILE_FORMAT": "jsonl", "DYN_REQUEST_TRACE_FILE_FLUSH_INTERVAL_MS": "150",
+                            "DYN_REQUEST_TRACE_FILE_PATH": str(output / "frontend-request")}
         with ExitStack() as stack:
-            server = stack.enter_context(process(frontend, env, output / "frontend.log"))
+            server = stack.enter_context(process(frontend, frontend_env, output / "frontend.log"))
             ports = []
             workers = []
             for rank, device in enumerate(devices):
@@ -322,9 +327,11 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             (output / "capture.json").write_bytes(json_bytes(captured))
     observed = [sample["pending"] for sample in samples if sample["pending"] is not None]
     preemptions = [row["preemptionDelta"] for row in telemetry]
+    trace = output / "frontend-request"
+    frontend_traces = (trace.name,) if trace.is_file() else ()
     return {
         "files": {name: file_sha256(output / name) for name in (
-            "capture.json", "runtime.json", "queue-samples.json", "engine-telemetry.json", *metric_names,
+            "capture.json", "runtime.json", "queue-samples.json", "engine-telemetry.json", *metric_names, *frontend_traces,
         )},
         "advertisedBatchTokens": runtime["advertisedBatchTokens"], "busyAboveTokens": runtime["busyAboveTokens"],
         "reportedKvBlocks": runtime["reportedKvBlocks"], "ranksPerWorker": runtime["ranksPerWorker"],

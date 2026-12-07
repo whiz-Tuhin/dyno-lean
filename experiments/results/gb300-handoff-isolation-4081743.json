@@ -1,0 +1,243 @@
+{
+  "allocatedGpuCount": 4,
+  "arms": {
+    "baseline": {
+      "firstDifferences": {},
+      "frontendTrace": {
+        "clientMinusTraceAndHandoffMedianMs": 0.33361450000000303,
+        "clientMinusTraceTtftMedianMs": 0.33361450000000303,
+        "clientTtftMedianMs": 38.8035,
+        "joinedOffers": 16,
+        "prefill_time_ms": {
+          "median": 38.271257000000006,
+          "observations": 16
+        },
+        "prefill_wait_time_ms": {
+          "median": 0.172464,
+          "observations": 16
+        },
+        "sha256": "58b85994fb08f8ab9a6b30e8ae9269baad06824ba41741eba9cb6de2ca84ad42",
+        "ttft_ms": {
+          "median": 38.4625855,
+          "observations": 16
+        }
+      },
+      "mismatchesByPrompt": {
+        "case-1": 0,
+        "case-2": 0,
+        "control-1": 0,
+        "control-2": 0
+      }
+    },
+    "engineOnly": {
+      "firstDifferences": {},
+      "frontendTrace": {
+        "clientMinusTraceAndHandoffMedianMs": 0.32186799999999494,
+        "clientMinusTraceTtftMedianMs": 0.32186799999999494,
+        "clientTtftMedianMs": 37.8395,
+        "joinedOffers": 16,
+        "prefill_time_ms": {
+          "median": 37.381957,
+          "observations": 16
+        },
+        "prefill_wait_time_ms": {
+          "median": 0.1346725,
+          "observations": 16
+        },
+        "sha256": "d99b0cc8bedaf68fc36b0ffa9265bfb3410574c35c38b737d2f9ed3a66cc5a7b",
+        "ttft_ms": {
+          "median": 37.5169495,
+          "observations": 16
+        }
+      },
+      "mismatchesByPrompt": {
+        "case-1": 0,
+        "case-2": 0,
+        "control-1": 0,
+        "control-2": 0
+      }
+    },
+    "joint": {
+      "decodeCounters": {
+        "computedPromptTokens": 0,
+        "externalPromptTokens": 4096,
+        "queueObservations": 16,
+        "queueSeconds": 0.0594602540077176,
+        "transferSeconds": 0.016205000000000008,
+        "transferredBytes": 469762048,
+        "transfers": 16
+      },
+      "firstDifferences": {
+        "case-1": [
+          {
+            "aggregateTokenId": 198,
+            "disaggregateTokenId": 220,
+            "position": 2
+          }
+        ],
+        "case-2": [
+          {
+            "aggregateTokenId": 198,
+            "disaggregateTokenId": 271,
+            "position": 1
+          }
+        ]
+      },
+      "frontendTrace": {
+        "clientMinusTraceAndHandoffMedianMs": 0.39675300000000036,
+        "clientMinusTraceTtftMedianMs": 42.974739,
+        "clientTtftMedianMs": 64.1995,
+        "joinedOffers": 16,
+        "kv_transfer_estimated_latency_ms": {
+          "median": 42.604211,
+          "observations": 16
+        },
+        "prefill_time_ms": {
+          "median": 20.836264,
+          "observations": 16
+        },
+        "prefill_wait_time_ms": {
+          "median": 0.22212900000000002,
+          "observations": 16
+        },
+        "sha256": "6279a1817badf59e84a5a34064176cc93b7d6fc0c8e5670c0d64727185948177",
+        "ttft_ms": {
+          "median": 21.167113,
+          "observations": 16
+        }
+      },
+      "mismatchesByPrompt": {
+        "case-1": 4,
+        "case-2": 4,
+        "control-1": 0,
+        "control-2": 0
+      }
+    },
+    "routerOnly": {
+      "decodeCounters": {
+        "computedPromptTokens": 0,
+        "externalPromptTokens": 4096,
+        "queueObservations": 16,
+        "queueSeconds": 0.06303037398902234,
+        "transferSeconds": 0.019653999999999998,
+        "transferredBytes": 469762048,
+        "transfers": 16
+      },
+      "firstDifferences": {
+        "case-1": [
+          {
+            "aggregateTokenId": 198,
+            "disaggregateTokenId": 220,
+            "position": 2
+          }
+        ],
+        "case-2": [
+          {
+            "aggregateTokenId": 198,
+            "disaggregateTokenId": 271,
+            "position": 1
+          }
+        ]
+      },
+      "frontendTrace": {
+        "clientMinusTraceAndHandoffMedianMs": 0.32991050000000044,
+        "clientMinusTraceTtftMedianMs": 44.225308,
+        "clientTtftMedianMs": 65.2975,
+        "joinedOffers": 16,
+        "kv_transfer_estimated_latency_ms": {
+          "median": 43.910741,
+          "observations": 16
+        },
+        "prefill_time_ms": {
+          "median": 20.967191999999997,
+          "observations": 16
+        },
+        "prefill_wait_time_ms": {
+          "median": 0.23025600000000002,
+          "observations": 16
+        },
+        "sha256": "6489c8abda532667f8de682e0129ee2ae8ea061c4b0f69de491a14ca827f39c5",
+        "ttft_ms": {
+          "median": 21.181064,
+          "observations": 16
+        }
+      },
+      "mismatchesByPrompt": {
+        "case-1": 4,
+        "case-2": 4,
+        "control-1": 0,
+        "control-2": 0
+      }
+    }
+  },
+  "captureSha256": {
+    "baseline": "170d70c44d374f2e21ea25766828970a395b10a7cf6e2d7eedb5c0fb95b52fee",
+    "engineOnly": "36779675198a32c4b856baa7d8ad8196047abeb9320f78c447994a53d9bfde1c",
+    "joint": "bd3212464a2ec21bfcc4a924828828e0c0341c037125b4a7c690333410dc0d87",
+    "routerOnly": "732c10dca3b52dbf6a03df41dc2b1a019b2d88438cace6fdb5ea2779b05dd2b2"
+  },
+  "checkerSha256": "95d522bee4d2738647eaf012eea5aac3b42ac565e60d70b9addbbac3b967f030",
+  "engineVersion": "0.34.0",
+  "kind": "gb300-handoff-isolation",
+  "launchSha256": "a63cb79fcbf577c939b5ba2e5d5707542707524f29e794da06a00707f0482a82",
+  "leanVerdict": {
+    "details": {
+      "arms": {
+        "baseline": {
+          "failed": 0,
+          "qualified": 16,
+          "qualityCompared": 16,
+          "qualityMismatches": 0,
+          "qualityQualified": 16
+        },
+        "engineOnly": {
+          "failed": 0,
+          "qualified": 16,
+          "qualityCompared": 16,
+          "qualityMismatches": 0,
+          "qualityQualified": 16
+        },
+        "joint": {
+          "failed": 0,
+          "qualified": 16,
+          "qualityCompared": 16,
+          "qualityMismatches": 8,
+          "qualityQualified": null
+        },
+        "routerOnly": {
+          "failed": 0,
+          "qualified": 16,
+          "qualityCompared": 16,
+          "qualityMismatches": 8,
+          "qualityQualified": null
+        }
+      },
+      "engineEffect": 0,
+      "gpuMicrosecondsPerArm": 48000000,
+      "interaction": 0,
+      "jointEffect": 0,
+      "offeredPerArm": 16,
+      "qualityReferenceComplete": true,
+      "routerEffect": 0
+    },
+    "reason": "codesign_ledgers_conform",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+  "nativeCoreSha256": "9835dac2886a1caf7f38b74dee1ac125b8a784525b70db9c189c4c012f7799b6",
+  "offersPerArm": 16,
+  "planSha256": "1e96616172099a86d538927a881db9cb6056d09c5638b436115dc660f06d9330",
+  "prompts": {
+    "case-1": "56c48a08e74ebb42959a2e84f1351d89cfc0686b88f68f272f3bd4b24aa4710b",
+    "case-2": "124ad7164319abf3d59079d6f9c8d269fc07b91c68b896e6644711970c0951b2",
+    "control-1": "e1fab2e0fe30b90d34eaac10fc4cfc2e15a419bd0ba4c13a9c789e7ff6f21a1b",
+    "control-2": "61a2b8d00aa38e5b147b3658e0eeaae173dc61b968a74a55428c012d9cbc3d7c"
+  },
+  "sameOutputDigestsAsLoadedRun": true,
+  "schemaVersion": 1,
+  "slurmJobId": "4081743",
+  "sourceSlurmJobId": "4081679",
+  "usedGpuCount": 2
+}

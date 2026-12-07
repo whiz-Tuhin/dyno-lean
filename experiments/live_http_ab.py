@@ -97,9 +97,12 @@ def payloads(args, model: str, count: int, seed: int) -> list[bytes]:
 
 
 def request(conn: http.client.HTTPConnection, payload: bytes, *, on_tokens=None,
-            deadline_ns: int | None = None) -> dict:
+            deadline_ns: int | None = None, request_id: str | None = None) -> dict:
     start = time.perf_counter_ns()
-    conn.request("POST", "/v1/completions", body=payload, headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json"}
+    if request_id is not None:
+        headers["X-Request-Id"] = request_id
+    conn.request("POST", "/v1/completions", body=payload, headers=headers)
     response = conn.getresponse()
     if response.status != 200:
         body = response.read()

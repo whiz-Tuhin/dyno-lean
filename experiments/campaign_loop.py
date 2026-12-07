@@ -199,7 +199,8 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
         receipt = campaign_serving.read(path)
         if (receipt.get("kind") != "codesign-live-http"
                 or str(receipt.get("gb300", {}).get("slurmJobId")) != job_id
-                or receipt.get("leanVerdict", {}).get("status") != "accepted"):
+                or receipt.get("leanVerdict", {}).get("status") != "accepted"
+                or receipt.get("captureTokenIds")):
             continue
         if receipt["gb300"].get("arms", {}).get("baseline", {}).get("topology") == "topology:aggregated":
             offers = receipt["measurement"]["offers"]
@@ -262,6 +263,24 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             break
     if topology_pairs:
         showcase.extend(["", "## GB300 aggregate versus disaggregate", "", *topology_pairs])
+    for path in sorted((ROOT / "experiments" / "results").glob("gb300-handoff-isolation-*.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        if receipt.get("kind") != "gb300-handoff-isolation" or receipt["leanVerdict"]["status"] != "accepted":
+            continue
+        arms = receipt["arms"]
+        mismatches = {name: sum(arm["mismatchesByPrompt"].values()) for name, arm in arms.items()}
+        trace_gap = [arms[name]["frontendTrace"].get("clientMinusTraceTtftMedianMs") for name in ("routerOnly", "joint")]
+        timing = (f" The median gap between client and trace time to first token was "
+                  f"{min(trace_gap):.1f} to {max(trace_gap):.1f} ms in the disaggregated arms. "
+                  if all(value is not None for value in trace_gap) else " ")
+        showcase.extend([
+            "", "## Isolated disaggregated output check", "",
+            f"Job {receipt['slurmJobId']} issued one request at a time. The aggregate arms recorded "
+            f"{mismatches['baseline']} and {mismatches['engineOnly']} mismatches, and the disaggregated arms recorded "
+            f"{mismatches['routerOnly']} and {mismatches['joint']}, out of {receipt['offersPerArm']} requests per arm.{timing}"
+            f"[Token and frontend trace evidence](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-codesign/experiments/results/{path.name})",
+        ])
+        break
     showcase.extend(["", "## New reviewed benchmark rounds", ""])
     serving = []
     for job in campaign_serving.read(state / "serving.json").get("jobs", []):

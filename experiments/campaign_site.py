@@ -188,6 +188,7 @@ def snapshot(state: Path) -> dict:
     sglang_smoke = cluster_job(state, "gb300-sglang-smoke.json")
     nixl_smoke = cluster_job(state, "gb300-nixl-smoke.json")
     topology = cluster_job(state, "gb300-topology.json")
+    isolation = cluster_job(state, "gb300-handoff-isolation.json")
     hardware_checks = []
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
                        ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control),
@@ -204,6 +205,17 @@ def snapshot(state: Path) -> dict:
         elif job is topology and job["state"] in ("PENDING", "RUNNING") and not active:
             phase = f"{title} · job {job['jobId']} {job['state'].lower()}"
         hardware_checks.append(check)
+    if isolation:
+        hardware_checks.append({"title": "GB300 isolated handoff output", **isolation})
+        if isolation["state"] == "COMPLETED":
+            receipt = read(campaign_dashboard.RESULTS / f"gb300-handoff-isolation-{isolation['jobId']}.json")
+            if (receipt.get("kind") == "gb300-handoff-isolation"
+                    and str(receipt.get("slurmJobId")) == str(isolation["jobId"])
+                    and receipt.get("leanVerdict", {}).get("status") == "accepted"):
+                isolation["result"] = {key: receipt[key] for key in ("offersPerArm", "sourceSlurmJobId", "arms")}
+        if not active and (isolation["state"] in ("RUNNING", "PENDING") or isolation.get("result")):
+            status = "checked" if isolation.get("result") else isolation["state"].lower()
+            phase = f"GB300 isolated handoff output · job {isolation['jobId']} {status}"
     for title, job in (("GB300 KVCR smoke", kvcr), ("GB300 KVCR distinct-build smoke", kvcr_distinct)):
         if job:
             hardware_checks.append({"title": title, **job})
@@ -296,7 +308,7 @@ def snapshot(state: Path) -> dict:
             "gb300CodesignClientControl": client_control, "gb300CodesignMidpoint": midpoint,
             "gb300SglangSmoke": sglang_smoke, "gb300SglangScheduling": sglang_scheduling,
             "gb300SglangReference": sglang_reference,
-            "gb300NixlSmoke": nixl_smoke, "gb300Topology": topology,
+            "gb300NixlSmoke": nixl_smoke, "gb300Topology": topology, "gb300HandoffIsolation": isolation,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}
 

@@ -39,6 +39,8 @@ def load_plan(path: Path) -> tuple[dict, str]:
         raise ValueError("the allocated GPU count must cover every GPU used by the run")
     if plan["ttftUs"] > plan["responseUs"]:
         raise ValueError("TTFT budget exceeds response budget")
+    if type(plan.get("captureTokenIds", False)) is not bool:
+        raise ValueError("captureTokenIds must be a boolean")
     for key in ("model", *FACTORS):
         if not isinstance(plan[key], str) or not plan[key].strip():
             raise ValueError(f"{key} must be a nonempty string")
@@ -90,7 +92,8 @@ def request_body(model: str, row: dict) -> bytes:
     })
 
 
-def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int) -> dict:
+def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int,
+            capture_token_ids: bool = False) -> dict:
     first_ns = last_ns = None
     output = []
 
@@ -109,7 +112,8 @@ def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int) -> 
     if dispatch_ns < stop_ns:
         conn = http.client.HTTPConnection(LOOPBACK, port, timeout=(stop_ns - dispatch_ns) / 1e9)
         try:
-            reply = request(conn, body, on_tokens=received, deadline_ns=stop_ns)
+            reply = request(conn, body, on_tokens=received, deadline_ns=stop_ns,
+                            request_id=row["id"] if capture_token_ids else None)
             finished = (reply["finish"] in ("length", "stop")
                         and reply["completionTokens"] == len(output) == row["outputTokens"])
             status = "completed" if finished else "failed"
@@ -130,7 +134,8 @@ def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int) -> 
             "firstTokenUs": relative_us(first_ns), "lastTokenUs": relative_us(last_ns),
             "terminalUs": relative_us(min(terminal_ns, stop_ns)),
             "dispatchDelayUs": relative_us(min(dispatch_ns, stop_ns)) - row["arrivalUs"],
-            "tokenSha256": sha256(json_bytes(output)) if output else None}
+            "tokenSha256": sha256(json_bytes(output)) if output else None,
+            **({"tokenIds": output} if capture_token_ids else {})}
 
 
 def capture(args, plan: dict, plan_sha: str) -> dict:
@@ -144,7 +149,8 @@ def capture(args, plan: dict, plan_sha: str) -> dict:
             remaining = origin + row["arrivalUs"] * 1000 - time.perf_counter_ns()
             if remaining > 0:
                 time.sleep(remaining / 1e9)
-            futures.append(pool.submit(observe, args.port, row, body, origin, stop))
+            futures.append(pool.submit(observe, args.port, row, body, origin, stop,
+                                       plan.get("captureTokenIds", False)))
         outcomes = [future.result() for future in futures]
         remaining = stop - time.perf_counter_ns()
         if remaining > 0:
@@ -194,6 +200,8 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         files = ("runtime.json", "queue-samples.json")
         if telemetry in digests:
             files = (*files, telemetry)
+        if "frontend-request" in digests:
+            files += ("frontend-request",)
         directory = path.parent / arm
         topology = any(name.endswith(".prom") for name in digests)
         if topology:
@@ -276,7 +284,9 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None)
                 "windowUs", "ttftUs", "meanItlUs", "responseUs",
             )}},
             "qualityReferenceComplete": evidence["qualityReferenceComplete"],
-            "arms": arms, "leanVerdict": verdict, **({"gb300": hardware} if hardware else {})}
+            "arms": arms, "leanVerdict": verdict,
+            **({"captureTokenIds": True} if plan.get("captureTokenIds") else {}),
+            **({"gb300": hardware} if hardware else {})}
 
 
 def main():
