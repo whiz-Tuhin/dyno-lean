@@ -326,6 +326,36 @@ class DynoLeanTests(unittest.TestCase):
                 code, verdict = self.check("check-resource-floor", {**artifact, **update})
                 self.assertEqual((code, verdict["reason"]), (int(bool(update)), expected))
 
+    def test_codesign_accounts_for_failures_and_checks_factor_assignment(self):
+        offers = [{"id": name, "arrivalUs": 0, "inputTokens": 2, "outputTokens": 2} for name in ("a", "b")]
+        workload = {"schemaVersion": 1, "kind": "codesign-workload", "requests": offers,
+                    "ttftUs": 10, "meanItlUs": 10, "responseUs": 30, "windowUs": 100, "gpuCount": 2,
+                    "routerBaseline": "r0", "routerCandidate": "r1", "engineBaseline": "e0", "engineCandidate": "e1"}
+        good = [{**offer, "status": "completed", "emittedTokens": 2, "firstTokenUs": 8,
+                 "lastTokenUs": 12, "terminalUs": 13} for offer in offers]
+        failed = [{**offer, "status": "failed", "emittedTokens": 0, "firstTokenUs": None,
+                   "lastTokenUs": None, "terminalUs": 13} for offer in offers]
+        observations = {"schemaVersion": 1, "kind": "codesign-observations",
+                        "baseline": {"router": "r0", "engine": "e0", "outcomes": [good[0], failed[1]]},
+                        "routerOnly": {"router": "r1", "engine": "e0", "outcomes": failed},
+                        "engineOnly": {"router": "r0", "engine": "e1", "outcomes": good},
+                        "joint": {"router": "r1", "engine": "e1", "outcomes": good}}
+        code, verdict = self.check("check-codesign", workload, observations)
+        self.assertEqual((code, verdict["reason"]), (0, "codesign_ledgers_conform"))
+        details = verdict["details"]
+        self.assertEqual(details["arms"]["baseline"], {"qualified": 1, "failed": 1})
+        self.assertEqual(details["gpuMicrosecondsPerArm"], 200)
+        self.assertEqual((details["routerEffect"], details["engineEffect"], details["jointEffect"],
+                          details["interaction"]), (-1, 1, 1, 1))
+
+        for override, reason in (({"engine": "e1"}, "codesign_arm_mismatch"),
+                                 ({"outcomes": [good[0]]}, "codesign_invalid_ledger"),
+                                 ({"outcomes": [good[0], good[0]]}, "codesign_invalid_ledger")):
+            with self.subTest(override=override):
+                changed = {**observations, "baseline": {**observations["baseline"], **override}}
+                code, verdict = self.check("check-codesign", workload, changed)
+                self.assertEqual((code, verdict["reason"], verdict["details"]["arm"]), (1, reason, "baseline"))
+
     def test_handoff_checks_request_join_and_attempt_cleanup(self):
         workload = {"schemaVersion": 1, "kind": "handoff-workload",
                     "requests": [{"id": "r1", "expectedBlockKeys": ["p0", "p1"], "maxReservations": 2}]}

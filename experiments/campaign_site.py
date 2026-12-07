@@ -138,12 +138,14 @@ def snapshot(state: Path) -> dict:
         "Profile timeout",
     } else ""
     handoff = read(campaign_dashboard.RESULTS / "vllm-handoff-scheduler-probe.json")
+    codesign = read(campaign_dashboard.RESULTS / "engine-codesign-replay.json")
     timer, next_run = campaign_dashboard.timer_status()
     return {"schema": 1, "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
             "serving": serving, "component": components, "hardware": hardware,
             "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
-            "portfolio": portfolio, "review": review, "handoffProbe": handoff or None}
+            "portfolio": portfolio, "review": review, "handoffProbe": handoff or None,
+            "codesignReplay": codesign or None}
 
 
 class NoRedirects(HTTPRedirectHandler):

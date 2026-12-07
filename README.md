@@ -37,6 +37,10 @@ Run `.lake/build/bin/dyno-lean check-handoff workload.json observations.json`. B
 
 The checker joins observations to the workload, rejects decode from an incomplete prefix or inactive attempt, and requires every reservation to drain and release. Capture loss yields an inconclusive verdict. The telemetry adapter must establish attempt identity, extract block keys independently from the completion source, and put timestamps on a comparable clock. This is a per-request lifecycle check. GPU idle time and throughput still come from measured traces. [Handoff model](DynamoVerification/HandoffReplay.lean) · [Campaign experiment](experiments/DYNAMO-FRONTIER.md#aria-experiment-for-the-prefill-to-decode-handoff)
 
+### Compare changes to Dynamo and an engine together
+
+Run `.lake/build/bin/dyno-lean check-codesign workload.json observations.json` on the baseline, Dynamo-only, engine-only, and joint runs. The workload fixes both factor identities, the offered requests in order, the GPU count, the observation window, and the latency budgets. Each arm supplies a terminal outcome for every scheduled request, including failures, cancellations, and timeouts. The checker recomputes how many requests meet the budgets and how much of the joint effect remains after subtracting the two individual effects. The runner is responsible for measuring output quality and verifying that the labeled builds actually ran. [Experiment guide and replay results](experiments/DYNAMO-FRONTIER.md#dynamo--engine-experiment)
+
 ### Check schedules and rewards
 
 ```bash

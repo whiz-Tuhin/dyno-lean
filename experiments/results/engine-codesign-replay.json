@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 1,
+  "kind": "codesign-cpu-replay",
+  "verdict": "codesign_ledgers_conform",
+  "scope": "Dynamo Mocker replay with modeled engine timing",
+  "arms": ["baseline", "routerOnly", "engineOnly", "joint"],
+  "offeredPerArm": 48,
+  "profiles": [
+    {
+      "arrivalIntervalMs": 1.0,
+      "sourceManifestSha256": "eb9f01d912e3d946c3d992fe9ea7dcf8866232c466c51c3dbf3513a419dac5ae",
+      "checkerSha256": "e379c5ed817a0b85eb250bbff2d61558f32001f629ace77eb949046dc6341fff",
+      "comparisons": [
+        {
+          "engineModel": "vllm",
+          "samples": [
+            {
+              "repeat": 1,
+              "qualified": [22, 10, 48, 30],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 44, 0, 44],
+              "interaction": -6
+            },
+            {
+              "repeat": 2,
+              "qualified": [22, 10, 48, 30],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 44, 0, 44],
+              "interaction": -6
+            },
+            {
+              "repeat": 3,
+              "qualified": [22, 10, 48, 30],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 44, 0, 44],
+              "interaction": -6
+            },
+            {
+              "repeat": 4,
+              "qualified": [22, 10, 48, 30],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 44, 0, 44],
+              "interaction": -6
+            },
+            {
+              "repeat": 5,
+              "qualified": [22, 10, 48, 30],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 44, 0, 44],
+              "interaction": -6
+            }
+          ]
+        },
+        {
+          "engineModel": "sglang",
+          "samples": [
+            {
+              "repeat": 1,
+              "qualified": [48, 48, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 0, 0, 0],
+              "interaction": 0
+            },
+            {
+              "repeat": 2,
+              "qualified": [48, 48, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 0, 0, 0],
+              "interaction": 0
+            },
+            {
+              "repeat": 3,
+              "qualified": [48, 48, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 0, 0, 0],
+              "interaction": 0
+            },
+            {
+              "repeat": 4,
+              "qualified": [48, 48, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 0, 0, 0],
+              "interaction": 0
+            },
+            {
+              "repeat": 5,
+              "qualified": [48, 48, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 0, 0, 0],
+              "interaction": 0
+            }
+          ]
+        },
+        {
+          "engineModel": "trtllm",
+          "samples": [
+            {
+              "repeat": 1,
+              "qualified": [24, 16, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 44, 0, 31],
+              "interaction": 8
+            },
+            {
+              "repeat": 2,
+              "qualified": [24, 16, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 44, 0, 30],
+              "interaction": 8
+            },
+            {
+              "repeat": 3,
+              "qualified": [24, 16, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 44, 0, 31],
+              "interaction": 8
+            },
+            {
+              "repeat": 4,
+              "qualified": [24, 16, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 44, 0, 30],
+              "interaction": 8
+            },
+            {
+              "repeat": 5,
+              "qualified": [24, 16, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 44, 0, 31],
+              "interaction": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "arrivalIntervalMs": 0.5,
+      "sourceManifestSha256": "a606373552930066fcfdae60ad82b7c1347b4632f3ec12cb15c25cd293783eb4",
+      "checkerSha256": "e379c5ed817a0b85eb250bbff2d61558f32001f629ace77eb949046dc6341fff",
+      "comparisons": [
+        {
+          "engineModel": "vllm",
+          "samples": [
+            {
+              "repeat": 1,
+              "qualified": [16, 10, 46, 20],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 46, 0, 44],
+              "interaction": -20
+            },
+            {
+              "repeat": 2,
+              "qualified": [16, 10, 46, 20],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 46, 0, 44],
+              "interaction": -20
+            },
+            {
+              "repeat": 3,
+              "qualified": [16, 10, 46, 20],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 46, 0, 44],
+              "interaction": -20
+            },
+            {
+              "repeat": 4,
+              "qualified": [16, 10, 46, 20],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 46, 0, 44],
+              "interaction": -20
+            },
+            {
+              "repeat": 5,
+              "qualified": [17, 10, 46, 20],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 46, 0, 44],
+              "interaction": -19
+            }
+          ]
+        },
+        {
+          "engineModel": "sglang",
+          "samples": [
+            {
+              "repeat": 1,
+              "qualified": [30, 30, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 0, 0, 0],
+              "interaction": 0
+            },
+            {
+              "repeat": 2,
+              "qualified": [30, 30, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 0, 0, 0],
+              "interaction": 0
+            },
+            {
+              "repeat": 3,
+              "qualified": [30, 30, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 0, 0, 0],
+              "interaction": 0
+            },
+            {
+              "repeat": 4,
+              "qualified": [30, 30, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 0, 0, 0],
+              "interaction": 0
+            },
+            {
+              "repeat": 5,
+              "qualified": [30, 30, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 0, 0, 0],
+              "interaction": 0
+            }
+          ]
+        },
+        {
+          "engineModel": "trtllm",
+          "samples": [
+            {
+              "repeat": 1,
+              "qualified": [18, 12, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 46, 0, 44],
+              "interaction": 6
+            },
+            {
+              "repeat": 2,
+              "qualified": [18, 12, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 46, 0, 44],
+              "interaction": 6
+            },
+            {
+              "repeat": 3,
+              "qualified": [18, 12, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 46, 0, 44],
+              "interaction": 6
+            },
+            {
+              "repeat": 4,
+              "qualified": [18, 12, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 46, 0, 44],
+              "interaction": 6
+            },
+            {
+              "repeat": 5,
+              "qualified": [18, 12, 48, 48],
+              "failed": [0, 0, 0, 0],
+              "routedViaQueue": [0, 46, 0, 44],
+              "interaction": 6
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -208,6 +208,55 @@ def checkEngineReplayArtifacts (workload observations : Json) : Verdict :=
   | .ok verdict => verdict
   | .error message => invalidInput message
 
+private def checkCoDesign (workload observations : Json) : Except String Verdict := do
+  header workload "codesign-workload"
+  header observations "codesign-observations"
+  let limits : EngineReplay.Limits := ⟨← field workload "ttftUs", ← field workload "meanItlUs"⟩
+  let work : CoDesign.Workload := ⟨limits, ← field workload "responseUs", ← field workload "windowUs",
+    ← field workload "gpuCount", ← rows workload "requests" engineRequest⟩
+  unless work.gpuCount > 0 && work.windowUs > 0 && limits.ttftUs > 0 && limits.meanItlUs > 0 &&
+      limits.ttftUs ≤ work.responseUs && !work.offered.isEmpty && decide ((work.offered.map (·.id)).Nodup) &&
+      work.offered.all (fun offer => offer.arrivalUs < work.windowUs && offer.inputTokens > 0 && offer.outputTokens > 0) do
+    throw "expected a nonempty fixed workload with unique offers, positive GPU and time budgets, and ordered SLOs"
+  let routerBase ← nonemptyField workload "routerBaseline"
+  let routerChange ← nonemptyField workload "routerCandidate"
+  let engineBase ← nonemptyField workload "engineBaseline"
+  let engineChange ← nonemptyField workload "engineCandidate"
+  if routerBase == routerChange || engineBase == engineChange then
+    throw "each factor requires two distinct configurations"
+  let arms : List (String × String × String) := [
+    ("baseline", routerBase, engineBase), ("routerOnly", routerChange, engineBase),
+    ("engineOnly", routerBase, engineChange), ("joint", routerChange, engineChange)]
+  let mut counted : List Int := []
+  let mut breakdown := []
+  for (name, router, engine) in arms do
+    let arm ← field (α := Json) observations name
+    if (← nonemptyField arm "router") != router || (← nonemptyField arm "engine") != engine then
+      return ⟨.rejected, "codesign_arm_mismatch", [("arm", toJson name)], none⟩
+    let entries ← rows arm "outcomes" fun row => do
+      let state ← nonemptyField row "status"
+      unless ["completed", "failed", "cancelled", "timeout"].contains state do
+        throw s!"unexpected terminal status {state}"
+      let result : CoDesign.Outcome := ⟨← engineRequest row, state != "completed", ← field row "emittedTokens",
+        ← field row "firstTokenUs", ← field row "lastTokenUs", ← field row "terminalUs"⟩
+      pure result
+    let some score := CoDesign.score work entries
+      | return ⟨.rejected, "codesign_invalid_ledger", [("arm", toJson name)], none⟩
+    counted := counted ++ [Int.ofNat score]
+    breakdown := breakdown ++ [(name, Json.mkObj [("qualified", toJson score),
+      ("failed", toJson (entries.countP (·.failed)))])]
+  let [base, router, engine, both] := counted
+    | throw "expected four arms"
+  return ⟨.accepted, "codesign_ledgers_conform", [
+    ("offeredPerArm", toJson work.offered.length), ("gpuMicrosecondsPerArm", toJson (work.windowUs * work.gpuCount)),
+    ("arms", Json.mkObj breakdown), ("routerEffect", toJson (router - base)), ("engineEffect", toJson (engine - base)),
+    ("jointEffect", toJson (both - base)), ("interaction", toJson (CoDesign.interaction base router engine both))], none⟩
+
+def checkCoDesignArtifacts (workload observations : Json) : Verdict :=
+  match checkCoDesign workload observations with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
+
 private def checkPickerCases (json : Json) : Except String Verdict := do
   header json "worker-picker-sampling"
   let cases ← rows json "cases" fun value => do
