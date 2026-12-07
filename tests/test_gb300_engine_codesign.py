@@ -48,7 +48,8 @@ class GB300CodesignTests(unittest.TestCase):
     def test_hardware_receipt_links_the_same_captures_and_runtime_data(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            allocation = json_bytes({"planSha256": "plan", "slurmJobId": "123"})
+            order = list(reversed(ARMS))
+            allocation = json_bytes({"planSha256": "plan", "slurmJobId": "123", "order": order})
             (root / "allocation.json").write_bytes(allocation)
             receipt = root / "launch-receipt.json"
             digests = {}
@@ -74,8 +75,11 @@ class GB300CodesignTests(unittest.TestCase):
             receipt.write_bytes(json_bytes({"schemaVersion": 1, "kind": "gb300-vllm-codesign-launch",
                                            "planSha256": "plan", "allocationSha256": sha256(allocation),
                                            "arms": arms}))
-            result = gb300_receipt(receipt, "plan", digests)
+            result = gb300_receipt(receipt, "plan", digests, order)
             self.assertEqual(result["slurmJobId"], "123")
+            self.assertEqual(result["order"], order)
+            with self.assertRaisesRegex(ValueError, "launch order differs"):
+                gb300_receipt(receipt, "plan", digests, list(ARMS))
             self.assertEqual(result["arms"]["joint"]["peakSampledPending"], 3)
             self.assertEqual(result["arms"]["joint"]["preemptions"], 5)
             self.assertNotIn("preemptions", result["arms"]["baseline"])

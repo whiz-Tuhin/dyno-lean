@@ -43,6 +43,11 @@ def load_plan(path: Path) -> tuple[dict, str]:
             raise ValueError(f"{key} must be a nonempty string")
     if plan["routerBaseline"] == plan["routerCandidate"] or plan["engineBaseline"] == plan["engineCandidate"]:
         raise ValueError("both factors must change in their candidate conditions")
+    if "armOrder" in plan:
+        order = plan["armOrder"]
+        if not isinstance(order, list) or len(order) != len(ARMS) or any(
+                not isinstance(arm, str) or arm not in ARMS for arm in order) or len(set(order)) != len(ARMS):
+            raise ValueError("armOrder must list each of the four conditions once")
     seen = set()
     last_arrival = 0
     for row in plan["requests"]:
@@ -169,7 +174,7 @@ def metrics(plan: dict, rows: list[dict]) -> dict:
     }
 
 
-def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict) -> dict:
+def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: list[str] | None = None) -> dict:
     launch_raw = path.read_bytes()
     launch = json.loads(launch_raw)
     if (launch.get("schemaVersion") != 1 or launch.get("kind") != "gb300-vllm-codesign-launch"
@@ -179,6 +184,8 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict) -> dict:
     allocation = json.loads(allocation_raw)
     if sha256(allocation_raw) != launch["allocationSha256"] or allocation["planSha256"] != plan_sha:
         raise ValueError("allocation receipt changed or used a different plan")
+    if arm_order is not None and allocation.get("order") != arm_order:
+        raise ValueError("GB300 launch order differs from the sealed plan")
     engagement = {}
     for arm, item in launch["arms"].items():
         digests = item["files"]
@@ -195,7 +202,8 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict) -> dict:
         )}
         if telemetry in digests:
             engagement[arm].update({key: item[key] for key in ("reportedKvBlocks", "ranksPerWorker", "preemptions")})
-    return {"launchSha256": sha256(launch_raw), "slurmJobId": allocation["slurmJobId"], "arms": engagement}
+    return {"launchSha256": sha256(launch_raw), "slurmJobId": allocation["slurmJobId"],
+            "order": allocation.get("order"), "arms": engagement}
 
 
 def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None) -> dict:
@@ -218,7 +226,9 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None)
             raise ValueError(f"{arm} did not observe the full measurement window")
         digests[arm] = sha256(raw)
         captures[arm] = {key: item[key] for key in ("router", "engine", "outcomes")}
-    hardware = gb300_receipt(launch_receipt, plan_sha, digests) if launch_receipt else None
+    if "armOrder" in plan and launch_receipt is None:
+        raise ValueError("a plan that seals arm order requires the GB300 launch receipt")
+    hardware = gb300_receipt(launch_receipt, plan_sha, digests, plan.get("armOrder")) if launch_receipt else None
     args.output.mkdir(parents=True)
     expected = args.output / "workload.json"
     expected.write_bytes(json_bytes(workload))

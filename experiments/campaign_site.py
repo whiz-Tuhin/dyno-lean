@@ -19,6 +19,14 @@ HARDWARE_METRICS = {
     "ttft_ms_p90": "TTFT p90 (ms)",
     "full_response_itl_ms_p90": "ITL p90 (ms)",
 }
+CLUSTER_STATES = {"PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "TIMEOUT"}
+
+
+def cluster_job(state: Path, filename: str) -> dict | None:
+    job = campaign_dashboard.read_json(state / filename)
+    if str(job.get("jobId", "")).isdigit() and job.get("state") in CLUSTER_STATES:
+        return {key: job.get(key) for key in ("jobId", "state", "completedArms", "updatedAt")}
+    return None
 
 
 def snapshot(state: Path) -> dict:
@@ -118,10 +126,8 @@ def snapshot(state: Path) -> dict:
             if (rounds[0] / f"{role}.prompt.txt").is_file():
                 phase = f"{role.capitalize()} working on a component experiment"
                 break
-    gb300 = read(state / "gb300-codesign.json")
-    if (str(gb300.get("jobId", "")).isdigit() and gb300.get("state") in
-            ("PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "TIMEOUT")):
-        gb300 = {key: gb300.get(key) for key in ("jobId", "state", "completedArms", "updatedAt")}
+    gb300 = cluster_job(state, "gb300-codesign.json")
+    if gb300:
         if gb300["state"] in ("PENDING", "RUNNING"):
             checked = gb300["completedArms"]
             progress = f" · {checked}/4 arms captured" if type(checked) is int and 0 <= checked <= 4 else ""
@@ -143,8 +149,16 @@ def snapshot(state: Path) -> dict:
                 }
                 if not active:
                     phase = f"GB300 scheduling experiment · job {gb300['jobId']} checked"
-    else:
-        gb300 = None
+    hardware_checks = [
+        {"title": title, **job}
+        for filename, title in (("gb300-codesign-repeat.json", "GB300 scheduling repeat"),
+                                ("gb300-kvcr-smoke.json", "GB300 KVCR smoke"))
+        if (job := cluster_job(state, filename))
+    ]
+    live_checks = [f"{job['title']} {job['jobId']} {job['state'].lower()}"
+                   for job in hardware_checks if job["state"] in ("PENDING", "RUNNING")]
+    if live_checks:
+        phase = " · ".join(live_checks)
 
     hardware = []
     hardware_pairs = []
@@ -203,7 +217,7 @@ def snapshot(state: Path) -> dict:
             "kvContinuationGuard": guard or None,
             "codesignReplay": codesign or None, "queueThresholdReplay": threshold_profiles,
             "sglangQueueReplay": sglang_profiles, "vllmReadmissionReplay": readmission_profiles,
-            "gb300Codesign": gb300}
+            "gb300Codesign": gb300, "hardwareChecks": hardware_checks}
 
 
 class NoRedirects(HTTPRedirectHandler):

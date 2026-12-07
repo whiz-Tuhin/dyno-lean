@@ -3,6 +3,7 @@
 import argparse
 from decimal import Decimal
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -82,9 +83,14 @@ def call(base, path, payload=None, headers=None):
         return json.load(response)
 
 
-def run(base, metrics_url, output):
+def run(base, metrics_url, output, serving_pids=()):
     deadline = time.monotonic() + 240
     while time.monotonic() < deadline:
+        for pid in serving_pids:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError as error:
+                raise RuntimeError(f"serving process {pid} exited during startup; inspect the arm logs") from error
         try:
             models = call(base, "/v1/models")["data"]
             if models:
@@ -141,5 +147,8 @@ if __name__ == "__main__":
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--metrics-url", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--serving-pid", action="append", type=int, default=[])
     args = parser.parse_args()
-    run(args.base_url, args.metrics_url, args.output)
+    if any(pid <= 0 for pid in args.serving_pid):
+        parser.error("serving PIDs must be positive")
+    run(args.base_url, args.metrics_url, args.output, args.serving_pid)

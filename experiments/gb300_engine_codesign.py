@@ -269,6 +269,8 @@ def main():
     args.model_dir = args.model_dir.resolve(strict=True)
     overlay = args.overlay.resolve(strict=True)
     plan, digest = load_plan(args.plan)
+    if "armOrder" in plan and args.order != plan["armOrder"]:
+        parser.error("the launch order differs from the sealed plan")
     kv_caps = (args.base_kv_blocks, args.engine_kv_blocks)
     if any(cap is not None for cap in kv_caps):
         if (any(cap is None or cap <= 0 for cap in kv_caps) or args.base_budget != args.engine_budget
