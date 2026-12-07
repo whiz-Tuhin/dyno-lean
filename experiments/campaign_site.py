@@ -187,18 +187,23 @@ def snapshot(state: Path) -> dict:
     kvcr_distinct = cluster_job(state, "gb300-kvcr-distinct-smoke.json")
     sglang_smoke = cluster_job(state, "gb300-sglang-smoke.json")
     nixl_smoke = cluster_job(state, "gb300-nixl-smoke.json")
+    topology = cluster_job(state, "gb300-topology.json")
     hardware_checks = []
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
                        ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control),
                        ("GB300 96 requests/s scheduling", midpoint), ("GB300 SGLang scheduling", sglang_scheduling),
-                       ("GB300 SGLang 48 requests/s", sglang_reference)):
+                       ("GB300 SGLang 48 requests/s", sglang_reference),
+                       ("GB300 aggregate vs disaggregate", topology)):
         if not job:
             continue
-        hardware_checks.append({"title": title, **job})
+        check = {"title": title, **job}
         if result := checked_scheduling(state, job):
             job["result"] = result
             if not active:
                 phase = f"{title} · job {job['jobId']} checked"
+        elif job is topology and job["state"] in ("PENDING", "RUNNING") and not active:
+            phase = f"{title} · job {job['jobId']} {job['state'].lower()}"
+        hardware_checks.append(check)
     for title, job in (("GB300 KVCR smoke", kvcr), ("GB300 KVCR distinct-build smoke", kvcr_distinct)):
         if job:
             hardware_checks.append({"title": title, **job})
@@ -291,7 +296,7 @@ def snapshot(state: Path) -> dict:
             "gb300CodesignClientControl": client_control, "gb300CodesignMidpoint": midpoint,
             "gb300SglangSmoke": sglang_smoke, "gb300SglangScheduling": sglang_scheduling,
             "gb300SglangReference": sglang_reference,
-            "gb300NixlSmoke": nixl_smoke,
+            "gb300NixlSmoke": nixl_smoke, "gb300Topology": topology,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}
 
@@ -308,7 +313,7 @@ def publish(data: dict, credential: Path) -> None:
     request = Request(f"{SITE}/snapshot", method="PUT", headers={
         "OAI-Sites-Authorization": f"Bearer {keys['service']}",
         "X-Campaign-Write-Key": keys["writer"], "Content-Type": "application/json",
-    }, data=json.dumps(data, allow_nan=False).encode())
+    }, data=json.dumps(data, allow_nan=False, separators=(",", ":")).encode())
     with build_opener(NoRedirects).open(request, timeout=10) as response:
         if response.status != 204:
             raise OSError(f"Unexpected Sites response {response.status}")

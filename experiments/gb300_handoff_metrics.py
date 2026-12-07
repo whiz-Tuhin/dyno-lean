@@ -1,0 +1,94 @@
+"""Read worker-labeled vLLM counters from a GB300 topology run."""
+
+from decimal import Decimal
+from pathlib import Path
+import re
+
+
+METRICS = {
+    "nixl_xfer_time_seconds_count": "transfers",
+    "nixl_xfer_time_seconds_sum": "transferSeconds",
+    "nixl_bytes_transferred_sum": "transferredBytes",
+    "nixl_post_time_seconds_sum": "postSeconds",
+    "nixl_num_failed_transfers_total": "failedTransfers",
+    "request_queue_time_seconds_count": "queueObservations",
+    "request_queue_time_seconds_sum": "queueSeconds",
+    "request_prefill_time_seconds_count": "prefillObservations",
+    "request_prefill_time_seconds_sum": "prefillSeconds",
+    "request_decode_time_seconds_count": "decodeObservations",
+    "request_decode_time_seconds_sum": "decodeSeconds",
+}
+TOKEN_SOURCES = {"external_kv_transfer": "externalPromptTokens", "local_compute": "computedPromptTokens"}
+SAMPLE = re.compile(r'^vllm:(\w+)\{(.*)\}\s+(\S+)$')
+LABEL = re.compile(r'(\w+)="((?:\\.|[^"\\])*)"')
+
+
+def read_worker(path: Path, worker_id: int) -> dict:
+    series = {}
+    for line in path.read_text().splitlines():
+        if not (sample := SAMPLE.fullmatch(line)):
+            continue
+        name, raw_labels, amount = sample.groups()
+        labels = dict(LABEL.findall(raw_labels))
+        if labels.get("worker_id") != f"{worker_id:x}":
+            continue
+        key = (TOKEN_SOURCES.get(labels.get("source")) if name == "prompt_tokens_by_source_total"
+               else METRICS.get(name))
+        if key is None:
+            continue
+        value = Decimal(amount)
+        if not value.is_finite() or value < 0:
+            raise ValueError(f"invalid counter value for {key} in {path.name}")
+        metric = (key, tuple(sorted(labels.items())))
+        if series.setdefault(metric, value) != value:
+            raise ValueError(f"conflicting duplicate counter for {key} in {path.name}")
+    return series
+
+
+def counter_delta(before: Path, after: Path, worker_id: int) -> dict[str, int | float]:
+    initial = read_worker(before, worker_id)
+    final = read_worker(after, worker_id)
+    if not initial or not initial.keys() <= final.keys():
+        raise ValueError(f"missing or changed counter series for worker {worker_id:x}")
+    deltas = {}
+    for series, value in final.items():
+        key, _ = series
+        delta = value - initial.get(series, 0)
+        if delta < 0:
+            raise ValueError(f"counter {key} reset during workload for worker {worker_id:x}")
+        deltas[key] = deltas.get(key, 0) + delta
+    result = {}
+    for key, value in deltas.items():
+        if key.endswith("Seconds"):
+            result[key] = float(value)
+        elif value == value.to_integral_value():
+            result[key] = int(value)
+        else:
+            raise ValueError(f"nonintegral count for {key}")
+    return result
+
+
+def checked_workers(directory: Path, runtime: dict) -> list[dict]:
+    cards = {card["instance_id"]: card["card_json"]["worker_type"] for card in runtime["modelDeploymentCards"]}
+    workers = []
+    remaining = set(cards)
+    for rank in range(2):
+        before = directory / f"worker-{rank}-before.prom"
+        after = directory / f"worker-{rank}-after.prom"
+        matching = [worker for worker in remaining if read_worker(before, worker)]
+        if len(matching) != 1:
+            raise ValueError(f"{before.name} is not attributable to one registered worker")
+        worker = matching[0]
+        remaining.remove(worker)
+        workers.append({"role": cards[worker], **counter_delta(before, after, worker)})
+    if runtime["router"] == "topology:disaggregated":
+        route = runtime["verifiedHandoffRoute"]
+        if (cards.get(route.get("prefill_worker_id")) != "prefill"
+                or cards.get(route.get("decode_worker_id")) != "decode"):
+            raise ValueError("the handoff sentinel does not use the registered worker roles")
+        decode = next(worker for worker in workers if worker["role"] == "decode")
+        if not (decode.get("transfers", 0) > 0 and decode.get("externalPromptTokens", 0) > 0):
+            raise ValueError("the decode worker did not record live NIXL transfers")
+    elif runtime["router"] != "topology:aggregated" or any(worker["role"] != "aggregated" for worker in workers):
+        raise ValueError("unexpected worker layout for the aggregate control")
+    return workers

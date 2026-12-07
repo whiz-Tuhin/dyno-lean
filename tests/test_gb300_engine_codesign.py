@@ -9,10 +9,27 @@ from dynosim.capture import json_bytes, sha256
 from experiments.gb300_engine_codesign import (
     free_system_port, preemption_counters, preemption_delta, read_runtime, sglang_scheduler_settings,
 )
+from experiments.gb300_handoff_metrics import counter_delta
 from experiments.live_engine_codesign import ARMS, gb300_receipt
 
 
 class GB300CodesignTests(unittest.TestCase):
+    def test_handoff_counters_join_the_worker_and_deduplicate_identical_samples(self):
+        with TemporaryDirectory() as tmp:
+            before = Path(tmp) / "before.prom"
+            after = Path(tmp) / "after.prom"
+            counter = 'vllm:nixl_xfer_time_seconds_count{worker_id="42",engine="0"}'
+            other_worker = counter.replace('"42"', '"43"')
+            before.write_text(f"{counter} 1\n")
+            after.write_text(f"{counter} 3\n{counter} 3\n{other_worker} 100\n")
+            self.assertEqual(counter_delta(before, after, 0x42), {"transfers": 2})
+            after.write_text(f"{counter} 3\n{counter} 4\n")
+            with self.assertRaisesRegex(ValueError, "conflicting duplicate"):
+                counter_delta(before, after, 0x42)
+            after.write_text(f"{counter} 0\n")
+            with self.assertRaisesRegex(ValueError, "reset during workload"):
+                counter_delta(before, after, 0x42)
+
     def test_metrics_port_skips_reserved_and_busy_addresses_in_i16_range(self):
         with patch("experiments.gb300_engine_codesign.socket.socket") as socket:
             bind = socket.return_value.__enter__.return_value.bind

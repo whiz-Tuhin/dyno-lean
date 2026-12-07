@@ -61,12 +61,12 @@ def model_cards(discovery: Path, model: str) -> list[dict]:
 
 def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | None, budget: int,
                  token_limit: int | None = None, kv_blocks: int | None = None, *,
-                 sglang_prefill_tokens: int | None = None) -> dict:
+                 sglang_prefill_tokens: int | None = None, topology: str | None = None) -> dict:
     actual_threshold = json.loads(dump.read_bytes())["config"]["router_queue_threshold"]
     cards = model_cards(discovery, plan["model"])
     configs = [card["card_json"]["runtime_config"] for card in cards]
     advertised_budget = budget if sglang_prefill_tokens is None else sglang_prefill_tokens
-    per_gpu = kv_blocks is not None or sglang_prefill_tokens is not None
+    per_gpu = kv_blocks is not None or sglang_prefill_tokens is not None or topology is not None
     expected_ranks = 1 if per_gpu else plan["gpuCount"]
     expected_cards = plan["gpuCount"] if per_gpu else 1
     observed = {(cfg["max_num_batched_tokens"], cfg["data_parallel_size"]) for cfg in configs}
@@ -78,7 +78,11 @@ def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | Non
         raise RuntimeError(f"KV cache blocks per rank differed: expected {kv_blocks}, registered {capacities}")
     if token_limit is not None and (actual_threshold is None or actual_threshold * advertised_budget != token_limit):
         raise RuntimeError("the loaded fractional threshold does not realize the sealed token limit")
-    return {"router": router_factor(actual_threshold, token_limit),
+    if topology is not None:
+        expected_roles = ["decode", "prefill"] if topology == "disaggregated" else ["aggregated"] * 2
+        if sorted(card["card_json"]["worker_type"] for card in cards) != expected_roles:
+            raise RuntimeError(f"worker registrations do not realize {topology}")
+    return {"router": f"topology:{topology}" if topology else router_factor(actual_threshold, token_limit),
             "engine": engine_factor(budget, kv_blocks, sglang_prefill_tokens),
             "prefillQueueFraction": actual_threshold, "advertisedBatchTokens": advertised_budget,
             "busyAboveTokens": token_limit if token_limit is not None else (
@@ -87,11 +91,38 @@ def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | Non
 
 
 def queue_settings(args, arm: str, advertised_budget: int) -> tuple[float | None, int | None]:
-    if arm not in ("routerOnly", "joint"):
+    if args.disaggregation or arm not in ("routerOnly", "joint"):
         return None, None
     if args.queue_threshold_tokens is not None:
         return args.queue_threshold_tokens / advertised_budget, args.queue_threshold_tokens
     return args.queue_threshold, None
+
+
+def arm_topology(args, arm: str) -> str | None:
+    if args.disaggregation:
+        return "disaggregated" if arm in ("routerOnly", "joint") else "aggregated"
+    return None
+
+
+def check_handoff_route(port: int, plan: dict, runtime: dict) -> dict:
+    payload = json.loads(request_body(plan["model"], plan["requests"][0]))
+    payload.pop("stream_options")
+    payload.update(stream=False, nvext={"extra_fields": ["worker_id"]})
+    connection = http.client.HTTPConnection(LOOPBACK, port, timeout=60)
+    try:
+        connection.request("POST", "/v1/completions", json_bytes(payload), {"Content-Type": "application/json"})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f"handoff sentinel returned HTTP {response.status}: {response.read(240)!r}")
+        reply = json.load(response)
+    finally:
+        connection.close()
+    route = reply["nvext"]["worker_id"]
+    workers = {card["card_json"]["worker_type"]: card["instance_id"] for card in runtime["modelDeploymentCards"]}
+    if (route.get("prefill_worker_id") != workers["prefill"] or route.get("decode_worker_id") != workers["decode"]
+            or workers["prefill"] == workers["decode"] or reply["usage"]["completion_tokens"] != payload["max_tokens"]):
+        raise RuntimeError("the sentinel did not use the registered prefill and decode workers")
+    return route
 
 
 def engine_settings(args, arm: str) -> tuple[int, int | None]:
@@ -164,6 +195,7 @@ def sglang_scheduler_settings(path: Path, chunk: int, capacity: int) -> dict:
 
 def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     budget, kv_blocks = engine_settings(args, arm)
+    topology = arm_topology(args, arm)
     sglang_capacity = args.sglang_prefill_tokens
     advertised_budget = budget if sglang_capacity is None else sglang_capacity
     threshold, token_limit = queue_settings(args, arm, advertised_budget)
@@ -178,7 +210,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     if threshold is not None:
         frontend.extend(["--router-queue-threshold", str(threshold)])
     if sglang_capacity is None:
-        dp_size = plan["gpuCount"] if kv_blocks is None else 1
+        dp_size = plan["gpuCount"] if kv_blocks is None and topology is None else 1
         worker = [
             sys.executable, "-m", "dynamo.vllm", "--model", str(args.model_dir), "--served-model-name", plan["model"],
             "--tensor-parallel-size", "1", "--data-parallel-size", str(dp_size), "--enable-chunked-prefill",
@@ -196,7 +228,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             "--max-running-requests", str(args.max_seqs), "--context-length", str(args.max_model_len),
             "--page-size", str(args.block_size), "--mem-fraction-static", str(args.gpu_memory_utilization),
         ]
-    per_gpu = kv_blocks is not None or sglang_capacity is not None
+    per_gpu = kv_blocks is not None or sglang_capacity is not None or topology is not None
     devices = common["CUDA_VISIBLE_DEVICES"].split(",") if per_gpu else [None]
     telemetry = []
     with TemporaryDirectory(prefix="dyno-lean-gb300-") as temp:
@@ -216,7 +248,16 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                               "PROMETHEUS_MULTIPROC_DIR": str(prometheus)}
                 if device is not None:
                     engine_env["CUDA_VISIBLE_DEVICES"] = device
-                workers.append(stack.enter_context(process(worker, engine_env, output / f"worker-{rank}.log")))
+                worker_args = worker
+                if topology is not None:
+                    role = ("prefill", "decode")[rank] if topology == "disaggregated" else "agg"
+                    worker_args = [*worker, "--disaggregation-mode", role]
+                    if role != "agg":
+                        transfer = {"kv_connector": "NixlConnector", "kv_role": ("kv_producer", "kv_consumer")[rank]}
+                        worker_args.extend(["--kv-transfer-config", json.dumps(transfer)])
+                        engine_env.update(VLLM_NIXL_SIDE_CHANNEL_HOST=LOOPBACK,
+                                          VLLM_NIXL_SIDE_CHANNEL_PORT=str(20097 + rank))
+                workers.append(stack.enter_context(process(worker_args, engine_env, output / f"worker-{rank}.log")))
             children = (server, *workers)
             if wait_for_model(port, children, timeout=240) != plan["model"]:
                 raise RuntimeError("registered HTTP model differs from the plan")
@@ -226,7 +267,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                     raise RuntimeError("the expected worker cards did not reach discovery")
                 time.sleep(0.1)
             runtime = read_runtime(dump, discovery, plan, threshold, budget, token_limit, kv_blocks,
-                                   sglang_prefill_tokens=sglang_capacity)
+                                   sglang_prefill_tokens=sglang_capacity, topology=topology)
+            if topology == "disaggregated":
+                runtime["verifiedHandoffRoute"] = check_handoff_route(port, plan, runtime)
             if sglang_capacity is not None:
                 runtime["schedulerSettings"] = [sglang_scheduler_settings(
                     output / f"worker-{rank}.log", budget, sglang_capacity,
@@ -242,6 +285,14 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         raise RuntimeError("warmup produced a different output length")
                 finally:
                     connection.close()
+            metric_names = []
+            if topology is not None:
+                # Let completed warmup observations reach the vLLM exporters before taking the baseline.
+                time.sleep(1)
+                for rank, worker_port in enumerate(ports):
+                    name = f"worker-{rank}-before.prom"
+                    (output / name).write_bytes(fetch(worker_port, "/metrics", timeout=5))
+                    metric_names.append(name)
             before = [observe_preemptions(worker_port) if sglang_capacity is None else {} for worker_port in ports]
             stop = Event()
             samples = []
@@ -256,6 +307,13 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 (output / "queue-samples.json").write_bytes(json_bytes(samples))
             if any(child.poll() is not None for child in children):
                 raise RuntimeError("a serving process exited before the fixed observation window ended")
+            if topology is not None:
+                # The capture window stays fixed. This barrier only allows metric export to catch up.
+                time.sleep(1)
+                for rank, worker_port in enumerate(ports):
+                    name = f"worker-{rank}-after.prom"
+                    (output / name).write_bytes(fetch(worker_port, "/metrics", timeout=5))
+                    metric_names.append(name)
             for rank, (worker_port, initial) in enumerate(zip(ports, before, strict=True)):
                 after = observe_preemptions(worker_port) if sglang_capacity is None else {}
                 telemetry.append({"worker": rank, "before": initial, "after": after,
@@ -266,7 +324,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     preemptions = [row["preemptionDelta"] for row in telemetry]
     return {
         "files": {name: file_sha256(output / name) for name in (
-            "capture.json", "runtime.json", "queue-samples.json", "engine-telemetry.json",
+            "capture.json", "runtime.json", "queue-samples.json", "engine-telemetry.json", *metric_names,
         )},
         "advertisedBatchTokens": runtime["advertisedBatchTokens"], "busyAboveTokens": runtime["busyAboveTokens"],
         "reportedKvBlocks": runtime["reportedKvBlocks"], "ranksPerWorker": runtime["ranksPerWorker"],
@@ -286,6 +344,8 @@ def main():
     parser.add_argument("--engine-budget", type=int, required=True)
     parser.add_argument("--sglang-prefill-tokens", type=int,
                         help="use SGLang at this fixed prefill capacity and vary the two chunk sizes")
+    parser.add_argument("--disaggregation", action="store_true",
+                        help="compare two aggregated workers against one NIXL prefill and one decode worker")
     parser.add_argument("--base-kv-blocks", type=int, help="override KV blocks per single-GPU worker")
     parser.add_argument("--engine-kv-blocks", type=int, help="change KV blocks per worker in the engine factor")
     parser.add_argument("--gpu-devices", help="comma-separated CUDA device selection within a whole-node allocation")
@@ -307,6 +367,9 @@ def main():
         parser.error("the launch order differs from the sealed plan")
     kv_caps = (args.base_kv_blocks, args.engine_kv_blocks)
     sglang_capacity = args.sglang_prefill_tokens
+    if args.disaggregation and (sglang_capacity is not None or any(cap is not None for cap in kv_caps)
+                              or plan["gpuCount"] != 2 or args.queue_threshold_tokens is not None):
+        parser.error("the topology experiment requires two vLLM GPUs, router queueing off and default KV capacity")
     if sglang_capacity is not None and (any(cap is not None for cap in kv_caps)
             or sglang_capacity < max(args.base_budget, args.engine_budget)):
         parser.error("SGLang requires a fixed prefill capacity covering both chunks and no vLLM KV override")
@@ -326,11 +389,12 @@ def main():
         parser.error("invalid arm order, warmup, budget, context length, or GPU settings")
     for arm in args.order:
         budget, kv_blocks = engine_settings(args, arm)
+        topology = arm_topology(args, arm)
         advertised_budget = budget if sglang_capacity is None else sglang_capacity
         threshold, token_limit = queue_settings(args, arm, advertised_budget)
         if token_limit is not None and threshold * advertised_budget != token_limit:
             parser.error(f"the ratio for budget {advertised_budget} does not realize the requested token cutoff exactly")
-        require_factors(plan, arm, router_factor(threshold, token_limit),
+        require_factors(plan, arm, f"topology:{topology}" if topology else router_factor(threshold, token_limit),
                         engine_factor(budget, kv_blocks, sglang_capacity))
     common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
@@ -357,7 +421,7 @@ def main():
             or reserved is not None and reserved != str(allocated)
             or any("GB300" not in name for name in probe["gpuNames"])):
         raise RuntimeError("Dynamo overlay or visible and reserved GB300 GPU count differed from the plan")
-    if args.base_kv_blocks is not None or sglang_capacity is not None:
+    if args.base_kv_blocks is not None or sglang_capacity is not None or args.disaggregation:
         devices = common.get("CUDA_VISIBLE_DEVICES", ",".join(map(str, range(gpu_count)))).split(",")
         if len(devices) != gpu_count or len(set(devices)) != gpu_count or not all(devices):
             raise RuntimeError("the experiment needs one visible device per worker")

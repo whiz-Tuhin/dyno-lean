@@ -28,6 +28,7 @@ def review_inputs(state: Path) -> list[Path]:
         "gb300-engine-codesign-4081435.json",
         "gb300-engine-codesign-4081486.json",
         "gb300-nixl-smoke-4081466.json",
+        "gb300-engine-codesign-4081679.json",
         "gb300-kvcr-smoke-4081120.json",
         "gb300-kvcr-smoke-4081304.json",
     )]

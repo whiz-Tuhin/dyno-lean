@@ -12,6 +12,7 @@ import subprocess
 import time
 
 from dynosim.capture import json_bytes, sha256
+from .gb300_handoff_metrics import checked_workers
 from .live_http_ab import LOOPBACK, percentile, request
 
 
@@ -193,8 +194,12 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         files = ("runtime.json", "queue-samples.json")
         if telemetry in digests:
             files = (*files, telemetry)
+        directory = path.parent / arm
+        topology = any(name.endswith(".prom") for name in digests)
+        if topology:
+            files += tuple(f"worker-{rank}-{sample}.prom" for rank in range(2) for sample in ("before", "after"))
         if digests["capture.json"] != capture_digests[arm] or any(
-                sha256((path.parent / arm / name).read_bytes()) != digests[name]
+                sha256((directory / name).read_bytes()) != digests.get(name)
                 for name in files):
             raise ValueError(f"{arm} capture or runtime telemetry changed after launch")
         engagement[arm] = {key: item[key] for key in (
@@ -202,6 +207,10 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         )}
         if telemetry in digests:
             engagement[arm].update({key: item[key] for key in ("reportedKvBlocks", "ranksPerWorker", "preemptions")})
+        if topology:
+            runtime = json.loads((directory / "runtime.json").read_bytes())
+            engagement[arm]["topology"] = runtime["router"]
+            engagement[arm]["handoffCounters"] = checked_workers(directory, runtime)
     return {"launchSha256": sha256(launch_raw), "slurmJobId": allocation["slurmJobId"],
             "order": allocation.get("order"), "backend": backend, "engineVersion": allocation.get(backend),
             "arms": engagement}
@@ -232,6 +241,10 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None)
     if "armOrder" in plan and launch_receipt is None:
         raise ValueError("a plan that seals arm order requires the GB300 launch receipt")
     hardware = gb300_receipt(launch_receipt, plan_sha, digests, plan.get("armOrder")) if launch_receipt else None
+    if plan["routerBaseline"] == "topology:aggregated" and (
+            hardware is None or any(hardware["arms"][arm].get("topology") != item["router"]
+                                    for arm, item in captures.items())):
+        raise ValueError("the topology comparison must verify worker roles and metrics for every arm")
     args.output.mkdir(parents=True)
     expected = args.output / "workload.json"
     expected.write_bytes(json_bytes(workload))

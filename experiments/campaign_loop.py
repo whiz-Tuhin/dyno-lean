@@ -191,6 +191,7 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
         "[CPU model and Lean evidence](https://github.com/whiz-Tuhin/dyno-lean/blob/825ed8e/experiments/ENGINE-SCHEDULING.md)",
     ]
     scheduling = []
+    topology_pairs = []
     for path in sorted((state / "gb300-codesign").glob("*/results.json")):
         job_id = path.parent.name
         if not job_id.isdigit():
@@ -199,6 +200,19 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
         if (receipt.get("kind") != "codesign-live-http"
                 or str(receipt.get("gb300", {}).get("slurmJobId")) != job_id
                 or receipt.get("leanVerdict", {}).get("status") != "accepted"):
+            continue
+        if receipt["gb300"].get("arms", {}).get("baseline", {}).get("topology") == "topology:aggregated":
+            offers = receipt["measurement"]["offers"]
+            for base_arm, split_arm in (("baseline", "routerOnly"), ("engineOnly", "joint")):
+                base, split = (receipt["arms"][name] for name in (base_arm, split_arm))
+                budget = receipt["gb300"]["arms"][base_arm]["advertisedBatchTokens"]
+                topology_pairs.append(
+                    f"- **Slurm {job_id}, {budget:,}-token budget.** "
+                    f"Aggregate vs disaggregate qualified {base['qualified']:,} vs {split['qualified']:,} "
+                    f"of {offers:,} offers. The two arms had {base['qualityMismatches']:,} and "
+                    f"{split['qualityMismatches']:,} output mismatches against the sealed reference. "
+                    f"[Four-arm evidence]({path.relative_to(state)})"
+                )
             continue
         baseline = receipt["arms"]["baseline"]
         engine = receipt["arms"]["engineOnly"]
@@ -246,6 +260,8 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
                 f"[Checked receipt](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-codesign/experiments/results/{path.name})",
             ])
             break
+    if topology_pairs:
+        showcase.extend(["", "## GB300 aggregate versus disaggregate", "", *topology_pairs])
     showcase.extend(["", "## New reviewed benchmark rounds", ""])
     serving = []
     for job in campaign_serving.read(state / "serving.json").get("jobs", []):
