@@ -205,7 +205,9 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
         qualified = f"{baseline['qualified']:,} → {engine['qualified']:,} within all latency targets"
         before, after = baseline["ttftMs"]["p95"], engine["ttftMs"]["p95"]
         ttft = f"{before:.1f} → {after:.1f} ms p95 TTFT, " if before is not None and after is not None else ""
-        scheduling.append(f"- **Slurm {job_id}, baseline vs. vLLM budget only.** {ttft}{qualified}. "
+        dispatch = baseline["dispatchDelayMs"]["p99"]
+        note = f" Baseline p99 client dispatch delay was {dispatch:,.2f} ms." if dispatch is not None else ""
+        scheduling.append(f"- **Slurm {job_id}, baseline vs. vLLM budget only.** {ttft}{qualified}.{note} "
                           f"[Four-arm evidence]({path.relative_to(state)})")
     if scheduling:
         showcase.extend(["", "## GB300 Dynamo and vLLM scheduling", "", *scheduling])

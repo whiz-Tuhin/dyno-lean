@@ -113,6 +113,7 @@ structure Outcome where
   firstTokenUs : Option Nat
   lastTokenUs : Option Nat
   terminalUs : Nat
+  tokenSha256 : Option String := none
 
 def valid (work : Workload) (row : Outcome) : Bool :=
   let offer := row.request
@@ -147,6 +148,17 @@ theorem qualified_le_offered (work : Workload) (rows : List Outcome) (n : Nat)
     rw [← Option.some.inj accepted, ← size]
     exact List.countP_le_length
   · contradiction
+
+/-- A reference must cover every offer. A completed output with a missing or different digest
+    prevents the arm from reporting reference-validated goodput. -/
+def referenceValidatedCount (completeReference : Bool) (mismatches latencyQualified : Nat) : Option Nat :=
+  if completeReference = true ∧ mismatches = 0 then some latencyQualified else none
+
+theorem reference_validated_count_iff (completeReference : Bool) (mismatches latencyQualified n : Nat) :
+    referenceValidatedCount completeReference mismatches latencyQualified = some n ↔
+      completeReference = true ∧ mismatches = 0 ∧ latencyQualified = n := by
+  unfold referenceValidatedCount
+  split <;> simp_all
 
 def interaction (baseline router engine joint : Int) : Int := joint - router - engine + baseline
 

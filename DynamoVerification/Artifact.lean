@@ -250,12 +250,24 @@ def checkEngineReplayArtifacts (workload observations : Json) : Verdict :=
   | .ok verdict => verdict
   | .error message => invalidInput message
 
+private def optionalDigest (json : Json) (key : String) : Except String (Option String) := do
+  match json.getObjVal? key with
+  | .error _ | .ok .null => return none
+  | .ok value =>
+    let digest : String ← (fromJson? value).mapError (fun message => s!"{key}: {message}")
+    unless digest.length == 64 && digest.toList.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) do
+      throw s!"{key}: expected a lowercase hexadecimal SHA-256 digest"
+    return some digest
+
 private def checkCoDesign (workload observations : Json) : Except String Verdict := do
   header workload "codesign-workload"
   header observations "codesign-observations"
   let limits : EngineReplay.Limits := ⟨← field workload "ttftUs", ← field workload "meanItlUs"⟩
   let work : CoDesign.Workload := ⟨limits, ← field workload "responseUs", ← field workload "windowUs",
     ← field workload "gpuCount", ← rows workload "requests" engineRequest⟩
+  let references ← rows workload "requests" (fun row => optionalDigest row "expectedTokenSha256")
+  let completeReference := references.all Option.isSome
+  let hasReference := references.any Option.isSome
   unless work.gpuCount > 0 && work.windowUs > 0 && limits.ttftUs > 0 && limits.meanItlUs > 0 &&
       limits.ttftUs ≤ work.responseUs && !work.offered.isEmpty && decide ((work.offered.map (·.id)).Nodup) &&
       work.offered.all (fun offer => offer.arrivalUs < work.windowUs && offer.inputTokens > 0 && offer.outputTokens > 0) do
@@ -280,17 +292,25 @@ private def checkCoDesign (workload observations : Json) : Except String Verdict
       unless ["completed", "failed", "cancelled", "timeout"].contains state do
         throw s!"unexpected terminal status {state}"
       let result : CoDesign.Outcome := ⟨← engineRequest row, state != "completed", ← field row "emittedTokens",
-        ← field row "firstTokenUs", ← field row "lastTokenUs", ← field row "terminalUs"⟩
+        ← field row "firstTokenUs", ← field row "lastTokenUs", ← field row "terminalUs",
+        ← optionalDigest row "tokenSha256"⟩
       pure result
     let some score := CoDesign.score work entries
       | return ⟨.rejected, "codesign_invalid_ledger", [("arm", toJson name)], none⟩
     counted := counted ++ [Int.ofNat score]
-    breakdown := breakdown ++ [(name, Json.mkObj [("qualified", toJson score),
-      ("failed", toJson (entries.countP (·.failed)))])]
+    let detail := [("qualified", toJson score), ("failed", toJson (entries.countP (·.failed)))]
+    let quality := if hasReference then
+      let compared := (entries.zip references).filter fun (row, reference) => !row.failed && reference.isSome
+      let mismatches := compared.countP fun (row, reference) => row.tokenSha256 != reference
+      [("qualityCompared", toJson compared.length), ("qualityMismatches", toJson mismatches),
+        ("qualityQualified", toJson (CoDesign.referenceValidatedCount completeReference mismatches score))]
+      else []
+    breakdown := breakdown ++ [(name, Json.mkObj (detail ++ quality))]
   let [base, router, engine, both] := counted
     | throw "expected four arms"
   return ⟨.accepted, "codesign_ledgers_conform", [
     ("offeredPerArm", toJson work.offered.length), ("gpuMicrosecondsPerArm", toJson (work.windowUs * work.gpuCount)),
+    ("qualityReferenceComplete", toJson completeReference),
     ("arms", Json.mkObj breakdown), ("routerEffect", toJson (router - base)), ("engineEffect", toJson (engine - base)),
     ("jointEffect", toJson (both - base)), ("interaction", toJson (CoDesign.interaction base router engine both))], none⟩
 

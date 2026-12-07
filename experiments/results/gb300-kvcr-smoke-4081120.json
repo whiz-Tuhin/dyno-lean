@@ -1,0 +1,55 @@
+{
+  "allocatedGpuCount": 4,
+  "arms": {
+    "baseline": {
+      "evidenceSha256": {
+        "http-receipt.json": "d7f867df37998eb7b6faa5102a57b2e73dcf621844a529d0402c66db85ffe0e6",
+        "import.txt": "08aa4421ab4ad6f13bfad3bbc5815d754ed50c966cfbb8d367a721b163dd2dc7",
+        "metrics-after-target.prom": "a3631574bd5041382ba1bc43f26fc40c4e06009e3ae69820815cc6c938540a93",
+        "metrics-before-seed.prom": "f9fa1266f1497b23894cb9efd9608b90a6373406e64154e91c28bf3be3d2185d",
+        "metrics-before-target.prom": "05022d94df749bafd716b9c37d529aa95a8112cc6c0bf159c2232f18aa431ae1",
+        "source-kv-events.json": "8796970a8a6e8ba890f56fae7efe4e43a944c2d1120071dd580f2866dd49439a",
+        "source-response.json": "288811b65a9a846ded7b44c42fee616e2be35a40c2f8f6cbc21b6d1d7eccbeec",
+        "target-response.json": "f283b4d29a04195df68c30699915bae27babad80d399fce79ddba16cb3f0511a"
+      },
+      "externalPromptTokens": 1792,
+      "nativeCoreSha256": "9835dac2886a1caf7f38b74dee1ac125b8a784525b70db9c189c4c012f7799b6",
+      "peerDeliveredBlocks": 28,
+      "peerReadBytes": 205520896,
+      "sourceCompletionTokens": 8,
+      "sourceFilledBlocks": 28,
+      "sourcePublishedBlocks": 28,
+      "sourceWriteBytes": 205520896,
+      "targetCompletionTokens": 8
+    },
+    "candidate": {
+      "evidenceSha256": {
+        "http-receipt.json": "5db260687b04abd151f3fe60dba08559b23466bf48e33e21d65423e80d2d5ab6",
+        "import.txt": "01d8a65423b68be86227d28cdacdee4ac3c286010f2d65c39b40000e35a9778a",
+        "metrics-after-target.prom": "7dfda4ac029b95a0bd10b98365e083fbcf378e58c415a560e36aeb8b05a0f0fa",
+        "metrics-before-seed.prom": "0e558431c60993b91f144de690d94f7903c5187257e13d89e5db7969f3b84347",
+        "metrics-before-target.prom": "308c7f7eaa3077d568f53b4e83877f1945a1723909ee65957071cf36b7b8b943",
+        "source-kv-events.json": "8796970a8a6e8ba890f56fae7efe4e43a944c2d1120071dd580f2866dd49439a",
+        "source-response.json": "645d1dc0d8913b67c7b340b23c9b5f87079c912c67b1f82c48f537f778c158f6",
+        "target-response.json": "5b7c84e1276b69dc0ca277110ac5f481a2f34a42d43ec24b3abfeceb1f2035b9"
+      },
+      "externalPromptTokens": 1792,
+      "nativeCoreSha256": "9835dac2886a1caf7f38b74dee1ac125b8a784525b70db9c189c4c012f7799b6",
+      "peerDeliveredBlocks": 28,
+      "peerReadBytes": 205520896,
+      "sourceCompletionTokens": 8,
+      "sourceFilledBlocks": 28,
+      "sourcePublishedBlocks": 28,
+      "sourceWriteBytes": 205520896,
+      "targetCompletionTokens": 8
+    }
+  },
+  "blockSizeTokens": 64,
+  "distinctNativeBuilds": false,
+  "kind": "gb300-kvcr-peer-reuse-smoke",
+  "schemaVersion": 1,
+  "slurmJobId": "4081120",
+  "usedGpuCount": 2,
+  "verified": true,
+  "vllm": "0.34.0"
+}

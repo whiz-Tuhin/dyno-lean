@@ -161,10 +161,12 @@ def snapshot(state: Path) -> dict:
     repeat = cluster_job(state, "gb300-codesign-repeat.json")
     sustained = cluster_job(state, "gb300-codesign-sustained.json")
     holdout = cluster_job(state, "gb300-codesign-holdout.json")
+    client_control = cluster_job(state, "gb300-codesign-client-control.json")
     kvcr = cluster_job(state, "gb300-kvcr-smoke.json")
+    kvcr_build = cluster_job(state, "gb300-kvcr-build.json")
     hardware_checks = []
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
-                       ("GB300 higher-load holdout", holdout)):
+                       ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control)):
         if not job:
             continue
         hardware_checks.append({"title": title, **job})
@@ -174,6 +176,18 @@ def snapshot(state: Path) -> dict:
                 phase = f"{title} · job {job['jobId']} checked"
     if kvcr:
         hardware_checks.append({"title": "GB300 KVCR smoke", **kvcr})
+        if kvcr["state"] == "COMPLETED":
+            receipt = read(campaign_dashboard.RESULTS / f"gb300-kvcr-smoke-{kvcr['jobId']}.json")
+            if (receipt.get("verified") is True and str(receipt.get("slurmJobId")) == str(kvcr["jobId"])
+                    and receipt.get("kind") == "gb300-kvcr-peer-reuse-smoke"
+                    and receipt.get("arms", {}).keys() == {"baseline", "candidate"}):
+                keys = ("sourcePublishedBlocks", "peerDeliveredBlocks", "peerReadBytes", "externalPromptTokens")
+                kvcr["result"] = {
+                    "distinctNativeBuilds": receipt["distinctNativeBuilds"],
+                    "arms": {arm: {key: measured[key] for key in keys} for arm, measured in receipt["arms"].items()},
+                }
+    if kvcr_build:
+        hardware_checks.append({"title": "ARM64 KVCR candidate rebuild", **kvcr_build})
     live_checks = [f"{job['title']} {job['jobId']} {job['state'].lower()}"
                    for job in hardware_checks if job["state"] in ("PENDING", "RUNNING")]
     if live_checks:
@@ -238,6 +252,7 @@ def snapshot(state: Path) -> dict:
             "sglangQueueReplay": sglang_profiles, "vllmReadmissionReplay": readmission_profiles,
             "gb300Codesign": gb300, "gb300CodesignRepeat": repeat,
             "gb300CodesignSustained": sustained, "gb300CodesignHoldout": holdout,
+            "gb300CodesignClientControl": client_control, "gb300KvcrSmoke": kvcr,
             "hardwareChecks": hardware_checks}
 
 

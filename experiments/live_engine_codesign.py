@@ -153,21 +153,17 @@ def capture(args, plan: dict, plan_sha: str) -> dict:
             "captureElapsedUs": (time.perf_counter_ns() - origin) // 1000}
 
 
-def metrics(plan: dict, rows: list[dict]) -> dict:
-    complete = [(offer, row) for offer, row in zip(plan["requests"], rows, strict=True)
-                if row["status"] == "completed"]
+def metrics(rows: list[dict]) -> dict:
+    complete = [row for row in rows if row["status"] == "completed"]
     timing = {
         "dispatchDelayMs": [row["dispatchDelayUs"] * 1000 for row in rows],
-        "ttftMs": [(row["firstTokenUs"] - row["arrivalUs"]) * 1000 for _, row in complete],
-        "responseMs": [(row["terminalUs"] - row["arrivalUs"]) * 1000 for _, row in complete],
+        "ttftMs": [(row["firstTokenUs"] - row["arrivalUs"]) * 1000 for row in complete],
+        "responseMs": [(row["terminalUs"] - row["arrivalUs"]) * 1000 for row in complete],
         "meanItlMs": [(row["lastTokenUs"] - row["firstTokenUs"]) * 1000 / (row["emittedTokens"] - 1)
-                      for _, row in complete],
+                      for row in complete],
     }
     return {
         "completed": len(complete),
-        "qualityCompared": sum("expectedTokenSha256" in offer for offer, _ in complete),
-        "qualityMismatches": sum(row["tokenSha256"] != offer["expectedTokenSha256"]
-                                 for offer, row in complete if "expectedTokenSha256" in offer),
         **{name: {key: percentile(values, fraction) if values else None
                   for key, fraction in (("p95", .95), ("p99", .99))}
            for name, values in timing.items()},
@@ -209,7 +205,9 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
 def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None) -> dict:
     workload = {key: plan[key] for key in ("gpuCount", "windowUs", "ttftUs", "meanItlUs", "responseUs", *FACTORS)}
     workload["gpuCount"] = plan.get("allocatedGpuCount", plan["gpuCount"])
-    workload.update(schemaVersion=1, kind="codesign-workload", requests=list(map(offer_fields, plan["requests"])))
+    workload.update(schemaVersion=1, kind="codesign-workload", requests=[
+        {**offer_fields(row), "expectedTokenSha256": row.get("expectedTokenSha256")} for row in plan["requests"]
+    ])
     captures = {}
     digests = {}
     capture_times = {}
@@ -240,23 +238,26 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None)
     if result.returncode or verdict.get("status") != "accepted":
         raise ValueError(f"Lean rejected the live comparison: {verdict.get('reason')}")
     evidence = verdict["details"]
-    complete_reference = all("expectedTokenSha256" in row for row in plan["requests"])
+    if "qualityReferenceComplete" not in evidence:
+        raise ValueError("the Lean checker predates output verification; rebuild it with lake build")
+    normalization = 1e6 / evidence["gpuMicrosecondsPerArm"]
     arms = {}
     for arm, item in captures.items():
-        measurement = metrics(plan, item["outcomes"])
+        measurement = metrics(item["outcomes"])
         counts = evidence["arms"][arm]
-        rate = counts["qualified"] * 1e6 / evidence["gpuMicrosecondsPerArm"]
-        arms[arm] = {**measurement, **counts, "captureElapsedUs": capture_times[arm],
-                     "latencyQualifiedPerGpuSecond": rate,
+        quality_count = counts.get("qualityQualified")
+        arms[arm] = {"qualityCompared": 0, "qualityMismatches": 0, **measurement, **counts,
+                     "captureElapsedUs": capture_times[arm],
+                     "latencyQualifiedPerGpuSecond": counts["qualified"] * normalization,
                      "qualityValidatedGoodputPerGpuSecond":
-                         rate if complete_reference and not measurement["qualityMismatches"] else None}
+                         quality_count * normalization if quality_count is not None else None}
     return {"schemaVersion": 1, "kind": "codesign-live-http", "planSha256": plan_sha,
             "checkerSha256": sha256(args.checker.read_bytes()), "captureSha256": digests,
             "usedGpuCount": plan["gpuCount"], "allocatedGpuCount": workload["gpuCount"],
             "measurement": {"offers": len(plan["requests"]), **{key: plan[key] for key in (
                 "windowUs", "ttftUs", "meanItlUs", "responseUs",
             )}},
-            "qualityReferenceComplete": complete_reference,
+            "qualityReferenceComplete": evidence["qualityReferenceComplete"],
             "arms": arms, "leanVerdict": verdict, **({"gb300": hardware} if hardware else {})}
 
 

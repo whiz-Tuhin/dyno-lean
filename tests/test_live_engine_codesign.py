@@ -69,6 +69,9 @@ class LiveCodeSignTests(unittest.TestCase):
             output = root / "comparison"
             summary = compare(SimpleNamespace(output=output, captures=paths, checker=CHECKER), plan, digest)
             self.assertEqual(summary["leanVerdict"]["details"]["interaction"], 1)
+            self.assertTrue(summary["leanVerdict"]["details"]["qualityReferenceComplete"])
+            self.assertEqual(summary["leanVerdict"]["details"]["arms"]["baseline"]["qualityQualified"], 1)
+            self.assertIsNone(summary["leanVerdict"]["details"]["arms"]["joint"]["qualityQualified"])
             self.assertEqual(summary["arms"]["routerOnly"]["failed"], 1)
             self.assertEqual(summary["arms"]["joint"]["qualityMismatches"], 1)
             self.assertEqual(summary["arms"]["baseline"]["qualityValidatedGoodputPerGpuSecond"], 2.5)
