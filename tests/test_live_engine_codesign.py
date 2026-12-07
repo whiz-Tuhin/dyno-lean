@@ -51,7 +51,7 @@ class LiveCodeSignTests(unittest.TestCase):
             spec = root / "plan.json"
             spec.write_bytes(json_bytes({
                 "schemaVersion": 1, "kind": "codesign-http-plan", "model": "test",
-                "gpuCount": 2, "windowUs": 100_000, "ttftUs": 50_000, "responseUs": 90_000,
+                "gpuCount": 2, "allocatedGpuCount": 4, "windowUs": 100_000, "ttftUs": 50_000, "responseUs": 90_000,
                 "meanItlUs": 50_000, "concurrency": 1, "routerBaseline": "r0", "routerCandidate": "r1",
                 "engineBaseline": "e0", "engineCandidate": "e1",
                 "requests": [{"id": "offer", "arrivalUs": 0, "prompt": [21, 22], "outputTokens": 2,
@@ -71,7 +71,8 @@ class LiveCodeSignTests(unittest.TestCase):
             self.assertEqual(summary["leanVerdict"]["details"]["interaction"], 1)
             self.assertEqual(summary["arms"]["routerOnly"]["failed"], 1)
             self.assertEqual(summary["arms"]["joint"]["qualityMismatches"], 1)
-            self.assertEqual(summary["arms"]["baseline"]["qualityValidatedGoodputPerGpuSecond"], 5)
+            self.assertEqual(summary["arms"]["baseline"]["qualityValidatedGoodputPerGpuSecond"], 2.5)
+            self.assertEqual((summary["usedGpuCount"], summary["allocatedGpuCount"]), (2, 4))
             self.assertIsNone(summary["arms"]["joint"]["qualityValidatedGoodputPerGpuSecond"])
             recorded = json.loads(paths[1].read_text())["outcomes"][0]
             self.assertEqual((recorded["status"], recorded["emittedTokens"]), ("failed", 1))

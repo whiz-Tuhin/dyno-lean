@@ -33,6 +33,9 @@ def load_plan(path: Path) -> tuple[dict, str]:
     for key in ("gpuCount", "windowUs", "ttftUs", "meanItlUs", "responseUs", "concurrency"):
         if type(plan[key]) is not int or plan[key] <= 0:
             raise ValueError(f"{key} must be a positive integer")
+    allocated = plan.get("allocatedGpuCount", plan["gpuCount"])
+    if type(allocated) is not int or allocated < plan["gpuCount"]:
+        raise ValueError("the allocated GPU count must cover every GPU used by the run")
     if plan["ttftUs"] > plan["responseUs"]:
         raise ValueError("TTFT budget exceeds response budget")
     for key in ("model", *FACTORS):
@@ -197,6 +200,7 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict) -> dict:
 
 def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None) -> dict:
     workload = {key: plan[key] for key in ("gpuCount", "windowUs", "ttftUs", "meanItlUs", "responseUs", *FACTORS)}
+    workload["gpuCount"] = plan.get("allocatedGpuCount", plan["gpuCount"])
     workload.update(schemaVersion=1, kind="codesign-workload", requests=list(map(offer_fields, plan["requests"])))
     captures = {}
     digests = {}
@@ -238,6 +242,7 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None)
                          rate if complete_reference and not measurement["qualityMismatches"] else None}
     return {"schemaVersion": 1, "kind": "codesign-live-http", "planSha256": plan_sha,
             "checkerSha256": sha256(args.checker.read_bytes()), "captureSha256": digests,
+            "usedGpuCount": plan["gpuCount"], "allocatedGpuCount": workload["gpuCount"],
             "qualityReferenceComplete": complete_reference,
             "arms": arms, "leanVerdict": verdict, **({"gb300": hardware} if hardware else {})}
 

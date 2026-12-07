@@ -118,6 +118,16 @@ def snapshot(state: Path) -> dict:
             if (rounds[0] / f"{role}.prompt.txt").is_file():
                 phase = f"{role.capitalize()} working on a component experiment"
                 break
+    gb300 = read(state / "gb300-codesign.json")
+    if (str(gb300.get("jobId", "")).isdigit() and gb300.get("state") in
+            ("PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "TIMEOUT")):
+        gb300 = {key: gb300.get(key) for key in ("jobId", "state", "completedArms", "updatedAt")}
+        if gb300["state"] in ("PENDING", "RUNNING"):
+            checked = gb300["completedArms"]
+            progress = f" · {checked}/4 arms captured" if type(checked) is int and 0 <= checked <= 4 else ""
+            phase = f"GB300 scheduling experiment · job {gb300['jobId']} {gb300['state'].lower()}{progress}"
+    else:
+        gb300 = None
 
     hardware = []
     hardware_pairs = []
@@ -138,6 +148,7 @@ def snapshot(state: Path) -> dict:
         "Profile timeout",
     } else ""
     handoff = read(campaign_dashboard.RESULTS / "vllm-handoff-scheduler-probe.json")
+    guard = read(campaign_dashboard.RESULTS / "kv-continuation-guard.json")
     codesign = read(campaign_dashboard.RESULTS / "engine-codesign-replay.json")
     sweep = read(campaign_dashboard.RESULTS / "queue-threshold-sweep.json")
     threshold_profiles = [{
@@ -172,8 +183,10 @@ def snapshot(state: Path) -> dict:
             "serving": serving, "component": components, "hardware": hardware,
             "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
             "portfolio": portfolio, "review": review, "handoffProbe": handoff or None,
+            "kvContinuationGuard": guard or None,
             "codesignReplay": codesign or None, "queueThresholdReplay": threshold_profiles,
-            "sglangQueueReplay": sglang_profiles, "vllmReadmissionReplay": readmission_profiles}
+            "sglangQueueReplay": sglang_profiles, "vllmReadmissionReplay": readmission_profiles,
+            "gb300Codesign": gb300}
 
 
 class NoRedirects(HTTPRedirectHandler):

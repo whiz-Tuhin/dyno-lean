@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from contextlib import ExitStack
 from decimal import Decimal
+import errno
 import hashlib
 import http.client
 import json
@@ -12,6 +13,7 @@ import math
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -91,6 +93,21 @@ def engine_settings(args, arm: str) -> tuple[int, int | None]:
     return args.base_budget, args.base_kv_blocks
 
 
+def free_system_port(excluded: set[int]) -> int:
+    # DYN_SYSTEM_PORT uses a signed 16-bit value. The OS ephemeral range can exceed it.
+    for port in range(19000, 19100):
+        if port in excluded:
+            continue
+        with socket.socket() as probe:
+            try:
+                probe.bind((LOOPBACK, port))
+                return port
+            except OSError as error:
+                if error.errno != errno.EADDRINUSE:
+                    raise
+    raise RuntimeError("no free Dynamo system port in 19000–19099")
+
+
 def preemption_counters(metrics: bytes) -> dict[str, int]:
     counters = {}
     for line in metrics.splitlines():
@@ -164,9 +181,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             ports = []
             workers = []
             for rank, device in enumerate(devices):
-                metrics_port = free_port()
-                while metrics_port == port or metrics_port in ports:
-                    metrics_port = free_port()
+                metrics_port = free_system_port({port, *ports})
                 ports.append(metrics_port)
                 prometheus = Path(temp) / f"prometheus-{rank}"
                 prometheus.mkdir()
@@ -239,6 +254,7 @@ def main():
     parser.add_argument("--engine-budget", type=int, required=True)
     parser.add_argument("--base-kv-blocks", type=int, help="override KV blocks per single-GPU worker")
     parser.add_argument("--engine-kv-blocks", type=int, help="change KV blocks per worker in the engine factor")
+    parser.add_argument("--gpu-devices", help="comma-separated CUDA device selection within a whole-node allocation")
     queue = parser.add_mutually_exclusive_group()
     queue.add_argument("--queue-threshold", type=float, default=0.35)
     queue.add_argument("--queue-threshold-tokens", type=int, help="hold the token cutoff fixed across both budgets")
@@ -278,15 +294,24 @@ def main():
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,
                   HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+    if args.gpu_devices:
+        common["CUDA_VISIBLE_DEVICES"] = args.gpu_devices
     code = ("import json, torch, vllm, dynamo._core as core;"
             "print(json.dumps({'core':core.__file__, 'gpuNames':[torch.cuda.get_device_name(i) "
             "for i in range(torch.cuda.device_count())], 'vllm':vllm.__version__}))")
     probe = json.loads(subprocess.check_output([sys.executable, "-c", code], env=common, text=True).splitlines()[-1])
     core = Path(probe["core"]).resolve()
     gpu_count = plan["gpuCount"]
+    allocated = plan.get("allocatedGpuCount", gpu_count)
     reserved = os.getenv("SLURM_GPUS_ON_NODE")
+    if reserved is None and args.gpu_devices:
+        allocated_names = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], text=True,
+        ).splitlines()
+        if len(allocated_names) != allocated or any("GB300" not in name for name in allocated_names):
+            raise RuntimeError("the whole-node GPU inventory differs from the allocation in the sealed plan")
     if (not core.is_relative_to(overlay) or len(probe["gpuNames"]) != gpu_count
-            or reserved is not None and reserved != str(gpu_count)
+            or reserved is not None and reserved != str(allocated)
             or any("GB300" not in name for name in probe["gpuNames"])):
         raise RuntimeError("Dynamo overlay or visible and reserved GB300 GPU count differed from the plan")
     if args.base_kv_blocks is not None:
@@ -299,7 +324,8 @@ def main():
         "order": args.order, "coreSha256": file_sha256(core), "planSha256": digest, "gpuNames": probe["gpuNames"],
         "modelConfigSha256": file_sha256(args.model_dir / "config.json"), "vllm": probe["vllm"],
         "slurmJobId": os.getenv("SLURM_JOB_ID"), "slurmJobGpus": os.getenv("SLURM_JOB_GPUS"),
-        "cudaVisibleDevices": os.getenv("CUDA_VISIBLE_DEVICES"),
+        "cudaVisibleDevices": common.get("CUDA_VISIBLE_DEVICES"),
+        "usedGpuCount": gpu_count, "allocatedGpuCount": allocated,
     }
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))

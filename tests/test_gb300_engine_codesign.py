@@ -1,14 +1,25 @@
+import errno
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import call, patch
 
 from dynosim.capture import json_bytes, sha256
-from experiments.gb300_engine_codesign import preemption_counters, preemption_delta, read_runtime
+from experiments.gb300_engine_codesign import free_system_port, preemption_counters, preemption_delta, read_runtime
 from experiments.live_engine_codesign import ARMS, gb300_receipt
 
 
 class GB300CodesignTests(unittest.TestCase):
+    def test_metrics_port_skips_reserved_and_busy_addresses_in_i16_range(self):
+        with patch("experiments.gb300_engine_codesign.socket.socket") as socket:
+            bind = socket.return_value.__enter__.return_value.bind
+            bind.side_effect = [OSError(errno.EADDRINUSE, "already bound"), None]
+            selected = free_system_port({19000})
+        self.assertLessEqual(selected, 32767)
+        self.assertEqual(selected, 19002)
+        self.assertEqual(bind.call_args_list, [call(("127.0.0.1", 19001)), call(("127.0.0.1", 19002))])
+
     def test_reads_loaded_queue_and_worker_budget(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

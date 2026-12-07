@@ -1,0 +1,16 @@
+{
+  "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "kind": "dynamo-native-kv-continuation-guard-diagnostic",
+  "leanProofSha256": "2c9dfdfbca901e930ca9295183dd5aef26196cabc2e5dab378c2fc3dd03f93be",
+  "observations": {
+    "guardHits": 1,
+    "laterTieRetained": true,
+    "nativeTestsPassed": 6
+  },
+  "patchSha256": {
+    "diagnose-continuation-guard.patch": "f5d7b676303e7f228433609933ffc59f7a4aea3dfa47132324ec034029596162",
+    "skip-dominated-continuation-offers.patch": "6019ef9e4b2977550c5a6f03cf463aaa79272f68349bb88cfc716e40c8d62fc9"
+  },
+  "schemaVersion": 1,
+  "scope": "Pinned Rust SourceBucket with constructed sources and test-only counting"
+}

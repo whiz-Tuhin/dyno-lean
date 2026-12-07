@@ -59,7 +59,7 @@ Reproduce with `python3 -B -m experiments.check_engine_codesign --source <native
 
 Generate a version 1 `codesign-http-plan` JSON file before starting any arm. Include `schemaVersion`, `kind`, `model`, `gpuCount`, `concurrency`, `windowUs`, `ttftUs`, `meanItlUs`, and `responseUs`. Pin `routerBaseline`, `routerCandidate`, `engineBaseline`, and `engineCandidate` to independently recorded configuration fingerprints. In `requests`, list `id`, `arrivalUs`, `prompt` as an array of token IDs, and `outputTokens` for each offer. For a deterministic quality check, include `expectedTokenSha256` for each offer from a qualified reference run. Compute it as `sha256(json_bytes(token_ids))` using [the repository's canonical encoding](../dynosim/capture.py). The last offer needs room for its full response budget within the fixed window.
 
-Start each arm with its pinned runtime and the same warmup. Keep the allocated GPUs reserved throughout the measurement window. With Dynamo listening locally, run the capture command once per arm with the fingerprints recorded from the running frontend and engine. Change only Dynamo admission in `routerOnly` and only the engine token budget in `engineOnly`. Apply both in `joint`. Keep Slurm placement, loaded library and config digests, and warmup receipts alongside the captures. Rotate the arm order across repeated allocations.
+Start each arm with its pinned runtime and the same warmup. Keep the allocated GPUs reserved throughout the measurement window. With Dynamo listening locally, run the capture command once per arm with the fingerprints recorded from the running frontend and engine. Change only Dynamo admission in `routerOnly` and only the engine token budget in `engineOnly`. Apply both in `joint`. Keep Slurm placement, loaded library and config digests, and warmup receipts alongside the captures. Rotate the arm order across repeated allocations. On a whole-node partition, `gpuCount` records the devices used and `allocatedGpuCount` records the devices reserved. Lean charges all allocated GPU-seconds.
 
 ```bash
 python3 -B -m experiments.live_engine_codesign capture --plan plan.json \
@@ -79,13 +79,13 @@ The first profile schedules 48 tokenized offers on two GB300s, staggered by 500 
 
 The [CPU threshold sweep](ENGINE-SCHEDULING.md#match-the-queue-threshold-across-engine-budgets) nominates a second profile with an absolute cutoff. For a first mixed-prompt trial, use 768 tokens, three times the longest test prompt, and declare `prefill-queue-tokens:768` as the plan's `routerCandidate`. Replace the recipe's `--queue-threshold 0.35` with `--queue-threshold-tokens 768`. Both engine budgets then get the same queue trigger. The launcher computes the fraction for each budget, verifies it through the live config, and requires that its product with the advertised budget realizes the declared cutoff exactly.
 
-Stage the source, sealed plan, and model in shared storage. Use the existing Lyris account and partition workflow and request the GPU count in the plan. Pass the runtime root used for job `4079204` as the first argument.
+Stage the source, sealed plan, and model in shared storage. The Lyris `gb300` partition allocates the whole four-GPU node, so seal `gpuCount: 2` and `allocatedGpuCount: 4` for the two-engine-GPU profile. Pass the runtime root used for job `4079204` as the first argument.
 
 ```bash
-sbatch --nodes=1 --ntasks=1 --gpus-per-node=2 --time=00:25:00 \
+sbatch --nodes=1 --ntasks=1 --exclusive --time=00:25:00 \
   --account="$ACCOUNT" --partition="$PARTITION" gb300_engine_codesign.sbatch \
   "$RUNTIME_ROOT" "$SOURCE_ROOT" "$PLAN" "$MODEL_DIR" \
-  --base-budget 128 --engine-budget 512 --queue-threshold 0.35
+  --base-budget 128 --engine-budget 512 --queue-threshold 0.35 --gpu-devices=0,1
 ```
 
 After collecting the run, link the launcher receipt to Lean's comparison. This checks the plan and allocation digests along with each arm's capture, runtime readback, and queue samples.
@@ -103,11 +103,11 @@ The [vLLM capacity replay](ENGINE-SCHEDULING.md#vllm-engine-readmission-and-kv-c
 Pair the sealed factors `vllm-token-budget:384/kv-blocks-per-rank:128` and `vllm-token-budget:384/kv-blocks-per-rank:176` with the recipe's arguments below. The launcher uses one independent vLLM worker per GPU in capacity mode. Each must advertise the exact configured block count in its own model card before requests are measured. This avoids treating a data-parallel average as a per-GPU measurement.
 
 ```bash
-sbatch --nodes=1 --ntasks=1 --gpus-per-node=2 --time=00:25:00 \
+sbatch --nodes=1 --ntasks=1 --exclusive --time=00:25:00 \
   --account="$ACCOUNT" --partition="$PARTITION" gb300_engine_codesign.sbatch \
   "$RUNTIME_ROOT" "$SOURCE_ROOT" "$KV_PLAN" "$MODEL_DIR" \
   --base-budget 384 --engine-budget 384 --base-kv-blocks 128 --engine-kv-blocks 176 \
-  --block-size 16 --max-model-len 1024 --queue-threshold-tokens 960
+  --block-size 16 --max-model-len 1024 --queue-threshold-tokens 960 --gpu-devices=0,1
 ```
 
 The receipt includes the worker capacity readbacks and vLLM's preemption counters before and after the fixed window. A missing series, a reset, or a label change yields an unavailable result. The counter is a worker aggregate. It cannot attribute preemption to an individual request. Use the same receipt join as above to report measured goodput, tail latency, block count, and preemptions. A matched capacity run also needs actual KV bytes and a complete quality reference before promoting the result.
@@ -150,6 +150,8 @@ Run `python3 -B -m experiments.vllm_handoff_probe` in the selected vLLM image to
 On December 7, Slurm job `4079156` passed against the installed ARM64 vLLM prerelease and its `NixlPullConnector`. The old attempt held blocks 1–3 and the retry held 4–6. The late callback released the old blocks and scheduled zero retry tokens. The retry's own callback enabled one scheduled token. Cleanup restored all 15 free blocks. The image lacked KVCR, so use a separate compatible engine for the peer-transfer A/B. [Probe receipt](results/vllm-handoff-scheduler-probe.json)
 
 The [two-rank KVCR smoke runner](ops/gb300_kvcr_smoke.sh) uses two separate observation windows. It forces the cold seed onto rank 0 and waits for KVCR fill and tier-write counters to confirm persistence. It then forces a shared-prefix request onto rank 1 and checks its response plus new remote delivery, tier-read bytes, and externally supplied prompt tokens. The runner saves all three raw Prometheus snapshots and rejects counter resets or disappeared series. This establishes peer reuse under that test's routing and topology. A timed comparison still needs to engage the production patch's continuation pruning and use paired workloads. [Dynamo's live KVCR guard test](https://github.com/ai-dynamo/dynamo/blob/e78fed08a42ecde86725f316bb15991086b98f75/tests/deploy/test_kvcr_guard.py)
+
+On the pinned Rust code, a test-only diagnostic observed one actual prune when a later depth-4 continuation ended below the two retained choices. A later equal-length offer with a lower source ID still won the expected tie. Lean proves that a strictly shorter source leaves both retained choices unchanged under the existing ordering invariant, regardless of attachment. Apply the [test-only diagnostic](patches/diagnose-continuation-guard.patch) after the [candidate patch](patches/skip-dominated-continuation-offers.patch) to an isolated Dynamo checkout and run `cargo test -p dynamo-kv-hints --lib -- --nocapture`. The counters exist only in the unit-test build. The GPU timed workload still needs a destination with local prefix coverage through the later continuation and competing eligible sources that establish the top two. [Native diagnostic receipt](results/kv-continuation-guard.json) · [Lean guard proof](../DynamoVerification/TransferChoice.lean)
 
 ## Desk and website
 

@@ -1,0 +1,58 @@
+diff --git a/lib/router/kv-hints/src/transfer.rs b/lib/router/kv-hints/src/transfer.rs
+--- a/lib/router/kv-hints/src/transfer.rs
++++ b/lib/router/kv-hints/src/transfer.rs
+@@ -319,6 +319,10 @@
+                         && top.runner_up.is_some_and(|runner_up| {
+                             runner_up.choice.prefix_blocks > source.choice.prefix_blocks
+                         });
++                    #[cfg(test)]
++                    if below_runner_up {
++                        GUARD_SKIPS.with(|count| count.set(count.get() + 1));
++                    }
+                     if !below_runner_up {
+                         let mut next = *top;
+                         next.offer(source);
+@@ -476,3 +480,43 @@
+         assert_eq!(bucket.best_for(target, 4), Some(later_tie.choice));
+     }
+ }
++
++#[cfg(test)]
++std::thread_local! {
++    static GUARD_SKIPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
++}
++
++#[cfg(test)]
++mod guard_diagnostic {
++    use super::*;
++
++    #[test]
++    fn later_shorter_offer_hits_guard_and_later_tie_survives() {
++        let target = WorkerWithDpRank::from_worker_id(10);
++        let source = |id, prefix_blocks, attachment| RankedSource {
++            choice: KvTransferSourceChoice {
++                source: WorkerWithDpRank::from_worker_id(id).into(),
++                prefix_blocks,
++            },
++            attachment,
++        };
++        let root = source(8, 13, Some(target));
++        let fallback = source(3, 8, None);
++        let first_continuation = source(4, 12, None);
++        let dominated = source(5, 9, None);
++        let tied = source(2, 12, None);
++        let mut bucket = FxHashMap::default();
++        let checked = || GUARD_SKIPS.with(std::cell::Cell::get);
++        SourceBucket::offer(bucket.entry(7), 0, root);
++        SourceBucket::offer(bucket.entry(7), 0, fallback);
++        SourceBucket::offer(bucket.entry(7), 2, first_continuation);
++        assert_eq!(checked(), 0);
++        SourceBucket::offer(bucket.entry(7), 4, dominated);
++        assert_eq!(checked(), 1);
++        assert_eq!(bucket[&7].best_for(target, 4), Some(first_continuation.choice));
++        SourceBucket::offer(bucket.entry(7), 5, tied);
++        assert_eq!(checked(), 1);
++        assert_eq!(bucket[&7].best_for(target, 5), Some(tied.choice));
++        println!("continuation_guard_hits={} tie_retained=true", checked());
++    }
++}
