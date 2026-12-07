@@ -90,6 +90,7 @@
       <p class="simulation secondary">At the higher load in Mocker, the vLLM model met SLOs on 46 of 48 offers with the engine change and 20 of 48 with both changes. <a href="$codesign_link" target="_blank" rel="noopener">Four-condition Lean checks</a></p>
       <p class="simulation secondary">A 192-token threshold recovered 46 of 48 qualified requests in the vLLM replay while still queueing 36. The first improvement moved with prompt length in two holdout profiles. <a href="$threshold_link" target="_blank" rel="noopener">Threshold sweep evidence</a></p>
       <p class="simulation secondary">In the SGLang replay at a 96-token engine chunk, a 64-token cutoff queued 32 of 48 requests. All 48 met both SLOs and p95 first-token latency rose from 18 to 22 ms. <a href="$sglang_link" target="_blank" rel="noopener">SGLang queue evidence</a></p>
+      <p class="simulation secondary">At a fixed router threshold in the vLLM replay, increasing KV capacity from 128 to 176 blocks per rank raised qualification from 36 to 48 of 48 and reduced engine readmissions from 10 to zero. <a href="$readmissions_link" target="_blank" rel="noopener">Readmission evidence</a></p>
     </section>
     <div class="columns">
       <section aria-labelledby="workstreams-title"><h2 id="workstreams-title">Parallel workstreams</h2>$workstreams</section>

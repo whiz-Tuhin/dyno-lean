@@ -72,6 +72,19 @@ def queue_interval(row):
     return None
 
 
+def engine_admissions(row):
+    entries = row["admission_history"]
+    if any(event["pool"] != "agg" or event["pool_admission_ordinal"] != event["admission_ordinal"]
+           for event in entries):
+        raise ValueError(f"{row['uuid']}: expected only aggregated engine admissions")
+    return {
+        "firstAdmittedUs": microseconds(row["first_admit_ms"]),
+        "admissionCount": row["admission_count"], "readmissionCount": row["readmission_count"],
+        "admissions": [{"ordinal": event["admission_ordinal"], "atUs": microseconds(event["at_ms"]),
+                        "isReadmission": event["is_readmission"]} for event in entries],
+    }
+
+
 def check_run(report, workload, expected_path, directory, checker):
     native_rows = report["per_request"]
     ledger = reconcile_rows({"workload": workload}, native_rows)
@@ -82,12 +95,13 @@ def check_run(report, workload, expected_path, directory, checker):
         {"id": row["uuid"], "arrivalUs": microseconds(row["arrival_time_ms"]),
          "inputTokens": row["input_length"], "outputTokens": row["output_length"],
          "firstTokenUs": microseconds(row["first_token_ms"]), "lastTokenUs": microseconds(row["last_token_ms"]),
-         "terminalUs": microseconds(row["terminal_time_ms"]), "queue": queue_interval(row)}
+         "terminalUs": microseconds(row["terminal_time_ms"]), "queue": queue_interval(row),
+         **engine_admissions(row)}
         for row in sorted(native_rows, key=lambda item: item["uuid"])
     ]
     observations = directory / "completions.json"
     observations.write_bytes(json_bytes({
-        "schemaVersion": 1, "kind": "engine-replay-queue-completions", "requests": completions,
+        "schemaVersion": 1, "kind": "engine-replay-admission-completions", "requests": completions,
     }))
     result = subprocess.run([checker, "check-engine-replay", expected_path, observations],
                             capture_output=True, text=True, timeout=10)
@@ -98,6 +112,8 @@ def check_run(report, workload, expected_path, directory, checker):
         "offered": workload["request_count"], "completed": summary["completed_requests"],
         "qualifying": summary["goodput_completed_requests"],
         "queued": len(queued), "queueWaitUs": sum(queue["reportedWaitUs"] for queue in queued),
+        "readmittedRequests": sum(row["readmissionCount"] > 0 for row in completions),
+        "readmissions": sum(row["readmissionCount"] for row in completions),
     }:
         raise ValueError(f"native and Lean counts differ: {verdict}")
 
@@ -112,12 +128,12 @@ def check_run(report, workload, expected_path, directory, checker):
 
 def run(output: Path, checker: Path, arrival_interval_ms: float,
         absolute_thresholds: tuple[Decimal, ...] = (), prompt_tokens: int = 64,
-        backends: tuple[str, ...] = BACKENDS):
+        backends: tuple[str, ...] = BACKENDS, kv_blocks: int = 128):
     base = load_spec()
     workload = dict(base["workload"], isl=prompt_tokens, osl=8, request_count=48,
                     arrival_interval_ms=arrival_interval_ms)
     base_engine_args = dict(base["backend_deployment"]["prefill_engine_args"],
-                            worker_type="aggregated", num_gpu_blocks=128, max_num_seqs=16,
+                            worker_type="aggregated", num_gpu_blocks=kv_blocks, max_num_seqs=16,
                             enable_chunked_prefill=True)
     output.mkdir(parents=True)
     expected = output / "workload.json"
@@ -174,6 +190,7 @@ def main():
     parser.add_argument("--checker", type=Path, default=ROOT / ".lake/build/bin/dyno-lean")
     parser.add_argument("--arrival-interval-ms", type=float, default=1.0)
     parser.add_argument("--prompt-tokens", type=int, default=64)
+    parser.add_argument("--kv-blocks", type=int, default=128, help="modeled KV-cache blocks per worker")
     parser.add_argument("--backends", nargs="+", choices=BACKENDS, default=BACKENDS)
     parser.add_argument("--absolute-queue-threshold-tokens", nargs="+", type=Decimal, default=(),
                         help="add thresholds normalized to the router's advertised replay budget")
@@ -182,13 +199,14 @@ def main():
         interval_us = microseconds(args.arrival_interval_ms)
     except ValueError as error:
         parser.error(str(error))
-    if not interval_us or args.prompt_tokens < 1:
-        parser.error("arrival interval and prompt length must be positive")
+    if not interval_us or min(args.prompt_tokens, args.kv_blocks) < 1:
+        parser.error("arrival interval, prompt length and KV capacity must be positive")
     if any(not limit.is_finite() or limit < 0 or not math.isfinite(float(limit))
            for limit in args.absolute_queue_threshold_tokens):
         parser.error("queue thresholds must be nonnegative and finite")
     run(args.output, args.checker.resolve(strict=True), args.arrival_interval_ms,
-        tuple(args.absolute_queue_threshold_tokens), args.prompt_tokens, tuple(dict.fromkeys(args.backends)))
+        tuple(args.absolute_queue_threshold_tokens), args.prompt_tokens, tuple(dict.fromkeys(args.backends)),
+        args.kv_blocks)
 
 
 if __name__ == "__main__":

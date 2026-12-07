@@ -33,7 +33,7 @@ BENCHMARK_FILES = frozenset({
     "live-http-serving.json", "live-picker-tmpfs.json", "engine-queue-budget.json",
     "live-kv-transfer-ab-500.json", "live-kv-transfer-aa-500.json",
     "vllm-handoff-scheduler-probe.json", "engine-codesign-replay.json", "queue-threshold-sweep.json",
-    "sglang-queue-engagement.json",
+    "sglang-queue-engagement.json", "vllm-kv-readmissions.json",
 })
 RUN_ID = re.compile(r"[0-9]{8}T[0-9]{6,12}Z")
 STATUS_TIMEZONE = ZoneInfo("America/Los_Angeles")
@@ -255,6 +255,8 @@ def render(state: Path, *, served: bool) -> str:
         os.path.relpath(RESULTS / "queue-threshold-sweep.json", state),
         sglang_link="data/sglang-queue-engagement.json" if served else
         os.path.relpath(RESULTS / "sglang-queue-engagement.json", state),
+        readmissions_link="data/vllm-kv-readmissions.json" if served else
+        os.path.relpath(RESULTS / "vllm-kv-readmissions.json", state),
     )
 
 

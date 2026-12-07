@@ -382,6 +382,28 @@ class DynoLeanTests(unittest.TestCase):
         code, verdict = self.check("check-engine-replay", workload, {**artifact, "kind": "engine-replay-completions"})
         self.assertEqual((code, verdict["details"]), (0, {"offered": 1, "completed": 1, "qualifying": 1}))
 
+    def test_engine_replay_checks_readmissions_joined_to_router_release(self):
+        offer = {"id": "offer", "arrivalUs": 10, "inputTokens": 8, "outputTokens": 2}
+        workload = {"schemaVersion": 1, "kind": "engine-replay-workload", "ttftUs": 20, "meanItlUs": 20,
+                    "requests": [offer]}
+        admissions = [{"ordinal": 0, "atUs": 19, "isReadmission": False},
+                      {"ordinal": 1, "atUs": 22, "isReadmission": True}]
+        row = {**offer, "firstTokenUs": 20, "lastTokenUs": 25, "terminalUs": 25,
+               "queue": {"enteredUs": 10, "releasedUs": 17, "reportedWaitUs": 7},
+               "firstAdmittedUs": 19, "admissionCount": 2, "readmissionCount": 1, "admissions": admissions}
+        artifact = {"schemaVersion": 1, "kind": "engine-replay-admission-completions", "requests": [row]}
+        code, verdict = self.check("check-engine-replay", workload, artifact)
+        self.assertEqual((code, verdict["reason"]), (0, "completion_queue_and_admissions_checked"))
+        self.assertEqual((verdict["details"]["readmittedRequests"], verdict["details"]["readmissions"]), (1, 1))
+        for invalid in ({"readmissionCount": 0}, {"admissions": list(reversed(admissions))},
+                        {"firstAdmittedUs": 16, "admissions": [{**admissions[0], "atUs": 16}, admissions[1]]},
+                        {"admissions": [admissions[0], {**admissions[1], "atUs": 26}]}):
+            with self.subTest(invalid=invalid):
+                changed = {**artifact, "requests": [{**row, **invalid}]}
+                code, verdict = self.check("check-engine-replay", workload, changed)
+                self.assertEqual((code, verdict["reason"], verdict["details"]["requestId"]),
+                                 (1, "invalid_admission_ledger", "offer"))
+
     def test_handoff_checks_request_join_and_attempt_cleanup(self):
         workload = {"schemaVersion": 1, "kind": "handoff-workload",
                     "requests": [{"id": "r1", "expectedBlockKeys": ["p0", "p1"], "maxReservations": 2}]}

@@ -74,6 +74,26 @@ The extended `check-engine-replay` checker accepts an `engine-replay-queue-compl
 
 To reproduce the high-rate SGLang control, use the same pinned environment and run `python -B -m experiments.engine_queue_budget --backends sglang --output .lake/sglang-queue-threshold-double --arrival-interval-ms 0.5 --absolute-queue-threshold-tokens 64`.
 
+## vLLM engine readmission and KV capacity
+
+The 80-token-prompt replay contains engine readmissions after Dynamo has already routed the request. The new `engine-replay-admission-completions` ledger checks that the initial engine admission follows any router queue release and precedes the first token. It then checks event order, ordinals, readmission flags, counters, and that all admissions occur by the recorded terminal time. This distinguishes an engine readmission from a second visit to the Dynamo router queue.
+
+With 48 requests arriving every 0.5 ms, a 96-token engine budget, an effective queue cutoff of 240 tokens, and cache blocks of four tokens, the vLLM model produced the following medians over five replays per configuration. Changing KV-cache capacity keeps the number of modeled workers and token budget fixed. [Checked KV capacity and admission screens](results/vllm-kv-readmissions.json)
+
+| KV-cache blocks per rank | Qualified out of 48 | Requests queued | Requests readmitted by the engine |
+| --- | ---: | ---: | ---: |
+| 128 | 36 | 36 | 10 |
+| 136 | 38 | 36 | 0 |
+| 152 | 44 | 36 | 0 |
+| 176 | 48 | 36 | 0 |
+| 192 | 48 | 36 | 2 |
+
+At the original 128-block capacity, a router gate at 75% booked decode blocks removed readmissions and qualified 30 requests. A four-sequence engine limit removed readmissions and qualified 32. The original setting qualified 36. The extra capacity at 176 blocks matched the 192-block qualification count while recording fewer readmissions. Both observations matter when ranking experiments by qualified goodput and cache cost.
+
+On the 96-token prompt holdout with queueing still enabled, 176 blocks improved the result from 22 to 28 qualified requests. Neither setting readmitted a request. At a slower 0.75 ms offered interval with 80-token prompts, the same capacity change moved qualification from 47 to 48 and readmissions from 10 to zero. These are modeled cache allocations. The hardware comparison needs the actual bytes per KV block, occupied memory, preemption counters, and goodput at fixed GPU count. The replay uses synthetic requests and fixed forward-pass times.
+
+Reproduce a capacity cell with `python -B -m experiments.engine_queue_budget --backends vllm --output .lake/readmission-kv-176 --prompt-tokens 80 --arrival-interval-ms 0.5 --absolute-queue-threshold-tokens 240 --kv-blocks 176` in the pinned simulation environment. The additional admission checks accepted all 390 capacity replays and 64 gate-screen replays.
+
 ## Where to extend Dyno-Lean
 
 1. **Join Dynamo admission and engine iterations.** Start with a timed-event differential test of the actual [`PolicyQueue`](https://github.com/ai-dynamo/dynamo/blob/2ca07f6057ab3ad1a38023952a69be1ed47991c9/lib/router/admission/src/queue.rs) against a Lean model, using controlled clock offsets, explicit deadlines, cancellation and capacity transitions. Then record stable request and attempt IDs, worker generation, effective per-step capacity, and issued versus committed work at the real engine. Check budgets and reservation cleanup across cancel, preempt, and retry. Under a calibrated service model, a feasible schedule and a separately proved resource bound can establish how far a candidate is from the model's optimum. A matched real-engine run should measure goodput, p99 TTFT and inter-token latency, and recompute under fixed offered load.

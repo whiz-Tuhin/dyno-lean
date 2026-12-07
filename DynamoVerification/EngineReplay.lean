@@ -38,6 +38,32 @@ theorem QueueInterval.wait_le_first_token (interval : QueueInterval) (completion
   unfold consistent at checked
   omega
 
+structure Admission where
+  ordinal : Nat
+  atUs : Nat
+  isReadmission : Bool
+
+structure AdmissionHistory where
+  firstAdmittedUs : Nat
+  reportedAdmissions : Nat
+  reportedReadmissions : Nat
+  engine : List Admission
+
+def AdmissionHistory.consistent (history : AdmissionHistory) (completion : Completion)
+    (queue : Option QueueInterval) : Bool :=
+  let availableUs := (queue.map (·.releasedUs)).getD completion.request.arrivalUs
+  match history.engine with
+  | [] => false
+  | initial :: subsequent =>
+    decide (availableUs ≤ initial.atUs ∧ initial.atUs ≤ completion.firstTokenUs) &&
+      initial.atUs == history.firstAdmittedUs &&
+      history.engine.length == history.reportedAdmissions &&
+      subsequent.length == history.reportedReadmissions &&
+      (history.engine.zipIdx).all (fun (event, index) =>
+        event.ordinal == index && event.isReadmission == (index != 0) &&
+          decide (event.atUs ≤ completion.terminalUs)) &&
+      decide ((history.engine.map (·.atUs)).Pairwise (· ≤ ·))
+
 def chronological (completion : Completion) : Bool :=
   let request := completion.request
   !request.id.isEmpty && decide (0 < request.inputTokens ∧ 2 ≤ request.outputTokens ∧

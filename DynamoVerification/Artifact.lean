@@ -186,27 +186,36 @@ def checkHandoffArtifacts (workload observations : Json) : Verdict :=
   | .ok verdict => verdict
   | .error message => invalidInput message
 
+private def replayQueue (row : Json) : Except String (Option EngineReplay.QueueInterval) := do
+  match ← field (α := Json) row "queue" with
+  | .null => pure none
+  | interval => pure (some (EngineReplay.QueueInterval.mk
+    (← field interval "enteredUs") (← field interval "releasedUs") (← field interval "reportedWaitUs")))
+
+private def replayAdmissions (row : Json) : Except String EngineReplay.AdmissionHistory := do
+  let history ← rows row "admissions" fun event => do
+    pure (EngineReplay.Admission.mk (← field event "ordinal") (← field event "atUs")
+      (← field event "isReadmission"))
+  return ⟨← field row "firstAdmittedUs", ← field row "admissionCount", ← field row "readmissionCount", history⟩
+
 private def checkEngineReplay (workload observations : Json) : Except String Verdict := do
   header workload "engine-replay-workload"
-  let checkQueue := (← field (α := String) observations "kind") == "engine-replay-queue-completions"
-  header observations (if checkQueue then "engine-replay-queue-completions" else "engine-replay-completions")
+  let kind : String ← field observations "kind"
+  let checkAdmissions := kind == "engine-replay-admission-completions"
+  let checkQueue := checkAdmissions || kind == "engine-replay-queue-completions"
+  header observations (if checkQueue then kind else "engine-replay-completions")
   let limits : EngineReplay.Limits := ⟨← field workload "ttftUs", ← field workload "meanItlUs"⟩
   let offered ← rows workload "requests" engineRequest
   if offered.isEmpty then throw "expected at least one offered request"
-  let completed : List (EngineReplay.Completion × Option EngineReplay.QueueInterval) ←
+  let completed : List (EngineReplay.Completion × Option EngineReplay.QueueInterval ×
+      Option EngineReplay.AdmissionHistory) ←
     rows observations "requests" fun row => do
       let completion : EngineReplay.Completion :=
         ⟨← engineRequest row, ← field row "firstTokenUs", ← field row "lastTokenUs",
           ← field row "terminalUs"⟩
-      let queue : Option EngineReplay.QueueInterval ← if checkQueue then do
-        match ← field (α := Json) row "queue" with
-        | .null => pure none
-        | interval =>
-          let parsed : EngineReplay.QueueInterval :=
-            ⟨← field interval "enteredUs", ← field interval "releasedUs", ← field interval "reportedWaitUs"⟩
-          pure (some parsed)
-      else pure none
-      return (completion, queue)
+      let queue ← if checkQueue then replayQueue row else pure none
+      let admissions ← if checkAdmissions then some <$> replayAdmissions row else pure none
+      return (completion, queue, admissions)
   let counts := [("offered", toJson offered.length), ("completed", toJson completed.length)]
   match EngineReplay.check limits offered (completed.map Prod.fst) with
   | none => return ⟨.rejected, "invalid_completion_ledger", counts, none⟩
@@ -216,14 +225,25 @@ private def checkEngineReplay (workload observations : Json) : Except String Ver
       return ⟨.accepted, "completion_ledger_checked", details, none⟩
     let mut queued := 0
     let mut residence := 0
-    for (completion, interval) in completed do
+    let mut readmittedRequests := 0
+    let mut readmissions := 0
+    for (completion, interval, admissions) in completed do
       if let some interval := interval then
         unless interval.consistent completion do
           return ⟨.rejected, "invalid_queue_ledger", [("requestId", toJson completion.request.id)], none⟩
         queued := queued + 1
         residence := residence + interval.reportedWaitUs
+      if let some history := admissions then
+        unless history.consistent completion interval do
+          return ⟨.rejected, "invalid_admission_ledger", [("requestId", toJson completion.request.id)], none⟩
+        readmittedRequests := readmittedRequests + if history.reportedReadmissions > 0 then 1 else 0
+        readmissions := readmissions + history.reportedReadmissions
+    let queueDetails := details ++ [("queued", toJson queued), ("queueWaitUs", toJson residence)]
+    if checkAdmissions then
+      return ⟨.accepted, "completion_queue_and_admissions_checked", queueDetails ++ [
+        ("readmittedRequests", toJson readmittedRequests), ("readmissions", toJson readmissions)], none⟩
     return ⟨.accepted, "completion_and_queue_ledger_checked",
-      details ++ [("queued", toJson queued), ("queueWaitUs", toJson residence)], none⟩
+      queueDetails, none⟩
 
 def checkEngineReplayArtifacts (workload observations : Json) : Verdict :=
   match checkEngineReplay workload observations with

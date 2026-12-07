@@ -1,0 +1,1292 @@
+{
+  "schemaVersion": 1,
+  "kind": "vllm-cpu-kv-readmission-sweep",
+  "scope": "Native Dynamo router with modeled vLLM timing, fixed arrivals and no prefix reuse",
+  "offeredPerReplay": 48,
+  "checkerSha256": "5a7c4bd17629fac8d1d2c023373394cf70443db01100275b209fe14c6e345a04",
+  "producer": {
+    "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "dynamoTrackedOrUntrackedChanges": false,
+    "implementationSha256": {
+      "aisim/_runtime": "9d141aae8190788c43b9f675b95036f11067557e67870dd3d779930313678255",
+      "dynamo/_core": "ee34dfc32e75de27c4c8d988a030e0d84b4dfc51a03958f1e55fcfe37b30ad5b",
+      "dynamo/replay/simulation.py": "e7b51b2b6ca45e3ae5b7e0788ce28f45c571dc4e22bb3f7351659d0d0a5b0f1d"
+    },
+    "outputRequirements": {
+      "capture_per_request": true
+    },
+    "packages": {
+      "ai-dynamo": "1.8.0.dev20261204",
+      "ai-dynamo-runtime": "1.8.0.dev20261204",
+      "aisim": "0.15.0.dev202611230000000114"
+    },
+    "pythonVersion": "3.12.16",
+    "runner": "dynamo.replay.simulation.DynamoReplayRunnerFactory"
+  },
+  "kvSweepReplayCount": 390,
+  "reportedBatchTokens": 96,
+  "kvSweep": [
+    {
+      "role": "kv",
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.5,
+      "kvBlocksPerRank": 128,
+      "workloadSha256": "49578abc14ebde7e07895eaa13cbd2cc33a7e96737b30f5db8f413bc1dcd1395",
+      "manifestSha256": "7a68a4991ed80abad5df8b24a8a24b102c079025edd8d1a35cdfa53a8a2a4ffd",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 36, "queued": 0, "readmitted": 10, "readmissions": 10, "ttftP95Us": 40000, "rowsSha256": "52e2568e1f78d53e41f872c19a09f6430673eb9cfc0242d64abba4d2908122df"},
+            {"qualified": 36, "queued": 0, "readmitted": 10, "readmissions": 10, "ttftP95Us": 40000, "rowsSha256": "d25c43e0360930cf8e6a460a5d59f301510f46dd8c9a145f405b440989a74570"},
+            {"qualified": 36, "queued": 0, "readmitted": 10, "readmissions": 10, "ttftP95Us": 40000, "rowsSha256": "6bb669a0d9172165ae63b9ba04452b3c10623da5f12080c08ae8f56272db3fef"},
+            {"qualified": 36, "queued": 0, "readmitted": 10, "readmissions": 10, "ttftP95Us": 40000, "rowsSha256": "f4264a67e19b8b61363562d6fb38e9b154c2cb9783ed9f820a9bb18965eb2e6e"},
+            {"qualified": 36, "queued": 0, "readmitted": 10, "readmissions": 10, "ttftP95Us": 40000, "rowsSha256": "5893729dacfd4a7c1220ba409f4caa365e6bdd4119a50c23ef48ec474886ab62"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 36, "queued": 36, "readmitted": 10, "readmissions": 10, "ttftP95Us": 40000, "rowsSha256": "b90869083e513ab888715f803c705f0f5218e516699b36028f2e320e4cb25586"},
+            {"qualified": 36, "queued": 36, "readmitted": 10, "readmissions": 10, "ttftP95Us": 40000, "rowsSha256": "4eceafe075c1c4431e3a217de4c5d81ae0ccf5ce3f66524afd54d31f5b8af21d"},
+            {"qualified": 36, "queued": 36, "readmitted": 10, "readmissions": 10, "ttftP95Us": 40000, "rowsSha256": "b0de46f2633616eaceca70a8db299ad4880cbb71b2fd9658bf4e1f0ccd8b27f1"},
+            {"qualified": 36, "queued": 36, "readmitted": 10, "readmissions": 10, "ttftP95Us": 40000, "rowsSha256": "4eceafe075c1c4431e3a217de4c5d81ae0ccf5ce3f66524afd54d31f5b8af21d"},
+            {"qualified": 36, "queued": 36, "readmitted": 10, "readmissions": 10, "ttftP95Us": 40000, "rowsSha256": "309824b8c4d9c72abcc02be1966082a0d4d0d5595dd681ac80b0268eedc7587d"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "kv",
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.5,
+      "kvBlocksPerRank": 136,
+      "workloadSha256": "49578abc14ebde7e07895eaa13cbd2cc33a7e96737b30f5db8f413bc1dcd1395",
+      "manifestSha256": "2c823c2e4c82e8b66c7778fd35b5d35514ca3a7be52d1dc54ab9baa5b1639abd",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 38, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "e75b2b3e13365ed0eb86aa7f63d1db74207bc2a386659ab741ffb845a8bea061"},
+            {"qualified": 38, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "fd5c81951f9c870e6b5170f29c8a6af3c93d4fcee0d2acf5adeea171fed1b8f2"},
+            {"qualified": 38, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "5c2ca021fd912ea4f0ad9753a0597f6a09caad8f7207a24429f572bb2f9d2359"},
+            {"qualified": 38, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "fc680aa7ada7f62307f67acc16bd25b37241b3108aa555437b239469f5735fe6"},
+            {"qualified": 38, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "96212a0ee9efe312cdb983860409aebfbccff0faf26ad2e2a785bb78ef50740d"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 38, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "9f652e907a4101e039152c0a79e5baac397373e7a00f36f11525ce1ebaf2dea4"},
+            {"qualified": 38, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "9b349eb7198bd5362883652526895261b6299def142346344af794bf64cf1c52"},
+            {"qualified": 38, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "2244119b1c35b26f137f812685bce91daf55e37773b7c89f8d0679e7e7912f08"},
+            {"qualified": 38, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "79ea0bf3374c6eb4475a9b31f6fc57bc545625ef7a552e62128cad706cce2027"},
+            {"qualified": 38, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "577ea171a35112d4282e69f117ace4d09f4d6503d863252bdfc4ffa2efae8cb5"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "kv",
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.5,
+      "kvBlocksPerRank": 144,
+      "workloadSha256": "49578abc14ebde7e07895eaa13cbd2cc33a7e96737b30f5db8f413bc1dcd1395",
+      "manifestSha256": "e250576eb61044fbf52b96cbe64daf8d625448b4299259fb8390e4798e53f511",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 38, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "17a92ebc424b5d53168ddf77a19cc4d0dddec746e07bbadd9b1d98779bed676d"},
+            {"qualified": 38, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "e224ec857707d571cc3a79d7e5d48722b4d25f78e16316c930c513d36ee4d441"},
+            {"qualified": 38, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "c4025789717f006b1a9c8fe74c8044227574b9d90e787eae58d0a7b9494f42b0"},
+            {"qualified": 38, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "3fb89255b3081081040218d28663993af4b1f9d7309395881bc4d1afa45cbf2a"},
+            {"qualified": 38, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "0f8e6e18b24e4d2caced0dbf02f49300150a5f3d1f1bded9a2ac301da7f6a638"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 38, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "6a1c366e8bea85c784c61de14da0699ade0e84838303a5b0ee51d6664b596d39"},
+            {"qualified": 38, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "577ea171a35112d4282e69f117ace4d09f4d6503d863252bdfc4ffa2efae8cb5"},
+            {"qualified": 38, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "818afa6a1b90564ad3cecbd14dddbfaa9df5f6cbc419ce04e576abc03866b843"},
+            {"qualified": 38, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "52fb153e76a646fc6e64947b8ac75b67b0bd444e3d6f39e6a17eeda9fe7836ed"},
+            {"qualified": 38, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 34000, "rowsSha256": "e99f9a30f0fd169fd6be2b0fec3a5712f3a5a251718a8e26868bfa50886792f1"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "kv",
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.5,
+      "kvBlocksPerRank": 152,
+      "workloadSha256": "49578abc14ebde7e07895eaa13cbd2cc33a7e96737b30f5db8f413bc1dcd1395",
+      "manifestSha256": "110c227d900d9554daa962904ae43930220de75e800c2f2a321efed61991ca8b",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 44, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31500, "rowsSha256": "69f88da4a1964c7078211dc2b5cae4f4b18b8fed93dd43d55234b80783617b05"},
+            {"qualified": 44, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31500, "rowsSha256": "2d0995eb8a750b5cfdedf31bfecf4b1d8e84c59d2bd939874947aae8815f4d95"},
+            {"qualified": 44, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "6c9f117cdd593f7a3b48022f68189b786ec7cf82ccd91e14ac608386a17e1029"},
+            {"qualified": 44, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "d2217fd46f606e436ed79f846c7efe85602efaf11fac5410327e0fea9dc09bd5"},
+            {"qualified": 44, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "77707daf9b25cacbc3e621231cba3083ab4799ef26b0da82e8b32ccd844d48e4"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 44, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "ca5babacef8e5126ef492bc7d4868693c813cff4df0de78c8565f3deeb5ca89a"},
+            {"qualified": 44, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "ca5babacef8e5126ef492bc7d4868693c813cff4df0de78c8565f3deeb5ca89a"},
+            {"qualified": 44, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "af8bddb50c7ea8600ffbabab2e1df6e1020a65f29a11780ace4d52f2bf7d458a"},
+            {"qualified": 44, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "321b82c186a63663b2d3ce092982274e056787caf81fa09a3237a0cc7a161c6f"},
+            {"qualified": 44, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "28bc6a8df0f2b725669f612bc4a4569d0b1ad14dfcec24293adff9a5cbe8baf6"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "kv",
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.5,
+      "kvBlocksPerRank": 160,
+      "workloadSha256": "49578abc14ebde7e07895eaa13cbd2cc33a7e96737b30f5db8f413bc1dcd1395",
+      "manifestSha256": "f2db8f5ba9bf963ba5a3c8bb9154c0958a0dc52045ad896e0f2a5ba7ff94e762",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 44, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31500, "rowsSha256": "06092b38f77ab9c58323a9f5cd79688f48961d2573d6c6ded1a89ea330131811"},
+            {"qualified": 44, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "397c339015f8b8e80686fd28033525135dad8b22fb9a82e70b6aa82801a89456"},
+            {"qualified": 44, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31500, "rowsSha256": "b1d1f887acd1b162d8fe87c9f3657347ce6f9bfa83443276da333d17649a89ca"},
+            {"qualified": 44, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "2fe1b9987fb9970502882acc7492fc6804a019b5d8bd56408ad547bbb5562c5d"},
+            {"qualified": 44, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "ac560cf92a8e163c56daa56db6085d09157676a24ff0fcb7513ba80afb3cf85e"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 44, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "ca5babacef8e5126ef492bc7d4868693c813cff4df0de78c8565f3deeb5ca89a"},
+            {"qualified": 44, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "4431c3898cc80bb8610ddb76f206e7dd007edf22cd4b20b2236e9f4aabfe4d53"},
+            {"qualified": 44, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "28bc6a8df0f2b725669f612bc4a4569d0b1ad14dfcec24293adff9a5cbe8baf6"},
+            {"qualified": 44, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "2b4e4fc59d0b5d9e32844e85b1091c587df653f6bada7d550f05e0728e2385e9"},
+            {"qualified": 44, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 31000, "rowsSha256": "fb0ff772e506ee402745492310b14228918199ee9fa156585060437a970fcdc6"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "kv",
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.5,
+      "kvBlocksPerRank": 176,
+      "workloadSha256": "49578abc14ebde7e07895eaa13cbd2cc33a7e96737b30f5db8f413bc1dcd1395",
+      "manifestSha256": "78eeaf6ac91bbfdc994d515130ab9c1afd6366b45da1c2f31a9e2e247962f00e",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 27000, "rowsSha256": "29594dd9cfb281c7b4ab721b2e82ad3b0272c752cf5f196673512acf555cc6ea"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 27000, "rowsSha256": "00050caa936414dc0317ea6d22eebb1b50426f18d722c5021a695d3289e5b84d"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 27000, "rowsSha256": "e1a1dd75fd6358015fc5f2c122bb0ddfce5bec5591d753021f9ed24aa80456ac"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 27000, "rowsSha256": "47e462fba739cd6923b21ee369ae7202e8aaf4cc809b3c13024bf68ea5004672"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 27000, "rowsSha256": "30f4080ffc3fb01315a49b1efc2b80811fa9a13d454f6c89d3bdeb6adab7e6cf"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 26500, "rowsSha256": "e550904828b195df2010a48817aa048c182c760b6657f789d7a7a421b73c02f4"},
+            {"qualified": 48, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 27000, "rowsSha256": "a2335af9302a2426f17ac6bf37e7630181d45a0122e0d046e42cce5c2d663d20"},
+            {"qualified": 48, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 26500, "rowsSha256": "5326606b365f9bbbcd440b1f75df2f4c7fd97665a80e930a39568251760270db"},
+            {"qualified": 48, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 27000, "rowsSha256": "3463567c5bbd9fb92134ac4dd6ab886062af0cf8effddaa505921bdcdab13545"},
+            {"qualified": 48, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 26500, "rowsSha256": "40ca8aac4f2ae6005ae1ef4eb8fb4e071832e4dddde4c0bc40e3d120fbdbaf98"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "kv",
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.5,
+      "kvBlocksPerRank": 192,
+      "workloadSha256": "49578abc14ebde7e07895eaa13cbd2cc33a7e96737b30f5db8f413bc1dcd1395",
+      "manifestSha256": "253a4771e7d98ddbd91f68fe5f984fdf36c227fbf7283b1bdfd78b1264450322",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 48, "queued": 0, "readmitted": 2, "readmissions": 2, "ttftP95Us": 26500, "rowsSha256": "22a03e96cad7273aa0277888b21736f68ce6e2d6db6d19ec5172e47dde9693aa"},
+            {"qualified": 48, "queued": 0, "readmitted": 2, "readmissions": 2, "ttftP95Us": 27000, "rowsSha256": "397df19b505314310996ef150c0feb5b42a6f19c8589c764a0dfd8096563e484"},
+            {"qualified": 48, "queued": 0, "readmitted": 2, "readmissions": 2, "ttftP95Us": 27000, "rowsSha256": "d137d4bb01f0b20083af60f46cee0523cbcdc4b7830d8d88289d2ce83624c320"},
+            {"qualified": 48, "queued": 0, "readmitted": 2, "readmissions": 2, "ttftP95Us": 26500, "rowsSha256": "84d98cd0a96fcf9e1e760fcffe4b4f1ab40f35dec9cc850412d35b716a0fb825"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 25500, "rowsSha256": "6781e5161fdfc54b5f5db57c03903b2959bc8cbff784ed106f2e6a95e0844619"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "55efcbf9effa8b30a2e7f3a428b59d5721488b5465cf1b9634bbbdff83c3fa88"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"},
+            {"qualified": 20, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 67000, "rowsSha256": "34e315aeec19fccdbd5082437fa05dff75e25f4205082f056a51b9c80eee2a51"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "readmitted": 2, "readmissions": 2, "ttftP95Us": 26000, "rowsSha256": "04eec838509987f5a63f0fc7b9b85c32e54be5f75dc931499d23b1a1a47a54fc"},
+            {"qualified": 48, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 25000, "rowsSha256": "981439a1cbb061b41ba0ba88e48d3ef346f007e2e01f3f61f903691b3b3f22c3"},
+            {"qualified": 48, "queued": 36, "readmitted": 2, "readmissions": 2, "ttftP95Us": 26500, "rowsSha256": "d73812a9297d969d0cc29690f2262d199546d476da0c58ac52f72d749811a7f2"},
+            {"qualified": 48, "queued": 36, "readmitted": 2, "readmissions": 2, "ttftP95Us": 26500, "rowsSha256": "835f827d047e904908ac499fa4535fc74b1e9085310b196e551083c98f36a631"},
+            {"qualified": 48, "queued": 36, "readmitted": 0, "readmissions": 0, "ttftP95Us": 25000, "rowsSha256": "d25ecf7fd60d02511d7049731912919a891dc47f66dec3b04e263ff0a759a2f2"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "heldout-tokens",
+      "promptTokens": 96,
+      "arrivalIntervalMs": 0.5,
+      "kvBlocksPerRank": 128,
+      "workloadSha256": "d719ac47f36366154d30bba053fb2445e72857c0c54abffb5cc6c9b430c1ea71",
+      "manifestSha256": "21eb3baf9732c6140e99d928f778c39d54dacb0d4f99287e4476419e3d91d885",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 22, "queued": 0, "readmitted": 4, "readmissions": 4, "ttftP95Us": 59000, "rowsSha256": "81dc498ab3d6e1513224fcfbd5d1bdd352aad725c9f7da5f6293df029f17d684"},
+            {"qualified": 22, "queued": 0, "readmitted": 4, "readmissions": 4, "ttftP95Us": 59000, "rowsSha256": "9482a3d3e9b094f8cf52e02ef707a5b03b9d0d2701fc6beb8a23f108772547fa"},
+            {"qualified": 22, "queued": 0, "readmitted": 4, "readmissions": 4, "ttftP95Us": 59000, "rowsSha256": "fbe45eed0671d648457f040c0795093352d2b44b6f5f8ef0d599a4489415e091"},
+            {"qualified": 22, "queued": 0, "readmitted": 4, "readmissions": 4, "ttftP95Us": 59000, "rowsSha256": "e64b8a0f86f793614a940dbee876ec52a27cffedf43553c4fc21a025877f9eff"},
+            {"qualified": 22, "queued": 0, "readmitted": 4, "readmissions": 4, "ttftP95Us": 59000, "rowsSha256": "db41f3b21dbca34a28cb93a91143ff7ff41dd204d36819706d5748d480b7903c"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "f18f5bc7c006e8e928daa154b589123c1859d48603b3bee6542399f6e5bf55f1"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "f18f5bc7c006e8e928daa154b589123c1859d48603b3bee6542399f6e5bf55f1"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "f18f5bc7c006e8e928daa154b589123c1859d48603b3bee6542399f6e5bf55f1"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "f18f5bc7c006e8e928daa154b589123c1859d48603b3bee6542399f6e5bf55f1"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "9baaf039519930f6e2145883611989f493096814b218b897fed999f9c07e4128"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 22, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 59000, "rowsSha256": "fd32e1d4c004b8fecf5be01841adf90cf6477034a4a113f1889a6863350a817c"},
+            {"qualified": 22, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 59000, "rowsSha256": "fd32e1d4c004b8fecf5be01841adf90cf6477034a4a113f1889a6863350a817c"},
+            {"qualified": 22, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 59000, "rowsSha256": "d8ff12739cb264dc438ec351cfa011cca3f30b766b632f90ed17f5c9a5136a15"},
+            {"qualified": 22, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 59000, "rowsSha256": "e72f21827065317e3448a537c5ed0b4a3375e2998bee383bca7976274481f229"},
+            {"qualified": 22, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 59000, "rowsSha256": "39c18e26fac3ff42b35a3e22fd5acd5c88d33e8ec67f22a9b78bc82435c65422"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "heldout-tokens",
+      "promptTokens": 96,
+      "arrivalIntervalMs": 0.5,
+      "kvBlocksPerRank": 176,
+      "workloadSha256": "d719ac47f36366154d30bba053fb2445e72857c0c54abffb5cc6c9b430c1ea71",
+      "manifestSha256": "8ec6bfbadb37233f33ad746a2a3d290df9bfe9ede881098b2059a1f0b9f6c748",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 28, "queued": 0, "readmitted": 6, "readmissions": 6, "ttftP95Us": 46500, "rowsSha256": "c4262344ade42d55905cd61dd25178f4ac3e9e3290ae9175747b1973c3a60449"},
+            {"qualified": 28, "queued": 0, "readmitted": 6, "readmissions": 6, "ttftP95Us": 46500, "rowsSha256": "85504c53970bc4f3c8d09826a942925ede0889a48e28efcabeddab6fc9cbe0e8"},
+            {"qualified": 28, "queued": 0, "readmitted": 6, "readmissions": 6, "ttftP95Us": 46000, "rowsSha256": "bf9ecf484c939bf05e21841bd1229820ec73b0b1022420484f830e6d7d9c467d"},
+            {"qualified": 28, "queued": 0, "readmitted": 6, "readmissions": 6, "ttftP95Us": 46500, "rowsSha256": "93f6d5629ddee990f7b5189be4c2902c5d7b9d9fc4240f87b9cf68deaec10fce"},
+            {"qualified": 28, "queued": 0, "readmitted": 6, "readmissions": 6, "ttftP95Us": 46000, "rowsSha256": "a2c95a5dd3865ccd1bec0544d896cfd2ceff84c41d4e3d972e924c04fc323097"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "9baaf039519930f6e2145883611989f493096814b218b897fed999f9c07e4128"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "9baaf039519930f6e2145883611989f493096814b218b897fed999f9c07e4128"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "9baaf039519930f6e2145883611989f493096814b218b897fed999f9c07e4128"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "f18f5bc7c006e8e928daa154b589123c1859d48603b3bee6542399f6e5bf55f1"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "f18f5bc7c006e8e928daa154b589123c1859d48603b3bee6542399f6e5bf55f1"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 28, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 47000, "rowsSha256": "6761d77c9945efacff32205a339f50cf02e8442955fe8344da9589e10e622ff8"},
+            {"qualified": 28, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 47000, "rowsSha256": "6761d77c9945efacff32205a339f50cf02e8442955fe8344da9589e10e622ff8"},
+            {"qualified": 28, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 47000, "rowsSha256": "c3eded0f7fe226d3a69629b01e84782553d831e5976adeb7ec46107234c53453"},
+            {"qualified": 28, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 47000, "rowsSha256": "b99f978dbffe475fa0b651bad8f92bd92ffd5ca402ffacdc3fd45457d5361749"},
+            {"qualified": 28, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 47000, "rowsSha256": "e0827ea5d33991be5683440abc21b5287cf42c170cfad1df465ead20d195e41f"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "heldout-tokens",
+      "promptTokens": 96,
+      "arrivalIntervalMs": 0.5,
+      "kvBlocksPerRank": 192,
+      "workloadSha256": "d719ac47f36366154d30bba053fb2445e72857c0c54abffb5cc6c9b430c1ea71",
+      "manifestSha256": "4b75d25d31827b5fd5ac87eefd5d4b5b5f7ae793626838b8de12d4ec48263758",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 36, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 39000, "rowsSha256": "e8f14cba67950dada9fc1e7703e06e48c9b46529af03ebd05824b6a1a520dbd8"},
+            {"qualified": 36, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 39000, "rowsSha256": "9a2c110b402426958969d6f59651023e0f3fd011587a6a26dfe7986b03b97dd5"},
+            {"qualified": 36, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 39500, "rowsSha256": "c4d3fac23f573af4fae6543c978794214448ad02929117653ad91385162aec2e"},
+            {"qualified": 36, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 39500, "rowsSha256": "78410f8717e70e12c6f979e5a27ccc2beccbfc1deb9aac73ceba78f12d7b37e7"},
+            {"qualified": 36, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 39500, "rowsSha256": "36c5f0fceab4fb00ddbea4a4ddd5524ee5c40e3cd33332eb7cc211f88420e5d2"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "f18f5bc7c006e8e928daa154b589123c1859d48603b3bee6542399f6e5bf55f1"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "f18f5bc7c006e8e928daa154b589123c1859d48603b3bee6542399f6e5bf55f1"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "f18f5bc7c006e8e928daa154b589123c1859d48603b3bee6542399f6e5bf55f1"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "9baaf039519930f6e2145883611989f493096814b218b897fed999f9c07e4128"},
+            {"qualified": 12, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 111000, "rowsSha256": "9baaf039519930f6e2145883611989f493096814b218b897fed999f9c07e4128"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 30, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 45000, "rowsSha256": "c71ddd4b719edd3db5c7d1342f434dae021e260bcf24aec68719342f56a02035"},
+            {"qualified": 30, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 45000, "rowsSha256": "c5e2e72be3ad5982564c70c45bb2e03c3c313d12824540b3315f4e4fa6a312fb"},
+            {"qualified": 30, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 45000, "rowsSha256": "cbcf2f9865cb93d4b8f0c9c22dc74e830c994f94c79a6c10ae65a8400a249f9d"},
+            {"qualified": 30, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 45000, "rowsSha256": "cbcf2f9865cb93d4b8f0c9c22dc74e830c994f94c79a6c10ae65a8400a249f9d"},
+            {"qualified": 30, "queued": 40, "readmitted": 0, "readmissions": 0, "ttftP95Us": 45000, "rowsSha256": "b140be8ec0097f3fda5c0224275738d024ccc32b98a6a0dec05607e5b3eece59"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "heldout-rate",
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.75,
+      "kvBlocksPerRank": 128,
+      "workloadSha256": "dd849517ecfad86119e34d7ff7250520acdc8d711a235a1cdecfeb1f364350c8",
+      "manifestSha256": "1a33469dfe1f2d74465b993a2c4eb893b29c1479a883cc478a13f601515dff3a",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 46, "queued": 0, "readmitted": 10, "readmissions": 10, "ttftP95Us": 30000, "rowsSha256": "b03def3c017f2d00a558ae261fe48727f0d68f96708bf3af315f67bc51a0c789"},
+            {"qualified": 46, "queued": 0, "readmitted": 10, "readmissions": 10, "ttftP95Us": 30000, "rowsSha256": "dd1fc2a87408d5e44c44898d1b8619cb3ac84caf8fa75a7a945422fd151a1166"},
+            {"qualified": 47, "queued": 0, "readmitted": 10, "readmissions": 10, "ttftP95Us": 30000, "rowsSha256": "3f5cc484235e6b6198a0ed57a49e2d33f2ca44854de606357dede70407eed72c"},
+            {"qualified": 46, "queued": 0, "readmitted": 10, "readmissions": 10, "ttftP95Us": 30000, "rowsSha256": "76ffa72591eba9367d76335561727a00cacb36c2e177d32c19b4d7bc2362bfa8"},
+            {"qualified": 46, "queued": 0, "readmitted": 10, "readmissions": 10, "ttftP95Us": 30000, "rowsSha256": "fd91be7351b06250bd344807a8ce83409ed03ece14461507787b44fca182b2d0"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "49da76d9f4ffb67a421f27ff2d5cb788ffef83284f9a86b88c64fb4a6af737da"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "8b4d62a9e9edc620404ce43746c13bf3dbc54c4531cba287e804d0852362de81"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "49da76d9f4ffb67a421f27ff2d5cb788ffef83284f9a86b88c64fb4a6af737da"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "8b4d62a9e9edc620404ce43746c13bf3dbc54c4531cba287e804d0852362de81"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "8b4d62a9e9edc620404ce43746c13bf3dbc54c4531cba287e804d0852362de81"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 46, "queued": 30, "readmitted": 10, "readmissions": 10, "ttftP95Us": 30000, "rowsSha256": "7679a95b6a7351ea056f90e2cff4e033d872853e2c1aa63ae1cdf61657be19c3"},
+            {"qualified": 46, "queued": 30, "readmitted": 10, "readmissions": 10, "ttftP95Us": 30000, "rowsSha256": "73ae9d0dad7c2b54618d8ae59d0f44053a306fe1afc79571b3d4886b63a44e29"},
+            {"qualified": 47, "queued": 29, "readmitted": 10, "readmissions": 10, "ttftP95Us": 29750, "rowsSha256": "8f22b6987602d9828ef655d6128f13ec5e6cd730fe43f68be4d3db0297d25bad"},
+            {"qualified": 47, "queued": 29, "readmitted": 10, "readmissions": 10, "ttftP95Us": 29750, "rowsSha256": "c6b6c5272ed37b7a7d32803952a1bc6ed2ae345f5f75e26f4b82cf7525ca0cc7"},
+            {"qualified": 47, "queued": 29, "readmitted": 10, "readmissions": 10, "ttftP95Us": 29750, "rowsSha256": "99bcf289b10f3539f6b16ea46e55e9dc688256e1c0d17ccd61f5fffdef0129b0"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "heldout-rate",
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.75,
+      "kvBlocksPerRank": 176,
+      "workloadSha256": "dd849517ecfad86119e34d7ff7250520acdc8d711a235a1cdecfeb1f364350c8",
+      "manifestSha256": "fc98a9437003b4257588ac79a593ebc3af33fc7b36f505c02f4627301cdf2296",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 16500, "rowsSha256": "6e763dec57cf8a39e872392fcf4b602a007ddbd399b5bdf8d9da88d308167a91"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 16750, "rowsSha256": "62f76220810f5476ac83ed68ddb7fccf15d2a869cc18d6d8593f817e70c6a298"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 17000, "rowsSha256": "1068347f9430022e47b1dfb5061eb78ecaefd8bdfb3304e8a1d559f644dc68a4"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 16750, "rowsSha256": "864d4a545dbdfb84a7a2620d9c2679caead9d60c67d3a729da36ba9a20e5252c"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 17000, "rowsSha256": "5b155a732547ed823e54d33d70c75f7e88b6fe4dfe6bc6beff2d4afe80d3b321"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "49da76d9f4ffb67a421f27ff2d5cb788ffef83284f9a86b88c64fb4a6af737da"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "49da76d9f4ffb67a421f27ff2d5cb788ffef83284f9a86b88c64fb4a6af737da"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "49da76d9f4ffb67a421f27ff2d5cb788ffef83284f9a86b88c64fb4a6af737da"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "8b4d62a9e9edc620404ce43746c13bf3dbc54c4531cba287e804d0852362de81"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "49da76d9f4ffb67a421f27ff2d5cb788ffef83284f9a86b88c64fb4a6af737da"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 48, "queued": 30, "readmitted": 0, "readmissions": 0, "ttftP95Us": 17000, "rowsSha256": "1380b091d82f0c01e3e85754925adda608ce824a24ca4d15859b22e1264fbf08"},
+            {"qualified": 48, "queued": 29, "readmitted": 0, "readmissions": 0, "ttftP95Us": 16750, "rowsSha256": "f602006fd75d2dfa7f2b7f5f6aecce212672b609e22fba223bd889539629091c"},
+            {"qualified": 48, "queued": 29, "readmitted": 0, "readmissions": 0, "ttftP95Us": 16750, "rowsSha256": "9442b36c9a7f83972a48ebf6c2380218146f5ad4f002257bbe1ddf5f25dffb75"},
+            {"qualified": 48, "queued": 30, "readmitted": 0, "readmissions": 0, "ttftP95Us": 17000, "rowsSha256": "e397bcfc2a1e59e76f2be8effe344099e108aa95f327ce4f165dc0746d9f04ec"},
+            {"qualified": 48, "queued": 29, "readmitted": 0, "readmissions": 0, "ttftP95Us": 16750, "rowsSha256": "d23fe248ca180a0b74ba5bfcba91fde551ba9e8c3e2327405c938f52b10e86fd"}
+          ]
+        }
+      ]
+    },
+    {
+      "role": "heldout-rate",
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.75,
+      "kvBlocksPerRank": 192,
+      "workloadSha256": "dd849517ecfad86119e34d7ff7250520acdc8d711a235a1cdecfeb1f364350c8",
+      "manifestSha256": "0ede5d17c134a68dcc320d6dd9fb1bc54f70a64f565f06e3d9bcc415e2b54da7",
+      "cells": [
+        {
+          "effectivePrefillThreshold": null,
+          "samples": [
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 15250, "rowsSha256": "e314159cfeb0cc5f6364f6a27a883d5b6c2ae57d0d245b9432ead0d2f0a982ab"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 15250, "rowsSha256": "0890ca0384ea0d02daa24222e9823a26fa5454f15c111dcd0738183bfcc6b71c"},
+            {"qualified": 48, "queued": 0, "readmitted": 2, "readmissions": 2, "ttftP95Us": 16500, "rowsSha256": "6ca8b4ddea8b2914e0e926d44d10824a5df4cb3799534d1e1f7235e792cbcfe7"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 14750, "rowsSha256": "0fdbb8cdece3277b095415a485abb138ee44fd1f65feca9f2699044d2d79eccc"},
+            {"qualified": 48, "queued": 0, "readmitted": 0, "readmissions": 0, "ttftP95Us": 15250, "rowsSha256": "70c5ce7db6b7f8f19cb0c0770c2a49e58ebee4473e93a7a610ec4bfb45590f63"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 33.6,
+          "samples": [
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "8b4d62a9e9edc620404ce43746c13bf3dbc54c4531cba287e804d0852362de81"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "8b4d62a9e9edc620404ce43746c13bf3dbc54c4531cba287e804d0852362de81"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "49da76d9f4ffb67a421f27ff2d5cb788ffef83284f9a86b88c64fb4a6af737da"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "49da76d9f4ffb67a421f27ff2d5cb788ffef83284f9a86b88c64fb4a6af737da"},
+            {"qualified": 24, "queued": 44, "readmitted": 0, "readmissions": 0, "ttftP95Us": 56000, "rowsSha256": "8b4d62a9e9edc620404ce43746c13bf3dbc54c4531cba287e804d0852362de81"}
+          ]
+        },
+        {
+          "effectivePrefillThreshold": 240.0,
+          "samples": [
+            {"qualified": 48, "queued": 29, "readmitted": 0, "readmissions": 0, "ttftP95Us": 14750, "rowsSha256": "9aea7a97dbcaaca749d9f306e9d5ece2b66ed7645df488d9a48961d99d2d2560"},
+            {"qualified": 48, "queued": 30, "readmitted": 0, "readmissions": 0, "ttftP95Us": 15000, "rowsSha256": "eb0e88febffab161f5638009b4a59e3df97c9fdac49aba8ebf15f9674044d9a7"},
+            {"qualified": 48, "queued": 30, "readmitted": 2, "readmissions": 2, "ttftP95Us": 16500, "rowsSha256": "e7c2ef2f998313b1025bbb2fdc5aa66a9c3e1709b61f6bb18d9043fadbf47f76"},
+            {"qualified": 48, "queued": 30, "readmitted": 2, "readmissions": 2, "ttftP95Us": 16500, "rowsSha256": "84157f151079d47fea7962aa49958e1e05a145b51b50d653441cd67f97aa7c46"},
+            {"qualified": 48, "queued": 30, "readmitted": 2, "readmissions": 2, "ttftP95Us": 16500, "rowsSha256": "e7c2ef2f998313b1025bbb2fdc5aa66a9c3e1709b61f6bb18d9043fadbf47f76"}
+          ]
+        }
+      ]
+    }
+  ],
+  "admissionGateScreen": {
+    "kvBlocksPerRank": 128,
+    "manifestSha256": "f1e30c39c731a0c9a749fd6c19a42e02debe89017c1d555d0edbf665bba7ba85",
+    "cells": [
+      {
+        "decodeFraction": null,
+        "maxSequences": 4,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "3a21bb6acdc1d8f276eed9d490d3959c52355842950cd2579cf775f9b7e4cbc1",
+            "p95TtftMs": 45.5,
+            "qualified": 32,
+            "queued": 0,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "b3477fda115a680223cb4bee3177e4cd26dcc140c7ebd96ea498fa484f03d60e",
+            "p95TtftMs": 45.0,
+            "qualified": 32,
+            "queued": 0,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.5,
+        "maxSequences": 4,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "b1275687772b7d6ccca075df854571b85a44d465bbba36f70da300039dbd5a99",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "634a813009f3e557b88e80f5cc70ec611e7d82d89ec856aa9286b2b5dd551880",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.75,
+        "maxSequences": 4,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "e58ed2f9e1664d9a91c7a925c285ad0cac8e115f48cb0a2e0d588e0a6348a372",
+            "p95TtftMs": 46.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "ff6ccb568c6190c35acf7f117752b6df1a1fbc9d00b34c8680606cad9bbb295e",
+            "p95TtftMs": 46.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.875,
+        "maxSequences": 4,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "2f4c16dd13a674bd1e20a73f847fb570b51e6c0639ac35020500169d18506f1a",
+            "p95TtftMs": 45.0,
+            "qualified": 32,
+            "queued": 36,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "21db62d72bd282394861d817ca09692efdd9bf09646d2cb5742b6d9360f0965f",
+            "p95TtftMs": 45.0,
+            "qualified": 32,
+            "queued": 36,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": null,
+        "maxSequences": 4,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "383a132e6cbaeb1c60c67abbb1f70d8a2e2edcf0f2ef60d6ed9511498c7d2604",
+            "p95TtftMs": 45.0,
+            "qualified": 32,
+            "queued": 36,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "9ff3ffeb7baac8524d86e37eba41620feb53c44509a602c5e909bf71d8ec0dae",
+            "p95TtftMs": 45.0,
+            "qualified": 32,
+            "queued": 36,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.5,
+        "maxSequences": 4,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "500bcc1c0b02571369ef4111e227448645532a9c90b545f49094c120aa751f5d",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "9e2ff8484c3ab5e6492ab72f5ef68153cb5b32d0cb492668115318bf14017512",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.75,
+        "maxSequences": 4,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "6522af4cf359bf75c96d70b64acb06d161a9e01a99a945ff4619c975db2a737e",
+            "p95TtftMs": 46.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "8fd96d430f5d607847b81555e40be0b6f141ef0c9253de0303117b9cce3fb8b7",
+            "p95TtftMs": 46.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.875,
+        "maxSequences": 4,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "d16a4910a222f3862d942aa999b1837813ccbfc0e382a04d55a39af602e99895",
+            "p95TtftMs": 45.0,
+            "qualified": 32,
+            "queued": 36,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "d16a4910a222f3862d942aa999b1837813ccbfc0e382a04d55a39af602e99895",
+            "p95TtftMs": 45.0,
+            "qualified": 32,
+            "queued": 36,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": null,
+        "maxSequences": 6,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "9f0221691a88359217885f20ea9322773f77c517a393442823c23f5bc933f092",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 0,
+            "readmissions": 10,
+            "readmitted": 10
+          },
+          {
+            "nativeRowsSha256": "2ab70742bc6717591103fbb4e507039f88394d0e67fd71eec832dc016bfbeb1d",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 0,
+            "readmissions": 10,
+            "readmitted": 10
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.5,
+        "maxSequences": 6,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "1375c89b636ebb18b99605127a0645fc4a1400bb31e4a00eaf3010fc147f0c83",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "1375c89b636ebb18b99605127a0645fc4a1400bb31e4a00eaf3010fc147f0c83",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.75,
+        "maxSequences": 6,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "7a222a7a788b15b5de510e3ceef815ee2cc7973f5c07ef443218e052b5917384",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "a9f8758fce466a1845d8d7778df368dec08000d0f116a98aeceeeccafb44b3e4",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.875,
+        "maxSequences": 6,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "8aa592c4d4e14f27f68fd854704dc0f08c64f1075118c9a87e5e611b2b0ec0c9",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          },
+          {
+            "nativeRowsSha256": "c25b7767f699987b1cc8a3a52dbb57ec0b754f621be35d5bca230dcb14704a06",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          }
+        ]
+      },
+      {
+        "decodeFraction": null,
+        "maxSequences": 6,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "b7c84f166fd23a443efc50e2ea7c3a26e015513ac32b63752ae63fb2a143d67b",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 36,
+            "readmissions": 10,
+            "readmitted": 10
+          },
+          {
+            "nativeRowsSha256": "b5c1f56a041f29f5f3e50850ccdb3ce0936fd9a87dd429e16f16a0b475ab2b0f",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 36,
+            "readmissions": 10,
+            "readmitted": 10
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.5,
+        "maxSequences": 6,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "500bcc1c0b02571369ef4111e227448645532a9c90b545f49094c120aa751f5d",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "634a813009f3e557b88e80f5cc70ec611e7d82d89ec856aa9286b2b5dd551880",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.75,
+        "maxSequences": 6,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "f68b01fb760bad7b96fb85680041c8dd699971e871f572bc91e5bb595f2a2a6d",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "835b37e2d30bded5497864cba5fd2133c8bfe3d6bc1acf1901541b1d7bdcea37",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.875,
+        "maxSequences": 6,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "09bd1425459fbc9649b5ee847df8790e1260214e05e9fafa6f0119b5da010226",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          },
+          {
+            "nativeRowsSha256": "70001801888c4f931f3627f5a4ef0d1b789ac9ab99af6054c5e21c59dd2b2931",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          }
+        ]
+      },
+      {
+        "decodeFraction": null,
+        "maxSequences": 8,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "6f334a1d6590fc2b3cbda764c55c53bc5df03b9e97ce81814801a4d4575118f6",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 0,
+            "readmissions": 10,
+            "readmitted": 10
+          },
+          {
+            "nativeRowsSha256": "a5eefc0f1ecb0a6ce851e52f5d68cd247860bfedadda4fb44fa47ddc7dd61192",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 0,
+            "readmissions": 10,
+            "readmitted": 10
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.5,
+        "maxSequences": 8,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "ce72894d95cc7ab04b19cd85ef5768e40873bc638e470167c0dba6816cdcfa90",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "500bcc1c0b02571369ef4111e227448645532a9c90b545f49094c120aa751f5d",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.75,
+        "maxSequences": 8,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "ec25e2df80ff11e8cd5335af22c924d50679ce65a6b1f4b27f300614b2b7cba6",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "b684f2b2791224ab8973a65ff6c9eabd0a0330ac2df44fdf76c0577dce88cf8e",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.875,
+        "maxSequences": 8,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "b9354ae9203628e3180f62519dae1e3aaa98b6e3ec19eb2256747489aa1352eb",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          },
+          {
+            "nativeRowsSha256": "8aa592c4d4e14f27f68fd854704dc0f08c64f1075118c9a87e5e611b2b0ec0c9",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          }
+        ]
+      },
+      {
+        "decodeFraction": null,
+        "maxSequences": 8,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "b5c1f56a041f29f5f3e50850ccdb3ce0936fd9a87dd429e16f16a0b475ab2b0f",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 36,
+            "readmissions": 10,
+            "readmitted": 10
+          },
+          {
+            "nativeRowsSha256": "4eceafe075c1c4431e3a217de4c5d81ae0ccf5ce3f66524afd54d31f5b8af21d",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 36,
+            "readmissions": 10,
+            "readmitted": 10
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.5,
+        "maxSequences": 8,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "1375c89b636ebb18b99605127a0645fc4a1400bb31e4a00eaf3010fc147f0c83",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "9e2ff8484c3ab5e6492ab72f5ef68153cb5b32d0cb492668115318bf14017512",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.75,
+        "maxSequences": 8,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "07ba450ea9ac6a3ec2dca6dbefc222bbc9994d7d5958aabca7d1015c54195d98",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "a9f8758fce466a1845d8d7778df368dec08000d0f116a98aeceeeccafb44b3e4",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.875,
+        "maxSequences": 8,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "c9b612ef46f0a50c99309b2a4bd4fcd0af67d8c6343e3f3c342663cb09b2318b",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          },
+          {
+            "nativeRowsSha256": "b538079a5eddbe50199538fdad98b4c48873c7f956effe9326cd1d7c6abf63dd",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          }
+        ]
+      },
+      {
+        "decodeFraction": null,
+        "maxSequences": 16,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "3ab38061d281fd7f1c8719a8647061c146ee22704ab5e04baf4d9dbd4b609051",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 0,
+            "readmissions": 10,
+            "readmitted": 10
+          },
+          {
+            "nativeRowsSha256": "66a9e589c5de1b4d7072a907d488c0af2ba89ebf78d55eeb7ae6cf1b7225a88d",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 0,
+            "readmissions": 10,
+            "readmitted": 10
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.5,
+        "maxSequences": 16,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "ce72894d95cc7ab04b19cd85ef5768e40873bc638e470167c0dba6816cdcfa90",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "8df1ef50c99fdcb7f60ff7de44741e5b7c22b3b4fa00c47b208a2e43051928c3",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.75,
+        "maxSequences": 16,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "f68b01fb760bad7b96fb85680041c8dd699971e871f572bc91e5bb595f2a2a6d",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "f68b01fb760bad7b96fb85680041c8dd699971e871f572bc91e5bb595f2a2a6d",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.875,
+        "maxSequences": 16,
+        "prefillCutoff": null,
+        "samples": [
+          {
+            "nativeRowsSha256": "b9354ae9203628e3180f62519dae1e3aaa98b6e3ec19eb2256747489aa1352eb",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          },
+          {
+            "nativeRowsSha256": "9f60ae8d8b46d1f682ac492dc493bd62db5992010eaefcac79f320b55a107a83",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          }
+        ]
+      },
+      {
+        "decodeFraction": null,
+        "maxSequences": 16,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "01d8951108229b2cee11b99e348c6795259fe3688772f39bebab5119bf09a287",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 36,
+            "readmissions": 10,
+            "readmitted": 10
+          },
+          {
+            "nativeRowsSha256": "5919aef489cee753b46807be0c2fbdf9740c6374e601a5083f0da5ef4d9b5a09",
+            "p95TtftMs": 40.0,
+            "qualified": 36,
+            "queued": 36,
+            "readmissions": 10,
+            "readmitted": 10
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.5,
+        "maxSequences": 16,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "ce72894d95cc7ab04b19cd85ef5768e40873bc638e470167c0dba6816cdcfa90",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "b1275687772b7d6ccca075df854571b85a44d465bbba36f70da300039dbd5a99",
+            "p95TtftMs": 55.0,
+            "qualified": 24,
+            "queued": 40,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.75,
+        "maxSequences": 16,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "a3f7ba66a30533e953b77b340132044364c6c4033f69a3b7e6c49e30e3bca4ab",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          },
+          {
+            "nativeRowsSha256": "a15efaea71a8ca979d8149062843cfdfc33f5d9101a2fbe148b2d7b9ccd9e8c9",
+            "p95TtftMs": 45.0,
+            "qualified": 30,
+            "queued": 38,
+            "readmissions": 0,
+            "readmitted": 0
+          }
+        ]
+      },
+      {
+        "decodeFraction": 0.875,
+        "maxSequences": 16,
+        "prefillCutoff": 240,
+        "samples": [
+          {
+            "nativeRowsSha256": "fda4ad0e1f07a60b61925f0e32914174366057f10983f65f9189e67bb499cb45",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          },
+          {
+            "nativeRowsSha256": "c7d1c876eff9d60751ba8b96cc08f19a79e77232f4e0b4eb5759e4aa9252780a",
+            "p95TtftMs": 40.0,
+            "qualified": 34,
+            "queued": 36,
+            "readmissions": 8,
+            "readmitted": 8
+          }
+        ]
+      }
+    ]
+  }
+}
