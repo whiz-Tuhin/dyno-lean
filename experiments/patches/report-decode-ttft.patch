@@ -1,0 +1,80 @@
+--- a/lib/frontend/protocols/src/request_state/tracker.rs
++++ b/lib/frontend/protocols/src/request_state/tracker.rs
+@@ -355,6 +355,22 @@
+         )
+     }
+ 
++    /// Time to the first response token. A remote prefill token is internal to the handoff.
++    fn response_ttft_ms(&self) -> Option<f64> {
++        if let Some(first_token) = self.decode_first_token_time.get() {
++            return Some(
++                first_token
++                    .duration_since(self.request_received)
++                    .as_secs_f64()
++                    * 1000.0,
++            );
++        }
++        if self.phase() == RequestPhase::Aggregated {
++            return self.ttft_ms();
++        }
++        None
++    }
++
+     pub fn total_time_ms(&self) -> Option<f64> {
+         let finish = (*self.request_finish_time.lock())?;
+         Some(finish.duration_since(self.request_received).as_secs_f64() * 1000.0)
+@@ -680,7 +696,7 @@
+             request_received_ms: self.request_received_epoch_ms,
+             prefill_wait_time_ms: self.prefill_wait_time_ms(),
+             prefill_time_ms: self.prefill_time_ms(),
+-            ttft_ms: self.ttft_ms(),
++            ttft_ms: self.response_ttft_ms(),
+             total_time_ms: self.total_time_ms(),
+             kv_hit_rate: self.kv_hit_rate(),
+             router_queue_depth: self.router_queue_depth(),
+@@ -762,6 +778,45 @@
+     }
+ 
+     #[test]
++    fn response_ttft_uses_decode_instead_of_remote_prefill() {
++        let tracker = RequestTracker::new();
++        let received = tracker.request_received;
++        let prefill = Duration::from_millis(20);
++        let decode = Duration::from_millis(65);
++
++        *tracker.phase.lock() = RequestPhase::Prefill;
++        assert!(tracker.first_token_time.set(received + prefill).is_ok());
++        assert_eq!(tracker.get_timing_info().ttft_ms, None);
++
++        *tracker.phase.lock() = RequestPhase::Decode;
++        assert_eq!(tracker.get_timing_info().ttft_ms, None);
++        assert!(
++            tracker
++                .decode_first_token_time
++                .set(received + decode)
++                .is_ok()
++        );
++        assert_eq!(
++            tracker.get_timing_info().ttft_ms,
++            Some(decode.as_secs_f64() * 1000.0)
++        );
++        assert_eq!(tracker.ttft_ms(), Some(prefill.as_secs_f64() * 1000.0));
++    }
++
++    #[test]
++    fn response_ttft_preserves_aggregate_and_decode_only_timing() {
++        let aggregate = RequestTracker::new();
++        aggregate.record_first_token();
++        assert_eq!(aggregate.get_timing_info().ttft_ms, aggregate.ttft_ms());
++
++        let bypass = RequestTracker::new();
++        *bypass.phase.lock() = RequestPhase::Decode;
++        bypass.record_decode_first_token();
++        assert_eq!(bypass.get_timing_info().ttft_ms, bypass.response_ttft_ms());
++        assert!(bypass.get_timing_info().ttft_ms.is_some());
++    }
++
++    #[test]
+     fn test_avg_itl_ms() {
+         let tracker = RequestTracker::new();
+         tracker.record_first_token();
