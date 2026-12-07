@@ -28,7 +28,7 @@ The first conditional comparison uses the sealed short/long prompt mix from `408
 
 1. Seal a workload and a falsifiable prediction. Record the current policy, candidate, expected effect, mechanism, and what would disprove it. Keep changes in private campaign branches.
 2. Screen the candidate against native Dynamo Mocker and an equal-budget parameter sweep. Save A/A variation and failed predictions. Use the replay to rank candidates and select rates for hardware trials.
-3. Measure on GB300 with the same workload, warmup, model, engine build and GPU count. Record the settings the running processes report. Use the client clock for SLOs, and join router choices and engine counters to the same requests where available.
+3. Measure on GB300 or Vera Rubin with the same workload, warmup, model, engine build and GPU count within a pair. Record the settings the running processes report. Use the client clock for SLOs, and join router choices and engine counters to the same requests where available. [Vera Rubin campaign](VERA-RUBIN.md)
 4. Run `check-codesign` to verify scheduled offers, latency accounting and sealed output digests. Use `check-handoff` for captures with the required per-attempt block events. Missing route or reservation evidence limits what can be concluded about that mechanism. [Checker commands](../README.md#compare-changes-to-dynamo-and-an-engine-together)
 5. Promote only a gain that exceeds A/A variation and repeats under a held-out load or workload. Record regressions and inconclusive runs alongside the wins. The campaign tracker holds the hypothesis, branch and revision, settings, job IDs, receipts, verdict, and next decision. [Experiment tracker](EXPERIMENT-TRACKER.md)
 
@@ -42,3 +42,4 @@ Native tests cover API and failure behavior. Lean checks the invariants and comp
 | `campaign/dynamo-router-performance` | Router experiment design and implementation |
 | `campaign/dynamo-ttft-reporting` | Candidate Dynamo timing correction and native build |
 | `campaign/dynamo-handoff-output` | Isolated token-divergence investigation |
+| `campaign/dynamo-vera-rubin` | Vera Rubin serving, AgentX, and AgentPerf v2 |

@@ -191,6 +191,7 @@ def snapshot(state: Path) -> dict:
     isolation = cluster_job(state, "gb300-handoff-isolation.json")
     ttft_build = cluster_job(state, "gb300-ttft-build.json")
     ttft_pair = cluster_job(state, "gb300-ttft-pair.json")
+    rubin = read(state / "vera-rubin.json")
     hardware_checks = []
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
                        ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control),
@@ -223,6 +224,17 @@ def snapshot(state: Path) -> dict:
             hardware_checks.append({"title": title, **job})
             if not active and job["state"] in ("PENDING", "RUNNING"):
                 phase = f"{title} · job {job['jobId']} {job['state'].lower()}"
+    if ttft_pair and ttft_pair["state"] == "COMPLETED":
+        receipt = read(campaign_dashboard.RESULTS / f"gb300-ttft-pair-{ttft_pair['jobId']}.json")
+        if (receipt.get("kind") == "gb300-ttft-pair" and receipt.get("slurmJobId") == ttft_pair["jobId"]
+                and receipt.get("identicalOutputs") is True
+                and all(receipt.get("lean", {}).get(build, {}).get("verdict") == "accepted"
+                        for build in ("baseline", "candidate"))):
+            ttft_pair["result"] = {key: receipt[key] for key in (
+                "timingGatePassed", "identicalOutputs", "offersPerArm", "arms", "candidateP95ErrorLimitMs",
+            )}
+            if not active:
+                phase = f"GB300 TTFT candidate comparison · job {ttft_pair['jobId']} checked"
     for title, job in (("GB300 KVCR smoke", kvcr), ("GB300 KVCR distinct-build smoke", kvcr_distinct)):
         if job:
             hardware_checks.append({"title": title, **job})
@@ -317,6 +329,7 @@ def snapshot(state: Path) -> dict:
             "gb300SglangReference": sglang_reference,
             "gb300NixlSmoke": nixl_smoke, "gb300Topology": topology, "gb300HandoffIsolation": isolation,
             "gb300TtftBuild": ttft_build, "gb300TtftPair": ttft_pair,
+            "veraRubin": {key: rubin.get(key) for key in ("status", "workloads", "updatedAt")} if rubin else None,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}
 

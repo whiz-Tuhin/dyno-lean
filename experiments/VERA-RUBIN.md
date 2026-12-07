@@ -1,0 +1,14 @@
+# Vera Rubin Dynamo campaign
+
+This track measures Dynamo on Vera Rubin with production-scale models. AgentX and AgentPerf v2 have their own workload rules and metrics. General serving candidates must also transfer to a workload held out from tuning. Keep the GPU allocation, model revision, precision, engine build, inputs, and quality policy fixed within each pair.
+
+| Track | First comparison | Evidence required |
+| --- | --- | --- |
+| DeepSeek V4.1 Flash bring-up | One Rubin tray, one TP4 vLLM worker behind Dynamo. Confirm the sealed image, model, GPU placement and natural generation on a bounded request set. | Completed HTTP requests, loaded versions and GPU inventory. This qualifies the runtime for a matched serving pair. |
+| AgentX tuning | Kimi K3.1 Pro on its established multi-node Rubin layout. Start from a known completed recipe and compare a single scheduling or prefill-budget change near the same operating point. | Native AgentX results, identical test policy and scoring, actual serving and allocated GPUs, and repeat order reversed. Record any synthetic acceptance setting so a run cannot be mistaken for natural output quality. |
+| AgentPerf v2 tuning | DeepSeek V4.1 Flash on the model's authorized reference trace and versioned runner. Hold fixed tool waits, actual tool execution mode, lane assignment, model build, offered trace, and sampling. | Official workload and metric version, complete per-request accounting, throughput and interactivity at the same workload conditions. Keep proxy runs labeled as serving or workload-replay checks. |
+| General router and engine gains | Start with prefix placement and prefill/decode scheduling. Hold out another trace distribution, load, model or engine as appropriate to the hypothesis. | Compare against a tuned incumbent and A/A variation. Count transfers, useful tokens, first-token latency and inter-token tails. Require independent confirmation before reporting a general gain. |
+
+Additional lanes are GLM-5.3 full and Muse Spark Open. GLM's first useful cross-model comparison is the prefill chunk budget at fixed total prefill capacity on SGLang. Muse's first useful comparison is its pipeline versus tensor/expert prefill layouts or its prefill/decode scheduling interval, with matched placement and client load. Add Qwen when a qualified recipe and model artifacts are available. Keep each model's evidence and candidate state separate.
+
+Dyno-Lean checks fixed-offer deterministic replays, request accounting, and conformance where the necessary runtime events exist. For native benchmark runs with variable completion lengths, keep the benchmark's own quality and score as authoritative. Record each Slurm job's state, inputs, and receipt before interpreting a result. [Whole-system campaign](DYNAMO-FRONTIER.md#measure-distance-to-a-serving-limit) · [Private live dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#vera-rubin)

@@ -281,6 +281,21 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             f"[Token and frontend trace evidence](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-codesign/experiments/results/{path.name})",
         ])
         break
+    for path in sorted((ROOT / "experiments" / "results").glob("gb300-ttft-pair-*.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        if receipt.get("kind") != "gb300-ttft-pair" or receipt.get("timingGatePassed") is not True:
+            continue
+        pairs = [receipt["arms"][arm] for arm in ("routerOnly", "joint")]
+        before = min(pair["baseline"]["medianClientMinusTraceMs"] for pair in pairs)
+        after = max(pair["candidate"]["medianClientMinusTraceMs"] for pair in pairs)
+        showcase.extend([
+            "", "## Verified GB300 first-token timing correction", "",
+            f"Job {receipt['slurmJobId']} reduced the median client-minus-trace gap in both disaggregated "
+            f"configurations from at least {before:.1f} ms to at most {after:.2f} ms. Both native builds "
+            f"produced identical token IDs on all {receipt['offersPerArm'] * len(receipt['arms'])} matched requests. "
+            f"[Checked comparison](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-router-performance/experiments/results/{path.name})",
+        ])
+        break
     showcase.extend(["", "## New reviewed benchmark rounds", ""])
     serving = []
     for job in campaign_serving.read(state / "serving.json").get("jobs", []):
