@@ -1,4 +1,4 @@
-"""Launch fresh Dynamo and vLLM processes for four settings inside one GPU allocation."""
+"""Launch fresh Dynamo and engine processes for four settings inside one GPU allocation."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for
 
 PENDING = b"dynamo_frontend_router_queue_pending_requests{"
 PREEMPTION = re.compile(rb"(vllm:num_preemptions_total(?:\{.*\})?)\s+([+0-9.eE-]+)(?:\s+\d+)?")
+SGLANG_SCHEDULER = re.compile(r"\bchunked_prefill_size=(\d+), max_prefill_tokens=(\d+)\b")
 
 
 def file_sha256(path: Path) -> str:
@@ -41,7 +42,9 @@ def router_factor(threshold: float | None, token_limit: int | None = None) -> st
     return "prefill-queue:off" if threshold is None else f"prefill-queue:{threshold:g}"
 
 
-def engine_factor(budget: int, kv_blocks: int | None = None) -> str:
+def engine_factor(budget: int, kv_blocks: int | None = None, sglang_prefill_tokens: int | None = None) -> str:
+    if sglang_prefill_tokens is not None:
+        return f"sglang-prefill-chunk:{budget}/max-prefill-tokens:{sglang_prefill_tokens}"
     label = f"vllm-token-budget:{budget}"
     return label if kv_blocks is None else f"{label}/kv-blocks-per-rank:{kv_blocks}"
 
@@ -57,33 +60,37 @@ def model_cards(discovery: Path, model: str) -> list[dict]:
 
 
 def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | None, budget: int,
-                 token_limit: int | None = None, kv_blocks: int | None = None) -> dict:
+                 token_limit: int | None = None, kv_blocks: int | None = None, *,
+                 sglang_prefill_tokens: int | None = None) -> dict:
     actual_threshold = json.loads(dump.read_bytes())["config"]["router_queue_threshold"]
     cards = model_cards(discovery, plan["model"])
     configs = [card["card_json"]["runtime_config"] for card in cards]
-    expected_ranks = 1 if kv_blocks is not None else plan["gpuCount"]
-    expected_cards = plan["gpuCount"] if kv_blocks is not None else 1
+    advertised_budget = budget if sglang_prefill_tokens is None else sglang_prefill_tokens
+    per_gpu = kv_blocks is not None or sglang_prefill_tokens is not None
+    expected_ranks = 1 if per_gpu else plan["gpuCount"]
+    expected_cards = plan["gpuCount"] if per_gpu else 1
     observed = {(cfg["max_num_batched_tokens"], cfg["data_parallel_size"]) for cfg in configs}
-    if (actual_threshold != threshold or observed != {(budget, expected_ranks)}
+    if (actual_threshold != threshold or observed != {(advertised_budget, expected_ranks)}
             or len(configs) != expected_cards):
         raise RuntimeError(f"configuration readback differed: threshold={actual_threshold}, workers={observed}")
     capacities = [cfg.get("total_kv_blocks") for cfg in configs]
     if kv_blocks is not None and any(count != kv_blocks for count in capacities):
         raise RuntimeError(f"KV cache blocks per rank differed: expected {kv_blocks}, registered {capacities}")
-    if token_limit is not None and (actual_threshold is None or actual_threshold * budget != token_limit):
+    if token_limit is not None and (actual_threshold is None or actual_threshold * advertised_budget != token_limit):
         raise RuntimeError("the loaded fractional threshold does not realize the sealed token limit")
-    return {"router": router_factor(actual_threshold, token_limit), "engine": engine_factor(budget, kv_blocks),
-            "prefillQueueFraction": actual_threshold, "advertisedBatchTokens": budget,
+    return {"router": router_factor(actual_threshold, token_limit),
+            "engine": engine_factor(budget, kv_blocks, sglang_prefill_tokens),
+            "prefillQueueFraction": actual_threshold, "advertisedBatchTokens": advertised_budget,
             "busyAboveTokens": token_limit if token_limit is not None else (
-                None if threshold is None else float(Decimal(str(threshold)) * budget)),
+                None if threshold is None else float(Decimal(str(threshold)) * advertised_budget)),
             "reportedKvBlocks": capacities, "ranksPerWorker": expected_ranks, "modelDeploymentCards": cards}
 
 
-def queue_settings(args, arm: str, budget: int) -> tuple[float | None, int | None]:
+def queue_settings(args, arm: str, advertised_budget: int) -> tuple[float | None, int | None]:
     if arm not in ("routerOnly", "joint"):
         return None, None
     if args.queue_threshold_tokens is not None:
-        return args.queue_threshold_tokens / budget, args.queue_threshold_tokens
+        return args.queue_threshold_tokens / advertised_budget, args.queue_threshold_tokens
     return args.queue_threshold, None
 
 
@@ -147,9 +154,19 @@ def sample_queue(port: int, stop: Event, samples: list[dict]) -> None:
         stop.wait(0.05)
 
 
+def sglang_scheduler_settings(path: Path, chunk: int, capacity: int) -> dict:
+    observed = {tuple(map(int, match.groups())) for line in path.read_text(errors="replace").splitlines()
+                if "scheduler.init_model_worker" in line and (match := SGLANG_SCHEDULER.search(line))}
+    if observed != {(chunk, capacity)}:
+        raise RuntimeError(f"SGLang scheduler did not report chunk {chunk} and prefill capacity {capacity}: {observed}")
+    return {"chunkedPrefillTokens": chunk, "maxPrefillTokens": capacity}
+
+
 def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     budget, kv_blocks = engine_settings(args, arm)
-    threshold, token_limit = queue_settings(args, arm, budget)
+    sglang_capacity = args.sglang_prefill_tokens
+    advertised_budget = budget if sglang_capacity is None else sglang_capacity
+    threshold, token_limit = queue_settings(args, arm, advertised_budget)
     output = args.output / arm
     output.mkdir()
     port = free_port()
@@ -160,17 +177,27 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     ]
     if threshold is not None:
         frontend.extend(["--router-queue-threshold", str(threshold)])
-    dp_size = plan["gpuCount"] if kv_blocks is None else 1
-    worker = [
-        sys.executable, "-m", "dynamo.vllm", "--model", str(args.model_dir), "--served-model-name", plan["model"],
-        "--tensor-parallel-size", "1", "--data-parallel-size", str(dp_size), "--enable-chunked-prefill",
-        "--max-num-batched-tokens", str(budget), "--max-num-seqs", str(args.max_seqs),
-        "--max-model-len", str(args.max_model_len), "--block-size", str(args.block_size),
-        "--gpu-memory-utilization", str(args.gpu_memory_utilization), "--no-enable-prefix-caching", "--enforce-eager",
-    ]
-    if kv_blocks is not None:
-        worker.extend(["--num-gpu-blocks-override", str(kv_blocks)])
-    devices = [None] if kv_blocks is None else common["CUDA_VISIBLE_DEVICES"].split(",")
+    if sglang_capacity is None:
+        dp_size = plan["gpuCount"] if kv_blocks is None else 1
+        worker = [
+            sys.executable, "-m", "dynamo.vllm", "--model", str(args.model_dir), "--served-model-name", plan["model"],
+            "--tensor-parallel-size", "1", "--data-parallel-size", str(dp_size), "--enable-chunked-prefill",
+            "--max-num-batched-tokens", str(budget), "--max-num-seqs", str(args.max_seqs),
+            "--max-model-len", str(args.max_model_len), "--block-size", str(args.block_size),
+            "--gpu-memory-utilization", str(args.gpu_memory_utilization), "--no-enable-prefix-caching", "--enforce-eager",
+        ]
+        if kv_blocks is not None:
+            worker.extend(["--num-gpu-blocks-override", str(kv_blocks)])
+    else:
+        worker = [
+            sys.executable, "-m", "dynamo.sglang", "--model-path", str(args.model_dir),
+            "--served-model-name", plan["model"], "--tp", "1", "--disable-radix-cache", "--disable-cuda-graph",
+            "--chunked-prefill-size", str(budget), "--max-prefill-tokens", str(sglang_capacity),
+            "--max-running-requests", str(args.max_seqs), "--context-length", str(args.max_model_len),
+            "--page-size", str(args.block_size), "--mem-fraction-static", str(args.gpu_memory_utilization),
+        ]
+    per_gpu = kv_blocks is not None or sglang_capacity is not None
+    devices = common["CUDA_VISIBLE_DEVICES"].split(",") if per_gpu else [None]
     telemetry = []
     with TemporaryDirectory(prefix="dyno-lean-gb300-") as temp:
         discovery = Path(temp) / "discovery"
@@ -198,7 +225,12 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 if time.monotonic() >= end or any(child.poll() is not None for child in children):
                     raise RuntimeError("the expected worker cards did not reach discovery")
                 time.sleep(0.1)
-            runtime = read_runtime(dump, discovery, plan, threshold, budget, token_limit, kv_blocks)
+            runtime = read_runtime(dump, discovery, plan, threshold, budget, token_limit, kv_blocks,
+                                   sglang_prefill_tokens=sglang_capacity)
+            if sglang_capacity is not None:
+                runtime["schedulerSettings"] = [sglang_scheduler_settings(
+                    output / f"worker-{rank}.log", budget, sglang_capacity,
+                ) for rank in range(len(workers))]
             require_factors(plan, arm, runtime["router"], runtime["engine"])
             runtime.update(frontendArgv=frontend, workerArgv=worker, warmupRequests=args.warmup)
             (output / "runtime.json").write_bytes(json_bytes(runtime))
@@ -210,7 +242,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         raise RuntimeError("warmup produced a different output length")
                 finally:
                     connection.close()
-            before = [observe_preemptions(worker_port) for worker_port in ports]
+            before = [observe_preemptions(worker_port) if sglang_capacity is None else {} for worker_port in ports]
             stop = Event()
             samples = []
             monitor = Thread(target=sample_queue, args=(port, stop, samples))
@@ -225,7 +257,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             if any(child.poll() is not None for child in children):
                 raise RuntimeError("a serving process exited before the fixed observation window ended")
             for rank, (worker_port, initial) in enumerate(zip(ports, before, strict=True)):
-                after = observe_preemptions(worker_port)
+                after = observe_preemptions(worker_port) if sglang_capacity is None else {}
                 telemetry.append({"worker": rank, "before": initial, "after": after,
                                   "preemptionDelta": preemption_delta(initial, after)})
             (output / "engine-telemetry.json").write_bytes(json_bytes(telemetry))
@@ -252,6 +284,8 @@ def main():
     parser.add_argument("--overlay", type=Path, required=True, help="unpacked matched ARM64 Dynamo wheels")
     parser.add_argument("--base-budget", type=int, required=True)
     parser.add_argument("--engine-budget", type=int, required=True)
+    parser.add_argument("--sglang-prefill-tokens", type=int,
+                        help="use SGLang at this fixed prefill capacity and vary the two chunk sizes")
     parser.add_argument("--base-kv-blocks", type=int, help="override KV blocks per single-GPU worker")
     parser.add_argument("--engine-kv-blocks", type=int, help="change KV blocks per worker in the engine factor")
     parser.add_argument("--gpu-devices", help="comma-separated CUDA device selection within a whole-node allocation")
@@ -272,6 +306,10 @@ def main():
     if "armOrder" in plan and args.order != plan["armOrder"]:
         parser.error("the launch order differs from the sealed plan")
     kv_caps = (args.base_kv_blocks, args.engine_kv_blocks)
+    sglang_capacity = args.sglang_prefill_tokens
+    if sglang_capacity is not None and (any(cap is not None for cap in kv_caps)
+            or sglang_capacity < max(args.base_budget, args.engine_budget)):
+        parser.error("SGLang requires a fixed prefill capacity covering both chunks and no vLLM KV override")
     if any(cap is not None for cap in kv_caps):
         if (any(cap is None or cap <= 0 for cap in kv_caps) or args.base_budget != args.engine_budget
                 or args.base_kv_blocks == args.engine_kv_blocks):
@@ -288,19 +326,22 @@ def main():
         parser.error("invalid arm order, warmup, budget, context length, or GPU settings")
     for arm in args.order:
         budget, kv_blocks = engine_settings(args, arm)
-        threshold, token_limit = queue_settings(args, arm, budget)
-        if token_limit is not None and threshold * budget != token_limit:
-            parser.error(f"the ratio for budget {budget} does not realize the requested token cutoff exactly")
-        require_factors(plan, arm, router_factor(threshold, token_limit), engine_factor(budget, kv_blocks))
+        advertised_budget = budget if sglang_capacity is None else sglang_capacity
+        threshold, token_limit = queue_settings(args, arm, advertised_budget)
+        if token_limit is not None and threshold * advertised_budget != token_limit:
+            parser.error(f"the ratio for budget {advertised_budget} does not realize the requested token cutoff exactly")
+        require_factors(plan, arm, router_factor(threshold, token_limit),
+                        engine_factor(budget, kv_blocks, sglang_capacity))
     common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,
                   HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
     if args.gpu_devices:
         common["CUDA_VISIBLE_DEVICES"] = args.gpu_devices
-    code = ("import json, torch, vllm, dynamo._core as core;"
+    backend = "vllm" if sglang_capacity is None else "sglang"
+    code = (f"import json, torch, {backend}, dynamo._core as core;"
             "print(json.dumps({'core':core.__file__, 'gpuNames':[torch.cuda.get_device_name(i) "
-            "for i in range(torch.cuda.device_count())], 'vllm':vllm.__version__}))")
+            f"for i in range(torch.cuda.device_count())], 'engineVersion':{backend}.__version__" "}))")
     probe = json.loads(subprocess.check_output([sys.executable, "-c", code], env=common, text=True).splitlines()[-1])
     core = Path(probe["core"]).resolve()
     gpu_count = plan["gpuCount"]
@@ -316,15 +357,15 @@ def main():
             or reserved is not None and reserved != str(allocated)
             or any("GB300" not in name for name in probe["gpuNames"])):
         raise RuntimeError("Dynamo overlay or visible and reserved GB300 GPU count differed from the plan")
-    if args.base_kv_blocks is not None:
+    if args.base_kv_blocks is not None or sglang_capacity is not None:
         devices = common.get("CUDA_VISIBLE_DEVICES", ",".join(map(str, range(gpu_count)))).split(",")
         if len(devices) != gpu_count or len(set(devices)) != gpu_count or not all(devices):
-            raise RuntimeError("the KV capacity experiment needs one visible device per worker")
+            raise RuntimeError("the experiment needs one visible device per worker")
         common["CUDA_VISIBLE_DEVICES"] = ",".join(devices)
     args.output.mkdir(parents=True)
     allocation = {
         "order": args.order, "coreSha256": file_sha256(core), "planSha256": digest, "gpuNames": probe["gpuNames"],
-        "modelConfigSha256": file_sha256(args.model_dir / "config.json"), "vllm": probe["vllm"],
+        "modelConfigSha256": file_sha256(args.model_dir / "config.json"), backend: probe["engineVersion"],
         "slurmJobId": os.getenv("SLURM_JOB_ID"), "slurmJobGpus": os.getenv("SLURM_JOB_GPUS"),
         "cudaVisibleDevices": common.get("CUDA_VISIBLE_DEVICES"),
         "usedGpuCount": gpu_count, "allocatedGpuCount": allocated,
@@ -336,7 +377,7 @@ def main():
         print(f"launching {arm}", flush=True)
         results[arm] = launch_arm(args, common, plan, digest, arm)
     (args.output / "launch-receipt.json").write_bytes(json_bytes({
-        "schemaVersion": 1, "kind": "gb300-vllm-codesign-launch", "planSha256": digest,
+        "schemaVersion": 1, "kind": f"gb300-{backend}-codesign-launch", "planSha256": digest,
         "allocationSha256": file_sha256(allocation_path), "arms": results,
     }))
 

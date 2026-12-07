@@ -6,7 +6,9 @@ import unittest
 from unittest.mock import call, patch
 
 from dynosim.capture import json_bytes, sha256
-from experiments.gb300_engine_codesign import free_system_port, preemption_counters, preemption_delta, read_runtime
+from experiments.gb300_engine_codesign import (
+    free_system_port, preemption_counters, preemption_delta, read_runtime, sglang_scheduler_settings,
+)
 from experiments.live_engine_codesign import ARMS, gb300_receipt
 
 
@@ -86,6 +88,29 @@ class GB300CodesignTests(unittest.TestCase):
             telemetry.write_text(json.dumps([]))
             with self.assertRaisesRegex(ValueError, "joint capture or runtime telemetry changed"):
                 gb300_receipt(receipt, "plan", digests)
+
+    def test_sglang_chunk_uses_a_distinct_advertised_prefill_capacity(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dump = root / "frontend.json"
+            dump.write_bytes(json_bytes({"config": {"router_queue_threshold": 1.5}}))
+            cards = root / "v1" / "mdc"
+            cards.mkdir(parents=True)
+            for rank in range(2):
+                (cards / str(rank)).write_bytes(json_bytes({"type": "Model", "card_json": {"display_name": "test",
+                    "runtime_config": {"max_num_batched_tokens": 512, "data_parallel_size": 1}}}))
+            plan = {"model": "test", "gpuCount": 2}
+            for chunk in (128, 512):
+                observed = read_runtime(dump, root, plan, 1.5, chunk, 768, sglang_prefill_tokens=512)
+                self.assertEqual(observed["engine"], f"sglang-prefill-chunk:{chunk}/max-prefill-tokens:512")
+                self.assertEqual(observed["busyAboveTokens"], 768)
+            log = root / "worker.log"
+            log.write_text("scheduler.init_model_worker max_total_num_tokens=1234, "
+                           "chunked_prefill_size=128, max_prefill_tokens=512, max_running_requests=16\n")
+            self.assertEqual(sglang_scheduler_settings(log, 128, 512),
+                             {"chunkedPrefillTokens": 128, "maxPrefillTokens": 512})
+            with self.assertRaisesRegex(RuntimeError, "did not report chunk 512"):
+                sglang_scheduler_settings(log, 512, 512)
 
     def test_cache_override_checks_each_single_gpu_worker(self):
         with TemporaryDirectory() as tmp:

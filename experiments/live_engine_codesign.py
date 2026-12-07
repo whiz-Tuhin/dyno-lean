@@ -173,7 +173,9 @@ def metrics(rows: list[dict]) -> dict:
 def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: list[str] | None = None) -> dict:
     launch_raw = path.read_bytes()
     launch = json.loads(launch_raw)
-    if (launch.get("schemaVersion") != 1 or launch.get("kind") != "gb300-vllm-codesign-launch"
+    backends = {"gb300-vllm-codesign-launch": "vllm", "gb300-sglang-codesign-launch": "sglang"}
+    backend = backends.get(launch.get("kind"))
+    if (launch.get("schemaVersion") != 1 or backend is None
             or launch.get("planSha256") != plan_sha or set(launch["arms"]) != ARMS.keys()):
         raise ValueError("GB300 launch receipt does not cover all four conditions in the sealed plan")
     allocation_raw = (path.parent / "allocation.json").read_bytes()
@@ -182,6 +184,8 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         raise ValueError("allocation receipt changed or used a different plan")
     if arm_order is not None and allocation.get("order") != arm_order:
         raise ValueError("GB300 launch order differs from the sealed plan")
+    if backend == "sglang" and not allocation.get(backend):
+        raise ValueError("SGLang launch receipt is missing its runtime version")
     engagement = {}
     for arm, item in launch["arms"].items():
         digests = item["files"]
@@ -199,7 +203,8 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         if telemetry in digests:
             engagement[arm].update({key: item[key] for key in ("reportedKvBlocks", "ranksPerWorker", "preemptions")})
     return {"launchSha256": sha256(launch_raw), "slurmJobId": allocation["slurmJobId"],
-            "order": allocation.get("order"), "arms": engagement}
+            "order": allocation.get("order"), "backend": backend, "engineVersion": allocation.get(backend),
+            "arms": engagement}
 
 
 def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None) -> dict:

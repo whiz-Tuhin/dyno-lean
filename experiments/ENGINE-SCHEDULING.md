@@ -74,6 +74,12 @@ The extended `check-engine-replay` checker accepts an `engine-replay-queue-compl
 
 To reproduce the high-rate SGLang control, use the same pinned environment and run `python -B -m experiments.engine_queue_budget --backends sglang --output .lake/sglang-queue-threshold-double --arrival-interval-ms 0.5 --absolute-queue-threshold-tokens 64`.
 
+### SGLang hardware qualification
+
+GB300 job `4081356` served an eight-token Qwen3-0.6B response through the pinned Dynamo native build using SGLang 0.5.19. The scheduler reported a 128-token chunk and a 512-token maximum prefill budget. Dynamo's model card advertised the same 512-token budget. This verifies the loaded runtime and serving path for the archived container. [Qualification receipt](results/gb300-sglang-smoke-4081356.json)
+
+Job `4081435` uses the sealed 96 requests/s prompt mix and the 150 ms TTFT, 30 ms mean ITL and 400 ms response limits from the vLLM fixture. It changes only SGLang's chunk size from 128 to 512 on the engine axis while keeping its advertised prefill capacity at 512 in both conditions. The router axis compares queue-off with a 768-token cutoff. The launcher checks scheduler startup logs and the model card for each of two GPU workers. The comparison is within SGLang under one CPU and GPU allocation. Output digests are the same vLLM baseline reference used in the original workload. A reference mismatch leaves the latency ledger valid and the reference-validated count unavailable. The plan seal is `36b0157b7f12b1bd88ea8d2cf6ce35c9fc773f1f9a8e6ccb61b669946f32a127`.
+
 ## vLLM engine readmission and KV capacity
 
 The 80-token-prompt replay contains engine readmissions after Dynamo has already routed the request. The new `engine-replay-admission-completions` ledger checks that the initial engine admission follows any router queue release and precedes the first token. It then checks event order, ordinals, readmission flags, counters, and that all admissions occur by the recorded terminal time. This distinguishes an engine readmission from a second visit to the Dynamo router queue.

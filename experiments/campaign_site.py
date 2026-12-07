@@ -47,6 +47,8 @@ def checked_scheduling(state: Path, job: dict) -> dict | None:
         "arms": {arm: {key: measured[key] for key in metrics} for arm, measured in result["arms"].items()},
         "runtime": result["gb300"]["arms"],
         "order": result["gb300"].get("order"),
+        "backend": result["gb300"].get("backend", "vllm"),
+        "engineVersion": result["gb300"].get("engineVersion"),
         "measurement": result.get("measurement"),
     }
 
@@ -178,14 +180,15 @@ def snapshot(state: Path) -> dict:
     holdout = cluster_job(state, "gb300-codesign-holdout.json")
     client_control = cluster_job(state, "gb300-codesign-client-control.json")
     midpoint = cluster_job(state, "gb300-codesign-midpoint.json")
+    sglang_scheduling = cluster_job(state, "gb300-codesign-sglang.json")
     kvcr = cluster_job(state, "gb300-kvcr-smoke.json")
     kvcr_build = cluster_job(state, "gb300-kvcr-build.json")
     kvcr_distinct = cluster_job(state, "gb300-kvcr-distinct-smoke.json")
-    sglang = cluster_job(state, "gb300-sglang-smoke.json")
+    sglang_smoke = cluster_job(state, "gb300-sglang-smoke.json")
     hardware_checks = []
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
                        ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control),
-                       ("GB300 96 requests/s scheduling", midpoint)):
+                       ("GB300 96 requests/s scheduling", midpoint), ("GB300 SGLang scheduling", sglang_scheduling)):
         if not job:
             continue
         hardware_checks.append({"title": title, **job})
@@ -200,8 +203,15 @@ def snapshot(state: Path) -> dict:
                 job["result"] = result
     if kvcr_build:
         hardware_checks.append({"title": "ARM64 KVCR candidate rebuild", **kvcr_build})
-    if sglang:
-        hardware_checks.append({"title": "GB300 SGLang qualification", **sglang})
+    if sglang_smoke:
+        hardware_checks.append({"title": "GB300 SGLang qualification", **sglang_smoke})
+        if sglang_smoke["state"] == "COMPLETED":
+            receipt = read(campaign_dashboard.RESULTS / f"gb300-sglang-smoke-{sglang_smoke['jobId']}.json")
+            if (receipt.get("kind") == "gb300-sglang-scheduler-smoke" and receipt.get("verified") is True
+                    and str(receipt.get("slurmJobId")) == str(sglang_smoke["jobId"])):
+                sglang_smoke["result"] = {key: receipt[key] for key in (
+                    "sglang", "completionTokens", "advertisedPrefillTokens", "schedulerSettings",
+                )}
     live_checks = [f"{job['title']} {job['jobId']} {job['state'].lower()}"
                    for job in hardware_checks if job["state"] in ("PENDING", "RUNNING")]
     if live_checks:
@@ -267,6 +277,7 @@ def snapshot(state: Path) -> dict:
             "gb300Codesign": gb300, "gb300CodesignRepeat": repeat,
             "gb300CodesignSustained": sustained, "gb300CodesignHoldout": holdout,
             "gb300CodesignClientControl": client_control, "gb300CodesignMidpoint": midpoint,
+            "gb300SglangSmoke": sglang_smoke, "gb300SglangScheduling": sglang_scheduling,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}
 

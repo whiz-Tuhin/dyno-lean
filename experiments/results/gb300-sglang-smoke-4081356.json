@@ -1,0 +1,44 @@
+{
+  "advertisedPrefillTokens": 512,
+  "allocatedGpuCount": 4,
+  "completionTokens": 8,
+  "evidenceSha256": {
+    "gpus.csv": "56ec3ad2c7ce4c3318877cc710319bad09e7f299e87550eff2e6e82d9fd446a4",
+    "receipt.json": "51c34f348ac0771939897c017d5d036fe5548cae627129fcb2c4306efe1749cd",
+    "worker.log": "4a32f5d98d96f967415497f0a5ad872616e5ee446f72c704de969fe30c3d9cc8"
+  },
+  "kind": "gb300-sglang-scheduler-smoke",
+  "model": "Qwen3-0.6B",
+  "nativeCoreSha256": "9835dac2886a1caf7f38b74dee1ac125b8a784525b70db9c189c4c012f7799b6",
+  "schedulerSettings": {
+    "chunkedPrefillTokens": 128,
+    "maxPrefillTokens": 512
+  },
+  "schemaVersion": 1,
+  "sglang": "0.5.19",
+  "slurmJobId": "4081356",
+  "usedGpuCount": 1,
+  "verified": true,
+  "workerArgs": [
+    "--model-path",
+    "/model",
+    "--served-model-name",
+    "qwen3-smoke",
+    "--tp",
+    "1",
+    "--page-size",
+    "16",
+    "--chunked-prefill-size",
+    "128",
+    "--max-prefill-tokens",
+    "512",
+    "--context-length",
+    "4096",
+    "--max-running-requests",
+    "16",
+    "--mem-fraction-static",
+    "0.35",
+    "--disable-radix-cache",
+    "--disable-cuda-graph"
+  ]
+}

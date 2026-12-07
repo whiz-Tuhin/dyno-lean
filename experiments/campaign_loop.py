@@ -207,10 +207,14 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
         ttft = f"{before:.1f} → {after:.1f} ms p95 TTFT, " if before is not None and after is not None else ""
         dispatch = baseline["dispatchDelayMs"]["p99"]
         note = f" Baseline p99 client dispatch delay was {dispatch:,.2f} ms." if dispatch is not None else ""
-        scheduling.append(f"- **Slurm {job_id}, baseline vs. vLLM budget only.** {ttft}{qualified}.{note} "
+        setting = "SGLang chunk" if receipt["gb300"].get("backend") == "sglang" else "vLLM budget"
+        mismatches = baseline["qualityMismatches"] + engine["qualityMismatches"]
+        if mismatches:
+            note += f" The two arms had {mismatches:,} completed outputs that differed from the sealed reference."
+        scheduling.append(f"- **Slurm {job_id}, baseline vs. {setting} only.** {ttft}{qualified}.{note} "
                           f"[Four-arm evidence]({path.relative_to(state)})")
     if scheduling:
-        showcase.extend(["", "## GB300 Dynamo and vLLM scheduling", "", *scheduling])
+        showcase.extend(["", "## GB300 Dynamo and engine scheduling", "", *scheduling])
     for path in sorted((ROOT / "experiments" / "results").glob("gb300-kvcr-smoke-*.json"), reverse=True):
         receipt = campaign_serving.read(path)
         if receipt.get("verified") is True and receipt.get("distinctNativeBuilds") is True:
