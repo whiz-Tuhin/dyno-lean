@@ -1,0 +1,1074 @@
+{
+  "schemaVersion": 1,
+  "kind": "sglang-cpu-queue-engagement",
+  "producer": {
+    "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "dynamoTrackedOrUntrackedChanges": false,
+    "implementationSha256": {
+      "aisim/_runtime": "9d141aae8190788c43b9f675b95036f11067557e67870dd3d779930313678255",
+      "dynamo/_core": "ee34dfc32e75de27c4c8d988a030e0d84b4dfc51a03958f1e55fcfe37b30ad5b",
+      "dynamo/replay/simulation.py": "e7b51b2b6ca45e3ae5b7e0788ce28f45c571dc4e22bb3f7351659d0d0a5b0f1d"
+    },
+    "outputRequirements": {
+      "capture_per_request": true
+    },
+    "packages": {
+      "ai-dynamo": "1.8.0.dev20261204",
+      "ai-dynamo-runtime": "1.8.0.dev20261204",
+      "aisim": "0.15.0.dev202611230000000114"
+    },
+    "pythonVersion": "3.12.16",
+    "runner": "dynamo.replay.simulation.DynamoReplayRunnerFactory"
+  },
+  "scope": "CPU replay of the native Dynamo router with modeled engine timing",
+  "checkerSha256": "5f58465f7485ab8c1fb20349d20d6c5e15979ef55d7e0a806144e4ecbfac0e30",
+  "completeQueueLedgersByBackend": {
+    "vllm": 400,
+    "trtllm": 400,
+    "sglang": 420
+  },
+  "sglangAdvertisedReplayPrefillBudget": 10000000,
+  "requestsPerReplay": 48,
+  "profiles": [
+    {
+      "promptTokens": 64,
+      "arrivalIntervalMs": 1.0,
+      "sourceManifestSha256": "b20ad7cbbd7e40efd2fedacddedc7fbb8bfd73f7c185087cb21b76d3c4919150",
+      "workloadSha256": "3385779fce1bcdfdb928311b2ef4efe12c9f7d7d983e753d62802de48ab9402b",
+      "cases": [
+        {
+          "chunkTokens": 32,
+          "queueFraction": null,
+          "nominalThresholdTokens": null,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 23000, "nativeRowsSha256": "b93247620eca8db6dbb6a8107b44b515c25e223d0d3e20272936e278cdd76593"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 23000, "nativeRowsSha256": "7806e8c8aecc03978a78dcecce55912f95e6f6b854877bcdc367b929c109a2e2"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 23000, "nativeRowsSha256": "13c2e52ac0df7b8eb7fd91edbc6f81adcd4101c68138fc1d2d02fc9f20c35137"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 23000, "nativeRowsSha256": "a22ba20119dc06b1dc9b5296b76e14bc240877cc9e7fddd82273cc7051fd74d1"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 23000, "nativeRowsSha256": "7787785f6a871c3b40c2fc9db642af23bcd6ab23a29dfbfdb208427c6a1aa9ce"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 0.35,
+          "nominalThresholdTokens": 3500000.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 23000, "nativeRowsSha256": "ec4dcd45735e8f38c66129503a7a870d85548e68052be28cf7e42bffc8a5ef0a"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 23000, "nativeRowsSha256": "1c8fe204f1443305ec449f10520d2f5acbae66391bfdf8149926bdf024e58509"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 23000, "nativeRowsSha256": "f6d6bfe51cd22603d4e8a5f888af3684670f48790601eade8404e0d82f01696b"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 23000, "nativeRowsSha256": "5bd784afb5bb2cb899e77916640acad52767170ab5af9f164000de53266b90c0"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 23000, "nativeRowsSha256": "c54c7cddc876857a68baad3bd0ca775e358a25e143e60cea09addf85db1cd934"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.12e-06,
+          "nominalThresholdTokens": 11.200000000000001,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 3.36e-06,
+          "nominalThresholdTokens": 33.6,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 4.8e-06,
+          "nominalThresholdTokens": 48.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 6.3e-06,
+          "nominalThresholdTokens": 63.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 6.4e-06,
+          "nominalThresholdTokens": 64.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 9.6e-06,
+          "nominalThresholdTokens": 96.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.28e-05,
+          "nominalThresholdTokens": 128.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.92e-05,
+          "nominalThresholdTokens": 192.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "1f5e71d081b6a88d3b0ae8108413ce86f07c86118dd49572439611e98796b340"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 23000, "nativeRowsSha256": "090202a8896d6238e0242c9ab2c1de0b982a47288eb06366b29303b51a442071"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": null,
+          "nominalThresholdTokens": null,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "2ea13e7b543d16fd76001f319e45995803cd6d3a44e355f53e6d387c214e480d"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "f481980597e763c09abdc89618141c12935d2d7b9173aca5346d705f2b524259"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "f120fa7464ab52fd0b16570c983ddf5ebeefad12e8c1db098b9f50e674c45508"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "dc41e488e5f15783fcab142ce599b7f7e8b81169eb55e69ed1e2cacb60a0cf5e"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "357dcce2f8f21bbf910020c068e82693ebe89b0630256b589c7564f60a6e678d"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 0.35,
+          "nominalThresholdTokens": 3500000.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "da7272633bb7b18d38f0ec4b6f4fec4353cc1f19333425acb17c0f8ee3b567e8"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "7ea67807e910c1cb50b10233cf9383bb7ade8600efcb96084bff55873d18d6e8"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "4111a858404249130d462e1d015dc676f974399ff6799492e359d162272802e0"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "ca1244b2521594fb039e9c2bebda1cc472264119d0af92e777184ac923884156"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "beae878d6fa93179cdbb0f85826d2fef7091849e9a1f826724d87a094ee52c89"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.12e-06,
+          "nominalThresholdTokens": 11.200000000000001,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "4c02c98907b694c0e9f417f3baf8b9816a133824e038838ef5cae74bfcfb149f"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "a1d7f953542a95a71a1fdae42b2fb0949a487a775f4a2edb116a672d6cb602bd"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "abc9c474c8c19f30140a0261a2571b580dc2a12f9d5a62e7e859d448253ed309"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "cefb9407dbe05aacc629f0989b3f9d752e9b6a2438f61613d0d6012f02ed7603"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "fe4851f166281d1aaeb4b638c1029fdb74bc296f1360b840e07964bdc059dc60"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 3.36e-06,
+          "nominalThresholdTokens": 33.6,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "2ea13e7b543d16fd76001f319e45995803cd6d3a44e355f53e6d387c214e480d"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "7e8c4524464616ca56c6eda10dc785927e44a891f48df4ccb1a4b1eaeb0d2c66"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "b6daea1445afdf04010052a723f774c42cc48d6108be4741ca2420d3b40756d9"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "b1883d89cef33f530d4a38732531c098d9938667cd596e31a5a0149df02496b2"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "bb4fc50e288d3376158a78086632252f725ae6837344d22c0e8eaeded39ac6fc"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 4.8e-06,
+          "nominalThresholdTokens": 48.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "646ff6f04b03c2a572a22daf5c150ce059d3e6a99547292ce184be55c88c5d6e"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "f165e439acda08df10460a11740c9cf9b54c8c78a908cdbeecf7bd538e042c2f"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "6af386adae1f4163e4ccac2e9f1d5314ae22342b3629f97ee060d49d3bec532d"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "43fe30dff873eb35dbf4b9adfe52baed5f586f5b07b96ea7786134f420388850"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "f3868126464ba039c18d9196f19f30cf3542a41fc9d42d0ad44238635c9a4c2d"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 6.3e-06,
+          "nominalThresholdTokens": 63.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "dc41e488e5f15783fcab142ce599b7f7e8b81169eb55e69ed1e2cacb60a0cf5e"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "084f7bc6907d78925822831cb3cc38b5d7e20d970af9aa15717e1cabeaf69c0c"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "00f8f91cde395a6c28bdbc2c621978c608380ecbce44ae599da51c405b5df22d"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "c02bd07f41e25475526ef9ee4d47c9be888277613bd7786e4ca2ba3295348522"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "9cdc677dc0f5199eca54e1ceba6820309d27fb5ba13a1a318484352fd3e6863b"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 6.4e-06,
+          "nominalThresholdTokens": 64.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "f3868126464ba039c18d9196f19f30cf3542a41fc9d42d0ad44238635c9a4c2d"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "29b79de7107ff5786ee2a04a5a139e1f9887744fd4e527511c2e9cc5ab8754d3"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "3816c29440a16f72e0c91b3a37073600f1d088d1dd4e25172a5878136a25cfdb"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "170006a9b177c4e7a016b88299b5ed7b62e79f38eb6256554580fee8f00fbec7"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "756ccad04a3bfd414b6100527dd27a25b878bb75890eaef9dcb5c1413974712c"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 9.6e-06,
+          "nominalThresholdTokens": 96.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "beae878d6fa93179cdbb0f85826d2fef7091849e9a1f826724d87a094ee52c89"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "dd91e299da8ad246d88e164f9ac17fdbebaad17017320ba362b6310f9acfab7d"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "c78b9c9a6e868c06cbb72a61085d49f0041e9a2f01c21859998a1d5e8c233774"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "6dc749bc6d85d7ab0955bf1c3c55cd1e9deb4994e93f7024cb22a705e478ea28"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "115dc788eb3412cc48986ae851bd8f4fe19a4fdfa7c106f0a93f8b5fc26a1cfa"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.28e-05,
+          "nominalThresholdTokens": 128.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "b21bf1be6750c135a3a30eb3ad4cec252bf5b1baa3ccccb89b98d48c2e68afcc"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "09c574ea490c3d5388c47bc6246a83b3ec951ffc8f62b0994eee98c5796bb52f"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "fa782a8eaf039897039e936820d2254c55e94ddf7972947597ad5235f4e2c4de"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "9d042dd095b0cc4941adbd44381a3100e247a10c2831699b094a5d759599c684"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "5176740353edee932eb7fb2169fd471716d2baefb7fe9be6b179e1d8b0d105ea"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.92e-05,
+          "nominalThresholdTokens": 192.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "a1ec1829adce2ce873affdd768b5533ac8502ef489a388dc54e41fb50b9fae6b"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "53937698b0213eb2461f2b50ec3f345e14ae5c79475f0de41ba8ece67ce8e65f"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "6e3c279b98548715b189a54b4432b9509846ca63e3906436bb3b66ef4fee4f8b"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "fa782a8eaf039897039e936820d2254c55e94ddf7972947597ad5235f4e2c4de"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 1000, "nativeRowsSha256": "756ccad04a3bfd414b6100527dd27a25b878bb75890eaef9dcb5c1413974712c"}
+          ]
+        }
+      ]
+    },
+    {
+      "promptTokens": 64,
+      "arrivalIntervalMs": 0.5,
+      "sourceManifestSha256": "4f2eec58effc1613ea6718d6bd70c1168ff29bdbbf1ec8e135687ab96722b303",
+      "workloadSha256": "a7f78648728975e4aa8a33aa057f411b37936493e36117ca2d92e7daca11bb0f",
+      "cases": [
+        {
+          "chunkTokens": 32,
+          "queueFraction": null,
+          "nominalThresholdTokens": null,
+          "samples": [
+            {"qualified": 30, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 45500, "nativeRowsSha256": "0b225a69aa99315ce52e5838574a00eece24d058d07bae36e9ce3cfedd4f8078"},
+            {"qualified": 30, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 45000, "nativeRowsSha256": "d5e4bea969ff4ab5d0d21fb8ce67a00e2c49a36c6c6de069ed2448bdf3008263"},
+            {"qualified": 30, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 45500, "nativeRowsSha256": "ff3c3e44bbafc45aedbf2c282f416abbff37cf389357c9a1881c338f24246a09"},
+            {"qualified": 30, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 45000, "nativeRowsSha256": "ac6954b183732e4c1c1586d1e03dea4b22239d2e7aced8ca1df2a6000892ea5f"},
+            {"qualified": 30, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 45500, "nativeRowsSha256": "7c99adb427a5f37ba6be8e806c6dcd4f5b4f33e81c95f806557fb44550994240"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 0.35,
+          "nominalThresholdTokens": 3500000.0,
+          "samples": [
+            {"qualified": 30, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 45500, "nativeRowsSha256": "1ecefc2e35369383ffb63cc6c824a001cae43dd39c69ebad778fe0f21b2e2cf8"},
+            {"qualified": 30, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 45000, "nativeRowsSha256": "2aa3352a123dcd44f3c8680a5af643d5e9f12a13938d78a2208c1b4bf927b788"},
+            {"qualified": 30, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 45000, "nativeRowsSha256": "b357e17e3235e1efeea45548b0e1f86aee28c989c019f18239083680724246ba"},
+            {"qualified": 30, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 45500, "nativeRowsSha256": "b3abaa160444b4c61d630fa0712fb565ce1c56fa7408f152656501fd19d2bd33"},
+            {"qualified": 30, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 45000, "nativeRowsSha256": "c96ae26e10a5db3793ab4d2f22fdd53c560e9412cf302771b817c2db581157c1"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.12e-06,
+          "nominalThresholdTokens": 11.200000000000001,
+          "samples": [
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 3.36e-06,
+          "nominalThresholdTokens": 33.6,
+          "samples": [
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 4.8e-06,
+          "nominalThresholdTokens": 48.0,
+          "samples": [
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 6.3e-06,
+          "nominalThresholdTokens": 63.0,
+          "samples": [
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 6.4e-06,
+          "nominalThresholdTokens": 64.0,
+          "samples": [
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 9.6e-06,
+          "nominalThresholdTokens": 96.0,
+          "samples": [
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.28e-05,
+          "nominalThresholdTokens": 128.0,
+          "samples": [
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.92e-05,
+          "nominalThresholdTokens": 192.0,
+          "samples": [
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "705e65d278c110f6518142cd73183c8a6128a0c794fffab7e8c20f480a7a617e"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"},
+            {"qualified": 30, "queued": 46, "totalQueueWaitUs": 930000, "ttftP95Us": 45000, "nativeRowsSha256": "cd0e1fd7510ba2456217b30664cf070eea26328ebc036d854b956f5ac31a9809"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": null,
+          "nominalThresholdTokens": null,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 18000, "nativeRowsSha256": "86bee6f08aa9f225ccabcba3a7301b2334ef00d137ae4a1a62f3ec1eba337838"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 18000, "nativeRowsSha256": "45964a23751bd9668dc42ea0f113c26ab7d9252a1dffcc19f24e1b97d6859b72"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 17500, "nativeRowsSha256": "82326a5a102ff28662d1e5bfb6f12ee08075a398f50b166b58d62547878a07e3"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 18000, "nativeRowsSha256": "f2741859de895ada2c3175131e52d04f535b8842d75e00c4464fc7ce0f9e4da8"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 18000, "nativeRowsSha256": "9072bf0022617023050a8af6c088581094a6ddf734b3ef1165c9703b43a13fdb"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 0.35,
+          "nominalThresholdTokens": 3500000.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 17500, "nativeRowsSha256": "e45dc0a9048b03f87876b6ff307d0061440151c087fdbe30b440491eeacf1f70"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 17500, "nativeRowsSha256": "ff0ad62a959ab6e4824562f7083a641b0fd6c40a472babdd071544cc0f4a60f0"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 18000, "nativeRowsSha256": "1ed1bc7c979d5a4d3d87e8f395938611acec31fbfe628a16b83ace9b08711a87"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 18000, "nativeRowsSha256": "11d363df7618fd114dc965fb2730135efb14e5395f72529627bd0b04d530a547"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 18000, "nativeRowsSha256": "d816a6fc81d3a1434d7e7a0bec0dc186c234b9bd3d0b1892a7f6e75adc6eeb7d"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.12e-06,
+          "nominalThresholdTokens": 11.200000000000001,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 3.36e-06,
+          "nominalThresholdTokens": 33.6,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 4.8e-06,
+          "nominalThresholdTokens": 48.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 6.3e-06,
+          "nominalThresholdTokens": 63.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 6.4e-06,
+          "nominalThresholdTokens": 64.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 9.6e-06,
+          "nominalThresholdTokens": 96.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.28e-05,
+          "nominalThresholdTokens": 128.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.92e-05,
+          "nominalThresholdTokens": 192.0,
+          "samples": [
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "789f69a7978aaff1157defb9ecadf60d780c2e3839738a92ceedc14f1dec1d17"},
+            {"qualified": 48, "queued": 32, "totalQueueWaitUs": 378000, "ttftP95Us": 22000, "nativeRowsSha256": "6a8f48bb50d7a926750dc68e1edf1a1c9f2fc42b264a0a7021e3b881747b17a9"}
+          ]
+        }
+      ]
+    },
+    {
+      "promptTokens": 48,
+      "arrivalIntervalMs": 0.5,
+      "sourceManifestSha256": "b2c1de98cc8c18b1de0cee0a932221e76d3584682c00c1dadbcbea2c01f93b85",
+      "workloadSha256": "3021c0c60cc05e29576c86ee2042fa6ae4d4d3e77fa2b715b8fe1e44a44fdc70",
+      "cases": [
+        {
+          "chunkTokens": 32,
+          "queueFraction": null,
+          "nominalThresholdTokens": null,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 28000, "nativeRowsSha256": "30ccdb7021505a841ef13b988cc0847fc32e7da37c47283795dc4b0f4a90ebed"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 28000, "nativeRowsSha256": "a1393ce0832ded90cc4216eca7ecbd3b755074df3f39309d1d9f886784cf3351"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 28000, "nativeRowsSha256": "b0d719f1b82154758192350d93787096982d29ff7ef220a72d6a7faecc946af8"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 28000, "nativeRowsSha256": "c36e30142c3bfb8442c5869241ec8092d27147541ad301085cca2fa29161b9d2"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 28000, "nativeRowsSha256": "8f5d286eb21dc4ad19db4a091a74836494f7a1e4125ac976b371c087b7d6a255"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 0.35,
+          "nominalThresholdTokens": 3500000.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 28000, "nativeRowsSha256": "b80b2f9981f150c185d59100d22eaf78a57724a09026ee31068338e213d2c9b8"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 28000, "nativeRowsSha256": "080cd7ae73334c70b45b001d0250cce63159d2a2cf34c1a279e4ac5a721eee9f"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 28000, "nativeRowsSha256": "d1460a18d9262321619aafd84d7d79bdddb649ec08343a883a252a4e0d94f3b5"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 28000, "nativeRowsSha256": "339d63880549602873b3edd5160b6bbc1aec0c84bfb919455b4a96d2aa5bd299"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 28000, "nativeRowsSha256": "9636c63c42e784fa92136e916d4de924ed3d83e99468292dfc19e63a9bc382b1"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 4.7e-06,
+          "nominalThresholdTokens": 47.0,
+          "samples": [
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 4.8e-06,
+          "nominalThresholdTokens": 48.0,
+          "samples": [
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 6.3e-06,
+          "nominalThresholdTokens": 63.0,
+          "samples": [
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 6.4e-06,
+          "nominalThresholdTokens": 64.0,
+          "samples": [
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 7.9e-06,
+          "nominalThresholdTokens": 79.0,
+          "samples": [
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 8e-06,
+          "nominalThresholdTokens": 80.0,
+          "samples": [
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.28e-05,
+          "nominalThresholdTokens": 128.0,
+          "samples": [
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.44e-05,
+          "nominalThresholdTokens": 144.0,
+          "samples": [
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "226e13eb2a0b857760c85caa50b7d96258e48c9ff6031c359b6e0af833a57fba"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.92e-05,
+          "nominalThresholdTokens": 192.0,
+          "samples": [
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"},
+            {"qualified": 32, "queued": 46, "totalQueueWaitUs": 818000, "ttftP95Us": 38000, "nativeRowsSha256": "29c75f3ab702b5b28333a0f54ca01b30cdd989e98a8a8d09cbd047c31bc63e2b"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": null,
+          "nominalThresholdTokens": null,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 10000, "nativeRowsSha256": "9a5e681394734cde08e5c530db51f3f0e8dd9153afcc20e7ea97d7e7a136dd8f"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 10000, "nativeRowsSha256": "00c39f1527892d189eb15ac4328f55ac1b944ee64a42d52ef008e3c7237412e6"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 10000, "nativeRowsSha256": "0f95e5903a4991697aada3bd3e85e1b4b14fe2267dc22e2d052894f7eadac1dc"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 10000, "nativeRowsSha256": "3a82e54c4499005c723855ec78e8af83e4df78b1e37e0fc629ac0b6b401c8426"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 10000, "nativeRowsSha256": "dd5869204c1a1bd3615344286a4db09b26f69392c2f71e93f7e129ed9845043c"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 0.35,
+          "nominalThresholdTokens": 3500000.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 10000, "nativeRowsSha256": "b7e59736f9f087e11c49fb469aae5b7b8cb1216259ce63673bbf534ff9ce8a2f"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 10000, "nativeRowsSha256": "839478f41bf34783cd7154e3b4ee6440b0c7b3db4cc1c38d5251c853f14f2237"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 10000, "nativeRowsSha256": "9e71b1c21c6b9d7fef3f5c5cbe1d8fc9327a0b4ad8204f931a495ff2fa243e25"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 10000, "nativeRowsSha256": "dd4b44c190a8a451ceff2af37d1c5885d5afe175c555730e2ec29f382c04fe30"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 10000, "nativeRowsSha256": "6a3c6c191ad90f34e08511633841b1edcb4b03d885d1f8b86a5fba4118010142"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 4.7e-06,
+          "nominalThresholdTokens": 47.0,
+          "samples": [
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 4.8e-06,
+          "nominalThresholdTokens": 48.0,
+          "samples": [
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 6.3e-06,
+          "nominalThresholdTokens": 63.0,
+          "samples": [
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 6.4e-06,
+          "nominalThresholdTokens": 64.0,
+          "samples": [
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 7.9e-06,
+          "nominalThresholdTokens": 79.0,
+          "samples": [
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 8e-06,
+          "nominalThresholdTokens": 80.0,
+          "samples": [
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.28e-05,
+          "nominalThresholdTokens": 128.0,
+          "samples": [
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.44e-05,
+          "nominalThresholdTokens": 144.0,
+          "samples": [
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.92e-05,
+          "nominalThresholdTokens": 192.0,
+          "samples": [
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "448502e12a4cb42a188911d6fcc4e6bff1c3796bb38c385d2c1c0e469df7203e"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"},
+            {"qualified": 48, "queued": 28, "totalQueueWaitUs": 266000, "ttftP95Us": 15000, "nativeRowsSha256": "caaad5cc1d3f041747071e97724aa96632339f43e3d1b26a34518127607bc5bb"}
+          ]
+        }
+      ]
+    },
+    {
+      "promptTokens": 80,
+      "arrivalIntervalMs": 0.5,
+      "sourceManifestSha256": "1b15e5affba7ce7f43c55b88810a5a9e31449147169684bb8cc8a6451288c0fc",
+      "workloadSha256": "49578abc14ebde7e07895eaa13cbd2cc33a7e96737b30f5db8f413bc1dcd1395",
+      "cases": [
+        {
+          "chunkTokens": 32,
+          "queueFraction": null,
+          "nominalThresholdTokens": null,
+          "samples": [
+            {"qualified": 20, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 66000, "nativeRowsSha256": "b2ade1f08a9d3d9bc81a3ce032767d080e437c9a487a91f9633ecf214753a959"},
+            {"qualified": 20, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 66000, "nativeRowsSha256": "6ff5352f2e37ac69e65cfd7055c6ae63b3e93b7d82ff58abcdf78da28d4ea122"},
+            {"qualified": 20, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 66000, "nativeRowsSha256": "63ae5622f8c94d207e34d764f166796af1d545f5209ec1203740b07bcb107eb7"},
+            {"qualified": 20, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 66500, "nativeRowsSha256": "28373b0ecfd4e08b302efe13d9b5cfec74aecc82332af9db0d1450cfe93aead2"},
+            {"qualified": 20, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 66000, "nativeRowsSha256": "3f651a3b6c49e3e79cbd02782059f297269e79e5062b9f70aaeb171523764635"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 0.35,
+          "nominalThresholdTokens": 3500000.0,
+          "samples": [
+            {"qualified": 20, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 66000, "nativeRowsSha256": "df3f5bf563ea38764b239931dd18080f50d34d3604ed7bba65133841956847be"},
+            {"qualified": 20, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 66000, "nativeRowsSha256": "daef932036c02f29a4e8354da9ab1cabad84d66436c183d04d76e5c3f7635926"},
+            {"qualified": 20, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 66000, "nativeRowsSha256": "84af5b29a76a4ad01fe69aafaebb9366b054f81bbd5382e4007d99e9883d7f38"},
+            {"qualified": 20, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 66000, "nativeRowsSha256": "de9b6f6970c6b07c8fb010fe16b7f21a473143299a01b000595f83f7b4be84c5"},
+            {"qualified": 20, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 66500, "nativeRowsSha256": "2db022552697562b57c61e22d7ecf0fea9e4ec13e9066c70a916abd3b6764a06"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 4.7e-06,
+          "nominalThresholdTokens": 47.0,
+          "samples": [
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 4.8e-06,
+          "nominalThresholdTokens": 48.0,
+          "samples": [
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 6.3e-06,
+          "nominalThresholdTokens": 63.0,
+          "samples": [
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 6.4e-06,
+          "nominalThresholdTokens": 64.0,
+          "samples": [
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 7.9e-06,
+          "nominalThresholdTokens": 79.0,
+          "samples": [
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 8e-06,
+          "nominalThresholdTokens": 80.0,
+          "samples": [
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.28e-05,
+          "nominalThresholdTokens": 128.0,
+          "samples": [
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 1.92e-05,
+          "nominalThresholdTokens": 192.0,
+          "samples": [
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"}
+          ]
+        },
+        {
+          "chunkTokens": 32,
+          "queueFraction": 2.4e-05,
+          "nominalThresholdTokens": 240.0,
+          "samples": [
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "715cb7e6f290a35f03c94c807ef67f2e6c938284204df24ef5ecb6f16a9ed03b"},
+            {"qualified": 20, "queued": 46, "totalQueueWaitUs": 1692000, "ttftP95Us": 75000, "nativeRowsSha256": "cf4923b7fff5aec888ea8e1fbeb818d3de05eda1a8c47b081bdf88c13aba5a7e"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": null,
+          "nominalThresholdTokens": null,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 29000, "nativeRowsSha256": "34986ebac66266fc5dcec0b72939dfdd2d6be4b7582c6fb646ae8d311949d231"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 29500, "nativeRowsSha256": "6bd7f903b309eb3c5e5329f66c7567dabf43f46c07c68805cb845e57353769cb"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 29000, "nativeRowsSha256": "c758ee566e602bc9c1940586494d690d370f5c28ba9ae4c45b9ab091f01315d4"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 29000, "nativeRowsSha256": "744f77fbec13f7d0dee0a7fb84743274ee17aaddc194056b904803e7616dbe65"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 29500, "nativeRowsSha256": "916e6a555f896c6bfe3b75e29abf6369149306e4470a3458f77b5960728bb6e1"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 0.35,
+          "nominalThresholdTokens": 3500000.0,
+          "samples": [
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 29000, "nativeRowsSha256": "ee0dbf4d4333bae0074422378b73300e63f19d7166a026ab57d48deb9edacd2f"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 29500, "nativeRowsSha256": "33826e996e41a2d33409d5133af5955280b87327d2df8b6fc5e5d8de947a28a8"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 29000, "nativeRowsSha256": "fcab0bd8a603f852efb5f1b86634e7cbe5de228a8b9d81176d6653d438ee4174"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 29000, "nativeRowsSha256": "e228b05a9ee57855a7c88d9b2aae9cd3f872de5021b5cbbaba1f20b3aba377f6"},
+            {"qualified": 48, "queued": 0, "totalQueueWaitUs": 0, "ttftP95Us": 29500, "nativeRowsSha256": "9c06c9f972fa3a4f9d24c327a8fdd6fe964cbc9980f8e6f7ea9dcf315d8b1a59"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 4.7e-06,
+          "nominalThresholdTokens": 47.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 4.8e-06,
+          "nominalThresholdTokens": 48.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 6.3e-06,
+          "nominalThresholdTokens": 63.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 6.4e-06,
+          "nominalThresholdTokens": 64.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 7.9e-06,
+          "nominalThresholdTokens": 79.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 8e-06,
+          "nominalThresholdTokens": 80.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.28e-05,
+          "nominalThresholdTokens": 128.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 1.92e-05,
+          "nominalThresholdTokens": 192.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"}
+          ]
+        },
+        {
+          "chunkTokens": 96,
+          "queueFraction": 2.4e-05,
+          "nominalThresholdTokens": 240.0,
+          "samples": [
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "e8826c9fa0bf0ee8a0398dc34e19762267afffa4b86483869f7a1f2615e99c0e"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"},
+            {"qualified": 48, "queued": 36, "totalQueueWaitUs": 588000, "ttftP95Us": 29000, "nativeRowsSha256": "ad7b65cfdc0ec30940b3c2af194a2f7bb4514bda40ad9ac05609e88b289831a7"}
+          ]
+        }
+      ]
+    }
+  ]
+}

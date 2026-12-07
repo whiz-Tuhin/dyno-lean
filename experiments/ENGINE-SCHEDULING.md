@@ -62,7 +62,17 @@ Wider thresholds showed the transition. With 64-token prompts arriving every 0.5
 
 The first jump moved from 63→64 to 47→48 and 79→80 on the two prompt-length holdouts. A threshold of three prompt lengths matched queue-off qualification for all three fixed prompt lengths at the higher load while queueing 36 requests in each profile. At the lower load it also matched queue-off qualification and queued seven or eight. This is a candidate for the mixed-prompt GB300 experiment. TensorRT-LLM with the 96-token budget already qualified all 48 at every tested threshold. SGLang's chunk-size knob leaves the advertised router capacity unchanged in this replay, so matching its queue threshold needs a separate advertised-capacity control.
 
-For the 64-token high-rate sweep, run `python -B -m experiments.engine_queue_budget --output .lake/queue-threshold-double --arrival-interval-ms 0.5 --absolute-queue-threshold-tokens 11.2 33.6 48 63 64 96 128 192` in the pinned simulation environment above. Each run records its source revision, implementation hashes, workload digest and per-arm Lean verdict.
+For the 64-token high-rate sweep, run `python -B -m experiments.engine_queue_budget --backends vllm trtllm --output .lake/queue-threshold-double --arrival-interval-ms 0.5 --absolute-queue-threshold-tokens 11.2 33.6 48 63 64 96 128 192` in the pinned simulation environment above. Each run records its source revision, implementation hashes, workload digest and per-arm Lean verdict.
+
+## SGLang queue engagement
+
+The pinned replay worker uses the configured top-level batch limit when it exists. SGLang's nested chunk setting leaves that limit unset in these runs, so the router uses a fallback capacity of 10,000,000 tokens. The configured fraction of 0.35 places the threshold at 3,500,000 prefill tokens. The complete 48-request, 64-token input offers only 3,072 prefill tokens. Scale the fraction to the fallback to test a 64-token cutoff while keeping the SGLang engine inputs identical. [Replay worker registration](https://github.com/ai-dynamo/dynamo/blob/e78fed08a42ecde86725f316bb15991086b98f75/lib/mocker/src/replay/router_shared.rs#L177) · [Fallback capacity](https://github.com/ai-dynamo/dynamo/blob/e78fed08a42ecde86725f316bb15991086b98f75/lib/router/protocol/src/worker.rs#L38)
+
+At 0.5 ms between arrivals and 64 prompt tokens, the effective 64-token cutoff moved 46 requests through the router queue at chunk size 32 and 32 requests at chunk size 96. The qualified counts stayed at 30 and 48 respectively. At chunk size 96, median p95 TTFT rose from 18 to 22 ms across the five replays. In the 48-prompt-token holdout, the same cutoff at chunk size 32 reduced qualification from 48 of 48 to 32 of 48 and raised median p95 TTFT from 28 to 38 ms. Queue cost depends on the prompt and engine chunk sizes. [SGLang results](results/sglang-queue-engagement.json)
+
+The extended `check-engine-replay` checker accepts an `engine-replay-queue-completions` ledger. It checks each initial router queue interval against the offered arrival and observed first token, and verifies that the wait equals release minus entry. Lean proves that a valid queue wait fits within TTFT. The replay adapter uses the initial aggregate router decision. Later engine readmissions appear separately in the native admission history. All 1,220 replay ledgers, covering 58,560 requests across vLLM, SGLang, and TensorRT-LLM, passed the stricter check.
+
+To reproduce the high-rate SGLang control, use the same pinned environment and run `python -B -m experiments.engine_queue_budget --backends sglang --output .lake/sglang-queue-threshold-double --arrival-interval-ms 0.5 --absolute-queue-threshold-tokens 64`.
 
 ## Where to extend Dyno-Lean
 

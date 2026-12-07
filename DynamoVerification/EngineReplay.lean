@@ -19,6 +19,25 @@ structure Limits where
   ttftUs : Nat
   meanItlUs : Nat
 
+structure QueueInterval where
+  enteredUs : Nat
+  releasedUs : Nat
+  reportedWaitUs : Nat
+
+def QueueInterval.consistent (interval : QueueInterval) (completion : Completion) : Prop :=
+  completion.request.arrivalUs ≤ interval.enteredUs ∧ interval.enteredUs ≤ interval.releasedUs ∧
+    interval.releasedUs ≤ completion.firstTokenUs ∧
+    interval.reportedWaitUs = interval.releasedUs - interval.enteredUs
+
+instance (interval : QueueInterval) (completion : Completion) : Decidable (interval.consistent completion) :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
+
+theorem QueueInterval.wait_le_first_token (interval : QueueInterval) (completion : Completion)
+    (checked : interval.consistent completion) :
+    interval.reportedWaitUs ≤ completion.firstTokenUs - completion.request.arrivalUs := by
+  unfold consistent at checked
+  omega
+
 def chronological (completion : Completion) : Bool :=
   let request := completion.request
   !request.id.isEmpty && decide (0 < request.inputTokens ∧ 2 ≤ request.outputTokens ∧

@@ -14,12 +14,15 @@ from . import campaign_loop
 
 def review_inputs(state: Path) -> list[Path]:
     tracked = campaign_loop.ROOT / "experiments"
-    plans = [tracked / "DYNAMO-FRONTIER.md", tracked / "LIVE-SERVING.md"]
+    plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md")]
+    engine_replays = [tracked / "results" / name for name in (
+        "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
+    )]
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
     rounds = sorted((state / "runs").glob("*/result.json"))[-4:]
     serving = sorted((state / "serving").glob("*/results.json"),
                      key=lambda path: path.stat().st_mtime_ns)[-4:]
-    return plans + scouting + rounds + serving
+    return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving
 
 
 def run(state: Path) -> int:

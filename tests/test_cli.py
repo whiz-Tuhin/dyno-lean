@@ -356,6 +356,32 @@ class DynoLeanTests(unittest.TestCase):
                 code, verdict = self.check("check-codesign", workload, changed)
                 self.assertEqual((code, verdict["reason"], verdict["details"]["arm"]), (1, reason, "baseline"))
 
+    def test_engine_replay_checks_queue_residence_on_the_request_timeline(self):
+        offer = {"id": "offer", "arrivalUs": 10, "inputTokens": 8, "outputTokens": 2}
+        workload = {"schemaVersion": 1, "kind": "engine-replay-workload", "ttftUs": 20, "meanItlUs": 20,
+                    "requests": [offer]}
+        interval = {"enteredUs": 10, "releasedUs": 17, "reportedWaitUs": 7}
+        row = {**offer, "firstTokenUs": 20, "lastTokenUs": 25, "terminalUs": 25, "queue": interval}
+        artifact = {"schemaVersion": 1, "kind": "engine-replay-queue-completions", "requests": [row]}
+        code, verdict = self.check("check-engine-replay", workload, artifact)
+        self.assertEqual((code, verdict["reason"]), (0, "completion_and_queue_ledger_checked"))
+        self.assertEqual(verdict["details"], {"offered": 1, "completed": 1, "qualifying": 1, "queued": 1,
+                                              "queueWaitUs": 7})
+
+        for corruption in ({"reportedWaitUs": 1}, {"enteredUs": 9, "reportedWaitUs": 8},
+                           {"releasedUs": 21, "reportedWaitUs": 11}):
+            with self.subTest(corruption=corruption):
+                observed = {**artifact, "requests": [{**row, "queue": {**interval, **corruption}}]}
+                code, verdict = self.check("check-engine-replay", workload, observed)
+                self.assertEqual((code, verdict["reason"], verdict["details"]["requestId"]),
+                                 (1, "invalid_queue_ledger", "offer"))
+
+        del row["queue"]
+        code, verdict = self.check("check-engine-replay", workload, artifact)
+        self.assertEqual((code, verdict["status"]), (2, "invalid_input"))
+        code, verdict = self.check("check-engine-replay", workload, {**artifact, "kind": "engine-replay-completions"})
+        self.assertEqual((code, verdict["details"]), (0, {"offered": 1, "completed": 1, "qualifying": 1}))
+
     def test_handoff_checks_request_join_and_attempt_cleanup(self):
         workload = {"schemaVersion": 1, "kind": "handoff-workload",
                     "requests": [{"id": "r1", "expectedBlockKeys": ["p0", "p1"], "maxReservations": 2}]}

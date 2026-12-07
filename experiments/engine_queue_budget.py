@@ -15,6 +15,8 @@ from dynosim.capture import (
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKENDS = ("vllm", "sglang", "trtllm")
+# The pinned replay worker reports Dynamo's fallback when the top-level budget is unset.
+REPLAY_PREFILL_FALLBACK = 10_000_000
 TOKEN_BUDGETS = (32, 96)
 QUEUE_THRESHOLDS = (None, 0.35)
 REPEATS = 5
@@ -55,6 +57,21 @@ def replay(backend, engine_args, workload, router_config):
         runner.close()
 
 
+def queue_interval(row):
+    history = row["routing_history"]
+    if len(history) != 1 or history[0]["pool"] != "agg":
+        raise ValueError(f"{row['uuid']}: expected one initial router decision for aggregated serving")
+    route = history[0]
+    if route["outcome"] == "queued":
+        return {"enteredUs": microseconds(route["queue_entered_at_ms"]),
+                "releasedUs": microseconds(route["released_at_ms"]),
+                "reportedWaitUs": microseconds(route["queue_wait_ms"])}
+    if (route["outcome"] != "immediate" or route["queue_entered_at_ms"] is not None
+            or route["released_at_ms"] is not None or route["queue_wait_ms"] != 0):
+        raise ValueError(f"{row['uuid']}: invalid immediate router decision")
+    return None
+
+
 def check_run(report, workload, expected_path, directory, checker):
     native_rows = report["per_request"]
     ledger = reconcile_rows({"workload": workload}, native_rows)
@@ -65,35 +82,37 @@ def check_run(report, workload, expected_path, directory, checker):
         {"id": row["uuid"], "arrivalUs": microseconds(row["arrival_time_ms"]),
          "inputTokens": row["input_length"], "outputTokens": row["output_length"],
          "firstTokenUs": microseconds(row["first_token_ms"]), "lastTokenUs": microseconds(row["last_token_ms"]),
-         "terminalUs": microseconds(row["terminal_time_ms"])}
+         "terminalUs": microseconds(row["terminal_time_ms"]), "queue": queue_interval(row)}
         for row in sorted(native_rows, key=lambda item: item["uuid"])
     ]
     observations = directory / "completions.json"
     observations.write_bytes(json_bytes({
-        "schemaVersion": 1, "kind": "engine-replay-completions", "requests": completions,
+        "schemaVersion": 1, "kind": "engine-replay-queue-completions", "requests": completions,
     }))
     result = subprocess.run([checker, "check-engine-replay", expected_path, observations],
                             capture_output=True, text=True, timeout=10)
     verdict = json.loads(result.stdout)
     summary = report["summary"]
+    queued = [row["queue"] for row in completions if row["queue"] is not None]
     if result.returncode or verdict["status"] != "accepted" or verdict["details"] != {
         "offered": workload["request_count"], "completed": summary["completed_requests"],
         "qualifying": summary["goodput_completed_requests"],
+        "queued": len(queued), "queueWaitUs": sum(queue["reportedWaitUs"] for queue in queued),
     }:
         raise ValueError(f"native and Lean counts differ: {verdict}")
 
     raw = rows_bytes(native_rows)
     (directory / "native.jsonl").write_bytes(raw)
-    enqueued = [row for row in native_rows if any(step["outcome"] == "queued" for step in row["routing_history"])]
     return {
         "nativeRowsSha256": sha256(raw), "leanVerdict": verdict,
         "nativeCompleted": summary["completed_requests"], "nativeSloQualified": summary["goodput_completed_requests"],
-        "routedViaQueue": len(enqueued),
+        "routedViaQueue": len(queued),
     }
 
 
 def run(output: Path, checker: Path, arrival_interval_ms: float,
-        absolute_thresholds: tuple[Decimal, ...] = (), prompt_tokens: int = 64):
+        absolute_thresholds: tuple[Decimal, ...] = (), prompt_tokens: int = 64,
+        backends: tuple[str, ...] = BACKENDS):
     base = load_spec()
     workload = dict(base["workload"], isl=prompt_tokens, osl=8, request_count=48,
                     arrival_interval_ms=arrival_interval_ms)
@@ -112,11 +131,12 @@ def run(output: Path, checker: Path, arrival_interval_ms: float,
         ],
     }))
     cases = []
-    # SGLang's nested chunk-size knob does not set the router's advertised batching capacity.
-    backends = ("vllm", "trtllm") if absolute_thresholds else BACKENDS
     for backend in backends:
         for budget in TOKEN_BUDGETS:
-            fractions = dict.fromkeys((*QUEUE_THRESHOLDS, *(float(limit / budget) for limit in absolute_thresholds)))
+            # The nested SGLang chunk cap never fills the top-level advertised router budget.
+            router_budget = REPLAY_PREFILL_FALLBACK if backend == "sglang" else budget
+            fractions = dict.fromkeys((*QUEUE_THRESHOLDS,
+                                       *(float(limit / router_budget) for limit in absolute_thresholds)))
             for threshold in fractions:
                 engine_args = dict(base_engine_args, engine_type=backend)
                 if backend == "sglang":
@@ -134,6 +154,8 @@ def run(output: Path, checker: Path, arrival_interval_ms: float,
                     samples.append(check_run(native, workload, expected, directory, checker))
                 cases.append({"backendModel": backend, "engineArgs": engine_args,
                               "tokenKnob": token_knob, "tokenBudget": budget,
+                              "replayRouterPrefillBudget": router_budget,
+                              "nominalQueueThresholdTokens": None if threshold is None else router_budget * threshold,
                               "routerConfig": router_config, "samples": samples})
                 print(backend, budget, threshold, [sample["nativeSloQualified"] for sample in samples], flush=True)
     (output / "results.json").write_bytes(json_bytes({
@@ -152,8 +174,9 @@ def main():
     parser.add_argument("--checker", type=Path, default=ROOT / ".lake/build/bin/dyno-lean")
     parser.add_argument("--arrival-interval-ms", type=float, default=1.0)
     parser.add_argument("--prompt-tokens", type=int, default=64)
+    parser.add_argument("--backends", nargs="+", choices=BACKENDS, default=BACKENDS)
     parser.add_argument("--absolute-queue-threshold-tokens", nargs="+", type=Decimal, default=(),
-                        help="add thresholds scaled to the engine budget for vLLM and TensorRT-LLM")
+                        help="add thresholds normalized to the router's advertised replay budget")
     args = parser.parse_args()
     try:
         interval_us = microseconds(args.arrival_interval_ms)
@@ -165,7 +188,7 @@ def main():
            for limit in args.absolute_queue_threshold_tokens):
         parser.error("queue thresholds must be nonnegative and finite")
     run(args.output, args.checker.resolve(strict=True), args.arrival_interval_ms,
-        tuple(args.absolute_queue_threshold_tokens), args.prompt_tokens)
+        tuple(args.absolute_queue_threshold_tokens), args.prompt_tokens, tuple(dict.fromkeys(args.backends)))
 
 
 if __name__ == "__main__":

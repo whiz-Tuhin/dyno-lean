@@ -148,13 +148,24 @@ def snapshot(state: Path) -> dict:
             "queued": median(run["queued"] for run in case["samples"]),
         } for case in profile["cases"] if case["backendModel"] == "vllm" and case["engineBudget"] == 96],
     } for profile in sweep.get("profiles", [])]
+    sglang = read(campaign_dashboard.RESULTS / "sglang-queue-engagement.json")
+    sglang_profiles = [{
+        "promptTokens": profile["promptTokens"], "arrivalIntervalMs": profile["arrivalIntervalMs"],
+        "cells": [{
+            "chunkTokens": case["chunkTokens"], "tokenThreshold": case["nominalThresholdTokens"],
+            "qualified": median(run["qualified"] for run in case["samples"]),
+            "queued": median(run["queued"] for run in case["samples"]),
+            "ttftP95Ms": median(run["ttftP95Us"] for run in case["samples"]) / 1000,
+        } for case in profile["cases"] if case["nominalThresholdTokens"] in (None, 64.0)],
+    } for profile in sglang.get("profiles", [])]
     timer, next_run = campaign_dashboard.timer_status()
     return {"schema": 1, "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
             "serving": serving, "component": components, "hardware": hardware,
             "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
             "portfolio": portfolio, "review": review, "handoffProbe": handoff or None,
-            "codesignReplay": codesign or None, "queueThresholdReplay": threshold_profiles}
+            "codesignReplay": codesign or None, "queueThresholdReplay": threshold_profiles,
+            "sglangQueueReplay": sglang_profiles}
 
 
 class NoRedirects(HTTPRedirectHandler):
