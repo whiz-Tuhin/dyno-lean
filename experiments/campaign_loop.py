@@ -296,6 +296,27 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             f"[Checked comparison](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-router-performance/experiments/results/{path.name})",
         ])
         break
+    for path in sorted((ROOT / "experiments" / "results").glob("gb300-loaded-ttft-pair-*.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        if (receipt.get("kind") != "gb300-loaded-ttft-pair" or receipt.get("primaryPassed") is not True
+                or any(receipt.get("lean", {}).get(build, {}).get("verdict") != "accepted"
+                       for build in ("baseline", "candidate"))):
+            continue
+        pair = receipt["arms"]["routerOnly"]
+        before, after = (pair[build]["routes"]["remotePrefill"] for build in ("baseline", "candidate"))
+        itl = after.get("medianClientMinusTraceItlMs")
+        showcase.extend([
+            "", "## GB300 first-token timing under load", "",
+            f"Job {receipt['slurmJobId']} tested 72 requests/s. At 512 tokens, the median difference between "
+            f"client and trace TTFT fell from {before['medianClientMinusTraceMs']:.2f} ms to "
+            f"{after['medianClientMinusTraceMs']:.2f} ms. "
+            f"All {sum(arm['matchedCompleted'] for arm in receipt['arms'].values()):,} matched outputs "
+            f"had identical token IDs across builds. Latency-qualified completions in the primary split pair "
+            f"were {pair['baseline']['qualified']} for baseline and {pair['candidate']['qualified']} for candidate. "
+            + (f"The candidate trace still overstated mean inter-token latency by {-itl:.2f} ms. " if itl is not None and itl < 0 else "")
+            + f"[Checked comparison](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-vera-rubin/experiments/results/{path.name})",
+        ])
+        break
     showcase.extend(["", "## New reviewed benchmark rounds", ""])
     serving = []
     for job in campaign_serving.read(state / "serving.json").get("jobs", []):

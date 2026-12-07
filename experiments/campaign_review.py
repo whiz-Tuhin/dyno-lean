@@ -14,7 +14,8 @@ from . import campaign_loop
 
 def review_inputs(state: Path) -> list[Path]:
     tracked = campaign_loop.ROOT / "experiments"
-    plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md")]
+    plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md",
+                                         "LIVE-SERVING.md", "VERA-RUBIN.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "vllm-kv-readmissions.json",
@@ -34,6 +35,9 @@ def review_inputs(state: Path) -> list[Path]:
         "gb300-kvcr-smoke-4081120.json",
         "gb300-kvcr-smoke-4081304.json",
     )]
+    for pattern in ("gb300-loaded-ttft-pair-*.json", "vera-rubin-*.json"):
+        engine_replays.extend(sorted((tracked / "results").glob(pattern),
+                                     key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
     rounds = sorted((state / "runs").glob("*/result.json"))[-4:]
     serving = sorted((state / "serving").glob("*/results.json"),

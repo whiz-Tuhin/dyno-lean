@@ -237,6 +237,18 @@ def snapshot(state: Path) -> dict:
             )}
             if not active:
                 phase = f"GB300 TTFT candidate comparison · job {ttft_pair['jobId']} checked"
+    if loaded_ttft and loaded_ttft["state"] == "COMPLETED":
+        receipt = read(campaign_dashboard.RESULTS / f"gb300-loaded-ttft-pair-{loaded_ttft['jobId']}.json")
+        if (receipt.get("kind") == "gb300-loaded-ttft-pair"
+                and receipt.get("slurmJobId") == loaded_ttft["jobId"]
+                and receipt.get("arms", {}).keys() == live_engine_codesign.ARMS.keys()
+                and all(receipt.get("lean", {}).get(build, {}).get("verdict") == "accepted"
+                        for build in ("baseline", "candidate"))):
+            loaded_ttft["result"] = {key: receipt[key] for key in (
+                "primaryPassed", "secondaryPassed", "offersPerArm", "arms", "gate",
+            )}
+            if not active:
+                phase = f"GB300 TTFT comparison under load · job {loaded_ttft['jobId']} checked"
     for title, job in (("GB300 KVCR smoke", kvcr), ("GB300 KVCR distinct-build smoke", kvcr_distinct)):
         if job:
             hardware_checks.append({"title": title, **job})

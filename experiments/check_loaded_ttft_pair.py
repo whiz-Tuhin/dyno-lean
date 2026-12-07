@@ -33,7 +33,7 @@ def measure_arm(directory: Path, offers: dict, score: dict, trace_digest: str) -
         raise ValueError(f"frontend request trace changed or was not captured in {directory.name}")
     runtime = json.loads((directory / "runtime.json").read_bytes())
     cards = {card["instance_id"]: card["card_json"]["worker_type"] for card in runtime["modelDeploymentCards"]}
-    timing, tokens = defaultdict(list), {}
+    timing, itl_gaps, tokens = defaultdict(list), defaultdict(list), {}
     for name, row in complete.items():
         tokens[name] = row["tokenIds"]
         if len(tokens[name]) != offers[name]["outputTokens"] or sha256(json_bytes(tokens[name])) != row["tokenSha256"]:
@@ -45,7 +45,12 @@ def measure_arm(directory: Path, offers: dict, score: dict, trace_digest: str) -
         observed = (row["firstTokenUs"] - row["arrivalUs"] - row["dispatchDelayUs"]) / 1000
         if observed < 0:
             raise ValueError(f"first token preceded dispatch for {name}")
-        timing[route_class(trace, cards)].append((observed, reported))
+        route = route_class(trace, cards)
+        timing[route].append((observed, reported))
+        reported_itl = trace.get("avg_itl_ms")
+        if type(reported_itl) in (int, float) and isfinite(reported_itl) and reported_itl >= 0:
+            observed_itl = (row["lastTokenUs"] - row["firstTokenUs"]) / (1000 * (row["emittedTokens"] - 1))
+            itl_gaps[route].append(observed_itl - reported_itl)
 
     by_route = {}
     for route, samples in sorted(timing.items()):
@@ -53,7 +58,9 @@ def measure_arm(directory: Path, offers: dict, score: dict, trace_digest: str) -
         errors = sorted(map(abs, differences))
         by_route[route] = {"joinedRequests": len(samples), "medianClientMinusTraceMs": median(differences),
                            "clientMedianMs": median(observed for observed, _ in samples),
-                           "p95AbsoluteErrorMs": errors[ceil(0.95 * len(errors)) - 1]}
+                           "p95AbsoluteErrorMs": errors[ceil(0.95 * len(errors)) - 1],
+                           "itlJoinedRequests": len(itl_gaps[route]),
+                           "medianClientMinusTraceItlMs": median(itl_gaps[route]) if itl_gaps[route] else None}
     counts = {key: score[key] for key in ("completed", "qualified", "qualityMismatches", "ttftMs",
                                           "dispatchDelayMs", "latencyQualifiedPerGpuSecond",
                                           "qualityValidatedGoodputPerGpuSecond")}

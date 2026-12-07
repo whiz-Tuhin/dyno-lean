@@ -37,7 +37,7 @@ def check_pair(root: Path, results: Path, builds_path: Path) -> dict:
                     or metadata["sha256"] != launch["arms"][arm]["files"].get(trace_path.name)):
                 raise ValueError(f"missing or changed {build}/{arm} frontend traces")
             rows = json.loads((path / "capture.json").read_bytes())["outcomes"]
-            timing, tokens = [], {}
+            timing, itl_gaps, tokens = [], [], {}
             for row in rows:
                 request_id = row["id"]
                 reported = traces[request_id].get("ttft_ms")
@@ -45,6 +45,10 @@ def check_pair(root: Path, results: Path, builds_path: Path) -> dict:
                     raise ValueError(f"invalid {build}/{arm}/{request_id} reported TTFT")
                 observed = (row["firstTokenUs"] - row["arrivalUs"] - row["dispatchDelayUs"]) / 1000
                 timing.append((observed, reported))
+                reported_itl = traces[request_id].get("avg_itl_ms")
+                if type(reported_itl) in (int, float) and isfinite(reported_itl) and reported_itl >= 0:
+                    observed_itl = (row["lastTokenUs"] - row["firstTokenUs"]) / (1000 * (row["emittedTokens"] - 1))
+                    itl_gaps.append(observed_itl - reported_itl)
                 tokens[request_id] = row["tokenIds"]
             abs_error = sorted(abs(observed - reported) for observed, reported in timing)
             cases[build, arm] = {"tokens": tokens, "summary": {
@@ -53,6 +57,8 @@ def check_pair(root: Path, results: Path, builds_path: Path) -> dict:
                 "traceMedianMs": median(reported for _, reported in timing),
                 "medianClientMinusTraceMs": median(observed - reported for observed, reported in timing),
                 "p95AbsoluteErrorMs": abs_error[ceil(0.95 * len(abs_error)) - 1],
+                "itlJoinedRequests": len(itl_gaps),
+                "medianClientMinusTraceItlMs": median(itl_gaps) if itl_gaps else None,
             }}
 
     fixed = ("slurmJobId", "order", "gpuNames", "modelConfigSha256", "vllm", "cudaVisibleDevices",

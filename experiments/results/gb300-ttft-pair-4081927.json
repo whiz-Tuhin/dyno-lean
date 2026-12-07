@@ -3,14 +3,18 @@
     "baseline": {
       "baseline": {
         "clientMedianMs": 37.554,
+        "itlJoinedRequests": 16,
         "joinedRequests": 16,
+        "medianClientMinusTraceItlMs": -0.0295137857142862,
         "medianClientMinusTraceMs": 0.3435839999999999,
         "p95AbsoluteErrorMs": 0.4480609999999956,
         "traceMedianMs": 37.1495685
       },
       "candidate": {
         "clientMedianMs": 36.981,
+        "itlJoinedRequests": 16,
         "joinedRequests": 16,
+        "medianClientMinusTraceItlMs": -0.02798400000000001,
         "medianClientMinusTraceMs": 0.3133529999999993,
         "p95AbsoluteErrorMs": 0.41373000000000104,
         "traceMedianMs": 36.66718
@@ -19,14 +23,18 @@
     "engineOnly": {
       "baseline": {
         "clientMedianMs": 37.474999999999994,
+        "itlJoinedRequests": 16,
         "joinedRequests": 16,
+        "medianClientMinusTraceItlMs": -0.030712571428571422,
         "medianClientMinusTraceMs": 0.3330149999999996,
         "p95AbsoluteErrorMs": 0.5359639999999999,
         "traceMedianMs": 37.143152
       },
       "candidate": {
         "clientMedianMs": 37.169,
+        "itlJoinedRequests": 16,
         "joinedRequests": 16,
+        "medianClientMinusTraceItlMs": -0.03038157142857134,
         "medianClientMinusTraceMs": 0.3647790000000022,
         "p95AbsoluteErrorMs": 0.5287530000000018,
         "traceMedianMs": 36.794911
@@ -35,14 +43,18 @@
     "joint": {
       "baseline": {
         "clientMedianMs": 62.7005,
+        "itlJoinedRequests": 16,
         "joinedRequests": 16,
+        "medianClientMinusTraceItlMs": -5.9836781428571415,
         "medianClientMinusTraceMs": 42.016539,
         "p95AbsoluteErrorMs": 43.419645,
         "traceMedianMs": 20.691781499999998
       },
       "candidate": {
         "clientMedianMs": 61.3945,
+        "itlJoinedRequests": 16,
         "joinedRequests": 16,
+        "medianClientMinusTraceItlMs": -6.004363714285717,
         "medianClientMinusTraceMs": 0.3017474999999976,
         "p95AbsoluteErrorMs": 0.4215119999999999,
         "traceMedianMs": 61.079876
@@ -51,14 +63,18 @@
     "routerOnly": {
       "baseline": {
         "clientMedianMs": 62.2395,
+        "itlJoinedRequests": 16,
         "joinedRequests": 16,
+        "medianClientMinusTraceItlMs": -5.9631082857142825,
         "medianClientMinusTraceMs": 41.962385999999995,
         "p95AbsoluteErrorMs": 44.181414999999994,
         "traceMedianMs": 20.489986000000002
       },
       "candidate": {
         "clientMedianMs": 61.4345,
+        "itlJoinedRequests": 16,
         "joinedRequests": 16,
+        "medianClientMinusTraceItlMs": -5.8939926428571425,
         "medianClientMinusTraceMs": 0.38722199999999773,
         "p95AbsoluteErrorMs": 0.5837089999999989,
         "traceMedianMs": 60.9806605
