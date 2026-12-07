@@ -29,6 +29,26 @@ def cluster_job(state: Path, filename: str) -> dict | None:
     return None
 
 
+def checked_scheduling(state: Path, job: dict) -> dict | None:
+    if job["state"] != "COMPLETED":
+        return None
+    result = campaign_dashboard.read_json(state / "gb300-codesign" / str(job["jobId"]) / "results.json")
+    if (result.get("kind") != "codesign-live-http"
+            or str(result.get("gb300", {}).get("slurmJobId")) != str(job["jobId"])
+            or result.get("leanVerdict", {}).get("status") != "accepted"
+            or result.get("arms", {}).keys() != live_engine_codesign.ARMS.keys()):
+        return None
+    metrics = ("completed", "qualified", "failed", "ttftMs", "meanItlMs", "dispatchDelayMs",
+               "latencyQualifiedPerGpuSecond", "qualityValidatedGoodputPerGpuSecond")
+    return {
+        **{key: result[key] for key in ("qualityReferenceComplete", "usedGpuCount", "allocatedGpuCount",
+                                        "planSha256", "checkerSha256", "captureSha256")},
+        "arms": {arm: {key: measured[key] for key in metrics} for arm, measured in result["arms"].items()},
+        "runtime": result["gb300"]["arms"],
+        "order": result["gb300"].get("order"),
+    }
+
+
 def snapshot(state: Path) -> dict:
     read = campaign_dashboard.read_json
     active = campaign_dashboard.round_is_active(state)
@@ -132,29 +152,21 @@ def snapshot(state: Path) -> dict:
             checked = gb300["completedArms"]
             progress = f" · {checked}/4 arms captured" if type(checked) is int and 0 <= checked <= 4 else ""
             phase = f"GB300 scheduling experiment · job {gb300['jobId']} {gb300['state'].lower()}{progress}"
-        if gb300["state"] == "COMPLETED":
-            result = read(state / "gb300-codesign" / str(gb300["jobId"]) / "results.json")
-            if (result.get("kind") == "codesign-live-http"
-                    and str(result.get("gb300", {}).get("slurmJobId")) == str(gb300["jobId"])
-                    and result.get("leanVerdict", {}).get("status") == "accepted"
-                    and result.get("arms", {}).keys() == live_engine_codesign.ARMS.keys()):
-                metrics = ("completed", "qualified", "failed", "ttftMs", "meanItlMs", "dispatchDelayMs",
-                           "latencyQualifiedPerGpuSecond", "qualityValidatedGoodputPerGpuSecond")
-                gb300["result"] = {
-                    **{key: result[key] for key in ("qualityReferenceComplete", "usedGpuCount", "allocatedGpuCount",
-                                                    "planSha256", "checkerSha256", "captureSha256")},
-                    "arms": {arm: {key: measured[key] for key in metrics}
-                             for arm, measured in result["arms"].items()},
-                    "runtime": result["gb300"]["arms"],
-                }
-                if not active:
-                    phase = f"GB300 scheduling experiment · job {gb300['jobId']} checked"
-    hardware_checks = [
-        {"title": title, **job}
-        for filename, title in (("gb300-codesign-repeat.json", "GB300 scheduling repeat"),
-                                ("gb300-kvcr-smoke.json", "GB300 KVCR smoke"))
-        if (job := cluster_job(state, filename))
-    ]
+        if result := checked_scheduling(state, gb300):
+            gb300["result"] = result
+            if not active:
+                phase = f"GB300 scheduling experiment · job {gb300['jobId']} checked"
+    repeat = cluster_job(state, "gb300-codesign-repeat.json")
+    kvcr = cluster_job(state, "gb300-kvcr-smoke.json")
+    hardware_checks = []
+    if repeat:
+        hardware_checks.append({"title": "GB300 scheduling repeat", **repeat})
+        if result := checked_scheduling(state, repeat):
+            repeat["result"] = result
+            if not active:
+                phase = f"GB300 scheduling repeat · job {repeat['jobId']} checked"
+    if kvcr:
+        hardware_checks.append({"title": "GB300 KVCR smoke", **kvcr})
     live_checks = [f"{job['title']} {job['jobId']} {job['state'].lower()}"
                    for job in hardware_checks if job["state"] in ("PENDING", "RUNNING")]
     if live_checks:
@@ -217,7 +229,7 @@ def snapshot(state: Path) -> dict:
             "kvContinuationGuard": guard or None,
             "codesignReplay": codesign or None, "queueThresholdReplay": threshold_profiles,
             "sglangQueueReplay": sglang_profiles, "vllmReadmissionReplay": readmission_profiles,
-            "gb300Codesign": gb300, "hardwareChecks": hardware_checks}
+            "gb300Codesign": gb300, "gb300CodesignRepeat": repeat, "hardwareChecks": hardware_checks}
 
 
 class NoRedirects(HTTPRedirectHandler):

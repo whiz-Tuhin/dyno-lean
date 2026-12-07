@@ -19,6 +19,7 @@ def review_inputs(state: Path) -> list[Path]:
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "vllm-kv-readmissions.json",
         "gb300-engine-codesign-4080761.json",
+        "gb300-engine-codesign-4080917.json",
     )]
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
     rounds = sorted((state / "runs").glob("*/result.json"))[-4:]
