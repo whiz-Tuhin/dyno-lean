@@ -333,6 +333,8 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             f"Job {receipt['slurmJobId']} compared the ITL patch with the TTFT-only build at 72 requests/s. "
             f"In the primary split arm, p95 trace-to-client mean ITL error was {gaps[0]:.2f} ms before and "
             f"{gaps[1]:.2f} ms after. The primary timing gate {'passed' if receipt['primaryPassed'] else 'did not pass'}. "
+            f"The primary split arm qualified {pair['baseline']['qualified']} offers on baseline and "
+            f"{pair['candidate']['qualified']} on candidate by the client latency targets. "
             f"[Checked comparison](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-vera-rubin/experiments/results/{path.name})",
         ])
         break

@@ -268,6 +268,10 @@ def snapshot(state: Path) -> dict:
                 for arm, route in (("baseline", "aggregate"), ("routerOnly", "remotePrefill"),
                                    ("engineOnly", "aggregate"), ("joint", "remotePrefill"))
             }
+            loaded_itl["result"]["clientQualified"] = {
+                arm: {build: pair[build]["qualified"] for build in ("baseline", "candidate")}
+                for arm, pair in receipt["arms"].items()
+            }
             if not active:
                 phase = f"GB300 response ITL comparison · job {loaded_itl['jobId']} checked"
     split_budgets = {"jobs": split_jobs} if any(split_jobs.values()) else None
