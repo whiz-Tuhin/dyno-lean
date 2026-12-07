@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "kind": "vera-rubin-serving-qualification",
+  "verified": true,
+  "slurmJobId": "1500611",
+  "slurmState": "COMPLETED",
+  "slurmElapsedSeconds": 841,
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "gpuName": "NVIDIA VR NVL72",
+  "allocatedGpuCount": 4,
+  "contextLimit": 32768,
+  "readySeconds": 788.856,
+  "versions": {
+    "ai-dynamo": "1.6.0.dev20260924",
+    "ai-dynamo-runtime": "1.6.0.dev20260924",
+    "vllm": "0.20.2rc1.dev6087+g0c1a8b357.d20261010.cu134",
+    "torch": "2.15.0.dev20260908+cu134"
+  },
+  "responses": [
+    {
+      "promptTokens": 43,
+      "completionTokens": 25,
+      "finishReason": "stop",
+      "elapsedMs": 1457.526
+    },
+    {
+      "promptTokens": 44,
+      "completionTokens": 64,
+      "finishReason": "stop",
+      "elapsedMs": 186.646
+    }
+  ],
+  "sourceSha256": {
+    "probe_results.json": "943b8158528d7bfdf2222000dcc7b8411cea7f0800c8f7a797205c8015e78e44",
+    "gpus.csv": "cafef18b2d22aa0dce95fd01543c19818d5cb3a5e82ae1dc14544753a3bb3af3",
+    "model-check.txt": "8d284cad050df6995836e577f3732183e304a226c28144a05ffaa5746169f57f",
+    "serve.log": "129752b68f4bfb454ccae58e001569801cab3ca105eae629869c5ed6bf4d4790"
+  }
+}
