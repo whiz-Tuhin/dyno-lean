@@ -55,6 +55,8 @@ def next_job(state: Path) -> tuple[dict, dict, Path] | None:
         name = job["id"]
         if not JOB_ID.fullmatch(name):
             raise ValueError("invalid serving experiment ID")
+        if job.get("manual"):
+            continue
         directory = state / "serving" / name
         if any((directory / file).exists() for file in ("results.json", "running", "error.json")):
             continue

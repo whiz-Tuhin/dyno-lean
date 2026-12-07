@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import hashlib
 import http.client
 import json
@@ -19,6 +19,8 @@ import statistics
 import subprocess
 import threading
 import time
+
+from . import live_transfer_worker
 
 
 LOOPBACK = "127.0.0.1"
@@ -79,11 +81,12 @@ def wait_for_model(port: int, children: tuple, timeout: int = 45) -> str:
 
 def payloads(args, model: str, count: int, seed: int) -> list[bytes]:
     rng = random.Random(seed)
-    shared = [rng.randrange(args.token_min, args.token_max) for _ in range(args.shared_tokens)]
+    shared = (live_transfer_worker.prompt_tokens() if args.transfer_fixture else
+              [rng.randrange(args.token_min, args.token_max) for _ in range(args.shared_tokens)])
     bodies = []
     for _ in range(count):
         tail = [rng.randrange(args.token_min, args.token_max)
-                for _ in range(args.prompt_tokens - args.shared_tokens)]
+                for _ in range(args.prompt_tokens - len(shared))]
         bodies.append(json.dumps({
             "model": model, "prompt": shared + tail, "stream": True,
             "temperature": 0, "max_tokens": args.output_tokens,
@@ -279,12 +282,31 @@ def measure(args, arm: str, output: Path) -> dict:
               "--block-size", str(args.block_size)]
     frontend = ["taskset", "-c", args.frontend_cpus, args.python, "-m", "dynamo.frontend",
                 *common, "--http-host", LOOPBACK, "--http-port", str(port), "--router-mode", "kv",
-                "--router-assume-kv-reuse", "--router-temperature", str(args.router_temperature),
                 "--kv-cache-block-size", str(args.block_size)]
-
-    with process(mocker, worker_env, output / "worker.log") as worker:
+    transfer_receipt = None
+    with ExitStack() as stack:
+        if args.transfer_fixture:
+            policy = output / "policy.yaml"
+            policy.write_text("worker_selection:\n  aggregated:\n    type: kvcr\n"
+                              "    parameters:\n      shared_cache_multiplier: 0.5\n"
+                              "      host_cache_hit_weight: 0.0\n")
+            frontend.extend(["--router-policy-config", str(policy)])
+            worker_count = len(live_transfer_worker.RESIDENCY)
+            workers = tuple(stack.enter_context(process(
+                ["taskset", "-c", args.worker_cpus, args.python,
+                 str(Path(live_transfer_worker.__file__).resolve()), args.model, str(output), str(index)],
+                worker_env, output / f"worker-{index}.log")) for index in range(worker_count))
+        else:
+            frontend.extend(["--router-assume-kv-reuse", "--router-temperature", str(args.router_temperature)])
+            workers = (stack.enter_context(process(mocker, worker_env, output / "worker.log")),)
         with process(frontend, frontend_env, output / "frontend.log") as server:
-            model = wait_for_model(port, (worker, server))
+            model = wait_for_model(port, (*workers, server))
+            if args.transfer_fixture:
+                ready = [output / f"worker-{index}.ready" for index in range(worker_count)]
+                wait_for_files(ready, workers)
+                time.sleep(2)  # Let the frontend subscribe to every new publisher before seeding.
+                (output / "seed-ready").touch()
+                time.sleep(0.75)
             _, warmup = load(port, payloads(args, model, args.warmup, 1), args.concurrency)
             if any("error" in row for row in warmup):
                 (output / "warmup-errors.json").write_text(json.dumps(warmup))
@@ -300,6 +322,11 @@ def measure(args, arm: str, output: Path) -> dict:
             after = router_metrics(port)
             counters = {key: value - before.get(key, 0.0) for key, value in after.items()}
             hashes = counters.get("router_overhead_block_hashing_ms_count", 0.0)
+            if args.transfer_fixture:
+                (output / "read-receipts").touch()
+                paths = [output / f"worker-{index}.json" for index in range(worker_count)]
+                wait_for_files(paths, workers)
+                transfer_receipt = [json.loads(path.read_text()) for path in paths]
 
     with (output / "requests.jsonl").open("w") as file:
         for row in rows:
@@ -337,8 +364,28 @@ def measure(args, arm: str, output: Path) -> dict:
         summary["workloadSha256"] = hashlib.sha256(b"\n".join(bodies)).hexdigest()
         if verdict:
             summary["leanVerdict"] = verdict
+    if transfer_receipt is not None:
+        total = args.requests + args.warmup
+        hints = sum(worker["fetchHints"] for worker in transfer_receipt)
+        measured_hint_floor = max(0, hints - args.warmup) / args.requests
+        summary["transferFixture"] = {"residency": live_transfer_worker.RESIDENCY,
+                                      "workers": transfer_receipt, "expectedRequests": total,
+                                      "fetchHintCount": hints,
+                                      "measuredHintCoverageLowerBound": measured_hint_floor}
     (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    if transfer_receipt is not None:
+        served = sum(worker["requests"] for worker in transfer_receipt)
+        if served != total or measured_hint_floor < .95:
+            raise RuntimeError(f"{arm} delivered {hints} KV fetch hints for {served} of {total} requests")
     return summary
+
+
+def wait_for_files(paths, workers):
+    deadline = time.monotonic() + 10
+    while not all(path.is_file() and (path.suffix != ".json" or path.stat().st_size) for path in paths):
+        if any(worker.poll() is not None for worker in workers) or time.monotonic() > deadline:
+            raise RuntimeError("transfer fixture workers did not write expected files")
+        time.sleep(0.05)
 
 
 def main() -> None:
@@ -350,6 +397,8 @@ def main() -> None:
     parser.add_argument("--candidate", type=Path)
     parser.add_argument("--aa", action="store_true", help="pair the baseline binary with itself")
     parser.add_argument("--smoke-only", action="store_true")
+    parser.add_argument("--transfer-fixture", action="store_true",
+                        help="seed CPU test workers with device and host KV continuation ranges")
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--model", required=True)
     parser.add_argument("--dynamo-revision", required=True)
@@ -375,6 +424,11 @@ def main() -> None:
     parser.add_argument("--router-temperature", type=float, default=0)
     parser.add_argument("--dynamo-log", help="DYN_LOG filter for the frontend and Mocker workers")
     args = parser.parse_args()
+    if args.transfer_fixture and (args.block_size != live_transfer_worker.BLOCK_SIZE or
+                                  args.prompt_tokens != live_transfer_worker.BLOCKS * args.block_size):
+        parser.error("the transfer fixture requires 224 prompt tokens with a block size of 16")
+    if args.transfer_fixture:
+        args.workers = len(live_transfer_worker.RESIDENCY)
     if args.trace and not args.smoke_only:
         parser.error("--trace requires --smoke-only")
     if args.aa:
@@ -438,8 +492,9 @@ def main() -> None:
             pair["candidate"]["offeredLoad"]["qualificationRate"]
             - pair["baseline"]["offeredLoad"]["qualificationRate"] for pair in pairs
         )
+    profile = "transfer-fixture" if args.transfer_fixture else "mocker"
     results = {
-        "schemaVersion": 1, "kind": "dynamo-cpu-mocker-http-aa" if args.aa else "dynamo-cpu-mocker-http-ab",
+        "schemaVersion": 1, "kind": f"dynamo-cpu-{profile}-http-{'aa' if args.aa else 'ab'}",
         "config": {key: value for key, value in vars(args).items()
                    if key not in {"python", "pythonpath", "baseline", "candidate", "output", "model", "lean"}},
         "pairs": pairs,

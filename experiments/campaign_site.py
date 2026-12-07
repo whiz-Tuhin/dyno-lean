@@ -6,6 +6,7 @@ import argparse
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+from statistics import median
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import agentx_dashboard, campaign_dashboard, campaign_portfolio, campaign_serving
@@ -24,6 +25,12 @@ def snapshot(state: Path) -> dict:
     read = campaign_dashboard.read_json
     active = campaign_dashboard.round_is_active(state)
     phase = "Campaign waiting for the next round"
+    review_status = read(state / "reviews" / "status.json")
+    review = None
+    if review_status.get("state") in {"reviewing", "completed", "failed"}:
+        review = {key: review_status.get(key) for key in ("state", "round", "updatedAt")}
+        if not active and review["state"] == "reviewing":
+            phase = "GPT-6.2 Astra is reviewing new campaign evidence"
     serving = []
     config = read(state / "serving.json")
     for job in config.get("jobs", []):
@@ -32,6 +39,8 @@ def snapshot(state: Path) -> dict:
         directory = state / "serving" / job["id"]
         result = read(directory / "results.json")
         row = {"id": job["id"], "rate": job["rate"], "status": "Queued"}
+        if job.get("scope") == "KV transfer fixture":
+            row["scope"] = "KV transfer fixture"
         if result:
             arms = [pair[arm] for pair in result["pairs"] for arm in ("baseline", "candidate")]
             pairs = [{arm: {**pair[arm]["offeredLoad"], "ttftP95Ms": pair[arm]["ttftMs"]["p95"]}
@@ -41,13 +50,44 @@ def snapshot(state: Path) -> dict:
             row.update(status="A/B complete" if job.get("candidate") else "A/A complete",
                        requests=requests, qualified=qualified / requests, pairs=pairs,
                        delta=100 * result["medianPairedRatios"]["offeredLoad.qualificationRateDelta"])
+            if result.get("kind", "").startswith("dynamo-cpu-transfer-fixture-http-"):
+                row["transfer"] = {
+                    arm: {
+                        "cpuUsPerRequest": 1000 * median(pair[arm]["frontendCpuMsPerRequest"]
+                                                        for pair in result["pairs"]),
+                        "ttftP95Ms": median(pair[arm]["ttftMs"]["p95"] for pair in result["pairs"]),
+                        "responseP95Ms": median(pair[arm]["e2eMs"]["p95"] for pair in result["pairs"]),
+                        "goodputPerSecond": median(pair[arm]["offeredLoad"]["goodputPerSecond"]
+                                                   for pair in result["pairs"]),
+                        "dispatchP99Ms": max(pair[arm]["offeredLoad"]["dispatchDelayP99Ms"]
+                                             for pair in result["pairs"]),
+                        "minHintCoverage": min(pair[arm]["transferFixture"]["measuredHintCoverageLowerBound"]
+                                               for pair in result["pairs"]),
+                    } for arm in ("baseline", "candidate")
+                }
+                ratios = result["medianPairedRatios"]
+                goodput_ratios = [pair["candidate"]["goodputPerSecond"] / pair["baseline"]["goodputPerSecond"]
+                                  for pair in pairs if pair["baseline"]["goodputPerSecond"] > 0]
+                row["transfer"].update(
+                    pairedChange={
+                        "cpuUsPerRequest": 100 * (ratios["frontendCpuMsPerRequest"] - 1),
+                        "ttftP95Ms": 100 * (ratios["ttftMs.p95"] - 1),
+                        "responseP95Ms": 100 * (ratios["e2eMs.p95"] - 1),
+                        "goodputPerSecond": 100 * (median(goodput_ratios) - 1)
+                        if len(goodput_ratios) == len(pairs) else None,
+                    },
+                    nativeDigests={arm: result["pairs"][0][arm]["nativeSha256"] for arm in ("baseline", "candidate")},
+                    revision=result["config"]["dynamo_revision"],
+                    candidatePatchSha256=result.get("candidatePatchSha256"),
+                    leanLedgersAccepted=sum(arm.get("leanVerdict", {}).get("status") == "accepted" for arm in arms),
+                )
         elif (directory / "running").is_file():
             row["status"] = "Running" if active else "Interrupted"
             if active:
-                phase = f"Running {job['id']} on CPU Mocker"
+                phase = f"Running {job['id']} on the CPU transfer fixture" if row.get("scope") else f"Running {job['id']} on CPU Mocker"
         elif (directory / "error.json").is_file():
             row["status"] = "Failed"
-        else:
+        elif not job.get("manual"):
             gate = campaign_serving.control_status(state, config, job)
             if gate != "Ready":
                 row["status"] = gate
@@ -102,7 +142,7 @@ def snapshot(state: Path) -> dict:
             "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
             "serving": serving, "component": components, "hardware": hardware,
             "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
-            "portfolio": portfolio}
+            "portfolio": portfolio, "review": review}
 
 
 class NoRedirects(HTTPRedirectHandler):

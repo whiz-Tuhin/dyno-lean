@@ -1,0 +1,70 @@
+From 1c8c5d33d0cc2d8db62ed749d6b4ed1928ef435c Mon Sep 17 00:00:00 2001
+From: Codex Local <codex-local@localhost>
+Date: Sun, 6 Dec 2026 12:14:18 -0800
+Subject: [PATCH] kv-hints: skip dominated continuation offers
+
+
+diff --git a/lib/router/kv-hints/src/transfer.rs b/lib/router/kv-hints/src/transfer.rs
+index 3890fc5..17abe23 100644
+--- a/lib/router/kv-hints/src/transfer.rs
++++ b/lib/router/kv-hints/src/transfer.rs
+@@ -314,12 +314,19 @@ impl SourceBucket {
+             Self::Continuations(by_start) => {
+                 if let Some((last_start, top)) = by_start.last_mut() {
+                     debug_assert!(start >= *last_start);
+-                    let mut next = *top;
+-                    next.offer(source);
+-                    if start == *last_start {
+-                        *top = next;
+-                    } else if next != *top {
+-                        by_start.push((start, next));
++                    // A shorter prefix cannot displace either retained choice at a later start.
++                    let below_runner_up = start > *last_start
++                        && top.runner_up.is_some_and(|runner_up| {
++                            runner_up.choice.prefix_blocks > source.choice.prefix_blocks
++                        });
++                    if !below_runner_up {
++                        let mut next = *top;
++                        next.offer(source);
++                        if start == *last_start {
++                            *top = next;
++                        } else if next != *top {
++                            by_start.push((start, next));
++                        }
+                     }
+                 }
+             }
+@@ -442,4 +449,30 @@ mod tests {
+         let both = KvTransferScope::of([(target(3), 0), (target(4), 0)]);
+         assert!(both.covers(2, 3) && both.covers(2, 6));
+     }
++
++    #[test]
++    fn later_depth_prefix_tie_still_uses_source_order() {
++        let target = WorkerWithDpRank::new(7, 0);
++        let source = |worker_id, prefix_blocks, attachment| RankedSource {
++            choice: KvTransferSourceChoice {
++                source: WorkerWithDpRank::new(worker_id, 0).into(),
++                prefix_blocks,
++            },
++            attachment,
++        };
++        let best = source(8, 12, Some(target));
++        let root_runner_up = source(3, 8, None);
++        let first_continuation = source(4, 10, None);
++        let later_tie = source(2, 10, None);
++        let mut by_type = FxHashMap::default();
++
++        SourceBucket::offer(by_type.entry(1), 0, best);
++        SourceBucket::offer(by_type.entry(1), 0, root_runner_up);
++        SourceBucket::offer(by_type.entry(1), 2, first_continuation);
++        SourceBucket::offer(by_type.entry(1), 4, later_tie);
++
++        let bucket = by_type.get(&1).unwrap();
++        assert_eq!(bucket.best_for(target, 3), Some(first_continuation.choice));
++        assert_eq!(bucket.best_for(target, 4), Some(later_tie.choice));
++    }
+ }
+-- 
+2.53.0
+

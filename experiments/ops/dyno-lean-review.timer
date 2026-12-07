@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for evidence to review every 30 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00,30:00 America/Los_Angeles
+AccuracySec=30s
+Persistent=true
+Unit=dyno-lean-review.service
+
+[Install]
+WantedBy=timers.target

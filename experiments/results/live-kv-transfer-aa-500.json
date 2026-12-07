@@ -1,0 +1,1132 @@
+{
+  "schemaVersion": 1,
+  "kind": "dynamo-cpu-transfer-fixture-http-aa",
+  "config": {
+    "baseline_sha256": "5592ea22c832fc462251d19fc0bcd12e7ca89db40f786f7c3b7b1c0f29a728f7",
+    "aa": true,
+    "smoke_only": false,
+    "transfer_fixture": true,
+    "trace": false,
+    "dynamo_revision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "frontend_cpus": "2",
+    "worker_cpus": "4-9",
+    "client_cpus": "12-19",
+    "workers": 6,
+    "pairs": 4,
+    "concurrency": 64,
+    "requests": 3200,
+    "offered_rps": 500,
+    "ttft_slo_ms": 50.0,
+    "e2e_slo_ms": 65.0,
+    "warmup": 128,
+    "block_size": 16,
+    "prompt_tokens": 224,
+    "shared_tokens": 0,
+    "output_tokens": 4,
+    "token_min": 8,
+    "token_max": 44,
+    "router_temperature": 0,
+    "dynamo_log": "error,request_span=error"
+  },
+  "pairs": [
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "arm": "baseline",
+        "nativeSha256": "5592ea22c832fc462251d19fc0bcd12e7ca89db40f786f7c3b7b1c0f29a728f7",
+        "requests": 3200,
+        "errors": 0,
+        "blockHashObservations": 3200.0,
+        "completionTokens": 12800,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 1.1173699999999975,
+          "router_overhead_block_hashing_ms_count": 3200.0,
+          "router_overhead_scheduling_ms_sum": 77.96530200000025,
+          "router_overhead_scheduling_ms_count": 3200.0,
+          "router_overhead_seq_hashing_ms_sum": 0.9888640000000014,
+          "router_overhead_seq_hashing_ms_count": 3200.0,
+          "router_overhead_total_ms_sum": 107.17503100000003,
+          "router_overhead_total_ms_count": 3200.0
+        },
+        "finishReasons": {
+          "length": 3200
+        },
+        "wallNs": 6400935850,
+        "requestsPerSecond": 499.9268974082907,
+        "outputTokensPerSecond": 1999.7075896331628,
+        "frontendCpuMsPerRequest": 0.328125,
+        "ttftMs": {
+          "p50": 1.853947,
+          "p95": 2.53881,
+          "p99": 2.798796
+        },
+        "e2eMs": {
+          "p50": 2.13358,
+          "p95": 2.830494,
+          "p99": 3.304148
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 500,
+          "qualifiedRequests": 3200,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 500.0,
+          "dispatchDelayP99Ms": 0.614417
+        },
+        "workloadSha256": "56e3f3e9392c01c3edbc3bf47d4e3b1f0a61c0343df4ba0d89eb1dbd39adc312",
+        "leanVerdict": {
+          "details": {
+            "offered": 3200,
+            "qualified": 3200
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 3200,
+          "schemaVersion": 1,
+          "status": "accepted",
+          "checkerSha256": "e55d89d6b0f76d04db83da6372f87277828001492452d20e62d2b7ec66ad280e"
+        },
+        "transferFixture": {
+          "residency": [
+            [
+              "GPU",
+              0,
+              2
+            ],
+            [
+              "GPU",
+              0,
+              4
+            ],
+            [
+              "CPU",
+              0,
+              13
+            ],
+            [
+              "CPU",
+              0,
+              8
+            ],
+            [
+              "CPU",
+              2,
+              12
+            ],
+            [
+              "CPU",
+              4,
+              9
+            ]
+          ],
+          "workers": [
+            {
+              "requests": 400,
+              "fetchHints": 400,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 400
+              }
+            },
+            {
+              "requests": 2833,
+              "fetchHints": 2833,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 2833
+              }
+            },
+            {
+              "requests": 42,
+              "fetchHints": 0,
+              "fetchSources": {}
+            },
+            {
+              "requests": 22,
+              "fetchHints": 22,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 22
+              }
+            },
+            {
+              "requests": 15,
+              "fetchHints": 15,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 15
+              }
+            },
+            {
+              "requests": 16,
+              "fetchHints": 16,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 16
+              }
+            }
+          ],
+          "expectedRequests": 3328,
+          "fetchHintCount": 3286,
+          "measuredHintCoverageLowerBound": 0.986875
+        }
+      },
+      "candidate": {
+        "arm": "candidate",
+        "nativeSha256": "5592ea22c832fc462251d19fc0bcd12e7ca89db40f786f7c3b7b1c0f29a728f7",
+        "requests": 3200,
+        "errors": 0,
+        "blockHashObservations": 3200.0,
+        "completionTokens": 12800,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 1.076394000000001,
+          "router_overhead_block_hashing_ms_count": 3200.0,
+          "router_overhead_scheduling_ms_sum": 77.53590899999989,
+          "router_overhead_scheduling_ms_count": 3200.0,
+          "router_overhead_seq_hashing_ms_sum": 0.9819919999999974,
+          "router_overhead_seq_hashing_ms_count": 3200.0,
+          "router_overhead_total_ms_sum": 106.4745480000001,
+          "router_overhead_total_ms_count": 3200.0
+        },
+        "finishReasons": {
+          "length": 3200
+        },
+        "wallNs": 6403409403,
+        "requestsPerSecond": 499.7337822099581,
+        "outputTokensPerSecond": 1998.9351288398325,
+        "frontendCpuMsPerRequest": 0.325,
+        "ttftMs": {
+          "p50": 1.863725,
+          "p95": 2.564825,
+          "p99": 2.899489
+        },
+        "e2eMs": {
+          "p50": 2.15208,
+          "p95": 2.903787,
+          "p99": 3.484913
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 500,
+          "qualifiedRequests": 3200,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 500.0,
+          "dispatchDelayP99Ms": 0.596964
+        },
+        "workloadSha256": "56e3f3e9392c01c3edbc3bf47d4e3b1f0a61c0343df4ba0d89eb1dbd39adc312",
+        "leanVerdict": {
+          "details": {
+            "offered": 3200,
+            "qualified": 3200
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 3200,
+          "schemaVersion": 1,
+          "status": "accepted",
+          "checkerSha256": "e55d89d6b0f76d04db83da6372f87277828001492452d20e62d2b7ec66ad280e"
+        },
+        "transferFixture": {
+          "residency": [
+            [
+              "GPU",
+              0,
+              2
+            ],
+            [
+              "GPU",
+              0,
+              4
+            ],
+            [
+              "CPU",
+              0,
+              13
+            ],
+            [
+              "CPU",
+              0,
+              8
+            ],
+            [
+              "CPU",
+              2,
+              12
+            ],
+            [
+              "CPU",
+              4,
+              9
+            ]
+          ],
+          "workers": [
+            {
+              "requests": 405,
+              "fetchHints": 405,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 405
+              }
+            },
+            {
+              "requests": 2828,
+              "fetchHints": 2828,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 2828
+              }
+            },
+            {
+              "requests": 42,
+              "fetchHints": 0,
+              "fetchSources": {}
+            },
+            {
+              "requests": 20,
+              "fetchHints": 20,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 20
+              }
+            },
+            {
+              "requests": 16,
+              "fetchHints": 16,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 16
+              }
+            },
+            {
+              "requests": 17,
+              "fetchHints": 17,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 17
+              }
+            }
+          ],
+          "expectedRequests": 3328,
+          "fetchHintCount": 3286,
+          "measuredHintCoverageLowerBound": 0.986875
+        }
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": {
+        "arm": "candidate",
+        "nativeSha256": "5592ea22c832fc462251d19fc0bcd12e7ca89db40f786f7c3b7b1c0f29a728f7",
+        "requests": 3200,
+        "errors": 0,
+        "blockHashObservations": 3200.0,
+        "completionTokens": 12800,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 1.0976159999999986,
+          "router_overhead_block_hashing_ms_count": 3200.0,
+          "router_overhead_scheduling_ms_sum": 79.47676899999976,
+          "router_overhead_scheduling_ms_count": 3200.0,
+          "router_overhead_seq_hashing_ms_sum": 0.9898479999999995,
+          "router_overhead_seq_hashing_ms_count": 3200.0,
+          "router_overhead_total_ms_sum": 109.25996599999975,
+          "router_overhead_total_ms_count": 3200.0
+        },
+        "finishReasons": {
+          "length": 3200
+        },
+        "wallNs": 6401836558,
+        "requestsPerSecond": 499.85656006808665,
+        "outputTokensPerSecond": 1999.4262402723466,
+        "frontendCpuMsPerRequest": 0.3375,
+        "ttftMs": {
+          "p50": 1.87248,
+          "p95": 2.535332,
+          "p99": 2.791101
+        },
+        "e2eMs": {
+          "p50": 2.210742,
+          "p95": 2.8141,
+          "p99": 3.28439
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 500,
+          "qualifiedRequests": 3200,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 500.0,
+          "dispatchDelayP99Ms": 0.536758
+        },
+        "workloadSha256": "56e3f3e9392c01c3edbc3bf47d4e3b1f0a61c0343df4ba0d89eb1dbd39adc312",
+        "leanVerdict": {
+          "details": {
+            "offered": 3200,
+            "qualified": 3200
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 3200,
+          "schemaVersion": 1,
+          "status": "accepted",
+          "checkerSha256": "e55d89d6b0f76d04db83da6372f87277828001492452d20e62d2b7ec66ad280e"
+        },
+        "transferFixture": {
+          "residency": [
+            [
+              "GPU",
+              0,
+              2
+            ],
+            [
+              "GPU",
+              0,
+              4
+            ],
+            [
+              "CPU",
+              0,
+              13
+            ],
+            [
+              "CPU",
+              0,
+              8
+            ],
+            [
+              "CPU",
+              2,
+              12
+            ],
+            [
+              "CPU",
+              4,
+              9
+            ]
+          ],
+          "workers": [
+            {
+              "requests": 466,
+              "fetchHints": 466,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 466
+              }
+            },
+            {
+              "requests": 2774,
+              "fetchHints": 2774,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 2774
+              }
+            },
+            {
+              "requests": 36,
+              "fetchHints": 0,
+              "fetchSources": {}
+            },
+            {
+              "requests": 20,
+              "fetchHints": 20,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 20
+              }
+            },
+            {
+              "requests": 17,
+              "fetchHints": 17,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 17
+              }
+            },
+            {
+              "requests": 15,
+              "fetchHints": 15,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 15
+              }
+            }
+          ],
+          "expectedRequests": 3328,
+          "fetchHintCount": 3292,
+          "measuredHintCoverageLowerBound": 0.98875
+        }
+      },
+      "baseline": {
+        "arm": "baseline",
+        "nativeSha256": "5592ea22c832fc462251d19fc0bcd12e7ca89db40f786f7c3b7b1c0f29a728f7",
+        "requests": 3200,
+        "errors": 0,
+        "blockHashObservations": 3200.0,
+        "completionTokens": 12800,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 1.0871229999999967,
+          "router_overhead_block_hashing_ms_count": 3200.0,
+          "router_overhead_scheduling_ms_sum": 76.58534099999994,
+          "router_overhead_scheduling_ms_count": 3200.0,
+          "router_overhead_seq_hashing_ms_sum": 0.9768369999999997,
+          "router_overhead_seq_hashing_ms_count": 3200.0,
+          "router_overhead_total_ms_sum": 105.32335600000013,
+          "router_overhead_total_ms_count": 3200.0
+        },
+        "finishReasons": {
+          "length": 3200
+        },
+        "wallNs": 6401329418,
+        "requestsPerSecond": 499.8961607883933,
+        "outputTokensPerSecond": 1999.584643153573,
+        "frontendCpuMsPerRequest": 0.321875,
+        "ttftMs": {
+          "p50": 1.851607,
+          "p95": 2.538232,
+          "p99": 2.802548
+        },
+        "e2eMs": {
+          "p50": 2.132293,
+          "p95": 2.874331,
+          "p99": 3.407647
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 500,
+          "qualifiedRequests": 3200,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 500.0,
+          "dispatchDelayP99Ms": 0.574916
+        },
+        "workloadSha256": "56e3f3e9392c01c3edbc3bf47d4e3b1f0a61c0343df4ba0d89eb1dbd39adc312",
+        "leanVerdict": {
+          "details": {
+            "offered": 3200,
+            "qualified": 3200
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 3200,
+          "schemaVersion": 1,
+          "status": "accepted",
+          "checkerSha256": "e55d89d6b0f76d04db83da6372f87277828001492452d20e62d2b7ec66ad280e"
+        },
+        "transferFixture": {
+          "residency": [
+            [
+              "GPU",
+              0,
+              2
+            ],
+            [
+              "GPU",
+              0,
+              4
+            ],
+            [
+              "CPU",
+              0,
+              13
+            ],
+            [
+              "CPU",
+              0,
+              8
+            ],
+            [
+              "CPU",
+              2,
+              12
+            ],
+            [
+              "CPU",
+              4,
+              9
+            ]
+          ],
+          "workers": [
+            {
+              "requests": 403,
+              "fetchHints": 403,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 403
+              }
+            },
+            {
+              "requests": 2835,
+              "fetchHints": 2835,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 2835
+              }
+            },
+            {
+              "requests": 36,
+              "fetchHints": 0,
+              "fetchSources": {}
+            },
+            {
+              "requests": 22,
+              "fetchHints": 22,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 22
+              }
+            },
+            {
+              "requests": 16,
+              "fetchHints": 16,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 16
+              }
+            },
+            {
+              "requests": 16,
+              "fetchHints": 16,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 16
+              }
+            }
+          ],
+          "expectedRequests": 3328,
+          "fetchHintCount": 3292,
+          "measuredHintCoverageLowerBound": 0.98875
+        }
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "candidate"
+      ],
+      "baseline": {
+        "arm": "baseline",
+        "nativeSha256": "5592ea22c832fc462251d19fc0bcd12e7ca89db40f786f7c3b7b1c0f29a728f7",
+        "requests": 3200,
+        "errors": 0,
+        "blockHashObservations": 3200.0,
+        "completionTokens": 12800,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 1.1002549999999975,
+          "router_overhead_block_hashing_ms_count": 3200.0,
+          "router_overhead_scheduling_ms_sum": 76.16804099999989,
+          "router_overhead_scheduling_ms_count": 3200.0,
+          "router_overhead_seq_hashing_ms_sum": 0.9856369999999974,
+          "router_overhead_seq_hashing_ms_count": 3200.0,
+          "router_overhead_total_ms_sum": 104.84898500000014,
+          "router_overhead_total_ms_count": 3200.0
+        },
+        "finishReasons": {
+          "length": 3200
+        },
+        "wallNs": 6402004209,
+        "requestsPerSecond": 499.8434701903833,
+        "outputTokensPerSecond": 1999.3738807615332,
+        "frontendCpuMsPerRequest": 0.315625,
+        "ttftMs": {
+          "p50": 1.805431,
+          "p95": 2.33452,
+          "p99": 2.700449
+        },
+        "e2eMs": {
+          "p50": 2.061045,
+          "p95": 2.746118,
+          "p99": 3.091734
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 500,
+          "qualifiedRequests": 3200,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 500.0,
+          "dispatchDelayP99Ms": 0.395294
+        },
+        "workloadSha256": "56e3f3e9392c01c3edbc3bf47d4e3b1f0a61c0343df4ba0d89eb1dbd39adc312",
+        "leanVerdict": {
+          "details": {
+            "offered": 3200,
+            "qualified": 3200
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 3200,
+          "schemaVersion": 1,
+          "status": "accepted",
+          "checkerSha256": "e55d89d6b0f76d04db83da6372f87277828001492452d20e62d2b7ec66ad280e"
+        },
+        "transferFixture": {
+          "residency": [
+            [
+              "GPU",
+              0,
+              2
+            ],
+            [
+              "GPU",
+              0,
+              4
+            ],
+            [
+              "CPU",
+              0,
+              13
+            ],
+            [
+              "CPU",
+              0,
+              8
+            ],
+            [
+              "CPU",
+              2,
+              12
+            ],
+            [
+              "CPU",
+              4,
+              9
+            ]
+          ],
+          "workers": [
+            {
+              "requests": 216,
+              "fetchHints": 216,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 216
+              }
+            },
+            {
+              "requests": 3022,
+              "fetchHints": 3022,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 3022
+              }
+            },
+            {
+              "requests": 42,
+              "fetchHints": 0,
+              "fetchSources": {}
+            },
+            {
+              "requests": 22,
+              "fetchHints": 22,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 22
+              }
+            },
+            {
+              "requests": 12,
+              "fetchHints": 12,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 12
+              }
+            },
+            {
+              "requests": 14,
+              "fetchHints": 14,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 14
+              }
+            }
+          ],
+          "expectedRequests": 3328,
+          "fetchHintCount": 3286,
+          "measuredHintCoverageLowerBound": 0.986875
+        }
+      },
+      "candidate": {
+        "arm": "candidate",
+        "nativeSha256": "5592ea22c832fc462251d19fc0bcd12e7ca89db40f786f7c3b7b1c0f29a728f7",
+        "requests": 3200,
+        "errors": 0,
+        "blockHashObservations": 3200.0,
+        "completionTokens": 12800,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 1.1077439999999978,
+          "router_overhead_block_hashing_ms_count": 3200.0,
+          "router_overhead_scheduling_ms_sum": 77.02096999999995,
+          "router_overhead_scheduling_ms_count": 3200.0,
+          "router_overhead_seq_hashing_ms_sum": 0.9864290000000011,
+          "router_overhead_seq_hashing_ms_count": 3200.0,
+          "router_overhead_total_ms_sum": 105.8448030000003,
+          "router_overhead_total_ms_count": 3200.0
+        },
+        "finishReasons": {
+          "length": 3200
+        },
+        "wallNs": 6402021448,
+        "requestsPerSecond": 499.84212424025606,
+        "outputTokensPerSecond": 1999.3684969610242,
+        "frontendCpuMsPerRequest": 0.31875,
+        "ttftMs": {
+          "p50": 1.935891,
+          "p95": 2.630281,
+          "p99": 2.881988
+        },
+        "e2eMs": {
+          "p50": 2.204122,
+          "p95": 2.931912,
+          "p99": 3.208019
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 500,
+          "qualifiedRequests": 3200,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 500.0,
+          "dispatchDelayP99Ms": 0.662861
+        },
+        "workloadSha256": "56e3f3e9392c01c3edbc3bf47d4e3b1f0a61c0343df4ba0d89eb1dbd39adc312",
+        "leanVerdict": {
+          "details": {
+            "offered": 3200,
+            "qualified": 3200
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 3200,
+          "schemaVersion": 1,
+          "status": "accepted",
+          "checkerSha256": "e55d89d6b0f76d04db83da6372f87277828001492452d20e62d2b7ec66ad280e"
+        },
+        "transferFixture": {
+          "residency": [
+            [
+              "GPU",
+              0,
+              2
+            ],
+            [
+              "GPU",
+              0,
+              4
+            ],
+            [
+              "CPU",
+              0,
+              13
+            ],
+            [
+              "CPU",
+              0,
+              8
+            ],
+            [
+              "CPU",
+              2,
+              12
+            ],
+            [
+              "CPU",
+              4,
+              9
+            ]
+          ],
+          "workers": [
+            {
+              "requests": 437,
+              "fetchHints": 437,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 437
+              }
+            },
+            {
+              "requests": 2797,
+              "fetchHints": 2797,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 2797
+              }
+            },
+            {
+              "requests": 35,
+              "fetchHints": 0,
+              "fetchSources": {}
+            },
+            {
+              "requests": 22,
+              "fetchHints": 22,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 22
+              }
+            },
+            {
+              "requests": 17,
+              "fetchHints": 17,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 17
+              }
+            },
+            {
+              "requests": 20,
+              "fetchHints": 20,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 20
+              }
+            }
+          ],
+          "expectedRequests": 3328,
+          "fetchHintCount": 3293,
+          "measuredHintCoverageLowerBound": 0.9890625
+        }
+      }
+    },
+    {
+      "order": [
+        "candidate",
+        "baseline"
+      ],
+      "candidate": {
+        "arm": "candidate",
+        "nativeSha256": "5592ea22c832fc462251d19fc0bcd12e7ca89db40f786f7c3b7b1c0f29a728f7",
+        "requests": 3200,
+        "errors": 0,
+        "blockHashObservations": 3200.0,
+        "completionTokens": 12800,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 1.1083229999999982,
+          "router_overhead_block_hashing_ms_count": 3200.0,
+          "router_overhead_scheduling_ms_sum": 77.08476600000003,
+          "router_overhead_scheduling_ms_count": 3200.0,
+          "router_overhead_seq_hashing_ms_sum": 0.9795170000000001,
+          "router_overhead_seq_hashing_ms_count": 3200.0,
+          "router_overhead_total_ms_sum": 105.81265600000016,
+          "router_overhead_total_ms_count": 3200.0
+        },
+        "finishReasons": {
+          "length": 3200
+        },
+        "wallNs": 6402896696,
+        "requestsPerSecond": 499.77379800600175,
+        "outputTokensPerSecond": 1999.095192024007,
+        "frontendCpuMsPerRequest": 0.31875,
+        "ttftMs": {
+          "p50": 1.916419,
+          "p95": 2.53884,
+          "p99": 2.950005
+        },
+        "e2eMs": {
+          "p50": 2.175948,
+          "p95": 2.923023,
+          "p99": 3.30664
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 500,
+          "qualifiedRequests": 3200,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 500.0,
+          "dispatchDelayP99Ms": 0.490757
+        },
+        "workloadSha256": "56e3f3e9392c01c3edbc3bf47d4e3b1f0a61c0343df4ba0d89eb1dbd39adc312",
+        "leanVerdict": {
+          "details": {
+            "offered": 3200,
+            "qualified": 3200
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 3200,
+          "schemaVersion": 1,
+          "status": "accepted",
+          "checkerSha256": "e55d89d6b0f76d04db83da6372f87277828001492452d20e62d2b7ec66ad280e"
+        },
+        "transferFixture": {
+          "residency": [
+            [
+              "GPU",
+              0,
+              2
+            ],
+            [
+              "GPU",
+              0,
+              4
+            ],
+            [
+              "CPU",
+              0,
+              13
+            ],
+            [
+              "CPU",
+              0,
+              8
+            ],
+            [
+              "CPU",
+              2,
+              12
+            ],
+            [
+              "CPU",
+              4,
+              9
+            ]
+          ],
+          "workers": [
+            {
+              "requests": 404,
+              "fetchHints": 404,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 404
+              }
+            },
+            {
+              "requests": 2829,
+              "fetchHints": 2829,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 2829
+              }
+            },
+            {
+              "requests": 42,
+              "fetchHints": 0,
+              "fetchSources": {}
+            },
+            {
+              "requests": 22,
+              "fetchHints": 22,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 22
+              }
+            },
+            {
+              "requests": 19,
+              "fetchHints": 19,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 19
+              }
+            },
+            {
+              "requests": 12,
+              "fetchHints": 12,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 12
+              }
+            }
+          ],
+          "expectedRequests": 3328,
+          "fetchHintCount": 3286,
+          "measuredHintCoverageLowerBound": 0.986875
+        }
+      },
+      "baseline": {
+        "arm": "baseline",
+        "nativeSha256": "5592ea22c832fc462251d19fc0bcd12e7ca89db40f786f7c3b7b1c0f29a728f7",
+        "requests": 3200,
+        "errors": 0,
+        "blockHashObservations": 3200.0,
+        "completionTokens": 12800,
+        "routerCounters": {
+          "router_overhead_block_hashing_ms_sum": 1.1222439999999965,
+          "router_overhead_block_hashing_ms_count": 3200.0,
+          "router_overhead_scheduling_ms_sum": 77.72814300000007,
+          "router_overhead_scheduling_ms_count": 3200.0,
+          "router_overhead_seq_hashing_ms_sum": 1.0141499999999977,
+          "router_overhead_seq_hashing_ms_count": 3200.0,
+          "router_overhead_total_ms_sum": 106.77355500000006,
+          "router_overhead_total_ms_count": 3200.0
+        },
+        "finishReasons": {
+          "length": 3200
+        },
+        "wallNs": 6402462399,
+        "requestsPerSecond": 499.8076990658794,
+        "outputTokensPerSecond": 1999.2307962635175,
+        "frontendCpuMsPerRequest": 0.321875,
+        "ttftMs": {
+          "p50": 1.912047,
+          "p95": 2.636045,
+          "p99": 2.977006
+        },
+        "e2eMs": {
+          "p50": 2.195735,
+          "p95": 2.956775,
+          "p99": 3.518816
+        },
+        "offeredLoad": {
+          "requestsPerSecond": 500,
+          "qualifiedRequests": 3200,
+          "qualificationRate": 1.0,
+          "goodputPerSecond": 500.0,
+          "dispatchDelayP99Ms": 0.674185
+        },
+        "workloadSha256": "56e3f3e9392c01c3edbc3bf47d4e3b1f0a61c0343df4ba0d89eb1dbd39adc312",
+        "leanVerdict": {
+          "details": {
+            "offered": 3200,
+            "qualified": 3200
+          },
+          "reason": "fixed_offer_ledger_conforms",
+          "reward": 3200,
+          "schemaVersion": 1,
+          "status": "accepted",
+          "checkerSha256": "e55d89d6b0f76d04db83da6372f87277828001492452d20e62d2b7ec66ad280e"
+        },
+        "transferFixture": {
+          "residency": [
+            [
+              "GPU",
+              0,
+              2
+            ],
+            [
+              "GPU",
+              0,
+              4
+            ],
+            [
+              "CPU",
+              0,
+              13
+            ],
+            [
+              "CPU",
+              0,
+              8
+            ],
+            [
+              "CPU",
+              2,
+              12
+            ],
+            [
+              "CPU",
+              4,
+              9
+            ]
+          ],
+          "workers": [
+            {
+              "requests": 461,
+              "fetchHints": 461,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 461
+              }
+            },
+            {
+              "requests": 2779,
+              "fetchHints": 2779,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 2779
+              }
+            },
+            {
+              "requests": 34,
+              "fetchHints": 0,
+              "fetchSources": {}
+            },
+            {
+              "requests": 22,
+              "fetchHints": 22,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 22
+              }
+            },
+            {
+              "requests": 15,
+              "fetchHints": 15,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 15
+              }
+            },
+            {
+              "requests": 17,
+              "fetchHints": 17,
+              "fetchSources": {
+                "tcp://127.0.0.1:23102/13": 17
+              }
+            }
+          ],
+          "expectedRequests": 3328,
+          "fetchHintCount": 3294,
+          "measuredHintCoverageLowerBound": 0.989375
+        }
+      }
+    }
+  ],
+  "medianPairedRatios": {
+    "requestsPerSecond": 0.9999264769504648,
+    "frontendCpuMsPerRequest": 1.0001885902876002,
+    "ttftMs.p50": 1.0082735317165432,
+    "ttftMs.p95": 1.0045521995775726,
+    "ttftMs.p99": 1.0159463792706254,
+    "e2eMs.p50": 1.0227308912488065,
+    "e2eMs.p95": 1.007239463371031,
+    "e2eMs.p99": 1.0007204365656253,
+    "offeredLoad.qualificationRateDelta": 0.0
+  }
+}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Review new Dyno-Lean evidence with GPT-6.2 Astra
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Inference/dyno-lean
+ExecStart=/usr/bin/python3 -B -m experiments.campaign_review
+Environment=PATH=%h/.local/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+Nice=5
+UMask=0077
+TimeoutStartSec=7min

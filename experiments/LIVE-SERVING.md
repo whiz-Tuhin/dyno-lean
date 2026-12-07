@@ -40,6 +40,21 @@ Trial files and process logs stayed on tmpfs during timing. Both arms used `--dy
 
 Median paired throughput moved by +0.16%, with four of eight pairs faster. Frontend CPU per request moved by +0.78%, and time to first token p95 rose 0.82%. Time to first token p99 was 6.8% lower at the paired median and lower in five of eight pairs, with changes ranging from 15.7% lower to 20.9% higher. Median frontend occupancy was about 31% of one logical core in both arms. The workload gives a latency and throughput comparison below frontend CPU saturation.
 
+## KV continuation patch through the HTTP request path
+
+On December 7, the [exact candidate](patches/skip-dominated-continuation-offers.patch) and its unmodified baseline both used Dynamo `e78fed08`. Eight alternating A/B pairs at 500 offered requests/s completed 51,200 measured requests. Four A/A pairs at the same rate supplied the noise check. The real Dynamo HTTP frontend and router used six deterministic CPU workers and synthetic device and pinned-host KV events. The fixture holds whole-prefix sources and suffix-only sources at two destination frontiers. Workers returned four tokens and received peer-fetch hints on at least 98.65% of measured requests per arm. The benchmark did not time GPU execution or copy KV bytes, and did not count the exact guard in the timed binaries.
+
+| Median across A/B arms | Baseline | Candidate | Median paired change |
+| --- | ---: | ---: | ---: |
+| Frontend CPU per request | 323.44 µs | 323.44 µs | −0.48% |
+| TTFT p95 | 2.528 ms | 2.538 ms | +0.39% |
+| Full response p95 | 2.880 ms | 2.834 ms | −0.90% |
+| SLO goodput | 500 requests/s | 500 requests/s | 0% |
+
+The 10.07% constructor gain measured with 256 continuations did not show up in this six-worker serving fixture. The A/B frontend CPU change was within the A/A range of −0.97% to +4.85%. Every measured request met both the 50 ms TTFT and 65 ms response limits, and the maximum client dispatch p99 was 0.67 ms. Lean accepted all 16 comparison ledgers and all eight control ledgers. The test establishes parity at the offered rate. Sustainable capacity and performance with an actual engine and byte transfer require separate measurements. [Constructor receipt](results/kv-transfer-continuation-guard-cpu.json) · [A/B receipt](results/live-kv-transfer-ab-500.json) · [A/A control](results/live-kv-transfer-aa-500.json)
+
+To reproduce, use the same paired runner with `--transfer-fixture --prompt-tokens 224 --offered-rps 500 --requests 3200 --warmup 128 --concurrency 64 --ttft-slo-ms 50 --e2e-slo-ms 65` on separate CPUs for the frontend, workers, and client. The receipt records build digests and every trial's metrics.
+
 ## GPU showcase
 
 Use AgentX with the public Weka replay or AgentPerf with the authorized trajectory set. Run matching baseline and candidate arms for each model on the same GB300 allocation with the same engine image, workload, node and GPU placement, concurrency, and warmup. Pin the actual imported ARM64 Dynamo library for every arm. Report request validity, throughput per GPU, TTFT, ITL, and the router measurements that confirm the changed path.

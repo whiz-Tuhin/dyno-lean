@@ -13,6 +13,7 @@ import tempfile
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from statistics import median
 from string import Template
 from threading import Thread
 from time import sleep
@@ -30,6 +31,7 @@ ARCHIVE = "https://github.com/whiz-Tuhin/dyno-lean/blob/2ab2479/experiments/resu
 BENCHMARK_FILES = frozenset({
     "kv-transfer-cpu.json", "request-hash-cpu.json", "slot-tracker-active-sequences.json",
     "live-http-serving.json", "live-picker-tmpfs.json", "engine-queue-budget.json",
+    "live-kv-transfer-ab-500.json", "live-kv-transfer-aa-500.json",
 })
 RUN_ID = re.compile(r"[0-9]{8}T[0-9]{6,12}Z")
 STATUS_TIMEZONE = ZoneInfo("America/Los_Angeles")
@@ -122,6 +124,16 @@ def render_serving(state: Path) -> str:
             requests = sum(arm["requests"] for arm in arms)
             qualified = sum(arm["offeredLoad"]["qualifiedRequests"] for arm in arms)
             detail = f"{qualified:,} of {requests:,} offers within SLO"
+            if result.get("kind", "").startswith("dynamo-cpu-transfer-fixture-http-"):
+                baseline_counts = [pair["baseline"] for pair in result["pairs"]]
+                candidate_counts = [pair["candidate"] for pair in result["pairs"]]
+                cpu_base = 1000 * median(arm["frontendCpuMsPerRequest"] for arm in baseline_counts)
+                cpu_candidate = 1000 * median(arm["frontendCpuMsPerRequest"] for arm in candidate_counts)
+                time_base = median(arm["ttftMs"]["p95"] for arm in baseline_counts)
+                time_candidate = median(arm["ttftMs"]["p95"] for arm in candidate_counts)
+                detail += (f" · Baseline to candidate · frontend CPU {cpu_base:.1f} to {cpu_candidate:.1f} µs/request"
+                           f" · TTFT p95 {time_base:.2f} to {time_candidate:.2f} ms"
+                           " · Synthetic residency and CPU test workers")
             if all(arm.get("leanVerdict", {}).get("status") == "accepted" for arm in arms):
                 detail += " · Lean checked"
             link = f"serving/{name}/results.json"
@@ -130,6 +142,8 @@ def render_serving(state: Path) -> str:
             detail = "Running" if round_is_active(state) else "Interrupted"
         elif (directory / "error.json").is_file():
             detail = "Failed"
+        elif job.get("manual"):
+            detail = "Queued"
         else:
             gate = campaign_serving.control_status(state, config, job)
             detail = "Queued" if gate == "Ready" else gate

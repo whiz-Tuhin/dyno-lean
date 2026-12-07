@@ -1,0 +1,113 @@
+{
+  "track": "transfer",
+  "shape": "continuations",
+  "size": 256,
+  "decision": "eligible",
+  "targetMedianRatio": 0.8992604421003236,
+  "targetInterval": [
+    0.8906732585095178,
+    0.9134426445113799
+  ],
+  "controls": [
+    {
+      "shape": "roots",
+      "size": 1,
+      "interval": [
+        0.9893874011847793,
+        1.0261532974798648
+      ]
+    },
+    {
+      "shape": "roots",
+      "size": 8,
+      "interval": [
+        0.9718503007720177,
+        1.0023562389048408
+      ]
+    },
+    {
+      "shape": "roots",
+      "size": 64,
+      "interval": [
+        1.0011232792239153,
+        1.0123228613641224
+      ]
+    },
+    {
+      "shape": "roots",
+      "size": 256,
+      "interval": [
+        0.991161345979135,
+        1.0016839668320139
+      ]
+    },
+    {
+      "shape": "roots-first",
+      "size": 8,
+      "interval": [
+        0.9636665158693687,
+        0.9982844219107552
+      ]
+    },
+    {
+      "shape": "roots-first",
+      "size": 64,
+      "interval": [
+        0.999939463390361,
+        1.0202689882859994
+      ]
+    },
+    {
+      "shape": "roots-first",
+      "size": 256,
+      "interval": [
+        0.9891265784641365,
+        0.9981872706750642
+      ]
+    },
+    {
+      "shape": "mixed",
+      "size": 8,
+      "interval": [
+        0.9711145931054527,
+        0.9949304762640633
+      ]
+    },
+    {
+      "shape": "mixed",
+      "size": 64,
+      "interval": [
+        0.998201426656349,
+        1.0095439655199343
+      ]
+    },
+    {
+      "shape": "mixed",
+      "size": 256,
+      "interval": [
+        0.9861817768188386,
+        1.0006423709065702
+      ]
+    },
+    {
+      "shape": "continuations",
+      "size": 8,
+      "interval": [
+        0.9612842484784978,
+        0.9965337544981031
+      ]
+    },
+    {
+      "shape": "continuations",
+      "size": 64,
+      "interval": [
+        0.8115869107262383,
+        0.8368105661451843
+      ]
+    }
+  ],
+  "unit": "sources",
+  "patchSha256": "6019ef9e4b2977550c5a6f03cf463aaa79272f68349bb88cfc716e40c8d62fc9",
+  "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "campaignRun": "20261206T200000130804Z"
+}
