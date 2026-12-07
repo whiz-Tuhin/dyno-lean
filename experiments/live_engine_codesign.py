@@ -179,13 +179,19 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict) -> dict:
     engagement = {}
     for arm, item in launch["arms"].items():
         digests = item["files"]
+        telemetry = "engine-telemetry.json"
+        files = ("runtime.json", "queue-samples.json")
+        if telemetry in digests:
+            files = (*files, telemetry)
         if digests["capture.json"] != capture_digests[arm] or any(
                 sha256((path.parent / arm / name).read_bytes()) != digests[name]
-                for name in ("runtime.json", "queue-samples.json")):
+                for name in files):
             raise ValueError(f"{arm} capture or runtime telemetry changed after launch")
         engagement[arm] = {key: item[key] for key in (
             "advertisedBatchTokens", "busyAboveTokens", "queueSamples", "queueSamplesMissing", "peakSampledPending",
         )}
+        if telemetry in digests:
+            engagement[arm].update({key: item[key] for key in ("reportedKvBlocks", "ranksPerWorker", "preemptions")})
     return {"launchSha256": sha256(launch_raw), "slurmJobId": allocation["slurmJobId"], "arms": engagement}
 
 

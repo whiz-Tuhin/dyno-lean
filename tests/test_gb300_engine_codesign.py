@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from dynosim.capture import json_bytes, sha256
-from experiments.gb300_engine_codesign import read_runtime
+from experiments.gb300_engine_codesign import preemption_counters, preemption_delta, read_runtime
 from experiments.live_engine_codesign import ARMS, gb300_receipt
 
 
@@ -56,12 +56,50 @@ class GB300CodesignTests(unittest.TestCase):
                                       "queue-samples.json": sha256(queue)},
                              "advertisedBatchTokens": 128, "busyAboveTokens": 44.8, "peakSampledPending": 3,
                              "queueSamples": 1, "queueSamplesMissing": 0}
+            telemetry = root / "joint" / "engine-telemetry.json"
+            telemetry.write_bytes(json_bytes([{"worker": 0, "preemptionDelta": 5}]))
+            arms["joint"]["files"]["engine-telemetry.json"] = sha256(telemetry.read_bytes())
+            arms["joint"].update(reportedKvBlocks=[128, 128], ranksPerWorker=1, preemptions=5)
             receipt.write_bytes(json_bytes({"schemaVersion": 1, "kind": "gb300-vllm-codesign-launch",
                                            "planSha256": "plan", "allocationSha256": sha256(allocation),
                                            "arms": arms}))
             result = gb300_receipt(receipt, "plan", digests)
             self.assertEqual(result["slurmJobId"], "123")
             self.assertEqual(result["arms"]["joint"]["peakSampledPending"], 3)
-            (root / "joint" / "queue-samples.json").write_text(json.dumps([]))
+            self.assertEqual(result["arms"]["joint"]["preemptions"], 5)
+            self.assertNotIn("preemptions", result["arms"]["baseline"])
+            telemetry.write_text(json.dumps([]))
             with self.assertRaisesRegex(ValueError, "joint capture or runtime telemetry changed"):
                 gb300_receipt(receipt, "plan", digests)
+
+    def test_cache_override_checks_each_single_gpu_worker(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dump = root / "frontend.json"
+            dump.write_bytes(json_bytes({"config": {"router_queue_threshold": 2.5}}))
+            cards = root / "v1" / "mdc"
+            cards.mkdir(parents=True)
+            plan = {"model": "test", "gpuCount": 2}
+            for rank in range(2):
+                (cards / str(rank)).write_bytes(json_bytes({"type": "Model", "card_json": {"display_name": "test",
+                    "runtime_config": {"max_num_batched_tokens": 384, "data_parallel_size": 1,
+                                       "total_kv_blocks": 128}}}))
+            runtime = read_runtime(dump, root, plan, 2.5, 384, 960, 128)
+            self.assertEqual(runtime["engine"], "vllm-token-budget:384/kv-blocks-per-rank:128")
+            self.assertEqual(runtime["reportedKvBlocks"], [128, 128])
+            with self.assertRaisesRegex(RuntimeError, "KV cache blocks per rank differed"):
+                read_runtime(dump, root, plan, 2.5, 384, 960, 176)
+            (cards / "1").unlink()
+            with self.assertRaisesRegex(RuntimeError, "configuration readback differed"):
+                read_runtime(dump, root, plan, 2.5, 384, 960, 128)
+
+    def test_preemption_receipt_requires_matching_monotone_series(self):
+        series = b'vllm:num_preemptions_total{engine="0",model_name="model"}'
+        before = preemption_counters(series + b" 1.0\npython_info 500\n")
+        after = preemption_counters(series + b" 7.0\n")
+        self.assertEqual(preemption_delta(before, after), 6)
+        self.assertIsNone(preemption_delta(after, before))
+        self.assertIsNone(preemption_delta(before, {}))
+        self.assertIsNone(preemption_delta({}, {}))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            preemption_counters(series + b" 1.0\n" + series + b" 2.0\n")

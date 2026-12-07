@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 from decimal import Decimal
 import hashlib
 import http.client
@@ -10,6 +11,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -23,6 +25,7 @@ from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for
 
 
 PENDING = b"dynamo_frontend_router_queue_pending_requests{"
+PREEMPTION = re.compile(rb"(vllm:num_preemptions_total(?:\{.*\})?)\s+([+0-9.eE-]+)(?:\s+\d+)?")
 
 
 def file_sha256(path: Path) -> str:
@@ -36,8 +39,9 @@ def router_factor(threshold: float | None, token_limit: int | None = None) -> st
     return "prefill-queue:off" if threshold is None else f"prefill-queue:{threshold:g}"
 
 
-def engine_factor(budget: int) -> str:
-    return f"vllm-token-budget:{budget}"
+def engine_factor(budget: int, kv_blocks: int | None = None) -> str:
+    label = f"vllm-token-budget:{budget}"
+    return label if kv_blocks is None else f"{label}/kv-blocks-per-rank:{kv_blocks}"
 
 
 def model_cards(discovery: Path, model: str) -> list[dict]:
@@ -47,26 +51,30 @@ def model_cards(discovery: Path, model: str) -> list[dict]:
             record = json.loads(path.read_bytes())
             if record["type"] == "Model" and record["card_json"]["display_name"] == model:
                 entries.append(record)
-    if not entries:
-        raise RuntimeError("no live model deployment card for the measured model")
     return entries
 
 
 def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | None, budget: int,
-                 token_limit: int | None = None) -> dict:
+                 token_limit: int | None = None, kv_blocks: int | None = None) -> dict:
     actual_threshold = json.loads(dump.read_bytes())["config"]["router_queue_threshold"]
     cards = model_cards(discovery, plan["model"])
-    observed = {(card["card_json"]["runtime_config"]["max_num_batched_tokens"],
-                 card["card_json"]["runtime_config"]["data_parallel_size"]) for card in cards}
-    if actual_threshold != threshold or observed != {(budget, plan["gpuCount"])}:
+    configs = [card["card_json"]["runtime_config"] for card in cards]
+    expected_ranks = 1 if kv_blocks is not None else plan["gpuCount"]
+    expected_cards = plan["gpuCount"] if kv_blocks is not None else 1
+    observed = {(cfg["max_num_batched_tokens"], cfg["data_parallel_size"]) for cfg in configs}
+    if (actual_threshold != threshold or observed != {(budget, expected_ranks)}
+            or len(configs) != expected_cards):
         raise RuntimeError(f"configuration readback differed: threshold={actual_threshold}, workers={observed}")
+    capacities = [cfg.get("total_kv_blocks") for cfg in configs]
+    if kv_blocks is not None and any(count != kv_blocks for count in capacities):
+        raise RuntimeError(f"KV cache blocks per rank differed: expected {kv_blocks}, registered {capacities}")
     if token_limit is not None and (actual_threshold is None or actual_threshold * budget != token_limit):
         raise RuntimeError("the loaded fractional threshold does not realize the sealed token limit")
-    return {"router": router_factor(actual_threshold, token_limit), "engine": engine_factor(budget),
+    return {"router": router_factor(actual_threshold, token_limit), "engine": engine_factor(budget, kv_blocks),
             "prefillQueueFraction": actual_threshold, "advertisedBatchTokens": budget,
             "busyAboveTokens": token_limit if token_limit is not None else (
                 None if threshold is None else float(Decimal(str(threshold)) * budget)),
-            "modelDeploymentCards": cards}
+            "reportedKvBlocks": capacities, "ranksPerWorker": expected_ranks, "modelDeploymentCards": cards}
 
 
 def queue_settings(args, arm: str, budget: int) -> tuple[float | None, int | None]:
@@ -75,6 +83,38 @@ def queue_settings(args, arm: str, budget: int) -> tuple[float | None, int | Non
     if args.queue_threshold_tokens is not None:
         return args.queue_threshold_tokens / budget, args.queue_threshold_tokens
     return args.queue_threshold, None
+
+
+def engine_settings(args, arm: str) -> tuple[int, int | None]:
+    if arm in ("engineOnly", "joint"):
+        return args.engine_budget, args.engine_kv_blocks
+    return args.base_budget, args.base_kv_blocks
+
+
+def preemption_counters(metrics: bytes) -> dict[str, int]:
+    counters = {}
+    for line in metrics.splitlines():
+        match = PREEMPTION.fullmatch(line)
+        if match:
+            series = match[1].decode()
+            count = Decimal(match[2].decode())
+            if count < 0 or count != count.to_integral_value() or series in counters:
+                raise ValueError("invalid or duplicate vLLM preemption counter")
+            counters[series] = int(count)
+    return counters
+
+
+def observe_preemptions(port: int) -> dict[str, int]:
+    try:
+        return preemption_counters(fetch(port, "/metrics", timeout=1))
+    except (OSError, http.client.HTTPException, RuntimeError, ValueError, ArithmeticError):
+        return {}
+
+
+def preemption_delta(before: dict, after: dict) -> int | None:
+    if before and before.keys() == after.keys() and all(after[key] >= before[key] for key in before):
+        return sum(after[key] - before[key] for key in before)
+    return None
 
 
 def sample_queue(port: int, stop: Event, samples: list[dict]) -> None:
@@ -91,7 +131,7 @@ def sample_queue(port: int, stop: Event, samples: list[dict]) -> None:
 
 
 def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
-    budget = args.engine_budget if arm in ("engineOnly", "joint") else args.base_budget
+    budget, kv_blocks = engine_settings(args, arm)
     threshold, token_limit = queue_settings(args, arm, budget)
     output = args.output / arm
     output.mkdir()
@@ -103,20 +143,47 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     ]
     if threshold is not None:
         frontend.extend(["--router-queue-threshold", str(threshold)])
+    dp_size = plan["gpuCount"] if kv_blocks is None else 1
     worker = [
         sys.executable, "-m", "dynamo.vllm", "--model", str(args.model_dir), "--served-model-name", plan["model"],
-        "--tensor-parallel-size", "1", "--data-parallel-size", str(plan["gpuCount"]), "--enable-chunked-prefill",
+        "--tensor-parallel-size", "1", "--data-parallel-size", str(dp_size), "--enable-chunked-prefill",
         "--max-num-batched-tokens", str(budget), "--max-num-seqs", str(args.max_seqs),
         "--max-model-len", str(args.max_model_len), "--block-size", str(args.block_size),
         "--gpu-memory-utilization", str(args.gpu_memory_utilization), "--no-enable-prefix-caching", "--enforce-eager",
     ]
+    if kv_blocks is not None:
+        worker.extend(["--num-gpu-blocks-override", str(kv_blocks)])
+    devices = [None] if kv_blocks is None else common["CUDA_VISIBLE_DEVICES"].split(",")
+    telemetry = []
     with TemporaryDirectory(prefix="dyno-lean-gb300-") as temp:
-        discovery = Path(temp)
-        env = {**common, "DYN_FILE_KV": str(discovery), "DYN_SYSTEM_PORT": "0"}
-        with process(frontend, env, output / "frontend.log") as server, process(worker, env, output / "worker.log") as backend:
-            if wait_for_model(port, (server, backend), timeout=240) != plan["model"]:
+        discovery = Path(temp) / "discovery"
+        discovery.mkdir()
+        env = {**common, "DYN_FILE_KV": str(discovery), "DYN_SYSTEM_HOST": LOOPBACK, "DYN_SYSTEM_PORT": "0"}
+        with ExitStack() as stack:
+            server = stack.enter_context(process(frontend, env, output / "frontend.log"))
+            ports = []
+            workers = []
+            for rank, device in enumerate(devices):
+                metrics_port = free_port()
+                while metrics_port == port or metrics_port in ports:
+                    metrics_port = free_port()
+                ports.append(metrics_port)
+                prometheus = Path(temp) / f"prometheus-{rank}"
+                prometheus.mkdir()
+                engine_env = {**env, "DYN_SYSTEM_PORT": str(metrics_port),
+                              "PROMETHEUS_MULTIPROC_DIR": str(prometheus)}
+                if device is not None:
+                    engine_env["CUDA_VISIBLE_DEVICES"] = device
+                workers.append(stack.enter_context(process(worker, engine_env, output / f"worker-{rank}.log")))
+            children = (server, *workers)
+            if wait_for_model(port, children, timeout=240) != plan["model"]:
                 raise RuntimeError("registered HTTP model differs from the plan")
-            runtime = read_runtime(dump, discovery, plan, threshold, budget, token_limit)
+            end = time.monotonic() + 240
+            while len(model_cards(discovery, plan["model"])) < len(workers):
+                if time.monotonic() >= end or any(child.poll() is not None for child in children):
+                    raise RuntimeError("the expected worker cards did not reach discovery")
+                time.sleep(0.1)
+            runtime = read_runtime(dump, discovery, plan, threshold, budget, token_limit, kv_blocks)
             require_factors(plan, arm, runtime["router"], runtime["engine"])
             runtime.update(frontendArgv=frontend, workerArgv=worker, warmupRequests=args.warmup)
             (output / "runtime.json").write_bytes(json_bytes(runtime))
@@ -128,6 +195,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         raise RuntimeError("warmup produced a different output length")
                 finally:
                     connection.close()
+            before = [observe_preemptions(worker_port) for worker_port in ports]
             stop = Event()
             samples = []
             monitor = Thread(target=sample_queue, args=(port, stop, samples))
@@ -139,13 +207,23 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 stop.set()
                 monitor.join()
                 (output / "queue-samples.json").write_bytes(json_bytes(samples))
-            if server.poll() is not None or backend.poll() is not None:
+            if any(child.poll() is not None for child in children):
                 raise RuntimeError("a serving process exited before the fixed observation window ended")
+            for rank, (worker_port, initial) in enumerate(zip(ports, before, strict=True)):
+                after = observe_preemptions(worker_port)
+                telemetry.append({"worker": rank, "before": initial, "after": after,
+                                  "preemptionDelta": preemption_delta(initial, after)})
+            (output / "engine-telemetry.json").write_bytes(json_bytes(telemetry))
             (output / "capture.json").write_bytes(json_bytes(captured))
     observed = [sample["pending"] for sample in samples if sample["pending"] is not None]
+    preemptions = [row["preemptionDelta"] for row in telemetry]
     return {
-        "files": {name: file_sha256(output / name) for name in ("capture.json", "runtime.json", "queue-samples.json")},
+        "files": {name: file_sha256(output / name) for name in (
+            "capture.json", "runtime.json", "queue-samples.json", "engine-telemetry.json",
+        )},
         "advertisedBatchTokens": runtime["advertisedBatchTokens"], "busyAboveTokens": runtime["busyAboveTokens"],
+        "reportedKvBlocks": runtime["reportedKvBlocks"], "ranksPerWorker": runtime["ranksPerWorker"],
+        "preemptions": sum(preemptions) if all(count is not None for count in preemptions) else None,
         "queueSamples": len(observed), "queueSamplesMissing": len(samples) - len(observed),
         "peakSampledPending": max(observed, default=None),
     }
@@ -159,6 +237,8 @@ def main():
     parser.add_argument("--overlay", type=Path, required=True, help="unpacked matched ARM64 Dynamo wheels")
     parser.add_argument("--base-budget", type=int, required=True)
     parser.add_argument("--engine-budget", type=int, required=True)
+    parser.add_argument("--base-kv-blocks", type=int, help="override KV blocks per single-GPU worker")
+    parser.add_argument("--engine-kv-blocks", type=int, help="change KV blocks per worker in the engine factor")
     queue = parser.add_mutually_exclusive_group()
     queue.add_argument("--queue-threshold", type=float, default=0.35)
     queue.add_argument("--queue-threshold-tokens", type=int, help="hold the token cutoff fixed across both budgets")
@@ -173,6 +253,13 @@ def main():
     args.model_dir = args.model_dir.resolve(strict=True)
     overlay = args.overlay.resolve(strict=True)
     plan, digest = load_plan(args.plan)
+    kv_caps = (args.base_kv_blocks, args.engine_kv_blocks)
+    if any(cap is not None for cap in kv_caps):
+        if (any(cap is None or cap <= 0 for cap in kv_caps) or args.base_budget != args.engine_budget
+                or args.base_kv_blocks == args.engine_kv_blocks):
+            parser.error("a KV capacity experiment needs two distinct positive capacities and one fixed engine budget")
+        if any(cap * args.block_size < args.max_model_len for cap in kv_caps):
+            parser.error("each KV capacity must have room for the configured maximum context")
     if (set(args.order) != ARMS.keys() or not 0 <= args.warmup <= len(plan["requests"])
             or not math.isfinite(args.queue_threshold) or args.queue_threshold < 0
             or args.queue_threshold_tokens is not None and not 0 <= args.queue_threshold_tokens < 2**53
@@ -182,11 +269,11 @@ def main():
             or any(len(row["prompt"]) + row["outputTokens"] > args.max_model_len for row in plan["requests"])):
         parser.error("invalid arm order, warmup, budget, context length, or GPU settings")
     for arm in args.order:
-        budget = args.engine_budget if arm in ("engineOnly", "joint") else args.base_budget
+        budget, kv_blocks = engine_settings(args, arm)
         threshold, token_limit = queue_settings(args, arm, budget)
         if token_limit is not None and threshold * budget != token_limit:
             parser.error(f"the ratio for budget {budget} does not realize the requested token cutoff exactly")
-        require_factors(plan, arm, router_factor(threshold, token_limit), engine_factor(budget))
+        require_factors(plan, arm, router_factor(threshold, token_limit), engine_factor(budget, kv_blocks))
     common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,
@@ -202,6 +289,11 @@ def main():
             or reserved is not None and reserved != str(gpu_count)
             or any("GB300" not in name for name in probe["gpuNames"])):
         raise RuntimeError("Dynamo overlay or visible and reserved GB300 GPU count differed from the plan")
+    if args.base_kv_blocks is not None:
+        devices = common.get("CUDA_VISIBLE_DEVICES", ",".join(map(str, range(gpu_count)))).split(",")
+        if len(devices) != gpu_count or len(set(devices)) != gpu_count or not all(devices):
+            raise RuntimeError("the KV capacity experiment needs one visible device per worker")
+        common["CUDA_VISIBLE_DEVICES"] = ",".join(devices)
     args.output.mkdir(parents=True)
     allocation = {
         "order": args.order, "coreSha256": file_sha256(core), "planSha256": digest, "gpuNames": probe["gpuNames"],

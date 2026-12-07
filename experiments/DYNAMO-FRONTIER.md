@@ -96,6 +96,22 @@ python3 -B -m experiments.live_engine_codesign compare --plan "$PLAN" \
   "$RUN"/arms/{baseline,routerOnly,engineOnly,joint}/capture.json
 ```
 
+### GB300 KV-capacity qualification
+
+The [vLLM capacity replay](ENGINE-SCHEDULING.md#vllm-engine-readmission-and-kv-capacity) motivates a second use of the same recipe. Hold the advertised engine budget at 384 tokens in each condition and change vLLM's block override from 128 to 176 on the engine axis. On the router axis compare queue-off with an effective 960-token prefill cutoff. The staged workload has 48 offers on two GPUs with a 320-token prompt and 32 output tokens per offer. With 16-token cache blocks, this preserves the 20 prompt blocks per request used in the 80-token replay. The GPU forward times and hardware queue behavior still need measurement.
+
+Pair the sealed factors `vllm-token-budget:384/kv-blocks-per-rank:128` and `vllm-token-budget:384/kv-blocks-per-rank:176` with the recipe's arguments below. The launcher uses one independent vLLM worker per GPU in capacity mode. Each must advertise the exact configured block count in its own model card before requests are measured. This avoids treating a data-parallel average as a per-GPU measurement.
+
+```bash
+sbatch --nodes=1 --ntasks=1 --gpus-per-node=2 --time=00:25:00 \
+  --account="$ACCOUNT" --partition="$PARTITION" gb300_engine_codesign.sbatch \
+  "$RUNTIME_ROOT" "$SOURCE_ROOT" "$KV_PLAN" "$MODEL_DIR" \
+  --base-budget 384 --engine-budget 384 --base-kv-blocks 128 --engine-kv-blocks 176 \
+  --block-size 16 --max-model-len 1024 --queue-threshold-tokens 960
+```
+
+The receipt includes the worker capacity readbacks and vLLM's preemption counters before and after the fixed window. A missing series, a reset, or a label change yields an unavailable result. The counter is a worker aggregate. It cannot attribute preemption to an individual request. Use the same receipt join as above to report measured goodput, tail latency, block count, and preemptions. A matched capacity run also needs actual KV bytes and a complete quality reference before promoting the result.
+
 ## From a model to a real run
 
 If a workload requires at least 80 GB of reads from a resource that can deliver at most 8 GB/s, it needs at least ten seconds on that resource. Compute, memory, network, CPU, and mandatory stage ordering each give a floor. Take the maximum when resources can overlap. Add runtimes along a path where stages must run in order. A valid floor uses required work and upper bounds on service rates. Observed trace times explain where a particular run spent time.
