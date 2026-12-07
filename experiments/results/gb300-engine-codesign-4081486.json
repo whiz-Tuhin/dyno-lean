@@ -1,0 +1,328 @@
+{
+  "allocatedGpuCount": 4,
+  "arms": {
+    "baseline": {
+      "captureElapsedUs": 10573648,
+      "completed": 436,
+      "dispatchDelayMs": {
+        "p95": 0.208,
+        "p99": 0.409
+      },
+      "failed": 44,
+      "latencyQualifiedPerGpuSecond": 0.047619047619047616,
+      "meanItlMs": {
+        "p95": 91.60285714285715,
+        "p99": 99.05328571428572
+      },
+      "qualified": 2,
+      "qualityCompared": 436,
+      "qualityMismatches": 0,
+      "qualityQualified": 2,
+      "qualityValidatedGoodputPerGpuSecond": 0.047619047619047616,
+      "responseMs": {
+        "p95": 1538.14,
+        "p99": 1721.781
+      },
+      "ttftMs": {
+        "p95": 1034.328,
+        "p99": 1167.714
+      }
+    },
+    "engineOnly": {
+      "captureElapsedUs": 10501151,
+      "completed": 480,
+      "dispatchDelayMs": {
+        "p95": 0.199,
+        "p99": 0.313
+      },
+      "failed": 0,
+      "latencyQualifiedPerGpuSecond": 0.19047619047619047,
+      "meanItlMs": {
+        "p95": 69.68785714285715,
+        "p99": 86.55657142857143
+      },
+      "qualified": 8,
+      "qualityCompared": 480,
+      "qualityMismatches": 1,
+      "qualityQualified": null,
+      "qualityValidatedGoodputPerGpuSecond": null,
+      "responseMs": {
+        "p95": 586.199,
+        "p99": 678.769
+      },
+      "ttftMs": {
+        "p95": 80.113,
+        "p99": 267.2
+      }
+    },
+    "joint": {
+      "captureElapsedUs": 10501254,
+      "completed": 480,
+      "dispatchDelayMs": {
+        "p95": 0.195,
+        "p99": 0.329
+      },
+      "failed": 0,
+      "latencyQualifiedPerGpuSecond": 0.11904761904761904,
+      "meanItlMs": {
+        "p95": 76.07257142857144,
+        "p99": 110.69671428571428
+      },
+      "qualified": 5,
+      "qualityCompared": 480,
+      "qualityMismatches": 1,
+      "qualityQualified": null,
+      "qualityValidatedGoodputPerGpuSecond": null,
+      "responseMs": {
+        "p95": 650.465,
+        "p99": 847.245
+      },
+      "ttftMs": {
+        "p95": 105.578,
+        "p99": 277.665
+      }
+    },
+    "routerOnly": {
+      "captureElapsedUs": 10715197,
+      "completed": 435,
+      "dispatchDelayMs": {
+        "p95": 0.232,
+        "p99": 0.512
+      },
+      "failed": 45,
+      "latencyQualifiedPerGpuSecond": 0.047619047619047616,
+      "meanItlMs": {
+        "p95": 89.40057142857144,
+        "p99": 102.81457142857143
+      },
+      "qualified": 2,
+      "qualityCompared": 435,
+      "qualityMismatches": 0,
+      "qualityQualified": 2,
+      "qualityValidatedGoodputPerGpuSecond": 0.047619047619047616,
+      "responseMs": {
+        "p95": 1566.313,
+        "p99": 1724.544
+      },
+      "ttftMs": {
+        "p95": 1077.395,
+        "p99": 1137.434
+      }
+    }
+  },
+  "captureSha256": {
+    "baseline": "60dc77116f7ddc590eec131f42dae547096b9c6126ebdbb12c5ec3c2031c0bb5",
+    "engineOnly": "a5531566c39b71e2a12dcbf0c537cc0dcf2132a6f22d3febcf77f84b2ab78819",
+    "joint": "2902ccd21d7a4c7907b6aa1bfb617d85b537233cba7e71dada967268d2703861",
+    "routerOnly": "21e7245fe44f93ca5a06aa10f393f1d3efe7ca2feb7af98a98b9d82b4e94621d"
+  },
+  "checkerSha256": "95d522bee4d2738647eaf012eea5aac3b42ac565e60d70b9addbbac3b967f030",
+  "gb300": {
+    "arms": {
+      "baseline": {
+        "advertisedBatchTokens": 512,
+        "busyAboveTokens": null,
+        "peakSampledPending": 0,
+        "preemptions": null,
+        "queueSamples": 207,
+        "queueSamplesMissing": 0,
+        "ranksPerWorker": 1,
+        "reportedKvBlocks": [
+          55754,
+          55754
+        ]
+      },
+      "engineOnly": {
+        "advertisedBatchTokens": 512,
+        "busyAboveTokens": null,
+        "peakSampledPending": 0,
+        "preemptions": null,
+        "queueSamples": 206,
+        "queueSamplesMissing": 0,
+        "ranksPerWorker": 1,
+        "reportedKvBlocks": [
+          55754,
+          55754
+        ]
+      },
+      "joint": {
+        "advertisedBatchTokens": 512,
+        "busyAboveTokens": 768,
+        "peakSampledPending": 0,
+        "preemptions": null,
+        "queueSamples": 206,
+        "queueSamplesMissing": 0,
+        "ranksPerWorker": 1,
+        "reportedKvBlocks": [
+          55754,
+          55754
+        ]
+      },
+      "routerOnly": {
+        "advertisedBatchTokens": 512,
+        "busyAboveTokens": 768,
+        "peakSampledPending": 42,
+        "preemptions": null,
+        "queueSamples": 210,
+        "queueSamplesMissing": 0,
+        "ranksPerWorker": 1,
+        "reportedKvBlocks": [
+          55754,
+          55754
+        ]
+      }
+    },
+    "backend": "sglang",
+    "engineVersion": "0.5.19",
+    "launchSha256": "64e2f21abae9810324c44ee1ff20750b78afea88d910b3a8e5b215823ce748f5",
+    "order": [
+      "routerOnly",
+      "baseline",
+      "joint",
+      "engineOnly"
+    ],
+    "slurmJobId": "4081486"
+  },
+  "individualLatencyPasses": {
+    "baseline": {
+      "meanItl": 56,
+      "response": 15,
+      "ttft": 35
+    },
+    "engineOnly": {
+      "meanItl": 8,
+      "response": 111,
+      "ttft": 471
+    },
+    "joint": {
+      "meanItl": 5,
+      "response": 58,
+      "ttft": 464
+    },
+    "routerOnly": {
+      "meanItl": 56,
+      "response": 6,
+      "ttft": 9
+    }
+  },
+  "kind": "codesign-live-http",
+  "leanVerdict": {
+    "details": {
+      "arms": {
+        "baseline": {
+          "failed": 44,
+          "qualified": 2,
+          "qualityCompared": 436,
+          "qualityMismatches": 0,
+          "qualityQualified": 2
+        },
+        "engineOnly": {
+          "failed": 0,
+          "qualified": 8,
+          "qualityCompared": 480,
+          "qualityMismatches": 1,
+          "qualityQualified": null
+        },
+        "joint": {
+          "failed": 0,
+          "qualified": 5,
+          "qualityCompared": 480,
+          "qualityMismatches": 1,
+          "qualityQualified": null
+        },
+        "routerOnly": {
+          "failed": 45,
+          "qualified": 2,
+          "qualityCompared": 435,
+          "qualityMismatches": 0,
+          "qualityQualified": 2
+        }
+      },
+      "engineEffect": 6,
+      "gpuMicrosecondsPerArm": 42000000,
+      "interaction": -3,
+      "jointEffect": 3,
+      "offeredPerArm": 480,
+      "qualityReferenceComplete": true,
+      "routerEffect": 0
+    },
+    "reason": "codesign_ledgers_conform",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "measurement": {
+    "meanItlUs": 30000,
+    "offers": 480,
+    "responseUs": 400000,
+    "ttftUs": 150000,
+    "windowUs": 10500000
+  },
+  "planSha256": "beda8e870d76cf76f87f4816b82afa0a5b85a18f918f200290424779ebf7eec3",
+  "profile": {
+    "arrivalSeconds": 10,
+    "arrivalsPerSecond": 48,
+    "clientLanes": 768,
+    "fixedQueueCutoffTokens": 768,
+    "referenceArms": [
+      "baseline",
+      "routerOnly"
+    ],
+    "referenceEngine": "sglang",
+    "referenceSlurmJob": "4081435"
+  },
+  "qualityReferenceComplete": true,
+  "referenceCheck": {
+    "distinctMismatchingPromptsByArm": {
+      "baseline": 0,
+      "engineOnly": 1,
+      "joint": 1,
+      "routerOnly": 0
+    },
+    "sameMismatchingPromptIn512TokenArms": true
+  },
+  "schemaVersion": 1,
+  "usedGpuCount": 2,
+  "verifiedSchedulerSettings": {
+    "baseline": [
+      {
+        "chunkedPrefillTokens": 128,
+        "maxPrefillTokens": 512
+      },
+      {
+        "chunkedPrefillTokens": 128,
+        "maxPrefillTokens": 512
+      }
+    ],
+    "engineOnly": [
+      {
+        "chunkedPrefillTokens": 512,
+        "maxPrefillTokens": 512
+      },
+      {
+        "chunkedPrefillTokens": 512,
+        "maxPrefillTokens": 512
+      }
+    ],
+    "joint": [
+      {
+        "chunkedPrefillTokens": 512,
+        "maxPrefillTokens": 512
+      },
+      {
+        "chunkedPrefillTokens": 512,
+        "maxPrefillTokens": 512
+      }
+    ],
+    "routerOnly": [
+      {
+        "chunkedPrefillTokens": 128,
+        "maxPrefillTokens": 512
+      },
+      {
+        "chunkedPrefillTokens": 128,
+        "maxPrefillTokens": 512
+      }
+    ]
+  }
+}

@@ -202,16 +202,21 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             continue
         baseline = receipt["arms"]["baseline"]
         engine = receipt["arms"]["engineOnly"]
+        offers = receipt.get("measurement", {}).get("offers")
+        total = f" of {offers:,}" if offers is not None else ""
+        completed = f"{baseline['completed']:,} → {engine['completed']:,}{total} completions"
         qualified = f"{baseline['qualified']:,} → {engine['qualified']:,} within all latency targets"
         before, after = baseline["ttftMs"]["p95"], engine["ttftMs"]["p95"]
-        ttft = f"{before:.1f} → {after:.1f} ms p95 TTFT, " if before is not None and after is not None else ""
+        ttft = (f" P95 time to first token among completions was {before:.1f} → {after:.1f} ms."
+                if before is not None and after is not None else "")
         dispatch = baseline["dispatchDelayMs"]["p99"]
         note = f" Baseline p99 client dispatch delay was {dispatch:,.2f} ms." if dispatch is not None else ""
         setting = "SGLang chunk" if receipt["gb300"].get("backend") == "sglang" else "vLLM budget"
         mismatches = baseline["qualityMismatches"] + engine["qualityMismatches"]
         if mismatches:
-            note += f" The two arms had {mismatches:,} completed outputs that differed from the sealed reference."
-        scheduling.append(f"- **Slurm {job_id}, baseline vs. {setting} only.** {ttft}{qualified}.{note} "
+            output = "output" if mismatches == 1 else "outputs"
+            note += f" Across those two arms, {mismatches:,} completed {output} differed from the sealed reference."
+        scheduling.append(f"- **Slurm {job_id}, baseline vs. {setting} only.** {completed}, {qualified}.{ttft}{note} "
                           f"[Four-arm evidence]({path.relative_to(state)})")
     if scheduling:
         showcase.extend(["", "## GB300 Dynamo and engine scheduling", "", *scheduling])
@@ -227,6 +232,18 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
                 f"{baseline['externalPromptTokens']:,} and {candidate['externalPromptTokens']:,} prompt tokens. "
                 "The smoke qualifies peer reuse. Timing the continuation patch requires a workload that exercises its guard. "
                 f"[Checked receipts](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-codesign/experiments/results/{path.name})",
+            ])
+            break
+    for path in sorted((ROOT / "experiments" / "results").glob("gb300-nixl-smoke-*.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        if receipt.get("kind") == "gb300-nixl-handoff-smoke" and receipt.get("verified") is True:
+            showcase.extend([
+                "", "## GB300 prefill-to-decode handoff", "",
+                f"Job {receipt['slurmJobId']} recorded {receipt['transfers']} NIXL transfers totaling "
+                f"{receipt['transferredBytes']:,} bytes. The decode worker consumed "
+                f"{receipt['externalPromptTokens']:,} external prompt tokens. "
+                "This smoke qualifies the handoff for a future matched serving comparison. "
+                f"[Checked receipt](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-codesign/experiments/results/{path.name})",
             ])
             break
     showcase.extend(["", "## New reviewed benchmark rounds", ""])
