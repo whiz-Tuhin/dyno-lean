@@ -181,14 +181,17 @@ def snapshot(state: Path) -> dict:
     client_control = cluster_job(state, "gb300-codesign-client-control.json")
     midpoint = cluster_job(state, "gb300-codesign-midpoint.json")
     sglang_scheduling = cluster_job(state, "gb300-codesign-sglang.json")
+    sglang_reference = cluster_job(state, "gb300-codesign-sglang-reference.json")
     kvcr = cluster_job(state, "gb300-kvcr-smoke.json")
     kvcr_build = cluster_job(state, "gb300-kvcr-build.json")
     kvcr_distinct = cluster_job(state, "gb300-kvcr-distinct-smoke.json")
     sglang_smoke = cluster_job(state, "gb300-sglang-smoke.json")
+    nixl_smoke = cluster_job(state, "gb300-nixl-smoke.json")
     hardware_checks = []
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
                        ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control),
-                       ("GB300 96 requests/s scheduling", midpoint), ("GB300 SGLang scheduling", sglang_scheduling)):
+                       ("GB300 96 requests/s scheduling", midpoint), ("GB300 SGLang scheduling", sglang_scheduling),
+                       ("GB300 SGLang 48 requests/s", sglang_reference)):
         if not job:
             continue
         hardware_checks.append({"title": title, **job})
@@ -203,6 +206,15 @@ def snapshot(state: Path) -> dict:
                 job["result"] = result
     if kvcr_build:
         hardware_checks.append({"title": "ARM64 KVCR candidate rebuild", **kvcr_build})
+    if nixl_smoke:
+        hardware_checks.append({"title": "GB300 NIXL prefill/decode smoke", **nixl_smoke})
+        if nixl_smoke["state"] == "COMPLETED":
+            receipt = read(campaign_dashboard.RESULTS / f"gb300-nixl-smoke-{nixl_smoke['jobId']}.json")
+            if (receipt.get("kind") == "gb300-nixl-handoff-smoke" and receipt.get("verified") is True
+                    and str(receipt.get("slurmJobId")) == str(nixl_smoke["jobId"])):
+                nixl_smoke["result"] = {key: receipt[key] for key in (
+                    "transfers", "transferredBytes", "externalPromptTokens", "decodeComputedPromptTokens",
+                )}
     if sglang_smoke:
         hardware_checks.append({"title": "GB300 SGLang qualification", **sglang_smoke})
         if sglang_smoke["state"] == "COMPLETED":
@@ -278,6 +290,8 @@ def snapshot(state: Path) -> dict:
             "gb300CodesignSustained": sustained, "gb300CodesignHoldout": holdout,
             "gb300CodesignClientControl": client_control, "gb300CodesignMidpoint": midpoint,
             "gb300SglangSmoke": sglang_smoke, "gb300SglangScheduling": sglang_scheduling,
+            "gb300SglangReference": sglang_reference,
+            "gb300NixlSmoke": nixl_smoke,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}
 

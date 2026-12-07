@@ -1,0 +1,40 @@
+{
+  "allocatedGpuCount": 4,
+  "connector": "NixlConnector",
+  "decodeComputedPromptTokens": 0,
+  "evidenceSha256": {
+    "cards.json": "756a16452785bb56aef6eb464109f1491b14d3c6b02c3023985a286564abc402",
+    "decode-after.prom": "6852a4af2c3912731a602229aa796a07fdb18adae9ae1a5f4f2a4f4e14824514",
+    "decode-before.prom": "2fb5d2da8326c104e3a36a9fddc4baab4312d9481822bbb329954307aac38f2d",
+    "gpus.csv": "5737037c830df4a36f450b4998e1bbc96adb8bd3705ed8dffeeba80febc0513c",
+    "prefill-after.prom": "aa8121c4b48947396ba8a4d3e3f17ece4944de3e52440458b9031e0024202d74",
+    "prefill-before.prom": "3533e6071aa282ceb802d513593a680e30a876aae819870663f55bf98f668685",
+    "receipt.json": "552c5ece4bb62e6f10ebcdb7ff184be63bebd4a0b4568acd0b485146bf31ffc4",
+    "response-256.json": "1d77f3abbc4d3c51867b6aa7c6405d8451fbed6393ebb59821a648481edd7268",
+    "response-512.json": "3586bf1e8e4c02a3c17fa207a70c111d06ed7cf916241c8a6d9f0b0cf8991cb3"
+  },
+  "externalPromptTokens": 768,
+  "kind": "gb300-nixl-handoff-smoke",
+  "model": "Qwen3-0.6B",
+  "nativeCoreSha256": "9835dac2886a1caf7f38b74dee1ac125b8a784525b70db9c189c4c012f7799b6",
+  "prefillComputedPromptTokens": 768,
+  "requests": [
+    {
+      "completionTokens": 8,
+      "distinctWorkerIds": true,
+      "promptTokens": 256
+    },
+    {
+      "completionTokens": 8,
+      "distinctWorkerIds": true,
+      "promptTokens": 512
+    }
+  ],
+  "schemaVersion": 1,
+  "slurmJobId": "4081466",
+  "transferredBytes": 88080384,
+  "transfers": 2,
+  "usedGpuCount": 2,
+  "verified": true,
+  "vllm": "0.34.0"
+}
