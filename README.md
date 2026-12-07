@@ -31,6 +31,12 @@ cargo run --quiet --locked --manifest-path rust-adapter/Cargo.toml -- --sweep-js
 
 The sweep covers stale and current expiry and free calls, duplicate releases, and re-admission across four replacement depths. It observes sequential calls to Dynamo's slot tracker and tests local replica enqueueing. The checker reports one verdict per JSONL line. Disagreement yields `rejected`, malformed input yields `invalid_input`, and declared capture loss or an event-count mismatch yields `inconclusive`. [Trace checker](DynamoVerification/Trace.lean) · [Rust adapter](rust-adapter/src/main.rs)
 
+### Check prefill-to-decode handoff traces
+
+Run `.lake/build/bin/dyno-lean check-handoff workload.json observations.json`. Both JSON files use `schemaVersion: 1`. The workload has `kind: "handoff-workload"` and a `requests` array with `id`, `expectedBlockKeys` in prefix order, and `maxReservations` per request. The observations use `kind: "handoff-observations"` and pair each `id` with `captureComplete` and its `events` in capture order. Each event carries `timeNs`, `attempt`, and one of `reserve`, `issue`, `complete`, `launchDecode`, `finishDecode`, `cancel`, `retire`, or `release`. Supply the logical block index as `block` for issue and completion. A completion carries the observed `blockKey` for comparison with the workload.
+
+The checker joins observations to the workload, rejects decode from an incomplete prefix or inactive attempt, and requires every reservation to drain and release. Capture loss yields an inconclusive verdict. The telemetry adapter must establish attempt identity, extract block keys independently from the completion source, and put timestamps on a comparable clock. This is a per-request lifecycle check. GPU idle time and throughput still come from measured traces. [Handoff model](DynamoVerification/HandoffReplay.lean) · [Campaign experiment](experiments/DYNAMO-FRONTIER.md#aria-experiment-for-the-prefill-to-decode-handoff)
+
 ### Check schedules and rewards
 
 ```bash

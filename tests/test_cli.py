@@ -326,6 +326,38 @@ class DynoLeanTests(unittest.TestCase):
                 code, verdict = self.check("check-resource-floor", {**artifact, **update})
                 self.assertEqual((code, verdict["reason"]), (int(bool(update)), expected))
 
+    def test_handoff_checks_request_join_and_attempt_cleanup(self):
+        workload = {"schemaVersion": 1, "kind": "handoff-workload",
+                    "requests": [{"id": "r1", "expectedBlockKeys": ["p0", "p1"], "maxReservations": 2}]}
+        events = [
+            ("reserve", 0, {}), ("issue", 0, {"block": 0}), ("cancel", 0, {}),
+            ("reserve", 1, {}), ("issue", 1, {"block": 0}), ("issue", 1, {"block": 1}),
+            ("complete", 1, {"block": 1, "blockKey": "p1"}),
+            ("complete", 0, {"block": 0, "blockKey": "p0"}), ("release", 0, {}),
+            ("complete", 1, {"block": 0, "blockKey": "p0"}),
+            ("launchDecode", 1, {}), ("finishDecode", 1, {}), ("retire", 1, {}), ("release", 1, {}),
+        ]
+        trace = [{"timeNs": index, "event": event, "attempt": attempt, **fields}
+                 for index, (event, attempt, fields) in enumerate(events)]
+        for request_id, complete, observed, expected_code, expected in (
+            ("r1", True, trace, 0, "handoff_ledger_conforms"),
+            ("other", True, trace, 1, "handoff_request_ledger_mismatch"),
+            ("r1", True, trace[:-1], 1, "handoff_open_reservation"),
+            ("r1", False, trace[:-1], 3, "handoff_incomplete_capture"),
+            ("r1", True, trace[:9] + [{**trace[9], "blockKey": "old"}] + trace[10:], 1,
+             "handoff_invalid_transition"),
+            ("r1", True, trace[:2] + [{**trace[2], "timeNs": 0}] + trace[3:], 1,
+             "handoff_timestamp_regressed"),
+        ):
+            with self.subTest(expected=expected):
+                artifact = {"schemaVersion": 1, "kind": "handoff-observations",
+                            "requests": [{"id": request_id, "captureComplete": complete, "events": observed}]}
+                code, verdict = self.check("check-handoff", workload, artifact)
+                self.assertEqual((code, verdict["reason"]), (expected_code, expected))
+                if expected == "handoff_ledger_conforms":
+                    self.assertEqual((verdict["details"]["attempts"], verdict["details"]["retired"]), (2, 1))
+                self.assertIsNone(verdict["reward"])
+
     def test_envelope_identifies_the_link_as_limiting_even_with_decode_headroom(self):
         from experiments.transfer_envelope import check_profile
 

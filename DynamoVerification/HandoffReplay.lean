@@ -8,6 +8,7 @@ structure Reservation where
   pending : List Nat := []
   verified : List Nat := []
   decoding : Bool := false
+  decoded : Bool := false
   deriving DecidableEq, Repr
 
 structure State where
@@ -66,12 +67,14 @@ def step (blocks capacity : Nat) (state : State) : Event → Option State
       launch blocks state attempt slot
   | .finishDecode attempt => do
       let slot ← state.reservations.lookup attempt
-      if slot.decoding then some (update state attempt { slot with decoding := false }) else none
+      if slot.decoding then
+        some (update state attempt { slot with decoding := false, decoded := true })
+      else none
   | .cancel attempt =>
       if state.current = some attempt then some { state with current := none } else none
   | .retire attempt => do
       let slot ← state.reservations.lookup attempt
-      if state.current = some attempt ∧ ready blocks slot ∧ slot.decoding = false then
+      if state.current = some attempt ∧ slot.decoded = true ∧ slot.decoding = false then
         some { state with current := none }
       else none
   | .release attempt => do
@@ -80,6 +83,31 @@ def step (blocks capacity : Nat) (state : State) : Event → Option State
 
 def replay (blocks capacity : Nat) (events : List Event) : Option State :=
   events.foldlM (step blocks capacity) {}
+
+structure TimedEvent where
+  timeNs : Nat
+  event : Event
+
+inductive TraceError where
+  | timestampRegressed (index : Nat)
+  | invalidTransition (index : Nat)
+  | noReservation
+  | openReservation
+  deriving DecidableEq, Repr
+
+/-- Check capture order, replay every event, and require cleanup even for cancelled attempts. -/
+def check (blocks capacity : Nat) (events : List TimedEvent) : Except TraceError State := do
+  let mut state : State := {}
+  let mut previous := 0
+  for (event, index) in events.zipIdx do
+    if event.timeNs < previous then throw (.timestampRegressed index)
+    let some next := step blocks capacity state event.event
+      | throw (.invalidTransition index)
+    state := next
+    previous := event.timeNs
+  if state.nextAttempt == 0 then throw .noReservation
+  if state.current.isSome || !state.reservations.isEmpty then throw .openReservation
+  return state
 
 theorem launchRequiresCurrentPrefix (blocks : Nat) (state next : State) (attempt : Nat)
     (slot : Reservation) (accepted : launch blocks state attempt slot = some next) :
@@ -115,5 +143,8 @@ example : replay 2 2 [.reserve 0, .issue 0 0, .cancel 0, .release 0] = none := b
 example : replay 2 2 (retry ++ [.complete 1 0 false, .launchDecode 1]) = none := by decide
 example : replay 2 2 (retry ++ [.complete 1 0 true, .launchDecode 1, .cancel 1, .release 1]) = none := by decide
 example : replay 2 1 [.reserve 0, .issue 0 0, .cancel 0, .reserve 1] = none := by decide
+example : replay 1 1 [.reserve 0, .issue 0 0, .complete 0 0 true, .retire 0] = none := by decide
+example : check 1 1 [⟨1, .reserve 0⟩] = .error .openReservation := rfl
+example : check 1 1 [⟨2, .reserve 0⟩, ⟨1, .cancel 0⟩] = .error (.timestampRegressed 1) := rfl
 
 end DynamoVerification.HandoffReplay

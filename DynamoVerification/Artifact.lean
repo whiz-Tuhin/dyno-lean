@@ -2,6 +2,7 @@ import Lean.Data.Json
 import DynamoVerification.EngineReplay
 import DynamoVerification.Envelope
 import DynamoVerification.Expiry
+import DynamoVerification.HandoffReplay
 import DynamoVerification.HashLayout
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
@@ -114,6 +115,70 @@ def checkLiveServingArtifact (input : Json) : Verdict :=
     | none => ⟨.rejected, "invalid_completion_ledger", [], none⟩
     | some qualified => ⟨.accepted, "fixed_offer_ledger_conforms",
       [("offered", toJson workload.requests), ("qualified", toJson qualified)], some qualified⟩
+
+private def handoffEvent (expectedKeys : Array String) (row : Json) : Except String HandoffReplay.TimedEvent := do
+  let timeNs : Nat ← field row "timeNs"
+  let attempt : Nat ← field row "attempt"
+  let event : HandoffReplay.Event ← match (← nonemptyField row "event") with
+    | "reserve" => pure (.reserve attempt)
+    | "issue" => pure (.issue attempt (← field row "block"))
+    | "complete" => do
+      let block : Nat ← field row "block"
+      let observed ← nonemptyField row "blockKey"
+      pure (.complete attempt block (expectedKeys[block]? == some observed))
+    | "launchDecode" => pure (.launchDecode attempt)
+    | "finishDecode" => pure (.finishDecode attempt)
+    | "cancel" => pure (.cancel attempt)
+    | "retire" => pure (.retire attempt)
+    | "release" => pure (.release attempt)
+    | other => throw s!"unknown handoff event {other}"
+  return ⟨timeNs, event⟩
+
+private def checkHandoff (workload observations : Json) : Except String Verdict := do
+  header workload "handoff-workload"
+  header observations "handoff-observations"
+  let requests ← rows workload "requests" fun row => do
+    let id ← nonemptyField row "id"
+    let blocks : Array String ← field row "expectedBlockKeys"
+    let capacity : Nat ← field row "maxReservations"
+    unless !blocks.isEmpty && blocks.all (fun key => !key.toList.all Char.isWhitespace) && capacity > 0 do
+      throw "expected nonempty block keys and a positive reservation limit"
+    pure (id, blocks, capacity)
+  let ids := requests.map (·.1)
+  if ids.isEmpty || !decide (ids.Nodup) then
+    throw "expected nonempty workload with unique request IDs"
+  let traces ← rows observations "requests" fun row => do
+    pure (← nonemptyField row "id", row)
+  if traces.map (·.1) != ids then
+    return ⟨.rejected, "handoff_request_ledger_mismatch", [], none⟩
+  let mut attempts := 0
+  let mut events := 0
+  let mut retired := 0
+  for ((id, blocks, capacity), (_, row)) in requests.zip traces do
+    let complete : Bool ← field row "captureComplete"
+    if !complete then
+      return ⟨.inconclusive, "handoff_incomplete_capture", [("requestId", toJson id)], none⟩
+    let trace ← (rows row "events" (handoffEvent blocks)).mapError (fun error => s!"request {id}: {error}")
+    match HandoffReplay.check blocks.size capacity trace with
+    | .ok _ =>
+      attempts := attempts + trace.countP (fun row => match row.event with | .reserve _ => true | _ => false)
+      retired := retired + trace.countP (fun row => match row.event with | .retire _ => true | _ => false)
+      events := events + trace.length
+    | .error error =>
+      let details := [("requestId", toJson id)]
+      let (reason, details) := match error with
+        | .timestampRegressed index => ("handoff_timestamp_regressed", details ++ [("eventIndex", toJson index)])
+        | .invalidTransition index => ("handoff_invalid_transition", details ++ [("eventIndex", toJson index)])
+        | .noReservation => ("handoff_no_reservation", details)
+        | .openReservation => ("handoff_open_reservation", details)
+      return ⟨.rejected, reason, details, none⟩
+  return ⟨.accepted, "handoff_ledger_conforms", [("requests", toJson requests.length),
+    ("attempts", toJson attempts), ("retired", toJson retired), ("events", toJson events)], none⟩
+
+def checkHandoffArtifacts (workload observations : Json) : Verdict :=
+  match checkHandoff workload observations with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
 
 private def checkEngineReplay (workload observations : Json) : Except String Verdict := do
   header workload "engine-replay-workload"
