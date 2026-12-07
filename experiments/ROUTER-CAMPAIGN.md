@@ -2,6 +2,8 @@
 
 The campaign improves the Dynamo router's decisions about where requests run, how long they wait and when transferring a KV cache is worth the cost. The primary metric is reference-validated, SLO-qualified requests per allocated GPU-second. We also track per-class tails and the fraction of offered work each class completes. A scheduling change that improves the aggregate by starving one class fails its acceptance check.
 
+This track starts at the router and follows measured bottlenecks across the engine and distributed runtime. A roadmap item gives a potential integration point. Improvements must also survive independent workload and hardware comparisons. [Whole-system campaign and resource bounds](DYNAMO-FRONTIER.md#measure-distance-to-a-serving-limit)
+
 ## What Dyno-Lean has demonstrated
 
 | Finding | Result on real GB300 serving |
