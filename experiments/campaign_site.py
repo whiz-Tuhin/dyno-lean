@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import agentx_dashboard, campaign_dashboard, campaign_portfolio, campaign_serving
+from . import agentx_dashboard, campaign_dashboard, campaign_portfolio, campaign_serving, live_engine_codesign
 
 
 SITE = "https://dyno-lean-performance-campaign.nvidia.chatgpt.site"
@@ -126,6 +126,23 @@ def snapshot(state: Path) -> dict:
             checked = gb300["completedArms"]
             progress = f" · {checked}/4 arms captured" if type(checked) is int and 0 <= checked <= 4 else ""
             phase = f"GB300 scheduling experiment · job {gb300['jobId']} {gb300['state'].lower()}{progress}"
+        if gb300["state"] == "COMPLETED":
+            result = read(state / "gb300-codesign" / str(gb300["jobId"]) / "results.json")
+            if (result.get("kind") == "codesign-live-http"
+                    and str(result.get("gb300", {}).get("slurmJobId")) == str(gb300["jobId"])
+                    and result.get("leanVerdict", {}).get("status") == "accepted"
+                    and result.get("arms", {}).keys() == live_engine_codesign.ARMS.keys()):
+                metrics = ("completed", "qualified", "failed", "ttftMs", "meanItlMs", "dispatchDelayMs",
+                           "latencyQualifiedPerGpuSecond", "qualityValidatedGoodputPerGpuSecond")
+                gb300["result"] = {
+                    **{key: result[key] for key in ("qualityReferenceComplete", "usedGpuCount", "allocatedGpuCount",
+                                                    "planSha256", "checkerSha256", "captureSha256")},
+                    "arms": {arm: {key: measured[key] for key in metrics}
+                             for arm, measured in result["arms"].items()},
+                    "runtime": result["gb300"]["arms"],
+                }
+                if not active:
+                    phase = f"GB300 scheduling experiment · job {gb300['jobId']} checked"
     else:
         gb300 = None
 

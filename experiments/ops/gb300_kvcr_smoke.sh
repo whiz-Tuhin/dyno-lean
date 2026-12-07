@@ -8,8 +8,9 @@ export CUDA_VISIBLE_DEVICES=0,1 VLLM_LOGGING_LEVEL=DEBUG
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 unset NATS_SERVER UCX_REG_NONBLOCK_MEM_TYPES UCX_IB_ODP_PREFETCH
 
-kv_transfer='{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":2000000000,"self_describing_kv_events":true,"secondary_tiers":[{"type":"kvcr","router_capabilities":["router_hint"],"control_host":"127.0.0.1","control_ports":[17771,17772],"control_advertise_host":"127.0.0.1","operation_timeout_ms":5000,"abandon_timeout_ms":10000,"enable_telemetry":true}]}}'
-kv_events='{"publisher":"zmq","topic":"kv-events","endpoint":"tcp://127.0.0.1:20081","enable_kv_cache_events":true}'
+# The standalone KVCR tier defaults to zero G2 slots. Reserve space for the complete seed.
+kv_transfer='{"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":2000000000,"self_describing_kv_events":true,"secondary_tiers":[{"type":"kvcr","secondary_g2_slots":128,"router_capabilities":["router_hint"],"control_host":"127.0.0.1","control_ports":[17771,17772],"control_advertise_host":"127.0.0.1","operation_timeout_ms":5000,"abandon_timeout_ms":10000,"enable_telemetry":true}]}}'
+kv_events='{"publisher":"zmq","topic":"kv-events","endpoint":"tcp://127.0.0.1:20081","enable_kv_cache_events":true,"self_describing_kv_events":true}'
 
 cat > /output/router-policy.yaml <<'EOF'
 worker_selection:

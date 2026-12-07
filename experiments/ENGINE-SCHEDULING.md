@@ -96,6 +96,23 @@ Reproduce a capacity cell with `python -B -m experiments.engine_queue_budget --b
 
 ## Where to extend Dyno-Lean
 
+### First GB300 scheduling qualification
+
+Slurm job `4080761` completed all four conditions on one GB300 node with vLLM 0.34.0. It used two GPUs and reserved all four. Each condition received the same sealed burst of 48 requests. Lean accepted the four offer and outcome ledgers and matched the capture, runtime, and allocation receipts. [Hardware result and digests](results/gb300-engine-codesign-4080761.json)
+
+| Condition | Completed requests | Timeouts | TTFT p95 among completed requests | Peak sampled queue |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 48 | 0 | 610.0 ms | 0 |
+| Dynamo queue only | 23 | 25 | 791.7 ms | 43 |
+| vLLM token budget only | 48 | 0 | 278.9 ms | 0 |
+| Both | 48 | 0 | 667.1 ms | 42 |
+
+Increasing the vLLM budget from 128 to 512 was associated with a 54.3% lower p95 TTFT in this pair. Mean ITL p95 went from 20.1 to 21.3 ms. The enabled queue was sampled in both arms. Every completed candidate response matched the baseline token digest for that request. The queue-only tail covers its 23 completions. The timeouts remain in the offered-request ledger.
+
+All four conditions qualified zero requests against the sealed 30 ms TTFT, 3 ms mean ITL, and 100 ms response limits. Client dispatch p99 stayed below 0.34 ms in all four conditions. This was one eager vLLM qualification with a fixed burst and no independent quality reference. Repeated hardware runs at a calibrated offered load and a predeclared SLO will establish whether the same direction holds in sustained serving.
+
+### Further checks
+
 1. **Join Dynamo admission and engine iterations.** Start with a timed-event differential test of the actual [`PolicyQueue`](https://github.com/ai-dynamo/dynamo/blob/2ca07f6057ab3ad1a38023952a69be1ed47991c9/lib/router/admission/src/queue.rs) against a Lean model, using controlled clock offsets, explicit deadlines, cancellation and capacity transitions. Then record stable request and attempt IDs, worker generation, effective per-step capacity, and issued versus committed work at the real engine. Check budgets and reservation cleanup across cancel, preempt, and retry. Under a calibrated service model, a feasible schedule and a separately proved resource bound can establish how far a candidate is from the model's optimum. A matched real-engine run should measure goodput, p99 TTFT and inter-token latency, and recompute under fixed offered load.
 2. **Add a verifier alongside Planner live retuning.** Score complete offered-request ledgers on a held-out window and account for GPU-seconds and startup delay. Retuning already searches router and Planner knobs. Dyno-Lean can provide a reproducible decision record and a check on the declared budget before testing new settings. [Planner configuration and retuning](https://docs.nvidia.com/dynamo/dev/knowledge-base/modular-components/planner/planner-guide)
 3. **Exercise KV fetch hints and recovery.** Join router hints with engine transfer completion, local prefix availability and worker generation. Check fallback on eviction or stale source state. For a GPU A/B, measure useful bytes, recompute avoided, and tail latency under identical topology and cache warmth. [Router configuration](https://docs.nvidia.com/dynamo/dev/knowledge-base/modular-components/router/configuration-and-tuning)
