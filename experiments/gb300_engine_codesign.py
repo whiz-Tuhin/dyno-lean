@@ -1,0 +1,204 @@
+"""Launch fresh Dynamo and vLLM processes for four settings inside one GPU allocation."""
+
+from __future__ import annotations
+
+import argparse
+from decimal import Decimal
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from threading import Event, Thread
+import time
+from types import SimpleNamespace
+
+from dynosim.capture import json_bytes
+from .live_engine_codesign import ARMS, capture, load_plan, request_body, require_factors
+from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for_model
+
+
+PENDING = b"dynamo_frontend_router_queue_pending_requests{"
+
+
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def router_factor(threshold: float | None) -> str:
+    return "prefill-queue:off" if threshold is None else f"prefill-queue:{threshold:g}"
+
+
+def engine_factor(budget: int) -> str:
+    return f"vllm-token-budget:{budget}"
+
+
+def model_cards(discovery: Path, model: str) -> list[dict]:
+    entries = []
+    for path in sorted((discovery / "v1" / "mdc").glob("*")):
+        if path.is_file() and not path.name.startswith("."):
+            record = json.loads(path.read_bytes())
+            if record["type"] == "Model" and record["card_json"]["display_name"] == model:
+                entries.append(record)
+    if not entries:
+        raise RuntimeError("no live model deployment card for the measured model")
+    return entries
+
+
+def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | None, budget: int) -> dict:
+    actual_threshold = json.loads(dump.read_bytes())["config"]["router_queue_threshold"]
+    cards = model_cards(discovery, plan["model"])
+    observed = {(card["card_json"]["runtime_config"]["max_num_batched_tokens"],
+                 card["card_json"]["runtime_config"]["data_parallel_size"]) for card in cards}
+    if actual_threshold != threshold or observed != {(budget, plan["gpuCount"])}:
+        raise RuntimeError(f"configuration readback differed: threshold={actual_threshold}, workers={observed}")
+    return {"router": router_factor(actual_threshold), "engine": engine_factor(budget),
+            "prefillQueueFraction": actual_threshold, "advertisedBatchTokens": budget,
+            "busyAboveTokens": None if threshold is None else float(Decimal(str(threshold)) * budget),
+            "modelDeploymentCards": cards}
+
+
+def sample_queue(port: int, stop: Event, samples: list[dict]) -> None:
+    origin = time.perf_counter_ns()
+    while not stop.is_set():
+        try:
+            values = [int(line.rsplit(maxsplit=1)[1]) for line in fetch(port, "/metrics", timeout=0.3).splitlines()
+                      if line.startswith(PENDING)]
+            pending = sum(values) if values else None
+        except (OSError, http.client.HTTPException, RuntimeError, ValueError):
+            pending = None
+        samples.append({"sinceSamplerStartUs": (time.perf_counter_ns() - origin) // 1000, "pending": pending})
+        stop.wait(0.05)
+
+
+def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
+    threshold = args.queue_threshold if arm in ("routerOnly", "joint") else None
+    budget = args.engine_budget if arm in ("engineOnly", "joint") else args.base_budget
+    output = args.output / arm
+    output.mkdir()
+    port = free_port()
+    dump = output / "frontend-config.json"
+    frontend = [
+        sys.executable, "-m", "dynamo.frontend", "--router-mode", "kv", "--http-host", LOOPBACK,
+        "--http-port", str(port), "--kv-cache-block-size", str(args.block_size), "--dump-config-to", str(dump),
+    ]
+    if threshold is not None:
+        frontend.extend(["--router-queue-threshold", str(threshold)])
+    worker = [
+        sys.executable, "-m", "dynamo.vllm", "--model", str(args.model_dir), "--served-model-name", plan["model"],
+        "--tensor-parallel-size", "1", "--data-parallel-size", str(plan["gpuCount"]), "--enable-chunked-prefill",
+        "--max-num-batched-tokens", str(budget), "--max-num-seqs", str(args.max_seqs),
+        "--max-model-len", str(args.max_model_len), "--block-size", str(args.block_size),
+        "--gpu-memory-utilization", str(args.gpu_memory_utilization), "--no-enable-prefix-caching", "--enforce-eager",
+    ]
+    with TemporaryDirectory(prefix="dyno-lean-gb300-") as temp:
+        discovery = Path(temp)
+        env = {**common, "DYN_FILE_KV": str(discovery), "DYN_SYSTEM_PORT": "0"}
+        with process(frontend, env, output / "frontend.log") as server, process(worker, env, output / "worker.log") as backend:
+            if wait_for_model(port, (server, backend), timeout=240) != plan["model"]:
+                raise RuntimeError("registered HTTP model differs from the plan")
+            runtime = read_runtime(dump, discovery, plan, threshold, budget)
+            require_factors(plan, arm, runtime["router"], runtime["engine"])
+            runtime.update(frontendArgv=frontend, workerArgv=worker, warmupRequests=args.warmup)
+            (output / "runtime.json").write_bytes(json_bytes(runtime))
+            for row in plan["requests"][:args.warmup]:
+                connection = http.client.HTTPConnection(LOOPBACK, port, timeout=60)
+                try:
+                    reply = request(connection, request_body(plan["model"], row))
+                    if reply["completionTokens"] != row["outputTokens"]:
+                        raise RuntimeError("warmup produced a different output length")
+                finally:
+                    connection.close()
+            stop = Event()
+            samples = []
+            monitor = Thread(target=sample_queue, args=(port, stop, samples))
+            monitor.start()
+            try:
+                captured = capture(SimpleNamespace(arm=arm, port=port, router=runtime["router"],
+                                                   engine=runtime["engine"]), plan, digest)
+            finally:
+                stop.set()
+                monitor.join()
+                (output / "queue-samples.json").write_bytes(json_bytes(samples))
+            if server.poll() is not None or backend.poll() is not None:
+                raise RuntimeError("a serving process exited before the fixed observation window ended")
+            (output / "capture.json").write_bytes(json_bytes(captured))
+    observed = [sample["pending"] for sample in samples if sample["pending"] is not None]
+    return {
+        "files": {name: file_sha256(output / name) for name in ("capture.json", "runtime.json", "queue-samples.json")},
+        "advertisedBatchTokens": runtime["advertisedBatchTokens"], "busyAboveTokens": runtime["busyAboveTokens"],
+        "queueSamples": len(observed), "queueSamplesMissing": len(samples) - len(observed),
+        "peakSampledPending": max(observed, default=None),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--model-dir", type=Path, required=True)
+    parser.add_argument("--overlay", type=Path, required=True, help="unpacked matched ARM64 Dynamo wheels")
+    parser.add_argument("--base-budget", type=int, required=True)
+    parser.add_argument("--engine-budget", type=int, required=True)
+    parser.add_argument("--queue-threshold", type=float, default=0.35)
+    parser.add_argument("--warmup", type=int, default=8)
+    parser.add_argument("--block-size", type=int, default=16)
+    parser.add_argument("--max-seqs", type=int, default=16)
+    parser.add_argument("--max-model-len", type=int, default=4096)
+    parser.add_argument("--gpu-memory-utilization", type=float, default=0.35)
+    parser.add_argument("--order", nargs=4, choices=ARMS, default=list(ARMS))
+    args = parser.parse_args()
+    args.output = args.output.resolve()
+    args.model_dir = args.model_dir.resolve(strict=True)
+    overlay = args.overlay.resolve(strict=True)
+    plan, digest = load_plan(args.plan)
+    if (set(args.order) != ARMS.keys() or not 0 <= args.warmup <= len(plan["requests"])
+            or not 0 <= args.queue_threshold <= 1 or not 0 < args.gpu_memory_utilization < 1
+            or min(args.block_size, args.max_model_len, args.max_seqs) <= 0
+            or min(args.base_budget, args.engine_budget) < max(args.block_size, args.max_seqs)
+            or any(len(row["prompt"]) + row["outputTokens"] > args.max_model_len for row in plan["requests"])):
+        parser.error("invalid arm order, warmup, budget, context length, or GPU settings")
+    for arm in args.order:
+        threshold = args.queue_threshold if arm in ("routerOnly", "joint") else None
+        budget = args.engine_budget if arm in ("engineOnly", "joint") else args.base_budget
+        require_factors(plan, arm, router_factor(threshold), engine_factor(budget))
+    common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
+    common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
+                  DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,
+                  HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+    code = ("import json, torch, vllm, dynamo._core as core;"
+            "print(json.dumps({'core':core.__file__, 'gpuNames':[torch.cuda.get_device_name(i) "
+            "for i in range(torch.cuda.device_count())], 'vllm':vllm.__version__}))")
+    probe = json.loads(subprocess.check_output([sys.executable, "-c", code], env=common, text=True).splitlines()[-1])
+    core = Path(probe["core"]).resolve()
+    gpu_count = plan["gpuCount"]
+    reserved = os.getenv("SLURM_GPUS_ON_NODE")
+    if (not core.is_relative_to(overlay) or len(probe["gpuNames"]) != gpu_count
+            or reserved is not None and reserved != str(gpu_count)
+            or any("GB300" not in name for name in probe["gpuNames"])):
+        raise RuntimeError("Dynamo overlay or visible and reserved GB300 GPU count differed from the plan")
+    args.output.mkdir(parents=True)
+    allocation = {
+        "order": args.order, "coreSha256": file_sha256(core), "planSha256": digest, "gpuNames": probe["gpuNames"],
+        "modelConfigSha256": file_sha256(args.model_dir / "config.json"), "vllm": probe["vllm"],
+        "slurmJobId": os.getenv("SLURM_JOB_ID"), "slurmJobGpus": os.getenv("SLURM_JOB_GPUS"),
+        "cudaVisibleDevices": os.getenv("CUDA_VISIBLE_DEVICES"),
+    }
+    allocation_path = args.output / "allocation.json"
+    allocation_path.write_bytes(json_bytes(allocation))
+    results = {}
+    for arm in args.order:
+        print(f"launching {arm}", flush=True)
+        results[arm] = launch_arm(args, common, plan, digest, arm)
+    (args.output / "launch-receipt.json").write_bytes(json_bytes({
+        "schemaVersion": 1, "kind": "gb300-vllm-codesign-launch", "planSha256": digest,
+        "allocationSha256": file_sha256(allocation_path), "arms": results,
+    }))
+
+
+if __name__ == "__main__":
+    main()

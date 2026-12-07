@@ -73,6 +73,14 @@ def require_factors(plan: dict, arm: str, router: str, engine: str) -> None:
         raise ValueError(f"runtime fingerprints do not match the sealed plan for {arm}")
 
 
+def request_body(model: str, row: dict) -> bytes:
+    return json_bytes({
+        "model": model, "prompt": row["prompt"], "stream": True, "temperature": 0,
+        "ignore_eos": True, "max_tokens": row["outputTokens"], "stream_options": {"include_usage": True},
+        "nvext": {"extra_fields": ["completion_token_ids"]},
+    })
+
+
 def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int) -> dict:
     first_ns = last_ns = None
     output = []
@@ -118,11 +126,7 @@ def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int) -> 
 
 def capture(args, plan: dict, plan_sha: str) -> dict:
     require_factors(plan, args.arm, args.router, args.engine)
-    bodies = [json_bytes({
-        "model": plan["model"], "prompt": row["prompt"], "stream": True, "temperature": 0,
-        "ignore_eos": True, "max_tokens": row["outputTokens"], "stream_options": {"include_usage": True},
-        "nvext": {"extra_fields": ["completion_token_ids"]},
-    }) for row in plan["requests"]]
+    bodies = [request_body(plan["model"], row) for row in plan["requests"]]
     with ThreadPoolExecutor(max_workers=plan["concurrency"]) as pool:
         futures = []
         origin = time.perf_counter_ns()
@@ -162,7 +166,30 @@ def metrics(plan: dict, rows: list[dict]) -> dict:
     }
 
 
-def compare(args, plan: dict, plan_sha: str) -> dict:
+def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict) -> dict:
+    launch_raw = path.read_bytes()
+    launch = json.loads(launch_raw)
+    if (launch.get("schemaVersion") != 1 or launch.get("kind") != "gb300-vllm-codesign-launch"
+            or launch.get("planSha256") != plan_sha or set(launch["arms"]) != ARMS.keys()):
+        raise ValueError("GB300 launch receipt does not cover all four conditions in the sealed plan")
+    allocation_raw = (path.parent / "allocation.json").read_bytes()
+    allocation = json.loads(allocation_raw)
+    if sha256(allocation_raw) != launch["allocationSha256"] or allocation["planSha256"] != plan_sha:
+        raise ValueError("allocation receipt changed or used a different plan")
+    engagement = {}
+    for arm, item in launch["arms"].items():
+        digests = item["files"]
+        if digests["capture.json"] != capture_digests[arm] or any(
+                sha256((path.parent / arm / name).read_bytes()) != digests[name]
+                for name in ("runtime.json", "queue-samples.json")):
+            raise ValueError(f"{arm} capture or runtime telemetry changed after launch")
+        engagement[arm] = {key: item[key] for key in (
+            "advertisedBatchTokens", "busyAboveTokens", "queueSamples", "queueSamplesMissing", "peakSampledPending",
+        )}
+    return {"launchSha256": sha256(launch_raw), "slurmJobId": allocation["slurmJobId"], "arms": engagement}
+
+
+def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None) -> dict:
     workload = {key: plan[key] for key in ("gpuCount", "windowUs", "ttftUs", "meanItlUs", "responseUs", *FACTORS)}
     workload.update(schemaVersion=1, kind="codesign-workload", requests=list(map(offer_fields, plan["requests"])))
     captures = {}
@@ -181,6 +208,7 @@ def compare(args, plan: dict, plan_sha: str) -> dict:
             raise ValueError(f"{arm} did not observe the full measurement window")
         digests[arm] = sha256(raw)
         captures[arm] = {key: item[key] for key in ("router", "engine", "outcomes")}
+    hardware = gb300_receipt(launch_receipt, plan_sha, digests) if launch_receipt else None
     args.output.mkdir(parents=True)
     expected = args.output / "workload.json"
     expected.write_bytes(json_bytes(workload))
@@ -205,7 +233,7 @@ def compare(args, plan: dict, plan_sha: str) -> dict:
     return {"schemaVersion": 1, "kind": "codesign-live-http", "planSha256": plan_sha,
             "checkerSha256": sha256(args.checker.read_bytes()), "captureSha256": digests,
             "qualityReferenceComplete": complete_reference,
-            "arms": arms, "leanVerdict": verdict}
+            "arms": arms, "leanVerdict": verdict, **({"gb300": hardware} if hardware else {})}
 
 
 def main():
@@ -218,6 +246,7 @@ def main():
     record.add_argument("--port", required=True, type=int)
     check = commands.add_parser("compare")
     check.add_argument("--checker", type=Path, default=Path(".lake/build/bin/dyno-lean"))
+    check.add_argument("--gb300-receipt", type=Path, help="link and check the runtime and queue telemetry bundle")
     check.add_argument("captures", nargs=4, type=Path)
     for command in (record, check):
         command.add_argument("--plan", type=Path, required=True)
@@ -233,7 +262,7 @@ def main():
         with args.output.open("xb") as file:
             file.write(json_bytes(receipt))
     else:
-        receipt = compare(args, plan, digest)
+        receipt = compare(args, plan, digest, args.gb300_receipt)
         (args.output / "results.json").write_bytes(json_bytes(receipt))
 
 

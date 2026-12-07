@@ -71,6 +71,29 @@ python3 -B -m experiments.live_engine_codesign compare --plan plan.json \
 
 The runner schedules the same offers regardless of how many earlier requests are in flight. Actual dispatch can lag when all client lanes are busy. The runner records that lag, retains partial streams, and counts unfinished requests as timeouts at the window boundary. TTFT starts at scheduled arrival and includes opening a local HTTP connection. Mean ITL uses client-observed first and last token events, with grouped SSE tokens sharing an arrival timestamp. Compare records the capture hashes, checks the request ledgers and factor assignments, then reports latency-qualified requests per GPU-second and a separate quality-validated result. The quality-validated result needs a complete independent reference and matching tokens in every completed stream. The launcher supplies GPU count and runtime fingerprints. Verify those against the allocation and process receipts before attributing a change to either factor.
 
+### GB300 queue and budget qualification
+
+The [Slurm recipe](ops/gb300_engine_codesign.sbatch) launches Dynamo and vLLM with fresh processes and isolated discovery for each condition. It uses the ARM64 baseline Dynamo wheels and digest-recorded vLLM container from the KV-transfer qualification. The live experiment changes settings within that build. Eager execution and disabled prefix caching keep the initial run focused on queue and batch-budget behavior. The launcher checks the current queue threshold from the frontend's config dump and the advertised vLLM budget and DP size from the live model deployment card. It samples pending requests every 50 ms plus scrape time. Positive samples establish queue activity. Zero samples leave brief queue events unresolved.
+
+The first profile schedules 48 tokenized offers on two GB300s, staggered by 500 µs. It alternates 64-token and 256-token prompts, requests eight output tokens, and compares 128 versus 512 batched tokens with queueing off or set to 0.35. The respective nominal queue thresholds are 44.8 and 179.2 active prefill tokens. Use this profile to qualify setup and queue engagement. A quality reference and repeated measurements of sustained load are required for a production performance claim.
+
+Stage the source, sealed plan, and model in shared storage. Use the existing Lyris account and partition workflow and request the GPU count in the plan. Pass the runtime root used for job `4079204` as the first argument.
+
+```bash
+sbatch --nodes=1 --ntasks=1 --gpus-per-node=2 --time=00:25:00 \
+  --account="$ACCOUNT" --partition="$PARTITION" gb300_engine_codesign.sbatch \
+  "$RUNTIME_ROOT" "$SOURCE_ROOT" "$PLAN" "$MODEL_DIR" \
+  --base-budget 128 --engine-budget 512 --queue-threshold 0.35
+```
+
+After collecting the run, link the launcher receipt to Lean's comparison. This checks the plan and allocation digests along with each arm's capture, runtime readback, and queue samples.
+
+```bash
+python3 -B -m experiments.live_engine_codesign compare --plan "$PLAN" \
+  --gb300-receipt "$RUN/arms/launch-receipt.json" --output checked \
+  "$RUN"/arms/{baseline,routerOnly,engineOnly,joint}/capture.json
+```
+
 ## From a model to a real run
 
 If a workload requires at least 80 GB of reads from a resource that can deliver at most 8 GB/s, it needs at least ten seconds on that resource. Compute, memory, network, CPU, and mandatory stage ordering each give a floor. Take the maximum when resources can overlap. Add runtimes along a path where stages must run in order. A valid floor uses required work and upper bounds on service rates. Observed trace times explain where a particular run spent time.

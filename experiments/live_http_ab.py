@@ -32,8 +32,8 @@ def free_port() -> int:
         return listener.getsockname()[1]
 
 
-def fetch(port: int, endpoint: str) -> bytes:
-    conn = http.client.HTTPConnection(LOOPBACK, port, timeout=3)
+def fetch(port: int, endpoint: str, *, timeout: float = 3) -> bytes:
+    conn = http.client.HTTPConnection(LOOPBACK, port, timeout=timeout)
     try:
         conn.request("GET", endpoint)
         response = conn.getresponse()
