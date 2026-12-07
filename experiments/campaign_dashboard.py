@@ -32,6 +32,7 @@ BENCHMARK_FILES = frozenset({
     "kv-transfer-cpu.json", "request-hash-cpu.json", "slot-tracker-active-sequences.json",
     "live-http-serving.json", "live-picker-tmpfs.json", "engine-queue-budget.json",
     "live-kv-transfer-ab-500.json", "live-kv-transfer-aa-500.json",
+    "vllm-handoff-scheduler-probe.json",
 })
 RUN_ID = re.compile(r"[0-9]{8}T[0-9]{6,12}Z")
 STATUS_TIMEZONE = ZoneInfo("America/Los_Angeles")

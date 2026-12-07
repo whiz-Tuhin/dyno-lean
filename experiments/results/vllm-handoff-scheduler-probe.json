@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "scope": "scheduler with injected NIXL callbacks",
+  "slurmJob": "4079156",
+  "previousJob": "4079134",
+  "previousFailure": "The installed ModelRunnerOutput constructor does not accept req_id_to_index.",
+  "probeSha256": "b602a16af046e03592c46659b3ecc843e172cbe5dfb97dec8e8b1b4d654ee008",
+  "vllm": "0.34.0rc1.dev206+gf5d93296c.d20261111",
+  "machine": "aarch64",
+  "kvHintsModule": true,
+  "kvcrModule": false,
+  "scheduler": {
+    "name": "Scheduler",
+    "sha256": "7dada16d9fe3e72a00da95dd4949c3b705d47b58056077fa0defd582ea593a45"
+  },
+  "connector": {
+    "name": "NixlPullConnector",
+    "sha256": "1093172cbba8b3d2966a0d056581aec49f8e86aadb21ed218be8e46c7a03119d"
+  },
+  "observations": {
+    "oldBlocks": [1, 2, 3],
+    "retryBlocks": [4, 5, 6],
+    "tokensAfterOldCallback": 0,
+    "tokensAfterOwnCallback": 1,
+    "initialFreeBlocks": 15,
+    "finalFreeBlocks": 15
+  }
+}

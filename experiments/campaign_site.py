@@ -137,12 +137,13 @@ def snapshot(state: Path) -> dict:
         "Awaiting Slurm status", "Awaiting valid paired evidence", "Profile failed", "Profile cancelled",
         "Profile timeout",
     } else ""
+    handoff = read(campaign_dashboard.RESULTS / "vllm-handoff-scheduler-probe.json")
     timer, next_run = campaign_dashboard.timer_status()
     return {"schema": 1, "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
             "serving": serving, "component": components, "hardware": hardware,
             "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
-            "portfolio": portfolio, "review": review}
+            "portfolio": portfolio, "review": review, "handoffProbe": handoff or None}
 
 
 class NoRedirects(HTTPRedirectHandler):
