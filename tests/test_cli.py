@@ -339,8 +339,10 @@ class DynoLeanTests(unittest.TestCase):
         ]
         trace = [{"timeNs": index, "event": event, "attempt": attempt, **fields}
                  for index, (event, attempt, fields) in enumerate(events)]
+        mixed = trace[:5] + [{**trace[6], "event": "localReady"}] + trace[7:]
         for request_id, complete, observed, expected_code, expected in (
             ("r1", True, trace, 0, "handoff_ledger_conforms"),
+            ("r1", True, mixed, 0, "handoff_ledger_conforms"),
             ("other", True, trace, 1, "handoff_request_ledger_mismatch"),
             ("r1", True, trace[:-1], 1, "handoff_open_reservation"),
             ("r1", False, trace[:-1], 3, "handoff_incomplete_capture"),
@@ -356,6 +358,7 @@ class DynoLeanTests(unittest.TestCase):
                 self.assertEqual((code, verdict["reason"]), (expected_code, expected))
                 if expected == "handoff_ledger_conforms":
                     self.assertEqual((verdict["details"]["attempts"], verdict["details"]["retired"]), (2, 1))
+                    self.assertEqual(verdict["details"]["dmaIssues"], 2 if observed is mixed else 3)
                 self.assertIsNone(verdict["reward"])
 
     def test_envelope_identifies_the_link_as_limiting_even_with_decode_headroom(self):

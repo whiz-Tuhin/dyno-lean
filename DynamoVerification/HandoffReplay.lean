@@ -6,6 +6,7 @@ namespace DynamoVerification.HandoffReplay
     The trace adapter must establish block identity from the engine and transfer telemetry. -/
 structure Reservation where
   pending : List Nat := []
+  localBlocks : List Nat := []
   verified : List Nat := []
   decoding : Bool := false
   decoded : Bool := false
@@ -19,6 +20,7 @@ structure State where
 
 inductive Event where
   | reserve (attempt : Nat)
+  | localReady (attempt block : Nat) (matchesExpectedBlock : Bool)
   | issue (attempt block : Nat)
   | complete (attempt block : Nat) (matchesExpectedBlock : Bool)
   | launchDecode (attempt : Nat)
@@ -29,7 +31,7 @@ inductive Event where
   deriving Repr
 
 def ready (blocks : Nat) (reservation : Reservation) : Bool :=
-  (List.range blocks).all (reservation.verified.contains ·)
+  (List.range blocks).all fun block => reservation.localBlocks.contains block || reservation.verified.contains block
 
 def update (state : State) (attempt : Nat) (reservation : Reservation) : State :=
   { state with reservations := state.reservations.map fun (id, slot) =>
@@ -51,9 +53,17 @@ def step (blocks capacity : Nat) (state : State) : Event → Option State
         some { nextAttempt := attempt + 1, current := some attempt,
                reservations := (attempt, {}) :: state.reservations }
       else none
+  | .localReady attempt block matchesExpectedBlock => do
+      let slot ← state.reservations.lookup attempt
+      if state.current = some attempt ∧ block < blocks ∧ block ∉ slot.pending ∧ block ∉ slot.verified ∧
+          matchesExpectedBlock then
+        if block ∈ slot.localBlocks then some state
+        else some (update state attempt { slot with localBlocks := block :: slot.localBlocks })
+      else none
   | .issue attempt block => do
       let slot ← state.reservations.lookup attempt
-      if state.current = some attempt ∧ block < blocks ∧ block ∉ slot.pending ∧ block ∉ slot.verified then
+      if state.current = some attempt ∧ block < blocks ∧ block ∉ slot.pending ∧ block ∉ slot.verified ∧
+          block ∉ slot.localBlocks then
         some (update state attempt { slot with pending := block :: slot.pending })
       else none
   | .complete attempt block matchesExpectedBlock => do
@@ -144,6 +154,11 @@ example : replay 2 2 (retry ++ [.complete 1 0 false, .launchDecode 1]) = none :=
 example : replay 2 2 (retry ++ [.complete 1 0 true, .launchDecode 1, .cancel 1, .release 1]) = none := by decide
 example : replay 2 1 [.reserve 0, .issue 0 0, .cancel 0, .reserve 1] = none := by decide
 example : replay 1 1 [.reserve 0, .issue 0 0, .complete 0 0 true, .retire 0] = none := by decide
+example : replay 2 1 [.reserve 0, .localReady 0 0 true, .issue 0 1, .complete 0 1 true,
+    .launchDecode 0, .finishDecode 0, .retire 0, .release 0] =
+    some { nextAttempt := 1 } := by decide
+example : replay 1 1 [.reserve 0, .issue 0 0, .localReady 0 0 true] = none := by decide
+example : replay 1 1 [.reserve 0, .localReady 0 0 true, .complete 0 0 true] = none := by decide
 example : check 1 1 [⟨1, .reserve 0⟩] = .error .openReservation := rfl
 example : check 1 1 [⟨2, .reserve 0⟩, ⟨1, .cancel 0⟩] = .error (.timestampRegressed 1) := rfl
 

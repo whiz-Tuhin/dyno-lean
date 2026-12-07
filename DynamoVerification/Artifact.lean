@@ -119,13 +119,16 @@ def checkLiveServingArtifact (input : Json) : Verdict :=
 private def handoffEvent (expectedKeys : Array String) (row : Json) : Except String HandoffReplay.TimedEvent := do
   let timeNs : Nat ← field row "timeNs"
   let attempt : Nat ← field row "attempt"
-  let event : HandoffReplay.Event ← match (← nonemptyField row "event") with
+  let name ← nonemptyField row "event"
+  let event : HandoffReplay.Event ← match name with
     | "reserve" => pure (.reserve attempt)
     | "issue" => pure (.issue attempt (← field row "block"))
-    | "complete" => do
+    | "complete" | "localReady" => do
       let block : Nat ← field row "block"
       let observed ← nonemptyField row "blockKey"
-      pure (.complete attempt block (expectedKeys[block]? == some observed))
+      let validBlock := expectedKeys[block]? == some observed
+      if name == "localReady" then pure (.localReady attempt block validBlock)
+      else pure (.complete attempt block validBlock)
     | "launchDecode" => pure (.launchDecode attempt)
     | "finishDecode" => pure (.finishDecode attempt)
     | "cancel" => pure (.cancel attempt)
@@ -154,6 +157,7 @@ private def checkHandoff (workload observations : Json) : Except String Verdict 
   let mut attempts := 0
   let mut events := 0
   let mut retired := 0
+  let mut dmaIssues := 0
   for ((id, blocks, capacity), (_, row)) in requests.zip traces do
     let complete : Bool ← field row "captureComplete"
     if !complete then
@@ -163,6 +167,7 @@ private def checkHandoff (workload observations : Json) : Except String Verdict 
     | .ok _ =>
       attempts := attempts + trace.countP (fun row => match row.event with | .reserve _ => true | _ => false)
       retired := retired + trace.countP (fun row => match row.event with | .retire _ => true | _ => false)
+      dmaIssues := dmaIssues + trace.countP (fun row => match row.event with | .issue _ _ => true | _ => false)
       events := events + trace.length
     | .error error =>
       let details := [("requestId", toJson id)]
@@ -173,7 +178,8 @@ private def checkHandoff (workload observations : Json) : Except String Verdict 
         | .openReservation => ("handoff_open_reservation", details)
       return ⟨.rejected, reason, details, none⟩
   return ⟨.accepted, "handoff_ledger_conforms", [("requests", toJson requests.length),
-    ("attempts", toJson attempts), ("retired", toJson retired), ("events", toJson events)], none⟩
+    ("attempts", toJson attempts), ("retired", toJson retired), ("events", toJson events),
+    ("dmaIssues", toJson dmaIssues)], none⟩
 
 def checkHandoffArtifacts (workload observations : Json) : Verdict :=
   match checkHandoff workload observations with
