@@ -1,4 +1,4 @@
-"""Verify the matched GB300 first-token reporting correction under offered load."""
+"""Verify matched GB300 response timing corrections under offered load."""
 
 import argparse
 from collections import defaultdict
@@ -56,11 +56,13 @@ def measure_arm(directory: Path, offers: dict, score: dict, trace_digest: str) -
     for route, samples in sorted(timing.items()):
         differences = [observed - reported for observed, reported in samples]
         errors = sorted(map(abs, differences))
+        itl_errors = sorted(map(abs, itl_gaps[route]))
         by_route[route] = {"joinedRequests": len(samples), "medianClientMinusTraceMs": median(differences),
                            "clientMedianMs": median(observed for observed, _ in samples),
                            "p95AbsoluteErrorMs": errors[ceil(0.95 * len(errors)) - 1],
                            "itlJoinedRequests": len(itl_gaps[route]),
-                           "medianClientMinusTraceItlMs": median(itl_gaps[route]) if itl_gaps[route] else None}
+                           "medianClientMinusTraceItlMs": median(itl_gaps[route]) if itl_gaps[route] else None,
+                           "p95AbsoluteItlErrorMs": itl_errors[ceil(0.95 * len(itl_errors)) - 1] if itl_errors else None}
     counts = {key: score[key] for key in ("completed", "qualified", "qualityMismatches", "ttftMs",
                                           "dispatchDelayMs", "latencyQualifiedPerGpuSecond",
                                           "qualityValidatedGoodputPerGpuSecond")}
@@ -74,10 +76,12 @@ def measure_arm(directory: Path, offers: dict, score: dict, trace_digest: str) -
 def check_loaded_pair(root: Path, output: Path, checker: Path) -> dict:
     plan, plan_digest = load_plan(root / "plan.json")
     gate = plan["loadedTtftGate"]
+    itl_gate = plan.get("loadedItlGate")
     order = plan["buildOrder"]
-    if (plan["concurrency"] < 2 or not plan.get("captureTokenIds") or order != ["candidate", "baseline"]
+    if (plan["concurrency"] < 2 or not plan.get("captureTokenIds")
+            or order not in (["candidate", "baseline"], ["baseline", "candidate"])
             or (root / "build-order.txt").read_text().splitlines() != order):
-        raise ValueError("expected the sealed loaded, candidate-first experiment")
+        raise ValueError("expected the sealed loaded experiment and its recorded build order")
     expected_factors = ("topology:aggregated", "topology:disaggregated", "vllm-token-budget:512",
                         "vllm-token-budget:1024")
     if tuple(plan[key] for key in ("routerBaseline", "routerCandidate", "engineBaseline", "engineCandidate")) != expected_factors:
@@ -85,6 +89,9 @@ def check_loaded_pair(root: Path, output: Path, checker: Path) -> dict:
     if (gate["primaryBudget"] != 512 or not 0 < gate["minimumJoinedFraction"] <= 1
             or gate["candidateP95AbsoluteErrorMs"] <= 0 or gate["minimumIncumbentRemoteMedianGapMs"] <= 0):
         raise ValueError("invalid loaded timing gates")
+    if itl_gate is not None and any(not isfinite(itl_gate[key]) or itl_gate[key] <= 0 for key in (
+            "p95AbsoluteErrorMs", "minimumIncumbentRemoteMedianExcessMs")):
+        raise ValueError("invalid loaded ITL gates")
     builds_raw = (root / "native-core-sha256.json").read_bytes()
     builds = json.loads(builds_raw)
     if (set(builds) != set(order) or any(not SHA256.fullmatch(value) for value in builds.values())
@@ -135,13 +142,22 @@ def check_loaded_pair(root: Path, output: Path, checker: Path) -> dict:
         if (min(baseline.get("joinedRequests", 0), candidate.get("joinedRequests", 0)) < full_join
                 or pair["tokenDifferences"] or pair["differentCompletionStatus"]):
             return False
-        reproduced = (baseline["medianClientMinusTraceMs"] > gate["minimumIncumbentRemoteMedianGapMs"]
-                      if route == "remotePrefill" else baseline["p95AbsoluteErrorMs"] <= limits)
-        return reproduced and candidate["p95AbsoluteErrorMs"] <= limits
+        if itl_gate is None:
+            reproduced = (baseline["medianClientMinusTraceMs"] > gate["minimumIncumbentRemoteMedianGapMs"]
+                          if route == "remotePrefill" else baseline["p95AbsoluteErrorMs"] <= limits)
+            return reproduced and candidate["p95AbsoluteErrorMs"] <= limits
+        if (max(baseline["p95AbsoluteErrorMs"], candidate["p95AbsoluteErrorMs"]) > limits
+                or min(baseline["itlJoinedRequests"], candidate["itlJoinedRequests"]) < full_join):
+            return False
+        itl_limit = itl_gate["p95AbsoluteErrorMs"]
+        reproduced = (-baseline["medianClientMinusTraceItlMs"] >= itl_gate["minimumIncumbentRemoteMedianExcessMs"]
+                      if route == "remotePrefill" else baseline["p95AbsoluteItlErrorMs"] <= itl_limit)
+        return reproduced and candidate["p95AbsoluteItlErrorMs"] <= itl_limit
 
     primary = passes("baseline", "aggregate") and passes("routerOnly", "remotePrefill")
     secondary = passes("engineOnly", "aggregate") and passes("joint", "remotePrefill")
-    receipt = {"schemaVersion": 1, "kind": "gb300-loaded-ttft-pair", "slurmJobId": before["slurmJobId"],
+    receipt = {"schemaVersion": 1, "kind": "gb300-loaded-itl-pair" if itl_gate else "gb300-loaded-ttft-pair",
+               "slurmJobId": before["slurmJobId"], **({"itlGate": itl_gate} if itl_gate else {}),
                "planSha256": plan_digest, "nativeCoreSha256": builds, "buildOrder": order,
                "nativeReceiptSha256": sha256(builds_raw), "gate": gate, "primaryPassed": primary,
                "secondaryPassed": secondary, "offersPerArm": len(offers), "arms": arms, "lean": lean}

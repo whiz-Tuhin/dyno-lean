@@ -1,0 +1,166 @@
+--- a/lib/frontend/protocols/src/request_state/tracker.rs
++++ b/lib/frontend/protocols/src/request_state/tracker.rs
+@@ -355,6 +355,27 @@
+         )
+     }
+
++    /// A remote prefill token is internal to the handoff.
++    fn response_first_token_time(&self) -> Option<Instant> {
++        self.decode_first_token_time.get().copied().or_else(|| {
++            if self.phase() == RequestPhase::Aggregated {
++                self.first_token_time.get().copied()
++            } else {
++                None
++            }
++        })
++    }
++
++    fn response_ttft_ms(&self) -> Option<f64> {
++        let first_token = self.response_first_token_time()?;
++        Some(
++            first_token
++                .duration_since(self.request_received)
++                .as_secs_f64()
++                * 1000.0,
++        )
++    }
++
+     pub fn total_time_ms(&self) -> Option<f64> {
+         let finish = (*self.request_finish_time.lock())?;
+         Some(finish.duration_since(self.request_received).as_secs_f64() * 1000.0)
+@@ -364,7 +385,15 @@
+     /// Computed as (finish_time - first_token_time) / (osl - 1).
+     /// Returns None if fewer than 2 output tokens or times not recorded.
+     pub fn avg_itl_ms(&self) -> Option<f64> {
+-        let first_token = *self.first_token_time.get()?;
++        self.mean_itl_ms_since(*self.first_token_time.get()?)
++    }
++
++    /// Mean inter-token latency from the first response token, excluding remote prefill.
++    pub fn response_avg_itl_ms(&self) -> Option<f64> {
++        self.mean_itl_ms_since(self.response_first_token_time()?)
++    }
++
++    fn mean_itl_ms_since(&self, first_token: Instant) -> Option<f64> {
+         let finish = (*self.request_finish_time.lock())?;
+         let osl = self.osl_tokens.load(Ordering::Relaxed);
+         if osl < 2 {
+@@ -680,7 +709,7 @@
+             request_received_ms: self.request_received_epoch_ms,
+             prefill_wait_time_ms: self.prefill_wait_time_ms(),
+             prefill_time_ms: self.prefill_time_ms(),
+-            ttft_ms: self.ttft_ms(),
++            ttft_ms: self.response_ttft_ms(),
+             total_time_ms: self.total_time_ms(),
+             kv_hit_rate: self.kv_hit_rate(),
+             router_queue_depth: self.router_queue_depth(),
+@@ -762,6 +791,90 @@
+     }
+
+     #[test]
++    fn response_ttft_uses_decode_instead_of_remote_prefill() {
++        let tracker = RequestTracker::new();
++        let received = tracker.request_received;
++        let prefill = Duration::from_millis(20);
++        let decode = Duration::from_millis(65);
++
++        *tracker.phase.lock() = RequestPhase::Prefill;
++        assert!(tracker.first_token_time.set(received + prefill).is_ok());
++        assert_eq!(tracker.get_timing_info().ttft_ms, None);
++
++        *tracker.phase.lock() = RequestPhase::Decode;
++        assert_eq!(tracker.get_timing_info().ttft_ms, None);
++        assert!(
++            tracker
++                .decode_first_token_time
++                .set(received + decode)
++                .is_ok()
++        );
++        assert_eq!(
++            tracker.get_timing_info().ttft_ms,
++            Some(decode.as_secs_f64() * 1000.0)
++        );
++        assert_eq!(tracker.ttft_ms(), Some(prefill.as_secs_f64() * 1000.0));
++    }
++
++    #[test]
++    fn response_ttft_preserves_aggregate_and_decode_only_timing() {
++        let aggregate = RequestTracker::new();
++        aggregate.record_first_token();
++        assert_eq!(aggregate.get_timing_info().ttft_ms, aggregate.ttft_ms());
++
++        let bypass = RequestTracker::new();
++        *bypass.phase.lock() = RequestPhase::Decode;
++        bypass.record_decode_first_token();
++        assert_eq!(bypass.get_timing_info().ttft_ms, bypass.response_ttft_ms());
++        assert!(bypass.get_timing_info().ttft_ms.is_some());
++    }
++
++    #[test]
++    fn response_itl_uses_decode_instead_of_remote_prefill() {
++        let tracker = RequestTracker::new();
++        let received = tracker.request_received;
++        *tracker.phase.lock() = RequestPhase::Prefill;
++        assert!(
++            tracker
++                .first_token_time
++                .set(received + Duration::from_millis(20))
++                .is_ok()
++        );
++        tracker.record_osl(3);
++        *tracker.request_finish_time.lock() = Some(received + Duration::from_millis(100));
++        assert_eq!(tracker.response_avg_itl_ms(), None);
++
++        *tracker.phase.lock() = RequestPhase::Decode;
++        assert_eq!(tracker.response_avg_itl_ms(), None);
++        assert!(
++            tracker
++                .decode_first_token_time
++                .set(received + Duration::from_millis(80))
++                .is_ok()
++        );
++        assert_eq!(tracker.response_avg_itl_ms(), Some(10.0));
++        assert_eq!(tracker.avg_itl_ms(), Some(40.0));
++    }
++
++    #[test]
++    fn response_itl_accepts_decode_only_and_has_no_single_token_interval() {
++        let tracker = RequestTracker::new();
++        let received = tracker.request_received;
++        *tracker.phase.lock() = RequestPhase::Decode;
++        assert!(
++            tracker
++                .decode_first_token_time
++                .set(received + Duration::from_millis(30))
++                .is_ok()
++        );
++        *tracker.request_finish_time.lock() = Some(received + Duration::from_millis(54));
++        tracker.record_osl(1);
++        assert_eq!(tracker.response_avg_itl_ms(), None);
++        tracker.record_osl(3);
++        assert_eq!(tracker.response_avg_itl_ms(), Some(12.0));
++    }
++
++    #[test]
+     fn test_avg_itl_ms() {
+         let tracker = RequestTracker::new();
+         tracker.record_first_token();
+@@ -770,6 +883,7 @@
+         tracker.record_finish();
+
+         let itl = tracker.avg_itl_ms().unwrap();
++        assert_eq!(tracker.response_avg_itl_ms(), Some(itl));
+         assert!(itl > 0.0, "avg ITL should be positive, got {itl}");
+     }
+
+--- a/lib/telemetry/src/request_trace/record.rs
++++ b/lib/telemetry/src/request_trace/record.rs
+@@ -86,7 +86,7 @@
+         prefill_time_ms: timing.prefill_time_ms,
+         ttft_ms: timing.ttft_ms,
+         total_time_ms: timing.total_time_ms,
+-        avg_itl_ms: tracker.avg_itl_ms(),
++        avg_itl_ms: tracker.response_avg_itl_ms(),
+         kv_hit_rate: timing.kv_hit_rate,
+         kv_transfer_estimated_latency_ms: timing.kv_transfer_estimated_latency_ms,
+         queue_depth: timing.router_queue_depth.map(|v| v as u64),
