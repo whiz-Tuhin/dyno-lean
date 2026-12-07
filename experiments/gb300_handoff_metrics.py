@@ -17,10 +17,34 @@ METRICS = {
     "request_prefill_time_seconds_sum": "prefillSeconds",
     "request_decode_time_seconds_count": "decodeObservations",
     "request_decode_time_seconds_sum": "decodeSeconds",
+    "iteration_tokens_total_count": "engineIterations",
+    "iteration_tokens_total_sum": "engineIterationTokens",
 }
 TOKEN_SOURCES = {"external_kv_transfer": "externalPromptTokens", "local_compute": "computedPromptTokens"}
+ITERATION_BUCKETS = {Decimal(16): "iterationsLe16", Decimal(512): "iterationsLe512", Decimal(1024): "iterationsLe1024"}
 SAMPLE = re.compile(r'^vllm:(\w+)\{(.*)\}\s+(\S+)$')
 LABEL = re.compile(r'(\w+)="((?:\\.|[^"\\])*)"')
+
+
+def split_budget_factors(budgets: dict) -> tuple[str, str]:
+    return (f"vllm-prefill-token-budget:{budgets['prefill']}",
+            f"vllm-decode-token-budget:{budgets['decode']}")
+
+
+def registered_split_budgets(cards: list[dict]) -> dict[str, int]:
+    values = {}
+    for record in cards:
+        card = record["card_json"]
+        role = card["worker_type"]
+        config = card["runtime_config"]
+        budget = config["max_num_batched_tokens"]
+        if (role in values or config["data_parallel_size"] != 1
+                or type(budget) is not int or budget <= 0):
+            raise ValueError("split budget comparison needs one single-rank worker per role")
+        values[role] = budget
+    if values.keys() != {"prefill", "decode"}:
+        raise ValueError("split budget comparison needs registered prefill and decode workers")
+    return values
 
 
 def read_worker(path: Path, worker_id: int) -> dict:
@@ -32,8 +56,12 @@ def read_worker(path: Path, worker_id: int) -> dict:
         labels = dict(LABEL.findall(raw_labels))
         if labels.get("worker_id") != f"{worker_id:x}":
             continue
-        key = (TOKEN_SOURCES.get(labels.get("source")) if name == "prompt_tokens_by_source_total"
-               else METRICS.get(name))
+        if name == "prompt_tokens_by_source_total":
+            key = TOKEN_SOURCES.get(labels.get("source"))
+        elif name == "iteration_tokens_total_bucket":
+            key = ITERATION_BUCKETS.get(Decimal(labels["le"]))
+        else:
+            key = METRICS.get(name)
         if key is None:
             continue
         value = Decimal(amount)
@@ -81,7 +109,8 @@ def checked_workers(directory: Path, runtime: dict) -> list[dict]:
         worker = matching[0]
         remaining.remove(worker)
         workers.append({"role": cards[worker], **counter_delta(before, after, worker)})
-    if runtime["router"] == "topology:disaggregated":
+    topology = runtime.get("topology", runtime["router"])
+    if topology == "topology:disaggregated":
         route = runtime["verifiedHandoffRoute"]
         if (cards.get(route.get("prefill_worker_id")) != "prefill"
                 or cards.get(route.get("decode_worker_id")) != "decode"):
@@ -89,6 +118,6 @@ def checked_workers(directory: Path, runtime: dict) -> list[dict]:
         decode = next(worker for worker in workers if worker["role"] == "decode")
         if not (decode.get("transfers", 0) > 0 and decode.get("externalPromptTokens", 0) > 0):
             raise ValueError("the decode worker did not record live NIXL transfers")
-    elif runtime["router"] != "topology:aggregated" or any(worker["role"] != "aggregated" for worker in workers):
+    elif topology != "topology:aggregated" or any(worker["role"] != "aggregated" for worker in workers):
         raise ValueError("unexpected worker layout for the aggregate control")
     return workers

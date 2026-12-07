@@ -317,6 +317,44 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             + f"[Checked comparison](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-vera-rubin/experiments/results/{path.name})",
         ])
         break
+    for path in sorted((ROOT / "experiments" / "results").glob("gb300-loaded-itl-pair-*.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        if (receipt.get("kind") != "gb300-loaded-itl-pair"
+                or any(receipt.get("lean", {}).get(build, {}).get("verdict") != "accepted"
+                       for build in ("baseline", "candidate"))):
+            continue
+        pair = receipt["arms"]["routerOnly"]
+        before, after = (pair[build]["routes"].get("remotePrefill", {}) for build in ("baseline", "candidate"))
+        gaps = [row.get("p95AbsoluteItlErrorMs") for row in (before, after)]
+        if None in gaps:
+            continue
+        showcase.extend([
+            "", "## GB300 inter-token timing under load", "",
+            f"Job {receipt['slurmJobId']} compared the ITL patch with the TTFT-only build at 72 requests/s. "
+            f"In the primary split arm, p95 trace-to-client mean ITL error was {gaps[0]:.2f} ms before and "
+            f"{gaps[1]:.2f} ms after. The primary timing gate {'passed' if receipt['primaryPassed'] else 'did not pass'}. "
+            f"[Checked comparison](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-vera-rubin/experiments/results/{path.name})",
+        ])
+        break
+    for path in sorted((ROOT / "experiments" / "results").glob("gb300-split-budget-pair-*.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        if (receipt.get("kind") != "gb300-split-budget-pair"
+                or any(receipt.get("runs", {}).get(direction, {}).get("leanVerdict") != "accepted"
+                       for direction in ("forward", "reverse"))):
+            continue
+        changes = []
+        for direction in ("forward", "reverse"):
+            run = receipt["runs"][direction]
+            before, after = (run["arms"][arm]["qualified"] for arm in ("baseline", "engineOnly"))
+            changes.append(f"{before} to {after} in job {run['slurmJobId']}")
+        gate = "passed" if receipt["decodeOnlyGatePassed"] else "did not pass"
+        showcase.extend([
+            "", "## GB300 independent prefill and decode budgets", "",
+            f"With prefill fixed at 512 tokens, raising decode to 1,024 changed the count within SLO from "
+            f"{' and from '.join(changes)}. The two-allocation gate {gate}. "
+            f"[Checked role-budget results](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-vera-rubin/experiments/results/{path.name})",
+        ])
+        break
     showcase.extend(["", "## New reviewed benchmark rounds", ""])
     serving = []
     for job in campaign_serving.read(state / "serving.json").get("jobs", []):

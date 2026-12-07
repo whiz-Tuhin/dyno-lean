@@ -22,6 +22,7 @@ import time
 from types import SimpleNamespace
 
 from dynosim.capture import json_bytes
+from .gb300_handoff_metrics import registered_split_budgets, split_budget_factors
 from .live_engine_codesign import ARMS, capture, load_plan, request_body, require_factors
 from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for_model
 
@@ -61,7 +62,8 @@ def model_cards(discovery: Path, model: str) -> list[dict]:
 
 def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | None, budget: int,
                  token_limit: int | None = None, kv_blocks: int | None = None, *,
-                 sglang_prefill_tokens: int | None = None, topology: str | None = None) -> dict:
+                 sglang_prefill_tokens: int | None = None, topology: str | None = None,
+                 role_budgets: dict | None = None) -> dict:
     actual_threshold = json.loads(dump.read_bytes())["config"]["router_queue_threshold"]
     cards = model_cards(discovery, plan["model"])
     configs = [card["card_json"]["runtime_config"] for card in cards]
@@ -70,8 +72,9 @@ def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | Non
     expected_ranks = 1 if per_gpu else plan["gpuCount"]
     expected_cards = plan["gpuCount"] if per_gpu else 1
     observed = {(cfg["max_num_batched_tokens"], cfg["data_parallel_size"]) for cfg in configs}
-    if (actual_threshold != threshold or observed != {(advertised_budget, expected_ranks)}
-            or len(configs) != expected_cards):
+    matches = (observed == {(advertised_budget, expected_ranks)} if role_budgets is None
+               else registered_split_budgets(cards) == role_budgets)
+    if actual_threshold != threshold or not matches or len(configs) != expected_cards:
         raise RuntimeError(f"configuration readback differed: threshold={actual_threshold}, workers={observed}")
     capacities = [cfg.get("total_kv_blocks") for cfg in configs]
     if kv_blocks is not None and any(count != kv_blocks for count in capacities):
@@ -82,8 +85,12 @@ def read_runtime(dump: Path, discovery: Path, plan: dict, threshold: float | Non
         expected_roles = ["decode", "prefill"] if topology == "disaggregated" else ["aggregated"] * 2
         if sorted(card["card_json"]["worker_type"] for card in cards) != expected_roles:
             raise RuntimeError(f"worker registrations do not realize {topology}")
-    return {"router": f"topology:{topology}" if topology else router_factor(actual_threshold, token_limit),
-            "engine": engine_factor(budget, kv_blocks, sglang_prefill_tokens),
+    router = f"topology:{topology}" if topology else router_factor(actual_threshold, token_limit)
+    engine = engine_factor(budget, kv_blocks, sglang_prefill_tokens)
+    if role_budgets is not None:
+        router, engine = split_budget_factors(role_budgets)
+    return {"router": router, "engine": engine,
+            **({"topology": f"topology:{topology}", "roleBudgets": role_budgets} if role_budgets is not None else {}),
             "prefillQueueFraction": actual_threshold, "advertisedBatchTokens": advertised_budget,
             "busyAboveTokens": token_limit if token_limit is not None else (
                 None if threshold is None else float(Decimal(str(threshold)) * advertised_budget)),
@@ -99,6 +106,8 @@ def queue_settings(args, arm: str, advertised_budget: int) -> tuple[float | None
 
 
 def arm_topology(args, arm: str) -> str | None:
+    if args.split_role_budgets:
+        return "disaggregated"
     if args.disaggregation:
         return "disaggregated" if arm in ("routerOnly", "joint") else "aggregated"
     return None
@@ -129,6 +138,13 @@ def engine_settings(args, arm: str) -> tuple[int, int | None]:
     if arm in ("engineOnly", "joint"):
         return args.engine_budget, args.engine_kv_blocks
     return args.base_budget, args.base_kv_blocks
+
+
+def arm_role_budgets(args, arm: str) -> dict | None:
+    if not args.split_role_budgets:
+        return None
+    return {"prefill": args.engine_budget if arm in ("routerOnly", "joint") else args.base_budget,
+            "decode": args.engine_budget if arm in ("engineOnly", "joint") else args.base_budget}
 
 
 def free_system_port(excluded: set[int]) -> int:
@@ -195,6 +211,9 @@ def sglang_scheduler_settings(path: Path, chunk: int, capacity: int) -> dict:
 
 def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     budget, kv_blocks = engine_settings(args, arm)
+    role_budgets = arm_role_budgets(args, arm)
+    if role_budgets is not None:
+        budget = role_budgets["prefill"]
     topology = arm_topology(args, arm)
     sglang_capacity = args.sglang_prefill_tokens
     advertised_budget = budget if sglang_capacity is None else sglang_capacity
@@ -244,6 +263,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             server = stack.enter_context(process(frontend, frontend_env, output / "frontend.log"))
             ports = []
             workers = []
+            role_commands = {}
             for rank, device in enumerate(devices):
                 metrics_port = free_system_port({port, *ports})
                 ports.append(metrics_port)
@@ -257,6 +277,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 if topology is not None:
                     role = ("prefill", "decode")[rank] if topology == "disaggregated" else "agg"
                     worker_args = [*worker, "--disaggregation-mode", role]
+                    if role_budgets is not None:
+                        worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
+                        role_commands[role] = worker_args
                     if role != "agg":
                         transfer = {"kv_connector": "NixlConnector", "kv_role": ("kv_producer", "kv_consumer")[rank]}
                         worker_args.extend(["--kv-transfer-config", json.dumps(transfer)])
@@ -272,7 +295,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                     raise RuntimeError("the expected worker cards did not reach discovery")
                 time.sleep(0.1)
             runtime = read_runtime(dump, discovery, plan, threshold, budget, token_limit, kv_blocks,
-                                   sglang_prefill_tokens=sglang_capacity, topology=topology)
+                                   sglang_prefill_tokens=sglang_capacity, topology=topology, role_budgets=role_budgets)
             if topology == "disaggregated":
                 runtime["verifiedHandoffRoute"] = check_handoff_route(port, plan, runtime)
             if sglang_capacity is not None:
@@ -281,6 +304,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 ) for rank in range(len(workers))]
             require_factors(plan, arm, runtime["router"], runtime["engine"])
             runtime.update(frontendArgv=frontend, workerArgv=worker, warmupRequests=args.warmup)
+            if role_budgets is not None:
+                runtime["workerArgvByRole"] = role_commands
             (output / "runtime.json").write_bytes(json_bytes(runtime))
             for row in plan["requests"][:args.warmup]:
                 connection = http.client.HTTPConnection(LOOPBACK, port, timeout=60)
@@ -353,6 +378,8 @@ def main():
                         help="use SGLang at this fixed prefill capacity and vary the two chunk sizes")
     parser.add_argument("--disaggregation", action="store_true",
                         help="compare two aggregated workers against one NIXL prefill and one decode worker")
+    parser.add_argument("--split-role-budgets", action="store_true",
+                        help="use one NIXL prefill and one decode worker, varying each budget independently")
     parser.add_argument("--base-kv-blocks", type=int, help="override KV blocks per single-GPU worker")
     parser.add_argument("--engine-kv-blocks", type=int, help="change KV blocks per worker in the engine factor")
     parser.add_argument("--gpu-devices", help="comma-separated CUDA device selection within a whole-node allocation")
@@ -370,6 +397,9 @@ def main():
     args.model_dir = args.model_dir.resolve(strict=True)
     overlay = args.overlay.resolve(strict=True)
     plan, digest = load_plan(args.plan)
+    if args.split_role_budgets != plan.get("splitRoleBudgets", False):
+        parser.error("split-role budget mode differs from the sealed plan")
+    args.disaggregation |= args.split_role_budgets
     if "armOrder" in plan and args.order != plan["armOrder"]:
         parser.error("the launch order differs from the sealed plan")
     kv_caps = (args.base_kv_blocks, args.engine_kv_blocks)
@@ -401,8 +431,12 @@ def main():
         threshold, token_limit = queue_settings(args, arm, advertised_budget)
         if token_limit is not None and threshold * advertised_budget != token_limit:
             parser.error(f"the ratio for budget {advertised_budget} does not realize the requested token cutoff exactly")
-        require_factors(plan, arm, f"topology:{topology}" if topology else router_factor(threshold, token_limit),
-                        engine_factor(budget, kv_blocks, sglang_capacity))
+        role_budgets = arm_role_budgets(args, arm)
+        if role_budgets is not None:
+            require_factors(plan, arm, *split_budget_factors(role_budgets))
+        else:
+            require_factors(plan, arm, f"topology:{topology}" if topology else router_factor(threshold, token_limit),
+                            engine_factor(budget, kv_blocks, sglang_capacity))
     common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,
@@ -428,6 +462,9 @@ def main():
             or reserved is not None and reserved != str(allocated)
             or any("GB300" not in name for name in probe["gpuNames"])):
         raise RuntimeError("Dynamo overlay or visible and reserved GB300 GPU count differed from the plan")
+    core_digest = file_sha256(core)
+    if "nativeCoreSha256" in plan and core_digest != plan["nativeCoreSha256"]:
+        raise RuntimeError("imported Dynamo core differs from the build sealed in the plan")
     if args.base_kv_blocks is not None or sglang_capacity is not None or args.disaggregation:
         devices = common.get("CUDA_VISIBLE_DEVICES", ",".join(map(str, range(gpu_count)))).split(",")
         if len(devices) != gpu_count or len(set(devices)) != gpu_count or not all(devices):
@@ -435,7 +472,7 @@ def main():
         common["CUDA_VISIBLE_DEVICES"] = ",".join(devices)
     args.output.mkdir(parents=True)
     allocation = {
-        "order": args.order, "coreSha256": file_sha256(core), "planSha256": digest, "gpuNames": probe["gpuNames"],
+        "order": args.order, "coreSha256": core_digest, "planSha256": digest, "gpuNames": probe["gpuNames"],
         "modelConfigSha256": file_sha256(args.model_dir / "config.json"), backend: probe["engineVersion"],
         "slurmJobId": os.getenv("SLURM_JOB_ID"), "slurmJobGpus": os.getenv("SLURM_JOB_GPUS"),
         "cudaVisibleDevices": common.get("CUDA_VISIBLE_DEVICES"),

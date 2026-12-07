@@ -106,6 +106,28 @@ class GB300CodesignTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "joint capture or runtime telemetry changed"):
                 gb300_receipt(receipt, "plan", digests)
 
+    def test_split_budget_readback_rejects_swapped_worker_roles(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dump = root / "frontend.json"
+            dump.write_bytes(json_bytes({"config": {"router_queue_threshold": None}}))
+            cards = root / "v1" / "mdc"
+            cards.mkdir(parents=True)
+            for role, budget in (("decode", 1024), ("prefill", 512)):
+                (cards / role).write_bytes(json_bytes({"type": "Model", "card_json": {
+                    "display_name": "test", "worker_type": role,
+                    "runtime_config": {"max_num_batched_tokens": budget, "data_parallel_size": 1},
+                }}))
+            plan = {"model": "test", "gpuCount": 2}
+            budgets = {"prefill": 512, "decode": 1024}
+            runtime = read_runtime(dump, root, plan, None, 512, topology="disaggregated", role_budgets=budgets)
+            self.assertEqual(runtime["router"], "vllm-prefill-token-budget:512")
+            self.assertEqual(runtime["engine"], "vllm-decode-token-budget:1024")
+            self.assertEqual(runtime["roleBudgets"], budgets)
+            with self.assertRaisesRegex(RuntimeError, "readback differed"):
+                read_runtime(dump, root, plan, None, 1024, topology="disaggregated",
+                             role_budgets={"prefill": 1024, "decode": 512})
+
     def test_sglang_chunk_uses_a_distinct_advertised_prefill_capacity(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

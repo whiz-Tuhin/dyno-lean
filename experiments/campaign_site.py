@@ -194,6 +194,8 @@ def snapshot(state: Path) -> dict:
     loaded_ttft = cluster_job(state, "gb300-ttft-loaded.json")
     itl_build = cluster_job(state, "gb300-itl-build.json")
     loaded_itl = cluster_job(state, "gb300-itl-loaded.json")
+    split_jobs = {direction: cluster_job(state, f"gb300-split-budget-{direction}.json")
+                  for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
@@ -253,6 +255,37 @@ def snapshot(state: Path) -> dict:
             )}
             if not active:
                 phase = f"GB300 TTFT comparison under load · job {loaded_ttft['jobId']} checked"
+    if loaded_itl and loaded_itl["state"] == "COMPLETED":
+        receipt = read(campaign_dashboard.RESULTS / f"gb300-loaded-itl-pair-{loaded_itl['jobId']}.json")
+        if (receipt.get("kind") == "gb300-loaded-itl-pair"
+                and receipt.get("slurmJobId") == loaded_itl["jobId"]
+                and receipt.get("arms", {}).keys() == live_engine_codesign.ARMS.keys()
+                and all(receipt.get("lean", {}).get(build, {}).get("verdict") == "accepted"
+                        for build in ("baseline", "candidate"))):
+            loaded_itl["result"] = {key: receipt[key] for key in ("primaryPassed", "secondaryPassed", "offersPerArm", "itlGate")}
+            loaded_itl["result"]["arms"] = {
+                arm: {build: receipt["arms"][arm][build]["routes"].get(route) for build in ("baseline", "candidate")}
+                for arm, route in (("baseline", "aggregate"), ("routerOnly", "remotePrefill"),
+                                   ("engineOnly", "aggregate"), ("joint", "remotePrefill"))
+            }
+            if not active:
+                phase = f"GB300 response ITL comparison · job {loaded_itl['jobId']} checked"
+    split_budgets = {"jobs": split_jobs} if any(split_jobs.values()) else None
+    for direction, job in split_jobs.items():
+        if job:
+            hardware_checks.append({"title": f"GB300 independent prefill and decode budgets ({direction})", **job})
+    if all(job and job["state"] == "COMPLETED" for job in split_jobs.values()):
+        ids = {direction: job["jobId"] for direction, job in split_jobs.items()}
+        receipt = read(campaign_dashboard.RESULTS / f"gb300-split-budget-pair-{ids['forward']}-{ids['reverse']}.json")
+        if (receipt.get("kind") == "gb300-split-budget-pair"
+                and all(receipt.get("runs", {}).get(direction, {}).get("slurmJobId") == job_id
+                        and receipt["runs"][direction].get("leanVerdict") == "accepted"
+                        for direction, job_id in ids.items())):
+            split_budgets["result"] = {key: receipt[key] for key in ("offersPerArm", "minimumQualifiedGain", "decodeOnlyGatePassed")}
+            split_budgets["result"]["runs"] = {direction: {key: run[key] for key in ("decodeOnlyQualifiedGain", "arms")}
+                                                for direction, run in receipt["runs"].items()}
+            if not active:
+                phase = "GB300 independent prefill and decode budgets · both runs checked"
     for title, job in (("GB300 KVCR smoke", kvcr), ("GB300 KVCR distinct-build smoke", kvcr_distinct)):
         if job:
             hardware_checks.append({"title": title, **job})
@@ -347,7 +380,7 @@ def snapshot(state: Path) -> dict:
             "gb300SglangReference": sglang_reference,
             "gb300NixlSmoke": nixl_smoke, "gb300Topology": topology, "gb300HandoffIsolation": isolation,
             "gb300TtftBuild": ttft_build, "gb300TtftPair": ttft_pair, "gb300LoadedTtft": loaded_ttft,
-            "gb300ItlBuild": itl_build, "gb300LoadedItl": loaded_itl,
+            "gb300ItlBuild": itl_build, "gb300LoadedItl": loaded_itl, "gb300SplitBudgets": split_budgets,
             "veraRubin": {key: rubin.get(key) for key in ("status", "workloads", "updatedAt")} if rubin else None,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}

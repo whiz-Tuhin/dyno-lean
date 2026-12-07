@@ -12,7 +12,7 @@ import subprocess
 import time
 
 from dynosim.capture import json_bytes, sha256
-from .gb300_handoff_metrics import checked_workers
+from .gb300_handoff_metrics import checked_workers, registered_split_budgets, split_budget_factors
 from .live_http_ab import LOOPBACK, percentile, request
 
 
@@ -41,6 +41,11 @@ def load_plan(path: Path) -> tuple[dict, str]:
         raise ValueError("TTFT budget exceeds response budget")
     if type(plan.get("captureTokenIds", False)) is not bool:
         raise ValueError("captureTokenIds must be a boolean")
+    if type(plan.get("splitRoleBudgets", False)) is not bool:
+        raise ValueError("splitRoleBudgets must be a boolean")
+    native_digest = plan.get("nativeCoreSha256")
+    if native_digest is not None and (not isinstance(native_digest, str) or not SHA256.fullmatch(native_digest)):
+        raise ValueError("invalid expected native runtime digest")
     for key in ("model", *FACTORS):
         if not isinstance(plan[key], str) or not plan[key].strip():
             raise ValueError(f"{key} must be a nonempty string")
@@ -217,9 +222,16 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
             engagement[arm].update({key: item[key] for key in ("reportedKvBlocks", "ranksPerWorker", "preemptions")})
         if topology:
             runtime = json.loads((directory / "runtime.json").read_bytes())
-            engagement[arm]["topology"] = runtime["router"]
+            engagement[arm]["topology"] = runtime.get("topology", runtime["router"])
             engagement[arm]["handoffCounters"] = checked_workers(directory, runtime)
+            if "roleBudgets" in runtime:
+                budgets = registered_split_budgets(runtime["modelDeploymentCards"])
+                if (budgets != runtime["roleBudgets"]
+                        or split_budget_factors(budgets) != (runtime["router"], runtime["engine"])):
+                    raise ValueError(f"{arm} recorded different budgets than the workers advertised")
+                engagement[arm]["roleBudgets"] = budgets
     return {"launchSha256": sha256(launch_raw), "slurmJobId": allocation["slurmJobId"],
+            "coreSha256": allocation.get("coreSha256"),
             "order": allocation.get("order"), "backend": backend, "engineVersion": allocation.get(backend),
             "arms": engagement}
 
@@ -249,10 +261,18 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None)
     if "armOrder" in plan and launch_receipt is None:
         raise ValueError("a plan that seals arm order requires the GB300 launch receipt")
     hardware = gb300_receipt(launch_receipt, plan_sha, digests, plan.get("armOrder")) if launch_receipt else None
+    if "nativeCoreSha256" in plan and (hardware is None or hardware["coreSha256"] != plan["nativeCoreSha256"]):
+        raise ValueError("the loaded runtime differs from the native build sealed in the plan")
     if plan["routerBaseline"] == "topology:aggregated" and (
             hardware is None or any(hardware["arms"][arm].get("topology") != item["router"]
                                     for arm, item in captures.items())):
         raise ValueError("the topology comparison must verify worker roles and metrics for every arm")
+    if plan.get("splitRoleBudgets"):
+        for arm, item in captures.items():
+            runtime = hardware["arms"][arm] if hardware else {}
+            if (runtime.get("topology") != "topology:disaggregated" or "roleBudgets" not in runtime
+                    or split_budget_factors(runtime["roleBudgets"]) != (item["router"], item["engine"])):
+                raise ValueError(f"{arm} must verify the realized prefill and decode budgets")
     args.output.mkdir(parents=True)
     expected = args.output / "workload.json"
     expected.write_bytes(json_bytes(workload))
