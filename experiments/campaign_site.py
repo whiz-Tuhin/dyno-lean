@@ -189,6 +189,8 @@ def snapshot(state: Path) -> dict:
     nixl_smoke = cluster_job(state, "gb300-nixl-smoke.json")
     topology = cluster_job(state, "gb300-topology.json")
     isolation = cluster_job(state, "gb300-handoff-isolation.json")
+    ttft_build = cluster_job(state, "gb300-ttft-build.json")
+    ttft_pair = cluster_job(state, "gb300-ttft-pair.json")
     hardware_checks = []
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
                        ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control),
@@ -216,6 +218,11 @@ def snapshot(state: Path) -> dict:
         if not active and (isolation["state"] in ("RUNNING", "PENDING") or isolation.get("result")):
             status = "checked" if isolation.get("result") else isolation["state"].lower()
             phase = f"GB300 isolated handoff output · job {isolation['jobId']} {status}"
+    for title, job in (("GB300 TTFT candidate comparison", ttft_pair), ("ARM64 TTFT candidate build", ttft_build)):
+        if job:
+            hardware_checks.append({"title": title, **job})
+            if not active and job["state"] in ("PENDING", "RUNNING"):
+                phase = f"{title} · job {job['jobId']} {job['state'].lower()}"
     for title, job in (("GB300 KVCR smoke", kvcr), ("GB300 KVCR distinct-build smoke", kvcr_distinct)):
         if job:
             hardware_checks.append({"title": title, **job})
@@ -309,6 +316,7 @@ def snapshot(state: Path) -> dict:
             "gb300SglangSmoke": sglang_smoke, "gb300SglangScheduling": sglang_scheduling,
             "gb300SglangReference": sglang_reference,
             "gb300NixlSmoke": nixl_smoke, "gb300Topology": topology, "gb300HandoffIsolation": isolation,
+            "gb300TtftBuild": ttft_build, "gb300TtftPair": ttft_pair,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}
 
