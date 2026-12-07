@@ -83,7 +83,28 @@ def call(base, path, payload=None, headers=None):
         return json.load(response)
 
 
-def run(base, metrics_url, output, serving_pids=()):
+def collect_seed_events(socket, output):
+    import msgspec
+    from vllm.distributed.kv_events import KVEventBatch
+
+    observations = []
+    deadline = time.monotonic() + 2
+    remaining_ms = 2000
+    while remaining_ms > 0 and socket.poll(remaining_ms):
+        topic, sequence, payload = socket.recv_multipart()
+        batch = msgspec.msgpack.decode(payload, type=KVEventBatch)
+        observations.append({
+            "topic": topic.decode(), "sequence": int.from_bytes(sequence, "big"), "rank": batch.data_parallel_rank,
+            "events": [{"kind": type(event).__name__, "medium": getattr(event, "medium", None),
+                        "ownership": getattr(event, "ownership", None), "locality": getattr(event, "locality", None),
+                        "group": getattr(event, "group_idx", None), "blocks": len(getattr(event, "block_hashes", ())),
+                        "blockSize": getattr(event, "block_size", None)} for event in batch.events],
+        })
+        remaining_ms = int((deadline - time.monotonic()) * 1000)
+    output.write_text(json.dumps(observations, indent=2) + "\n")
+
+
+def run(base, metrics_url, output, serving_pids=(), source_events=None):
     deadline = time.monotonic() + 240
     while time.monotonic() < deadline:
         for pid in serving_pids:
@@ -126,6 +147,8 @@ def run(base, metrics_url, output, serving_pids=()):
         if usage["completion_tokens"] <= 0 or not response["choices"][0]["finish_reason"]:
             raise RuntimeError(f"{stage} returned an incomplete completion")
         if (rank == 0 and cached != 0) or (rank == 1 and (cached <= 0 or cached % 64)):
+            if rank == 1:
+                (output / "metrics-after-target.prom").write_text(metrics(metrics_url))
             raise RuntimeError(f"{stage} did not exhibit expected cold or peer cache behavior: {cached}")
         observations[stage] = {"rank": rank, "cachedTokens": cached,
                                "promptTokens": usage["prompt_tokens"], "generatedTokens": usage["completion_tokens"]}
@@ -134,6 +157,8 @@ def run(base, metrics_url, output, serving_pids=()):
                                               output / "metrics-before-target.prom")
             if any(delta[key] for key in ("peerDeliveredBlocks", "tierReadBytes", "externalPromptTokens")):
                 raise RuntimeError(f"the cold seed unexpectedly retrieved KV: {delta}")
+            if source_events is not None:
+                collect_seed_events(source_events, output / "source-kv-events.json")
         else:
             delta, _ = wait_for_counters(metrics_url, before,
                                         ("peerDeliveredBlocks", "tierReadBytes", "externalPromptTokens"),
@@ -148,7 +173,18 @@ if __name__ == "__main__":
     parser.add_argument("--metrics-url", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--serving-pid", action="append", type=int, default=[])
+    parser.add_argument("--source-event-port", type=int, help="record source-rank loopback ZMQ events during the seed")
     args = parser.parse_args()
     if any(pid <= 0 for pid in args.serving_pid):
         parser.error("serving PIDs must be positive")
-    run(args.base_url, args.metrics_url, args.output, args.serving_pid)
+    if args.source_event_port is None:
+        run(args.base_url, args.metrics_url, args.output, args.serving_pid)
+    else:
+        if not 0 < args.source_event_port < 65536:
+            parser.error("source event port must be in 1–65535")
+        import zmq
+
+        with zmq.Context() as context, context.socket(zmq.SUB) as socket:
+            socket.setsockopt(zmq.SUBSCRIBE, b"")
+            socket.connect(f"tcp://127.0.0.1:{args.source_event_port}")
+            run(args.base_url, args.metrics_url, args.output, args.serving_pid, socket)

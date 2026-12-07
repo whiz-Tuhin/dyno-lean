@@ -187,10 +187,29 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
         "- **Live Dynamo HTTP serving.** 115,200 requests completed with zero errors on CPU Mocker. "
         "The picker repeat changed throughput by +0.16%, with four of eight pairs faster. "
         "[Live paired data](https://github.com/whiz-Tuhin/dyno-lean/blob/825ed8e/experiments/LIVE-SERVING.md)", "",
-        "These measurements cover the shown CPU workloads. The engine scheduling study uses simulated workers. "
+        "The engine scheduling replays model engine timing. "
         "[CPU model and Lean evidence](https://github.com/whiz-Tuhin/dyno-lean/blob/825ed8e/experiments/ENGINE-SCHEDULING.md)",
-        "", "## New reviewed benchmark rounds", "",
     ]
+    scheduling = []
+    for path in sorted((state / "gb300-codesign").glob("*/results.json")):
+        job_id = path.parent.name
+        if not job_id.isdigit():
+            continue
+        receipt = campaign_serving.read(path)
+        if (receipt.get("kind") != "codesign-live-http"
+                or str(receipt.get("gb300", {}).get("slurmJobId")) != job_id
+                or receipt.get("leanVerdict", {}).get("status") != "accepted"):
+            continue
+        baseline = receipt["arms"]["baseline"]
+        engine = receipt["arms"]["engineOnly"]
+        qualified = f"{baseline['qualified']:,} → {engine['qualified']:,} within all latency targets"
+        before, after = baseline["ttftMs"]["p95"], engine["ttftMs"]["p95"]
+        ttft = f"{before:.1f} → {after:.1f} ms p95 TTFT, " if before is not None and after is not None else ""
+        scheduling.append(f"- **Slurm {job_id}, baseline vs. vLLM budget only.** {ttft}{qualified}. "
+                          f"[Four-arm evidence]({path.relative_to(state)})")
+    if scheduling:
+        showcase.extend(["", "## GB300 Dynamo and vLLM scheduling", "", *scheduling])
+    showcase.extend(["", "## New reviewed benchmark rounds", ""])
     serving = []
     for job in campaign_serving.read(state / "serving.json").get("jobs", []):
         name = job["id"]

@@ -39,6 +39,7 @@ def checked_scheduling(state: Path, job: dict) -> dict | None:
             or result.get("arms", {}).keys() != live_engine_codesign.ARMS.keys()):
         return None
     metrics = ("completed", "qualified", "failed", "ttftMs", "meanItlMs", "dispatchDelayMs",
+               "qualityCompared", "qualityMismatches",
                "latencyQualifiedPerGpuSecond", "qualityValidatedGoodputPerGpuSecond")
     return {
         **{key: result[key] for key in ("qualityReferenceComplete", "usedGpuCount", "allocatedGpuCount",
@@ -46,6 +47,7 @@ def checked_scheduling(state: Path, job: dict) -> dict | None:
         "arms": {arm: {key: measured[key] for key in metrics} for arm, measured in result["arms"].items()},
         "runtime": result["gb300"]["arms"],
         "order": result["gb300"].get("order"),
+        "measurement": result.get("measurement"),
     }
 
 
@@ -157,14 +159,19 @@ def snapshot(state: Path) -> dict:
             if not active:
                 phase = f"GB300 scheduling experiment · job {gb300['jobId']} checked"
     repeat = cluster_job(state, "gb300-codesign-repeat.json")
+    sustained = cluster_job(state, "gb300-codesign-sustained.json")
+    holdout = cluster_job(state, "gb300-codesign-holdout.json")
     kvcr = cluster_job(state, "gb300-kvcr-smoke.json")
     hardware_checks = []
-    if repeat:
-        hardware_checks.append({"title": "GB300 scheduling repeat", **repeat})
-        if result := checked_scheduling(state, repeat):
-            repeat["result"] = result
+    for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
+                       ("GB300 higher-load holdout", holdout)):
+        if not job:
+            continue
+        hardware_checks.append({"title": title, **job})
+        if result := checked_scheduling(state, job):
+            job["result"] = result
             if not active:
-                phase = f"GB300 scheduling repeat · job {repeat['jobId']} checked"
+                phase = f"{title} · job {job['jobId']} checked"
     if kvcr:
         hardware_checks.append({"title": "GB300 KVCR smoke", **kvcr})
     live_checks = [f"{job['title']} {job['jobId']} {job['state'].lower()}"
@@ -229,7 +236,9 @@ def snapshot(state: Path) -> dict:
             "kvContinuationGuard": guard or None,
             "codesignReplay": codesign or None, "queueThresholdReplay": threshold_profiles,
             "sglangQueueReplay": sglang_profiles, "vllmReadmissionReplay": readmission_profiles,
-            "gb300Codesign": gb300, "gb300CodesignRepeat": repeat, "hardwareChecks": hardware_checks}
+            "gb300Codesign": gb300, "gb300CodesignRepeat": repeat,
+            "gb300CodesignSustained": sustained, "gb300CodesignHoldout": holdout,
+            "hardwareChecks": hardware_checks}
 
 
 class NoRedirects(HTTPRedirectHandler):

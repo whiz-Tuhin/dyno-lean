@@ -253,6 +253,9 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None)
     return {"schemaVersion": 1, "kind": "codesign-live-http", "planSha256": plan_sha,
             "checkerSha256": sha256(args.checker.read_bytes()), "captureSha256": digests,
             "usedGpuCount": plan["gpuCount"], "allocatedGpuCount": workload["gpuCount"],
+            "measurement": {"offers": len(plan["requests"]), **{key: plan[key] for key in (
+                "windowUs", "ttftUs", "meanItlUs", "responseUs",
+            )}},
             "qualityReferenceComplete": complete_reference,
             "arms": arms, "leanVerdict": verdict, **({"gb300": hardware} if hardware else {})}
 
