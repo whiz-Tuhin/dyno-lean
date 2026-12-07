@@ -96,7 +96,8 @@ def payloads(args, model: str, count: int, seed: int) -> list[bytes]:
     return bodies
 
 
-def request(conn: http.client.HTTPConnection, payload: bytes) -> dict:
+def request(conn: http.client.HTTPConnection, payload: bytes, *, on_tokens=None,
+            deadline_ns: int | None = None) -> dict:
     start = time.perf_counter_ns()
     conn.request("POST", "/v1/completions", body=payload, headers={"Content-Type": "application/json"})
     response = conn.getresponse()
@@ -109,6 +110,8 @@ def request(conn: http.client.HTTPConnection, payload: bytes) -> dict:
     output = None
     for line in iter(response.readline, b""):
         arrival = time.perf_counter_ns()
+        if deadline_ns is not None and arrival >= deadline_ns:
+            raise TimeoutError("observation window expired during response")
         if not line.startswith(b"data:"):
             continue
         data = line[5:].strip()
@@ -120,8 +123,11 @@ def request(conn: http.client.HTTPConnection, payload: bytes) -> dict:
             raise RuntimeError(f"SSE error: {chunk['error']!r}")
         if chunk.get("usage"):
             output = chunk["usage"]["completion_tokens"]
-        if first is None and (chunk.get("nvext") or {}).get("completion_token_ids"):
-            first = arrival
+        if (first is None or on_tokens is not None) and (ids := (chunk.get("nvext") or {}).get("completion_token_ids")):
+            if first is None:
+                first = arrival
+            if on_tokens is not None:
+                on_tokens(arrival, ids)
         for choice in chunk.get("choices", []):
             if choice.get("finish_reason"):
                 finish = choice["finish_reason"]

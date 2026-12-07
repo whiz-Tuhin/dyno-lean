@@ -1,0 +1,241 @@
+"""Capture fixed open-loop Dynamo HTTP trials and compare four arms using Lean."""
+
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import http.client
+import json
+from pathlib import Path
+import re
+import subprocess
+import time
+
+from dynosim.capture import json_bytes, sha256
+from .live_http_ab import LOOPBACK, percentile, request
+
+
+ARMS = {
+    "baseline": ("routerBaseline", "engineBaseline"),
+    "routerOnly": ("routerCandidate", "engineBaseline"),
+    "engineOnly": ("routerBaseline", "engineCandidate"),
+    "joint": ("routerCandidate", "engineCandidate"),
+}
+FACTORS = ("routerBaseline", "routerCandidate", "engineBaseline", "engineCandidate")
+SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def load_plan(path: Path) -> tuple[dict, str]:
+    raw = path.read_bytes()
+    plan = json.loads(raw)
+    if plan.get("schemaVersion") != 1 or plan.get("kind") != "codesign-http-plan":
+        raise ValueError("expected a version 1 codesign-http-plan")
+    for key in ("gpuCount", "windowUs", "ttftUs", "meanItlUs", "responseUs", "concurrency"):
+        if type(plan[key]) is not int or plan[key] <= 0:
+            raise ValueError(f"{key} must be a positive integer")
+    if plan["ttftUs"] > plan["responseUs"]:
+        raise ValueError("TTFT budget exceeds response budget")
+    for key in ("model", *FACTORS):
+        if not isinstance(plan[key], str) or not plan[key].strip():
+            raise ValueError(f"{key} must be a nonempty string")
+    if plan["routerBaseline"] == plan["routerCandidate"] or plan["engineBaseline"] == plan["engineCandidate"]:
+        raise ValueError("both factors must change in their candidate conditions")
+    seen = set()
+    last_arrival = 0
+    for row in plan["requests"]:
+        arrival, tokens, output_tokens, name = (row[key] for key in ("arrivalUs", "prompt", "outputTokens", "id"))
+        if (not isinstance(name, str) or not name.strip() or name in seen
+                or type(arrival) is not int or arrival < last_arrival
+                or arrival + plan["responseUs"] > plan["windowUs"]
+                or not isinstance(tokens, list) or not tokens
+                or any(type(token) is not int or not 0 <= token < 2**32 for token in tokens)
+                or type(output_tokens) is not int or output_tokens < 2):
+            raise ValueError("invalid offer, ordering, or window coverage")
+        if "expectedTokenSha256" in row:
+            digest = row["expectedTokenSha256"]
+            if not isinstance(digest, str) or not SHA256.fullmatch(digest):
+                raise ValueError(f"invalid reference digest for {name}")
+        seen.add(name)
+        last_arrival = arrival
+    if not seen:
+        raise ValueError("empty workload")
+    return plan, sha256(raw)
+
+
+def offer_fields(row: dict) -> dict:
+    return {"id": row["id"], "arrivalUs": row["arrivalUs"], "inputTokens": len(row["prompt"]),
+            "outputTokens": row["outputTokens"]}
+
+
+def require_factors(plan: dict, arm: str, router: str, engine: str) -> None:
+    router_key, engine_key = ARMS[arm]
+    if (router, engine) != (plan[router_key], plan[engine_key]):
+        raise ValueError(f"runtime fingerprints do not match the sealed plan for {arm}")
+
+
+def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int) -> dict:
+    first_ns = last_ns = None
+    output = []
+
+    def received(at_ns, ids):
+        nonlocal first_ns, last_ns
+        if len(output) + len(ids) > row["outputTokens"] or any(
+                type(token) is not int or not 0 <= token < 2**32 for token in ids):
+            raise ValueError("invalid or excess completion token IDs")
+        if first_ns is None:
+            first_ns = at_ns
+        last_ns = at_ns
+        output.extend(ids)
+
+    dispatch_ns = time.perf_counter_ns()
+    status = "timeout"
+    if dispatch_ns < stop_ns:
+        conn = http.client.HTTPConnection(LOOPBACK, port, timeout=(stop_ns - dispatch_ns) / 1e9)
+        try:
+            reply = request(conn, body, on_tokens=received, deadline_ns=stop_ns)
+            finished = (reply["finish"] in ("length", "stop")
+                        and reply["completionTokens"] == len(output) == row["outputTokens"])
+            status = "completed" if finished else "failed"
+        except TimeoutError:
+            pass
+        except (OSError, http.client.HTTPException, RuntimeError, ValueError):
+            status = "failed"
+        finally:
+            conn.close()
+    terminal_ns = time.perf_counter_ns()
+    if terminal_ns > stop_ns:
+        status = "timeout"
+
+    def relative_us(value):
+        return None if value is None else (value - origin_ns) // 1000
+
+    return {**offer_fields(row), "status": status, "emittedTokens": len(output),
+            "firstTokenUs": relative_us(first_ns), "lastTokenUs": relative_us(last_ns),
+            "terminalUs": relative_us(min(terminal_ns, stop_ns)),
+            "dispatchDelayUs": relative_us(min(dispatch_ns, stop_ns)) - row["arrivalUs"],
+            "tokenSha256": sha256(json_bytes(output)) if output else None}
+
+
+def capture(args, plan: dict, plan_sha: str) -> dict:
+    require_factors(plan, args.arm, args.router, args.engine)
+    bodies = [json_bytes({
+        "model": plan["model"], "prompt": row["prompt"], "stream": True, "temperature": 0,
+        "ignore_eos": True, "max_tokens": row["outputTokens"], "stream_options": {"include_usage": True},
+        "nvext": {"extra_fields": ["completion_token_ids"]},
+    }) for row in plan["requests"]]
+    with ThreadPoolExecutor(max_workers=plan["concurrency"]) as pool:
+        futures = []
+        origin = time.perf_counter_ns()
+        stop = origin + plan["windowUs"] * 1000
+        for row, body in zip(plan["requests"], bodies, strict=True):
+            remaining = origin + row["arrivalUs"] * 1000 - time.perf_counter_ns()
+            if remaining > 0:
+                time.sleep(remaining / 1e9)
+            futures.append(pool.submit(observe, args.port, row, body, origin, stop))
+        outcomes = [future.result() for future in futures]
+        remaining = stop - time.perf_counter_ns()
+        if remaining > 0:
+            time.sleep(remaining / 1e9)
+    return {"schemaVersion": 1, "kind": "codesign-http-capture", "arm": args.arm, "planSha256": plan_sha,
+            "router": args.router, "engine": args.engine, "outcomes": outcomes,
+            "captureElapsedUs": (time.perf_counter_ns() - origin) // 1000}
+
+
+def metrics(plan: dict, rows: list[dict]) -> dict:
+    complete = [(offer, row) for offer, row in zip(plan["requests"], rows, strict=True)
+                if row["status"] == "completed"]
+    timing = {
+        "dispatchDelayMs": [row["dispatchDelayUs"] * 1000 for row in rows],
+        "ttftMs": [(row["firstTokenUs"] - row["arrivalUs"]) * 1000 for _, row in complete],
+        "responseMs": [(row["terminalUs"] - row["arrivalUs"]) * 1000 for _, row in complete],
+        "meanItlMs": [(row["lastTokenUs"] - row["firstTokenUs"]) * 1000 / (row["emittedTokens"] - 1)
+                      for _, row in complete],
+    }
+    return {
+        "completed": len(complete),
+        "qualityCompared": sum("expectedTokenSha256" in offer for offer, _ in complete),
+        "qualityMismatches": sum(row["tokenSha256"] != offer["expectedTokenSha256"]
+                                 for offer, row in complete if "expectedTokenSha256" in offer),
+        **{name: {key: percentile(values, fraction) if values else None
+                  for key, fraction in (("p95", .95), ("p99", .99))}
+           for name, values in timing.items()},
+    }
+
+
+def compare(args, plan: dict, plan_sha: str) -> dict:
+    workload = {key: plan[key] for key in ("gpuCount", "windowUs", "ttftUs", "meanItlUs", "responseUs", *FACTORS)}
+    workload.update(schemaVersion=1, kind="codesign-workload", requests=list(map(offer_fields, plan["requests"])))
+    captures = {}
+    digests = {}
+    capture_times = {}
+    for path in args.captures:
+        raw = path.read_bytes()
+        item = json.loads(raw)
+        arm = item["arm"]
+        if (arm not in ARMS or arm in captures or item["planSha256"] != plan_sha
+                or item.get("kind") != "codesign-http-capture" or item.get("schemaVersion") != 1):
+            raise ValueError("capture does not belong to a unique arm in the sealed plan")
+        require_factors(plan, arm, item["router"], item["engine"])
+        capture_times[arm] = item["captureElapsedUs"]
+        if type(capture_times[arm]) is not int or capture_times[arm] < plan["windowUs"]:
+            raise ValueError(f"{arm} did not observe the full measurement window")
+        digests[arm] = sha256(raw)
+        captures[arm] = {key: item[key] for key in ("router", "engine", "outcomes")}
+    args.output.mkdir(parents=True)
+    expected = args.output / "workload.json"
+    expected.write_bytes(json_bytes(workload))
+    artifacts = args.output / "observations.json"
+    artifacts.write_bytes(json_bytes({"schemaVersion": 1, "kind": "codesign-observations", **captures}))
+    result = subprocess.run([args.checker, "check-codesign", expected, artifacts], capture_output=True, timeout=30)
+    (args.output / "lean-verdict.json").write_bytes(result.stdout)
+    verdict = json.loads(result.stdout)
+    if result.returncode or verdict.get("status") != "accepted":
+        raise ValueError(f"Lean rejected the live comparison: {verdict.get('reason')}")
+    evidence = verdict["details"]
+    complete_reference = all("expectedTokenSha256" in row for row in plan["requests"])
+    arms = {}
+    for arm, item in captures.items():
+        measurement = metrics(plan, item["outcomes"])
+        counts = evidence["arms"][arm]
+        rate = counts["qualified"] * 1e6 / evidence["gpuMicrosecondsPerArm"]
+        arms[arm] = {**measurement, **counts, "captureElapsedUs": capture_times[arm],
+                     "latencyQualifiedPerGpuSecond": rate,
+                     "qualityValidatedGoodputPerGpuSecond":
+                         rate if complete_reference and not measurement["qualityMismatches"] else None}
+    return {"schemaVersion": 1, "kind": "codesign-live-http", "planSha256": plan_sha,
+            "checkerSha256": sha256(args.checker.read_bytes()), "captureSha256": digests,
+            "qualityReferenceComplete": complete_reference,
+            "arms": arms, "leanVerdict": verdict}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(required=True, dest="command")
+    record = commands.add_parser("capture")
+    record.add_argument("--arm", choices=ARMS, required=True)
+    record.add_argument("--router", required=True, help="fingerprint of the launched router configuration")
+    record.add_argument("--engine", required=True, help="fingerprint of the launched engine configuration")
+    record.add_argument("--port", required=True, type=int)
+    check = commands.add_parser("compare")
+    check.add_argument("--checker", type=Path, default=Path(".lake/build/bin/dyno-lean"))
+    check.add_argument("captures", nargs=4, type=Path)
+    for command in (record, check):
+        command.add_argument("--plan", type=Path, required=True)
+        command.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    plan, digest = load_plan(args.plan)
+    if args.command == "capture":
+        if not 0 < args.port < 65536:
+            parser.error("port must be in 1–65535")
+        if args.output.exists():
+            parser.error("capture output already exists")
+        receipt = capture(args, plan, digest)
+        with args.output.open("xb") as file:
+            file.write(json_bytes(receipt))
+    else:
+        receipt = compare(args, plan, digest)
+        (args.output / "results.json").write_bytes(json_bytes(receipt))
+
+
+if __name__ == "__main__":
+    main()

@@ -51,7 +51,25 @@ Run the same workload in four conditions. With a fixed GPU and time budget, coun
 
 The first application checked 120 archived Dynamo Mocker arms, with 48 offers per arm. At the high offered rate the vLLM model met SLOs on 46 engine-only requests and 20 joint requests in every repeat. The TensorRT-LLM model hit 48 for both. The SGLang model also hit 48 for both, and the queue never engaged. These modeled timings nominate the vLLM queue and budget interaction for hardware measurement. The recorded replays share deterministic workload shapes and use calibrated model times. [Lean-checked replay results](results/engine-codesign-replay.json)
 
+The queue threshold in the tested Dynamo revision is a fraction of the worker's advertised prefill token capacity. Changing the engine budget can therefore change both scheduling and the absolute threshold. Record the advertised capacity and the number of requests that actually queue in each arm. On SGLang, set `--max-prefill-tokens` explicitly so discovery advertises a per-step prefill limit. Add a second four-way comparison with an equivalent absolute queue threshold if the first GPU run shows an interaction.
+
 Reproduce with `python3 -B -m experiments.check_engine_codesign --source <native-replay-directory> --output <new-directory>`. The adapter verifies the saved workload and JSONL digests, invokes Lean once per repeat and engine, and compares the counts to the original native replay. For GPU runs, capture backend-confirmed reservation and dispatch events, record quality and exact artifact hashes, and keep p95 and p99 tails alongside SLO-qualified requests per GPU-second. Use same-build controls and repeat on a held-out load point before declaring a gain.
+
+### Collect four live HTTP runs
+
+Generate a version 1 `codesign-http-plan` JSON file before starting any arm. Include `schemaVersion`, `kind`, `model`, `gpuCount`, `concurrency`, `windowUs`, `ttftUs`, `meanItlUs`, and `responseUs`. Pin `routerBaseline`, `routerCandidate`, `engineBaseline`, and `engineCandidate` to independently recorded configuration fingerprints. In `requests`, list `id`, `arrivalUs`, `prompt` as an array of token IDs, and `outputTokens` for each offer. For a deterministic quality check, include `expectedTokenSha256` for each offer from a qualified reference run. Compute it as `sha256(json_bytes(token_ids))` using [the repository's canonical encoding](../dynosim/capture.py). The last offer needs room for its full response budget within the fixed window.
+
+Start each arm with its pinned runtime and the same warmup. Keep the allocated GPUs reserved throughout the measurement window. With Dynamo listening locally, run the capture command once per arm with the fingerprints recorded from the running frontend and engine. Change only Dynamo admission in `routerOnly` and only the engine token budget in `engineOnly`. Apply both in `joint`. Keep Slurm placement, loaded library and config digests, and warmup receipts alongside the captures. Rotate the arm order across repeated allocations.
+
+```bash
+python3 -B -m experiments.live_engine_codesign capture --plan plan.json \
+  --arm baseline --port 18769 --router "$ROUTER_FINGERPRINT" \
+  --engine "$ENGINE_FINGERPRINT" --output baseline.json
+python3 -B -m experiments.live_engine_codesign compare --plan plan.json \
+  --output checked baseline.json routerOnly.json engineOnly.json joint.json
+```
+
+The runner schedules the same offers regardless of how many earlier requests are in flight. Actual dispatch can lag when all client lanes are busy. The runner records that lag, retains partial streams, and counts unfinished requests as timeouts at the window boundary. TTFT starts at scheduled arrival and includes opening a local HTTP connection. Mean ITL uses client-observed first and last token events, with grouped SSE tokens sharing an arrival timestamp. Compare records the capture hashes, checks the request ledgers and factor assignments, then reports latency-qualified requests per GPU-second and a separate quality-validated result. The quality-validated result needs a complete independent reference and matching tokens in every completed stream. The launcher supplies GPU count and runtime fingerprints. Verify those against the allocation and process receipts before attributing a change to either factor.
 
 ## From a model to a real run
 
