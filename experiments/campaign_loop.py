@@ -211,6 +211,20 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
                           f"[Four-arm evidence]({path.relative_to(state)})")
     if scheduling:
         showcase.extend(["", "## GB300 Dynamo and vLLM scheduling", "", *scheduling])
+    for path in sorted((ROOT / "experiments" / "results").glob("gb300-kvcr-smoke-*.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        if receipt.get("verified") is True and receipt.get("distinctNativeBuilds") is True:
+            baseline = receipt["arms"]["baseline"]
+            candidate = receipt["arms"]["candidate"]
+            showcase.extend([
+                "", "## GB300 KVCR peer reuse", "",
+                f"Job {receipt['slurmJobId']} verified the native-library pair. Baseline and candidate retrieved "
+                f"{baseline['peerDeliveredBlocks']} and {candidate['peerDeliveredBlocks']} peer blocks and reused "
+                f"{baseline['externalPromptTokens']:,} and {candidate['externalPromptTokens']:,} prompt tokens. "
+                "The smoke qualifies peer reuse. Timing the continuation patch requires a workload that exercises its guard. "
+                f"[Checked receipts](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-codesign/experiments/results/{path.name})",
+            ])
+            break
     showcase.extend(["", "## New reviewed benchmark rounds", ""])
     serving = []
     for job in campaign_serving.read(state / "serving.json").get("jobs", []):

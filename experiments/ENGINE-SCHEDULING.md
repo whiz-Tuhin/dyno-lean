@@ -127,6 +127,16 @@ At 120 requests/s, the 128-token baseline completed 788 offers and qualified 17.
 
 Job `4081183` completed the repeat on a second GB300 node. Client dispatch p99 was below 0.47 ms in all arms and 0.373 ms in each queue-off arm. With the queue off, the baseline completed 781 offers and qualified 18. The 512-token budget qualified all 1,200 and lowered p95 time to first token among completed requests from 3,681 ms to 62.5 ms. Reference-validated goodput rose from 0.43 to 28.57 requests per allocated GPU-second at this offered load. Lean matched every completed token digest to the sealed reference. Queue-only reached 457 pending requests and qualified 18. The joint arm qualified all 1,200 with a peak sampled queue of zero. [Client concurrency repeat evidence](results/gb300-engine-codesign-4081183.json)
 
+Job `4081319` used the same event window, SLO, reference, 768 client lanes, and router and engine settings at 96 requests/s. The 128-token baseline completed 778 and qualified 29 of 960 offers. The 512-token budget qualified all 960 and reduced p95 first-token latency from 2,165 ms to 62.5 ms. Client dispatch p99 stayed below 0.37 ms in every arm. Lean matched every completed token digest. Queue-only qualified 29 and reached 210 pending requests. [96 requests/s evidence](results/gb300-engine-codesign-4081319.json)
+
+| Offered requests/s | Qualified with 128 tokens | Qualified with 512 tokens | Baseline goodput per allocated GPU-second | 512-token goodput per allocated GPU-second |
+| ---: | ---: | ---: | ---: | ---: |
+| 72 | 720/720 | 720/720 | 17.14 | 17.14 |
+| 96 | 29/960 | 960/960 | 0.69 | 22.86 |
+| 120 | 18/1,200 | 1,200/1,200 | 0.43 | 28.57 |
+
+These three queue-off observations place the 128-token budget's transition away from full qualification between 72 and 96 requests/s for this 10-second fixture. The 512-token budget still qualified the full workload at the highest tested rate of 120 requests/s. The 72 requests/s job used 48 client lanes and reported p99 dispatch below 0.28 ms in all arms. The higher-rate checks used 768 lanes.
+
 ### Further checks
 
 1. **Join Dynamo admission and engine iterations.** Start with a timed-event differential test of the actual [`PolicyQueue`](https://github.com/ai-dynamo/dynamo/blob/2ca07f6057ab3ad1a38023952a69be1ed47991c9/lib/router/admission/src/queue.rs) against a Lean model, using controlled clock offsets, explicit deadlines, cancellation and capacity transitions. Then record stable request and attempt IDs, worker generation, effective per-step capacity, and issued versus committed work at the real engine. Check budgets and reservation cleanup across cancel, preempt, and retry. Under a calibrated service model, a feasible schedule and a separately proved resource bound can establish how far a candidate is from the model's optimum. A matched real-engine run should measure goodput, p99 TTFT and inter-token latency, and recompute under fixed offered load.

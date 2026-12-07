@@ -181,6 +181,7 @@ def snapshot(state: Path) -> dict:
     kvcr = cluster_job(state, "gb300-kvcr-smoke.json")
     kvcr_build = cluster_job(state, "gb300-kvcr-build.json")
     kvcr_distinct = cluster_job(state, "gb300-kvcr-distinct-smoke.json")
+    sglang = cluster_job(state, "gb300-sglang-smoke.json")
     hardware_checks = []
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
                        ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control),
@@ -199,6 +200,8 @@ def snapshot(state: Path) -> dict:
                 job["result"] = result
     if kvcr_build:
         hardware_checks.append({"title": "ARM64 KVCR candidate rebuild", **kvcr_build})
+    if sglang:
+        hardware_checks.append({"title": "GB300 SGLang qualification", **sglang})
     live_checks = [f"{job['title']} {job['jobId']} {job['state'].lower()}"
                    for job in hardware_checks if job["state"] in ("PENDING", "RUNNING")]
     if live_checks:
