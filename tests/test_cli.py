@@ -67,6 +67,21 @@ class DynoLeanTests(unittest.TestCase):
         code, verdict = self.check("check-hard-affinity", receipt)
         self.assertEqual((code, verdict["reason"]), (1, "hard_affinity_moved_a_session"))
 
+    def test_affinity_cost_filters_different_outputs_and_missing_cache_contrasts(self):
+        digest = "a" * 64
+        same = {"unboundFirstTokenNs": 12, "returnFirstTokenNs": 20, "unboundCachedPromptTokens": 50,
+                "returnCachedPromptTokens": 0, "unboundNativeOutputSha256": digest, "returnNativeOutputSha256": digest}
+        pair = {"seededTargetId": 1, "firstWorkerId": 1, "returnWorkerId": 1, "warmupWorkerId": 2, "unboundWorkerId": 2}
+        reverse = {"seededTargetId": 2, "firstWorkerId": 2, "returnWorkerId": 2, "warmupWorkerId": 1, "unboundWorkerId": 1}
+        receipt = {"kind": "deepseek-v41-flash-affinity-crossover", "workerIds": [1, 2], "directRoutes": [1, 2], "completed": 18,
+                   "sessionRoutes": [{**pair, **same}, {**reverse, **same, "returnFirstTokenNs": 11},
+                                     {**pair, **same, "returnNativeOutputSha256": "b" * 64},
+                                     {**reverse, **same, "unboundCachedPromptTokens": None}]}
+        code, verdict = self.check("check-hard-affinity", receipt)
+        self.assertEqual(code, 0)
+        self.assertEqual(verdict["details"]["matchedCacheCostPairs"], 2)
+        self.assertEqual(verdict["details"]["coldMinusWarmFirstTokenNs"], [8, -1])
+
     def test_passive_timeline_rejects_submission_before_receive_consumption(self):
         work = {"schemaVersion": 1, "kind": "passive-handoff-workload", "offerIds": ["offer"]}
         row = {"offerId": "offer", "attemptId": "retry", "arrivalNs": 1, "publishedNs": 2, "consumedNs": 4,

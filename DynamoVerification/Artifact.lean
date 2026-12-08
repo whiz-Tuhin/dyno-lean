@@ -54,6 +54,11 @@ def invalidInput (message : String) : Verdict :=
 private def field [FromJson α] (json : Json) (key : String) : Except String α :=
   (json.getObjVal? key >>= fromJson?).mapError (fun message => s!"{key}: {message}")
 
+private def optionalField [FromJson α] (json : Json) (key : String) : Except String (Option α) :=
+  match json.getObjVal? key with
+  | .error _ => pure none
+  | .ok value => (fromJson? value).mapError (fun message => s!"{key}: {message}")
+
 private def nonemptyField (json : Json) (key : String) : Except String String := do
   let value : String ← field json key
   if value.toList.all Char.isWhitespace then
@@ -87,15 +92,32 @@ private def checkHardAffinitySmoke (input : Json) : Verdict :=
     else
       ⟨.rejected, "hard_affinity_receipt_mismatch", [], none⟩
 
+private def decodeFirstTokenObservation (row : Json) (label : String) :
+    Except String (Option SessionRouting.FirstTokenObservation) := do
+  let timing : Option Nat ← optionalField row (label ++ "FirstTokenNs")
+  let cached : Option Nat ← optionalField row (label ++ "CachedPromptTokens")
+  let digest : Option String ← optionalField row (label ++ "NativeOutputSha256")
+  return do
+    pure ⟨← timing, ← cached, ← digest⟩
+
 private def checkHardAffinityCrossover (input : Json) : Verdict :=
-  let decoded : Except String SessionRouting.CrossoverReceipt := do
+  let decoded : Except String (SessionRouting.CrossoverReceipt × List (Option Int)) := do
     let cases ← rows input "sessionRoutes" fun row => do
-      return SessionRouting.CrossoverCase.mk ⟨← field row "firstWorkerId", ← field row "returnWorkerId"⟩
+      let route ← pure <| SessionRouting.CrossoverCase.mk ⟨← field row "firstWorkerId", ← field row "returnWorkerId"⟩
         (← field row "seededTargetId") (← field row "warmupWorkerId") (← field row "unboundWorkerId")
-    return ⟨← field input "workerIds", ← field input "directRoutes", cases, ← field input "completed"⟩
+      let warm ← decodeFirstTokenObservation row "unbound"
+      let cold ← decodeFirstTokenObservation row "return"
+      let delta : Option Int := do
+        let warm ← warm
+        let cold ← cold
+        warm.coldMinusWarmNs cold
+      return (route, delta)
+    let receipt : SessionRouting.CrossoverReceipt := ⟨← field input "workerIds", ← field input "directRoutes",
+      cases.map Prod.fst, ← field input "completed"⟩
+    return (receipt, cases.map Prod.snd)
   match decoded with
   | .error message => invalidInput message
-  | .ok receipt =>
+  | .ok (receipt, deltas) =>
     if !receipt.valid then
       ⟨.rejected, "hard_affinity_crossover_accounting_mismatch", [], none⟩
     else
@@ -108,7 +130,9 @@ private def checkHardAffinityCrossover (input : Json) : Verdict :=
       else if engaged != receipt.cases.length then
         ⟨.inconclusive, "hard_affinity_control_did_not_select_the_other_worker", details, none⟩
       else
-        ⟨.accepted, "hard_affinity_crossover_conforms", details, none⟩
+        let eligible := deltas.filterMap id
+        ⟨.accepted, "hard_affinity_crossover_conforms", details ++
+          [("matchedCacheCostPairs", toJson eligible.length), ("coldMinusWarmFirstTokenNs", toJson eligible)], none⟩
 
 def checkHardAffinityReceipt (input : Json) : Verdict :=
   match field input "kind" with

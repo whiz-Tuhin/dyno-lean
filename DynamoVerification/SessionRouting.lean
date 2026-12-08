@@ -129,6 +129,30 @@ def CrossoverReceipt.valid (receipt : CrossoverReceipt) : Bool :=
   receipt.workerIds.all (fun worker => (receipt.cases.filter (·.firstWorkerId == worker)).length == 2) &&
   receipt.completed == receipt.directRoutes.length + 4 * receipt.cases.length
 
+structure FirstTokenObservation where
+  firstTokenNs : Nat
+  cachedPromptTokens : Nat
+  nativeOutputSha256 : String
+
+/-- A cache contrast needs both client timings and equal native output fingerprints. -/
+def FirstTokenObservation.comparable (warm cold : FirstTokenObservation) : Prop :=
+  0 < warm.firstTokenNs ∧ 0 < cold.firstTokenNs ∧ cold.cachedPromptTokens < warm.cachedPromptTokens ∧
+    warm.nativeOutputSha256.length = 64 ∧ warm.nativeOutputSha256 = cold.nativeOutputSha256
+
+instance (warm cold : FirstTokenObservation) : Decidable (warm.comparable cold) := by
+  unfold FirstTokenObservation.comparable
+  infer_instance
+
+def FirstTokenObservation.coldMinusWarmNs (warm cold : FirstTokenObservation) : Option Int :=
+  if warm.comparable cold then some (Int.ofNat cold.firstTokenNs - Int.ofNat warm.firstTokenNs) else none
+
+theorem observedCostRequiresComparableOutputs (warm cold : FirstTokenObservation) (delta : Int)
+    (observed : warm.coldMinusWarmNs cold = some delta) : warm.comparable cold := by
+  unfold FirstTokenObservation.coldMinusWarmNs at observed
+  split at observed
+  · assumption
+  · contradiction
+
 private def route : Decision := {
   requestKey := 7, nowNs := 1000000, maxAgeNs := 100000, minSavingsNs := 2000000,
   preferred := ⟨1, 0, 9⟩, alternative := ⟨2, 0, 3⟩ }

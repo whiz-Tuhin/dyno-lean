@@ -793,6 +793,10 @@ def snapshot(state: Path) -> dict:
                       f"{tracker['directWorkers']} workers responded · {tracker['retainedSessions']} sessions kept their worker")
             if type(tracker.get("engagedControls")) is int:
                 status += f" · {tracker['engagedControls']} unbound controls chose the other worker"
+                deltas = tracker.get("coldMinusWarmFirstTokenNs", [])
+                if deltas and all(type(delta) is int for delta in deltas):
+                    low, high = min(deltas) / 1e6, max(deltas) / 1e6
+                    status += f" · {len(deltas)} token-matched cache contrasts · cold minus warm TTFT {low:+.2f} to {high:+.2f} ms"
             job.update(recorded_receipt(f"deepseek-v41-routing-{job['jobId']}.json"))
         if tracker.get("collection") == "rejected":
             status = "Slurm completed · Lean rejected the routing receipt"

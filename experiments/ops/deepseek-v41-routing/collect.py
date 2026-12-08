@@ -61,9 +61,9 @@ def main():
                "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                "finished": state in TERMINAL, "collection": "pending", "cluster": "Lyris"}
     if state == "PENDING":
-        reason = remote("squeue", "-h", "-j", job, "-o", "%r").strip()
-        if reason:
-            tracker["reason"] = reason
+        reason = remote("squeue", "-h", "-j", job, "-o", "%R").strip()
+        if reason.startswith("(") and reason.endswith(")"):
+            tracker["reason"] = reason[1:-1]
     if state == "COMPLETED" and entry[2] == "0:0":
         raw = remote("cat", str(args.stage / f"job-{job}" / "checked.json"))
         path = args.tracker.parent / "deepseek-v41-routing" / f"{job}.json"

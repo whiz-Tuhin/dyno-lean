@@ -82,6 +82,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "slurmJobIds", "scheduledPairs", "matchedPairs", "matchedFullPrefixPairs", "originalServingGate",
                   "nativeNineUsed", "fullNineByWorker", "graphEngaged", "controlGoodputCounts",
                   "completedRequests", "directWorkers", "retainedSessions", "engagedControls", "leanVerdict",
+                  "matchedCacheCostPairs", "coldMinusWarmFirstTokenNs",
                   "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
