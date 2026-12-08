@@ -151,6 +151,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-decode-affinity-executor-call.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",
+        "deepseek-v41-routing-4097436.json",
         "deepseek-v41-affinity-cpu-mocker-crossover.json",
         "deepseek-v41-event-residency-cpu-mocker.json", "deepseek-v41-event-wire-cpu-mocker.json",
         "deepseek-v41-frontend-pressure-cpu-mocker.json",

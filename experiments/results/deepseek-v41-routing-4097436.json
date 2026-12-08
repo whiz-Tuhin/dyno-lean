@@ -1,0 +1,554 @@
+{
+  "kind": "deepseek-v41-event-residency-checked",
+  "slurmJobId": "4097436",
+  "rawReceiptSha256": "96eb61de71aead2b1291d6419047045876b2ca5d1d9f6d7a635d066a8d331e74",
+  "leanVerdict": {
+    "details": {
+      "engineWarmCachedTokens": 384,
+      "missedWarmPrefixes": 4
+    },
+    "reason": "event_residency_index_missed_engine_reuse",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "rejected"
+  },
+  "engineWarmCachedTokens": 384,
+  "missedWarmPrefixes": 4,
+  "receipt": {
+    "servedModel": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "kind": "deepseek-v41-event-residency-audit",
+    "useKvEvents": true,
+    "workerIds": [
+      9360091218670685309,
+      16961434882671632577
+    ],
+    "blockSize": 128,
+    "expectedWarmBlocks": 3,
+    "cases": [
+      {
+        "seedTargetWorkerId": 9360091218670685309,
+        "seedWorkerId": 9360091218670685309,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 163311212764829,
+          "workers": [
+            {
+              "workerId": 9360091218670685309,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 16961434882671632577,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 163316312737731,
+          "workers": [
+            {
+              "workerId": 9360091218670685309,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 16961434882671632577,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 9360091218670685309,
+            "workerId": 9360091218670685309,
+            "cachedPromptTokens": 384
+          },
+          {
+            "targetWorkerId": 16961434882671632577,
+            "workerId": 16961434882671632577,
+            "cachedPromptTokens": 0
+          }
+        ],
+        "seedIssuedNs": 163311249075871,
+        "wireBefore": {
+          "seenNs": 163311249074911,
+          "publisherCaptures": [
+            {
+              "port": 20080,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            },
+            {
+              "port": 20081,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 163311230900958,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"eb631f29068fe0c1\"} 0"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 163311248745562,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"81e5b95f1a1e8c7d\"} 0"
+              ]
+            }
+          ]
+        },
+        "wireSeed": {
+          "seenNs": 163316350659963,
+          "publisherCaptures": [
+            {
+              "port": 20080,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            },
+            {
+              "port": 20081,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 163316331898354,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"eb631f29068fe0c1\"} 0"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 163316350340823,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"81e5b95f1a1e8c7d\"} 0"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "seedTargetWorkerId": 16961434882671632577,
+        "seedWorkerId": 16961434882671632577,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 163316467832819,
+          "workers": [
+            {
+              "workerId": 9360091218670685309,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 16961434882671632577,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 163321561656763,
+          "workers": [
+            {
+              "workerId": 9360091218670685309,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 16961434882671632577,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 9360091218670685309,
+            "workerId": 9360091218670685309,
+            "cachedPromptTokens": 0
+          },
+          {
+            "targetWorkerId": 16961434882671632577,
+            "workerId": 16961434882671632577,
+            "cachedPromptTokens": 384
+          }
+        ],
+        "seedIssuedNs": 163316505488167,
+        "wireBefore": {
+          "seenNs": 163316505487271,
+          "publisherCaptures": [
+            {
+              "port": 20080,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            },
+            {
+              "port": 20081,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 163316486907361,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"eb631f29068fe0c1\"} 0"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 163316505175491,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"81e5b95f1a1e8c7d\"} 0"
+              ]
+            }
+          ]
+        },
+        "wireSeed": {
+          "seenNs": 163321599730260,
+          "publisherCaptures": [
+            {
+              "port": 20080,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            },
+            {
+              "port": 20081,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 163321581280656,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"eb631f29068fe0c1\"} 0"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 163321599418864,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"81e5b95f1a1e8c7d\"} 0"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "seedTargetWorkerId": 9360091218670685309,
+        "seedWorkerId": 9360091218670685309,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 163321676390510,
+          "workers": [
+            {
+              "workerId": 9360091218670685309,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 16961434882671632577,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 163326773297142,
+          "workers": [
+            {
+              "workerId": 9360091218670685309,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 16961434882671632577,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 9360091218670685309,
+            "workerId": 9360091218670685309,
+            "cachedPromptTokens": 384
+          },
+          {
+            "targetWorkerId": 16961434882671632577,
+            "workerId": 16961434882671632577,
+            "cachedPromptTokens": 0
+          }
+        ],
+        "seedIssuedNs": 163321713235798,
+        "wireBefore": {
+          "seenNs": 163321713235318,
+          "publisherCaptures": [
+            {
+              "port": 20080,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            },
+            {
+              "port": 20081,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 163321695119542,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"eb631f29068fe0c1\"} 0"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 163321712917681,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"81e5b95f1a1e8c7d\"} 0"
+              ]
+            }
+          ]
+        },
+        "wireSeed": {
+          "seenNs": 163326810779814,
+          "publisherCaptures": [
+            {
+              "port": 20080,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            },
+            {
+              "port": 20081,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 163326792645991,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"eb631f29068fe0c1\"} 0"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 163326810467489,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"81e5b95f1a1e8c7d\"} 0"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "seedTargetWorkerId": 16961434882671632577,
+        "seedWorkerId": 16961434882671632577,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 163326911186507,
+          "workers": [
+            {
+              "workerId": 9360091218670685309,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 16961434882671632577,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 163332023216336,
+          "workers": [
+            {
+              "workerId": 9360091218670685309,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 16961434882671632577,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 9360091218670685309,
+            "workerId": 9360091218670685309,
+            "cachedPromptTokens": 0
+          },
+          {
+            "targetWorkerId": 16961434882671632577,
+            "workerId": 16961434882671632577,
+            "cachedPromptTokens": 384
+          }
+        ],
+        "seedIssuedNs": 163326948287701,
+        "wireBefore": {
+          "seenNs": 163326948287221,
+          "publisherCaptures": [
+            {
+              "port": 20080,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            },
+            {
+              "port": 20081,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 163326930064052,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"eb631f29068fe0c1\"} 0"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 163326947975568,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"81e5b95f1a1e8c7d\"} 0"
+              ]
+            }
+          ]
+        },
+        "wireSeed": {
+          "seenNs": 163332061454697,
+          "publisherCaptures": [
+            {
+              "port": 20080,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            },
+            {
+              "port": 20081,
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 163332042896581,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"eb631f29068fe0c1\"} 0"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 163332061148421,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"81e5b95f1a1e8c7d\"} 0"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "wireStartup": {
+      "seenNs": 163311212580827,
+      "publisherCaptures": [
+        {
+          "port": 20080,
+          "monitorEvents": [],
+          "frames": [],
+          "captureTruncated": false
+        },
+        {
+          "port": 20081,
+          "monitorEvents": [],
+          "frames": [],
+          "captureTruncated": false
+        }
+      ],
+      "bridgeMetrics": [
+        {
+          "port": 8081,
+          "seenNs": 163311192519711,
+          "series": [
+            "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"eb631f29068fe0c1\"} 0"
+          ]
+        },
+        {
+          "port": 8082,
+          "seenNs": 163311212231446,
+          "series": [
+            "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"81e5b95f1a1e8c7d\"} 0"
+          ]
+        }
+      ]
+    }
+  },
+  "wireAttribution": {
+    "stages": {
+      "incomplete_wire_capture": 4
+    },
+    "cases": [
+      {
+        "stage": "incomplete_wire_capture",
+        "workerId": 9360091218670685309
+      },
+      {
+        "stage": "incomplete_wire_capture",
+        "workerId": 16961434882671632577
+      },
+      {
+        "stage": "incomplete_wire_capture",
+        "workerId": 9360091218670685309
+      },
+      {
+        "stage": "incomplete_wire_capture",
+        "workerId": 16961434882671632577
+      }
+    ]
+  }
+}

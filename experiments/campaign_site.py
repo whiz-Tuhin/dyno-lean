@@ -830,17 +830,17 @@ def snapshot(state: Path) -> dict:
             job.update(recorded_receipt(f"deepseek-v41-routing-{job['jobId']}.json"))
         if tracker.get("collection") == "rejected":
             status = "Slurm completed · Lean rejected the receipt"
+            receipt_name = f"deepseek-v41-routing-{job['jobId']}.json"
+            job.update(recorded_receipt(receipt_name))
             if residency and tracker.get("missedWarmPrefixes", 0) > 0:
                 status = (f"Lean rejected KV residency · router missed {tracker['missedWarmPrefixes']} warm prefixes · "
                           f"vLLM reported {tracker['engineWarmCachedTokens']} reused tokens per prefix")
-            receipt_name = f"deepseek-v41-routing-{job['jobId']}.json"
             evidence = read(campaign_dashboard.RESULTS / receipt_name)
             diagnostics = evidence.get("residencyRecheck", {}).get("details", {})
             if (residency and diagnostics.get("missedWarmPrefixes", 0) > 0 and
                     evidence.get("kind") == "deepseek-v41-event-residency-checked"):
                 status = (f"Lean rejected KV residency · router missed {diagnostics['missedWarmPrefixes']} warm prefixes · "
                           f"vLLM reported {diagnostics['engineWarmCachedTokens']} reused tokens per prefix")
-                job.update(recorded_receipt(receipt_name))
         if tracker.get("collection") == "inconclusive":
             if residency:
                 status = "Slurm completed · incomplete cache residency evidence"
@@ -870,6 +870,8 @@ def snapshot(state: Path) -> dict:
                 status += " · relay accepted stores in all 4 windows with zero indexed blocks"
             if wire_stages.get("store_seen_on_wire_without_relay_count") == 4:
                 status += " · stores captured in 4/4 windows without a matching relay count"
+            if wire_stages.get("incomplete_wire_capture") == 4:
+                status += " · wire capture incomplete in 4/4 windows"
         if job["state"] in {"PENDING", "RUNNING"}:
             if wire_capture and wire_control.get("status") == "passed" and wire_control.get("checkedSeeds") == 4:
                 status += " · CPU Mocker wire capture matched in 4/4 controls"
