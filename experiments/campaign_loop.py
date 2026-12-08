@@ -209,6 +209,7 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
     showcase = [
         "# Dyno-Lean benchmark thread draft", "",
         "We are using Lean checks and matched benchmarks to improve NVIDIA Dynamo.", "",
+        "[Short update for Dynamo engineering](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-vera-rubin/experiments/DYNAMO-TEAM-UPDATE.md)", "",
         "## Results backed by runs", "",
         "- **KV-transfer summary construction.** 7–9% lower median constructor time on the tested mixed-source inputs. "
         "[Paired component data](https://github.com/whiz-Tuhin/dyno-lean/blob/825ed8e/experiments/results/kv-transfer-cpu.json)",
