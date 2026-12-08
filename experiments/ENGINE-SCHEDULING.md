@@ -116,6 +116,14 @@ At 72 requests/s, separate GB300 jobs used the same 720-offer workload and the s
 | [4082976 · original order](results/gb300-sglang-loaded-4082976.json) | 0 | 2 | 99 | 108 |
 | [4083177 · reverse order](results/gb300-sglang-loaded-reverse-4083177.json) | 2 | 0 | 110 | 95 |
 
+### SGLang decode-only CUDA graph follow-up
+
+The best repeated queue-off setting used 512-token chunks and completed all 720 offers in both starts. P95 mean inter-token latency was **55.75–59.59 ms** against a 30 ms target, and p95 first-token latency was **216–270 ms** against a 150 ms target. The launcher disabled CUDA graphs. This leaves an engine-side question that the chunk and queue tests did not measure. [Original order](results/gb300-sglang-loaded-4082976.json) · [Reverse order](results/gb300-sglang-loaded-reverse-4083177.json)
+
+The follow-up keeps Dynamo queueing off, the chunk and maximum prefill budgets at 512 tokens, and the SGLang output reference fixed. It compares eager decode with full decode CUDA graphs while holding prefill graphs disabled and verifying matched KV capacity. Fresh eager A/A starts measure drift before opposite-order runs on independent GB300 nodes. The graph arm must show actual replay. The primary endpoint is p95 mean inter-token latency, with the original first-token, full-response, goodput, and exact-token checks. The first comparison retains the two aggregate workers so it can reuse the qualified baseline.
+
+The CPU-checked observer is pinned to the GB300 image source. It counts successful model forwards after replay or eager execution returns and records a snapshot on each side of the scored window. The next hardware packet needs to mount it and seal the two workers' snapshots. [SGLang observer](sglang_decode_graph.py)
+
 ## vLLM engine readmission and KV capacity
 
 The 80-token-prompt replay contains engine readmissions after Dynamo has already routed the request. The new `engine-replay-admission-completions` ledger checks that the initial engine admission follows any router queue release and precedes the first token. It then checks event order, ordinals, readmission flags, counters, and that all admissions occur by the recorded terminal time. This distinguishes an engine readmission from a second visit to the Dynamo router queue.
