@@ -1,0 +1,16 @@
+{
+  "archivedPrometheusSampleCount": 5,
+  "archivedRequestJoin": true,
+  "distinctNativeCapMeasured": true,
+  "fixtureSha256": "f6f46d4c9c6858618823fcd6e18ac270c309d284d17ce47fb8e99c25c748f1c5",
+  "imageSha256": "129e810e29106f3466ccbaab3f5820f7f43d1e36303ed56a5813a0cfa5042caf",
+  "instrumentedSchedulerSha256": "e37364831b09ca38c0dc563e75a8bb0e67bbf78b0f45f46c08d9220ad1d729de",
+  "originalSchedulerSha256": "b61fe4a8599fcafd8f35f644326b3926d36fc5aea1b73e9be754785fc1ff86ae",
+  "rejectedMissingStepSwappedRequestOverflowChangedSource": true,
+  "retainedArchivedVisibleControl": true,
+  "scope": "local synthetic queue data at the exact extracted native summation/assertion and return boundary",
+  "stageManifestSha256": "bf4f6f1a3a24b803fb683fb4854ac5382087f1086b9bee735751a23c713ed53f",
+  "syntheticIssuedTokens": 983048,
+  "syntheticSteps": 124,
+  "syntheticZeroSteps": 2
+}
