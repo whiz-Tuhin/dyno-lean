@@ -215,7 +215,7 @@ example (tokens : Nat) (busy : Option Bool)
 | --- | --- |
 | Lean theorem | Every bypass the guarded policy allows is also allowed by the static policy. Long prompts, a busy decoder, and missing prefill observations prevent bypass in the model. [Proofs](experiments/conditional_short_load_oracle.lean) |
 | Native differential test | Dynamo agreed with the executable model on 64 observed dispatches across both policy orders. The fixture included 127 and 128 tokens, idle and busy prefill, and both decode-guard states. The fixture served synthetic tokens. [Replay receipt](experiments/results/conditional-short-load-replay.json) |
-| Matched GPU measurement | Job 4083517 measured the earlier policy's timing and found output differences. A serving comparison for the guarded policy must measure its own token quality, goodput, and actual routes. [Holdout design and guarded follow-up](experiments/CONDITIONAL-LENGTH-HOLDOUT.md) |
+| Matched GPU measurement | Job 4083517 measured the earlier policy's timing and found output differences. The guarded follow-up kept long prompts remote and preserved all 4,320 outputs. Both comparisons qualified fewer requests under the guarded rule, and the static calibration varied by more than either difference. [Guarded GPU result](experiments/results/gb300-conditional-short-load-abba-4085803.json) |
 
 ## 5. Estimate the room for improvement
 
@@ -265,7 +265,7 @@ The reviewed claim matters as much as the proof. An agent could accurately prove
 
 | Next experiment | Lean's contribution | What the system must show |
 | --- | --- | --- |
-| Guarded routing on GB300 | Specify exactly which offers may change path, and use the complete ledger and output-reference gates to score the run. | Verify the routes on the same shuffled offers, measure latency and goodput at fixed output quality, and repeat on a second allocation if the first clears the control. |
+| Guarded routing on GB300 | Specify exactly which offers may change path, and use the complete ledger and output-reference gates to score the run. | The route and output checks passed. The performance screen did not pass. Use the measured drift and stage timings to design a more discriminating routing experiment. |
 | Prefill-to-decode handoff | Check that decode starts only after the right attempt has the whole prefix, even when cancel, completion, and retry events arrive out of order. | Join real attempt IDs across workers and verify that the adapter captures the relevant events. Measure transport wait, engine scheduling wait, and the cost of tracing. [Handoff proofs](DynamoVerification/HandoffReplay.lean) |
 | Engine scheduling on GB300 and Vera Rubin | Model admitted work, per-step token budgets, and resource ownership. Prove a capacity bound only when the model has a clear resource constraint. | Measure whether the candidate actually uses the added budget, then compare output quality, goodput, latency tails, and repeated work with the matched baseline. Extend a result to another engine or workload with a separate run. [Scheduling study](experiments/ENGINE-SCHEDULING.md) |
 

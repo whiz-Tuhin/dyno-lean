@@ -26,6 +26,8 @@ The short-load follow-up keeps the experimental 128-token cutoff and the same de
 
 The Lean model proves that every bypass under the new rule is also allowed by the static short-prompt rule. It also proves that long prompts and a closed decode guard prevent bypass. In the pinned Rust loopback test, the model agreed with 64 actual dispatches across both policy orders. The fixture covers 64, 127, 128 and 256 tokens, idle and busy prefill, and both decode-guard states. It checks recorded worker identities and handoffs. [Checked replay](results/conditional-short-load-replay.json)
 
+On GB300 job 4085803, all six starts completed all 720 offers with exact reference tokens. Every long prompt used remote prefill. In the two comparisons, 95 and 96 matching short offers switched from local prefill under the static policy to remote prefill with an observed idle prefill worker. The comparison counts were **520 to 504** and **598 to 497**, while the same-policy calibration moved from 510 to 634. The guarded candidate cleared the route and output checks and failed the performance screen. The guarded packet enabled targeted frontend decision logging in all six starts. These timings describe this allocation and logging configuration. [Checked GB300 result](results/gb300-conditional-short-load-abba-4085803.json)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh
