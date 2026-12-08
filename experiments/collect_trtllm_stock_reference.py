@@ -1,4 +1,4 @@
-"""Collect the single staged GB300 stock reference stability diagnostic."""
+"""Collect the sealed GB300 stock reference stability diagnostic."""
 
 import argparse
 import fcntl
@@ -17,13 +17,16 @@ from .collect_trtllm_prefill_overlap import fetch_artifacts, scheduler_status
 
 EXPERIMENT = "gb300-trtllm-stock-reference-stability"
 PLAN_SHA = "b55dc61f033ee1b2686d9a225a0cfd086e75977d3ef2fa2c006de4ce81e54095"
-MANIFEST_SHA = "6777d500524d7034da8c7d5cac6be6f419a0fa168b9e9f17f23b54be958a819f"
+STAGE_MANIFESTS = {
+    "6777d500524d7034da8c7d5cac6be6f419a0fa168b9e9f17f23b54be958a819f",
+    "2767a1667a85e6513d521d135df34488f72df47f4d17d82bc23b31ffbca62694",
+}
 COLLECTED = {"checked", "unengaged", "job_failed", "check_failed"}
 
 
 def verify(job: dict, captures: Path, scratch: Path) -> dict:
     stage = Path(job["staging"])
-    if (sha256((stage / "inputs.sha256").read_bytes()) != MANIFEST_SHA
+    if (sha256((stage / "inputs.sha256").read_bytes()) != job["stageManifestSha256"]
             or sha256((stage / "plan.json").read_bytes()) != PLAN_SHA):
         raise ValueError("the sealed stock diagnostic files have changed")
     subprocess.run(["sha256sum", "--strict", "-c", "inputs.sha256"], cwd=stage, check=True,
@@ -42,6 +45,7 @@ def verify(job: dict, captures: Path, scratch: Path) -> dict:
         raise ValueError(f"the stock capture checker rejected the receipt\n{validated.stderr[-2000:]}")
     result = read(check_dir / "checked.json")
     if (result["slurmJobId"] != job["jobId"] or result["planSha256"] != PLAN_SHA
+            or result["stageManifestSha256"] != job["stageManifestSha256"]
             or result["node"] not in (job["node"], job["node"] + ".lyris.clusters.nvidia.com")
             or result["sourceOverlapReceiptSha256"] != job["sourceOverlapReceiptSha256"]):
         raise ValueError("the checked stock result differs from the scheduled allocation")
@@ -52,7 +56,7 @@ def verify(job: dict, captures: Path, scratch: Path) -> dict:
 
 def publish(tracker: Path, job: dict, receipt: Path, result: dict) -> None:
     if (result["kind"] != EXPERIMENT or result["slurmJobId"] != job["jobId"] or result["planSha256"] != PLAN_SHA
-            or result["stageManifestSha256"] != MANIFEST_SHA or result["collection"] not in COLLECTED):
+            or result["stageManifestSha256"] != job["stageManifestSha256"] or result["collection"] not in COLLECTED):
         raise ValueError("the retained receipt differs from the sealed stock reference trial")
     job.update(collection=result["collection"], resultStatus=result["status"], completedArms=result["completedArms"],
                resultPath=str(receipt), resultSha256=sha256(receipt.read_bytes()), updatedAt=now())
@@ -75,7 +79,8 @@ def collect(state: Path) -> None:
         except BlockingIOError:
             return
         job = read(tracker)
-        if (job["jobId"] != job_id or job["cluster"] != "lyris" or job["stageManifestSha256"] != MANIFEST_SHA
+        manifest = job["stageManifestSha256"]
+        if (job["jobId"] != job_id or job["cluster"] != "lyris" or manifest not in STAGE_MANIFESTS
                 or job["planSha256"] != PLAN_SHA):
             raise ValueError("stock job tracker drifted from the sealed launch")
         if job.get("collection") in COLLECTED:
@@ -95,7 +100,7 @@ def collect(state: Path) -> None:
             return
         root = PurePosixPath(job["runtimeRoot"])
         remote = root / f"trtllm-stock-reference-{job_id}"
-        remote_stage = root / ("trtllm-stock-reference-" + MANIFEST_SHA[:8])
+        remote_stage = root / ("trtllm-stock-reference-" + manifest[:8])
         log = remote_stage / f"slurm-{job_id}.log"
         if (not root.is_relative_to("/lustre/fsw") or ".." in root.parts or str(remote) != job["remoteOutput"]
                 or str(remote_stage) != job["remoteStage"] or str(log) != job["remoteStdout"]):
@@ -118,7 +123,7 @@ def collect(state: Path) -> None:
                 reason, failure = f"Slurm ended with {slurm} ({code}).", "job_failed"
             result = {"schemaVersion": 1, "kind": EXPERIMENT, "slurmJobId": job_id, "status": failure,
                       "collection": failure, "completedArms": 0, "node": node, "reason": reason,
-                      "planSha256": PLAN_SHA, "stageManifestSha256": MANIFEST_SHA}
+                      "planSha256": PLAN_SHA, "stageManifestSha256": manifest}
             write_json(terminal, result)
             publish(tracker, job, terminal, result)
 
