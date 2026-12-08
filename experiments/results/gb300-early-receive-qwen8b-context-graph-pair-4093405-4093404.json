@@ -1,0 +1,237 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "inconclusive",
+  "jobs": [
+    "4093405",
+    "4093404"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "2cb0d02714479df8614fb30b8ad2f4764f0246da4bc2d90b1980bb1a4b2b2b0f",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "earlyReceiveModelReferenceSha256": "f48da1b91a4fff3beb1a3dced17b63fd7e8edcdd9c781fea716ced536db78563",
+    "earlyReceiveGraphRunnerSha256": "036a8f34b92e0b9f47404294cdfedaa2f99c3eee914506549c0094555b30d9da",
+    "earlyReceiveGraphContextCap": 272
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": false,
+  "distinctGpuSets": true,
+  "maxAbsAa": 4,
+  "signedContrasts": [
+    16,
+    19,
+    11,
+    0
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        -21.558999999999997,
+        -3.315000000000026
+      ],
+      "comparison": [
+        -115.362,
+        -115.28000000000002,
+        -113.039,
+        -108.84799999999998
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        3.5888571428571403,
+        -0.6201428571428593
+      ],
+      "comparison": [
+        -24.86714285714286,
+        -25.081714285714284,
+        -25.217714285714287,
+        -23.756
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        2.086999999999989,
+        -5.479999999999961
+      ],
+      "comparison": [
+        -262.48400000000004,
+        -263.567,
+        -262.863,
+        -251.402
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        0.092,
+        0.044999999999999984
+      ],
+      "comparison": [
+        -0.008000000000000007,
+        -0.023000000000000007,
+        -0.0050000000000000044,
+        -0.07100000000000001
+      ]
+    }
+  },
+  "p95WithinAa": true,
+  "decodeGraph": {
+    "engaged": true,
+    "arms": {
+      "abba": {
+        "baseline": {
+          "FULL": 0,
+          "NONE": 408,
+          "PIECEWISE": 0
+        },
+        "engineOnly": {
+          "FULL": 1920,
+          "NONE": 0,
+          "PIECEWISE": 0
+        },
+        "joint": {
+          "FULL": 1920,
+          "NONE": 0,
+          "PIECEWISE": 0
+        },
+        "routerOnly": {
+          "FULL": 0,
+          "NONE": 405,
+          "PIECEWISE": 0
+        }
+      },
+      "baab": {
+        "baseline": {
+          "FULL": 0,
+          "NONE": 404,
+          "PIECEWISE": 0
+        },
+        "engineOnly": {
+          "FULL": 1920,
+          "NONE": 0,
+          "PIECEWISE": 0
+        },
+        "joint": {
+          "FULL": 1920,
+          "NONE": 0,
+          "PIECEWISE": 0
+        },
+        "routerOnly": {
+          "FULL": 0,
+          "NONE": 420,
+          "PIECEWISE": 0
+        }
+      }
+    },
+    "graphOutputsStableAcrossOrders": true,
+    "candidateMismatchProfiles": [
+      [],
+      [],
+      [],
+      []
+    ],
+    "controlP95MeanItlMs": 3.588857,
+    "goodputWithinControls": true,
+    "leanInputs": {
+      "schemaVersion": 1,
+      "kind": "decode-graph-comparison",
+      "tailsClear": true,
+      "runtimeClear": false,
+      "meanItlControlsNs": [
+        3588857,
+        -620143
+      ],
+      "goodputControls": [
+        0,
+        4
+      ],
+      "contrasts": [
+        {
+          "fullGraphBatches": 1920,
+          "meanItlDeltaNs": -24867143,
+          "goodputDelta": 16
+        },
+        {
+          "fullGraphBatches": 1920,
+          "meanItlDeltaNs": -25081714,
+          "goodputDelta": 19
+        },
+        {
+          "fullGraphBatches": 1920,
+          "meanItlDeltaNs": -25217714,
+          "goodputDelta": 11
+        },
+        {
+          "fullGraphBatches": 1920,
+          "meanItlDeltaNs": -23756000,
+          "goodputDelta": 0
+        }
+      ]
+    },
+    "leanVerdict": {
+      "details": {},
+      "reason": "decode_graph_did_not_clear_gate",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "inconclusive"
+    },
+    "captureContextCap": 272,
+    "withinCaptureBound": {
+      "abba": {
+        "calibration": [
+          {
+            "baseline": "baseline",
+            "candidate": "routerOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ],
+        "comparison": [
+          {
+            "baseline": "baseline",
+            "candidate": "engineOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          },
+          {
+            "baseline": "routerOnly",
+            "candidate": "joint",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ]
+      },
+      "baab": {
+        "calibration": [
+          {
+            "baseline": "baseline",
+            "candidate": "routerOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ],
+        "comparison": [
+          {
+            "baseline": "baseline",
+            "candidate": "engineOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          },
+          {
+            "baseline": "routerOnly",
+            "candidate": "joint",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ]
+      }
+    },
+    "backendLogsSealed": true
+  },
+  "offeredRate": 24
+}

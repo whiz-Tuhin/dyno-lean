@@ -276,6 +276,14 @@ The pinned vLLM model state supplies the configured maximum context length to at
 
 The experiment tests whether a smaller capture bound preserves the original eager tokens while retaining graph replay. Both arms carry the smaller limit so that graph mode is the sole changing setting within each comparison. The result applies to this fixed short-context workload. The exact-output reference and the latency and goodput gates stay fixed.
 
+#### Matched 272-token decode graph result on GB300
+
+Jobs `4093405` and `4093404` completed **2,880 of 2,880 offers** with the frozen reference tokens. Across the four adjacent eager and graph comparisons, **zero of 960** paired offers changed tokens. The previous run at a 4,096-token limit had changed 30 of 240 outputs in each graph arm. The new launch receipts sealed the worker logs and verified the 272-token limit with `trtllm-gen` in every arm. [ABBA 4093405](results/gb300-early-receive-qwen8b-context-graph-abba-4093405.json) · [BAAB 4093404](results/gb300-early-receive-qwen8b-context-graph-baab-4093404.json)
+
+P95 of per-request mean inter-token latency fell from **27.59–29.05 ms to 3.83–3.85 ms**, an **86–87%** reduction. P95 first-token latency fell by **108.85–115.36 ms**. The four adjacent comparisons recorded **224 → 240**, **221 → 240**, **229 → 240**, and **240 → 240** exact-output requests within all latency targets per 240 offers. Each candidate replayed a full CUDA graph in all 1,920 decode forwards.
+
+Lean returned **inconclusive** under the original protocol. It required at least one observed early dispatch in every candidate arm. Early receive was enabled throughout, and the counter recorded **239 of 240 offers per eager arm** and **zero per graph arm**. The counters establish the change in observed dispatch behavior. A request-level handoff trace would be needed to explain it. [Checked pair and Lean inputs](results/gb300-early-receive-qwen8b-context-graph-pair-4093405-4093404.json)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh
