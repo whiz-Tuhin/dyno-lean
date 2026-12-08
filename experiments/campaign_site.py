@@ -27,6 +27,7 @@ from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as 
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_sglang_graph_smoke import PREFIX as SGLANG_GRAPH
 from .collect_sglang_graph_smoke import LOADED_STEP_TRACE_PREFIX as SGLANG_LOADED_STEP_TRACE
+from .collect_sglang_graph_smoke import PEER_REPLAY_PREFIX as SGLANG_PEER_REPLAY
 from .collect_sglang_graph_smoke import STEP_TRACE_PREFIX as SGLANG_STEP_TRACE
 from .sglang_graph_smoke import WINDOW_US as SGLANG_GRAPH_WINDOW_US
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
@@ -536,6 +537,7 @@ def snapshot(state: Path) -> dict:
     for prefix, title in (
         (SGLANG_STEP_TRACE, "GB300 SGLang token differences by graph replay bucket"),
         (SGLANG_LOADED_STEP_TRACE, "GB300 SGLang token differences under continuous arrivals"),
+        (SGLANG_PEER_REPLAY, "GB300 SGLang token differences with a controlled peer swap"),
     ):
         for order in ("abba", "baab"):
             namespace = prefix + order
@@ -747,7 +749,12 @@ def snapshot(state: Path) -> dict:
         result = tracker.get("result")
         if tracker.get("collection") == "checked" and result:
             status = f"Checked · {result['checkedOffers']} offers joined to native tokens"
-            job["result"] = {key: result[key] for key in ("checkedOffers", "sameNativeDifferentVisible", "bySamplingSeed")}
+            if result.get("sameNativeAcrossSeeds") is False:
+                status += f" · both seeds repeat and differ at token {result['firstCrossSeedDifference']}"
+            job["result"] = {key: result[key] for key in ("checkedOffers", "sameNativeDifferentVisible", "bySamplingSeed",
+                                                         "sameNativeAcrossSeeds", "firstCrossSeedDifference", "slurmState")
+                             if key in result}
+            job.update(recorded_receipt(f"vera-rubin-native-output-controls-{job['jobId']}.json"))
         hardware_checks.append({"title": title, "collection": tracker.get("collection"), **job})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],

@@ -1,6 +1,7 @@
 """Collect and independently recheck the submitted GB300 SGLang decode graph jobs."""
 
 import argparse
+from collections import Counter
 import fcntl
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ from time import sleep
 from dynosim.capture import json_bytes, sha256
 from .campaign_loop import DEFAULT_STATE, ROOT, now, write_json
 from .check_sglang_loaded_step_trace import STEP_MANIFEST, TRACE_INPUTS, check as check_loaded_step, pair as loaded_pair
+from .check_sglang_peer_replay import check as check_peer_replay
 from .check_sglang_step_trace import FILES as STEP_TRACE_FILES, check as check_step
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
 from .sglang_graph_smoke import ORDERS, TRIAL_FILES, combine, readback
@@ -20,6 +22,8 @@ from .sglang_graph_smoke import ORDERS, TRIAL_FILES, combine, readback
 PREFIX = "gb300-sglang-decode-graph-"
 STEP_TRACE_PREFIX = "gb300-sglang-step-trace-"
 LOADED_STEP_TRACE_PREFIX = "gb300-sglang-loaded-step-trace-"
+PEER_REPLAY_PREFIX = "gb300-sglang-peer-replay-"
+TARGETED_CHECKERS = {STEP_TRACE_PREFIX: check_step, PEER_REPLAY_PREFIX: check_peer_replay}
 CHECKER = ROOT / ".lake/build/bin/dyno-lean"
 
 
@@ -70,7 +74,7 @@ def collect_order(state: Path, sequence: str, *, prefix: str = PREFIX) -> dict |
             if not captures.exists():
                 archive = work / "capture.tar.gz"
                 # The four sealed allocation/launch files are already under arms.
-                files = {name for name in (STEP_TRACE_FILES if prefix == STEP_TRACE_PREFIX else TRIAL_FILES)
+                files = {name for name in (STEP_TRACE_FILES if prefix in TARGETED_CHECKERS else TRIAL_FILES)
                          if not name.startswith("arms/")}
                 check_supplement = ""
                 if prefix == LOADED_STEP_TRACE_PREFIX:
@@ -84,8 +88,8 @@ def collect_order(state: Path, sequence: str, *, prefix: str = PREFIX) -> dict |
                     bundle.extractall(work / "captures", filter="data")
                 (work / "captures").rename(captures)
             try:
-                if prefix == STEP_TRACE_PREFIX:
-                    result = check_step(captures, stage, job["inputsManifestSha256"], identifier)
+                if prefix in TARGETED_CHECKERS:
+                    result = TARGETED_CHECKERS[prefix](captures, stage, job["inputsManifestSha256"], identifier)
                     if result["sequence"] != sequence:
                         raise ValueError("SGLang diagnostic order differs from its tracker")
                     result.update(slurmJobId=identifier, planSha256=job["planSha256"])
@@ -150,6 +154,24 @@ def collect(state: Path, *, prefix: str = PREFIX) -> dict | None:
         return None
     if prefix == STEP_TRACE_PREFIX:
         result = combine_step_traces(rows)
+    elif prefix == PEER_REPLAY_PREFIX:
+        first, second = rows
+        if (first["programSha256"] != second["programSha256"]
+                or set(first["allocatedGpuUuids"]) & set(second["allocatedGpuUuids"])):
+            raise ValueError("peer replay requires the same program on distinct GB300 allocations")
+        totals = Counter()
+        for row in rows:
+            for contrast in row["contrasts"]:
+                for cell in contrast["matchedPrefixContrasts"]:
+                    totals[(contrast["mode"], cell["original"], cell["substitute"])] += cell["pairs"]
+        result = {"kind": "gb300-sglang-peer-replay-pair", "schemaVersion": 1,
+                  "status": "checked_device_diagnostic" if totals else "inconclusive",
+                  "slurmJobIds": [row["slurmJobId"] for row in rows],
+                  "programSha256": first["programSha256"], "servingQualityVerdict": None,
+                  "priorServingGate": first["priorServingGate"], "originalServingGate": first["originalServingGate"],
+                  "matchedPrefixContrasts": [{"mode": mode, "original": old, "substitute": new, "pairs": n}
+                                             for (mode, old, new), n in sorted(totals.items())],
+                  "orders": {row["sequence"]: row["contrasts"] for row in rows}}
     elif prefix == LOADED_STEP_TRACE_PREFIX:
         if any(row.get("status") == "inconclusive" for row in rows):
             result = {"kind": "gb300-sglang-loaded-step-diagnostic-pair", "status": "inconclusive",
@@ -176,6 +198,8 @@ def main() -> int:
                             default=PREFIX, help="collect the targeted graph-token diagnostic")
     diagnostic.add_argument("--loaded-step-trace", dest="prefix", action="store_const", const=LOADED_STEP_TRACE_PREFIX,
                             help="collect the original-load graph-token diagnostic")
+    diagnostic.add_argument("--peer-replay", dest="prefix", action="store_const", const=PEER_REPLAY_PREFIX,
+                            help="collect the controlled peer-swap diagnostic")
     args = parser.parse_args()
     while True:
         try:

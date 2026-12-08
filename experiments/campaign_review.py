@@ -75,7 +75,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
-                   collect_sglang_graph_smoke.LOADED_STEP_TRACE_PREFIX)
+                   collect_sglang_graph_smoke.LOADED_STEP_TRACE_PREFIX, collect_sglang_graph_smoke.PEER_REPLAY_PREFIX)
 
 
 def hardware_evidence_dirs(state: Path) -> list[Path]:
@@ -114,7 +114,7 @@ def review_inputs(state: Path) -> list[Path]:
     tracked = campaign_loop.ROOT / "experiments"
     plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md",
                                          "LIVE-SERVING.md", "VERA-RUBIN.md", "CONDITIONAL-LENGTH-HOLDOUT.md",
-                                         "SGLANG-TOKEN-DRIFT.md")]
+                                         "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
@@ -155,6 +155,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_trtllm_stock_reference.EXPERIMENT).glob("*/results.json"))[-3:])
     hardware.extend(sorted((state / collect_rubin_scheduler_issue.KIND).glob("*/results.json"))[-3:])
     hardware.extend(sorted((state / collect_short_load_build.TRACKER).glob("*/same-wheel-recipe.json"))[-3:])
+    hardware.extend(sorted((state / "vera-rubin-native-output-controls").glob("*/result.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
     hardware.extend(path for path in early_pairs if path.is_file())
