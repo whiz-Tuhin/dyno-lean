@@ -58,6 +58,19 @@ The early-receive comparison uses the pinned EngineCore overlay in both modes. T
 
 The sealed workload runs fresh A/A starts followed by ABBA on one allocation and BAAB on another, always at P512/D512 with the original 720 offers. Lean independently scores all six ledgers per allocation from the exact reference and client limits. The pair qualifies when all four signed goodput differences exceed the larger absolute A/A difference, both candidates in each allocation dispatch receives early, and client p95 regressions stay within the corresponding observed A/A ranges. The counters establish model submission and do not timestamp the first device instruction. [Packet builder](prepare_early_receive.py) · [Collector and verdict](collect_early_receive.py)
 
+### Matched early-receive result on GB300
+
+The candidate qualified in all four comparisons on Qwen3-0.6B with vLLM 0.34.0, one prefill GPU and one decode GPU, and 72 offered requests/s. Each candidate start recorded **719 early dispatches** across 720 offered requests. Each 10.5-second arm accounted for 42 allocated GPU-seconds. All 8,640 offered requests across both allocations, including the A/A arms, completed with the exact reference output. [ABBA job 4086498](results/gb300-early-receive-abba-4086498.json) · [BAAB job 4086497](results/gb300-early-receive-baab-4086497.json) · [Pair verdict](results/gb300-early-receive-pair-4086498-4086497.json)
+
+| Run order | Baseline → candidate within SLO | p95 first-token latency |
+| --- | ---: | ---: |
+| ABBA, first pair | 250 → 719 | 170.76 → 123.73 ms |
+| ABBA, second pair | 261 → 720 | 172.51 → 123.94 ms |
+| BAAB, first pair | 424 → 720 | 162.64 → 121.46 ms |
+| BAAB, second pair | 489 → 720 | 160.08 → 123.09 ms |
+
+The four gains were **47% to 188%** in exact-output SLO goodput. The smallest change was **+231** requests per window. The largest stock A/A change was **164**. Client p95 response latency improved **35.25 to 46.29 ms**, and the largest p95 inter-token regression was **0.65 ms**, within the **0.98 ms** stock A/A range. The paired result supports the one-prefill, one-decode recipe at this load. The next test should keep the gate and score fixed while varying the workload and checking GPU utilization and overlap.
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

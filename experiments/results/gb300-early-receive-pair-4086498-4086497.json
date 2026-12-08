@@ -1,0 +1,80 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "qualified_gain",
+  "jobs": [
+    "4086498",
+    "4086497"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "2cb0d02714479df8614fb30b8ad2f4764f0246da4bc2d90b1980bb1a4b2b2b0f",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    }
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": true,
+  "distinctGpuSets": true,
+  "maxAbsAa": 164,
+  "signedContrasts": [
+    469,
+    459,
+    296,
+    231
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        45.635999999999996,
+        -23.661999999999978
+      ],
+      "comparison": [
+        -47.027,
+        -48.56800000000001,
+        -41.18400000000001,
+        -36.982
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        -0.23628571428571377,
+        -0.9792857142857123
+      ],
+      "comparison": [
+        -0.02142857142857224,
+        0.15742857142857147,
+        0.6461428571428591,
+        0.5541428571428568
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        36.543000000000006,
+        -29.59899999999999
+      ],
+      "comparison": [
+        -45.377999999999986,
+        -46.293000000000006,
+        -37.24100000000004,
+        -35.254999999999995
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        -0.01200000000000001,
+        -0.05399999999999999
+      ],
+      "comparison": [
+        -0.01899999999999999,
+        -0.048,
+        -0.009000000000000008,
+        0.019000000000000017
+      ]
+    }
+  },
+  "p95WithinAa": true
+}
