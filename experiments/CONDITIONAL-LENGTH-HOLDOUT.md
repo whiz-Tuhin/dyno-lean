@@ -292,6 +292,10 @@ This follow-up holds the decode limit at 272 tokens with `trtllm-gen` and keeps 
 
 The checker verifies the runtime setting and both counter snapshots in every arm. For a result to qualify, all arms must match the frozen outputs, the graph arms must replay full graphs in at least half their measured forwards, and the four p95 improvements must exceed eager A/A variation. Goodput and the other latency tails must also stay within the original control bounds. A passing result would establish that graphs can improve this workload with early receive disabled. The earlier experiment keeps its original verdict. [Python evidence checker](collect_early_receive.py) · [Lean paired-latency gate](../DynamoVerification/HandoffWake.lean)
 
+The next design to test keeps the service's context limit at 4,096 and captures the fast graph with a 272-token attention bound. Before dispatch, the runner would compute the same CPU upper bound used by eager attention, `computed tokens + scheduled tokens`, for each live request. It would replay the graph only if every request fits. A mixed batch containing one longer request would run eagerly without truncating its context. The first experiment would exercise single-rank decoding at the boundary, then mix requests just below and above it under load.
+
+The `dyno-lean check-decode-graph-bound` command checks batch records against that rule. Lean proves that every request in a permitted batch fits whenever the reported computed-token bound is sound. The GPU follow-up still needs to join those records to the realized forwards and check exact tokens, graph engagement, and the latency cost of switching to eager execution. [Lean bound check and theorem](../DynamoVerification/HandoffWake.lean)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

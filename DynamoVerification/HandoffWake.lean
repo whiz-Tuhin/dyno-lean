@@ -285,4 +285,29 @@ example : checkPairedLatency true true [12, -18] [1, -4] (List.replicate 4 ⟨6,
 example : checkPairedLatency true true [12, -18] [1, -4] (List.replicate 4 ⟨6, -18, -4⟩) = false := by decide
 example : checkPairedLatency true true [12, -18] [1, -4] (List.replicate 4 ⟨0, -19, -4⟩) = false := by decide
 
+structure DecodeGraphRequest where
+  computedUpperBound : Nat
+  scheduled : Nat
+
+/-- A graph captured at `bound` can only replay when every live row fits. -/
+def decodeGraphFits (bound : Nat) (requests : List DecodeGraphRequest) : Bool :=
+  !requests.isEmpty && requests.all (fun row => decide (0 < row.scheduled ∧ row.computedUpperBound + row.scheduled ≤ bound))
+
+theorem graphReplayFitsContext (bound : Nat) (requests : List DecodeGraphRequest)
+    (fits : decodeGraphFits bound requests = true) (row : DecodeGraphRequest) (present : row ∈ requests)
+    (computed : Nat) (upper : computed ≤ row.computedUpperBound) :
+    computed + row.scheduled ≤ bound := by
+  have rowFits := (List.all_eq_true.mp (Bool.and_eq_true_iff.mp fits).2) row present
+  exact Nat.le_trans (Nat.add_le_add_right upper _) (of_decide_eq_true rowFits).2
+
+structure DecodeGraphStep where
+  replayed : Bool
+  requests : List DecodeGraphRequest
+
+def checkDecodeGraphBounds (bound : Nat) (batches : List DecodeGraphStep) : Bool :=
+  decide (0 < bound) && !batches.isEmpty && batches.all (fun step => !step.replayed || decodeGraphFits bound step.requests)
+
+example : checkDecodeGraphBounds 272 [⟨true, [⟨271, 1⟩]⟩, ⟨false, [⟨272, 1⟩]⟩] = true := by decide
+example : checkDecodeGraphBounds 272 [⟨true, [⟨16, 1⟩, ⟨272, 1⟩]⟩] = false := by decide
+
 end DynamoVerification.HandoffWake

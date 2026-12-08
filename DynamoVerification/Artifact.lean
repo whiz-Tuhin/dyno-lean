@@ -499,6 +499,23 @@ def checkReadyFirstArtifacts (observations : Json) : Verdict := checkLatencyComp
 
 def checkDecodeGraphArtifacts (observations : Json) : Verdict := checkLatencyComparison observations true
 
+def checkDecodeGraphBoundArtifacts (observations : Json) : Verdict :=
+  let decoded : Except String (Nat × List HandoffWake.DecodeGraphStep) := do
+    header observations "decode-graph-context-bound"
+    let bound : Nat ← field observations "captureContextTokens"
+    let batches ← rows observations "batches" fun batch => do
+      let requests ← rows batch "requests" fun row => do
+        return ⟨← field row "computedUpperBound", ← field row "scheduled"⟩
+      return ⟨← field batch "replayed", requests⟩
+    return (bound, batches)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (bound, batches) =>
+    if HandoffWake.checkDecodeGraphBounds bound batches then
+      ⟨.accepted, "decode_graph_context_bound_holds", [("checkedBatches", toJson batches.length)], none⟩
+    else
+      ⟨.rejected, "invalid_decode_graph_context_bound", [], none⟩
+
 private def checkPickerCases (json : Json) : Except String Verdict := do
   header json "worker-picker-sampling"
   let cases ← rows json "cases" fun value => do
