@@ -73,14 +73,15 @@ def qwen8b_planned_load(plan: dict, reference_bytes: bytes) -> dict:
 
 
 def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: bool = False,
-          qwen8b_reference: bool = False, qwen8b_inputs: Path | None = None) -> None:
+          qwen8b_reference: bool = False, qwen8b_inputs: Path | None = None,
+          decode_capacity: bool = False) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
     with TemporaryDirectory(dir=output.parent) as folder:
         common = Path(folder) / "common"
         common.mkdir()
-        core = compose_core(core_source)
+        core = compose_core(core_source, capture_capacity=decode_capacity)
         (common / "core.py").write_bytes(core)
         (common / "runtime-inputs.sha256").write_text("".join(
             f"{source['runtimeInputSha256'][key]}  {name}\n" for key, name in RUNTIME_FILES.items()))
@@ -92,8 +93,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
             shutil.copyfile(ROOT / "experiments/ops" / name, common / target)
         packet = Path(folder) / "packet"
         packet.mkdir()
-        router, engine_baseline = early_receive_factors("baseline")
-        _, engine_candidate = early_receive_factors("engineOnly")
+        router, engine_baseline = early_receive_factors("baseline", decode_capacity)
+        _, engine_candidate = early_receive_factors("engineOnly", decode_capacity)
         orders = {"reference": EARLY_RECEIVE_ORDERS["abba"]} if qwen8b_reference else EARLY_RECEIVE_ORDERS
         for sequence, order in orders.items():
             phase = packet / sequence
@@ -102,8 +103,10 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
             plan.update(armOrder=order, calibrationOrder=["baseline", "routerOnly"],
                         routerBaseline=router, routerCandidate=router, engineBaseline=engine_baseline,
                         engineCandidate=engine_candidate, earlyReceiveCoreSha256=sha256(core), earlyReceiveSourcePlanSha256=source_sha)
-            if holdout_load:
+            if holdout_load or decode_capacity:
                 plan.update(earlyReceiveLoadRps=EARLY_RECEIVE_HOLDOUT_LOAD, requests=holdout_requests(plan["requests"]))
+            if decode_capacity:
+                plan["earlyReceiveDecodeCapacity"] = True
             if qwen8b_reference:
                 plan = reference_plan(plan)
             if qwen8b_inputs is not None:
@@ -131,6 +134,7 @@ if __name__ == "__main__":
     mode.add_argument("--holdout-load", action="store_true")
     mode.add_argument("--qwen8b-reference", action="store_true")
     mode.add_argument("--qwen8b-inputs", type=Path)
+    mode.add_argument("--decode-capacity", action="store_true")
     args = parser.parse_args()
     stage(args.source_plan, args.core_source, args.output, holdout_load=args.holdout_load,
-          qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs)
+          qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs, decode_capacity=args.decode_capacity)

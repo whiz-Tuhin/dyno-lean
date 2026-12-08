@@ -23,7 +23,8 @@ from types import SimpleNamespace
 
 from dynosim.capture import json_bytes
 from .gb300_handoff_metrics import checked_conditional_config, conditional_factors, registered_split_budgets, split_budget_factors
-from .live_engine_codesign import ARMS, PROBE_ON_ARMS, capture, early_receive_factors, load_plan, request_body, require_factors
+from .live_engine_codesign import (ARMS, DECODE_RUNNER_SLOTS, PROBE_ON_ARMS, capture, decode_admission_limit,
+                                  early_receive_enabled, early_receive_factors, load_plan, request_body, require_factors)
 from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for_model
 
 
@@ -308,6 +309,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     buffered_readiness = handoff_readiness or capture_readiness and plan.get("bufferDecodeReadiness", False)
     capture_nixl = "nixlReceiveProbeSha256" in plan
     early_receive = "earlyReceiveCoreSha256" in plan
+    capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
     sglang_capacity = args.sglang_prefill_tokens
     advertised_budget = budget if sglang_capacity is None else sglang_capacity
     threshold, token_limit = queue_settings(args, arm, advertised_budget)
@@ -404,9 +406,12 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         if plan.get("nixlCoreReceive", False):
                             engine_env["DYNO_LEAN_NIXL_CORE_TIMING"] = "1"
                     if early_receive and role == "decode":
-                        engine_env.update(DYNO_LEAN_EARLY_RECEIVE="1" if arm in PROBE_ON_ARMS else "0",
+                        engine_env.update(DYNO_LEAN_EARLY_RECEIVE="1" if early_receive_enabled(arm, capacity_trial) else "0",
                                           DYNO_LEAN_EARLY_RECEIVE_FIFO=str(early_fifo),
                                           DYNO_LEAN_EARLY_RECEIVE_OUTPUT=str(output))
+                        if capacity_trial:
+                            worker_args[worker_args.index("--max-num-seqs") + 1] = str(DECODE_RUNNER_SLOTS)
+                            worker_args.extend(["--max-num-active-seqs", str(decode_admission_limit(arm))])
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
                         role_commands[role] = worker_args
@@ -434,8 +439,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 runtime["readinessProbeEnabled"] = handoff_readiness
                 runtime["router"], runtime["engine"] = split_budget_factors(role_budgets, handoff_readiness)
             if early_receive:
-                runtime["earlyReceiveEnabled"] = arm in PROBE_ON_ARMS
-                runtime["router"], runtime["engine"] = early_receive_factors(arm)
+                runtime["earlyReceiveEnabled"] = early_receive_enabled(arm, capacity_trial)
+                runtime["router"], runtime["engine"] = early_receive_factors(arm, capacity_trial)
             if topology == "disaggregated":
                 runtime["verifiedHandoffRoute"] = check_handoff_route(port, plan, runtime)
             if sglang_capacity is not None:
@@ -574,6 +579,7 @@ def main():
         parser.error("split-role budget mode differs from the sealed plan")
     conditional = "conditionalRouteTrial" in plan
     early_receive = "earlyReceiveCoreSha256" in plan
+    capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
     if (conditional or early_receive) and (args.base_budget != 512 or args.engine_budget != 512 or args.gpu_devices != "0,1"
             or (args.block_size, args.max_seqs, args.max_model_len, args.gpu_memory_utilization, args.warmup)
             != (16, 16, 4096, 0.35, 8)):
@@ -643,7 +649,7 @@ def main():
         if conditional:
             require_factors(plan, arm, *conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan, plan["conditionalRouteTrial"]))
         elif early_receive:
-            require_factors(plan, arm, *early_receive_factors(arm))
+            require_factors(plan, arm, *early_receive_factors(arm, capacity_trial))
         elif role_budgets is not None:
             probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
             require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))

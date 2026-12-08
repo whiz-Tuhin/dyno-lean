@@ -36,6 +36,22 @@ theorem earlyConsumeNeedsCopyAndAttempt (blocks : Nat) (state : State) (attempt 
     simpa [canConsumeEarly] using eligible
   exact ⟨guard.1, (Bool.and_eq_true_iff.mp guard.2).1 |> beq_iff_eq.mp⟩
 
+/-- Upper bound on new admissions for one step, with the other scheduling constraints omitted. -/
+def admittedReadyBound (running activeLimit ready : Nat) : Nat :=
+  min ready (activeLimit - running)
+
+theorem aFullStepCannotAdmit (running activeLimit ready : Nat) (full : activeLimit ≤ running) :
+    admittedReadyBound running activeLimit ready = 0 := by
+  simp [admittedReadyBound, Nat.sub_eq_zero_of_le full]
+
+theorem admittedReadyBoundPreservesLimit (running activeLimit ready : Nat) (fits : running ≤ activeLimit) :
+    running + admittedReadyBound running activeLimit ready ≤ activeLimit := by
+  have bounded := Nat.min_le_right ready (activeLimit - running)
+  unfold admittedReadyBound
+  omega
+
+example : admittedReadyBound 16 16 48 = 0 ∧ admittedReadyBound 16 24 48 = 8 := by decide
+
 /-- Check the whole trace, then identify verified receives that make the current prefix ready. -/
 def notifications (blocks capacity : Nat) (events : List TimedEvent) : Option (List (Nat × Nat)) := do
   let _ ← (check blocks capacity events).toOption

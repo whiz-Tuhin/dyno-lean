@@ -15,11 +15,12 @@ FIELDS = ("receiveBatches", "copyPending", "earlyBatches", "earlyRequests", "ear
 
 
 class ReceiveGate:
-    def __init__(self, mode: str, fifo: Path, output: Path):
+    def __init__(self, mode: str, fifo: Path, output: Path, scheduler_capacity: tuple[int, int] | None):
         self.enabled = mode == "1"
         self.fifo, self.output = fifo, output
         self.copy_pending = 0
         self.early = (0, 0, 0)
+        self.scheduler_capacity = scheduler_capacity
         from vllm.v1.executor.uniproc_executor import AsyncOutputFuture
         from vllm.v1.request import RequestStatus
         from vllm.v1.worker.gpu.async_utils import AsyncOutput
@@ -30,14 +31,15 @@ class ReceiveGate:
         Thread(target=self.snapshot, daemon=True, name="dyno-lean-early-receive").start()
 
     @classmethod
-    def from_env(cls):
+    def from_env(cls, scheduler=None):
         mode = os.environ.get("DYNO_LEAN_EARLY_RECEIVE")
         if mode is None:
             return None
         if mode not in {"0", "1"}:
             raise ValueError("expected early receive setting 0 or 1")
+        capacity = (scheduler.max_num_running_reqs, scheduler.max_num_active_reqs) if scheduler is not None else None
         return cls(mode, Path(os.environ["DYNO_LEAN_EARLY_RECEIVE_FIFO"]),
-                   Path(os.environ["DYNO_LEAN_EARLY_RECEIVE_OUTPUT"]))
+                   Path(os.environ["DYNO_LEAN_EARLY_RECEIVE_OUTPUT"]), capacity)
 
     def snapshot(self) -> None:
         for name in (BEFORE, AFTER):
@@ -50,8 +52,10 @@ class ReceiveGate:
             pending = self.copy_pending
             counts = {"receiveBatches": pending + batches, "copyPending": pending,
                       "earlyBatches": batches, "earlyRequests": requests, "earlyDispatchedRequests": dispatched}
-            temp.write_bytes(json_bytes({"schemaVersion": 1, "enginePid": os.getpid(),
-                                         "enabled": self.enabled, "counts": counts}))
+            record = {"schemaVersion": 1, "enginePid": os.getpid(), "enabled": self.enabled, "counts": counts}
+            if self.scheduler_capacity is not None:
+                record["schedulerCapacity"] = self.scheduler_capacity
+            temp.write_bytes(json_bytes(record))
             temp.replace(target)
 
     def ready_requests(self, engine) -> frozenset[str] | None:
@@ -83,7 +87,7 @@ class ReceiveGate:
         self.early = (batches, drained, dispatched + requests)
 
 
-def compose_core(source: Path) -> bytes:
+def compose_core(source: Path, *, capture_capacity: bool = False) -> bytes:
     raw = source.read_bytes()
     if sha256(raw) != CORE_SOURCE_SHA256:
         raise ValueError("EngineCore does not match the measured GB300 image source")
@@ -104,9 +108,10 @@ def compose_core(source: Path) -> bytes:
     ), source.name).decode()
     code = code[:start] + "    " + batch + code[end:]
     step = "        outputs, model_executed = self.step_fn()"
+    scheduler = "self.scheduler" if capture_capacity else ""
     return patch_source(code, (
         (imports, "from experiments.vllm_early_receive import ReceiveGate\n" + imports),
-        (init, init + "\n        self._early_receive = ReceiveGate.from_env()"),
+        (init, init + f"\n        self._early_receive = ReceiveGate.from_env({scheduler})"),
         (step, "        gate = self._early_receive\n"
                "        if gate is not None and (receives := gate.ready_requests(self)):\n"
                "            ready_outputs, _ = self.step_with_batch_queue(receive_only=True)\n"
@@ -118,12 +123,13 @@ def compose_core(source: Path) -> bytes:
     ), source.name)
 
 
-def observed_delta(directory: Path, expected: bool) -> dict:
+def observed_delta(directory: Path, expected: bool, *, capacity: tuple[int, int] | None = None) -> dict:
     initial, final = [json.loads((directory / name).read_bytes()) for name in (BEFORE, AFTER)]
     for row in (initial, final):
         counts = row["counts"]
         if (row["schemaVersion"] != 1 or row["enabled"] is not expected or type(row["enginePid"]) is not int
                 or row["enginePid"] <= 0 or counts.keys() != set(FIELDS)
+                or row.get("schedulerCapacity") != (list(capacity) if capacity is not None else None)
                 or any(type(value) is not int or value < 0 for value in counts.values())):
             raise ValueError("invalid early-receive counter snapshot")
     counts = {key: final["counts"][key] - initial["counts"][key] for key in FIELDS}

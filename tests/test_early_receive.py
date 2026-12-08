@@ -43,6 +43,7 @@ class EarlyReceiveTests(unittest.TestCase):
             gate = object.__new__(ReceiveGate)
             gate.fifo, gate.output = path / "scores.fifo", path
             gate.enabled, gate.copy_pending, gate.early = True, 1, (1, 2, 1)
+            gate.scheduler_capacity = (32, 24)
             os.mkfifo(gate.fifo, 0o600)
             thread = Thread(target=gate.snapshot, daemon=True)
             thread.start()
@@ -53,5 +54,7 @@ class EarlyReceiveTests(unittest.TestCase):
             flush_readiness(gate.fifo, path / AFTER, (), receipt=path / AFTER)
             thread.join(timeout=2)
             self.assertFalse(thread.is_alive())
-            self.assertEqual(observed_delta(path, True), {"receiveBatches": 2, "copyPending": 1,
+            self.assertEqual(observed_delta(path, True, capacity=(32, 24)), {"receiveBatches": 2, "copyPending": 1,
                 "earlyBatches": 1, "earlyRequests": 3, "earlyDispatchedRequests": 2})
+            with self.assertRaisesRegex(ValueError, "counter snapshot"):
+                observed_delta(path, True, capacity=(32, 16))

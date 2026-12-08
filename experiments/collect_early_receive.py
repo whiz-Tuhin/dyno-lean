@@ -19,7 +19,9 @@ from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 
 PREFIX = "gb300-early-receive-"
 QWEN8B_COHORT = PREFIX + "qwen8b-"
-COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_COHORT: EARLY_RECEIVE_QWEN8B_LOAD}
+CAPACITY_COHORT = PREFIX + "capacity96-"
+COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
+           CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD}
 TRIAL = {"plan.json", "inputs.sha256", "input-sha256.txt", "gpus.csv", "arms/allocation.json", "arms/launch-receipt.json"}
 TAILS = ("ttftMs", "meanItlMs", "responseMs", "dispatchDelayMs")
 PAIRS = (("baseline", "engineOnly"), ("routerOnly", "joint"))
@@ -84,6 +86,18 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     quality = all(score["qualityReferenceComplete"] and all(row["qualityMismatches"] == 0
                   for row in score["arms"].values()) for score in (aa, ab))
     engagement = {arm: result["earlyReceive"] for arm, result in ab["gb300"]["arms"].items()}
+    capacity_evidence = {}
+    if plan.get("earlyReceiveDecodeCapacity"):
+        def over_16_tokens(arm: dict) -> int:
+            decode = next(worker for worker in arm["handoffCounters"] if worker["role"] == "decode")
+            return decode["engineIterations"] - decode["iterationsLe16"]
+
+        comparison_steps = {arm: over_16_tokens(result) for arm, result in ab["gb300"]["arms"].items()}
+        calibration_steps = {arm: over_16_tokens(result) for arm, result in aa["gb300"]["arms"].items()}
+        cache_layouts = {tuple(arm["reportedKvBlocks"]) for trial in (aa, ab) for arm in trial["gb300"]["arms"].values()}
+        deployed = all(comparison_steps[baseline] == 0 < comparison_steps[candidate] for baseline, candidate in PAIRS)
+        capacity_evidence = {"comparisonStepsAbove16Tokens": comparison_steps, "calibrationStepsAbove16Tokens": calibration_steps,
+                             "engaged": deployed and not any(calibration_steps.values()), "matchedKvBlocks": len(cache_layouts) == 1}
     return {"schemaVersion": 1, "kind": PREFIX + "order", "slurmJobId": job, "sequence": sequence, "planSha256": plan_sha,
             "matchedInputs": {key: plan[key] for key in ("earlyReceiveCoreSha256", "earlyReceiveSourcePlanSha256",
                                                         "nativeCoreSha256", "modelConfigSha256", "runtimeInputSha256",
@@ -92,6 +106,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
             "signedContrasts": [ab["leanVerdict"]["details"][name] for name in ("firstEngineContrast", "secondEngineContrast")],
             "calibration": aa, "comparison": ab,
+            **({"decodeCapacity": capacity_evidence} if capacity_evidence else {}),
             **({"offeredRate": plan["earlyReceiveLoadRps"]} if "earlyReceiveLoadRps" in plan else {})}
 
 
@@ -99,12 +114,16 @@ def combine(records: list[dict]) -> dict:
     if ([row["sequence"] for row in records] != list(EARLY_RECEIVE_ORDERS)
             or len({row["slurmJobId"] for row in records}) != len(EARLY_RECEIVE_ORDERS)
             or records[0]["matchedInputs"] != records[1]["matchedInputs"]
+            or ("decodeCapacity" in records[0]) != ("decodeCapacity" in records[1])
             or records[0].get("offeredRate") != records[1].get("offeredRate")
             or records[0]["comparison"]["measurement"] != records[1]["comparison"]["measurement"]):
         raise ValueError("paired evidence must use both allocations and one sealed runtime and workload")
     drift = max(abs(row["signedAa"]) for row in records)
     engaged = all(row["engagement"][candidate]["earlyDispatchedRequests"] > 0
                   for row in records for _, candidate in PAIRS)
+    capacity_trial = "decodeCapacity" in records[0]
+    capacity_engaged = not capacity_trial or all(row["decodeCapacity"]["engaged"] and row["decodeCapacity"]["matchedKvBlocks"]
+                                                 for row in records)
     quality = all(row["qualityClear"] for row in records)
     disjoint = not set(records[0]["gpuUuids"]).intersection(records[1]["gpuUuids"])
     pairs = [delta for row in records for delta in row["signedContrasts"]]
@@ -120,9 +139,9 @@ def combine(records: list[dict]) -> dict:
             counts["comparison"].extend(change(row["comparison"]["arms"], *pair) for pair in PAIRS)
     tails_clear = all(None not in row["comparison"] + row["calibration"]
                       and max(row["comparison"]) <= max(map(abs, row["calibration"])) for row in tail_deltas.values())
-    if quality and engaged and tails_clear and all(delta > drift for delta in pairs):
+    if quality and engaged and capacity_engaged and tails_clear and all(delta > drift for delta in pairs):
         status = "qualified_gain"
-    elif quality and engaged and all(delta < -drift for delta in pairs):
+    elif quality and engaged and capacity_engaged and all(delta < -drift for delta in pairs):
         status = "qualified_regression"
     else:
         status = "inconclusive"
@@ -130,6 +149,7 @@ def combine(records: list[dict]) -> dict:
             "matchedInputs": records[0]["matchedInputs"],
             "qualityClear": quality, "allCandidateStartsDispatchedEarly": engaged, "distinctGpuSets": disjoint,
             "maxAbsAa": drift, "signedContrasts": pairs, "p95ChangeMs": tail_deltas, "p95WithinAa": tails_clear,
+            **({"decodeCapacityEngaged": capacity_engaged} if capacity_trial else {}),
             **({"offeredRate": records[0]["offeredRate"]} if "offeredRate" in records[0] else {})}
 
 
@@ -157,7 +177,7 @@ def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | No
             if digest(saved) != job["resultSha256"]:
                 raise ValueError("retained early-receive result digest changed")
             checked = json.loads(saved.read_bytes())
-            if checked.get("offeredRate") != rate:
+            if checked.get("offeredRate") != rate or ("decodeCapacity" in checked) != (prefix == CAPACITY_COHORT):
                 raise ValueError("retained receipt belongs to a different offered load")
             return checked
         stage = Path(job["staging"])
@@ -192,7 +212,7 @@ def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | No
             checked = temp / "checked"
             try:
                 result = verify(captures, stage, checked, ROOT / ".lake/build/bin/dyno-lean", identifier, sequence)
-                if result.get("offeredRate") != rate:
+                if result.get("offeredRate") != rate or ("decodeCapacity" in result) != (prefix == CAPACITY_COHORT):
                     raise ValueError("collected early-receive receipt belongs to a different offered load")
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 write_json(target / "error.json", {"message": str(error)})
