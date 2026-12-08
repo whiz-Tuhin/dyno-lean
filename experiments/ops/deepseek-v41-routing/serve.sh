@@ -43,15 +43,23 @@ visible=${CUDA_VISIBLE_DEVICES:-0,1,2,3}
 IFS=, read -r -a gpu_ids <<< "$visible"
 [[ ${#gpu_ids[@]} == 4 ]]
 
+frontend_kv=(--no-router-kv-events)
+worker_kv=()
+driver=/bench/probe.py
+if [[ -f /bench/residency.enabled ]]; then
+    frontend_kv=(--router-kv-events --kv-cache-block-size 128)
+    worker_kv=(--kv-events)
+    driver=/bench/residency.py
+fi
 python3 -m dynamo.frontend --http-host 127.0.0.1 --http-port 8000 --router-mode kv \
-    --no-router-kv-events --router-session-affinity-ttl-secs 14400 \
+    "${frontend_kv[@]}" --router-session-affinity-ttl-secs 14400 \
     > /output/frontend.log 2>&1 &
 processes+=("$!")
 for worker in 0 1; do
     mkdir "/output/metrics-$worker"
     CUDA_VISIBLE_DEVICES="${gpu_ids[2 * worker]},${gpu_ids[2 * worker + 1]}" \
         DYN_SYSTEM_PORT="$((8081 + worker))" PROMETHEUS_MULTIPROC_DIR="/output/metrics-$worker" \
-        python3 /bench/probe.py --worker "$worker" > "/output/worker-$worker.log" 2>&1 &
+        python3 /bench/probe.py --worker "$worker" "${worker_kv[@]}" > "/output/worker-$worker.log" 2>&1 &
     processes+=("$!")
 done
-python3 /bench/probe.py "${processes[@]}"
+python3 "$driver" "${processes[@]}"

@@ -30,12 +30,12 @@ def atomic_write(path, content):
             staging.unlink(missing_ok=True)
 
 
-def check_receipt(path):
-    result = subprocess.run([CHECKER, "check-hard-affinity", path], capture_output=True, text=True, timeout=10)
+def check_receipt(path, command):
+    result = subprocess.run([CHECKER, command, path], capture_output=True, text=True, timeout=10)
     verdict = json.loads(result.stdout)
     status = {0: "accepted", 1: "rejected", 2: "invalid_input", 3: "inconclusive"}.get(result.returncode)
     if not status or verdict.get("status") != status:
-        raise ValueError("Inconsistent hard-affinity checker result")
+        raise ValueError(f"Inconsistent result from {command}")
     return verdict
 
 
@@ -44,6 +44,7 @@ def main():
     parser.add_argument("job_id", type=int)
     parser.add_argument("stage", type=Path)
     parser.add_argument("tracker", type=Path)
+    parser.add_argument("--event-residency", action="store_true")
     args = parser.parse_args()
     job = str(args.job_id)
     if args.tracker.exists():
@@ -70,11 +71,13 @@ def main():
         path.parent.mkdir(exist_ok=True)
         raw_path = path.with_suffix(".receipt")
         atomic_write(raw_path, raw)
-        verdict = check_receipt(raw_path)
+        command = "check-event-residency" if args.event_residency else "check-hard-affinity"
+        verdict = check_receipt(raw_path, command)
         verdict_status = verdict["status"]
         collection = {"accepted": "checked", "inconclusive": "inconclusive"}.get(verdict_status, "rejected")
         tracker.update(collection=collection, leanVerdict=verdict_status, **verdict["details"])
-        artifact = {"kind": "deepseek-v41-hard-affinity-checked", "slurmJobId": job,
+        kind = "deepseek-v41-event-residency-checked" if args.event_residency else "deepseek-v41-hard-affinity-checked"
+        artifact = {"kind": kind, "slurmJobId": job,
                     "rawReceiptSha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
                     "leanVerdict": verdict, **verdict["details"]}
         if collection == "checked":

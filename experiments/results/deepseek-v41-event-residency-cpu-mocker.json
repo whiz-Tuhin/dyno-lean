@@ -1,0 +1,453 @@
+{
+  "kind": "dynamo-cpu-mocker-event-residency-audit",
+  "dynamoRelease": "1.7.0.dev20261112",
+  "runtimeWheelSha256": "f9d8b423258fbc7f9e4a628a189e0e7aed8b8698bc65d69563b7feef35565beb",
+  "probeSha256": "fd429ca9d3b78e4854e93927a42df485d10e058a3a79078c063fa6826adf3a91",
+  "eventsOn": {
+    "receipt": {
+      "kind": "deepseek-v41-event-residency-audit",
+      "useKvEvents": true,
+      "workerIds": [
+        12421618544035737980,
+        17202482580640629540
+      ],
+      "blockSize": 16,
+      "expectedWarmBlocks": 3,
+      "cases": [
+        {
+          "seedTargetWorkerId": 12421618544035737980,
+          "seedWorkerId": 12421618544035737980,
+          "before": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86040117962917,
+            "workers": [
+              {
+                "workerId": 12421618544035737980,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 17202482580640629540,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "after": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86040120353088,
+            "workers": [
+              {
+                "workerId": 12421618544035737980,
+                "rank": 0,
+                "deviceBlocks": 3
+              },
+              {
+                "workerId": 17202482580640629540,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "replays": [
+            {
+              "targetWorkerId": 12421618544035737980,
+              "workerId": 12421618544035737980,
+              "cachedPromptTokens": 48
+            },
+            {
+              "targetWorkerId": 17202482580640629540,
+              "workerId": 17202482580640629540,
+              "cachedPromptTokens": 0
+            }
+          ]
+        },
+        {
+          "seedTargetWorkerId": 17202482580640629540,
+          "seedWorkerId": 17202482580640629540,
+          "before": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86040123106859,
+            "workers": [
+              {
+                "workerId": 12421618544035737980,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 17202482580640629540,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "after": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86040124218720,
+            "workers": [
+              {
+                "workerId": 12421618544035737980,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 17202482580640629540,
+                "rank": 0,
+                "deviceBlocks": 3
+              }
+            ]
+          },
+          "replays": [
+            {
+              "targetWorkerId": 12421618544035737980,
+              "workerId": 12421618544035737980,
+              "cachedPromptTokens": 0
+            },
+            {
+              "targetWorkerId": 17202482580640629540,
+              "workerId": 17202482580640629540,
+              "cachedPromptTokens": 48
+            }
+          ]
+        },
+        {
+          "seedTargetWorkerId": 12421618544035737980,
+          "seedWorkerId": 12421618544035737980,
+          "before": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86040126260955,
+            "workers": [
+              {
+                "workerId": 12421618544035737980,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 17202482580640629540,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "after": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86040127361211,
+            "workers": [
+              {
+                "workerId": 12421618544035737980,
+                "rank": 0,
+                "deviceBlocks": 3
+              },
+              {
+                "workerId": 17202482580640629540,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "replays": [
+            {
+              "targetWorkerId": 12421618544035737980,
+              "workerId": 12421618544035737980,
+              "cachedPromptTokens": 48
+            },
+            {
+              "targetWorkerId": 17202482580640629540,
+              "workerId": 17202482580640629540,
+              "cachedPromptTokens": 0
+            }
+          ]
+        },
+        {
+          "seedTargetWorkerId": 17202482580640629540,
+          "seedWorkerId": 17202482580640629540,
+          "before": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86040129483387,
+            "workers": [
+              {
+                "workerId": 12421618544035737980,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 17202482580640629540,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "after": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86040130659922,
+            "workers": [
+              {
+                "workerId": 12421618544035737980,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 17202482580640629540,
+                "rank": 0,
+                "deviceBlocks": 3
+              }
+            ]
+          },
+          "replays": [
+            {
+              "targetWorkerId": 12421618544035737980,
+              "workerId": 12421618544035737980,
+              "cachedPromptTokens": 0
+            },
+            {
+              "targetWorkerId": 17202482580640629540,
+              "workerId": 17202482580640629540,
+              "cachedPromptTokens": 48
+            }
+          ]
+        }
+      ]
+    },
+    "leanVerdict": {
+      "details": {
+        "blockSize": 16,
+        "checkedPinnedReplays": 8,
+        "checkedPrefixes": 4,
+        "warmCachedTokens": 48
+      },
+      "reason": "event_residency_index_matches_pinned_engine_reuse",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
+  "eventsOff": {
+    "receipt": {
+      "kind": "deepseek-v41-event-residency-audit",
+      "useKvEvents": false,
+      "workerIds": [
+        963498876600856947,
+        12848544225337926341
+      ],
+      "blockSize": 16,
+      "expectedWarmBlocks": 3,
+      "cases": [
+        {
+          "seedTargetWorkerId": 963498876600856947,
+          "seedWorkerId": 963498876600856947,
+          "before": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86049886663547,
+            "workers": [
+              {
+                "workerId": 963498876600856947,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 12848544225337926341,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "after": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86054931508527,
+            "workers": [
+              {
+                "workerId": 963498876600856947,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 12848544225337926341,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "replays": [
+            {
+              "targetWorkerId": 963498876600856947,
+              "workerId": 963498876600856947,
+              "cachedPromptTokens": 48
+            },
+            {
+              "targetWorkerId": 12848544225337926341,
+              "workerId": 12848544225337926341,
+              "cachedPromptTokens": 0
+            }
+          ]
+        },
+        {
+          "seedTargetWorkerId": 12848544225337926341,
+          "seedWorkerId": 12848544225337926341,
+          "before": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86054942847868,
+            "workers": [
+              {
+                "workerId": 963498876600856947,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 12848544225337926341,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "after": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86059993655524,
+            "workers": [
+              {
+                "workerId": 963498876600856947,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 12848544225337926341,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "replays": [
+            {
+              "targetWorkerId": 963498876600856947,
+              "workerId": 963498876600856947,
+              "cachedPromptTokens": 0
+            },
+            {
+              "targetWorkerId": 12848544225337926341,
+              "workerId": 12848544225337926341,
+              "cachedPromptTokens": 48
+            }
+          ]
+        },
+        {
+          "seedTargetWorkerId": 963498876600856947,
+          "seedWorkerId": 963498876600856947,
+          "before": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86060006610034,
+            "workers": [
+              {
+                "workerId": 963498876600856947,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 12848544225337926341,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "after": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86065052514184,
+            "workers": [
+              {
+                "workerId": 963498876600856947,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 12848544225337926341,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "replays": [
+            {
+              "targetWorkerId": 963498876600856947,
+              "workerId": 963498876600856947,
+              "cachedPromptTokens": 48
+            },
+            {
+              "targetWorkerId": 12848544225337926341,
+              "workerId": 12848544225337926341,
+              "cachedPromptTokens": 0
+            }
+          ]
+        },
+        {
+          "seedTargetWorkerId": 12848544225337926341,
+          "seedWorkerId": 12848544225337926341,
+          "before": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86065058332054,
+            "workers": [
+              {
+                "workerId": 963498876600856947,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 12848544225337926341,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "after": {
+            "blockSize": 16,
+            "numBlocks": 3,
+            "seenNs": 86070099116726,
+            "workers": [
+              {
+                "workerId": 963498876600856947,
+                "rank": 0,
+                "deviceBlocks": 0
+              },
+              {
+                "workerId": 12848544225337926341,
+                "rank": 0,
+                "deviceBlocks": 0
+              }
+            ]
+          },
+          "replays": [
+            {
+              "targetWorkerId": 963498876600856947,
+              "workerId": 963498876600856947,
+              "cachedPromptTokens": 0
+            },
+            {
+              "targetWorkerId": 12848544225337926341,
+              "workerId": 12848544225337926341,
+              "cachedPromptTokens": 48
+            }
+          ]
+        }
+      ]
+    },
+    "leanVerdict": {
+      "details": {},
+      "reason": "event_residency_observer_has_events_disabled",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "inconclusive"
+    }
+  }
+}

@@ -780,17 +780,23 @@ def snapshot(state: Path) -> dict:
     for tracker_name, title, scope in (
         ("deepseek-v41-routing.json", "GB300 DeepSeek V4.1 Flash routing qualification", "two TP2 workers and hard-affinity checks"),
         ("deepseek-v41-1017-crossover.json", "GB300 DeepSeek V4.1 Flash 1017 affinity crossover", "two TP2 workers with bound and unbound turns"),
+        ("deepseek-v41-1017-event-residency.json", "GB300 DeepSeek V4.1 Flash 1017 KV event audit", "event index versus pinned worker cache reuse"),
     ):
         job = cluster_job(state, tracker_name)
         if not job:
             continue
         tracker = read(state / tracker_name)
+        residency = tracker_name == "deepseek-v41-1017-event-residency.json"
         status = f"Slurm {job['state'].lower()} · {scope}"
         if job["state"] == "PENDING" and tracker.get("reason") == "Priority":
             status = f"Waiting for Slurm priority · {scope}"
         if tracker.get("collection") == "checked" and tracker.get("leanVerdict") == "accepted":
-            status = (f"Lean checked · {tracker['completedRequests']} requests finished · "
-                      f"{tracker['directWorkers']} workers responded · {tracker['retainedSessions']} sessions kept their worker")
+            if residency:
+                status = (f"Lean checked · {tracker['checkedPrefixes']} isolated prefixes · "
+                          f"engine reuse matched the event index in {tracker['checkedPinnedReplays']} pinned replays")
+            else:
+                status = (f"Lean checked · {tracker['completedRequests']} requests finished · "
+                          f"{tracker['directWorkers']} workers responded · {tracker['retainedSessions']} sessions kept their worker")
             if type(tracker.get("engagedControls")) is int:
                 status += f" · {tracker['engagedControls']} unbound controls chose the other worker"
                 deltas = tracker.get("coldMinusWarmFirstTokenNs", [])
@@ -799,9 +805,10 @@ def snapshot(state: Path) -> dict:
                     status += f" · {len(deltas)} token-matched cache contrasts · cold minus warm TTFT {low:+.2f} to {high:+.2f} ms"
             job.update(recorded_receipt(f"deepseek-v41-routing-{job['jobId']}.json"))
         if tracker.get("collection") == "rejected":
-            status = "Slurm completed · Lean rejected the routing receipt"
+            status = "Slurm completed · Lean rejected the receipt"
         if tracker.get("collection") == "inconclusive":
-            status = "Slurm completed · unbound routing did not exercise the affinity contrast"
+            status = ("Slurm completed · incomplete cache residency evidence" if residency
+                      else "Slurm completed · unbound routing did not exercise the affinity contrast")
         if tracker.get("collection") == "failed":
             status = f"Slurm {job['state'].lower()} · routing qualification incomplete"
         hardware_checks.append({"title": title, "status": status, **job})
@@ -1112,8 +1119,10 @@ def snapshot(state: Path) -> dict:
     } for profile in readmissions.get("kvSweep", []) for cell in profile["cells"]
         if cell["effectivePrefillThreshold"] == 240]
     timer, next_run = campaign_dashboard.timer_status()
-    if (crossover := cluster_job(state, "deepseek-v41-1017-crossover.json")) and crossover["state"] == "RUNNING":
-        phase = f"GB300 DeepSeek V4.1 Flash 1017 affinity crossover · job {crossover['jobId']} running"
+    if (deepseek_crossover := cluster_job(state, "deepseek-v41-1017-crossover.json")) and deepseek_crossover["state"] == "RUNNING":
+        phase = f"GB300 DeepSeek V4.1 Flash 1017 affinity crossover · job {deepseek_crossover['jobId']} running"
+    elif (residency := cluster_job(state, "deepseek-v41-1017-event-residency.json")) and residency["state"] == "RUNNING":
+        phase = f"GB300 DeepSeek V4.1 Flash 1017 KV event audit · job {residency['jobId']} running"
     elif (deepseek := cluster_job(state, "deepseek-v41-routing.json")) and deepseek["state"] == "RUNNING":
         phase = f"GB300 DeepSeek V4.1 Flash routing qualification · job {deepseek['jobId']} running"
     return {"schema": 1, "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),

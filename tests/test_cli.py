@@ -51,6 +51,32 @@ class DynoLeanTests(unittest.TestCase):
                 code, verdict = self.check("check-hard-affinity", {**receipt, **change})
                 self.assertEqual((code, verdict["reason"]), (1, "hard_affinity_receipt_mismatch"))
 
+    def test_event_residency_checks_rank_attribution_and_engine_reported_cache_reuse(self):
+        def snapshot(when, seeded=None):
+            return {"blockSize": 16, "numBlocks": 3, "seenNs": when,
+                    "workers": [{"workerId": worker, "rank": 0, "deviceBlocks": 3 if worker == seeded else 0}
+                                for worker in (1, 2)]}
+
+        cases = [{"seedTargetWorkerId": seeded, "seedWorkerId": seeded, "before": snapshot(10), "after": snapshot(12, seeded),
+                  "replays": [{"targetWorkerId": worker, "workerId": worker, "cachedPromptTokens": 48 if worker == seeded else 0}
+                              for worker in (1, 2)]} for seeded in (1, 2, 1, 2)]
+        receipt = {"kind": "deepseek-v41-event-residency-audit", "useKvEvents": True, "workerIds": [1, 2],
+                   "blockSize": 16, "expectedWarmBlocks": 3, "cases": cases}
+        code, verdict = self.check("check-event-residency", receipt)
+        self.assertEqual((code, verdict["details"]["checkedPinnedReplays"], verdict["details"]["warmCachedTokens"]), (0, 8, 48))
+
+        cases[0]["replays"][0]["cachedPromptTokens"] = 16
+        code, verdict = self.check("check-event-residency", receipt)
+        self.assertEqual((code, verdict["reason"]), (1, "event_residency_engine_cache_mismatch"))
+
+        cases[0]["replays"][0]["cachedPromptTokens"] = None
+        code, verdict = self.check("check-event-residency", receipt)
+        self.assertEqual((code, verdict["reason"]), (3, "event_residency_missing_engine_cache_accounting"))
+
+        cases[0]["after"]["workers"][0]["rank"] = 1
+        code, verdict = self.check("check-event-residency", receipt)
+        self.assertEqual((code, verdict["reason"]), (3, "event_residency_incomplete_index_observation"))
+
     def test_affinity_crossover_requires_an_unbound_control_to_choose_the_other_worker(self):
         pairs = [{"seededTargetId": worker, "firstWorkerId": worker, "returnWorkerId": worker,
                   "warmupWorkerId": other, "unboundWorkerId": other} for worker, other in ((1, 2), (2, 1))] * 2

@@ -11,6 +11,7 @@ import DynamoVerification.Lease
 import DynamoVerification.Pipeline
 import DynamoVerification.Picker
 import DynamoVerification.Projection
+import DynamoVerification.ResidencyAudit
 import DynamoVerification.ResourceFloor
 import DynamoVerification.SessionRouting
 import DynamoVerification.TransferChoice
@@ -140,6 +141,45 @@ def checkHardAffinityReceipt (input : Json) : Verdict :=
   | .ok "deepseek-v41-flash-affinity-crossover" => checkHardAffinityCrossover input
   | .ok (_ : String) => invalidInput "expected a DeepSeek hard-affinity receipt"
   | .error message => invalidInput message
+
+private def decodeResidencySnapshot (json : Json) : Except String ResidencyAudit.Snapshot := do
+  let workers ← rows json "workers" fun row => do
+    return ResidencyAudit.RankPrefix.mk (← field row "workerId") (← field row "rank") (← field row "deviceBlocks")
+  return ⟨← field json "blockSize", ← field json "numBlocks", ← field json "seenNs", workers⟩
+
+def checkEventResidency (input : Json) : Verdict :=
+  let decoded : Except String ResidencyAudit.Receipt := do
+    let kind : String ← field input "kind"
+    unless kind == "deepseek-v41-event-residency-audit" do
+      throw "expected a DeepSeek event residency audit"
+    let cases ← rows input "cases" fun row => do
+      let replays ← rows row "replays" fun replay => do
+        return ResidencyAudit.Replay.mk (← field replay "targetWorkerId") (← field replay "workerId")
+          (← field replay "cachedPromptTokens")
+      let before ← field row "before" >>= decodeResidencySnapshot
+      let after ← field row "after" >>= decodeResidencySnapshot
+      return ResidencyAudit.Case.mk (← field row "seedTargetWorkerId") (← field row "seedWorkerId") before after replays
+    return ⟨← field input "useKvEvents", ← field input "workerIds", ← field input "blockSize",
+      ← field input "expectedWarmBlocks", cases⟩
+  match decoded with
+  | .error message => invalidInput message
+  | .ok receipt =>
+    if !receipt.useKvEvents then
+      ⟨.inconclusive, "event_residency_observer_has_events_disabled", [], none⟩
+    else if !receipt.controlled then
+      ⟨.rejected, "event_residency_worker_or_rank_accounting_mismatch", [], none⟩
+    else if !receipt.cases.all (·.indicesReady receipt.workerIds receipt.blockSize receipt.expectedWarmBlocks) then
+      ⟨.inconclusive, "event_residency_incomplete_index_observation", [], none⟩
+    else if !receipt.cases.all (·.hasIsolatedPrefix receipt.expectedWarmBlocks) then
+      ⟨.rejected, "event_residency_prefix_not_isolated", [], none⟩
+    else if !(receipt.cases.all fun row => row.replays.all (·.cachedPromptTokens.isSome)) then
+      ⟨.inconclusive, "event_residency_missing_engine_cache_accounting", [], none⟩
+    else if !receipt.cases.all (·.engineAgrees) then
+      ⟨.rejected, "event_residency_engine_cache_mismatch", [], none⟩
+    else
+      ⟨.accepted, "event_residency_index_matches_pinned_engine_reuse",
+        [("checkedPrefixes", toJson receipt.cases.length), ("checkedPinnedReplays", toJson (receipt.cases.length * 2)),
+         ("blockSize", toJson receipt.blockSize), ("warmCachedTokens", toJson (receipt.blockSize * receipt.expectedWarmBlocks))], none⟩
 
 def checkDecodeReadinessArtifacts (workload observations : Json) : Verdict :=
   let decoded : Except String (List String × List DecodeReadiness.Observation) := do

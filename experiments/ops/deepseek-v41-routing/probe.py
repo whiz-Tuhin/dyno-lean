@@ -19,9 +19,13 @@ OUTPUT = Path("/output")
 WORKER_ARGS = Path("/bench/worker-args.json")
 
 
-def worker(index):
+def worker(index, *, kv_events=False):
     argv = json.loads(WORKER_ARGS.read_text())
     argv.extend(["--endpoint", ENDPOINT, "--dump-config-to", str(OUTPUT / f"worker-{index}.json")])
+    if kv_events:
+        config = {"publisher": "zmq", "topic": "kv-events", "endpoint": f"tcp://127.0.0.1:{20080 + index}",
+                  "enable_kv_cache_events": True}
+        argv.extend(["--kv-events-config", json.dumps(config)])
     os.execv(sys.executable, [sys.executable, "-m", "dynamo.vllm", *argv])
 
 
@@ -67,14 +71,19 @@ def send(content, session=None, target=None, *, model, base=BASE):
         headers["x-dynamo-dp-rank"] = "0"
     payload = {
         "model": model,
-        "messages": [{"role": "user", "content": content}],
         "temperature": 0,
         "max_tokens": 8,
         "stream": True,
         "stream_options": {"include_usage": True},
         "nvext": {"extra_fields": ["worker_id", "completion_token_ids"]},
     }
-    request = urllib.request.Request(base + "/v1/chat/completions", json.dumps(payload).encode(), headers)
+    if isinstance(content, list):
+        payload["prompt"] = content
+        path = "/v1/completions"
+    else:
+        payload["messages"] = [{"role": "user", "content": content}]
+        path = "/v1/chat/completions"
+    request = urllib.request.Request(base + path, json.dumps(payload).encode(), headers)
     worker_ids = set()
     finish = None
     stream_done = False
@@ -151,6 +160,6 @@ def main():
 
 if __name__ == "__main__":
     if sys.argv[1] == "--worker":
-        worker(int(sys.argv[2]))
+        worker(int(sys.argv[2]), kv_events="--kv-events" in sys.argv[3:])
     else:
         main()

@@ -63,7 +63,8 @@ AREA_PRIORITY = {
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": ("deepseek-v41-routing-", "deepseek-v41-affinity-cpu-mocker-crossover", "kimi-k31-decode-affinity-executor-call",
                 "gb300-cohort-readiness-step-audit-",
-                SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-", "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
+                "deepseek-v41-event-residency-cpu-mocker", SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-",
+                "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
                 "conditional-length-", "gb300-prefill-probe-crossover"),
 }
 SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothOrders",
@@ -83,6 +84,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "nativeNineUsed", "fullNineByWorker", "graphEngaged", "controlGoodputCounts",
                   "completedRequests", "directWorkers", "retainedSessions", "engagedControls", "leanVerdict",
                   "matchedCacheCostPairs", "coldMinusWarmFirstTokenNs",
+                  "checkedPrefixes", "checkedPinnedReplays", "warmCachedTokens",
                   "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
@@ -109,7 +111,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups = {prefix.removesuffix("-"): [prefix + sequence for sequence in collect_early_receive.EARLY_RECEIVE_ORDERS]
               for prefix in collect_early_receive.COHORTS}
     for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls", "vera-rubin-fixed-seed-issued",
-                 "deepseek-v41-routing", "deepseek-v41-1017-crossover"):
+                 "deepseek-v41-routing", "deepseek-v41-1017-crossover", "deepseek-v41-1017-event-residency"):
         groups[name] = [name]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
@@ -142,6 +144,7 @@ def review_inputs(state: Path) -> list[Path]:
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "kimi-k31-decode-affinity-executor-call.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-affinity-cpu-mocker-crossover.json",
+        "deepseek-v41-event-residency-cpu-mocker.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
         "conditional-guard-router-replay.json",
         "conditional-guard-threshold-native.json",
