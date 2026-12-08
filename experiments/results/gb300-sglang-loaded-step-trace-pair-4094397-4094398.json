@@ -1,0 +1,465 @@
+{
+  "kind": "gb300-sglang-loaded-step-diagnostic-pair",
+  "schemaVersion": 1,
+  "slurmJobIds": [
+    "4094397",
+    "4094398"
+  ],
+  "originalServingQuality": {
+    "schemaVersion": 1,
+    "kind": "gb300-sglang-decode-graph-pair",
+    "slurmJobIds": [
+      "4094397",
+      "4094398"
+    ],
+    "status": "inconclusive",
+    "qualityClear": false,
+    "distinctGpuSets": true,
+    "graphEngaged": true,
+    "controlGoodputCounts": [
+      26,
+      12
+    ],
+    "comparisonGoodputCounts": [
+      600,
+      539,
+      448,
+      494
+    ],
+    "p95ChangeMs": {
+      "ttftMs": {
+        "calibration": [
+          -302.58799999999997,
+          -160.00499999999997
+        ],
+        "comparison": [
+          -137.34199999999998,
+          -109.141,
+          -132.629,
+          -125.00899999999999
+        ]
+      },
+      "meanItlMs": {
+        "calibration": [
+          -0.6035714285714207,
+          -1.931285714285714
+        ],
+        "comparison": [
+          -39.48542857142857,
+          -24.381142857142855,
+          -15.26828571428571,
+          -16.42285714285714
+        ]
+      },
+      "responseMs": {
+        "calibration": [
+          -233.40300000000002,
+          -103.45399999999995
+        ],
+        "comparison": [
+          -379.80899999999997,
+          -234.324,
+          -171.777,
+          -222.91000000000003
+        ]
+      },
+      "dispatchDelayMs": {
+        "calibration": [
+          -0.035,
+          -0.03900000000000001
+        ],
+        "comparison": [
+          0.009000000000000008,
+          -0.03699999999999998,
+          -0.025000000000000022,
+          0.01100000000000001
+        ]
+      }
+    },
+    "leanInputs": {
+      "schemaVersion": 1,
+      "kind": "decode-graph-comparison",
+      "runtimeClear": false,
+      "tailsClear": true,
+      "meanItlControlsNs": [
+        -603571,
+        -1931286
+      ],
+      "goodputControls": [
+        26,
+        12
+      ],
+      "contrasts": [
+        {
+          "fullGraphBatches": 1171,
+          "meanItlDeltaNs": -39485429,
+          "goodputDelta": 600
+        },
+        {
+          "fullGraphBatches": 1027,
+          "meanItlDeltaNs": -24381143,
+          "goodputDelta": 539
+        },
+        {
+          "fullGraphBatches": 927,
+          "meanItlDeltaNs": -15268286,
+          "goodputDelta": 448
+        },
+        {
+          "fullGraphBatches": 960,
+          "meanItlDeltaNs": -16422857,
+          "goodputDelta": 494
+        }
+      ]
+    },
+    "leanVerdict": {
+      "details": {},
+      "reason": "decode_graph_did_not_clear_gate",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "inconclusive"
+    }
+  },
+  "priorServingGate": {
+    "file": "gb300-sglang-decode-graph-pair-4093902-4093905.json",
+    "qualityClear": false,
+    "sha256": "39b08d27c5c42fa4323622c70681ffc4b1abb046277c1892febf5cd24258de18",
+    "status": "inconclusive"
+  },
+  "knownAlternateObservations": [
+    {
+      "jobId": "4094398",
+      "phase": "comparison",
+      "arm": "engineOnly",
+      "arrivalUs": 2236111,
+      "fifthTokenStep": {
+        "actualGraphBucket": 12,
+        "logicalBatchSize": 9,
+        "members": [
+          {
+            "generatedTokenPosition": 7,
+            "inputTokens": 64,
+            "offerId": "request-11-r03",
+            "sequenceTokens": 70,
+            "sglangRequestId": "cc7238d955e9493ba6b36feb8a4b6f6b"
+          },
+          {
+            "generatedTokenPosition": 7,
+            "inputTokens": 256,
+            "offerId": "request-12-r03",
+            "sequenceTokens": 262,
+            "sglangRequestId": "0a04123254974ebeac5cae351b912342"
+          },
+          {
+            "generatedTokenPosition": 7,
+            "inputTokens": 64,
+            "offerId": "request-13-r03",
+            "sequenceTokens": 70,
+            "sglangRequestId": "beda09c5deae4e94a55c737495c022c0"
+          },
+          {
+            "generatedTokenPosition": 5,
+            "inputTokens": 64,
+            "offerId": "request-17-r03",
+            "sequenceTokens": 68,
+            "sglangRequestId": "4f6837f2124d40ff8d3c327a48915497"
+          },
+          {
+            "generatedTokenPosition": 5,
+            "inputTokens": 256,
+            "offerId": "request-18-r03",
+            "sequenceTokens": 260,
+            "sglangRequestId": "06188f4e2d8c430ea7b7cc9f506132ac"
+          },
+          {
+            "generatedTokenPosition": 3,
+            "inputTokens": 64,
+            "offerId": "request-21-r03",
+            "sequenceTokens": 66,
+            "sglangRequestId": "9ba5676f1131493dbc15aeb1d6165b8a"
+          },
+          {
+            "generatedTokenPosition": 3,
+            "inputTokens": 256,
+            "offerId": "request-22-r03",
+            "sequenceTokens": 258,
+            "sglangRequestId": "8aaa5407bd844b22880a8a65f71385e8"
+          },
+          {
+            "generatedTokenPosition": 2,
+            "inputTokens": 64,
+            "offerId": "request-25-r03",
+            "sequenceTokens": 65,
+            "sglangRequestId": "f578a8983c694750ba49f3cae9c89131"
+          },
+          {
+            "generatedTokenPosition": 2,
+            "inputTokens": 256,
+            "offerId": "request-26-r03",
+            "sequenceTokens": 257,
+            "sglangRequestId": "efabdbd191ba44509054a1276bb4c339"
+          }
+        ],
+        "modelForwardId": 231,
+        "replayMode": "FULL",
+        "scheduleForwardIter": 231
+      },
+      "firstDifferentGeneratedToken": 5,
+      "gpuUuid": "GPU-d0b52946-266f-5438-1ea4-7740893d6c88",
+      "knownAlternate": true,
+      "offerId": "request-17-r03",
+      "status": "completed",
+      "tokenSha256": "7cc12766ec43fd09419a9389c2f39480a2bf00c26693cb9a9c031f8e0f9b58e4",
+      "workerRank": 1
+    },
+    {
+      "jobId": "4094398",
+      "phase": "comparison",
+      "arm": "joint",
+      "arrivalUs": 8902777,
+      "fifthTokenStep": {
+        "actualGraphBucket": 12,
+        "logicalBatchSize": 9,
+        "members": [
+          {
+            "generatedTokenPosition": 8,
+            "inputTokens": 64,
+            "offerId": "request-11-r13",
+            "sequenceTokens": 71,
+            "sglangRequestId": "210f490e06be472dbcc48d7729338ac9"
+          },
+          {
+            "generatedTokenPosition": 8,
+            "inputTokens": 256,
+            "offerId": "request-12-r13",
+            "sequenceTokens": 263,
+            "sglangRequestId": "4e951e87bad54fbaa8f0232cf6373ac8"
+          },
+          {
+            "generatedTokenPosition": 8,
+            "inputTokens": 64,
+            "offerId": "request-13-r13",
+            "sequenceTokens": 71,
+            "sglangRequestId": "7dff01d15b3548129059e6d4a5c08611"
+          },
+          {
+            "generatedTokenPosition": 5,
+            "inputTokens": 64,
+            "offerId": "request-17-r13",
+            "sequenceTokens": 68,
+            "sglangRequestId": "532984335aeb4a078a938527a4665dc3"
+          },
+          {
+            "generatedTokenPosition": 5,
+            "inputTokens": 256,
+            "offerId": "request-18-r13",
+            "sequenceTokens": 260,
+            "sglangRequestId": "73293684ce8d4887aafbf89a1f5d694c"
+          },
+          {
+            "generatedTokenPosition": 3,
+            "inputTokens": 64,
+            "offerId": "request-21-r13",
+            "sequenceTokens": 66,
+            "sglangRequestId": "d07263edaad34302b1c60755e350e873"
+          },
+          {
+            "generatedTokenPosition": 3,
+            "inputTokens": 256,
+            "offerId": "request-22-r13",
+            "sequenceTokens": 258,
+            "sglangRequestId": "e8ed2e396c7e49a59e64e7df9aedca78"
+          },
+          {
+            "generatedTokenPosition": 2,
+            "inputTokens": 64,
+            "offerId": "request-25-r13",
+            "sequenceTokens": 65,
+            "sglangRequestId": "a8ff5c7fdacb4b638feb404e9dde7d63"
+          },
+          {
+            "generatedTokenPosition": 2,
+            "inputTokens": 256,
+            "offerId": "request-26-r13",
+            "sequenceTokens": 257,
+            "sglangRequestId": "2621cdcef98b4de48e1304750e6ab98a"
+          }
+        ],
+        "modelForwardId": 787,
+        "replayMode": "FULL",
+        "scheduleForwardIter": 787
+      },
+      "firstDifferentGeneratedToken": 5,
+      "gpuUuid": "GPU-d0b52946-266f-5438-1ea4-7740893d6c88",
+      "knownAlternate": true,
+      "offerId": "request-17-r13",
+      "status": "completed",
+      "tokenSha256": "7cc12766ec43fd09419a9389c2f39480a2bf00c26693cb9a9c031f8e0f9b58e4",
+      "workerRank": 1
+    }
+  ],
+  "targetFifthTokenConditions": [
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 4,
+      "actualGraphBucket": 4,
+      "knownAlternate": false,
+      "offers": 3
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 5,
+      "actualGraphBucket": 8,
+      "knownAlternate": false,
+      "offers": 20
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 6,
+      "actualGraphBucket": 8,
+      "knownAlternate": false,
+      "offers": 2
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 7,
+      "actualGraphBucket": 8,
+      "knownAlternate": false,
+      "offers": 6
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 8,
+      "actualGraphBucket": 8,
+      "knownAlternate": false,
+      "offers": 3
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 9,
+      "actualGraphBucket": 12,
+      "knownAlternate": false,
+      "offers": 4
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 9,
+      "actualGraphBucket": 12,
+      "knownAlternate": true,
+      "offers": 2
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 10,
+      "actualGraphBucket": 12,
+      "knownAlternate": false,
+      "offers": 4
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 11,
+      "actualGraphBucket": 12,
+      "knownAlternate": false,
+      "offers": 3
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 12,
+      "actualGraphBucket": 12,
+      "knownAlternate": false,
+      "offers": 8
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 14,
+      "actualGraphBucket": 16,
+      "knownAlternate": false,
+      "offers": 3
+    },
+    {
+      "mode": "FULL",
+      "logicalBatchSize": 16,
+      "actualGraphBucket": 16,
+      "knownAlternate": false,
+      "offers": 2
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 3,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 1
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 7,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 1
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 8,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 3
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 9,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 2
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 10,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 1
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 11,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 1
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 12,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 3
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 13,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 6
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 14,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 6
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 15,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 12
+    },
+    {
+      "mode": "NONE",
+      "logicalBatchSize": 16,
+      "actualGraphBucket": null,
+      "knownAlternate": false,
+      "offers": 84
+    }
+  ],
+  "status": "checked_device_diagnostic"
+}
