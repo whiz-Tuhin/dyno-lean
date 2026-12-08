@@ -9,3 +9,5 @@ Eight isolated probes run after the loaded window in each phase, with the two su
 Build the stage in an empty directory directly beneath `.lake` with `python3 -B -m experiments.prepare_trtllm_stock_reference "$stage"`. Verify `inputs.sha256` and run `PYTHONPATH="$stage/runner" python3 -B "$stage/fixture.py"`. The fixture exercises real native token vectors with simulated clocks and verifies the accepted, repeated and intermittent drift outcomes through Lean.
 
 The batch request reserves one GB300 node for at most 20 minutes and uses two of its four GPUs. Four exclusive GPUs would consume at most 80 GPU-minutes. The preceding four-phase job finished in approximately 10 minutes.
+
+Job 4083652 verified the installed runtime and cache defaults. Its startup smoke received HTTP 503 roughly 1.9 ms before the prefill worker entered the frontend routing pool. It completed zero loaded phases. The stock launcher now retries that unchanged startup request for a bounded period on HTTP 503. Warmup, loaded replay and post-window probes begin after a successful split smoke. [Terminal receipt](../../results/gb300-trtllm-stock-reference-stability-4083652.json)

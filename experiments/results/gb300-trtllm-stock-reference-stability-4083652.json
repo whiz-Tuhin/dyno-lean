@@ -1,0 +1,39 @@
+{
+  "collection": "job_failed",
+  "completedArms": 0,
+  "decodeAddedUtc": "2026-12-08T02:03:25.909247Z",
+  "elapsedSeconds": 367,
+  "evidenceSha256": {
+    "A1/decode.log": "295a42e9295ce38487eb358ff54be9fbc3256f5bb5078a46c59d9f8894bb9ed7",
+    "A1/frontend.log": "ee1ed5e1c4c34915e567aad2ea956a4280fd888fbd93635487581087aec886a4",
+    "A1/prefill.log": "777ade04ca8baaf62f75107f39823fbbc0c5eb1e7df9bdb3ecc0e3d20da698ae",
+    "cache-defaults.json": "58d6afa49c1adacfee07e4b47a38641e24bc486f4e514a5dd71716792344944e",
+    "slurm.log": "41e3d44cf71a858528d30079c411037c1dcc71b99bc5609a19d9ed22d495b233"
+  },
+  "exitCode": "1:0",
+  "failureStage": "startup-split-route-smoke",
+  "firstSmokeHttp503Utc": "2026-12-08T02:03:26.506650Z",
+  "httpStatus": 503,
+  "installedCacheDefaults": {
+    "defaults": {
+      "copy_on_partial_reuse": true,
+      "enable_block_reuse": true,
+      "enable_partial_reuse": true
+    },
+    "dynamoVersion": "1.7.1",
+    "tensorrtLlmVersion": "1.4.0rc2"
+  },
+  "kind": "gb300-trtllm-stock-reference-stability",
+  "loadedOffers": 0,
+  "node": "theia0069",
+  "planSha256": "b55dc61f033ee1b2686d9a225a0cfd086e75977d3ef2fa2c006de4ce81e54095",
+  "prefillAddedUtc": "2026-12-08T02:03:26.508562Z",
+  "prefillAdmissionAfterSmoke503Us": 1912,
+  "reason": "Slurm ended with FAILED (1:0).",
+  "schemaVersion": 1,
+  "scientificPurpose": "reference-stability",
+  "slurmJobId": "4083652",
+  "stageManifestSha256": "6777d500524d7034da8c7d5cac6be6f419a0fa168b9e9f17f23b54be958a819f",
+  "state": "FAILED",
+  "status": "job_failed"
+}

@@ -60,6 +60,14 @@ def get(port: int, path: str, timeout: float = 2) -> bytes:
         connection.close()
 
 
+class CompletionHTTPError(RuntimeError):
+    """A completion endpoint returned an unsuccessful HTTP status."""
+
+    def __init__(self, status: int, body: bytes):
+        self.status = status
+        super().__init__(f"POST /v1/completions: HTTP {status} {body[:300]!r}")
+
+
 def post(port: int, body: dict, timeout: float = 90) -> dict:
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
     try:
@@ -68,7 +76,7 @@ def post(port: int, body: dict, timeout: float = 90) -> dict:
         response = connection.getresponse()
         raw = response.read()
         if response.status != 200:
-            raise RuntimeError(f"POST /v1/completions: HTTP {response.status} {raw[:300]!r}")
+            raise CompletionHTTPError(response.status, raw)
         return json.loads(raw)
     finally:
         connection.close()

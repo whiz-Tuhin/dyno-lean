@@ -10,6 +10,7 @@ import time
 
 from dynosim.capture import json_bytes, sha256
 from experiments.live_engine_codesign import observe, request_body
+from experiments.ops.trtllm_smoke.serve import CompletionHTTPError, post
 from replay import main, window
 
 STOCK_KIND = "gb300-trtllm-stock-reference-stability"
@@ -43,6 +44,19 @@ print(json.dumps({
     return {"diagnostic": STOCK_KIND, "cacheDefaultsSha256": sha256(data)}
 
 
+def wait_for_stock_route(port: int, request: dict) -> dict:
+    # File discovery can expose model cards immediately before the frontend admits the prefill worker to its routing pool.
+    ready_deadline = time.monotonic() + 5
+    while True:
+        try:
+            return post(port, request)
+        except CompletionHTTPError as error:
+            if error.status != 503 or time.monotonic() >= ready_deadline:
+                raise
+        print("Stock route smoke received HTTP 503 while waiting for worker registration.", flush=True)
+        time.sleep(.1)
+
+
 def capture_window(port: int, plan: dict) -> dict:
     capture = window(port, plan, observe_request=partial(observe, capture_stream_details=True))
     by_id = {row["id"]: row for row in plan["requests"]}
@@ -61,4 +75,4 @@ def capture_window(port: int, plan: dict) -> dict:
 
 
 if __name__ == "__main__":
-    main(capture_window=capture_window, preflight=inspect_cache_defaults)
+    main(capture_window=capture_window, preflight=inspect_cache_defaults, startup_smoke=wait_for_stock_route)

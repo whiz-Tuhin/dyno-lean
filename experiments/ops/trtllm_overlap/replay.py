@@ -43,7 +43,8 @@ def window(port, plan, *, observe_request=observe) -> dict:
             "finishedMonotonicNs": time.perf_counter_ns(), "outcomes": rows}
 
 
-def run_phase(output, model_path, plan, plan_sha, phase, startup_timeout, *, capture_window=window) -> dict:
+def run_phase(output, model_path, plan, plan_sha, phase, startup_timeout, *,
+              capture_window=window, startup_smoke=post) -> dict:
     mode = plan["modes"][phase[0]]
     config = "prefill-off.yaml" if phase[0] == "A" else "prefill-on.yaml"
     directory = output / phase
@@ -89,9 +90,9 @@ def run_phase(output, model_path, plan, plan_sha, phase, startup_timeout, *, cap
         ids = {card["card_json"]["worker_type"]: card["instance_id"] for card in cards}
         if budgets != {"prefill": 1024, "decode": 1024} or len(set(ids.values())) != 2:
             raise ValueError("unexpected registered role, budget, or worker identity")
-        smoke = post(port, {"model": plan["model"], "prompt": "Write a short greeting.", "stream": False,
-                            "temperature": 0, "ignore_eos": True, "max_tokens": 8,
-                            "nvext": {"extra_fields": ["worker_id"]}})
+        smoke = startup_smoke(port, {"model": plan["model"], "prompt": "Write a short greeting.", "stream": False,
+                                     "temperature": 0, "ignore_eos": True, "max_tokens": 8,
+                                     "nvext": {"extra_fields": ["worker_id"]}})
         route = smoke["nvext"]["worker_id"]
         if (smoke["usage"]["completion_tokens"] != 8
                 or any(route.get(f"{role}_worker_id") != identity for role, identity in ids.items())):
@@ -137,7 +138,7 @@ def run_phase(output, model_path, plan, plan_sha, phase, startup_timeout, *, cap
     return {name: sha256((directory / name).read_bytes()) for name in names}
 
 
-def main(*, capture_window=window, preflight=None) -> None:
+def main(*, capture_window=window, preflight=None, startup_smoke=post) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, default=Path("/model"))
     parser.add_argument("--output", type=Path, default=Path("/output"))
@@ -162,7 +163,7 @@ def main(*, capture_window=window, preflight=None) -> None:
         raise ValueError("expected one four-GPU GB300 allocation")
     extra_launch = preflight(plan, args.output) if preflight is not None else {}
     phases = {phase: run_phase(args.output, args.model_dir, plan, digest, phase, args.startup_timeout,
-                               capture_window=capture_window)
+                               capture_window=capture_window, startup_smoke=startup_smoke)
               for phase in plan["modeOrder"]}
     (args.output / "launch.json").write_bytes(json_bytes(
         {"schemaVersion": 1, "kind": "gb300-trtllm-prefill-overlap-launch", "planSha256": digest,
