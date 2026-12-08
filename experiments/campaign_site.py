@@ -787,6 +787,12 @@ def snapshot(state: Path) -> dict:
                                           f"{details['rejectedWrongRank']} wrong-rank send stopped before output · "
                                           f"{details['liveBookings']} bookings left",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(normal_guard_receipt)})
+    wheel_rehearsal_receipt = "deepseek-v41-affinity-wheel-rehearsal.json"
+    wheel_rehearsal = read(campaign_dashboard.RESULTS / wheel_rehearsal_receipt).get("leanVerdict", {})
+    if wheel_rehearsal.get("status") == "accepted":
+        hardware_checks.append({"title": "DeepSeek wheel readback on x86 CPU Mocker",
+                                "status": "Stock and profile modes served · mismatched stack rejected · ARM64 build staged",
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(wheel_rehearsal_receipt)})
     calibration_rehearsal_receipt = "deepseek-v41-affinity-calibration-readiness.json"
     calibration_rehearsal = read(campaign_dashboard.RESULTS / calibration_rehearsal_receipt).get("rehearsal", {})
     if calibration_rehearsal.get("status") == "accepted":
@@ -830,6 +836,8 @@ def snapshot(state: Path) -> dict:
         ("deepseek-v41-1017-dspark-crossover.json", "GB300 DeepSeek V4.1 Flash 1017 DSpark output crossover", "DSpark on and off across the same two physical TP2 pairs"),
         ("deepseek-v41-1017-affinity-calibration.json", "GB300 DeepSeek V4.1 Flash 1017 affinity calibration",
          "independent first-token training and holdout probes on both TP2 pairs"),
+        ("deepseek-v41-1017-affinity-wheel-build.json", "DeepSeek V4.1 Flash 1017 ARM64 wheel build",
+         "compile and check startup in the pinned GB300 image"),
     ):
         job = cluster_job(state, tracker_name)
         if not job:
@@ -842,6 +850,7 @@ def snapshot(state: Path) -> dict:
         native_quality = tracker_name == "deepseek-v41-1017-same-worker-quality.json"
         draft_crossover = tracker_name == "deepseek-v41-1017-dspark-crossover.json"
         affinity_calibration = tracker_name == "deepseek-v41-1017-affinity-calibration.json"
+        affinity_wheel_build = tracker_name == "deepseek-v41-1017-affinity-wheel-build.json"
         status = f"Slurm {job['state'].lower()} · {scope}"
         if job["state"] == "PENDING" and tracker.get("reason") == "Priority":
             status = f"Waiting for Slurm priority · {scope}"
@@ -867,6 +876,8 @@ def snapshot(state: Path) -> dict:
             elif affinity_calibration:
                 status = (f"Lean accepted bounds from {tracker['trainingPairs']} training pairs · "
                           f"{tracker['heldOutPairs']} held-out pairs matched · no serving A/B yet")
+            elif affinity_wheel_build:
+                status = f"Lean checked {tracker['checkedStartupCases']} ARM64 frontend startup cases"
             else:
                 status = (f"Lean checked · {tracker['completedRequests']} requests finished · "
                           f"{tracker['directWorkers']} workers responded · {tracker['retainedSessions']} sessions kept their worker")

@@ -30,8 +30,8 @@ def atomic_write(path, content):
             staging.unlink(missing_ok=True)
 
 
-def check_receipt(path, command):
-    result = subprocess.run([CHECKER, command, path], capture_output=True, text=True, timeout=10)
+def check_receipt(path, command, *arguments):
+    result = subprocess.run([CHECKER, command, *arguments, path], capture_output=True, text=True, timeout=10)
     verdict = json.loads(result.stdout)
     status = {0: "accepted", 1: "rejected", 2: "invalid_input", 3: "inconclusive"}.get(result.returncode)
     if not status or verdict.get("status") != status:
@@ -50,6 +50,8 @@ def main():
     modes.add_argument("--quality-controls", action="store_true")
     modes.add_argument("--dspark-crossover", action="store_true")
     modes.add_argument("--affinity-calibration", action="store_true")
+    modes.add_argument("--affinity-wheel-build", action="store_true",
+                       help="collect the ARM64 startup readback beneath the supplied private build runtime")
     args = parser.parse_args()
     job = str(args.job_id)
     if args.tracker.exists():
@@ -71,7 +73,11 @@ def main():
         if reason.startswith("(") and reason.endswith(")"):
             tracker["reason"] = reason[1:-1]
     if state == "COMPLETED" and entry[2] == "0:0":
-        raw = remote("cat", str(args.stage / f"job-{job}" / "checked.json"))
+        if args.affinity_wheel_build:
+            receipt = args.stage / "work" / f"build-{job}" / "artifacts" / "frontend-readback.json"
+        else:
+            receipt = args.stage / f"job-{job}" / "checked.json"
+        raw = remote("cat", str(receipt))
         path = args.tracker.parent / "deepseek-v41-routing" / f"{job}.json"
         path.parent.mkdir(exist_ok=True)
         raw_path = path.with_suffix(".receipt")
@@ -86,9 +92,12 @@ def main():
             command, kind = "check-dspark-crossover", "deepseek-v41-dspark-crossover-checked"
         elif args.affinity_calibration:
             command, kind = "check-affinity-calibration", "deepseek-v41-affinity-calibration-checked"
+        elif args.affinity_wheel_build:
+            command, kind = "check-affinity-wheel-readback", "deepseek-v41-affinity-arm64-wheel-build"
         else:
             command, kind = "check-hard-affinity", "deepseek-v41-hard-affinity-checked"
-        verdict = check_receipt(raw_path, command)
+        architecture = ("aarch64",) if args.affinity_wheel_build else ()
+        verdict = check_receipt(raw_path, command, *architecture)
         verdict_status = verdict["status"]
         collection = {"accepted": "checked", "inconclusive": "inconclusive"}.get(verdict_status, "rejected")
         tracker.update(collection=collection, leanVerdict=verdict_status,
@@ -97,7 +106,8 @@ def main():
                     "rawReceiptSha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
                     "leanVerdict": verdict, **verdict["details"]}
         decoded = json.loads(raw)
-        if (collection == "checked" or args.frontend_pressure or args.quality_controls or args.dspark_crossover or args.affinity_calibration or
+        if (collection == "checked" or args.frontend_pressure or args.quality_controls or args.dspark_crossover
+                or args.affinity_calibration or args.affinity_wheel_build or
                 (args.event_residency and "wireStartup" in decoded)):
             artifact["receipt"] = decoded
         if args.affinity_calibration and collection == "checked":

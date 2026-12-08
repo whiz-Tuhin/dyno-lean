@@ -1,0 +1,38 @@
+{
+  "kind": "deepseek-v41-affinity-wheel-rehearsal",
+  "measurements": "local x86 wheel imports and CPU Mocker frontend startup",
+  "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "arm64Packet": {
+    "state": "staged-locally",
+    "inputsManifestSha256": "c5ae54f0e5bae71bcd7a9af9d0655425511fc9388551b16cfbb5ad35e08bc566",
+    "sourceArchiveSha256": "9e751a4dad4d581d94938fc5d4a124a49770e6c919868b0e739cbf8634e0a282",
+    "frontendWheelSha256": "f0420144454e3fde0da554437bf1a8f4f3dac7fd94cc112105e21042e504f5aa",
+    "matchesCompiledX86Source": true,
+    "reproducedSourceAndPythonWheel": true,
+    "submitted": false
+  },
+  "rejectedAsArm64": true,
+  "rejectedAlteredReadbacks": 3,
+  "readback": {
+    "schemaVersion": 1,
+    "kind": "deepseek-affinity-wheel-readback",
+    "architecture": "x86_64",
+    "dynamoVersion": "1.8.0",
+    "nativeCoreSha256": "30c8e1e4ac97152895a36e83ca052e2803c606a961901e497f92f3b872f8f6d2",
+    "runtimeWheelSha256": "cf1fe389db65eedc3b3deccba62f876c0f3f87006ec64ca23824fd69049ac476",
+    "frontendWheelSha256": "f0420144454e3fde0da554437bf1a8f4f3dac7fd94cc112105e21042e504f5aa",
+    "stockServed": true,
+    "profileLoadedAndServed": true,
+    "mismatchedStackRejected": true
+  },
+  "leanVerdict": {
+    "details": {
+      "architecture": "x86_64",
+      "checkedStartupCases": 3
+    },
+    "reason": "affinity_wheels_and_frontend_startup_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

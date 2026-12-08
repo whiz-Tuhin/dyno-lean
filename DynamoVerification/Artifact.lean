@@ -420,6 +420,24 @@ def checkAffinityCalibration (input : Json) : Verdict :=
     | .ok profile =>
       ⟨.accepted, "held_out_affinity_bounds_conform", ("profile", profile.json plan) :: counts, none⟩
 
+def checkAffinityWheelReadback (input : Json) (expectedArchitecture : String) : Verdict :=
+  let decoded : Except String (String × String × List String × List Bool) := do
+    header input "deepseek-affinity-wheel-readback"
+    let digests ← ["nativeCoreSha256", "runtimeWheelSha256", "frontendWheelSha256"].mapM (field input ·)
+    let smoke ← ["stockServed", "profileLoadedAndServed", "mismatchedStackRejected"].mapM (field input ·)
+    return (← field input "architecture", ← field input "dynamoVersion", digests, smoke)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (arch, version, digests, smoke) =>
+    if ["aarch64", "x86_64"].contains expectedArchitecture && arch == expectedArchitecture &&
+        version == "1.8.0" && digests.all RouteCalibration.isDigest && decide digests.Nodup &&
+        smoke == [true, true, true] then
+      ⟨.accepted, "affinity_wheels_and_frontend_startup_checked",
+        [("architecture", toJson arch), ("checkedStartupCases", toJson smoke.length)], none⟩
+    else
+      ⟨.rejected, "affinity_wheel_or_startup_readback_mismatched",
+        [("architecture", toJson arch), ("expectedArchitecture", toJson expectedArchitecture)], none⟩
+
 private def decodeQualityReceipt (input : Json) : Except String QualityControls.Receipt := do
   header input "deepseek-same-worker-quality-controls"
   let trials ← rows input "cases" fun trial => do

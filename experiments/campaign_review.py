@@ -61,7 +61,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("deepseek-v41-routing", "deepseek-v41-live-retained-affinity",
+    "serving": ("deepseek-v41-routing", "deepseek-v41-affinity-wheel-rehearsal", "deepseek-v41-live-retained-affinity",
                 "deepseek-v41-affinity-calibration-readiness", "deepseek-v41-primary-residency-fence",
                 "deepseek-v41-live-route-pair-observation",
                 "deepseek-v41-one-turn-affinity-normal-path", "deepseek-v41-ipc-publisher-cpu",
@@ -127,7 +127,7 @@ def hardware_in_flight(state: Path) -> dict:
                  "deepseek-v41-routing", "deepseek-v41-1017-crossover", "deepseek-v41-1017-event-residency",
                  "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire", "deepseek-v41-1017-event-ipc",
                  "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover",
-                 "deepseek-v41-1017-affinity-calibration"):
+                 "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build"):
         groups[name] = [name]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
@@ -174,6 +174,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-v41-primary-residency-fence.json",
         "deepseek-v41-live-retained-affinity.json",
         "deepseek-v41-affinity-calibration-readiness.json",
+        "deepseek-v41-affinity-wheel-rehearsal.json",
         "dynamo-router-local-observation-cpu-mocker.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
         "conditional-guard-router-replay.json",
