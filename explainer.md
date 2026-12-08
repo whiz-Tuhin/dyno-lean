@@ -15,6 +15,42 @@ flowchart LR
 
 Lean is a tool for writing precise rules and checking conclusions from them. Here, we write a small model of one decision, run the real Dynamo code on the same inputs, and compare the recorded outcomes. The model can also support a proof that covers all inputs within its assumptions. The native comparison tells us whether the real implementation agreed on the cases we exercised.
 
+## What Lean does in this campaign
+
+Lean is a programming language and a proof assistant. Think of a **theorem** as a statement we want to hold, and a **proof** as the chain of reasons that establishes it. For instance, if a request's cache became ready at 10 ms and its engine scheduled it at 14 ms, its scheduling wait was 4 ms. We can prove a broader rule once: whenever readiness comes before scheduling, this wait cannot be negative. Lean checks the reasoning that makes the rule true for every input it describes.
+
+We also write programs in Lean that check real records. Give one a list of 720 offered requests, the response for each request, and a time limit. It can check that all 720 have outcomes, that none is counted twice, and that the requests marked within the time limit really passed. If a benchmark supplied exact expected token IDs, the checker can look for differences. The person designing the experiment still decides what to record and which rules matter.
+
+```mermaid
+flowchart LR
+    R[Write precise rules for queues, requests or timing] --> K[Lean checks the proof against the rules]
+    C[Run original and candidate code] --> T[Record requests, times and token IDs]
+    R --> V[Write an executable Lean checker]
+    T --> V
+    V --> E[Accept or reject the records against the rules]
+    E --> M[Compare the measured outcomes]
+```
+
+The clocks and GPU counters supply the measurements. Lean supplies a check on what those measurements can count as. A missing or mismatched request ID can invalidate a comparison even if both runs printed a higher throughput number. A clean check still depends on the experiment capturing the right events and holding the right conditions fixed. [Runnable Lean introduction](LEARN-LEAN.md)
+
+**How to read the numbers.** The baseline is the reference configuration and the candidate is the one change being tested. **Goodput** counts the requests that meet the chosen latency limits per second or per GPU-second. An SLO is a latency target, such as first token within 150 ms. Some comparisons additionally require exact output tokens. **p95** is the latency at or below which 95% of the measured requests fall. A **CPU fixture** runs real software against controlled test inputs. A **GPU qualification** establishes that a particular model or path ran.
+
+## Find the explanation for a result
+
+| Finding | Walkthrough |
+| --- | --- |
+| A larger engine setting raised goodput in the tested vLLM and SGLang workloads | [vLLM prefill budget](#vllm-prefill-budget) · [SGLang chunk size](#sglang-chunk-size) |
+| Splitting prefill and decode had a cost in one layout, and conditional routing helped on one tray | [Serving on one worker or splitting the work](#serving-on-one-worker-or-splitting-the-work) · [Conditional prefill and decode](#conditional-prefill-and-decode) |
+| Two latency counters measured too short or too long an interval | [First-token reporting](#first-token-reporting) · [Inter-token reporting](#inter-token-reporting) |
+| Decode readiness gave us a way to locate one part of a wait | [Where a request waits after prefill](#example-5-where-does-a-request-wait-after-prefill) |
+| The split budgets had different effects between runs | [Split budgets and run-order effects](#split-budgets-and-run-order-effects) |
+| Some CPU code became cheaper with little change at the service boundary | [KV-transfer planning](#kv-transfer-planning) · [Slot tracker](#slot-tracker) · [Worker picker](#example-2-why-a-quicker-worker-pick-may-leave-serving-speed-unchanged) |
+| The hash change had different effects on AgentX throughput and latency | [Request hashing and AgentX](#example-3-does-cheaper-request-hashing-help-on-gb300) |
+| We checked the queue's behavior at a deadline and learned why controls matter | [Deadline and dispatch](#example-1-what-happens-when-a-slot-opens-at-a-deadline) · [Testing two changes together](#example-4-do-two-individually-measured-changes-work-well-together) |
+| Several hardware paths now have receipts for real work | [KV handoff and peer reuse](#kv-handoff-and-peer-reuse) · [TensorRT-LLM and Vera Rubin](#tensorrt-llm-and-vera-rubin) |
+| The portfolio checked shared-link limits, cache ownership and tool retries | [Related system checks](#related-system-checks) |
+| You want to learn Lean and apply it with AI agents | [Hands-on learning path](#learn-lean-by-running-a-small-experiment) · [Using Lean in an agent experiment loop](#using-lean-in-an-agent-experiment-loop) |
+
 ## Example 1. What happens when a slot opens at a deadline?
 
 Imagine one busy worker and one waiting request. A deadline means the request is eligible to expire once the clock reaches that time. There are two operations. The expiry operation checks the clock and removes a due request. The capacity operation takes an eligible request off the queue and returns it to the scheduler for dispatch. At this queue interface, the capacity operation receives no clock value.
@@ -59,6 +95,15 @@ In one routing mode, Dynamo gives workers weights and picks one from a random dr
 
 Lean shows that for the same ordered weights and draw, computing each division as needed gives the same comparison at every row reached, so both methods pick the same row. The CPU experiment then times those implementations. Early draws made the isolated sampler about **4–12% faster**. One late-draw case at 64 rows was **12% slower**. The original loop can use vector instructions to divide several values together. The modified loop can skip work on an early return, but it divides one value at a time on the way there. [Picker proof](DynamoVerification/Picker.lean) · [Component benchmark](experiments/README.md#default-worker-picker-sampling)
 
+```mermaid
+flowchart LR
+    D[Same draw and worker weights] --> A[Original divides all weights first]
+    D --> B[Candidate divides each weight as it visits it]
+    A --> W[Same worker selected]
+    B --> W
+    W --> H[HTTP benchmark measures the full request path]
+```
+
 The serving repeat ran the real Dynamo HTTP and routing path with CPU Mocker workers, which simulate model generation. Both builds used the same workload, and the runner alternated their order across eight pairs. All **57,600 requests** completed with the expected output. The candidate served **0.16% more requests per second** at the median of the paired ratios and was faster in four of eight pairs. The p95 time to the first token rose **0.82%**. These results establish roughly flat throughput for this workload. The frontend used about 31% of one logical core, and the run measured no GPU model execution. [Serving experiment](experiments/LIVE-SERVING.md#picker-repeat-with-ram-backed-logs) · [Paired measurements](experiments/results/live-picker-tmpfs.json)
 
 ## Example 3. Does cheaper request hashing help on GB300?
@@ -80,7 +125,7 @@ flowchart LR
 
 Read the comparison in terms a user can feel. **Time to first token** measures how long the first word-like piece takes to appear. **Inter-token latency** measures the gap between pieces after generation starts. **p90** is the value that 90% of observations are at or below. **Tokens per second per GPU** measures how much work each GPU gets through. A useful result may improve one metric while making another worse, so the dashboard shows them together. [Dashboard publication rules](experiments/CAMPAIGN-LOOP.md#follow-the-work)
 
-Two GB300 AgentX pairs exercised the hashing change in opposite orders. Total tokens per second per GPU increased 0.61% and 1.64% in the two pairs. The profiles served different request counts, and one baseline recorded an empty response. Those differences leave the effect on requests that meet the latency targets open. [Paired results and limits](experiments/DYNAMO-FRONTIER.md#from-a-model-to-a-real-run)
+Two GB300 AgentX pairs exercised the hashing change in opposite orders. Total tokens per second per GPU increased **0.61% and 1.64%**, and output tokens per second per GPU increased **0.55% and 0.95%**. At the same time, p90 first-token latency rose **2.59% and 8.19%**. The profiles served different request counts, and one baseline recorded an empty response. Lean's window proof and the native hash checks explain why the patch can do less work on the tested inputs while preserving hashes. The AgentX validator checks the benchmark profiles. The pairs leave the effect on latency-qualified goodput open. [Paired results and limits](experiments/DYNAMO-FRONTIER.md#from-a-model-to-a-real-run)
 
 ## Example 4. Do two individually measured changes work well together?
 
@@ -119,6 +164,266 @@ The hard part is making sure the two timestamps describe **the same attempt**. T
 The first GB300 run replayed one request at a time. All 32 split requests joined successfully, and their median ready-to-scheduled wait was about **1.16 ms** at both budgets. The loaded experiment sends 72 requests per second. It writes the probe's buffer after it finishes timing each group and repeats the settings in reverse order on the same node. This lets us compare budget settings while keeping the hardware and workload fixed. [Isolated run](experiments/results/gb300-decode-readiness-4082565.json) · [Loaded experiment](experiments/DYNAMO-FRONTIER.md#dynamo--engine-experiment)
 
 **Exercise.** A request's cache becomes ready at 10 ms and the scheduler selects it at 14 ms. The first-token deadline is 150 ms and the client measures 162 ms. How much does this one wait contribute? Eliminating the entire 4 ms still leaves 158 ms if everything else stays fixed. If the two timestamps came from different engine attempts, the checker would reject the subtraction.
+
+## vLLM prefill budget
+
+Before a model can generate an answer, it has to process the prompt. That stage is called **prefill**. vLLM has a per-step token budget. Think of this as how many pieces of work can fit on one trip. At load, a small budget can force long prompts to wait across several steps while new work keeps arriving.
+
+```mermaid
+flowchart LR
+    I[Same arriving prompts] --> S[128-token budget]
+    I --> L[512-token budget]
+    S --> Q[More prompts finish after the deadline]
+    L --> F[More prompts finish within all deadlines]
+```
+
+**What we found.** With the router queue disabled, the GB300 Qwen3-0.6B test went from **29 to 960** qualifying requests at 96 requests/s and from **18 to 1,200** at 120 requests/s in the high-client-concurrency repeat. At 72 requests/s both settings qualified all 720 requests. The larger setting mattered where the smaller one was already limiting the offered workload.
+
+**What Lean contributed.** The checker takes the same scheduled offers for both arms, checks that every offer has a valid outcome, and counts the responses satisfying the time limits. The reference check confirmed the output tokens for every completion in these pairs. The GPU and client clock supply the performance difference. [96 requests/s receipts](experiments/results/gb300-engine-codesign-4081319.json) · [120 requests/s repeat](experiments/results/gb300-engine-codesign-4081183.json)
+
+## SGLang chunk size
+
+SGLang can divide a long prompt into chunks. Each chunk is some prompt work scheduled at once. Smaller chunks let the scheduler move between requests sooner. Larger chunks can get a waiting prompt to the end of prefill sooner. In this test the advertised budget stayed fixed while the chunk size changed.
+
+```mermaid
+flowchart LR
+    P[Same set of prompts] --> A[128-token chunks]
+    P --> B[512-token chunks]
+    A --> X[Compare with Dynamo queue off and on]
+    B --> X
+    X --> R[Repeat in reverse order on another allocation]
+```
+
+**What we found.** At 72 requests/s, with the queue off, the 128-to-512-token change moved the count of exact-output requests within all latency limits from **0 to 99** in the first run and **2 to 110** in reverse, out of 720 each time. Adding the queue yielded 108 and 95. The chunk improvement held across the two orders. The added queue's effect changed direction.
+
+**What Lean contributed.** It checked the four complete offer ledgers against the same rules in each run. The expected tokens came from SGLang, which lets us compare the change within one engine. The reversed order tests whether the observation survives changing which configuration runs first. [Original run](experiments/results/gb300-sglang-loaded-4082976.json) · [Reverse run](experiments/results/gb300-sglang-loaded-reverse-4083177.json)
+
+## Serving on one worker or splitting the work
+
+One worker can process a prompt and generate the answer. A split layout dedicates a worker to each stage. The two stages can then be scaled separately, but the decode worker has to receive the prompt's saved model state, called **KV cache**. That adds a handoff and another scheduler.
+
+```mermaid
+flowchart LR
+    I[Same prompt] --> A[One worker reads and generates]
+    I --> P[Prefill worker reads prompt]
+    P --> K[Transfer saved model state]
+    K --> D[Decode worker generates]
+    A --> C[Client receives tokens]
+    D --> C
+```
+
+**What we found.** On the particular two-GPU Qwen test at 72 requests/s and a 512-token budget, aggregate serving qualified **720 of 720** offers. The split layout qualified **129 of 720** on latency and returned **30 completed outputs** that differed from the aggregate token reference. A separate one-request-at-a-time check still saw eight output differences among 16 requests in each split arm. The tested split setup had an output difference even at low concurrency.
+
+**What Lean contributed.** It checked that every scheduled request appeared and that latency qualification used the same boundaries for both configurations. The recorded token comparison exposed the topology difference. The experiment tells us which layout and workload to debug. The underlying source of the token divergence remains open. [Loaded comparison](experiments/results/gb300-engine-codesign-4081679.json) · [Isolated comparison](experiments/results/gb300-handoff-isolation-4081743.json)
+
+## First-token reporting
+
+Time to first token answers how long the caller waits before seeing part of the answer. In a split request the trace could mark an internal prefill event as the first token. The client would still have to wait for the handoff, decode scheduling, and a response token.
+
+```mermaid
+flowchart LR
+    S[Request starts] --> P[Internal prefill event]
+    P --> H[Handoff and first decode step]
+    H --> F[First answer token reaches client]
+    P --> O[Old trace stops here]
+    F --> N[Corrected trace uses the first response token]
+```
+
+**What we found.** In the loaded 512-token split test, the median gap between the client clock and Dynamo trace fell from **132.55 ms to 0.39 ms**. Both builds returned identical token IDs for all 2,880 matched outputs across the experiment. In the primary split pair the client's latency-qualified count went from 54 to 28. The reliable finding is that the corrected trace measures the intended event.
+
+**What Lean contributed.** It checked the offered requests and terminal records. The experiment joined the frontend trace and client recording for each request and compared those clocks only on matching responses. That made it possible to check measurement agreement and serving latency as different questions. [Loaded comparison](experiments/results/gb300-loaded-ttft-pair-4082183.json)
+
+## Inter-token reporting
+
+Once the first response token arrives, inter-token latency describes the pauses before the following tokens. For four tokens, mean inter-token latency is the span from the first to the fourth divided by three. Starting that span at an earlier prefill event includes part of the wait for the first token.
+
+```mermaid
+flowchart LR
+    P[Internal prefill event] --> F[First response token]
+    F --> T[Second and third response tokens]
+    T --> L[Last response token]
+    F --> M[Mean ITL starts here]
+```
+
+**What we found.** At 72 requests/s, the 512-token split arm's p95 absolute error between trace and client mean ITL fell from **15.79 ms to 0.11 ms**. The primary arm's latency-qualified count was 376 versus 147 in that pair, so the supported change concerns reporting accuracy.
+
+**What Lean contributed.** It checked the outcome ledger, including unfinished requests. The run also required matching completed request IDs and token sequences, then compared the reported interval with the client interval for each match. This checks the clock boundary with the same output on both sides. [Checked timing comparison](experiments/results/gb300-loaded-itl-pair-4082335.json)
+
+## Split budgets and run-order effects
+
+Split serving has two schedulers. A larger prefill budget changes how quickly completed prompt state reaches decode. A larger decode budget changes how much work decode can schedule. To isolate one effect, keep the other budget constant and run the comparison in opposite orders. Running the same baseline twice also tells us how much the result can move with time alone.
+
+```mermaid
+flowchart TD
+    P[Hold one worker's budget fixed] --> F[Baseline then candidate]
+    P --> R[Candidate then baseline]
+    P --> A[Two runs of the same baseline]
+    F --> J[Compare directions with the baseline variation]
+    R --> J
+    A --> J
+```
+
+- **Larger decode budget.** Holding prefill at 512, the two allocations moved **341 to 207** and **320 to 448** within SLO. The directions disagreed. [Decode-budget pair](experiments/results/gb300-split-budget-pair-4082385-4082388.json)
+- **Larger prefill budget with a readiness probe.** Holding decode at 512, two orders on one node moved **197 to 254** and **142 to 323**. The probe connected all 5,760 offers to their attempts. Of 432 requests that crossed the first-token deadline in the higher-prefill arms, 407 would still have missed if their original ready-to-scheduled wait alone had disappeared. Another stage accounts for at least part of the change. [Loaded readiness check](experiments/results/gb300-loaded-decode-readiness-4082705.json)
+- **Larger prefill budget with stock vLLM.** With the probe off the same budget contrast moved **217 to 458** and **348 to 345**. Adjacent runs of the same stock baseline differed by 131 qualifying requests. These controls bound what we can attribute to the budget by itself. [Probe crossover](experiments/results/gb300-prefill-probe-crossover-4082922.json)
+
+**What Lean contributed.** It checked fixed offers, chronology, and the join between request and attempt wherever the probe supplied those events. Matching ledgers make the three results interpretable. The different directions come from the measured runs and determine whether a setting is ready for a broader test.
+
+## Conditional prefill and decode
+
+A split server usually sends each request to prefill first. For a short prompt, a worker that already generates tokens may be able to read the prompt itself. That avoids a transfer and an extra queue while taking some time from decode. The conditional router consults worker load before it chooses the path.
+
+```mermaid
+flowchart LR
+    A[Request arrives] --> R[Dynamo chooses a path]
+    R --> P[Remote prefill worker]
+    P --> H[Move KV cache to decode]
+    H --> D[Decode generates the answer]
+    R --> L[Decode worker reads prompt locally]
+    L --> D
+```
+
+**What we found.** In a single GB300 allocation with opposite arm orders, qualified exact outputs improved **395 to 720** and **320 to 685**, from 720 offers per run. All 2,880 outputs matched. Both candidate arms sent all 360 short prompts locally and all 360 longer prompts to remote prefill. Client p95 first-token latency fell by about 31 and 26 ms, while p95 mean inter-token latency rose by about 0.6 and 1.3 ms. The trace alternated prompt lengths, so a rule based on prompt length alone might produce the same behavior. A shuffled length-balanced test against that simpler rule would distinguish the explanations.
+
+**What Lean contributed.** It checked one outcome for each planned offer across all four runs and applied the same output and latency rules. The native route and handoff receipts showed where the requests actually went. Joining these two kinds of evidence connects the measured change to a real alternate path and leaves the load-versus-length question open. [Checked route, token and latency results](experiments/results/gb300-conditional-routes-4083256.json)
+
+## KV-transfer planning
+
+A worker can sometimes borrow cached prompt state instead of calculating it again. Dynamo builds a short list of places to fetch it from. If two eligible sources already cover more of the missing prompt than a third, the third can sometimes be skipped. Ties matter because the later source might win the deterministic tie-break.
+
+```mermaid
+flowchart LR
+    K[Recorded cache locations] --> C[Compare eligible sources]
+    C --> S[Keep useful candidates and preserve ties]
+    S --> W[Choose a source and return a fetch hint]
+    W --> B[Measure the full request path as well as the chooser]
+```
+
+**What we found.** The targeted list-building operation took **10.07% less CPU time** at 256 continuations. The real Dynamo HTTP route with six CPU workers measured **0.48% less frontend CPU time per request**, inside the range seen with two identical builds. Both versions delivered **500 within-SLO requests/s** at that offered rate. The fixture supplied synthetic cache locations and did not move GPU cache bytes. [Constructor timing](experiments/results/kv-transfer-continuation-guard-cpu.json) · [HTTP comparison and A/A control](experiments/LIVE-SERVING.md#kv-continuation-patch-through-the-http-request-path)
+
+**What Lean contributed.** The component checker checks the selected worker and the returned prefix against an independent model under its stated input restrictions. The HTTP test uses Lean to check the completion ledgers. The native guard test separately establishes that the prune and tie case occurred. Fetch hints in the timed HTTP run establish the path was available. A dedicated guard counter would establish how often it actually fired. [Transfer choice model](DynamoVerification/TransferChoice.lean) · [Native guard diagnostic](experiments/results/kv-continuation-guard.json)
+
+## Slot tracker
+
+Dynamo can estimate how much new work each worker would take by comparing the incoming prompt with prompts already active there. The slot tracker reads a tree of shared prefixes and also changes that tree when work arrives or leaves. A faster tree lookup can make updates more expensive.
+
+```mermaid
+flowchart LR
+    P[Incoming prompt] --> R[Read current prefix overlap]
+    R --> S[Estimate added work for each worker]
+    A[Add or remove active requests] --> T[Update the same tree]
+    S --> D[Read cost and write cost both affect serving]
+    T --> D
+```
+
+**What we found.** In 11 paired CPU replays, the p99 lookup cost fell **26%**, while p99 cost to add a request rose **12%**. The CPU HTTP Mocker pilot showed **0.7% lower throughput** for the tested change, and the pilot had no direct count of the changed branch. A follow-on design copies a small snapshot under the read lock and does the rest after releasing it. Its native tests passed. Its concurrent performance still needs measurement.
+
+**What Lean contributed.** It proved that the snapshot model preserves the overlap depths seen along the same observed tree path. A native comparison checked the projected rows. The proof allows us to consider a different lock boundary while preserving the modeled answer. The concurrent run will test how that changes reader and writer latency together. [Proof](DynamoVerification/ProjectionFusion.lean) · [CPU replay](experiments/results/slot-tracker-active-sequences.json) · [Follow-on design](experiments/PROJECTION-CAMPAIGN.md)
+
+## KV handoff and peer reuse
+
+There are two different reasons to move KV cache. In a prefill-to-decode handoff, the state has just been made for the request that is still running. In peer reuse, an earlier request left useful state on another worker, and a later request borrows it.
+
+```mermaid
+flowchart TD
+    P[Current request's prefill] --> N[NIXL transfers fresh cache state to decode]
+    O[Earlier request left cached state] --> K[KVCR fetches matching blocks for a later request]
+    N --> D[Worker can use external prompt state]
+    K --> D
+```
+
+**What we found.** The NIXL smoke recorded two transfers and **768 externally supplied prompt tokens**. The decode worker recorded zero locally computed prompt tokens. In the separate KVCR smoke, each distinct native build fetched **28 blocks** and reused **1,792 prompt tokens**. These are live checks that the mechanisms ran. A speed claim would need a matched workload that changes whether those transfers occur.
+
+**What Lean contributed.** The qualification numbers come from native request, worker-role and counter checks. Lean's request and attempt rules are used in the comparative runs that build on these paths. The smoke answers whether real data moved, which is a prerequisite for testing how much time or recomputation it saves. [NIXL receipt](experiments/results/gb300-nixl-smoke-4081466.json) · [KVCR receipt](experiments/results/gb300-kvcr-smoke-4081304.json)
+
+## TensorRT-LLM and Vera Rubin
+
+To compare optimizations safely on another engine, first make sure the right runtime serves the model, then record a reference for that engine's own outputs. A deterministic response can be compared by token ID. Practical benchmarks with variable output use their own quality rules.
+
+```mermaid
+flowchart LR
+    I[Pin model, runtime and hardware] --> S[Serve a real request]
+    S --> R[Repeat reference prompts and check outputs]
+    R --> M[Design a matched original and candidate benchmark]
+```
+
+- **TensorRT-LLM on GB300.** The smoke returned eight Qwen3-0.6B tokens through separate workers. The follow-up captured 48 prompt cases twice and got identical token ID sequences for each prompt across the two passes. This gives the engine a reference for future matched runs. The independent native-reference checker performed the ID comparison. A future fixed-offer Lean ledger can use the reference to check goodput. [Split-serving smoke](experiments/results/gb300-trtllm-smoke-4083071.json) · [Native token reference](experiments/results/gb300-trtllm-reference-4083234.json)
+- **DeepSeek V4.1 Flash on Vera Rubin.** The Hecate smoke served two natural responses with 25 and 64 output tokens on four GPUs at a 32,768-token context limit. On Rhea, the pinned build served a **983,040-token request** and then completed a separate wave of **16 overlapping requests** on four GPUs. The native collector checked the logged context limit, token counts, and overlap using the request timestamps. These qualifications tell us which matched workloads are ready to measure. [Hecate receipt](experiments/results/vera-rubin-deepseek-smoke-1500611.json) · [Rhea receipt](experiments/results/vera-rubin-long-context-253158.json)
+
+## Related system checks
+
+These experiments show the same pattern beyond an engine scheduler. State a rule, capture the events that could violate it, then measure whichever cost the rule makes possible to change.
+
+```mermaid
+flowchart LR
+    R[Choose a system rule] --> E[Record the relevant events]
+    E --> C[Check the rule, ownership or bound]
+    C --> M[Measure the cost after the behavior is known]
+```
+
+| System | What to picture | What the check established |
+| --- | --- | --- |
+| SCALA | Several copies share a link with a fixed total byte rate. | The Lean certificate checks a lower bound of **81.252 ms** to move about 28 GB across a 345 GB/s link. One archived client estimate was 84.100 ms. The bound depends on the bytes assigned to that link and its capacity. |
+| Atrium | A directory says who owns the main copy of each cache object as it moves. | A deterministic simulator replay recorded 3,147 main-copy handoffs and 2,735 snapshot hits over 3,031 requests. Those scenario counts describe the tested model, and motivate measuring real memory and latency next. |
+| Dynamo Sandbox | A tool computes a verdict, saves it, and the reply is lost. | In the CPU fixture, a durable receipt let the retry recover the same verdict with **one verifier start**. Response-only retry started it twice. The test checks recovery semantics in the fixture. |
+| ARX | Two tool-placement setups should produce the same observable answers. | Archived Firecracker runs had zero failed sessions and two differing matched outcomes at each of three concurrency levels. Checking the outcome prevents a timing comparison from hiding behavior changes. |
+| KVCR routing | A returning request prefers the worker holding its relevant cache blocks. | Four CPU replay tests passed, including a repeat routed to the owner of two matching blocks and a draining owner becoming ineligible. This gives a testable ownership rule before measuring real transfers. |
+
+The SCALA result uses a Lean certificate. The other rows use the evidence approaches identified in the portfolio and give concrete rules for future Lean models. [Portfolio scope and rerun commands](experiments/CAMPAIGN-PORTFOLIO.md)
+
+## Learn Lean by running a small experiment
+
+Open the [runnable tutorial](LEARN-LEAN.md) for types, tactics, and examples from mathematics. The following small example is a bridge from arithmetic to a systems rule. `Nat` is the type of whole numbers starting at zero. A line with `#eval` runs the function on concrete inputs. The word `theorem` introduces a claim, and `:=` separates the claim from the proof Lean must check.
+
+```lean
+import Std
+
+def isDue (deadline now : Nat) : Bool :=
+  decide (deadline ≤ now)
+
+#eval isDue 10 10  -- true
+#eval isDue 11 10  -- false
+
+theorem deadlineIsDueAtItsBoundary (t : Nat) : isDue t t = true := by
+  simp [isDue]
+```
+
+Put the example in a scratch `Learning.lean` file and run `lake env lean Learning.lean` from the repository. `simp` is a tactic that simplifies the claim using known rules. Here it unfolds `isDue` and uses the fact that every number is at most itself. A code editor with Lean support can show the remaining goal as you step through the proof. The proof says the predicate marks a due deadline. Determining which callback consults that predicate is a separate systems question.
+
+| Try this first | Then check your reasoning |
+| --- | --- |
+| Change `≤` to `<` and predict the two outputs and what happens to the theorem. | The exact deadline now returns false and the theorem fails. The original proof exposed the inclusive boundary. |
+| Use the real two-request ledger from the tutorial and replace the second completion with another copy of the first. | The executable checker rejects the ledger. It has two rows, but it lacks one expected request ID and repeats the other. |
+| Subtract 4 ms of engine wait from a request that took 162 ms to reach its first token under the 150 ms target. | It would still take 158 ms if all other stages stayed fixed. This is the kind of calculation the loaded readiness experiment performs for matching offers. |
+| Design a test that distinguishes the conditional route's effect from always routing short prompts locally. | Shuffle prompt lengths and arrival patterns, include a static short-prompt arm, and count the routes actually taken. Use fixed offers, the same hardware, and a second allocation with the order reversed. |
+
+## Using Lean in an agent experiment loop
+
+Systems research has several kinds of questions. For **correctness**, write a rule that should always hold, such as releasing reserved blocks at most once after cancellation. Then test real retry and callback traces against it. For **algorithm redesign**, prove that two small models choose the same worker under explicit assumptions, then time the different implementations. For **performance limits**, model a resource and prove a bound on how much work it can do. If a path must move `B` bytes over one shared link whose maximum rate is `R` bytes per second, it needs at least `B / R` seconds on that link. Measuring a gap to such a bound can focus the next experiment. Whether a real system can approach it also depends on work on other stages and which costs overlap.
+
+```mermaid
+flowchart LR
+    H[Agents propose one mechanism and a measurable prediction] --> S[Independent skeptic checks assumptions]
+    S --> P[Pin code, workload, hardware and pass criteria]
+    P --> B[Run baseline and candidate in isolation]
+    B --> L[Check behavior, coverage and output with Lean and native receipts]
+    L --> D[Measure latency, goodput and costs]
+    D --> A[Astra reviews the evidence and selects a follow-up]
+    A --> H
+```
+
+An AI agent can write a candidate patch, propose edge cases, or attempt a proof. The controller supplies the inputs, runs the checker, and times the code. If you use these checks as feedback for an agent, reward it for passing fixed correctness rules and improving a held-out measurement. Hold the offered workload and acceptance criteria outside the candidate's control. Otherwise an agent could improve its score by dropping slow requests, weakening the checker, or optimizing only the prompts it has already seen.
+
+The best next experiments build on the gaps the campaign found.
+
+| What to improve next | What to check | What to measure |
+| --- | --- | --- |
+| Conditional prefill/decode routing | Join every offer to the actual local or remote path and check outputs and retry accounting. Shuffle prompt lengths and compare with the static short-prompt rule. | Qualified goodput, first-token and inter-token tails, bytes transferred, and both workers' load on two allocations. |
+| GPU and network limits | Record the time spent in prefill, transport, decode-ready wait, and decode with one joinable attempt ID. Use the same clock for intervals where possible and measure the probe's cost. | Compare a measured rate with a bound from actual bytes, bandwidth, compute or batching. Then test the stage where the gap is largest under a matched workload. |
+| Cross-engine and benchmark coverage | Use each engine's own quality reference and keep native AgentX and AgentPerf v2 scoring rules for their workloads. Require the expected path to engage. | The same latency and goodput questions on vLLM, SGLang, and TensorRT-LLM, then a held-out model or load. |
+| Agent feedback | Seed a checker test with a missing request, wrong token, late callback, or impossible clock. Verify that it fails before trusting the signal. | Track how often agent proposals lead to a valid, independently reproduced change and how much experiment time that takes. |
+
+[Campaign role and evidence flow](experiments/CAMPAIGN-LOOP.md) · [Research directions](experiments/DYNAMO-FRONTIER.md)
 
 ## How to read a Dyno-Lean result
 

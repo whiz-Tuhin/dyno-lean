@@ -1,0 +1,14 @@
+{
+  "completedConcurrentRequests": 16,
+  "contextLimit": 1048576,
+  "contextReceiptSha256": "7154b227b6f6f09a4918e3b7acf7b1b2544933b848ca69a5ae1f5f570e357ade",
+  "gpuCount": 4,
+  "imageSha256": "129e810e29106f3466ccbaab3f5820f7f43d1e36303ed56a5813a0cfa5042caf",
+  "kind": "vera-rubin-long-context",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "nearLimitPromptTokens": 983040,
+  "schemaVersion": 1,
+  "sharedWindowMs": 1144.580284,
+  "slurmJobId": "253158",
+  "verified": true
+}
