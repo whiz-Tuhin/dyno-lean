@@ -160,6 +160,21 @@ The stock control changed publication-to-consumption time by at most **0.81 ms**
 
 The performance verdict is **inconclusive** under the original gate. Each gain of **669–924** qualifying offers exceeded the largest off/off change of **75**. One comparison increased p95 of per-request mean inter-token latency by **1.083 ms**, exceeding the **0.853 ms** control range. [Checked pair](results/gb300-early-receive-fixed24-passive-pair-4092313-4092314.json)
 
+### Separating the first GPU forward from the remaining token path
+
+The matched forward experiment keeps the same decode cap, model, workload, and off/off controls. The GPU runner records two CUDA events around the first forward shared by each new decode batch. The events bracket model execution or graph replay on the decode compute stream. They are read after the measurement window, so the runner does not wait for the events while serving requests.
+
+```text
+EngineCore submits    GPU stream starts       GPU stream ends       Client sees
+the decode batch      the first forward       the first forward     the first token
+        |---------------------|----------------------|---------------------|
+           submit to forward       GPU forward           end to token
+```
+
+Two idle-stream clock samples align CUDA event offsets with the host timeline under a constant clock-rate model. The reported intervals include the host clock brackets and an event timing margin. These intervals describe stream boundaries. The exact timestamp of the first model kernel requires an activity trace.
+
+The checker joins the batch to the exact live attempt and submit pass, requires matching output tokens, and checks the timestamp order and partition in Lean. Each off/on comparison and off/off control needs at least 90% paired coverage. The original first-token and inter-token latency gates still determine whether the experiment qualifies as a serving gain.
+
 The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
 
 Stock reference job `4086713` completed all 48 isolated requests in each of its two starts with identical token sequences. The sealed receipt records the five loaded shards and exact reference tokens for all 48 prompt IDs. [Qualified Qwen3-8B reference](results/gb300-qwen8b-early-receive-reference-4086713.json)

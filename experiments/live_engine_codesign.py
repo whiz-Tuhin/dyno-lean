@@ -129,6 +129,10 @@ def load_plan(path: Path) -> tuple[dict, str]:
             or not SHA256.fullmatch(plan["earlyReceiveHandoffWorkerSha256"])
             or fixed_limit != FIXED_DECODE_LIMIT or device_trace is not None or stream_details):
         raise ValueError("passive timing requires the sealed fixed-capacity crossover")
+    if "earlyReceiveForwardRunnerSha256" in plan and (not isinstance(plan["earlyReceiveForwardRunnerSha256"], str)
+            or not SHA256.fullmatch(plan["earlyReceiveForwardRunnerSha256"])
+            or "earlyReceiveHandoffWorkerSha256" not in plan):
+        raise ValueError("forward event timing requires the sealed passive handoff overlay")
     if type(capacity_trial) is not bool or capacity_trial and (not early or holdout_load != EARLY_RECEIVE_HOLDOUT_LOAD
                                                                or model_ref is not None):
         raise ValueError("the decode admission experiment requires the sealed 96-RPS workload")

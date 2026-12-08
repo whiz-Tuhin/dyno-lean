@@ -1,5 +1,6 @@
 """Buffered timestamps for the fixed-capacity receive experiment."""
 
+from contextlib import nullcontext
 from pathlib import Path
 from threading import Thread
 from time import monotonic_ns
@@ -7,20 +8,23 @@ import os
 
 from dynosim.capture import json_bytes, sha256
 from .vllm_nixl_receive_probe import SOURCE_SHA256, clock_domain, patch_source
+from .vllm_forward_events import ForwardEvents
 
 
 FILE = "passive-handoff.json"
 MAX_ATTEMPTS = 1024
+FORWARD_ENV = "DYNO_LEAN_GPU_FORWARD_EVENTS"
 
 
 class HandoffTrace:
-    def __init__(self, directory: Path | None):
+    def __init__(self, directory: Path | None, *, forward_events: bool = False):
         self.directory = directory
         self.pass_id = 0
         self.contexts = {}
         self.rows = {}
         self.overflow = False
         self.closed = False
+        self.gpu = ForwardEvents(MAX_ATTEMPTS) if forward_events else None
 
     @property
     def enabled(self) -> bool:
@@ -71,12 +75,21 @@ class HandoffTrace:
             if row is not None and "consumedNs" in row and "submittedNs" not in row:
                 row.update(submittedNs=timestamp, submittedPass=self.pass_id)
 
+    def forward(self, requests, device, mode):
+        if self.gpu is None:
+            return nullcontext()
+        return self.gpu.forward(requests, self.rows, self.pass_id, device, mode)
+
     def flush(self):
         fifo = self.directory / "handoff.fifo"
         fifo.with_suffix(".armed").touch()
         while True:
             with fifo.open("rb", buffering=0) as stream:
                 command = stream.read(1)
+            if command == b"A" and self.gpu is not None:
+                self.gpu.arm()
+                fifo.with_suffix(".gpu-ready").touch()
+                continue
             if command == b"F":
                 break
             if command:
@@ -84,9 +97,11 @@ class HandoffTrace:
         self.closed = True
         path = self.directory / FILE
         temporary = path.with_suffix(".tmp")
-        temporary.write_bytes(json_bytes({"schemaVersion": 1, "kind": "passive-handoff",
-                                          "enginePid": os.getpid(), "clockDomain": clock_domain(),
-                                          "overflow": self.overflow, "rows": self.rows}))
+        document = {"schemaVersion": 1, "kind": "passive-handoff", "enginePid": os.getpid(),
+                    "clockDomain": clock_domain(), "overflow": self.overflow, "rows": self.rows}
+        if self.gpu is not None:
+            document["gpuForward"] = self.gpu.stop()
+        temporary.write_bytes(json_bytes(document))
         temporary.replace(path)
 
 
@@ -103,4 +118,4 @@ def instrument_worker(source: Path) -> bytes:
 
 
 directory = os.environ.get("DYNO_LEAN_PASSIVE_HANDOFF")
-trace = HandoffTrace(Path(directory) if directory else None)
+trace = HandoffTrace(Path(directory) if directory else None, forward_events=os.environ.get(FORWARD_ENV) == "1")

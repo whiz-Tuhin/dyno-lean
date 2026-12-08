@@ -438,20 +438,31 @@ def checkDeviceTimelineArtifacts (workload observations : Json) : Verdict :=
   | .error message => invalidInput message
 
 def checkPassiveHandoffArtifacts (workload observations : Json) : Verdict :=
-  let decoded : Except String (List String × List HandoffWake.PassiveTimeline) := do
+  let decoded : Except String (List String × List (HandoffWake.PassiveTimeline × Option HandoffWake.ForwardWindow)) := do
     header workload "passive-handoff-workload"
     header observations "passive-handoff-observations"
     let offers : List String ← field workload "offerIds"
     let samples ← rows observations "samples" fun row => do
-      return ⟨← nonemptyField row "offerId", ← nonemptyField row "attemptId", ← field row "arrivalNs",
+      let sample : HandoffWake.PassiveTimeline := ⟨← nonemptyField row "offerId", ← nonemptyField row "attemptId", ← field row "arrivalNs",
         ← field row "publishedNs", ← field row "consumedNs", ← field row "submittedNs",
         ← field row "firstTokenNs", ← field row "publishedPass", ← field row "consumedPass", ← field row "submittedPass"⟩
+      let window ← match row.getObjVal? "forwardTiming" with
+        | .error _ => pure none
+        | .ok value => do
+          let window : HandoffWake.ForwardWindow := ⟨← field value "pass", ← field value "startLowerNs",
+            ← field value "startUpperNs", ← field value "endLowerNs", ← field value "endUpperNs"⟩
+          pure (some window)
+      return (sample, window)
     return (offers, samples)
   match decoded with
   | .error message => invalidInput message
   | .ok (offers, samples) =>
-    if HandoffWake.checkPassiveTimeline offers samples then
-      ⟨.accepted, "passive_handoff_timeline_conforms", [("checkedOffers", toJson samples.length)], none⟩
+    if HandoffWake.checkPassiveTimeline offers (samples.map Prod.fst) &&
+        samples.all (fun (row, window) => window.all (fun timing => timing.valid row)) then
+      let details := [("checkedOffers", toJson samples.length)]
+      let forwardCount := (samples.filter (fun (_, window) => window.isSome)).length
+      ⟨.accepted, "passive_handoff_timeline_conforms",
+        if forwardCount > 0 then details ++ [("checkedForwardOffers", toJson forwardCount)] else details, none⟩
     else ⟨.rejected, "invalid_passive_handoff_timeline", [], none⟩
 
 private def checkPickerCases (json : Json) : Except String Verdict := do

@@ -202,4 +202,32 @@ def checkPassiveTimeline (offers : List String) (samples : List PassiveTimeline)
   decide (offers.Nodup ∧ samples.map PassiveTimeline.offerId = offers ∧
     (samples.map PassiveTimeline.attemptId).Nodup) && samples.all PassiveTimeline.valid
 
+structure ForwardWindow where
+  pass : Nat
+  startLowerNs : Nat
+  startUpperNs : Nat
+  endLowerNs : Nat
+  endUpperNs : Nat
+
+def ForwardWindow.valid (window : ForwardWindow) (row : PassiveTimeline) : Bool :=
+  decide (window.pass = row.submittedPass ∧
+    row.submittedNs ≤ window.startLowerNs ∧ window.startLowerNs ≤ window.startUpperNs ∧
+    row.submittedNs ≤ window.endLowerNs ∧ window.endLowerNs ≤ window.endUpperNs ∧
+    window.startLowerNs ≤ window.endUpperNs ∧
+    window.startUpperNs ≤ row.firstTokenNs ∧ window.endUpperNs ≤ row.firstTokenNs)
+
+/-- These bounds account for the observed token latency whenever the actual GPU
+    boundaries lie within the clock estimates and in stream order. -/
+theorem ForwardWindow.contains_partition (window : ForwardWindow) (row : PassiveTimeline)
+    (valid : window.valid row = true) {start finish : Nat}
+    (beginRange : window.startLowerNs ≤ start ∧ start ≤ window.startUpperNs)
+    (endRange : window.endLowerNs ≤ finish ∧ finish ≤ window.endUpperNs)
+    (ordered : start ≤ finish) :
+    (start - row.submittedNs) + (finish - start) + (row.firstTokenNs - finish) =
+      row.firstTokenNs - row.submittedNs ∧
+    (window.endLowerNs : Int) - window.startUpperNs ≤ (finish : Int) - start ∧
+    (finish : Int) - start ≤ (window.endUpperNs : Int) - window.startLowerNs := by
+  simp [ForwardWindow.valid] at valid
+  omega
+
 end DynamoVerification.HandoffWake

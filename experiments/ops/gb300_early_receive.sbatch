@@ -32,9 +32,12 @@ unset DYNO_LEAN_GB300_PROBE_RECEIPT DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT
 export DYNO_LEAN_GB300_PYTHON_WHEEL="$runtime/work/build-4079104/artifacts/ai_dynamo-1.8.0-py3-none-any.whl"
 export DYNO_LEAN_GB300_RUNTIME_BUILD=4082306
 export DYNO_LEAN_GB300_EARLY_RECEIVE_CORE="$stage/core.py"
-unset DYNO_LEAN_GB300_PASSIVE_HANDOFF_WORKER
+unset DYNO_LEAN_GB300_PASSIVE_HANDOFF_WORKER DYNO_LEAN_GB300_FORWARD_RUNNER
 if [[ -f "$stage/base_worker.py" ]]; then
     export DYNO_LEAN_GB300_PASSIVE_HANDOFF_WORKER="$stage/base_worker.py"
+fi
+if [[ -f "$stage/model_runner.py" ]]; then
+    export DYNO_LEAN_GB300_FORWARD_RUNNER="$stage/model_runner.py"
 fi
 export DYNO_LEAN_GB300_INPUT_MANIFEST="$stage/inputs.sha256"
 mapfile -t order < "$stage/order.txt"

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
+from experiments.check_passive_handoff import compare_pairs, forward_bounds
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
 from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches, encode_marker
@@ -14,6 +15,31 @@ from experiments.vllm_passive_handoff import HandoffTrace
 
 
 class EarlyReceiveTests(unittest.TestCase):
+    def test_forward_clock_mapping_and_integer_interval_contrasts(self):
+        batch = {"pass": 8, "mode": "FULL", "batchSize": 2, "attemptIds": ["retry"],
+                 "startOffsetNs": 10_000_000, "endOffsetNs": 11_000_000}
+        trace = {"invalid": False, "clockStartNs": [1_000_000, 1_002_000],
+                 "clockEndNs": [101_000_000, 101_002_000], "deviceElapsedNs": 100_000_000, "batches": [batch]}
+        pass_id, bounds = forward_bounds(trace)["retry"]
+        self.assertEqual(pass_id, 8)
+        self.assertEqual(bounds, {"forwardStart": (10_990_000, 11_012_000),
+                                  "forwardEnd": (11_990_000, 12_012_000)})
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            forward_bounds({**trace, "batches": [batch, {**batch, "pass": 9,
+                "startOffsetNs": 12_000_000, "endOffsetNs": 13_000_000}]})
+        with self.assertRaisesRegex(ValueError, "clock anchors"):
+            forward_bounds({**trace, "clockEndNs": [110_000_000, 110_001_000]})
+        baseline = {"arrivalNs": 0, "publishedNs": 1, "consumedNs": 2, "submittedNs": 3,
+                    "firstTokenNs": 15_000_000, "submittedPass": 8, "publishedPass": 7,
+                    "submitted": (3, 3), "firstToken": (15_000_000, 15_000_000), **bounds}
+        candidate = {**baseline, "forwardStart": (8_990_000, 9_012_000), "forwardEnd": (9_990_000, 10_012_000)}
+        arms = {"baseline": {"offer": baseline}, "engineOnly": {"offer": candidate}}
+        result, = compare_pairs(arms, (("baseline", "engineOnly"),), 1, forward_events=True)
+        self.assertEqual(result["forwardEvents"], {"commonOffers": 1, "coverageClear": True, "meanPairedBoundsMs": {
+            "submitToForwardStartMs": [-2.022, -1.978], "gpuForwardMs": [-0.044, 0.044],
+            "forwardEndToFirstTokenMs": [1.978, 2.022],
+        }})
+
     def test_passive_trace_pairs_the_live_retry_and_never_replaces_its_first_submission(self):
         trace = HandoffTrace(Path("/unused"))
         trace.register("cancelled", "offer")

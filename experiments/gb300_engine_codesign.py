@@ -97,7 +97,7 @@ print(json.dumps(paths))
     return imported
 
 
-def flush_readiness(fifo: Path, trace: Path, workers: tuple, *, receipt: Path | None = None) -> None:
+def flush_readiness(fifo: Path, trace: Path, workers: tuple, *, receipt: Path | None = None, signal: bytes = b"F") -> None:
     from .vllm_kv_ready_probe import readiness_receipt
 
     stop = time.monotonic() + 10
@@ -112,7 +112,7 @@ def flush_readiness(fifo: Path, trace: Path, workers: tuple, *, receipt: Path | 
                 raise RuntimeError("worker stopped before receiving the readiness flush command") from error
             time.sleep(0.02)
     with os.fdopen(descriptor, "wb", buffering=0) as command:
-        command.write(b"F")
+        command.write(signal)
     receipt = receipt if receipt is not None else readiness_receipt(trace)
     while not receipt.is_file():
         if time.monotonic() >= stop or any(worker.poll() is not None for worker in workers):
@@ -312,6 +312,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
     fixed_decode_limit = plan.get("earlyReceiveFixedDecodeLimit")
     passive_handoff = plan.get("earlyReceiveHandoffWorkerSha256")
+    forward_events = plan.get("earlyReceiveForwardRunnerSha256")
     profile_decode = (plan.get("earlyReceiveDeviceTrace") and args.output.name != "calibration"
                       and arm in ("baseline", "engineOnly"))
     sglang_capacity = args.sglang_prefill_tokens
@@ -376,7 +377,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
         if capture_nixl:
             os.mkfifo(receive_fifo, 0o600)
         if passive_handoff:
-            from .vllm_passive_handoff import FILE as PASSIVE_FILE
+            from .vllm_passive_handoff import FILE as PASSIVE_FILE, FORWARD_ENV
 
             passive_trace = Path(temp) / PASSIVE_FILE
             passive_fifo = Path(temp) / "handoff.fifo"
@@ -405,6 +406,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                               "PROMETHEUS_MULTIPROC_DIR": str(prometheus)}
                 engine_env.pop("DYNO_LEAN_DECODE_DEVICE_TRACE", None)
                 engine_env.pop("DYNO_LEAN_PASSIVE_HANDOFF", None)
+                engine_env.pop("DYNO_LEAN_GPU_FORWARD_EVENTS", None)
                 if device is not None:
                     engine_env["CUDA_VISIBLE_DEVICES"] = device
                 worker_args = worker
@@ -431,6 +433,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                             worker_args.extend(["--max-num-active-seqs", str(limit)])
                         if passive_handoff:
                             engine_env["DYNO_LEAN_PASSIVE_HANDOFF"] = temp
+                        if forward_events:
+                            engine_env[FORWARD_ENV] = "1"
                         if profile_decode:
                             engine_env["DYNO_LEAN_DECODE_DEVICE_TRACE"] = "1"
                             worker_args.extend(["--profiler-config", json.dumps({
@@ -503,6 +507,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             before = [observe_preemptions(worker_port) if sglang_capacity is None else {} for worker_port in ports]
             if early_receive:
                 flush_readiness(early_fifo, output / BEFORE, children, receipt=output / BEFORE)
+            if forward_events:
+                forward_ready = passive_fifo.with_suffix(".gpu-ready")
+                flush_readiness(passive_fifo, forward_ready, children, receipt=forward_ready, signal=b"A")
             stop = Event()
             samples = []
             monitor = Thread(target=sample_queue, args=(port, stop, samples))
@@ -759,6 +766,14 @@ def main():
         if loaded != worker_digest:
             raise ValueError("the passive handoff experiment did not load the sealed NIXL worker")
         allocation["earlyReceiveHandoffWorkerSha256"] = loaded
+    if runner_digest := plan.get("earlyReceiveForwardRunnerSha256"):
+        runner_path = subprocess.check_output([sys.executable, "-B", "-c",
+            "from vllm.v1.worker.gpu import model_runner; print(model_runner.__file__)"],
+            env=common, text=True).splitlines()[-1]
+        loaded = file_sha256(Path(runner_path))
+        if loaded != runner_digest:
+            raise ValueError("the forward timing experiment did not load its sealed GPU model runner")
+        allocation["earlyReceiveForwardRunnerSha256"] = loaded
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))
     calibration_seal = {}
