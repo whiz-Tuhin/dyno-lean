@@ -6,7 +6,10 @@ from pathlib import Path
 import shutil
 
 from dynosim.capture import json_bytes, sha256
-from .gb300_handoff_metrics import CONDITIONAL_ORDERS, CONDITIONAL_POLICY, SHORT_LOAD_BUILD_RECEIPT, SHORT_LOAD_EXPERIMENT, SHORT_LOAD_POLICY, STATIC_SHORT_POLICY, conditional_factors
+from .gb300_handoff_metrics import (
+    CONDITIONAL_ORDERS, CONDITIONAL_POLICY, SHORT_LOAD_BUILD_RECEIPT, SHORT_LOAD_DECISION_LOG,
+    SHORT_LOAD_EXPERIMENT, SHORT_LOAD_POLICY, STATIC_SHORT_POLICY, conditional_factors,
+)
 from .live_engine_codesign import SHA256, load_plan
 from .prepare_conditional_length_holdout import ROOT
 
@@ -41,7 +44,8 @@ def stage(original_plan: Path, design_dir: Path, build_receipt: Path, output: Pa
             "conditionalControlPolicy": STATIC_SHORT_POLICY, "armOrder": order, "calibrationOrder": ["baseline", "engineOnly"],
             "sourceBuildReceiptSha256": sha256(build_receipt.read_bytes()), "requests": json.loads((design_dir / "offers.json").read_bytes())}
     if guarded:
-        plan.update(conditionalExperiment=SHORT_LOAD_EXPERIMENT, conditionalRouteTrial=candidate)
+        plan.update(conditionalExperiment=SHORT_LOAD_EXPERIMENT, conditionalRouteTrial=candidate,
+                    conditionalDecisionLog=SHORT_LOAD_DECISION_LOG)
     plan["routerBaseline"], plan["engineBaseline"] = conditional_factors(False, True)
     plan["routerCandidate"], plan["engineCandidate"] = conditional_factors(True, True, candidate)
     output.mkdir()

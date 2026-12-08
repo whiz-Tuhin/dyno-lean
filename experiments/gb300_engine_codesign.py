@@ -326,6 +326,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             frontend_env = {**env, "DYN_REQUEST_TRACE_RECORDS": "request_end", "DYN_REQUEST_TRACE_SINKS": "file",
                             "DYN_REQUEST_TRACE_FILE_FORMAT": "jsonl", "DYN_REQUEST_TRACE_FILE_FLUSH_INTERVAL_MS": "150",
                             "DYN_REQUEST_TRACE_FILE_PATH": str(output / "frontend-request")}
+        decision_log = plan.get("conditionalDecisionLog")
+        if decision_log:
+            frontend_env = {**frontend_env, "DYN_LOG": decision_log}
         with ExitStack() as stack:
             server = stack.enter_context(process(frontend, frontend_env, output / "frontend.log"))
             ports = []
@@ -384,6 +387,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 ) for rank in range(len(workers))]
             require_factors(plan, arm, runtime["router"], runtime["engine"])
             runtime.update(frontendArgv=frontend, workerArgv=worker, warmupRequests=args.warmup)
+            if decision_log:
+                runtime["conditionalDecisionLog"] = frontend_env["DYN_LOG"]
             if role_budgets is not None:
                 runtime["workerArgvByRole"] = role_commands
             (output / "runtime.json").write_bytes(json_bytes(runtime))

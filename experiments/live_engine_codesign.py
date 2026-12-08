@@ -12,8 +12,11 @@ import subprocess
 import time
 
 from dynosim.capture import json_bytes, sha256
-from .gb300_handoff_metrics import (CONDITIONAL_ORDERS, CONDITIONAL_POLICY, SHORT_LOAD_POLICY, SHORT_LOAD_EXPERIMENT, SHORT_LOAD_BUILD_RECEIPT, STATIC_SHORT_POLICY, checked_workers, conditional_factors,
-                                    registered_split_budgets, split_budget_factors)
+from .gb300_handoff_metrics import (
+    CONDITIONAL_ORDERS, CONDITIONAL_POLICY, SHORT_LOAD_BUILD_RECEIPT, SHORT_LOAD_DECISION_LOG,
+    SHORT_LOAD_EXPERIMENT, SHORT_LOAD_POLICY, STATIC_SHORT_POLICY, checked_workers, conditional_factors,
+    registered_split_budgets, split_budget_factors,
+)
 from .live_http_ab import LOOPBACK, percentile, request
 
 
@@ -75,6 +78,8 @@ def load_plan(path: Path) -> tuple[dict, str]:
             (not guarded or not static_control or plan.get("conditionalExperiment") != SHORT_LOAD_EXPERIMENT
              or plan.get("sourceBuildReceiptSha256") != SHORT_LOAD_BUILD_RECEIPT)):
         raise ValueError("guarded short-load requires its checked build, calibrated static control and distinct experiment")
+    if "conditionalDecisionLog" in plan and (not guarded or plan["conditionalDecisionLog"] != SHORT_LOAD_DECISION_LOG):
+        raise ValueError("unexpected frontend logging policy for this experiment")
     if "conditionalRouteTrial" in plan:
         if (plan["conditionalRouteTrial"] not in (CONDITIONAL_POLICY, SHORT_LOAD_POLICY) or plan.get("armOrder") not in CONDITIONAL_ORDERS
                 or (plan["routerBaseline"], plan["engineBaseline"]) != conditional_factors(False, static_control)

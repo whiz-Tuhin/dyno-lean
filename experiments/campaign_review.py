@@ -60,7 +60,8 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "qualityReferenceComplete", "tensorrtLlmVersion", "routeCounts",
                   "isolatedConcurrency", "loadMismatchedIdUnion", "loadMismatchedIdIntersection", "lean",
                   "experiment", "traceCount", "agentxVersion", "qualityClear", "signedAa", "signedContrasts",
-                  "stepEngagementPassed", "visibleOutputsMatched", "reportedKvCapacityMatched")
+                  "shortLocalToObservedIdlePrefill", "conditionalDecisionLog", "stepEngagementPassed",
+                  "visibleOutputsMatched", "reportedKvCapacityMatched")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs")
 

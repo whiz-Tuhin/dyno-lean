@@ -52,14 +52,18 @@ class ConditionalHoldoutTest(unittest.TestCase):
 
     def test_guarded_holdout_requires_short_specific_separation_and_an_independent_tray(self):
         from experiments.check_conditional_length_holdout import combined, routes_diverged
-        from experiments.gb300_handoff_metrics import CONDITIONAL_ORDERS, SHORT_LOAD_EXPERIMENT
+        from experiments.gb300_handoff_metrics import CONDITIONAL_ORDERS, SHORT_LOAD_DECISION_LOG, SHORT_LOAD_EXPERIMENT
         cells = [[{"tokens": "64", "offers": 4, "static": "local", "load": "remote"}]] * 2
         census = {"guardedRoutes": {"shortLocal": 356, "shortRemote": 4, "longRemote": 360}}
         row = {"order": CONDITIONAL_ORDERS[0], "experiment": SHORT_LOAD_EXPERIMENT, "slurmJobId": "1",
                "sourceBuildReceiptSha256": "checked", "allocatedGpuUuids": ["a","b","c","d"], "qualityClear": True,
                "routeQualificationErrors": {}, "signedAa": 1, "signedContrasts": [2,3], "routeCells": cells,
+               "conditionalDecisionLog": SHORT_LOAD_DECISION_LOG, "shortLocalToObservedIdlePrefill": [3, 2],
                "routes": {f"comparison/{arm}": census for arm in ("routerOnly", "joint")}}
         self.assertTrue(routes_diverged(row))
+        self.assertFalse(routes_diverged({**row, "conditionalDecisionLog": None}))
+        self.assertFalse(routes_diverged({**row, "shortLocalToObservedIdlePrefill": [3, 0]}))
+        self.assertFalse(routes_diverged({**row, "shortLocalToObservedIdlePrefill": []}))
         self.assertFalse(routes_diverged({**row, "routes": {}}))
         self.assertFalse(routes_diverged({**row, "routeCells": [[{**cells[0][0], "tokens": "256"}]] * 2}))
         reverse = {**row, "order": CONDITIONAL_ORDERS[1], "slurmJobId": "2"}

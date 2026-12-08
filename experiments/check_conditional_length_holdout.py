@@ -12,7 +12,7 @@ from .check_conditional_routes import audit
 from .check_handoff_isolation import frontend_trace
 from .live_engine_codesign import compare, load_plan
 from .prepare_conditional_length_holdout import ROOT
-from .gb300_handoff_metrics import CONDITIONAL_ORDERS, SHORT_LOAD_EXPERIMENT
+from .gb300_handoff_metrics import CONDITIONAL_ORDERS, SHORT_LOAD_DECISION_LOG, SHORT_LOAD_EXPERIMENT
 
 
 def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
@@ -53,6 +53,7 @@ def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
     geometry = None
     jobs = set()
     scores, routes, branches, route_errors = {}, {}, {}, {}
+    confirmed_idle = {}
     offers = {row["id"]: row for row in plan["requests"]}
     for block, names, folder in (("calibration", plan["calibrationOrder"], cal), ("comparison", plan["armOrder"], arms)):
         alloc = json.loads((folder / "allocation.json").read_bytes())
@@ -68,6 +69,8 @@ def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
         for name in names:
             key = f"{block}/{name}"
             runtime = json.loads((folder / name / "runtime.json").read_bytes())
+            if runtime.get("conditionalDecisionLog") != plan.get("conditionalDecisionLog"):
+                raise ValueError("frontend decision logging differed from the sealed plan")
             caps = {c["card_json"]["worker_type"]: c["card_json"]["runtime_config"]["total_kv_blocks"]
                     for c in runtime["modelDeploymentCards"]}
             arguments = runtime["frontendArgv"].copy()
@@ -78,39 +81,49 @@ def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
                 raise ValueError("worker commands, KV geometry or warmup changed")
             geometry = current
             mode = ("short-load" if guarded else "conditional") if name in ("routerOnly", "joint") else "static"
+            observed_idle = set()
             try:
-                routes[key] = audit(scope, name, mode, arms_root=folder)
+                routes[key] = audit(scope, name, mode, arms_root=folder, confirmed_idle=observed_idle)
                 traces, _ = frontend_trace(folder / name / "frontend-request", offers)
             except (KeyError, ValueError) as error:
                 route_errors[key] = str(error)
                 continue
             branches[key] = {i: "remote" if row["worker"].get("prefill_worker_id") is not None else "local" for i, row in traces.items()}
+            confirmed_idle[key] = observed_idle
     if len(jobs) != 1 or not next(iter(jobs)).isdigit():
         raise ValueError("calibration and comparison must share one Slurm allocation")
     quality = all(a["qualityMismatches"] == 0 for b in scores.values() for a in b["arms"].values())
     aa = scores["calibration"]["leanVerdict"]["details"]["secondMinusFirst"]
-    diff, cells = [], []
+    diff, cells, idle_changes = [], [], []
     for control, candidate in (("baseline", "routerOnly"), ("engineOnly", "joint")):
+        control_key, candidate_key = f"comparison/{control}", f"comparison/{candidate}"
         score = scores["comparison"]["arms"]
         diff.append(score[candidate]["qualified"] - score[control]["qualified"])
-        if f"comparison/{control}" not in branches or f"comparison/{candidate}" not in branches:
+        idle_changes.append(sum(branches.get(control_key, {}).get(i) == "local" for i in confirmed_idle.get(candidate_key, ())))
+        if control_key not in branches or candidate_key not in branches:
             cells.append([])
             continue
         counts = Counter()
         previous = "first"
         for i, offer in offers.items():
             length = str(len(offer["prompt"]))
-            counts[(previous, length, branches[f"comparison/{control}"][i], branches[f"comparison/{candidate}"][i])] += 1
+            counts[(previous, length, branches[control_key][i], branches[candidate_key][i])] += 1
             previous = length
         cells.append([{"previous": a, "tokens": b, "static": c, "load": d, "offers": n}
                       for (a, b, c, d), n in sorted(counts.items())])
-    extra = {"experiment": SHORT_LOAD_EXPERIMENT, "allocatedGpuUuids": sorted(r["uuid"] for r in devices)} if guarded else {}
+    extra = {"experiment": SHORT_LOAD_EXPERIMENT, "allocatedGpuUuids": sorted(r["uuid"] for r in devices),
+             "conditionalDecisionLog": plan.get("conditionalDecisionLog"),
+             "shortLocalToObservedIdlePrefill": idle_changes} if guarded else {}
     return {**extra, "slurmJobId": jobs.pop(), "planSha256": digest, "order": plan["armOrder"], "sourceBuildReceiptSha256": plan["sourceBuildReceiptSha256"],
             "qualityClear": quality, "routeQualificationErrors": route_errors, "signedAa": aa, "signedContrasts": diff, "routeCells": cells, "serving": scores, "routes": routes}
 
 
 def routes_diverged(row: dict) -> bool:
     if row.get("experiment") == SHORT_LOAD_EXPERIMENT:
+        observed = row.get("shortLocalToObservedIdlePrefill", [])
+        if (row.get("conditionalDecisionLog") != SHORT_LOAD_DECISION_LOG or len(observed) != 2
+                or not all(count > 0 for count in observed)):
+            return False
         # Require both actual actions under the new policy and the specific within-short contrast.
         for group, arm in zip(row["routeCells"], ("routerOnly", "joint"), strict=True):
             census = row["routes"].get(f"comparison/{arm}", {}).get("guardedRoutes", {})

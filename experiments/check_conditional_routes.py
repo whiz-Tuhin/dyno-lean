@@ -106,7 +106,8 @@ def verify_meter(directory: Path, roles: dict, route_counts: Counter, prompt_tok
     return {role: {k: measured[role][k] for k in fields} for role, fields in expected.items()}
 
 
-def audit(phase: Path, arm: str, mode: str, *, arms_root: Path | None = None) -> dict:
+def audit(phase: Path, arm: str, mode: str, *, arms_root: Path | None = None,
+          confirmed_idle: set[str] | None = None) -> dict:
     plan, plan_sha = load_plan(phase / "plan.json")
     root = arms_root or phase / "arms"
     launch_raw = (root / "launch-receipt.json").read_bytes()
@@ -188,7 +189,7 @@ def audit(phase: Path, arm: str, mode: str, *, arms_root: Path | None = None) ->
         if guarded:
             snapshot = decision_events.get(native)
             if snapshot and (int(snapshot["worker_id"]) != roles["decode"] or snapshot["dp_rank"] != "0"
-                             or snapshot.get("x_request_id") != name):
+                             or snapshot.get("x_request_id", name) != name):
                 raise ValueError("native decision worker or offer differs from physical dispatch")
             length = len(offer["prompt"])
             guarded_branch(length, branch, mode == "short-load", snapshot)
@@ -197,6 +198,9 @@ def audit(phase: Path, arm: str, mode: str, *, arms_root: Path | None = None) ->
                 copied["decisionSnapshots"] += 1
                 if mode == "short-load" and snapshot["prefill_chosen_worker_busy"] == "None":
                     copied["explicitlyUnknownPrefill"] += 1
+                if (confirmed_idle is not None and mode == "short-load" and length < 128
+                        and branch == "remote" and snapshot["prefill_chosen_worker_busy"] == "Some(false)"):
+                    confirmed_idle.add(name)
         elif mode == "static" and (branch == "bypass") != (len(offer["prompt"]) < 128):
             raise ValueError(f"static route disagrees with raw length for {name}; guard-denial attribution required")
         counts[branch] += 1

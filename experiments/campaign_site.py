@@ -89,6 +89,8 @@ def conditional_holdout(state: Path, order: str, prefix: str = HOLDOUT_PREFIX) -
         "routesChecked": not result["routeQualificationErrors"],
         "aboveLocalAa": descriptor["aboveLocalAa"],
     }
+    if prefix == SHORT_LOAD_EXPERIMENT + "-":
+        job["result"]["shortLocalToObservedIdlePrefill"] = result.get("shortLocalToObservedIdlePrefill")
     return job
 
 
