@@ -1,0 +1,36 @@
+{
+  "armOrder": [
+    "static",
+    "load",
+    "load",
+    "static"
+  ],
+  "defaultConditionalEnabled": false,
+  "defaultPolicy": "isl_bounding",
+  "frontendWheelSha256": "e751026b40653922cf3a22d80a045407a6643ffc81d12452dee9dae6005aaabc",
+  "kind": "conditional-length-arm64-build-and-recipe",
+  "leanWorkloadSha256": "ffbd97f73a1564a3a033f6e1314d47bcfdf37bc72145a083f88e901d1fbc10ba",
+  "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+  "nativeCoreSha256": "56b0932a7a8b5645f494dc8a3106c9079761062431da2b988821d5a80d5e2f8a",
+  "newServingJobSubmitted": false,
+  "policyReadbacks": {
+    "load": {
+      "decode_busy_threshold": 0.25,
+      "policy": "prefill_load",
+      "prefill_busy_threshold": 0.05
+    },
+    "static": {
+      "decode_busy_threshold": 0.25,
+      "policy": "experimental_short_prompt"
+    }
+  },
+  "requestsSha256": "5b07147c96e76840b1bcabb94ca3a7fe0022fb1e19736a2c22474cb2aa20dec7",
+  "runtimeWheelSha256": "ce6638580fbe3133634c705c1f8b5a563c9e463fcad6be0a67a94bde1350f8bf",
+  "servingImageSha256": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+  "slurmJobId": "4083444",
+  "sourcePatchSha256": "29cbe0d9b555b310687b8b7ea905899ad6afdd964a012ceed505dcefc7d5374b",
+  "workerRoleBudgets": {
+    "decode": 512,
+    "prefill": 512
+  }
+}
