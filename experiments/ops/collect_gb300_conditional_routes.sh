@@ -15,7 +15,7 @@ exec 9>"$root/collect.lock"
 flock -x 9
 if [[ ! -d $root/captures ]]; then
     incoming=$(mktemp -d "$root/incoming.XXXXXXXX")
-    ssh -o BatchMode=yes lyris-campaign "set -e; cd '$runtime/codesign-$job'; sha256sum --strict -c trial.sha256 >/dev/null; tar -czf - trial.sha256 plan.json inputs.sha256 input-sha256.txt gpus.csv arms" | tar -xzf - --no-same-permissions -C "$incoming"
+    ssh -o BatchMode=yes -o ProxyCommand=/usr/bin/false lyris-campaign "set -e; cd '$runtime/codesign-$job'; sha256sum --strict -c trial.sha256 >/dev/null; tar -czf - trial.sha256 plan.json inputs.sha256 input-sha256.txt gpus.csv arms" | tar -xzf - --no-same-permissions -C "$incoming"
     mv "$incoming" "$root/captures"
 fi
 if [[ ! -f $root/checked/results.json ]]; then

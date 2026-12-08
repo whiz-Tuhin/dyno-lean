@@ -287,6 +287,8 @@ flowchart LR
 
 **What Lean contributed.** It checked one outcome for each planned offer across all four runs and applied the same output and latency rules. The native route and handoff receipts showed where the requests actually went. Joining these two kinds of evidence connects the measured change to a real alternate path and leaves the load-versus-length question open. [Checked route, token and latency results](experiments/results/gb300-conditional-routes-4083256.json)
 
+The follow-up uses original prompt length for the short-prompt control and keeps the same decode-load guard in both policies. In 24 CPU router cases, the policies made different choices when a short prompt saw idle prefill and when a long prompt saw busy prefill. The held-out workload shuffles the same number of short and long offers and preserves their timing slots. The CPU cases establish that the controls can disagree. The first loaded comparison will measure what the choices cost. [Holdout design and checks](experiments/CONDITIONAL-LENGTH-HOLDOUT.md)
+
 ## KV-transfer planning
 
 A worker can sometimes borrow cached prompt state instead of calculating it again. Dynamo builds a short list of places to fetch it from. If two eligible sources already cover more of the missing prompt than a third, the third can sometimes be skipped. Ties matter because the later source might win the deterministic tie-break.

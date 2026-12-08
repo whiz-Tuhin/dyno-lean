@@ -66,24 +66,32 @@ class ConditionalRoutesTest(unittest.TestCase):
             state = Path(d)
             stage = state / "stage"
             stage.mkdir()
-            (stage / "abba.json").write_bytes(b"plan")
+            (stage / "baab.json").write_bytes(b"plan")
             (stage / "inputs.sha256").write_bytes(b"manifest")
             plan, manifest = sha256(b"plan"), sha256(b"manifest")
-            tracker = state / collector.TRACKER
+            tracker = state / collector.REPEAT_TRACKER
+            job_id = "4242"
             tracker.write_text(json.dumps({"planSha256": plan, "inputsManifestSha256": manifest,
-                                           "jobId": collector.JOB, "collection": "pending", "staging": str(stage)}))
-            with patch.object(collector, "MANIFEST", manifest), patch.object(collector, "PLAN", plan):
-                status = subprocess.CompletedProcess([], 0, stdout=f"{collector.JOB}|RUNNING|0:0\n")
+                                           "jobId": job_id, "sequence": "baab",
+                                           "collection": "pending", "staging": str(stage)}))
+            trials = {**collector.TRIALS, "baab": (collector.REPEAT_TRACKER, plan)}
+            with patch.object(collector, "MANIFEST", manifest), patch.object(collector, "TRIALS", trials):
+                status = subprocess.CompletedProcess([], 0, stdout=f"{job_id}|RUNNING|0:0\n")
                 with patch.object(collector.subprocess, "run", return_value=status) as poll:
                     collector.collect(state)
                     self.assertEqual(json.loads(tracker.read_bytes())["state"], "RUNNING")
-                    self.assertIn(collector.JOB, poll.call_args.args[0][-1])
-                checked = state / collector.EXPERIMENT / collector.JOB / "checked"
+                    self.assertIn(job_id, poll.call_args.args[0][-1])
+                checked = state / collector.EXPERIMENT / job_id / "checked"
                 checked.mkdir()
-                receipt = {"kind": "gb300-conditional-route-trial", "slurmJobId": collector.JOB, "planSha256": plan,
-                           "sequence": "abba", "bothBranchesInEachCandidate": False, "positiveInBothOrders": False,
+                receipt = {"kind": "gb300-conditional-route-trial", "slurmJobId": job_id, "planSha256": plan,
+                           "sequence": "baab", "bothBranchesInEachCandidate": False, "positiveInBothOrders": False,
                            "pairedDifferences": [], "serving": {"arms": dict.fromkeys(("baseline", "routerOnly", "joint", "engineOnly")),
-                           "leanVerdict": {"reason": "replicated_router_ledgers_conform"}}}
+                           "leanVerdict": {"reason": "replicated_router_ledgers_conform", "status": "accepted"}}}
+                (checked / "results.json").write_text(json.dumps(receipt))
+                misbound = {**receipt, "sequence": "abba"}
+                (checked / "results.json").write_text(json.dumps(misbound))
+                with self.assertRaisesRegex(ValueError, "sealed conditional routing"):
+                    collector.collect_trial(state, "baab", tracker, plan)
                 (checked / "results.json").write_text(json.dumps(receipt))
                 with patch.object(collector.subprocess, "run") as poll:
                     collector.collect(state)
