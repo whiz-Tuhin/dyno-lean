@@ -24,7 +24,9 @@ The original token-five divergence remains part of the historical quality record
 
 Run one reciprocal order per exclusive four-GPU GB300 node, with two active workers per cell. Historical runs spent about five minutes from the first to the last frontend activity. Allow roughly five to six minutes per allocated job plus queue time. The packet retains the original 16-minute time limit.
 
-The first qualification was submitted on Lyris as `4095072` (ABBA) and `4095090` (BAAB). Both packets normalize back to the original matched-plan SHA-256 `6695bbe6…` after restoring the graph candidate declaration and observer. The image and wheel digests are identical to the original runtime inputs.
+The first qualification ran on Lyris as `4095072` (ABBA) and `4095090` (BAAB). Both eager calibrations completed. The observer then stopped the first compact-graph worker in each order because it checked the capture sizes during model construction, before SGLang initialized the graphs. The revised observer checks the native list immediately after graph capture. A lifecycle regression test covers eager startup, compact startup, and shape recording in both modes. [Startup test](../tests/test_sglang_compact_startup.py)
+
+The repaired pair was submitted as `4095287` (ABBA) and `4095289` (BAAB). The packets normalize back to the original matched-plan SHA-256 `6695bbe6…` after restoring the graph candidate declaration and observer. The image and wheel digests match the original runtime inputs.
 
 ```bash
 for sequence in abba baab; do

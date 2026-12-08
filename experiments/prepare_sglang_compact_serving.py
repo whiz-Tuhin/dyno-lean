@@ -48,10 +48,21 @@ def verify_padding_seed(state: Path, stages: Path) -> dict:
 
 
 def patch_runner(raw: bytes) -> bytes:
+    constructor_arm = (
+        "        if _dyno_graph.enabled and not self.is_draft_worker:\n"
+        "            if (self.device != 'cuda' or self.ps.tp_size != 1 or self.ps.pp_size != 1\n"
+        "                    or not self.spec_algorithm.is_none()):\n"
+        "                raise RuntimeError('SGLang decode graph counters require a single-rank CUDA target')\n"
+        "            _dyno_graph.arm(get_exec().graph.cuda_graph_config)\n"
+    )
+    graph_capture_end = "        self.graph_time_usage = capture.time_usage\n\n    def init_routed_experts_capturer"
+    capture_arm = constructor_arm.replace("_dyno_graph.arm(get_exec().graph.cuda_graph_config)",
+                                          "_dyno_graph.arm(get_exec().graph.cuda_graph_config,\n"
+                                          "                            self.decode_cuda_graph_runner)")
     return patch_source(raw.decode(), (
-        ('            _dyno_graph.arm(get_exec().graph.cuda_graph_config)',
-         '            _dyno_graph.arm(get_exec().graph.cuda_graph_config,\n'
-         '                            getattr(self, "decode_cuda_graph_runner", None))'),
+        (constructor_arm, ""),
+        (graph_capture_end, "        self.graph_time_usage = capture.time_usage\n" + capture_arm
+         + "\n    def init_routed_experts_capturer"),
         ('            _dyno_graph.record(output.can_run_graph)',
          '            logical_size = forward_batch.batch_size\n'
          '            actual_bucket = 0\n'
