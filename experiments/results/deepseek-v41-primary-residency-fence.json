@@ -1,0 +1,187 @@
+{
+  "kind": "deepseek-v41-primary-residency-fence",
+  "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "patchSha256": "3fed710f1162dbade0e8eee150c7cebb72aceeb87f6ea2eeeb3900aa4bc13dd8",
+  "basePatchSha256": "0ef57ffc4cc8609413a23ba24ceed3f68fcc8beb40d31f90e4da44e779b51787",
+  "receipt": {
+    "schemaVersion": 1,
+    "kind": "primary-route-residency-pair",
+    "indexers": [
+      {
+        "schemaVersion": 1,
+        "kind": "primary-route-residency",
+        "indexerThreads": 1,
+        "sessionIndexAbsent": true,
+        "unchangedMatched": true,
+        "bookingChanged": true,
+        "evictionChanged": true,
+        "restoredFenced": true,
+        "wrongAttempt": true,
+        "wrongRouter": true,
+        "eventsDisabled": true,
+        "expired": true,
+        "peerBookings": [
+          0,
+          1,
+          0
+        ],
+        "peerCachedBlocks": [
+          2,
+          0,
+          2
+        ],
+        "localRankVersions": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          4
+        ],
+        "workerVersions": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "homeVersions": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "prefixHashes": [
+          6707960217862852086,
+          6707960217862852086,
+          6707960217862852086,
+          6707960217862852086,
+          6707960217862852086,
+          6707960217862852086
+        ],
+        "rejectedPriorSnapshots": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "primary-route-residency",
+        "indexerThreads": 2,
+        "sessionIndexAbsent": true,
+        "unchangedMatched": true,
+        "bookingChanged": true,
+        "evictionChanged": true,
+        "restoredFenced": true,
+        "wrongAttempt": true,
+        "wrongRouter": true,
+        "eventsDisabled": true,
+        "expired": true,
+        "peerBookings": [
+          0,
+          1,
+          0
+        ],
+        "peerCachedBlocks": [
+          2,
+          0,
+          2
+        ],
+        "localRankVersions": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          4
+        ],
+        "workerVersions": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          3
+        ],
+        "homeVersions": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "prefixHashes": [
+          6707960217862852086,
+          6707960217862852086,
+          6707960217862852086,
+          6707960217862852086,
+          6707960217862852086,
+          6707960217862852086
+        ],
+        "rejectedPriorSnapshots": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      }
+    ]
+  },
+  "leanVerdict": {
+    "details": {
+      "checkedIndexerThreads": [
+        1,
+        2
+      ],
+      "staleSnapshotsRejected": 10
+    },
+    "reason": "both_primary_indexers_fenced_same_hash_restores",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

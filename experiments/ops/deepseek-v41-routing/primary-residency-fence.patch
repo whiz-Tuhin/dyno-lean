@@ -1,0 +1,612 @@
+diff --git a/lib/router/host/src/lib.rs b/lib/router/host/src/lib.rs
+--- a/lib/router/host/src/lib.rs
++++ b/lib/router/host/src/lib.rs
+@@ -3974,18 +3974,22 @@
+         assert_eq!(hashes.sequence_hashes, expected_sequence);
+     }
+
++    #[rstest::rstest]
++    #[case::legacy(1)]
++    #[case::concurrent(2)]
+     #[tokio::test]
+-    async fn route_pair_observation_expires_on_load_cache_or_attempt_change() {
++    async fn route_pair_observation_expires_on_load_cache_or_attempt_change(#[case] threads: u32) {
+         use crate::live_route_observation::RouteObservationRequest;
+         use dynamo_kv_events::event::{
+-            KvCacheEvent, KvCacheEventData, KvCacheStoreData, KvCacheStoredBlockData,
++            KvCacheEvent, KvCacheEventData, KvCacheRemoveData, KvCacheStoreData,
++            KvCacheStoredBlockData,
+         };
+         use dynamo_kv_hashing::{ExternalSequenceBlockHash, routing::compute_seq_hash_for_block};
+         use dynamo_slot_tracker::SequenceRequest;
+         use std::time::Duration;
+
+-        let router = async |label, events: bool| {
+-            let component = make_test_component(label).await;
++        let router = async |label: &str, events: bool| {
++            let component = make_test_component(&format!("{label}-{threads}")).await;
+             let endpoint = component.endpoint("backend");
+             let client = endpoint.client().await.unwrap();
+             let (workers_tx, workers) = watch::channel(HashMap::from([
+@@ -4010,7 +4014,8 @@
+                 Some(KvRouterConfig {
+                     skip_initial_worker_wait: true,
+                     use_kv_events: events,
+-                    enable_session_prefix_index: events,
++                    enable_session_prefix_index: false,
++                    router_event_threads: threads,
+                     router_replica_sync: false,
+                     ..Default::default()
+                 }),
+@@ -4067,7 +4072,7 @@
+             start_position: Some(0),
+             blocks: hashes
+                 .into_iter()
+-                .zip(seq)
++                .zip(seq.iter().copied())
+                 .map(|(tokens_hash, seq)| KvCacheStoredBlockData {
+                     block_hash: ExternalSequenceBlockHash(seq),
+                     tokens_hash,
+@@ -4075,7 +4080,7 @@
+                 })
+                 .collect(),
+         });
+-        let stable = || async {
++        let stable = async |min_rank: u64, min_worker: u64| {
+             tokio::time::timeout(Duration::from_secs(2), async {
+                 loop {
+                     if let Some(sample) = router_a
+@@ -4083,6 +4088,8 @@
+                         .await
+                         .unwrap()
+                         && sample.ranks()[1].device_blocks == 2
++                        && sample.ranks()[1].residency_version.rank >= min_rank
++                        && sample.ranks()[1].residency_version.worker >= min_worker
+                     {
+                         return sample;
+                     }
+@@ -4096,7 +4103,7 @@
+             |sample| router_a.route_pair_still_matches(sample, &request, Duration::from_secs(2));
+
+         publish(1, store.clone()).await;
+-        let initial = stable().await;
++        let initial = stable(0, 0).await;
+         let matched = allows(&initial).await.unwrap();
+         assert!(matched);
+         let first = initial.ranks();
+@@ -4118,12 +4125,12 @@
+             })
+             .await
+             .unwrap();
+-        let booked = stable().await;
++        let booked = stable(0, 0).await;
+         let booking_changed = !allows(&initial).await.unwrap();
+         assert_eq!(booked.ranks()[1].load.active_requests, 1);
+         assert!(booking_changed);
+         scheduler.free("pressure").await.unwrap();
+-        let drained = stable().await;
++        let drained = stable(0, 0).await;
+         assert_eq!(drained.ranks()[1].load.active_requests, 0);
+
+         publish(2, KvCacheEventData::Cleared).await;
+@@ -4135,18 +4142,8 @@
+         assert_eq!(cleared.ranks()[1].device_blocks, 0);
+         let eviction_changed = !allows(&drained).await.unwrap();
+         assert!(eviction_changed);
+-        // The primary and session indexes consume separate queues. Wait for
+-        // the clear to reach the session index before testing the settled fence.
+-        let drained_version = drained.ranks()[1].residency_version;
+-        tokio::time::timeout(Duration::from_secs(2), async {
+-            while router_a.indexer().session_residency_version(peer) == Some(drained_version) {
+-                tokio::task::yield_now().await;
+-            }
+-        })
+-        .await
+-        .expect("device clear crosses the session index's fence");
+-        publish(3, store).await;
+-        let restored = stable().await;
++        publish(3, store.clone()).await;
++        let restored = stable(1, 0).await;
+         let restored_fenced = !allows(&drained).await.unwrap();
+         assert!(restored_fenced);
+         assert_eq!(
+@@ -4158,16 +4155,74 @@
+             drained.ranks()[1].residency_version
+         );
+
++        // These pairs enqueue the restore immediately. The session index is
++        // disabled, so no check can succeed by waiting for its own updates.
++        publish(4, KvCacheEventData::Cleared).await;
++        publish(5, store.clone()).await;
++        let rapid = stable(2, 0).await;
++        let rapid_rejected = !allows(&restored).await.unwrap();
++        publish(
++            6,
++            KvCacheEventData::Removed(KvCacheRemoveData {
++                block_hashes: seq.into_iter().map(ExternalSequenceBlockHash).collect(),
++            }),
++        )
++        .await;
++        publish(7, store.clone()).await;
++        let removed = stable(3, 0).await;
++        let removed_rejected = !allows(&rapid).await.unwrap();
++        router_a
++            .indexer()
++            .reset_worker_dp_rank_and_wait(peer.worker_id, peer.dp_rank)
++            .await
++            .unwrap();
++        publish(8, store.clone()).await;
++        let reset = stable(4, 0).await;
++        let reset_rejected = !allows(&removed).await.unwrap();
++        router_a.indexer().remove_worker(peer.worker_id).await;
++        publish(9, store).await;
++        let worker_removed = stable(4, 1).await;
++        let worker_removed_rejected = !allows(&reset).await.unwrap();
++
++        let restores = [
++            &drained,
++            &restored,
++            &rapid,
++            &removed,
++            &reset,
++            &worker_removed,
++        ];
++        let rejected_prior = [
++            restored_fenced,
++            rapid_rejected,
++            removed_rejected,
++            reset_rejected,
++            worker_removed_rejected,
++        ];
++        assert!(rejected_prior.iter().all(|rejected| *rejected));
++        assert!(allows(&worker_removed).await.unwrap());
++        assert!(
++            restores
++                .iter()
++                .all(|sample| sample.ranks()[0].residency_version == first[0].residency_version)
++        );
++        let expected_hash = drained.ranks()[1].last_device_hash.unwrap();
++        assert!(
++            restores
++                .iter()
++                .all(|sample| sample.ranks()[1].last_device_hash == Some(expected_hash))
++        );
++
+         let other = RouteObservationRequest {
+             attempt: 1,
+             ..request.clone()
+         };
+         let wrong_attempt = !router_a
+-            .route_pair_still_matches(&restored, &other, Duration::from_secs(2))
++            .route_pair_still_matches(&worker_removed, &other, Duration::from_secs(2))
+             .await
+             .unwrap();
+         let wrong_router = !router_b
+-            .route_pair_still_matches(&restored, &request, Duration::from_secs(2))
++            .route_pair_still_matches(&worker_removed, &request, Duration::from_secs(2))
+             .await
+             .unwrap();
+         let events_disabled = router_disabled
+@@ -4177,21 +4232,25 @@
+             .is_none();
+         tokio::time::sleep(Duration::from_millis(2)).await;
+         let expired = !router_a
+-            .route_pair_still_matches(&restored, &request, Duration::from_millis(1))
++            .route_pair_still_matches(&worker_removed, &request, Duration::from_millis(1))
+             .await
+             .unwrap();
+         assert!(wrong_attempt && wrong_router && events_disabled && expired);
+
+         println!(
+-            "live route pair observation receipt: {}",
++            "primary route residency receipt: {}",
+             serde_json::json!({
+-                "schemaVersion": 1, "kind": "live-route-pair-observation", "unchangedMatched": matched,
++                "schemaVersion": 1, "kind": "primary-route-residency", "indexerThreads": threads,
++                "sessionIndexAbsent": router_a.indexer().session_residency_version(peer).is_none(), "unchangedMatched": matched,
+                 "bookingChanged": booking_changed, "evictionChanged": eviction_changed, "restoredFenced": restored_fenced,
+                 "wrongAttempt": wrong_attempt, "wrongRouter": wrong_router, "eventsDisabled": events_disabled, "expired": expired,
+                 "peerBookings": [first[1].load.active_requests, booked.ranks()[1].load.active_requests, drained.ranks()[1].load.active_requests],
+                 "peerCachedBlocks": [first[1].device_blocks, cleared.ranks()[1].device_blocks, restored.ranks()[1].device_blocks],
+-                "peerVersions": [drained.ranks()[1].residency_version, restored.ranks()[1].residency_version],
+-                "sameRestoredHash": restored.ranks()[1].last_device_hash == drained.ranks()[1].last_device_hash,
++                "localRankVersions": restores.map(|sample| sample.ranks()[1].residency_version.rank),
++                "workerVersions": restores.map(|sample| sample.ranks()[1].residency_version.worker),
++                "homeVersions": restores.map(|sample| [sample.ranks()[0].residency_version.rank, sample.ranks()[0].residency_version.worker]),
++                "prefixHashes": restores.map(|sample| sample.ranks()[1].last_device_hash.map(|hash| hash.0)),
++                "rejectedPriorSnapshots": rejected_prior,
+             })
+         );
+     }
+diff --git a/lib/router/host/src/live_route_observation.rs b/lib/router/host/src/live_route_observation.rs
+--- a/lib/router/host/src/live_route_observation.rs
++++ b/lib/router/host/src/live_route_observation.rs
+@@ -9,6 +9,7 @@
+ use std::time::Duration;
+
+ use dynamo_kv_hashing::ExternalSequenceBlockHash;
++use dynamo_kv_indexer::PrimaryResidencyVersion;
+ use dynamo_slot_tracker::host::WorkerLoadProjection;
+ use tokio::time::Instant;
+
+@@ -29,9 +30,8 @@
+     pub load: WorkerLoadProjection,
+     pub device_blocks: u32,
+     pub last_device_hash: Option<ExternalSequenceBlockHash>,
+-    /// The local session index's device eviction/clear fence. A fresh lookup
+-    /// still checks the prefix, since the device index and fence advance separately.
+-    pub residency_version: u64,
++    /// Version of the primary device index, independent of the session index.
++    pub residency_version: PrimaryResidencyVersion,
+ }
+
+ pub struct RoutePairObservation {
+@@ -102,7 +102,7 @@
+             return Ok(None);
+         }
+         let scheduler = self.selection.scheduler();
+-        let versions = || workers.map(|worker| self.indexer.session_residency_version(worker));
++        let versions = || workers.map(|worker| self.indexer.primary_residency_version(worker));
+         let [Some(home_version), Some(peer_version)] = versions() else {
+             return Ok(None);
+         };
+diff --git a/lib/router/kv-indexer/src/lib.rs b/lib/router/kv-indexer/src/lib.rs
+--- a/lib/router/kv-indexer/src/lib.rs
++++ b/lib/router/kv-indexer/src/lib.rs
+@@ -78,6 +78,7 @@
+ mod overlap;
+ mod positional;
+ mod prelude;
++mod primary_residency_fence;
+ mod pruning;
+ mod radix_tree;
+ mod recording;
+@@ -183,6 +184,7 @@
+ pub use positional::{
+     DYN_ROUTER_POSITIONAL_SEARCH_MODE, LevelIndex, PositionalIndexer, SearchMode,
+ };
++pub use primary_residency_fence::PrimaryResidencyVersion;
+ pub use pruning::{BlockEntry, PruneConfig, PruneManager, WorkerPruneManager};
+ pub use radix_tree::RadixTree;
+ pub use recording::ApproximateRequestLease;
+diff --git a/lib/router/kv-indexer/src/backend.rs b/lib/router/kv-indexer/src/backend.rs
+--- a/lib/router/kv-indexer/src/backend.rs
++++ b/lib/router/kv-indexer/src/backend.rs
+@@ -509,6 +509,27 @@
+         Ok(())
+     }
+
++    /// A physical-device index fence for observations that compare state across
++    /// lookups. An absent version means the read should be declined.
++    pub fn primary_residency_version(
++        &self,
++        worker: WorkerWithDpRank,
++    ) -> Option<crate::PrimaryResidencyVersion> {
++        match self {
++            Self::Single {
++                primary,
++                primary_records_routing_decisions: false,
++                ..
++            } => primary.primary_residency_version(worker),
++            Self::Concurrent {
++                primary,
++                primary_records_routing_decisions: false,
++                ..
++            } => primary.backend().primary_residency_version(worker),
++            _ => None,
++        }
++    }
++
+     pub fn session_residency_version(&self, worker: WorkerWithDpRank) -> Option<u64> {
+         match self {
+             Self::Single {
+diff --git a/lib/router/kv-indexer/src/kv_indexer.rs b/lib/router/kv-indexer/src/kv_indexer.rs
+--- a/lib/router/kv-indexer/src/kv_indexer.rs
++++ b/lib/router/kv-indexer/src/kv_indexer.rs
+@@ -20,6 +20,7 @@
+     RadixTree, ResidentBlockCountsHandle, panic_payload_message,
+ };
+ use crate::prelude::*;
++use crate::primary_residency_fence::{PrimaryResidencyFence, PrimaryResidencyVersion};
+ use crate::pruning::{BlockEntry, PruneConfig, WorkerPruneManager};
+ use dynamo_router_protocol::attempt::AttemptId;
+ use dynamo_tokens::SequenceHash;
+@@ -357,6 +358,7 @@
+     track_resident_blocks_tx: mpsc::Sender<ResidentBlockCountsHandle>,
+     /// The live counts, once a policy reads them. Shared so every clone tracks into one handle.
+     resident_blocks: Arc<std::sync::OnceLock<ResidentBlockCountsHandle>>,
++    residency_fence: Arc<PrimaryResidencyFence>,
+     /// A sender for dump requests.
+     dump_tx: mpsc::Sender<DumpRequest>,
+     /// A sender for flush requests.
+@@ -470,6 +472,8 @@
+         });
+
+         let cancel_clone = token.clone();
++        let residency_fence = Arc::<PrimaryResidencyFence>::default();
++        let actor_residency_fence = residency_fence.clone();
+
+         std::thread::spawn(move || {
+             let _exited = thread_exited.drop_guard();
+@@ -489,7 +493,7 @@
+                     let mut track_resident_blocks_rx = track_resident_blocks_rx;
+                     let mut dump_rx = dump_rx;
+                     let mut flush_rx = flush_rx;
+-                    let mut trie = RadixTree::new();
++                    let mut trie = RadixTree::with_residency_fence(actor_residency_fence);
+                     let mut approximate_lru_lane = ApproximateLruLane::default();
+                     let approximate_lru_rx = approximate_lru_rx;
+
+@@ -678,6 +682,7 @@
+             get_workers_tx,
+             track_resident_blocks_tx,
+             resident_blocks: Arc::default(),
++            residency_fence,
+             dump_tx,
+             flush_tx,
+             routing_tx,
+@@ -691,6 +696,13 @@
+         self.kv_block_size
+     }
+
++    pub(super) fn primary_residency_version(
++        &self,
++        worker: WorkerWithDpRank,
++    ) -> Option<PrimaryResidencyVersion> {
++        self.residency_fence.version(worker)
++    }
++
+     pub fn new(
+         token: CancellationToken,
+         kv_block_size: u32,
+diff --git a/lib/router/kv-indexer/src/radix_tree.rs b/lib/router/kv-indexer/src/radix_tree.rs
+--- a/lib/router/kv-indexer/src/radix_tree.rs
++++ b/lib/router/kv-indexer/src/radix_tree.rs
+@@ -7,6 +7,7 @@
+     cell::RefCell,
+     collections::VecDeque,
+     rc::{Rc, Weak},
++    sync::Arc,
+ };
+
+ use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
+@@ -18,6 +19,7 @@
+     ResidentBlockTracker,
+ };
+ use crate::prelude::*;
++use crate::primary_residency_fence::{PrimaryResidencyFence, ResidencyScope};
+
+ pub(crate) type SharedRadixBlock = Rc<RefCell<RadixBlock>>;
+ type WorkerLookup = FxHashMap<ExternalSequenceBlockHash, SharedRadixBlock>;
+@@ -87,6 +89,7 @@
+ pub struct RadixTree {
+     root: SharedRadixBlock,
+     lookup: FxHashMap<WorkerWithDpRank, WorkerLookup>,
++    residency_fence: Arc<PrimaryResidencyFence>,
+     /// Live per-rank block counts, once a policy reads them.
+     resident_blocks: Option<ResidentBlockTracker>,
+ }
+@@ -120,9 +123,14 @@
+
+ impl RadixTree {
+     pub fn new() -> Self {
++        Self::with_residency_fence(Arc::default())
++    }
++
++    pub(super) fn with_residency_fence(residency_fence: Arc<PrimaryResidencyFence>) -> Self {
+         Self {
+             root: Rc::new(RefCell::new(RadixBlock::root())),
+             lookup: FxHashMap::default(),
++            residency_fence,
+             resident_blocks: None,
+         }
+     }
+@@ -292,7 +300,11 @@
+
+         let result = match event.event.data {
+             KvCacheEventData::Stored(store) => self.apply_stored(worker, store, event_id, counters),
+-            KvCacheEventData::Removed(remove) => self.apply_removed(worker, remove, event_id),
++            KvCacheEventData::Removed(remove) => {
++                let fence = self.residency_fence.clone();
++                let _mutation = fence.begin(ResidencyScope::Rank(worker));
++                self.apply_removed(worker, remove, event_id)
++            }
+             KvCacheEventData::Cleared => {
+                 self.drop_rank(worker);
+                 Ok(())
+@@ -715,6 +727,8 @@
+     }
+
+     fn remove_or_clear_worker_blocks(&mut self, worker_id: WorkerId, keep_worker: bool) {
++        let fence = self.residency_fence.clone();
++        let _mutation = fence.begin(ResidencyScope::Worker(worker_id));
+         let workers = self
+             .lookup
+             .keys()
+@@ -758,6 +772,8 @@
+     /// Drops `worker`'s blocks and lookup entry. Callers decide the rank's resident block counter:
+     /// a clear leaves it at 0, a removal withdraws it.
+     fn drop_rank(&mut self, worker: WorkerWithDpRank) {
++        let fence = self.residency_fence.clone();
++        let _mutation = fence.begin(ResidencyScope::Rank(worker));
+         let Some(blocks) = self.lookup.remove(&worker) else {
+             return;
+         };
+diff --git a/lib/router/kv-indexer/src/concurrent_radix_tree_compressed/mod.rs b/lib/router/kv-indexer/src/concurrent_radix_tree_compressed/mod.rs
+--- a/lib/router/kv-indexer/src/concurrent_radix_tree_compressed/mod.rs
++++ b/lib/router/kv-indexer/src/concurrent_radix_tree_compressed/mod.rs
+@@ -47,6 +47,7 @@
+ pub struct ConcurrentRadixTreeCompressed {
+     /// The root of the radix tree. Has an empty edge and only contains children.
+     root: SharedNode,
++    residency_fence: crate::primary_residency_fence::PrimaryResidencyFence,
+
+     anchor_nodes: DashMap<ExternalSequenceBlockHash, SharedNode, FxBuildHasher>,
+     sweep_schedule: SweepSchedule,
+@@ -140,6 +141,7 @@
+     pub fn new() -> Self {
+         Self {
+             root: Arc::new(Node::new()),
++            residency_fence: Default::default(),
+             anchor_nodes: DashMap::with_hasher(FxBuildHasher),
+             sweep_schedule: SweepSchedule {
+                 tick: Some(SWEEP_TICK),
+@@ -156,6 +158,13 @@
+         }
+     }
+
++    pub(super) fn primary_residency_version(
++        &self,
++        worker: WorkerWithDpRank,
++    ) -> Option<crate::PrimaryResidencyVersion> {
++        self.residency_fence.version(worker)
++    }
++
+     /// Overrides when stale leaves are swept; `tick: None` runs no maintenance thread.
+     #[cfg(test)]
+     pub(crate) fn with_sweep_schedule(
+@@ -343,7 +352,12 @@
+
+         match op {
+             KvCacheEventData::Stored(op) => self.apply_stored(lookup, worker, op, id, counters),
+-            KvCacheEventData::Removed(op) => self.apply_removed(lookup, worker, op, id),
++            KvCacheEventData::Removed(op) => {
++                let _mutation = self
++                    .residency_fence
++                    .begin(crate::primary_residency_fence::ResidencyScope::Rank(worker));
++                self.apply_removed(lookup, worker, op, id)
++            }
+             KvCacheEventData::Cleared => {
+                 self.erase_worker_coverage(lookup, WorkerRemovalTarget::DpRank(worker), true);
+                 Ok(())
+diff --git a/lib/router/kv-indexer/src/concurrent_radix_tree_compressed/remove.rs b/lib/router/kv-indexer/src/concurrent_radix_tree_compressed/remove.rs
+--- a/lib/router/kv-indexer/src/concurrent_radix_tree_compressed/remove.rs
++++ b/lib/router/kv-indexer/src/concurrent_radix_tree_compressed/remove.rs
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: Apache-2.0
+
+ use super::*;
++use crate::primary_residency_fence::ResidencyScope;
+
+ /// What one stale-leaf sweep did.
+ pub(super) struct Sweep {
+@@ -306,6 +307,10 @@
+         target: WorkerRemovalTarget,
+         sweep_tree: bool,
+     ) {
++        let _mutation = self.residency_fence.begin(match target {
++            WorkerRemovalTarget::WorkerId(worker) => ResidencyScope::Worker(worker),
++            WorkerRemovalTarget::DpRank(rank) => ResidencyScope::Rank(rank),
++        });
+         lookup.remove_workers(|worker| target.matches(worker), |_, _| {});
+         if !sweep_tree {
+             return;
+diff --git a/lib/router/kv-indexer/src/primary_residency_fence.rs b/lib/router/kv-indexer/src/primary_residency_fence.rs
+new file mode 100644
+--- /dev/null
++++ b/lib/router/kv-indexer/src/primary_residency_fence.rs
+@@ -0,0 +1,104 @@
++// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++// SPDX-License-Identifier: Apache-2.0
++
++use dashmap::DashMap;
++use rustc_hash::FxBuildHasher;
++
++use crate::prelude::{WorkerId, WorkerWithDpRank};
++
++/// Device index revision for one rank. Worker-wide resets also invalidate the rank.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct PrimaryResidencyVersion {
++    pub rank: u64,
++    pub worker: u64,
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
++pub(super) enum ResidencyScope {
++    Rank(WorkerWithDpRank),
++    Worker(WorkerId),
++}
++
++#[derive(Default)]
++struct MutationClock {
++    version: u64,
++    active: usize,
++}
++
++/// The observer reads this clock before and after its ordinary lookup. Writers
++/// hold a marker for the physical mutation without holding a map lock while
++/// they modify the index. Multiple concurrent worker-wide writes are allowed.
++#[derive(Default)]
++pub(super) struct PrimaryResidencyFence {
++    clocks: DashMap<ResidencyScope, MutationClock, FxBuildHasher>,
++}
++
++impl PrimaryResidencyFence {
++    pub(super) fn begin(&self, scope: ResidencyScope) -> ResidencyMutation<'_> {
++        self.clocks.entry(scope).or_default().active += 1;
++        ResidencyMutation { fence: self, scope }
++    }
++
++    pub(super) fn version(&self, rank: WorkerWithDpRank) -> Option<PrimaryResidencyVersion> {
++        Some(PrimaryResidencyVersion {
++            rank: self.idle_version(ResidencyScope::Rank(rank))?,
++            worker: self.idle_version(ResidencyScope::Worker(rank.worker_id))?,
++        })
++    }
++
++    fn idle_version(&self, scope: ResidencyScope) -> Option<u64> {
++        match self.clocks.get(&scope) {
++            Some(clock) if clock.active != 0 => None,
++            Some(clock) => Some(clock.version),
++            None => Some(0),
++        }
++    }
++}
++
++pub(super) struct ResidencyMutation<'a> {
++    fence: &'a PrimaryResidencyFence,
++    scope: ResidencyScope,
++}
++
++impl Drop for ResidencyMutation<'_> {
++    fn drop(&mut self) {
++        let mut clock = self
++            .fence
++            .clocks
++            .get_mut(&self.scope)
++            .expect("mutation clock");
++        clock.version += 1;
++        clock.active -= 1;
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn overlapping_mutations_invalidate_only_the_affected_ranks() {
++        let fence = PrimaryResidencyFence::default();
++        let peer = WorkerWithDpRank::new(7, 0);
++        let sibling = WorkerWithDpRank::new(7, 1);
++        let other = WorkerWithDpRank::new(8, 0);
++        let initial = fence.version(peer).unwrap();
++        let rank = fence.begin(ResidencyScope::Rank(peer));
++        let worker_first = fence.begin(ResidencyScope::Worker(peer.worker_id));
++        let worker_last = fence.begin(ResidencyScope::Worker(peer.worker_id));
++        drop(worker_last);
++        assert_eq!(fence.version(sibling), None);
++        drop(worker_first);
++        assert_eq!(fence.version(peer), None);
++        assert_eq!(fence.version(sibling).unwrap().worker, initial.worker + 2);
++        assert_eq!(fence.version(other), Some(initial));
++        drop(rank);
++        assert_eq!(
++            fence.version(peer),
++            Some(PrimaryResidencyVersion {
++                rank: initial.rank + 1,
++                worker: initial.worker + 2,
++            })
++        );
++    }
++}

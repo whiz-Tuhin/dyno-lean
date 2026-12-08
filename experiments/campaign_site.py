@@ -787,6 +787,13 @@ def snapshot(state: Path) -> dict:
                                           f"{details['rejectedWrongRank']} wrong-rank send stopped before output · "
                                           f"{details['liveBookings']} bookings left",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(normal_guard_receipt)})
+    residency_fence_receipt = "deepseek-v41-primary-residency-fence.json"
+    residency_fence = read(campaign_dashboard.RESULTS / residency_fence_receipt).get("leanVerdict", {})
+    if residency_fence.get("status") == "accepted":
+        rejected_snapshots = residency_fence["details"]["staleSnapshotsRejected"]
+        hardware_checks.append({"title": "DeepSeek physical KV residency fence on native CPU routers",
+                                "status": f"Lean checked both local indexers · {rejected_snapshots} stale snapshots rejected",
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(residency_fence_receipt)})
     observation_receipt = "deepseek-v41-live-route-pair-observation.json"
     observation = read(campaign_dashboard.RESULTS / observation_receipt).get("leanVerdict", {})
     if observation.get("status") == "accepted":

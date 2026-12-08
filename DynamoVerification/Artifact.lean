@@ -11,6 +11,7 @@ import DynamoVerification.Lease
 import DynamoVerification.Pipeline
 import DynamoVerification.Picker
 import DynamoVerification.PressureAudit
+import DynamoVerification.PrimaryResidency
 import DynamoVerification.Projection
 import DynamoVerification.QualityControls
 import DynamoVerification.ResidencyAudit
@@ -338,6 +339,31 @@ def checkLiveRoutePairObservation (input : Json) : Verdict :=
     else
       ⟨.rejected, "live_route_pair_observation_controls_mismatched", details, none⟩
   | .ok _ => ⟨.rejected, "live_route_pair_observation_expected_two_residency_versions", [], none⟩
+
+def checkPrimaryRouteResidency (input : Json) : Verdict :=
+  let decoded : Except String (List (Nat × Bool)) := do
+    header input "primary-route-residency-pair"
+    rows input "indexers" fun row => do
+      header row "primary-route-residency"
+      let controls ← ["sessionIndexAbsent", "unchangedMatched", "bookingChanged", "evictionChanged",
+        "restoredFenced", "wrongAttempt", "wrongRouter", "eventsDisabled", "expired"].mapM (field row ·)
+      let bookings : List Nat ← field row "peerBookings"
+      let cached : List Nat ← field row "peerCachedBlocks"
+      let checked := PrimaryResidency.restoresAreFenced (← field row "localRankVersions")
+        (← field row "workerVersions") (← field row "homeVersions")
+        (← field row "prefixHashes") (← field row "rejectedPriorSnapshots")
+      return (← field row "indexerThreads", controls.all id && bookings == [0, 1, 0] &&
+        cached == [2, 0, 2] && checked)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok [(1, true), (2, true)] =>
+    ⟨.accepted, "both_primary_indexers_fenced_same_hash_restores",
+      [("checkedIndexerThreads", toJson ([1, 2] : List Nat)),
+        ("staleSnapshotsRejected", toJson (10 : Nat))], none⟩
+  | .ok indexers =>
+    ⟨.rejected, "primary_route_residency_controls_mismatched",
+      [("indexers", toJson (indexers.map fun (threads, passed) =>
+        Json.mkObj [("threads", toJson threads), ("passed", toJson passed)]))], none⟩
 
 private def decodeQualityReceipt (input : Json) : Except String QualityControls.Receipt := do
   header input "deepseek-same-worker-quality-controls"

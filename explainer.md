@@ -448,6 +448,21 @@ The replay uses a home estimate of 15–18 ms, a peer estimate of 8–12 ms and 
 
 **What Lean contributed.** Lean checks the route using the recorded inputs independently of the Rust implementation. It accepted all 11 turns in the native replay. One turn moved, the binding stayed home, and a forced unauthorized dispatch stopped before the client received output. The replay uses fixed test measurements and output tokens. Real GB300 runs separately exposed missing KV residency information and native token differences, so a serving gain still needs a matched GPU comparison. [Decision and proof](DynamoVerification/SessionRouting.lean) · [Native replay](experiments/results/deepseek-v41-one-turn-affinity-guard.json)
 
+### How can the same cache contents be stale evidence?
+
+Suppose the router sees two cached blocks on a worker. The worker evicts them and later caches the same prompt again. The count and the prompt hash are back where they started. An older routing decision could still rely on the original cache lifetime. The device index now records a version change as it applies the eviction. The router reads the version on both sides of its lookup and declines if an affected eviction is in progress or the versions disagree.
+
+```mermaid
+flowchart LR
+    A["Read two cached blocks at version 0"] --> B["Evict blocks and advance version"]
+    B --> C["The same blocks return at version 1"]
+    C --> D["Reject the old observation"]
+```
+
+**What Lean contributed.** The model proves that an open mutation marker prevents an observation, that finishing one of two overlapping mutations still prevents observation, and that a completed mutation invalidates the earlier version. The independent checker then uses native CPU logs to compare hashes and versions in two real indexers. It checked ten instances where an old observation was rejected after the same prefix returned. A live serving trial still needs to check event delivery and measure how much of the request's time can be saved. [Lean clock model](DynamoVerification/PrimaryResidency.lean) · [Checked native receipt](experiments/results/deepseek-v41-primary-residency-fence.json)
+
+**Try it.** Save the `receipt` object from the native result and run `dyno-lean check-primary-route-residency` on it. In the second indexer, change the third value in `localRankVersions` from 2 to 1. The hashes still agree, but the checker rejects the receipt. Explain which cache change the unchanged version missed.
+
 ## TensorRT-LLM and Vera Rubin
 
 To compare optimizations safely on another engine, first make sure the right runtime serves the model, then record a reference for that engine's own outputs. A deterministic response can be compared by token ID. Practical benchmarks with variable output use their own quality rules.
