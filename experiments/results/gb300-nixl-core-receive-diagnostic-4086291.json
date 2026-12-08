@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-nixl-core-receive-diagnostic",
+  "slurmJobId": "4086291",
+  "planSha256": "917e8b72d9641212b0bfd49c892f8e493c49f89fad249d35c1f66dfb745c1afb",
+  "offers": 720,
+  "boundedOffers": 1,
+  "readiness": {
+    "readinessLeanVerdict": "accepted",
+    "readinessSha256": "17e7b75da46a1f0b8d806c0e82b98db0d2b7895ed38325623b21eb2cc6ef49eb",
+    "rawReadinessSha256": "3d84d7be4aca8bc3399c5ad6dcc32feaa604860086b143365044540e49d4618d",
+    "flushReceiptSha256": "f1927b6184d1b68ee9dd4bbdef6455db1c3177da1d922c9f457ae56dcc854480",
+    "enginePid": 1360640,
+    "joinedReadyToSchedule": 720,
+    "setupFrontendContexts": 9,
+    "setupContextsWithEvents": 9,
+    "setupFailedEvents": 0,
+    "firstEventNs": 619839362497180,
+    "lastEventNs": 619852078245263,
+    "readyToScheduleMedianMs": 0.091137,
+    "readyToScheduleP95Ms": 39.876082,
+    "routerHandoffMedianMs": 111.36211500000002,
+    "dispatchToFirstTokenP95Ms": 227.177,
+    "ttftMisses": 590,
+    "ttftMissesExceedingObservedReadyWait": 563
+  },
+  "workerAndSchedulerReportedSamePid": true,
+  "medianNs": {
+    "pollIntervalNs": 22072517,
+    "doneObservedToWorkerPublishNs": 30176.0,
+    "workerPublishToReadyNs": 22100774.0,
+    "readyToFirstScheduleNs": 91137.0,
+    "transferCompletionToFirstScheduleLowerNs": 22514376.0,
+    "transferCompletionToFirstScheduleUpperNs": 45600500,
+    "workerPublishToModelOutputNs": 21969989.0,
+    "modelOutputToSchedulerUpdateNs": 12720.0,
+    "schedulerUpdateToConnectorConsumeNs": 103696.5,
+    "connectorConsumeToReadyNs": 12784.0,
+    "workerPublishToOutputWaitStartNs": 21949301.0,
+    "outputWaitAfterPublicationNs": 20272.5
+  },
+  "joinSha256": "010915bcd78f324632d0fafffe05e4fcec11681ff7cc41a8fc95d100e58fd574",
+  "scope": "stock instrumented P512/D512 from NIXL completion status through first engine scheduling",
+  "engineStepPaths": {
+    "batch-queue": 720
+  },
+  "receiveBoundaryLeanVerdict": "accepted",
+  "receiveBoundaryLeanVerdictSha256": "f6fde19475bcdcc912bd47ccfff4c7fa4005852e0170ea54825288d742010981"
+}

@@ -44,6 +44,10 @@ Both probes reported the same EngineCore PID. In the pinned `vllm/v1/engine/core
 
 The EngineCore diagnostic uses the same 720 offers, exact output references, stock wheels, and P512/D512 settings. Passing `--core-source` to the packet builder mounts the sealed EngineCore and scheduler instrumentation. It records the direct or queued path, queue depth, the start of the output wait, model output retrieval, scheduler-update entry, and connector consumption. Lean checks a distinct attempt for each offer and verifies that the four consecutive intervals account for the full publication-to-readiness duration. The packet leaves the serving policy intact. [Packet builder](prepare_nixl_receive_diagnostic.py) · [Lean boundary check](../DynamoVerification/HandoffWake.lean)
 
+GB300 job `4086291` matched all 720 reference outputs, and Lean accepted the boundary ledger for every attempt. All 720 receives took the EngineCore batch-queue path at depth one. From worker publication to the start of result retrieval took **21.95 ms at the median** and **24.22 ms at p95**. Result retrieval itself took **0.020 ms at the median** and **0.022 ms at p95** after publication. From publication to scheduler readiness took **22.10 ms at the median**, and from readiness to first scheduling took **0.091 ms at the median** and **39.88 ms at p95**. The worker and scheduler reported the same EngineCore PID. [Checked GB300 receipt](results/gb300-nixl-core-receive-diagnostic-4086291.json)
+
+The next diagnostic can timestamp future enqueue, the next EngineCore step, and branch decisions before calling `result()` to explain why the completed receive stays queued. The observed delay comes from this instrumented stock run. Any proposal to consume completions earlier still needs an exact-output, probe-off comparison with the same offered workload and client latency limits.
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh
