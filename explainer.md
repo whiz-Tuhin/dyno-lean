@@ -45,6 +45,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | Two latency counters measured too short or too long an interval | [First-token reporting](#first-token-reporting) · [Inter-token reporting](#inter-token-reporting) |
 | Decode readiness gave us a way to locate one part of a wait | [Where a request waits after prefill](#example-5-where-does-a-request-wait-after-prefill) |
 | Earlier cache notification and more active decode slots addressed two separate waits | [Early receive and decode slots](#early-receive-and-decode-slots) |
+| CUDA graphs accelerated decode and exposed a context-sensitive token difference | [CUDA graphs and exact output](#cuda-graphs-and-exact-output) |
 | The split budgets had different effects between runs | [Split budgets and run-order effects](#split-budgets-and-run-order-effects) |
 | Some CPU code became cheaper with little change at the service boundary | [KV-transfer planning](#kv-transfer-planning) · [Slot tracker](#slot-tracker) · [Worker picker](#example-2-why-a-quicker-worker-pick-may-leave-serving-speed-unchanged) |
 | The hash change had different effects on AgentX throughput and latency | [Request hashing and AgentX](#example-3-does-cheaper-request-hashing-help-on-gb300) |
@@ -337,6 +338,21 @@ flowchart LR
 **Timing each token helps locate the slowdown.** The repeat recorded one client arrival for each of the eight output tokens in every request. Early receive improved goodput again, and the only comparison with slower token arrivals shifted all seven gaps. Each shift was within the variation measured with the same setting. Lean checked that every chunk belonged in the scored stream by checking its order, token count and endpoints. This narrows the next question to what happens across repeated decode steps. [Checked chunk-timing repeat](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#fixed-capacity-chunk-timing-result-on-gb300)
 
 **What Lean contributed.** Lean checked proofs about the small model. It establishes that a ready result for an inactive attempt cannot trigger a wake and that a full active batch admits zero additional requests. The executable checker independently accounts for the reported waiting intervals and scores every scheduled offer against the fixed output reference and latency limits. The GPU runs supply the times and check whether changing one rule actually helps. [Lean model](DynamoVerification/HandoffWake.lean) · [Experiment checker](experiments/collect_early_receive.py)
+
+## CUDA graphs and exact output
+
+For each output token, the host submits a series of operations to the GPU. A CUDA graph records that series in advance and lets the host replay it with less submission work. The attention operation still needs to know how much prior context it may read. In this vLLM build, eager decode uses the current batch's length and graph capture uses the configured upper limit.
+
+```mermaid
+flowchart LR
+    A[Same prompt and KV handoff] --> B[Eager submits GPU operations]
+    A --> C[Graph replays recorded GPU operations]
+    B --> D[Compare exact token IDs and latency]
+    C --> D
+    D --> E[Lean checks the declared timing and runtime conditions]
+```
+
+With a 4,096-token limit, each graph arm changed **30 of 240 outputs**. Setting a **272-token limit** in both arms covered every prompt and its output on this workload. Across both GB300 runs, all **2,880 outputs** matched, and p95 inter-token latency fell from roughly **28–29 ms to 3.8 ms**. Lean still withheld qualification because the protocol required observed early dispatches, and those counters were zero with graphs. The native counters showed all KV transfers completed. The next matched run disables early receive in both arms to test the latency gain from graphs alone. [Graph experiments and checked receipts](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#decode-only-cuda-graph-experiment-on-qwen3-8b)
 
 ## KV-transfer planning
 

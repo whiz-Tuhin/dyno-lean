@@ -284,6 +284,14 @@ P95 of per-request mean inter-token latency fell from **27.59–29.05 ms to 3.83
 
 Lean returned **inconclusive** under the original protocol. It required at least one observed early dispatch in every candidate arm. Early receive was enabled throughout, and the counter recorded **239 of 240 offers per eager arm** and **zero per graph arm**. The counters establish the change in observed dispatch behavior. A request-level handoff trace would be needed to explain it. [Checked pair and Lean inputs](results/gb300-early-receive-qwen8b-context-graph-pair-4093405-4093404.json)
 
+The native decoder counters show that every measured arm still completed **240 KV transfers** and imported **38,400 prompt tokens**. Eager averaged **4.57–4.75 tokens per model forward**, and each graph arm ran **1,920 single-token forwards**. The counters record faster graph decode at a different observed batch size, so a single kernel measurement cannot explain the entire serving gain. [ABBA worker counters](results/gb300-early-receive-qwen8b-context-graph-abba-4093405.json) · [BAAB worker counters](results/gb300-early-receive-qwen8b-context-graph-baab-4093404.json)
+
+### Decode graphs with early receive disabled
+
+This follow-up holds the decode limit at 272 tokens with `trtllm-gen` and keeps early receive disabled for both eager and graph decode. It reuses the same Qwen3-8B reference, arrivals, prefill configuration, and KV capacity. It runs four adjacent eager-versus-graph comparisons on two independently allocated GB300 nodes, plus eager A/A controls. [Sealed plan builder](prepare_early_receive.py)
+
+The checker verifies the runtime setting and both counter snapshots in every arm. For a result to qualify, all arms must match the frozen outputs, the graph arms must replay full graphs in at least half their measured forwards, and the four p95 improvements must exceed eager A/A variation. Goodput and the other latency tails must also stay within the original control bounds. A passing result would establish that graphs can improve this workload with early receive disabled. The earlier experiment keeps its original verdict. [Python evidence checker](collect_early_receive.py) · [Lean paired-latency gate](../DynamoVerification/HandoffWake.lean)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

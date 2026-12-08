@@ -10,6 +10,7 @@ from queue import SimpleQueue
 
 from experiments.check_passive_handoff import compare_pairs, forward_bounds, output_bounds
 from experiments.gb300_engine_codesign import flush_readiness
+from experiments.live_engine_codesign import EARLY_RECEIVE_ORDERS, early_receive_enabled, early_receive_factors
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
 from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches, encode_marker
 from experiments.vllm_decode_graph import DECODE_KV_BLOCKS, check_arguments, check_decode_backend, decode_arguments, paired_outputs
@@ -58,6 +59,16 @@ class EarlyReceiveTests(unittest.TestCase):
             self.assertEqual(check_decode_backend(log, "trtllm-gen", 272), "trtllm-gen")
             with self.assertRaisesRegex(ValueError, "expected decode context limit"):
                 check_decode_backend(log, "trtllm-gen", 4096)
+
+    def test_isolated_graph_holdout_disables_early_receive_in_both_orders(self):
+        options = {"graph_trial": True, "graph_without_early_receive": True}
+        for order in EARLY_RECEIVE_ORDERS.values():
+            for arm in order:
+                self.assertTrue(early_receive_enabled(arm, graph_trial=True))
+                self.assertFalse(early_receive_enabled(arm, **options))
+                _, engine = early_receive_factors(arm, **options, graph_context_cap=272)
+                mode = "full-decode-only" if arm in {"engineOnly", "joint"} else "none"
+                self.assertTrue(engine.endswith(f"/early-receive:off/decode-cudagraph:{mode}/decode-context:272"))
 
     def test_graph_quality_comparison_joins_the_same_offer_and_excludes_missing_results(self):
         old = [{"id": "first", "status": "completed", "tokenIds": [9, 7]},

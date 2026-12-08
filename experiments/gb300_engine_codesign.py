@@ -315,6 +315,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     graph_trial = "earlyReceiveGraphRunnerSha256" in plan
     native_graph_attention = plan.get("earlyReceiveGraphNativeAttention", False)
     graph_context_cap = plan.get("earlyReceiveGraphContextCap")
+    graph_without_early_receive = plan.get("decodeGraphWithoutEarlyReceive", False)
     passive_handoff = plan.get("earlyReceiveHandoffWorkerSha256")
     forward_events = plan.get("earlyReceiveForwardRunnerSha256")
     output_events = plan.get("earlyReceiveFirstOutputSha256")
@@ -432,7 +433,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         if plan.get("nixlCoreReceive", False):
                             engine_env["DYNO_LEAN_NIXL_CORE_TIMING"] = "1"
                     if early_receive and role == "decode":
-                        enabled = early_receive_enabled(arm, capacity_trial, priority_trial=priority_trial, graph_trial=graph_trial)
+                        enabled = early_receive_enabled(arm, capacity_trial, priority_trial=priority_trial, graph_trial=graph_trial,
+                                                        graph_without_early_receive=graph_without_early_receive)
                         engine_env.update(DYNO_LEAN_EARLY_RECEIVE="1" if enabled else "0",
                                           DYNO_LEAN_EARLY_RECEIVE_FIFO=str(early_fifo),
                                           DYNO_LEAN_EARLY_RECEIVE_OUTPUT=str(output))
@@ -488,10 +490,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 runtime["router"], runtime["engine"] = split_budget_factors(role_budgets, handoff_readiness)
             if early_receive:
                 runtime["earlyReceiveEnabled"] = early_receive_enabled(arm, capacity_trial, priority_trial=priority_trial,
-                                                                      graph_trial=graph_trial)
+                    graph_trial=graph_trial, graph_without_early_receive=graph_without_early_receive)
                 runtime["router"], runtime["engine"] = early_receive_factors(arm, capacity_trial, fixed_decode_limit,
                     priority_trial=priority_trial, graph_trial=graph_trial, native_graph_attention=native_graph_attention,
-                    graph_context_cap=graph_context_cap)
+                    graph_context_cap=graph_context_cap, graph_without_early_receive=graph_without_early_receive)
                 if priority_trial:
                     runtime["priorityFirstTokenEnabled"] = arm in PROBE_ON_ARMS
             if topology == "disaggregated":
@@ -654,6 +656,7 @@ def main():
     graph_runner = plan.get("earlyReceiveGraphRunnerSha256")
     native_graph_attention = plan.get("earlyReceiveGraphNativeAttention", False)
     graph_context_cap = plan.get("earlyReceiveGraphContextCap")
+    graph_without_early_receive = plan.get("decodeGraphWithoutEarlyReceive", False)
     if (conditional or early_receive) and (args.base_budget != 512 or args.engine_budget != 512 or args.gpu_devices != "0,1"
             or (args.block_size, args.max_seqs, args.max_model_len, args.gpu_memory_utilization, args.warmup)
             != (16, 16, 4096, 0.35, 8)):
@@ -725,7 +728,7 @@ def main():
         elif early_receive:
             require_factors(plan, arm, *early_receive_factors(arm, capacity_trial, fixed_decode_limit,
                 priority_trial=priority_trial, graph_trial=graph_runner is not None, native_graph_attention=native_graph_attention,
-                graph_context_cap=graph_context_cap))
+                graph_context_cap=graph_context_cap, graph_without_early_receive=graph_without_early_receive))
         elif role_budgets is not None:
             probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
             require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))

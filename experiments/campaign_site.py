@@ -17,7 +17,7 @@ from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
 from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, CONTEXT_GRAPH_COHORT,
-                                   DEVICE_COHORT, FIXED24_COHORT, GRAPH_COHORT, NATIVE_GRAPH_COHORT,
+                                   DEVICE_COHORT, FIXED24_COHORT, GRAPH_COHORT, ISOLATED_GRAPH_COHORT, NATIVE_GRAPH_COHORT,
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
                                    QWEN8B_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
@@ -429,6 +429,8 @@ def snapshot(state: Path) -> dict:
             title = "GB300 early receive with native FlashInfer decode graphs"
         if prefix == CONTEXT_GRAPH_COHORT:
             title = "GB300 early receive with a smaller decode graph context bound"
+        if prefix == ISOLATED_GRAPH_COHORT:
+            title = "GB300 early receive disabled for the 272-token decode graph comparison"
         if prefix == CAPACITY_COHORT:
             title = "GB300 decode admission at 96 requests/s"
         if prefix == FIXED24_COHORT:
@@ -646,13 +648,25 @@ def snapshot(state: Path) -> dict:
                               f"{replay['requests']} measured requests · {outcome}")
                     job.update(result={"qualitySmoke": quality, "replay": replay, "verified": receipt["verified"]},
                                **recorded_receipt(name))
+                    audit_name = f"vera-rubin-agentx-replay-audit-{job['jobId']}.json"
+                    audit = read(campaign_dashboard.RESULTS / audit_name)
+                    if (audit.get("kind") == "vera-rubin-agentx-qualification-replay-audit"
+                            and audit.get("slurmJobId") == job["jobId"]
+                            and audit.get("checkedReceiptSha256") == tracker["resultSha256"]
+                            and audit.get("nativeRecordsSha256") == replay["nativeRecordsSha256"]):
+                        measured = audit["phaseUsage"]["profiling"]
+                        status += (f" · {measured['cachedPromptTokens']:,}/{measured['promptTokens']:,} prompt tokens cached"
+                                   f" · {measured['reasoningTokens']:,}/{measured['completionTokens']:,} completion tokens reported as reasoning")
+                        job["result"]["replayAudit"] = {"phaseUsage": audit["phaseUsage"],
+                                                        **recorded_receipt(audit_name)}
         hardware_checks.append({"title": title, "collection": tracker.get("collection"), **job})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
         }]}
     if job := cluster_job(state, "vera-rubin-native-output-controls.json"):
-        title = "Rhea same-tray native output controls"
         tracker = read(state / "vera-rubin-native-output-controls.json")
+        cluster = {"hecate": "Hecate", "rhea": "Rhea"}.get(tracker.get("cluster"), "Vera Rubin")
+        title = f"{cluster} same-tray native output controls"
         status = f"Slurm {job['state'].lower()} · 8,192-token budget with fixed and default seeds"
         result = tracker.get("result")
         if tracker.get("collection") == "checked" and result:
