@@ -114,7 +114,7 @@ def hardware_in_flight(state: Path) -> dict:
               for prefix in collect_early_receive.COHORTS}
     for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls", "vera-rubin-fixed-seed-issued",
                  "deepseek-v41-routing", "deepseek-v41-1017-crossover", "deepseek-v41-1017-event-residency",
-                 "deepseek-v41-1017-native-pressure"):
+                 "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire"):
         groups[name] = [name]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
@@ -148,7 +148,8 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-decode-affinity-executor-call.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-affinity-cpu-mocker-crossover.json",
-        "deepseek-v41-event-residency-cpu-mocker.json", "deepseek-v41-frontend-pressure-cpu-mocker.json",
+        "deepseek-v41-event-residency-cpu-mocker.json", "deepseek-v41-event-wire-cpu-mocker.json",
+        "deepseek-v41-frontend-pressure-cpu-mocker.json",
         "deepseek-v41-one-turn-affinity-native.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
         "conditional-guard-router-replay.json",

@@ -1,0 +1,415 @@
+{
+  "kind": "dynamo-native-mocker-event-wire-positive-control",
+  "status": "passed",
+  "dynamoRelease": "1.7.0.dev20261112",
+  "captureSourceSha256": "a77a07c4bb2ac66e0c6d41eb05a27306b3c660862da88a7755d863ddcf60fd40",
+  "checkedSeeds": 4,
+  "rawStoreEvents": 4,
+  "relayAcceptedStoreEvents": 4,
+  "receipt": {
+    "wireStartup": {
+      "seenNs": 88442367805575,
+      "publisherCaptures": [
+        {
+          "port": 56205,
+          "monitorEvents": [
+            4096
+          ],
+          "frames": [],
+          "captureTruncated": false
+        }
+      ],
+      "bridgeMetrics": [
+        {
+          "port": 18081,
+          "seenNs": 88442367139508,
+          "series": [
+            "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",worker_id=\"3b0785e70b39e00d\"} 0"
+          ]
+        }
+      ]
+    },
+    "cases": [
+      {
+        "wireSeed": {
+          "seenNs": 88442532474802,
+          "publisherCaptures": [
+            {
+              "port": 56205,
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "",
+                    "AAAAAAAAAAA=",
+                    "k8tB2sYdiEUkBZGGpHR5cGWrQmxvY2tTdG9yZWSsYmxvY2tfaGFzaGVzk8+xFQoiXNoEKs+6kvAUjFYhns8L+nr1h0fkBLFwYXJlbnRfYmxvY2tfaGFzaMCpdG9rZW5faWRz3AAwGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaqmJsb2NrX3NpemUQqWdyb3VwX2lkeAAA"
+                  ],
+                  "topic": "",
+                  "cursor": 0,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 16,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 0,
+                      "groupKind": null,
+                      "tokenCount": 48,
+                      "medium": null,
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 18081,
+              "seenNs": 88442531892404,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",worker_id=\"3b0785e70b39e00d\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",event_type=\"stored\",stage=\"accepted\",worker_id=\"3b0785e70b39e00d\"} 1",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",event_type=\"stored\",stage=\"received\",worker_id=\"3b0785e70b39e00d\"} 1"
+              ]
+            }
+          ]
+        },
+        "engineCachedTokens": 48,
+        "before": {
+          "block_size": 16,
+          "num_blocks": 3,
+          "workers": [
+            {
+              "worker_id": 4253515600447004685,
+              "dp_rank": 0,
+              "device_blocks": 0,
+              "host_pinned_blocks": 0,
+              "disk_blocks": 0,
+              "host_pinned_extension_blocks": 0,
+              "disk_extension_blocks": 0,
+              "shared_beyond_device_blocks": null
+            }
+          ],
+          "shared_cache": {
+            "enabled": false,
+            "total_hit_blocks": 0,
+            "ranges": [],
+            "error": null
+          }
+        },
+        "after": {
+          "block_size": 16,
+          "num_blocks": 3,
+          "workers": [
+            {
+              "worker_id": 4253515600447004685,
+              "dp_rank": 0,
+              "device_blocks": 3,
+              "host_pinned_blocks": 3,
+              "disk_blocks": 3,
+              "host_pinned_extension_blocks": 0,
+              "disk_extension_blocks": 0,
+              "shared_beyond_device_blocks": null
+            }
+          ],
+          "shared_cache": {
+            "enabled": false,
+            "total_hit_blocks": 0,
+            "ranges": [],
+            "error": null
+          }
+        }
+      },
+      {
+        "wireSeed": {
+          "seenNs": 88442700615869,
+          "publisherCaptures": [
+            {
+              "port": 56205,
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "",
+                    "AAAAAAAAAAE=",
+                    "k8tB2sYdiE/7XZGGpHR5cGWrQmxvY2tTdG9yZWSsYmxvY2tfaGFzaGVzk89k3jH6fGZ67s9q5fzFNo+uPM+Ur37A4hF3vLFwYXJlbnRfYmxvY2tfaGFzaMCpdG9rZW5faWRz3AAwGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbqmJsb2NrX3NpemUQqWdyb3VwX2lkeAAA"
+                  ],
+                  "topic": "",
+                  "cursor": 1,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 16,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 0,
+                      "groupKind": null,
+                      "tokenCount": 48,
+                      "medium": null,
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 18081,
+              "seenNs": 88442700052205,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",worker_id=\"3b0785e70b39e00d\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",event_type=\"stored\",stage=\"accepted\",worker_id=\"3b0785e70b39e00d\"} 2",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",event_type=\"stored\",stage=\"received\",worker_id=\"3b0785e70b39e00d\"} 2"
+              ]
+            }
+          ]
+        },
+        "engineCachedTokens": 48,
+        "before": {
+          "block_size": 16,
+          "num_blocks": 3,
+          "workers": [
+            {
+              "worker_id": 4253515600447004685,
+              "dp_rank": 0,
+              "device_blocks": 0,
+              "host_pinned_blocks": 0,
+              "disk_blocks": 0,
+              "host_pinned_extension_blocks": 0,
+              "disk_extension_blocks": 0,
+              "shared_beyond_device_blocks": null
+            }
+          ],
+          "shared_cache": {
+            "enabled": false,
+            "total_hit_blocks": 0,
+            "ranges": [],
+            "error": null
+          }
+        },
+        "after": {
+          "block_size": 16,
+          "num_blocks": 3,
+          "workers": [
+            {
+              "worker_id": 4253515600447004685,
+              "dp_rank": 0,
+              "device_blocks": 3,
+              "host_pinned_blocks": 3,
+              "disk_blocks": 3,
+              "host_pinned_extension_blocks": 0,
+              "disk_extension_blocks": 0,
+              "shared_beyond_device_blocks": null
+            }
+          ],
+          "shared_cache": {
+            "enabled": false,
+            "total_hit_blocks": 0,
+            "ranges": [],
+            "error": null
+          }
+        }
+      },
+      {
+        "wireSeed": {
+          "seenNs": 88442869382550,
+          "publisherCaptures": [
+            {
+              "port": 56205,
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "",
+                    "AAAAAAAAAAI=",
+                    "k8tB2sYdiFrGxZGGpHR5cGWrQmxvY2tTdG9yZWSsYmxvY2tfaGFzaGVzk8/YOMMHoWlwec9/HFbbqYYnws8G8D4d19PHJ7FwYXJlbnRfYmxvY2tfaGFzaMCpdG9rZW5faWRz3AAwHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcqmJsb2NrX3NpemUQqWdyb3VwX2lkeAAA"
+                  ],
+                  "topic": "",
+                  "cursor": 2,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 16,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 0,
+                      "groupKind": null,
+                      "tokenCount": 48,
+                      "medium": null,
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 18081,
+              "seenNs": 88442868801290,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",worker_id=\"3b0785e70b39e00d\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",event_type=\"stored\",stage=\"accepted\",worker_id=\"3b0785e70b39e00d\"} 3",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",event_type=\"stored\",stage=\"received\",worker_id=\"3b0785e70b39e00d\"} 3"
+              ]
+            }
+          ]
+        },
+        "engineCachedTokens": 48,
+        "before": {
+          "block_size": 16,
+          "num_blocks": 3,
+          "workers": [
+            {
+              "worker_id": 4253515600447004685,
+              "dp_rank": 0,
+              "device_blocks": 0,
+              "host_pinned_blocks": 0,
+              "disk_blocks": 0,
+              "host_pinned_extension_blocks": 0,
+              "disk_extension_blocks": 0,
+              "shared_beyond_device_blocks": null
+            }
+          ],
+          "shared_cache": {
+            "enabled": false,
+            "total_hit_blocks": 0,
+            "ranges": [],
+            "error": null
+          }
+        },
+        "after": {
+          "block_size": 16,
+          "num_blocks": 3,
+          "workers": [
+            {
+              "worker_id": 4253515600447004685,
+              "dp_rank": 0,
+              "device_blocks": 3,
+              "host_pinned_blocks": 3,
+              "disk_blocks": 3,
+              "host_pinned_extension_blocks": 0,
+              "disk_extension_blocks": 0,
+              "shared_beyond_device_blocks": null
+            }
+          ],
+          "shared_cache": {
+            "enabled": false,
+            "total_hit_blocks": 0,
+            "ranges": [],
+            "error": null
+          }
+        }
+      },
+      {
+        "wireSeed": {
+          "seenNs": 88443034545488,
+          "publisherCaptures": [
+            {
+              "port": 56205,
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "",
+                    "AAAAAAAAAAM=",
+                    "k8tB2sYdiGV84JGGpHR5cGWrQmxvY2tTdG9yZWSsYmxvY2tfaGFzaGVzk8//39w4e5F8Vs8MjbjVjVPhK8/pD4aK5EgTX7FwYXJlbnRfYmxvY2tfaGFzaMCpdG9rZW5faWRz3AAwHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dqmJsb2NrX3NpemUQqWdyb3VwX2lkeAAA"
+                  ],
+                  "topic": "",
+                  "cursor": 3,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 16,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 0,
+                      "groupKind": null,
+                      "tokenCount": 48,
+                      "medium": null,
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 18081,
+              "seenNs": 88443034201706,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",worker_id=\"3b0785e70b39e00d\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",event_type=\"stored\",stage=\"accepted\",worker_id=\"3b0785e70b39e00d\"} 4",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"dynamo\",event_type=\"stored\",stage=\"received\",worker_id=\"3b0785e70b39e00d\"} 4"
+              ]
+            }
+          ]
+        },
+        "engineCachedTokens": 48,
+        "before": {
+          "block_size": 16,
+          "num_blocks": 3,
+          "workers": [
+            {
+              "worker_id": 4253515600447004685,
+              "dp_rank": 0,
+              "device_blocks": 0,
+              "host_pinned_blocks": 0,
+              "disk_blocks": 0,
+              "host_pinned_extension_blocks": 0,
+              "disk_extension_blocks": 0,
+              "shared_beyond_device_blocks": null
+            }
+          ],
+          "shared_cache": {
+            "enabled": false,
+            "total_hit_blocks": 0,
+            "ranges": [],
+            "error": null
+          }
+        },
+        "after": {
+          "block_size": 16,
+          "num_blocks": 3,
+          "workers": [
+            {
+              "worker_id": 4253515600447004685,
+              "dp_rank": 0,
+              "device_blocks": 3,
+              "host_pinned_blocks": 3,
+              "disk_blocks": 3,
+              "host_pinned_extension_blocks": 0,
+              "disk_extension_blocks": 0,
+              "shared_beyond_device_blocks": null
+            }
+          ],
+          "shared_cache": {
+            "enabled": false,
+            "total_hit_blocks": 0,
+            "ranges": [],
+            "error": null
+          }
+        }
+      }
+    ]
+  }
+}

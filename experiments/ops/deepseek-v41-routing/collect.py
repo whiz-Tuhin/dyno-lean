@@ -86,8 +86,9 @@ def main():
         artifact = {"kind": kind, "slurmJobId": job,
                     "rawReceiptSha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
                     "leanVerdict": verdict, **verdict["details"]}
-        if collection == "checked":
-            artifact["receipt"] = json.loads(raw)
+        decoded = json.loads(raw)
+        if collection == "checked" or (args.event_residency and "wireStartup" in decoded):
+            artifact["receipt"] = decoded
         atomic_write(path, json.dumps(artifact, indent=2) + "\n")
     elif state in TERMINAL:
         tracker["collection"] = "failed"

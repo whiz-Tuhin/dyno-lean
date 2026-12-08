@@ -783,13 +783,14 @@ def snapshot(state: Path) -> dict:
         ("deepseek-v41-routing.json", "GB300 DeepSeek V4.1 Flash routing qualification", "two TP2 workers and hard-affinity checks"),
         ("deepseek-v41-1017-crossover.json", "GB300 DeepSeek V4.1 Flash 1017 affinity crossover", "two TP2 workers with bound and unbound turns"),
         ("deepseek-v41-1017-event-residency.json", "GB300 DeepSeek V4.1 Flash 1017 KV event audit", "event index versus pinned worker cache reuse"),
+        ("deepseek-v41-1017-event-wire.json", "GB300 DeepSeek V4.1 Flash 1017 KV wire capture", "raw vLLM frames, Dynamo relay counters and router overlap"),
         ("deepseek-v41-1017-native-pressure.json", "GB300 DeepSeek V4.1 Flash 1017 load calibration", "alternating pinned load and native vLLM counters"),
     ):
         job = cluster_job(state, tracker_name)
         if not job:
             continue
         tracker = read(state / tracker_name)
-        residency = tracker_name == "deepseek-v41-1017-event-residency.json"
+        residency = tracker_name in {"deepseek-v41-1017-event-residency.json", "deepseek-v41-1017-event-wire.json"}
         native_pressure = tracker_name == "deepseek-v41-1017-native-pressure.json"
         status = f"Slurm {job['state'].lower()} · {scope}"
         if job["state"] == "PENDING" and tracker.get("reason") == "Priority":
@@ -814,6 +815,9 @@ def snapshot(state: Path) -> dict:
             job.update(recorded_receipt(f"deepseek-v41-routing-{job['jobId']}.json"))
         if tracker.get("collection") == "rejected":
             status = "Slurm completed · Lean rejected the receipt"
+            if residency and tracker.get("missedWarmPrefixes", 0) > 0:
+                status = (f"Lean rejected KV residency · router missed {tracker['missedWarmPrefixes']} warm prefixes · "
+                          f"vLLM reported {tracker['engineWarmCachedTokens']} reused tokens per prefix")
             receipt_name = f"deepseek-v41-routing-{job['jobId']}.json"
             evidence = read(campaign_dashboard.RESULTS / receipt_name)
             diagnostics = evidence.get("residencyRecheck", {}).get("details", {})
