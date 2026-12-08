@@ -25,6 +25,7 @@ from .check_passive_handoff import check_phase as check_handoff_phase, compare_p
 
 PREFIX = "gb300-early-receive-"
 QWEN8B_COHORT = PREFIX + "qwen8b-"
+GRAPH_COHORT = PREFIX + "qwen8b-graph-"
 CAPACITY_COHORT = PREFIX + "capacity96-"
 FIXED24_COHORT = PREFIX + "fixed24-"
 STREAM_COHORT = PREFIX + "fixed24-stream-"
@@ -34,6 +35,7 @@ FORWARD_COHORT = PREFIX + "fixed24-forward-"
 OUTPUT_COHORT = PREFIX + "fixed24-output-"
 PRIORITY_COHORT = PREFIX + "fixed24-priority-"
 COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
+           GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FIXED24_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            STREAM_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, DEVICE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            PASSIVE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FORWARD_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
@@ -168,6 +170,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     handoff_worker = plan.get("earlyReceiveHandoffWorkerSha256")
     forward_runner = plan.get("earlyReceiveForwardRunnerSha256")
     output_runner = plan.get("earlyReceiveFirstOutputSha256")
+    graph_runner = plan.get("earlyReceiveGraphRunnerSha256")
     expected_hashes = [*(plan["runtimeInputSha256"][name] for name in ("image", "frontendWheel", "runtimeWheel")),
                        plan["earlyReceiveCoreSha256"]]
     if handoff_worker:
@@ -176,6 +179,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
         expected_hashes.append(forward_runner)
     if output_runner:
         expected_hashes.append(output_runner)
+    if graph_runner:
+        expected_hashes.append(graph_runner)
     if (alloc["slurmJobId"] != job or alloc["cudaVisibleDevices"] != "0,1" or alloc["vllm"] != "0.34.0"
             or (alloc["usedGpuCount"], alloc["allocatedGpuCount"]) != (2, 4) or len(cards) != 4
             or len({card["uuid"] for card in cards if "GB300" in card["name"]}) != 4
@@ -186,6 +191,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             or hashes != expected_hashes or alloc.get("earlyReceiveHandoffWorkerSha256") != handoff_worker
             or alloc.get("earlyReceiveForwardRunnerSha256") != forward_runner
             or alloc.get("earlyReceiveFirstOutputSha256") != output_runner
+            or alloc.get("earlyReceiveGraphRunnerSha256") != graph_runner
             or any("Probe" in key for key in alloc)):
         raise ValueError("early-receive A/A and A/B did not share a pinned probe-off GB300 runtime")
 
@@ -225,7 +231,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                    "comparison": compare_handoff_pairs(trial, PAIRS, all_offers, **traces)}
     quality = all(score["qualityReferenceComplete"] and all(row["qualityMismatches"] == 0
                   for row in score["arms"].values()) for score in (aa, ab))
-    if plan.get("earlyReceivePriorityTrial"):
+    if plan.get("earlyReceivePriorityTrial") or graph_runner:
         quality = quality and all(row["completed"] == len(plan["requests"]) and row["failed"] == 0
                                   for trial in (aa, ab) for row in trial["arms"].values())
     engagement = {arm: result["earlyReceive"] for arm, result in ab["gb300"]["arms"].items()}
@@ -256,7 +262,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                                                         "earlyReceiveModelReferenceSha256", "captureStreamDetails",
                                                         "earlyReceiveDeviceTrace", "earlyReceiveHandoffWorkerSha256",
                                                         "earlyReceiveForwardRunnerSha256", "earlyReceiveFirstOutputSha256",
-                                                        "earlyReceivePriorityTrial")
+                                                        "earlyReceivePriorityTrial", "earlyReceiveGraphRunnerSha256")
                               if key in plan},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
@@ -269,15 +275,15 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             **({"offeredRate": plan["earlyReceiveLoadRps"]} if "earlyReceiveLoadRps" in plan else {})}
 
 
-def check_priority_gate(trial: dict) -> dict:
+def check_latency_gate(trial: dict, command: str) -> dict:
     with TemporaryDirectory() as directory:
-        input_file = Path(directory) / "priority.json"
+        input_file = Path(directory) / "comparison.json"
         input_file.write_bytes(json_bytes(trial))
-        checked = subprocess.run([ROOT / ".lake/build/bin/dyno-lean", "check-ready-first", input_file],
+        checked = subprocess.run([ROOT / ".lake/build/bin/dyno-lean", command, input_file],
                                  capture_output=True, timeout=15)
         verdict = json.loads(checked.stdout)
         if (checked.returncode, verdict["status"]) not in {(0, "accepted"), (3, "inconclusive")}:
-            raise ValueError("Lean could not check the first-token priority comparison")
+            raise ValueError(f"Lean could not verify {trial['kind']}")
         return verdict
 
 
@@ -315,6 +321,7 @@ def combine(records: list[dict]) -> dict:
                       and max(row["comparison"]) <= max(map(abs, row["calibration"])) for row in tail_deltas.values())
     device_diagnostic = records[0]["matchedInputs"].get("earlyReceiveDeviceTrace")
     priority_trial = records[0]["matchedInputs"].get("earlyReceivePriorityTrial", False)
+    graph_trial = bool(records[0]["matchedInputs"].get("earlyReceiveGraphRunnerSha256"))
     passive_diagnostic = records[0]["matchedInputs"].get("earlyReceiveHandoffWorkerSha256")
     forward_diagnostic = records[0]["matchedInputs"].get("earlyReceiveForwardRunnerSha256")
     output_diagnostic = records[0]["matchedInputs"].get("earlyReceiveFirstOutputSha256")
@@ -341,12 +348,32 @@ def combine(records: list[dict]) -> dict:
                        "p95TtftImprovedBeyondControls": len(controls) == 2 and len(deltas) == 4
                            and max(deltas) < -max(map(abs, controls)),
                        "goodputWithinControls": min(pairs) >= -drift, "leanInputs": trial,
-                       "leanVerdict": check_priority_gate(trial)}
+                       "leanVerdict": check_latency_gate(trial, "check-ready-first")}
+    decode_graph = None
+    if graph_trial:
+        counters = {row["sequence"]: {arm: evidence["decodeGraphs"] for arm, evidence in row["engagement"].items()}
+                    for row in records}
+        replays = [arms[candidate] for arms in counters.values() for _, candidate in PAIRS]
+        replay_engaged = all(mode["FULL"] > 0 and mode["FULL"] >= mode["NONE"] for mode in replays)
+        itl = {phase: [round(delta * 1_000_000) for delta in values] if None not in values else []
+               for phase, values in tail_deltas["meanItlMs"].items()}
+        controls, deltas = itl["calibration"], itl["comparison"]
+        trial = {"schemaVersion": 1, "kind": "decode-graph-comparison", "tailsClear": tails_clear,
+                 "runtimeClear": quality and engaged and disjoint and replay_engaged,
+                 "meanItlControlsNs": controls, "goodputControls": [row["signedAa"] for row in records],
+                 "contrasts": [{"fullGraphBatches": mode["FULL"], "meanItlDeltaNs": delta, "goodputDelta": goodput}
+                               for mode, delta, goodput in zip(replays, deltas, pairs)]}
+        decode_graph = {"engaged": replay_engaged, "arms": counters,
+                        "controlP95MeanItlMs": max(map(abs, controls)) / 1_000_000 if len(controls) == 2 else None,
+                        "goodputWithinControls": min(pairs) >= -drift, "leanInputs": trial,
+                        "leanVerdict": check_latency_gate(trial, "check-decode-graph")}
     if device_diagnostic:
         status = ("checked_device_diagnostic" if quality and engaged and capacity_engaged and disjoint
                   and all(row["deviceTiming"]["coverageClear"] for row in records) else "inconclusive")
     elif ready_first is not None:
         status = "qualified_gain" if ready_first["leanVerdict"]["status"] == "accepted" else "inconclusive"
+    elif decode_graph is not None:
+        status = "qualified_gain" if decode_graph["leanVerdict"]["status"] == "accepted" else "inconclusive"
     elif quality and engaged and capacity_engaged and disjoint and handoff_coverage and tails_clear and all(delta > drift for delta in pairs):
         status = "qualified_gain"
     elif quality and engaged and capacity_engaged and disjoint and handoff_coverage and all(delta < -drift for delta in pairs):
@@ -363,6 +390,7 @@ def combine(records: list[dict]) -> dict:
             **({"deviceTiming": {row["sequence"]: row["deviceTiming"] for row in records}} if device_diagnostic else {}),
             **({"passiveTiming": {row["sequence"]: row["passiveTiming"] for row in records}} if passive_diagnostic else {}),
             **({"readyFirstToken": ready_first} if ready_first is not None else {}),
+            **({"decodeGraph": decode_graph} if decode_graph is not None else {}),
             **({"offeredRate": records[0]["offeredRate"]} if "offeredRate" in records[0] else {})}
 
 
@@ -376,7 +404,8 @@ def matches_cohort(receipt: dict, prefix: str) -> bool:
             and ("passiveTiming" in receipt) == (prefix in {PASSIVE_COHORT, FORWARD_COHORT, OUTPUT_COHORT})
             and ("earlyReceiveForwardRunnerSha256" in receipt["matchedInputs"]) == (prefix in {FORWARD_COHORT, OUTPUT_COHORT})
             and ("earlyReceiveFirstOutputSha256" in receipt["matchedInputs"]) == (prefix == OUTPUT_COHORT)
-            and bool(receipt["matchedInputs"].get("earlyReceivePriorityTrial")) == (prefix == PRIORITY_COHORT))
+            and bool(receipt["matchedInputs"].get("earlyReceivePriorityTrial")) == (prefix == PRIORITY_COHORT)
+            and bool(receipt["matchedInputs"].get("earlyReceiveGraphRunnerSha256")) == (prefix == GRAPH_COHORT))
 
 
 def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | None:
@@ -426,7 +455,7 @@ def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | No
             temp = Path(folder)
             if not captures.exists():
                 archive = temp / "capture.tar.gz"
-                files = TRIAL | {"model-inputs.sha256"} if prefix == QWEN8B_COHORT else TRIAL
+                files = TRIAL | {"model-inputs.sha256"} if prefix in {QWEN8B_COHORT, GRAPH_COHORT} else TRIAL
                 with archive.open("wb") as output:
                     subprocess.run([*SSH, f"cd {RUNTIME}/codesign-{identifier} && sha256sum --strict -c trial.sha256 >/dev/null "
                                     f"&& tar -czf - trial.sha256 {' '.join(sorted(files))} arms"],

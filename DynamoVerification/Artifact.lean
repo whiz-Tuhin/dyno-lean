@@ -477,22 +477,27 @@ def checkPassiveHandoffArtifacts (workload observations : Json) : Verdict :=
       ⟨.accepted, "passive_handoff_timeline_conforms", details, none⟩
     else ⟨.rejected, "invalid_passive_handoff_timeline", [], none⟩
 
-def checkReadyFirstArtifacts (observations : Json) : Verdict :=
+private def checkLatencyComparison (observations : Json) (graph : Bool) : Verdict :=
   let decoded : Except String Bool := do
-    header observations "ready-first-token-comparison"
+    header observations (if graph then "decode-graph-comparison" else "ready-first-token-comparison")
     let runtime : Bool ← field observations "runtimeClear"
     let tails : Bool ← field observations "tailsClear"
-    let firstToken : List Int ← field observations "firstTokenControlsUs"
+    let latency : List Int ← field observations (if graph then "meanItlControlsNs" else "firstTokenControlsUs")
     let goodput : List Int ← field observations "goodputControls"
     let pairs ← rows observations "contrasts" fun row => do
-      let contrast : HandoffWake.PriorityContrast := ⟨← field row "emitted", ← field row "firstTokenDeltaUs",
+      let contrast : HandoffWake.LatencyContrast := ⟨← field row (if graph then "fullGraphBatches" else "emitted"),
+        ← field row (if graph then "meanItlDeltaNs" else "firstTokenDeltaUs"),
         ← field row "goodputDelta"⟩
       pure contrast
-    return HandoffWake.checkPriority runtime tails firstToken goodput pairs
+    return HandoffWake.checkPairedLatency runtime tails latency goodput pairs
   match decoded with
   | .error message => invalidInput message
-  | .ok true => ⟨.accepted, "first_token_priority_qualifies", [], none⟩
-  | .ok false => ⟨.inconclusive, "first_token_priority_did_not_clear_gate", [], none⟩
+  | .ok true => ⟨.accepted, if graph then "decode_graph_qualifies" else "first_token_priority_qualifies", [], none⟩
+  | .ok false => ⟨.inconclusive, if graph then "decode_graph_did_not_clear_gate" else "first_token_priority_did_not_clear_gate", [], none⟩
+
+def checkReadyFirstArtifacts (observations : Json) : Verdict := checkLatencyComparison observations false
+
+def checkDecodeGraphArtifacts (observations : Json) : Verdict := checkLatencyComparison observations true
 
 private def checkPickerCases (json : Json) : Except String Verdict := do
   header json "worker-picker-sampling"

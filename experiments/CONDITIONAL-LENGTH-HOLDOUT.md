@@ -246,6 +246,12 @@ The two loaded allocations completed all **2,880** scored requests, including th
 
 The pair verdict is **inconclusive** under the predeclared tail gate. In one reverse-order comparison, p95 of per-request mean inter-token latency rose **0.342 ms**, above the largest measured stock A/A change of **0.236 ms**. Across the four comparisons, the mean per-offer inter-token latency decreased **0.66–1.32 ms**. A per-token trace on fresh stock and early-receive runs could show whether a specific decode step explains the tail movement. [Checked pair verdict](results/gb300-early-receive-qwen8b-pair-4086769-4086770.json)
 
+### Decode-only CUDA graph experiment on Qwen3-8B
+
+The earlier Qwen3-8B runs forced eager execution. This comparison enables early receive in every arm and holds prefill eager. Both decode arms explicitly disable model compilation and JIT kernel warmup, retain the same 36,608 KV blocks per worker, and use the same 240 offers and the qualified exact-output reference. The candidate uses `FULL_DECODE_ONLY` with capture sizes 1, 2, 4, 8, 12 and 16. The control uses `NONE`. A counter in the pinned model runner records whether real decode forwards replayed a graph after startup. [vLLM compilation settings](https://docs.vllm.ai/en/stable/api/vllm/config/compilation/)
+
+The primary endpoint is p95 of per-request mean inter-token latency. All four candidate comparisons must improve beyond the largest off/off change. Each candidate must replay a full graph in at least half of measured model forwards. The comparison also requires distinct allocations, exact output for every offer, goodput within the off/off range, and the original p95 guards for first-token, total response, and dispatch latency.
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

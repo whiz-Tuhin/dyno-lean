@@ -23,10 +23,9 @@ from types import SimpleNamespace
 
 from dynosim.capture import json_bytes
 from .gb300_handoff_metrics import checked_conditional_config, conditional_factors, registered_split_budgets, split_budget_factors
-from .live_engine_codesign import (ARMS, DECODE_RUNNER_SLOTS, PROBE_ON_ARMS, capture, decode_admission_limit,
+from .live_engine_codesign import (ARMS, DECODE_GRAPH_ENV, DECODE_RUNNER_SLOTS, FIRST_OUTPUT_ENV, PROBE_ON_ARMS, capture, decode_admission_limit,
                                   early_receive_enabled, early_receive_factors, load_plan, request_body, require_factors)
 from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for_model
-from .vllm_early_receive import FIRST_OUTPUT_ENV
 
 
 PENDING = b"dynamo_frontend_router_queue_pending_requests{"
@@ -313,6 +312,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
     fixed_decode_limit = plan.get("earlyReceiveFixedDecodeLimit")
     priority_trial = plan.get("earlyReceivePriorityTrial", False)
+    graph_trial = "earlyReceiveGraphRunnerSha256" in plan
     passive_handoff = plan.get("earlyReceiveHandoffWorkerSha256")
     forward_events = plan.get("earlyReceiveForwardRunnerSha256")
     output_events = plan.get("earlyReceiveFirstOutputSha256")
@@ -430,12 +430,17 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         if plan.get("nixlCoreReceive", False):
                             engine_env["DYNO_LEAN_NIXL_CORE_TIMING"] = "1"
                     if early_receive and role == "decode":
-                        enabled = early_receive_enabled(arm, capacity_trial, priority_trial=priority_trial)
+                        enabled = early_receive_enabled(arm, capacity_trial, priority_trial=priority_trial, graph_trial=graph_trial)
                         engine_env.update(DYNO_LEAN_EARLY_RECEIVE="1" if enabled else "0",
                                           DYNO_LEAN_EARLY_RECEIVE_FIFO=str(early_fifo),
                                           DYNO_LEAN_EARLY_RECEIVE_OUTPUT=str(output))
                         if priority_trial:
                             engine_env[FIRST_OUTPUT_ENV] = "1" if arm in PROBE_ON_ARMS else "0"
+                        if graph_trial:
+                            from .vllm_decode_graph import decode_arguments
+
+                            engine_env[DECODE_GRAPH_ENV] = "1" if arm in PROBE_ON_ARMS else "0"
+                            worker_args = decode_arguments(worker_args, arm in PROBE_ON_ARMS)
                         if (limit := decode_admission_limit(arm, capacity_trial, fixed_decode_limit)) is not None:
                             worker_args[worker_args.index("--max-num-seqs") + 1] = str(DECODE_RUNNER_SLOTS)
                             worker_args.extend(["--max-num-active-seqs", str(limit)])
@@ -479,9 +484,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 runtime["readinessProbeEnabled"] = handoff_readiness
                 runtime["router"], runtime["engine"] = split_budget_factors(role_budgets, handoff_readiness)
             if early_receive:
-                runtime["earlyReceiveEnabled"] = early_receive_enabled(arm, capacity_trial, priority_trial=priority_trial)
+                runtime["earlyReceiveEnabled"] = early_receive_enabled(arm, capacity_trial, priority_trial=priority_trial,
+                                                                      graph_trial=graph_trial)
                 runtime["router"], runtime["engine"] = early_receive_factors(arm, capacity_trial, fixed_decode_limit,
-                                                                            priority_trial=priority_trial)
+                                                                            priority_trial=priority_trial, graph_trial=graph_trial)
                 if priority_trial:
                     runtime["priorityFirstTokenEnabled"] = arm in PROBE_ON_ARMS
             if topology == "disaggregated":
@@ -639,6 +645,7 @@ def main():
     capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
     fixed_decode_limit = plan.get("earlyReceiveFixedDecodeLimit")
     priority_trial = plan.get("earlyReceivePriorityTrial", False)
+    graph_runner = plan.get("earlyReceiveGraphRunnerSha256")
     if (conditional or early_receive) and (args.base_budget != 512 or args.engine_budget != 512 or args.gpu_devices != "0,1"
             or (args.block_size, args.max_seqs, args.max_model_len, args.gpu_memory_utilization, args.warmup)
             != (16, 16, 4096, 0.35, 8)):
@@ -709,7 +716,7 @@ def main():
             require_factors(plan, arm, *conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan, plan["conditionalRouteTrial"]))
         elif early_receive:
             require_factors(plan, arm, *early_receive_factors(arm, capacity_trial, fixed_decode_limit,
-                                                             priority_trial=priority_trial))
+                                                             priority_trial=priority_trial, graph_trial=graph_runner is not None))
         elif role_budgets is not None:
             probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
             require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))
@@ -721,7 +728,7 @@ def main():
                 "DYNO_LEAN_GB300_PROBE_RECEIPT", "DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT",
                 "DYNO_LEAN_NIXL_RECEIVE_FILE", "DYNO_LEAN_NIXL_RECEIVE_FLUSH_FIFO", "DYNO_LEAN_NIXL_CORE_TIMING",
                 "DYNO_LEAN_EARLY_RECEIVE", "DYNO_LEAN_EARLY_RECEIVE_FIFO", "DYNO_LEAN_EARLY_RECEIVE_OUTPUT",
-                FIRST_OUTPUT_ENV):
+                FIRST_OUTPUT_ENV, DECODE_GRAPH_ENV):
         common.pop(key, None)
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,
@@ -790,6 +797,14 @@ def main():
         if loaded != runner_digest:
             raise ValueError("the forward timing experiment did not load its sealed GPU model runner")
         allocation["earlyReceiveForwardRunnerSha256"] = loaded
+    if graph_runner:
+        runner_path = subprocess.check_output([sys.executable, "-B", "-c",
+            "from vllm.v1.worker.gpu import model_runner; print(model_runner.__file__)"],
+            env=common, text=True).splitlines()[-1]
+        loaded = file_sha256(Path(runner_path))
+        if loaded != graph_runner:
+            raise ValueError("the runtime did not load its sealed CUDA graph replay counter")
+        allocation["earlyReceiveGraphRunnerSha256"] = loaded
     if output_digest := plan.get("earlyReceiveFirstOutputSha256"):
         output_path = subprocess.check_output([sys.executable, "-B", "-c",
             "from vllm.v1.worker.gpu import async_utils; print(async_utils.__file__)"],

@@ -54,6 +54,12 @@ if [[ -n ${DYNO_LEAN_GB300_FORWARD_RUNNER:-} ]]; then
     sha256sum "$DYNO_LEAN_GB300_FORWARD_RUNNER" >> "$output/input-sha256.txt"
     mounts+=",$DYNO_LEAN_GB300_FORWARD_RUNNER:/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/gpu/model_runner.py:ro"
 fi
+if [[ -n ${DYNO_LEAN_GB300_GRAPH_RUNNER:-} ]]; then
+    test -n "${DYNO_LEAN_GB300_EARLY_RECEIVE_CORE:-}"
+    test -z "${DYNO_LEAN_GB300_FORWARD_RUNNER:-}"
+    sha256sum "$DYNO_LEAN_GB300_GRAPH_RUNNER" >> "$output/input-sha256.txt"
+    mounts+=",$DYNO_LEAN_GB300_GRAPH_RUNNER:/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/gpu/model_runner.py:ro"
+fi
 if [[ -n ${DYNO_LEAN_GB300_FIRST_OUTPUT:-} ]]; then
     test -n "${DYNO_LEAN_GB300_FORWARD_RUNNER:-}"
     sha256sum "$DYNO_LEAN_GB300_FIRST_OUTPUT" >> "$output/input-sha256.txt"

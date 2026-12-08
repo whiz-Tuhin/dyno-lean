@@ -12,11 +12,24 @@ from experiments.check_passive_handoff import compare_pairs, forward_bounds, out
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
 from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches, encode_marker
+from experiments.vllm_decode_graph import DECODE_KV_BLOCKS, check_arguments, decode_arguments
 from experiments.vllm_passive_handoff import HandoffTrace
 from experiments.vllm_first_output import FirstOutput
 
 
 class EarlyReceiveTests(unittest.TestCase):
+    def test_decode_graph_arms_differ_only_in_graph_mode(self):
+        worker = ["python", "--model", "example", "--enforce-eager"]
+        control = decode_arguments(worker, False)
+        candidate = decode_arguments(worker, True)
+        self.assertEqual([value.replace("FULL_DECODE_ONLY", "NONE") for value in candidate], control)
+        workers = {"prefill": worker, "decode": candidate}
+        check_arguments(workers, True, [DECODE_KV_BLOCKS] * 2)
+        with self.assertRaisesRegex(ValueError, "sealed decode graph"):
+            check_arguments(workers, False, [DECODE_KV_BLOCKS] * 2)
+        with self.assertRaisesRegex(ValueError, "sealed decode graph"):
+            check_arguments(workers, True, [DECODE_KV_BLOCKS, DECODE_KV_BLOCKS - 1])
+
     def test_first_token_priority_only_inspects_cpu_samples_after_the_copy_is_ready(self):
         class Output(SimpleNamespace):
             pass

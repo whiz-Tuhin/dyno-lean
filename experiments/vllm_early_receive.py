@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import Thread
 
 from dynosim.capture import json_bytes, sha256
+from . import vllm_decode_graph as graph_dispatch
 from .vllm_nixl_receive_probe import CORE_SOURCE_SHA256, patch_source
 
 
@@ -72,6 +73,8 @@ class ReceiveGate:
             if self.first_output_mode is not None:
                 record["firstOutput"] = {"enabled": self.first_output_mode == "1",
                                          **dict(zip(FIRST_OUTPUT_FIELDS, self.first_output))}
+            if graph_dispatch.enabled:
+                record["decodeGraphs"] = graph_dispatch.dispatches.copy()
             temp.write_bytes(json_bytes(record))
             temp.replace(target)
 
@@ -242,7 +245,7 @@ def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: 
 
 
 def observed_delta(directory: Path, expected: bool, *, capacity: tuple[int, int] | None = None,
-                   priority: bool | None = None) -> dict:
+                   priority: bool | None = None, graph: bool | None = None) -> dict:
     initial, final = [json.loads((directory / name).read_bytes()) for name in (BEFORE, AFTER)]
     for row in (initial, final):
         counts = row["counts"]
@@ -270,4 +273,17 @@ def observed_delta(directory: Path, expected: bool, *, capacity: tuple[int, int]
         counts["firstOutput"] = delta
     elif any("firstOutput" in frame for frame in (initial, final)):
         raise ValueError("unexpected first-token priority counters")
+    if graph is not None:
+        before_graph, after_graph = (frame["decodeGraphs"] for frame in (initial, final))
+        for frame in (before_graph, after_graph):
+            if (frame.keys() != set(graph_dispatch.FIELDS)
+                    or any(type(count) is not int or count < 0 for count in frame.values())):
+                raise ValueError("invalid decode graph dispatch counters")
+        modes = {mode: after_graph[mode] - before_graph[mode] for mode in graph_dispatch.FIELDS}
+        if (min(modes.values()) < 0 or sum(modes.values()) == 0 or modes["PIECEWISE"]
+                or not graph and modes["FULL"]):
+            raise ValueError("inconsistent decode graph dispatch accounting")
+        counts["decodeGraphs"] = modes
+    elif any("decodeGraphs" in frame for frame in (initial, final)):
+        raise ValueError("unexpected decode graph dispatch counters")
     return counts
