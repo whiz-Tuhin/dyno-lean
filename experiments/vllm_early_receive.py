@@ -77,6 +77,10 @@ class ReceiveGate:
                 record["decodeGraphs"] = graph_dispatch.dispatches.copy()
                 if (context := graph_dispatch.context_snapshot()) is not None:
                     record["graphContext"] = context
+            if "DYNO_LEAN_LENGTH_BATCH_MODE" in os.environ:
+                from .vllm_length_batch import snapshot as length_batch_snapshot
+
+                record["lengthBatching"] = length_batch_snapshot()
             temp.write_bytes(json_bytes(record))
             temp.replace(target)
 

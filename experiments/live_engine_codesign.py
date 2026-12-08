@@ -37,6 +37,8 @@ DECODE_RUNNER_SLOTS = 32
 FIXED_DECODE_LIMIT = 24
 FIRST_OUTPUT_ENV = "DYNO_LEAN_READY_FIRST_TOKEN"
 DECODE_GRAPH_ENV = "DYNO_LEAN_DECODE_GRAPH"
+LENGTH_BATCH_MODE_ENV = "DYNO_LEAN_LENGTH_BATCH_MODE"
+LENGTH_BATCH_BOUND_ENV = "DYNO_LEAN_LENGTH_BATCH_BOUND"
 
 
 def decode_admission_limit(arm: str, capacity_trial: bool, fixed_limit: int | None = None) -> int | None:
@@ -53,7 +55,8 @@ def early_receive_enabled(arm: str, capacity_trial: bool = False, *, priority_tr
 def early_receive_factors(arm: str, capacity_trial: bool = False, fixed_limit: int | None = None, *,
                           priority_trial: bool = False, graph_trial: bool = False,
                           native_graph_attention: bool = False, graph_context_cap: int | None = None,
-                          graph_without_early_receive: bool = False, graph_capture_bound: int | None = None) -> tuple[str, str]:
+                          graph_without_early_receive: bool = False, graph_capture_bound: int | None = None,
+                          graph_length_batches: bool = False) -> tuple[str, str]:
     enabled = early_receive_enabled(arm, capacity_trial, priority_trial=priority_trial, graph_trial=graph_trial,
                                     graph_without_early_receive=graph_without_early_receive)
     mode = "on" if enabled else "off"
@@ -63,13 +66,15 @@ def early_receive_factors(arm: str, capacity_trial: bool = False, fixed_limit: i
     if priority_trial:
         engine += "/first-output:on" if arm in PROBE_ON_ARMS else "/first-output:off"
     if graph_trial:
-        engine += "/decode-cudagraph:full-decode-only" if arm in PROBE_ON_ARMS else "/decode-cudagraph:none"
+        engine += "/decode-cudagraph:full-decode-only" if graph_length_batches or arm in PROBE_ON_ARMS else "/decode-cudagraph:none"
     if native_graph_attention:
         engine += "/decode-attention:flashinfer-native"
     if graph_context_cap is not None:
         engine += f"/decode-context:{graph_context_cap}"
     if graph_capture_bound is not None:
         engine += f"/decode-graph-capture-bound:{graph_capture_bound}"
+    if graph_length_batches:
+        engine += "/decode-batching:alternating-lengths" if arm in PROBE_ON_ARMS else "/decode-batching:stock"
     return "vllm-prefill-token-budget:512", engine
 
 
@@ -142,10 +147,11 @@ def load_plan(path: Path) -> tuple[dict, str]:
     graph_context_cap = plan.get("earlyReceiveGraphContextCap")
     graph_without_early_receive = plan.get("decodeGraphWithoutEarlyReceive", False)
     graph_capture_bound = plan.get("decodeGraphCaptureBound")
+    graph_length_scheduler = plan.get("decodeGraphCohortSchedulerSha256")
     graph_mixed = plan.get("decodeGraphMixedWorkload", False)
     graph_options = {"graph_trial": graph_trial, "native_graph_attention": native_graph_attention,
                      "graph_context_cap": graph_context_cap, "graph_without_early_receive": graph_without_early_receive,
-                     "graph_capture_bound": graph_capture_bound}
+                     "graph_capture_bound": graph_capture_bound, "graph_length_batches": graph_length_scheduler is not None}
     stream_details = plan.get("captureStreamDetails", False)
     if type(stream_details) is not bool or stream_details and fixed_limit != FIXED_DECODE_LIMIT:
         raise ValueError("chunk timing requires the fixed-capacity early-receive crossover")
@@ -179,6 +185,9 @@ def load_plan(path: Path) -> tuple[dict, str]:
         lengths = [len(row["prompt"]) + row["outputTokens"] for row in plan["requests"]]
         if not min(lengths, default=4096) <= graph_capture_bound < max(lengths, default=0) <= 4096:
             raise ValueError("the guarded graph workload must exercise both sides of its context bound")
+    if "decodeGraphCohortSchedulerSha256" in plan and (graph_capture_bound is None
+            or not isinstance(graph_length_scheduler, str) or not SHA256.fullmatch(graph_length_scheduler)):
+        raise ValueError("length batching requires the sealed guarded graph scheduler overlay")
     if device_trace is not None and (type(device_trace) is not int or not 1 <= device_trace <= EARLY_RECEIVE_HOLDOUT_LOAD
                                      or fixed_limit != FIXED_DECODE_LIMIT or stream_details):
         raise ValueError("device tracing requires its separate fixed-capacity diagnostic")
@@ -393,6 +402,7 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
                   graph_runner: str | None = None, native_graph_attention: bool = False,
                   graph_context_cap: int | None = None, graph_without_early_receive: bool = False,
                   graph_capture_bound: int | None = None, graph_model_state: str | None = None,
+                  graph_length_scheduler: str | None = None,
                   backend_log_readback: dict[str, str] | None = None) -> dict:
     launch_raw = path.read_bytes()
     launch = json.loads(launch_raw)
@@ -417,6 +427,8 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         raise ValueError("the CUDA graph replay counter differs from the sealed model runner")
     if allocation.get("decodeGraphModelStateSha256") != graph_model_state:
         raise ValueError("CUDA graph capture used a different model state")
+    if allocation.get("decodeGraphCohortSchedulerSha256") != graph_length_scheduler:
+        raise ValueError("decode batching used a different scheduler overlay")
     engagement = {}
     for arm, item in launch["arms"].items():
         digests = item["files"]
@@ -481,11 +493,15 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
                         raise ValueError("early-receive comparison requires matched split budgets and explicit modes")
                     if runtime.get("decodeGraphCaptureBound") != graph_capture_bound:
                         raise ValueError("runtime graph capture bound differs from its sealed arm")
+                    length_batches = (arm in PROBE_ON_ARMS) if graph_length_scheduler is not None else None
+                    if runtime.get("decodeGraphLengthBatching") is not length_batches:
+                        raise ValueError("runtime decode batching differs from its sealed arm")
                     factors = early_receive_factors(arm, decode_capacity_trial, fixed_decode_limit,
                                                     priority_trial=priority_trial, graph_trial=graph_runner is not None,
                                                     native_graph_attention=native_graph_attention, graph_context_cap=graph_context_cap,
                                                     graph_without_early_receive=graph_without_early_receive,
-                                                    graph_capture_bound=graph_capture_bound)
+                                                    graph_capture_bound=graph_capture_bound,
+                                                    graph_length_batches=graph_length_scheduler is not None)
                     capacity = None
                     if (limit := decode_admission_limit(arm, decode_capacity_trial, fixed_decode_limit)) is not None:
                         capacity = (DECODE_RUNNER_SLOTS, limit)
@@ -495,7 +511,7 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
                     priority = arm in PROBE_ON_ARMS if priority_trial else None
                     if runtime.get("priorityFirstTokenEnabled") is not priority:
                         raise ValueError("runtime priority policy differs from its sealed arm")
-                    graph = arm in PROBE_ON_ARMS if graph_runner is not None else None
+                    graph = (graph_length_scheduler is not None or arm in PROBE_ON_ARMS) if graph_runner is not None else None
                     if graph is not None:
                         from .vllm_decode_graph import SERVICE_CONTEXT_TOKENS, check_arguments, check_decode_backend
 
@@ -574,6 +590,7 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
     graph_context_cap = plan.get("earlyReceiveGraphContextCap")
     graph_without_early_receive = plan.get("decodeGraphWithoutEarlyReceive", False)
     graph_capture_bound = plan.get("decodeGraphCaptureBound")
+    graph_length_scheduler = plan.get("decodeGraphCohortSchedulerSha256")
     if calibration_only and not (early_receive or conditional and "conditionalControlPolicy" in plan):
         raise ValueError("same-policy calibration requires the predeclared matched static comparator")
     if conditional:
@@ -612,6 +629,7 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
                                  graph_runner=graph_runner, native_graph_attention=native_graph_attention,
                                  graph_context_cap=graph_context_cap, graph_without_early_receive=graph_without_early_receive,
                                  graph_capture_bound=graph_capture_bound, graph_model_state=plan.get("decodeGraphModelStateSha256"),
+                                 graph_length_scheduler=graph_length_scheduler,
                                  backend_log_readback=backend_log_readback) if launch_receipt else None
     if "nativeCoreSha256" in plan and (hardware is None or hardware["coreSha256"] != plan["nativeCoreSha256"]):
         raise ValueError("the loaded runtime differs from the native build sealed in the plan")
@@ -642,7 +660,8 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
                                                 priority_trial=priority_trial, graph_trial=graph_runner is not None,
                                                 native_graph_attention=native_graph_attention, graph_context_cap=graph_context_cap,
                                                 graph_without_early_receive=graph_without_early_receive,
-                                                graph_capture_bound=graph_capture_bound)
+                                                graph_capture_bound=graph_capture_bound,
+                                                graph_length_batches=graph_length_scheduler is not None)
             if factors != (item["router"], item["engine"]):
                 raise ValueError(f"{arm} must verify the realized prefill and decode budgets")
     args.output.mkdir(parents=True)

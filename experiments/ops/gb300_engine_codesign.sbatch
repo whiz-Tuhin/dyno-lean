@@ -65,6 +65,12 @@ if [[ -n ${DYNO_LEAN_GB300_GRAPH_MODEL_STATE:-} ]]; then
     sha256sum "$DYNO_LEAN_GB300_GRAPH_MODEL_STATE" >> "$output/input-sha256.txt"
     mounts+=",$DYNO_LEAN_GB300_GRAPH_MODEL_STATE:/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/gpu/model_states/default.py:ro"
 fi
+if [[ -n ${DYNO_LEAN_GB300_GRAPH_SCHEDULER:-} ]]; then
+    test -n "${DYNO_LEAN_GB300_GRAPH_MODEL_STATE:-}"
+    test -z "${DYNO_LEAN_GB300_PROBE_DIR:-}"
+    sha256sum "$DYNO_LEAN_GB300_GRAPH_SCHEDULER" >> "$output/input-sha256.txt"
+    mounts+=",$DYNO_LEAN_GB300_GRAPH_SCHEDULER:/usr/local/lib/python3.12/dist-packages/vllm/v1/core/sched/scheduler.py:ro"
+fi
 if [[ -n ${DYNO_LEAN_GB300_FIRST_OUTPUT:-} ]]; then
     test -n "${DYNO_LEAN_GB300_FORWARD_RUNNER:-}"
     sha256sum "$DYNO_LEAN_GB300_FIRST_OUTPUT" >> "$output/input-sha256.txt"

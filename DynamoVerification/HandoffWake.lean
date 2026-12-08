@@ -310,4 +310,32 @@ def checkDecodeGraphBounds (bound : Nat) (batches : List DecodeGraphStep) : Bool
 example : checkDecodeGraphBounds 272 [⟨true, [⟨271, 1⟩]⟩, ⟨false, [⟨272, 1⟩]⟩] = true := by decide
 example : checkDecodeGraphBounds 272 [⟨true, [⟨16, 1⟩, ⟨272, 1⟩]⟩] = false := by decide
 
+structure DecodeLengthStep where
+  step : Nat
+  shortScheduled : Nat
+  longScheduled : Nat
+  shortActive : Nat
+  longActive : Nat
+
+def DecodeLengthStep.valid (limit : Nat) (enabled : Bool) (row : DecodeLengthStep) : Bool :=
+  decide (0 < row.shortScheduled + row.longScheduled ∧ row.shortScheduled ≤ row.shortActive ∧
+          row.longScheduled ≤ row.longActive ∧ row.shortActive + row.longActive ≤ limit) &&
+    (!enabled || decide (row.shortActive < limit ∧ row.longActive < limit ∧
+      (if row.step % 2 = 0 then row.longScheduled = 0 else row.shortScheduled = 0)))
+
+theorem lengthBatchSeparatesCohorts (limit : Nat) (row : DecodeLengthStep)
+    (valid : row.valid limit true = true) : row.shortScheduled = 0 ∨ row.longScheduled = 0 := by
+  simp [DecodeLengthStep.valid] at valid
+  have cohort := valid.2.2.2
+  by_cases parity : row.step % 2 = 0
+  · exact Or.inr (by simpa [parity] using cohort)
+  · exact Or.inl (by simpa [parity] using cohort)
+
+def checkDecodeLengthBatches (limit : Nat) (enabled : Bool) (steps : List DecodeLengthStep) : Bool :=
+  decide (1 < limit) && !steps.isEmpty && steps.all (DecodeLengthStep.valid limit enabled)
+
+example : checkDecodeLengthBatches 16 true [⟨2, 3, 0, 4, 1⟩, ⟨3, 0, 2, 4, 3⟩] = true := by decide
+example : checkDecodeLengthBatches 16 true [⟨2, 3, 1, 4, 1⟩] = false := by decide
+example : checkDecodeLengthBatches 16 true [⟨2, 3, 0, 16, 0⟩] = false := by decide
+
 end DynamoVerification.HandoffWake

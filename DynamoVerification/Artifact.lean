@@ -516,6 +516,23 @@ def checkDecodeGraphBoundArtifacts (observations : Json) : Verdict :=
     else
       ⟨.rejected, "invalid_decode_graph_context_bound", [], none⟩
 
+def checkDecodeLengthBatchArtifacts (observations : Json) : Verdict :=
+  let decoded : Except String (Nat × Bool × List HandoffWake.DecodeLengthStep) := do
+    header observations "decode-length-batches"
+    let limit : Nat ← field observations "activeLimit"
+    let enabled : Bool ← field observations "enabled"
+    let steps ← rows observations "steps" fun row => do
+      return ⟨← field row "step", ← field row "shortScheduled", ← field row "longScheduled",
+        ← field row "shortActive", ← field row "longActive"⟩
+    return (limit, enabled, steps)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (limit, enabled, steps) =>
+    if HandoffWake.checkDecodeLengthBatches limit enabled steps then
+      ⟨.accepted, "decode_length_batch_policy_conforms", [("checkedSteps", toJson steps.length)], none⟩
+    else
+      ⟨.rejected, "invalid_decode_length_batch_policy", [], none⟩
+
 private def checkPickerCases (json : Json) : Except String Verdict := do
   header json "worker-picker-sampling"
   let cases ← rows json "cases" fun value => do
