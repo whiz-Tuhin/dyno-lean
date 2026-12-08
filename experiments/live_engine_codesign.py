@@ -125,6 +125,10 @@ def load_plan(path: Path) -> tuple[dict, str]:
     if device_trace is not None and (type(device_trace) is not int or not 1 <= device_trace <= EARLY_RECEIVE_HOLDOUT_LOAD
                                      or fixed_limit != FIXED_DECODE_LIMIT or stream_details):
         raise ValueError("device tracing requires its separate fixed-capacity diagnostic")
+    if "earlyReceiveHandoffWorkerSha256" in plan and (not isinstance(plan["earlyReceiveHandoffWorkerSha256"], str)
+            or not SHA256.fullmatch(plan["earlyReceiveHandoffWorkerSha256"])
+            or fixed_limit != FIXED_DECODE_LIMIT or device_trace is not None or stream_details):
+        raise ValueError("passive timing requires the sealed fixed-capacity crossover")
     if type(capacity_trial) is not bool or capacity_trial and (not early or holdout_load != EARLY_RECEIVE_HOLDOUT_LOAD
                                                                or model_ref is not None):
         raise ValueError("the decode admission experiment requires the sealed 96-RPS workload")
@@ -286,9 +290,16 @@ def capture(args, plan: dict, plan_sha: str) -> dict:
         remaining = stop - time.perf_counter_ns()
         if remaining > 0:
             time.sleep(remaining / 1e9)
+    clock = {}
+    if plan.get("earlyReceiveHandoffWorkerSha256"):
+        from .vllm_nixl_receive_probe import clock_domain
+
+        if time.get_clock_info("perf_counter").implementation != time.get_clock_info("monotonic").implementation:
+            raise ValueError("capture and handoff use different timing sources")
+        clock = {"originMonotonicNs": origin, "clockDomain": clock_domain()}
     return {"schemaVersion": 1, "kind": "codesign-http-capture", "arm": args.arm, "planSha256": plan_sha,
             "router": args.router, "engine": args.engine, "outcomes": outcomes,
-            "captureElapsedUs": (time.perf_counter_ns() - origin) // 1000}
+            "captureElapsedUs": (time.perf_counter_ns() - origin) // 1000, **clock}
 
 
 def metrics(rows: list[dict]) -> dict:

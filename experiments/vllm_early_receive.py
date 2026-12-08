@@ -92,7 +92,8 @@ class ReceiveGate:
         self.early = (batches, drained, dispatched + requests)
 
 
-def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: bool = False) -> bytes:
+def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: bool = False,
+                 passive_handoff: bool = False) -> bytes:
     raw = source.read_bytes()
     if sha256(raw) != CORE_SOURCE_SHA256:
         raise ValueError("EngineCore does not match the measured GB300 image source")
@@ -126,20 +127,34 @@ def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: 
                "            outputs, model_executed = self.step_with_batch_queue(early_receives=receives)\n"
                "        else:\n    " + step),
     ), source.name)
-    if not device_trace:
-        return code
-    code = code.decode()
     decode_init = "        self._early_receive = ReceiveGate.from_env(self.scheduler)"
     remember = "        frontend_hashes = frontend_block_hashes(request, self.prefix_hash_config)"
     update = "        engine_core_outputs = self.scheduler.update_from_output("
-    if code.count(update) != 2:
-        raise ValueError("expected both pinned scheduler result paths")
-    code = code.replace(update, "        if self._decode_markers is not None:\n"
-                                "            self._decode_markers.ready(model_output)\n" + update)
     direct = "        future = self.model_executor.execute_model(scheduler_output, non_block=True)"
     queued = ("                exec_future = self.model_executor.execute_model(\n"
               "                    scheduler_output, non_block=True\n"
               "                )")
+    if not device_trace and not passive_handoff:
+        return code
+    code = code.decode()
+    if code.count(update) != 2:
+        raise ValueError("expected both pinned scheduler result paths")
+    if passive_handoff:
+        code = code.replace(update, "        if _passive_handoff.enabled:\n"
+                                    "            _passive_handoff.consume(model_output, self.scheduler.requests)\n" + update)
+        gate = "        gate = self._early_receive"
+        return patch_source(code, (
+            (imports, "from experiments.vllm_passive_handoff import trace as _passive_handoff\n" + imports),
+            (gate, "        if _passive_handoff.enabled:\n            _passive_handoff.start_pass()\n" + gate),
+            (remember, "        if _passive_handoff.enabled:\n"
+                       "            _passive_handoff.register(request.request_id, request.external_req_id)\n" + remember),
+            (direct, "        if _passive_handoff.enabled:\n"
+                     "            _passive_handoff.submit(scheduler_output.num_scheduled_tokens)\n" + direct),
+            (queued, "                if _passive_handoff.enabled:\n"
+                     "                    _passive_handoff.submit(scheduler_output.num_scheduled_tokens)\n" + queued),
+        ), source.name)
+    code = code.replace(update, "        if self._decode_markers is not None:\n"
+                                "            self._decode_markers.ready(model_output)\n" + update)
     return patch_source(code, (
         (imports, "from experiments.vllm_decode_gpu_trace import DecodeMarkers\n" + imports),
         (decode_init, decode_init + "\n        self._decode_markers = (DecodeMarkers()"

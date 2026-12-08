@@ -44,6 +44,11 @@ if [[ -n ${DYNO_LEAN_GB300_EARLY_RECEIVE_CORE:-} ]]; then
     sha256sum "$DYNO_LEAN_GB300_EARLY_RECEIVE_CORE" >> "$output/input-sha256.txt"
     mounts+=",$DYNO_LEAN_GB300_EARLY_RECEIVE_CORE:/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/core.py:ro"
 fi
+if [[ -n ${DYNO_LEAN_GB300_PASSIVE_HANDOFF_WORKER:-} ]]; then
+    test -n "${DYNO_LEAN_GB300_EARLY_RECEIVE_CORE:-}"
+    sha256sum "$DYNO_LEAN_GB300_PASSIVE_HANDOFF_WORKER" >> "$output/input-sha256.txt"
+    mounts+=",$DYNO_LEAN_GB300_PASSIVE_HANDOFF_WORKER:/usr/local/lib/python3.12/dist-packages/vllm/distributed/kv_transfer/kv_connector/v1/nixl/base_worker.py:ro"
+fi
 nvidia-smi --query-gpu=name,uuid,driver_version --format=csv > "$output/gpus.csv"
 srun --nodes=1 --ntasks=1 --mpi=none --container-image="$image" --no-container-mount-home \
     --container-workdir=/runner \

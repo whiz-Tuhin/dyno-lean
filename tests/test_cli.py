@@ -32,6 +32,17 @@ def expiry_trace():
 
 
 class DynoLeanTests(unittest.TestCase):
+    def test_passive_timeline_rejects_submission_before_receive_consumption(self):
+        work = {"schemaVersion": 1, "kind": "passive-handoff-workload", "offerIds": ["offer"]}
+        row = {"offerId": "offer", "attemptId": "retry", "arrivalNs": 1, "publishedNs": 2, "consumedNs": 4,
+               "submittedNs": 5, "firstTokenNs": 9, "publishedPass": 1, "consumedPass": 2, "submittedPass": 2}
+        data = {"schemaVersion": 1, "kind": "passive-handoff-observations", "samples": [row]}
+        code, verdict = self.check("check-passive-handoff", work, data)
+        self.assertEqual((code, verdict["details"]["checkedOffers"]), (0, 1))
+        row["submittedPass"] = 1
+        code, verdict = self.check("check-passive-handoff", work, data)
+        self.assertEqual((code, verdict["reason"]), (1, "invalid_passive_handoff_timeline"))
+
     def test_device_timeline_rejects_a_swap_or_a_missing_launch(self):
         offer_ids = ["first", "second"]
         expected = {"schemaVersion":1,"kind":"decode-device-workload","offerIds":offer_ids}

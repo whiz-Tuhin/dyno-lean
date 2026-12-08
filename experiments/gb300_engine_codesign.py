@@ -311,6 +311,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     early_receive = "earlyReceiveCoreSha256" in plan
     capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
     fixed_decode_limit = plan.get("earlyReceiveFixedDecodeLimit")
+    passive_handoff = plan.get("earlyReceiveHandoffWorkerSha256")
     profile_decode = (plan.get("earlyReceiveDeviceTrace") and args.output.name != "calibration"
                       and arm in ("baseline", "engineOnly"))
     sglang_capacity = args.sglang_prefill_tokens
@@ -374,6 +375,12 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             os.mkfifo(readiness_fifo, 0o600)
         if capture_nixl:
             os.mkfifo(receive_fifo, 0o600)
+        if passive_handoff:
+            from .vllm_passive_handoff import FILE as PASSIVE_FILE
+
+            passive_trace = Path(temp) / PASSIVE_FILE
+            passive_fifo = Path(temp) / "handoff.fifo"
+            os.mkfifo(passive_fifo, 0o600)
         discovery.mkdir()
         env = {**common, "DYN_FILE_KV": str(discovery), "DYN_SYSTEM_HOST": LOOPBACK, "DYN_SYSTEM_PORT": "0"}
         frontend_env = env
@@ -397,6 +404,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 engine_env = {**env, "DYN_SYSTEM_PORT": str(metrics_port),
                               "PROMETHEUS_MULTIPROC_DIR": str(prometheus)}
                 engine_env.pop("DYNO_LEAN_DECODE_DEVICE_TRACE", None)
+                engine_env.pop("DYNO_LEAN_PASSIVE_HANDOFF", None)
                 if device is not None:
                     engine_env["CUDA_VISIBLE_DEVICES"] = device
                 worker_args = worker
@@ -421,6 +429,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         if (limit := decode_admission_limit(arm, capacity_trial, fixed_decode_limit)) is not None:
                             worker_args[worker_args.index("--max-num-seqs") + 1] = str(DECODE_RUNNER_SLOTS)
                             worker_args.extend(["--max-num-active-seqs", str(limit)])
+                        if passive_handoff:
+                            engine_env["DYNO_LEAN_PASSIVE_HANDOFF"] = temp
                         if profile_decode:
                             engine_env["DYNO_LEAN_DECODE_DEVICE_TRACE"] = "1"
                             worker_args.extend(["--profiler-config", json.dumps({
@@ -513,6 +523,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             if early_receive:
                 flush_readiness(early_fifo, output / AFTER, children, receipt=output / AFTER)
                 metric_names.extend((BEFORE, AFTER))
+            if passive_handoff:
+                flush_readiness(passive_fifo, passive_trace, children, receipt=passive_trace)
+                (output / PASSIVE_FILE).write_bytes(passive_trace.read_bytes())
+                metric_names.append(PASSIVE_FILE)
             if topology is not None:
                 # The capture window stays fixed. This barrier only allows metric export to catch up.
                 time.sleep(1)
@@ -737,6 +751,14 @@ def main():
         if loaded != plan["earlyReceiveCoreSha256"]:
             raise ValueError("the early-receive experiment did not load its sealed EngineCore overlay")
         allocation["earlyReceiveCoreSha256"] = loaded
+    if worker_digest := plan.get("earlyReceiveHandoffWorkerSha256"):
+        worker_path = subprocess.check_output([sys.executable, "-B", "-c",
+            "from vllm.distributed.kv_transfer.kv_connector.v1.nixl import base_worker; print(base_worker.__file__)"],
+            env=common, text=True).splitlines()[-1]
+        loaded = file_sha256(Path(worker_path))
+        if loaded != worker_digest:
+            raise ValueError("the passive handoff experiment did not load the sealed NIXL worker")
+        allocation["earlyReceiveHandoffWorkerSha256"] = loaded
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))
     calibration_seal = {}

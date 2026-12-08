@@ -3,7 +3,8 @@ import DynamoVerification
 open Lean DynamoVerification.Artifact
 
 private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <traces.jsonl> | dyno-lean check-schedule <workload.json> <candidate.json> | dyno-lean check-transfer <observations.json> | dyno-lean check-hashes <observations.json> | dyno-lean check-projections <observations.json> | dyno-lean check-picker <observations.json> | dyno-lean check-engine-replay <workload.json> <completions.json> | dyno-lean check-handoff <workload.json> <observations.json> | dyno-lean check-codesign <workload.json> <observations.json> | dyno-lean check-live-serving <observations.json> | dyno-lean check-resource-floor <observation.json> | dyno-lean check-decode-readiness <workload.json> <observations.json>" ++
-  " | dyno-lean check-receive-boundaries <workload.json> <observations.json> | dyno-lean check-device-timeline <workload.json> <observations.json>"
+  " | dyno-lean check-receive-boundaries <workload.json> <observations.json> | dyno-lean check-device-timeline <workload.json> <observations.json>" ++
+  " | dyno-lean check-passive-handoff <workload.json> <observations.json>"
 
 private def readFile (path : String) : IO (Except String String) := do
   try
@@ -57,6 +58,10 @@ private def run (args : List String) : IO (Except String Verdict) := do
     match ← readArtifact workloadPath with
     | .error message => return .error message
     | .ok workload => return (← readArtifact observationsPath).map (checkDeviceTimelineArtifacts workload)
+  | ["check-passive-handoff", workloadPath, observationsPath] =>
+    match ← readArtifact workloadPath with
+    | .error message => return .error message
+    | .ok workload => return (← readArtifact observationsPath).map (checkPassiveHandoffArtifacts workload)
   | ["check-schedule", challengePath, candidatePath] =>
     match ← readArtifact challengePath with
     | .error message => return .error message

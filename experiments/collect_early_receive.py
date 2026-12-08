@@ -20,6 +20,7 @@ from .live_http_ab import percentile
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 from .vllm_decode_gpu_trace import RECEIPT as DEVICE_RECEIPT, summarize as summarize_device
 from .check_handoff_isolation import frontend_trace
+from .check_passive_handoff import check_phase as check_handoff_phase, compare_pairs as compare_handoff_pairs
 
 
 PREFIX = "gb300-early-receive-"
@@ -28,9 +29,11 @@ CAPACITY_COHORT = PREFIX + "capacity96-"
 FIXED24_COHORT = PREFIX + "fixed24-"
 STREAM_COHORT = PREFIX + "fixed24-stream-"
 DEVICE_COHORT = PREFIX + "fixed24-device-"
+PASSIVE_COHORT = PREFIX + "fixed24-passive-"
 COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FIXED24_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
-           STREAM_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, DEVICE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD}
+           STREAM_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, DEVICE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
+           PASSIVE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD}
 TRIAL = {"plan.json", "inputs.sha256", "input-sha256.txt", "gpus.csv", "arms/allocation.json", "arms/launch-receipt.json"}
 TAILS = ("ttftMs", "meanItlMs", "responseMs", "dispatchDelayMs")
 PAIRS = (("baseline", "engineOnly"), ("routerOnly", "joint"))
@@ -158,6 +161,11 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     with (capture / "gpus.csv").open() as stream:
         cards = list(csv.DictReader(stream, skipinitialspace=True))
     hashes = [line.split()[0] for line in (capture / "input-sha256.txt").read_text().splitlines()]
+    handoff_worker = plan.get("earlyReceiveHandoffWorkerSha256")
+    expected_hashes = [*(plan["runtimeInputSha256"][name] for name in ("image", "frontendWheel", "runtimeWheel")),
+                       plan["earlyReceiveCoreSha256"]]
+    if handoff_worker:
+        expected_hashes.append(handoff_worker)
     if (alloc["slurmJobId"] != job or alloc["cudaVisibleDevices"] != "0,1" or alloc["vllm"] != "0.34.0"
             or (alloc["usedGpuCount"], alloc["allocatedGpuCount"]) != (2, 4) or len(cards) != 4
             or len({card["uuid"] for card in cards if "GB300" in card["name"]}) != 4
@@ -165,8 +173,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             or calibration_alloc != {**alloc, "order": plan["calibrationOrder"]}
             or launch["calibrationLaunchSha256"] != digest(calibration)
             or not 0 < launch["calibrationStartNs"] < launch["calibrationEndNs"] <= launch["comparisonStartNs"]
-            or hashes != [*(plan["runtimeInputSha256"][name] for name in ("image", "frontendWheel", "runtimeWheel")),
-                          plan["earlyReceiveCoreSha256"]]
+            or hashes != expected_hashes or alloc.get("earlyReceiveHandoffWorkerSha256") != handoff_worker
             or any("Probe" in key for key in alloc)):
         raise ValueError("early-receive A/A and A/B did not share a pinned probe-off GB300 runtime")
 
@@ -193,6 +200,15 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     aa = checked(calibration, plan["calibrationOrder"], True)
     ab = checked(launch_path, plan["armOrder"], False)
     device = device_timing(arms, plan, launch, output, checker) if plan.get("earlyReceiveDeviceTrace") else None
+    handoff = None
+    if handoff_worker:
+        all_offers = len(plan["requests"])
+        reference = check_handoff_phase(calibration.parent, plan, plan["calibrationOrder"],
+                                        json.loads(calibration.read_bytes()), output / "calibration", checker)
+        trial = check_handoff_phase(arms, plan, plan["armOrder"], launch, output / "comparison", checker)
+        handoff = {"offered": all_offers,
+                   "calibration": compare_handoff_pairs(reference, (tuple(plan["calibrationOrder"]),), all_offers),
+                   "comparison": compare_handoff_pairs(trial, PAIRS, all_offers)}
     quality = all(score["qualityReferenceComplete"] and all(row["qualityMismatches"] == 0
                   for row in score["arms"].values()) for score in (aa, ab))
     engagement = {arm: result["earlyReceive"] for arm, result in ab["gb300"]["arms"].items()}
@@ -221,7 +237,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             "matchedInputs": {key: plan[key] for key in ("earlyReceiveCoreSha256", "earlyReceiveSourcePlanSha256",
                                                         "nativeCoreSha256", "modelConfigSha256", "runtimeInputSha256",
                                                         "earlyReceiveModelReferenceSha256", "captureStreamDetails",
-                                                        "earlyReceiveDeviceTrace")
+                                                        "earlyReceiveDeviceTrace", "earlyReceiveHandoffWorkerSha256")
                               if key in plan},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
@@ -229,6 +245,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             "calibration": aa, "comparison": ab,
             **({"streamTiming": streams} if has_stream else {}),
             **({"deviceTiming": device} if device is not None else {}),
+            **({"passiveTiming": handoff} if handoff is not None else {}),
             **({evidence_key: capacity_evidence} if capacity_evidence else {}),
             **({"offeredRate": plan["earlyReceiveLoadRps"]} if "earlyReceiveLoadRps" in plan else {})}
 
@@ -266,12 +283,16 @@ def combine(records: list[dict]) -> dict:
     tails_clear = all(None not in row["comparison"] + row["calibration"]
                       and max(row["comparison"]) <= max(map(abs, row["calibration"])) for row in tail_deltas.values())
     device_diagnostic = records[0]["matchedInputs"].get("earlyReceiveDeviceTrace")
+    passive_diagnostic = records[0]["matchedInputs"].get("earlyReceiveHandoffWorkerSha256")
+    handoff_coverage = not passive_diagnostic or all(
+        pair["coverageClear"] for row in records for phase in ("calibration", "comparison")
+        for pair in row["passiveTiming"][phase])
     if device_diagnostic:
         status = ("checked_device_diagnostic" if quality and engaged and capacity_engaged and disjoint
                   and all(row["deviceTiming"]["coverageClear"] for row in records) else "inconclusive")
-    elif quality and engaged and capacity_engaged and disjoint and tails_clear and all(delta > drift for delta in pairs):
+    elif quality and engaged and capacity_engaged and disjoint and handoff_coverage and tails_clear and all(delta > drift for delta in pairs):
         status = "qualified_gain"
-    elif quality and engaged and capacity_engaged and disjoint and all(delta < -drift for delta in pairs):
+    elif quality and engaged and capacity_engaged and disjoint and handoff_coverage and all(delta < -drift for delta in pairs):
         status = "qualified_regression"
     else:
         status = "inconclusive"
@@ -283,15 +304,17 @@ def combine(records: list[dict]) -> dict:
             **({"fixedDecodeCapacityEngaged": capacity_engaged} if fixed_capacity else {}),
             **({"streamTimingChecked": True} if records[0]["matchedInputs"].get("captureStreamDetails") else {}),
             **({"deviceTiming": {row["sequence"]: row["deviceTiming"] for row in records}} if device_diagnostic else {}),
+            **({"passiveTiming": {row["sequence"]: row["passiveTiming"] for row in records}} if passive_diagnostic else {}),
             **({"offeredRate": records[0]["offeredRate"]} if "offeredRate" in records[0] else {})}
 
 
 def matches_cohort(receipt: dict, prefix: str) -> bool:
     return (receipt.get("offeredRate") == COHORTS[prefix]
             and ("decodeCapacity" in receipt) == (prefix == CAPACITY_COHORT)
-            and ("fixedDecodeCapacity" in receipt) == (prefix in {FIXED24_COHORT, STREAM_COHORT, DEVICE_COHORT})
+            and ("fixedDecodeCapacity" in receipt) == (prefix in {FIXED24_COHORT, STREAM_COHORT, DEVICE_COHORT, PASSIVE_COHORT})
             and ("streamTiming" in receipt) == (prefix == STREAM_COHORT)
-            and ("deviceTiming" in receipt) == (prefix == DEVICE_COHORT))
+            and ("deviceTiming" in receipt) == (prefix == DEVICE_COHORT)
+            and ("passiveTiming" in receipt) == (prefix == PASSIVE_COHORT))
 
 
 def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | None:

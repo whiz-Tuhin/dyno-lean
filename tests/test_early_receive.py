@@ -5,14 +5,36 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
 from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches, encode_marker
+from experiments.vllm_passive_handoff import HandoffTrace
 
 
 class EarlyReceiveTests(unittest.TestCase):
+    def test_passive_trace_pairs_the_live_retry_and_never_replaces_its_first_submission(self):
+        trace = HandoffTrace(Path("/unused"))
+        trace.register("cancelled", "offer")
+        trace.register("retry", "offer")
+        trace.register("peer", "other")
+        state = SimpleNamespace(status=SimpleNamespace(name="WAITING_FOR_REMOTE_KVS"))
+        output = SimpleNamespace(kv_connector_output=SimpleNamespace(
+            finished_recving={"cancelled", "retry", "peer"}, failed_recving={"peer"}))
+        with patch("experiments.vllm_passive_handoff.monotonic_ns", side_effect=(10, 12, 14, 16, 18)):
+            trace.pass_id = 2
+            trace.publish(output.kv_connector_output.finished_recving, {"peer"})
+            trace.consume(output, {"retry": state, "peer": state})
+            trace.submit({"cancelled": 1, "peer": 1})
+            trace.pass_id = 3
+            trace.submit({"retry": 1, "peer": 1})
+            trace.submit({"retry": 1})
+        self.assertNotIn("submittedNs", trace.rows["cancelled"])
+        self.assertNotIn("peer", trace.rows)
+        self.assertEqual(trace.rows["retry"], {"dynamoId": "offer", "publishedNs": 10, "publishedPass": 2,
+                         "consumedNs": 12, "consumedPass": 2, "submittedNs": 16, "submittedPass": 3})
+
     def test_device_trace_needs_the_same_launching_thread_and_cuda_correlation(self):
         def event(name, category, start, duration, *, pid=7, tid=8, **args):
             return {"ph":"X", "name":name, "cat":category, "ts":start, "dur":duration,

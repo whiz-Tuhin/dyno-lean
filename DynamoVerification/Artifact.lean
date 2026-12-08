@@ -437,6 +437,23 @@ def checkDeviceTimelineArtifacts (workload observations : Json) : Verdict :=
   | .ok verdict => verdict
   | .error message => invalidInput message
 
+def checkPassiveHandoffArtifacts (workload observations : Json) : Verdict :=
+  let decoded : Except String (List String × List HandoffWake.PassiveTimeline) := do
+    header workload "passive-handoff-workload"
+    header observations "passive-handoff-observations"
+    let offers : List String ← field workload "offerIds"
+    let samples ← rows observations "samples" fun row => do
+      return ⟨← nonemptyField row "offerId", ← nonemptyField row "attemptId", ← field row "arrivalNs",
+        ← field row "publishedNs", ← field row "consumedNs", ← field row "submittedNs",
+        ← field row "firstTokenNs", ← field row "publishedPass", ← field row "consumedPass", ← field row "submittedPass"⟩
+    return (offers, samples)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (offers, samples) =>
+    if HandoffWake.checkPassiveTimeline offers samples then
+      ⟨.accepted, "passive_handoff_timeline_conforms", [("checkedOffers", toJson samples.length)], none⟩
+    else ⟨.rejected, "invalid_passive_handoff_timeline", [], none⟩
+
 private def checkPickerCases (json : Json) : Except String Verdict := do
   header json "worker-picker-sampling"
   let cases ← rows json "cases" fun value => do

@@ -12,6 +12,7 @@ from .live_engine_codesign import (EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORD
 from .prepare_nixl_receive_diagnostic import ROOT, RUNNER_FILES, RUNTIME_FILES, SOURCE_PLAN
 from .vllm_early_receive import compose_core
 from .vllm_decode_gpu_trace import PROFILE_OFFERS
+from .vllm_passive_handoff import instrument_worker
 
 
 QWEN8B_MODEL = "qwen3-8b-codesign"
@@ -76,19 +77,24 @@ def qwen8b_planned_load(plan: dict, reference_bytes: bytes) -> dict:
 def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: bool = False,
           qwen8b_reference: bool = False, qwen8b_inputs: Path | None = None,
           decode_capacity: bool = False, fixed_decode_crossover: bool = False, stream_timing: bool = False,
-          device_trace: bool = False) -> None:
+          device_trace: bool = False, passive_handoff: Path | None = None) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
-    fixed_limit = FIXED_DECODE_LIMIT if fixed_decode_crossover or stream_timing or device_trace else None
+    fixed_limit = FIXED_DECODE_LIMIT if fixed_decode_crossover or stream_timing or device_trace or passive_handoff else None
     with TemporaryDirectory(dir=output.parent) as folder:
         common = Path(folder) / "common"
         common.mkdir()
-        core = compose_core(core_source, capture_capacity=decode_capacity or fixed_limit is not None, device_trace=device_trace)
+        core = compose_core(core_source, capture_capacity=decode_capacity or fixed_limit is not None,
+                            device_trace=device_trace, passive_handoff=passive_handoff is not None)
         (common / "core.py").write_bytes(core)
+        worker = instrument_worker(passive_handoff) if passive_handoff is not None else None
+        if worker is not None:
+            (common / "base_worker.py").write_bytes(worker)
         (common / "runtime-inputs.sha256").write_text("".join(
             f"{source['runtimeInputSha256'][key]}  {name}\n" for key, name in RUNTIME_FILES.items()))
-        for name in (*RUNNER_FILES, "experiments/vllm_early_receive.py", "experiments/vllm_decode_gpu_trace.py"):
+        for name in (*RUNNER_FILES, "experiments/vllm_early_receive.py", "experiments/vllm_decode_gpu_trace.py",
+                     "experiments/vllm_passive_handoff.py"):
             target = common / "runner" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
@@ -116,6 +122,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
                 plan["captureStreamDetails"] = True
             if device_trace:
                 plan["earlyReceiveDeviceTrace"] = PROFILE_OFFERS
+            if worker is not None:
+                plan["earlyReceiveHandoffWorkerSha256"] = sha256(worker)
             if qwen8b_reference:
                 plan = reference_plan(plan)
             if qwen8b_inputs is not None:
@@ -147,8 +155,9 @@ if __name__ == "__main__":
     mode.add_argument("--fixed-decode-crossover", action="store_true")
     mode.add_argument("--stream-timing", action="store_true")
     mode.add_argument("--device-trace", action="store_true")
+    mode.add_argument("--passive-handoff", type=Path, metavar="PINNED_BASE_WORKER")
     args = parser.parse_args()
     stage(args.source_plan, args.core_source, args.output, holdout_load=args.holdout_load,
           qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs, decode_capacity=args.decode_capacity,
           fixed_decode_crossover=args.fixed_decode_crossover, stream_timing=args.stream_timing,
-          device_trace=args.device_trace)
+          device_trace=args.device_trace, passive_handoff=args.passive_handoff)

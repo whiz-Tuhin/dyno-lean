@@ -174,4 +174,32 @@ example : notifications 2 2 (completeRetry 20 ++ [⟨25, .release 1⟩]) = none 
 example : earliestLaunch 10 12 20 + 4 = 24 ∧ earliestLaunch 10 12 10 + 4 = 16 := by decide
 example : earliestLaunch 10 20 20 = earliestLaunch 10 20 10 := by decide
 
+structure PassiveTimeline where
+  offerId : String
+  attemptId : String
+  arrivalNs : Nat
+  publishedNs : Nat
+  consumedNs : Nat
+  submittedNs : Nat
+  firstTokenNs : Nat
+  publishedPass : Nat
+  consumedPass : Nat
+  submittedPass : Nat
+
+def PassiveTimeline.valid (row : PassiveTimeline) : Bool :=
+  decide (0 < row.publishedPass ∧ row.publishedPass ≤ row.consumedPass ∧ row.consumedPass ≤ row.submittedPass ∧
+    row.arrivalNs ≤ row.publishedNs ∧ row.publishedNs ≤ row.consumedNs ∧ row.consumedNs ≤ row.submittedNs ∧
+    row.submittedNs ≤ row.firstTokenNs)
+
+theorem PassiveTimeline.accountsForFirstToken (row : PassiveTimeline) (valid : row.valid = true) :
+    (row.publishedNs - row.arrivalNs) + (row.consumedNs - row.publishedNs) +
+      (row.submittedNs - row.consumedNs) + (row.firstTokenNs - row.submittedNs) =
+      row.firstTokenNs - row.arrivalNs := by
+  simp [PassiveTimeline.valid] at valid
+  omega
+
+def checkPassiveTimeline (offers : List String) (samples : List PassiveTimeline) : Bool :=
+  decide (offers.Nodup ∧ samples.map PassiveTimeline.offerId = offers ∧
+    (samples.map PassiveTimeline.attemptId).Nodup) && samples.all PassiveTimeline.valid
+
 end DynamoVerification.HandoffWake
