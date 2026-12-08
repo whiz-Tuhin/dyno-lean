@@ -1,0 +1,335 @@
+{
+  "kind": "dynamo-cpu-mocker-pressure-audit",
+  "nativeSha256": "abc31e0f8dc8cf348194001737b5350ae3be890b16269cdbd7b22d78d6289a60",
+  "probeSha256": "785d09fb59801bd94451689babe58b10e8c61614701109c68372107e5687a164",
+  "pressureReaderSha256": "a9d67223b43b1bb442bde7ca6ee29ce4512b1027675f5060ceb4f57229ec5dac",
+  "replayOutput": {
+    "request_id": "pressure-probe",
+    "output_length": 8,
+    "output_token_ids": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+    ]
+  },
+  "receipt": {
+    "schemaVersion": 1,
+    "kind": "dynamo-frontend-pressure-audit",
+    "workerIds": [
+      14856158695135034422,
+      16211302880060964991
+    ],
+    "sampleBudgetNs": 100000000,
+    "cases": [
+      {
+        "loadedWorkerId": 14856158695135034422,
+        "loadedProbe": {
+          "offeredNs": 86822032208759,
+          "workerId": 14856158695135034422,
+          "firstTokenNs": 4686095906,
+          "cachedPromptTokens": 0,
+          "nativeOutputSha256": "66edd7e65ceb9ea163db480c1b158c342d1b5a09ed048e04ae09b52f6efb2c4b"
+        },
+        "idleProbe": {
+          "offeredNs": 86822032429059,
+          "workerId": 16211302880060964991,
+          "firstTokenNs": 18838230,
+          "cachedPromptTokens": 0,
+          "nativeOutputSha256": "66edd7e65ceb9ea163db480c1b158c342d1b5a09ed048e04ae09b52f6efb2c4b"
+        },
+        "promptSha256": "745a69d32059852a301950544d44575625955dd0f9aab9ed29317e9f626946eb",
+        "backgroundWorkers": [
+          14856158695135034422,
+          14856158695135034422,
+          14856158695135034422,
+          14856158695135034422
+        ],
+        "before": {
+          "startedNs": 86822004099469,
+          "seenNs": 86822009227531,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 0
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 0
+            }
+          ]
+        },
+        "during": {
+          "startedNs": 86822022101621,
+          "seenNs": 86822023246808,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 243
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 0
+            }
+          ]
+        },
+        "after": {
+          "startedNs": 86827870134658,
+          "seenNs": 86827871591592,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 0
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 0
+            }
+          ]
+        }
+      },
+      {
+        "loadedWorkerId": 16211302880060964991,
+        "loadedProbe": {
+          "offeredNs": 86827897844959,
+          "workerId": 16211302880060964991,
+          "firstTokenNs": 4689406330,
+          "cachedPromptTokens": 0,
+          "nativeOutputSha256": "66edd7e65ceb9ea163db480c1b158c342d1b5a09ed048e04ae09b52f6efb2c4b"
+        },
+        "idleProbe": {
+          "offeredNs": 86827898170013,
+          "workerId": 14856158695135034422,
+          "firstTokenNs": 19405726,
+          "cachedPromptTokens": 0,
+          "nativeOutputSha256": "66edd7e65ceb9ea163db480c1b158c342d1b5a09ed048e04ae09b52f6efb2c4b"
+        },
+        "promptSha256": "98c292ddd312b85254561ec4a3ba549899e1c3634d33011fb9ec9df6b4fcc644",
+        "backgroundWorkers": [
+          16211302880060964991,
+          16211302880060964991,
+          16211302880060964991,
+          16211302880060964991
+        ],
+        "before": {
+          "startedNs": 86827879838552,
+          "seenNs": 86827881239448,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 0
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 0
+            }
+          ]
+        },
+        "during": {
+          "startedNs": 86827889600894,
+          "seenNs": 86827891385160,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 0
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 81
+            }
+          ]
+        },
+        "after": {
+          "startedNs": 86833738173941,
+          "seenNs": 86833739372531,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 0
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 0
+            }
+          ]
+        }
+      },
+      {
+        "loadedWorkerId": 14856158695135034422,
+        "loadedProbe": {
+          "offeredNs": 86833786035602,
+          "workerId": 14856158695135034422,
+          "firstTokenNs": 4667901667,
+          "cachedPromptTokens": 0,
+          "nativeOutputSha256": "66edd7e65ceb9ea163db480c1b158c342d1b5a09ed048e04ae09b52f6efb2c4b"
+        },
+        "idleProbe": {
+          "offeredNs": 86833786135841,
+          "workerId": 16211302880060964991,
+          "firstTokenNs": 19082021,
+          "cachedPromptTokens": 0,
+          "nativeOutputSha256": "66edd7e65ceb9ea163db480c1b158c342d1b5a09ed048e04ae09b52f6efb2c4b"
+        },
+        "promptSha256": "f896665cdeae37fd44cbe88cae73eb57fd4cb131b0a8d24c14ffe69454987fdc",
+        "backgroundWorkers": [
+          14856158695135034422,
+          14856158695135034422,
+          14856158695135034422,
+          14856158695135034422
+        ],
+        "before": {
+          "startedNs": 86833747698413,
+          "seenNs": 86833748738830,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 0
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 0
+            }
+          ]
+        },
+        "during": {
+          "startedNs": 86833776190645,
+          "seenNs": 86833777293993,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 324
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 0
+            }
+          ]
+        },
+        "after": {
+          "startedNs": 86839607287926,
+          "seenNs": 86839611836232,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 0
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 0
+            }
+          ]
+        }
+      },
+      {
+        "loadedWorkerId": 16211302880060964991,
+        "loadedProbe": {
+          "offeredNs": 86839664568713,
+          "workerId": 16211302880060964991,
+          "firstTokenNs": 4668113092,
+          "cachedPromptTokens": 0,
+          "nativeOutputSha256": "66edd7e65ceb9ea163db480c1b158c342d1b5a09ed048e04ae09b52f6efb2c4b"
+        },
+        "idleProbe": {
+          "offeredNs": 86839664813536,
+          "workerId": 14856158695135034422,
+          "firstTokenNs": 18642468,
+          "cachedPromptTokens": 0,
+          "nativeOutputSha256": "66edd7e65ceb9ea163db480c1b158c342d1b5a09ed048e04ae09b52f6efb2c4b"
+        },
+        "promptSha256": "da3f8d0c8a05c7bb2bedd1c767b5ea96e539701fbd857b740dccf01ffeb15ff6",
+        "backgroundWorkers": [
+          16211302880060964991,
+          16211302880060964991,
+          16211302880060964991,
+          16211302880060964991
+        ],
+        "before": {
+          "startedNs": 86839624918737,
+          "seenNs": 86839626080217,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 0
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 0
+            }
+          ]
+        },
+        "during": {
+          "startedNs": 86839655148138,
+          "seenNs": 86839656251744,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 0
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 324
+            }
+          ]
+        },
+        "after": {
+          "startedNs": 86845485034604,
+          "seenNs": 86845486298084,
+          "workers": [
+            {
+              "workerId": 14856158695135034422,
+              "rank": 0,
+              "prefillTokens": 0
+            },
+            {
+              "workerId": 16211302880060964991,
+              "rank": 0,
+              "prefillTokens": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "leanVerdict": {
+    "details": {
+      "checkedPressureContrasts": 4,
+      "loadedMinusIdleFirstTokenNs": [
+        4667257676,
+        4670000604,
+        4648819646,
+        4649470624
+      ],
+      "matchedTimingPairs": 4
+    },
+    "reason": "frontend_pressure_and_matched_timing_observed",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

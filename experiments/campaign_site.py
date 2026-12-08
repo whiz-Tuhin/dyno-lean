@@ -777,6 +777,8 @@ def snapshot(state: Path) -> dict:
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
         }]}
+    pressure_audit = read(campaign_dashboard.RESULTS / "deepseek-v41-frontend-pressure-cpu-mocker.json")
+    pressure_verdict = pressure_audit.get("leanVerdict", {})
     for tracker_name, title, scope in (
         ("deepseek-v41-routing.json", "GB300 DeepSeek V4.1 Flash routing qualification", "two TP2 workers and hard-affinity checks"),
         ("deepseek-v41-1017-crossover.json", "GB300 DeepSeek V4.1 Flash 1017 affinity crossover", "two TP2 workers with bound and unbound turns"),
@@ -811,6 +813,9 @@ def snapshot(state: Path) -> dict:
                       else "Slurm completed · unbound routing did not exercise the affinity contrast")
         if tracker.get("collection") == "failed":
             status = f"Slurm {job['state'].lower()} · routing qualification incomplete"
+        if (residency and pressure_verdict.get("status") == "accepted" and
+                pressure_verdict.get("details", {}).get("matchedTimingPairs") == 4):
+            status += " · CPU Mocker frontend pressure matched in 4/4 controls"
         hardware_checks.append({"title": title, "status": status, **job})
     if job := cluster_job(state, "vera-rubin-native-output-controls.json"):
         tracker = read(state / "vera-rubin-native-output-controls.json")

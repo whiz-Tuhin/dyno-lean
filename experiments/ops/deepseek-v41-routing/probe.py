@@ -62,7 +62,7 @@ class CompletedResponse:
     native_output_sha256: str | None
 
 
-def send(content, session=None, target=None, *, model, base=BASE):
+def send(content, session=None, target=None, *, model, base=BASE, annotations=()):
     headers = {"Content-Type": "application/json"}
     if session is not None:
         headers["x-dynamo-session-id"] = session
@@ -77,6 +77,8 @@ def send(content, session=None, target=None, *, model, base=BASE):
         "stream_options": {"include_usage": True},
         "nvext": {"extra_fields": ["worker_id", "completion_token_ids"]},
     }
+    if annotations:
+        payload["nvext"]["annotations"] = list(annotations)
     if isinstance(content, list):
         payload["prompt"] = content
         path = "/v1/completions"

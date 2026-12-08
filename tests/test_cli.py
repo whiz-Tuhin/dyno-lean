@@ -77,6 +77,36 @@ class DynoLeanTests(unittest.TestCase):
         code, verdict = self.check("check-event-residency", receipt)
         self.assertEqual((code, verdict["reason"]), (3, "event_residency_incomplete_index_observation"))
 
+    def test_frontend_pressure_requires_fresh_per_worker_samples_and_matched_timing(self):
+        def snapshot(when, loaded=None):
+            return {"startedNs": when, "seenNs": when + 1, "workers": [
+                {"workerId": worker, "rank": 0, "prefillTokens": 81 if worker == loaded else 0}
+                for worker in (1, 2)]}
+
+        def probe(worker, elapsed):
+            return {"workerId": worker, "offeredNs": 20, "firstTokenNs": elapsed,
+                    "cachedPromptTokens": 0, "nativeOutputSha256": "a" * 64}
+
+        cases = [{"loadedWorkerId": worker, "backgroundWorkers": [worker] * 4, "promptSha256": str(index) * 64,
+                  "before": snapshot(0), "during": snapshot(10, worker), "after": snapshot(30),
+                  "loadedProbe": probe(worker, 19), "idleProbe": probe(3 - worker, 11)}
+                 for index, worker in enumerate((1, 2, 1, 2))]
+        receipt = {"schemaVersion": 1, "kind": "dynamo-frontend-pressure-audit", "workerIds": [1, 2],
+                   "sampleBudgetNs": 10, "cases": cases}
+        code, verdict = self.check("check-frontend-pressure", receipt)
+        self.assertEqual((code, verdict["details"]["loadedMinusIdleFirstTokenNs"]), (0, [8] * 4))
+
+        for change in ({"sampleBudgetNs": 9}, {"cases": [{**cases[0], "during": {
+            **cases[0]["during"], "workers": cases[0]["during"]["workers"][:1]}}, *cases[1:]]}):
+            with self.subTest(change=change):
+                code, verdict = self.check("check-frontend-pressure", {**receipt, **change})
+                self.assertEqual((code, verdict["reason"]), (3, "frontend_pressure_missing_fresh_isolated_contrast"))
+
+        cases[0]["idleProbe"]["nativeOutputSha256"] = "b" * 64
+        code, verdict = self.check("check-frontend-pressure", receipt)
+        self.assertEqual((code, verdict["reason"], verdict["details"]["matchedTimingPairs"]),
+                         (3, "frontend_pressure_timing_pairs_not_comparable", 3))
+
     def test_affinity_crossover_requires_an_unbound_control_to_choose_the_other_worker(self):
         pairs = [{"seededTargetId": worker, "firstWorkerId": worker, "returnWorkerId": worker,
                   "warmupWorkerId": other, "unboundWorkerId": other} for worker, other in ((1, 2), (2, 1))] * 2

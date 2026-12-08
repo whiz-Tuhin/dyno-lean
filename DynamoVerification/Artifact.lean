@@ -10,6 +10,7 @@ import DynamoVerification.HashLayout
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
 import DynamoVerification.Picker
+import DynamoVerification.PressureAudit
 import DynamoVerification.Projection
 import DynamoVerification.ResidencyAudit
 import DynamoVerification.ResourceFloor
@@ -180,6 +181,44 @@ def checkEventResidency (input : Json) : Verdict :=
       ⟨.accepted, "event_residency_index_matches_pinned_engine_reuse",
         [("checkedPrefixes", toJson receipt.cases.length), ("checkedPinnedReplays", toJson (receipt.cases.length * 2)),
          ("blockSize", toJson receipt.blockSize), ("warmCachedTokens", toJson (receipt.blockSize * receipt.expectedWarmBlocks))], none⟩
+
+private def decodePressureSnapshot (json : Json) : Except String PressureAudit.Snapshot := do
+  let workers ← rows json "workers" fun row => do
+    return PressureAudit.RankPressure.mk (← field row "workerId") (← field row "rank") (← field row "prefillTokens")
+  return ⟨← field json "startedNs", ← field json "seenNs", workers⟩
+
+private def decodePressureProbe (json : Json) : Except String PressureAudit.Probe := do
+  let timing : Option Nat ← field json "firstTokenNs"
+  let cached : Option Nat ← field json "cachedPromptTokens"
+  let digest : Option String ← field json "nativeOutputSha256"
+  let observation : Option SessionRouting.FirstTokenObservation := do
+    pure ⟨← timing, ← cached, ← digest⟩
+  return ⟨← field json "offeredNs", ← field json "workerId", observation⟩
+
+def checkFrontendPressure (input : Json) : Verdict :=
+  let decoded : Except String PressureAudit.Receipt := do
+    header input "dynamo-frontend-pressure-audit"
+    let cases ← rows input "cases" fun row => do
+      return PressureAudit.Contrast.mk (← field row "loadedWorkerId") (← field row "backgroundWorkers")
+        (← field row "promptSha256") (← field row "before" >>= decodePressureSnapshot)
+        (← field row "during" >>= decodePressureSnapshot) (← field row "after" >>= decodePressureSnapshot)
+        (← field row "loadedProbe" >>= decodePressureProbe) (← field row "idleProbe" >>= decodePressureProbe)
+    return ⟨← field input "workerIds", ← field input "sampleBudgetNs", cases⟩
+  match decoded with
+  | .error message => invalidInput message
+  | .ok receipt =>
+    if !receipt.controlled then
+      ⟨.rejected, "frontend_pressure_worker_or_workload_mismatch", [], none⟩
+    else if !receipt.cases.all (·.observed receipt.workers receipt.sampleBudgetNs) then
+      ⟨.inconclusive, "frontend_pressure_missing_fresh_isolated_contrast", [], none⟩
+    else
+      let deltas := receipt.cases.filterMap PressureAudit.Contrast.loadedMinusIdleNs
+      let details := [("checkedPressureContrasts", toJson receipt.cases.length),
+        ("matchedTimingPairs", toJson deltas.length), ("loadedMinusIdleFirstTokenNs", toJson deltas)]
+      if deltas.length == receipt.cases.length then
+        ⟨.accepted, "frontend_pressure_and_matched_timing_observed", details, none⟩
+      else
+        ⟨.inconclusive, "frontend_pressure_timing_pairs_not_comparable", details, none⟩
 
 def checkDecodeReadinessArtifacts (workload observations : Json) : Verdict :=
   let decoded : Except String (List String × List DecodeReadiness.Observation) := do

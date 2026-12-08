@@ -7,7 +7,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-passive-handoff <workload.json> <observations.json> | dyno-lean check-ready-first <observations.json>" ++
   " | dyno-lean check-decode-graph <observations.json> | dyno-lean check-decode-graph-bound <observations.json>" ++
   " | dyno-lean check-decode-length-batches <observations.json> | dyno-lean check-hard-affinity <receipt.json>" ++
-  " | dyno-lean check-event-residency <receipt.json>"
+  " | dyno-lean check-event-residency <receipt.json> | dyno-lean check-frontend-pressure <receipt.json>"
 
 private def readFile (path : String) : IO (Except String String) := do
   try
@@ -71,6 +71,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-decode-length-batches", path] => return (← readArtifact path).map checkDecodeLengthBatchArtifacts
   | ["check-hard-affinity", path] => return (← readArtifact path).map checkHardAffinityReceipt
   | ["check-event-residency", path] => return (← readArtifact path).map checkEventResidency
+  | ["check-frontend-pressure", path] => return (← readArtifact path).map checkFrontendPressure
   | ["check-schedule", challengePath, candidatePath] =>
     match ← readArtifact challengePath with
     | .error message => return .error message
