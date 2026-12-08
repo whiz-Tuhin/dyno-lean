@@ -23,6 +23,7 @@ ARMS = {
     "joint": ("routerCandidate", "engineCandidate"),
 }
 FACTORS = ("routerBaseline", "routerCandidate", "engineBaseline", "engineCandidate")
+PROBE_ON_ARMS = {"engineOnly", "joint"}
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
@@ -51,6 +52,13 @@ def load_plan(path: Path) -> tuple[dict, str]:
         raise ValueError("buffered readiness requires token capture and a sealed probe")
     if type(plan.get("splitRoleBudgets", False)) is not bool:
         raise ValueError("splitRoleBudgets must be a boolean")
+    crossover = plan.get("prefillReadinessCrossover", False)
+    receipt = plan.get("probeReceiptSha256")
+    if type(crossover) is not bool or crossover and (
+            not plan.get("splitRoleBudgets") or not plan.get("captureTokenIds")
+            or plan.get("captureDecodeReadiness") or not isinstance(receipt, str)
+            or not SHA256.fullmatch(receipt) or "armOrder" not in plan):
+        raise ValueError("a prefill probe crossover requires split roles, sealed order, and exact tokens")
     native_digest = plan.get("nativeCoreSha256")
     if native_digest is not None and (not isinstance(native_digest, str) or not SHA256.fullmatch(native_digest)):
         raise ValueError("invalid expected native runtime digest")
@@ -195,9 +203,11 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
     launch = json.loads(launch_raw)
     backends = {"gb300-vllm-codesign-launch": "vllm", "gb300-sglang-codesign-launch": "sglang"}
     backend = backends.get(launch.get("kind"))
+    expected = set(arm_order) if arm_order else set(ARMS)
     if (launch.get("schemaVersion") != 1 or backend is None
-            or launch.get("planSha256") != plan_sha or set(launch["arms"]) != ARMS.keys()):
-        raise ValueError("GB300 launch receipt does not cover all four conditions in the sealed plan")
+            or launch.get("planSha256") != plan_sha
+            or launch["arms"].keys() != expected or capture_digests.keys() != expected):
+        raise ValueError("GB300 launch receipt does not cover the sealed settings")
     allocation_raw = (path.parent / "allocation.json").read_bytes()
     allocation = json.loads(allocation_raw)
     if sha256(allocation_raw) != launch["allocationSha256"] or allocation["planSha256"] != plan_sha:
@@ -241,10 +251,14 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
             engagement[arm]["handoffCounters"] = checked_workers(directory, runtime)
             if "roleBudgets" in runtime:
                 budgets = registered_split_budgets(runtime["modelDeploymentCards"])
+                probe = runtime.get("readinessProbeEnabled")
                 if (budgets != runtime["roleBudgets"]
-                        or split_budget_factors(budgets) != (runtime["router"], runtime["engine"])):
+                        or probe is not None and type(probe) is not bool
+                        or split_budget_factors(budgets, probe) != (runtime["router"], runtime["engine"])):
                     raise ValueError(f"{arm} recorded different budgets than the workers advertised")
                 engagement[arm]["roleBudgets"] = budgets
+                if probe is not None:
+                    engagement[arm]["readinessProbeEnabled"] = probe
     return {"launchSha256": sha256(launch_raw), "slurmJobId": allocation["slurmJobId"],
             "coreSha256": allocation.get("coreSha256"),
             "order": allocation.get("order"), "backend": backend, "engineVersion": allocation.get(backend),
@@ -253,7 +267,37 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
                if "decodeReadinessProbe" in allocation else {})}
 
 
-def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None) -> dict:
+def crossover_receipt(blocks: list[tuple[Path, list[str]]], plan: dict, plan_sha: str, digests: dict) -> dict:
+    if (len(blocks) != 2 or any(len(order) != 2 for _, order in blocks)
+            or [arm for _, order in blocks for arm in order] != plan["armOrder"]):
+        raise ValueError("the two crossover blocks must realize the whole sealed phase order")
+    receipts = []
+    for path, order in blocks:
+        probe_enabled = set(order) == PROBE_ON_ARMS
+        if not probe_enabled and set(order) != ARMS.keys() - PROBE_ON_ARMS:
+            raise ValueError("a crossover block may use only one probe mode")
+        receipt = gb300_receipt(path, plan_sha, {arm: digests[arm] for arm in order}, order)
+        probe = receipt.get("decodeReadinessProbe")
+        modes_match = (probe and probe.get("receiptSha256") == plan["probeReceiptSha256"]
+                       if probe_enabled else probe is None)
+        if not modes_match or any(
+                runtime.get("readinessProbeEnabled") is not probe_enabled
+                or ("decodeReadinessSha256" in runtime) != probe_enabled
+                or ("decodeReadinessReceiptSha256" in runtime) != probe_enabled
+                for runtime in receipt["arms"].values()):
+            raise ValueError("crossover source or readiness artifacts do not match the sealed probe mode")
+        receipts.append(receipt)
+    identity = ("slurmJobId", "coreSha256", "backend", "engineVersion")
+    first, second = receipts
+    if any(first[key] != second[key] for key in identity) or first["backend"] != "vllm":
+        raise ValueError("crossover blocks did not share one vLLM allocation and runtime")
+    return {**{key: first[key] for key in identity}, "order": plan["armOrder"],
+            "blockLaunchSha256": [receipt["launchSha256"] for receipt in receipts],
+            "arms": first["arms"] | second["arms"]}
+
+
+def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None, *,
+            crossover_blocks: list[tuple[Path, list[str]]] | None = None) -> dict:
     workload = {key: plan[key] for key in ("gpuCount", "windowUs", "ttftUs", "meanItlUs", "responseUs", *FACTORS)}
     workload["gpuCount"] = plan.get("allocatedGpuCount", plan["gpuCount"])
     workload.update(schemaVersion=1, kind="codesign-workload", requests=[
@@ -275,9 +319,14 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None)
             raise ValueError(f"{arm} did not observe the full measurement window")
         digests[arm] = sha256(raw)
         captures[arm] = {key: item[key] for key in ("router", "engine", "outcomes")}
-    if "armOrder" in plan and launch_receipt is None:
-        raise ValueError("a plan that seals arm order requires the GB300 launch receipt")
-    hardware = gb300_receipt(launch_receipt, plan_sha, digests, plan.get("armOrder")) if launch_receipt else None
+    if plan.get("prefillReadinessCrossover"):
+        if launch_receipt is not None or crossover_blocks is None:
+            raise ValueError("a prefill probe crossover requires both physical block receipts")
+        hardware = crossover_receipt(crossover_blocks, plan, plan_sha, digests)
+    else:
+        if crossover_blocks is not None or "armOrder" in plan and launch_receipt is None:
+            raise ValueError("a plan that seals arm order requires the GB300 launch receipt")
+        hardware = gb300_receipt(launch_receipt, plan_sha, digests, plan.get("armOrder")) if launch_receipt else None
     if "nativeCoreSha256" in plan and (hardware is None or hardware["coreSha256"] != plan["nativeCoreSha256"]):
         raise ValueError("the loaded runtime differs from the native build sealed in the plan")
     if plan["routerBaseline"] == "topology:aggregated" and (
@@ -297,8 +346,9 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None)
     if plan.get("splitRoleBudgets"):
         for arm, item in captures.items():
             runtime = hardware["arms"][arm] if hardware else {}
+            probe_enabled = arm in PROBE_ON_ARMS if plan.get("prefillReadinessCrossover") else None
             if (runtime.get("topology") != "topology:disaggregated" or "roleBudgets" not in runtime
-                    or split_budget_factors(runtime["roleBudgets"]) != (item["router"], item["engine"])):
+                    or split_budget_factors(runtime["roleBudgets"], probe_enabled) != (item["router"], item["engine"])):
                 raise ValueError(f"{arm} must verify the realized prefill and decode budgets")
     args.output.mkdir(parents=True)
     expected = args.output / "workload.json"

@@ -6,9 +6,12 @@ import sys
 import tempfile
 import time
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from dynosim.capture import sha256
 from experiments.gb300_engine_codesign import flush_readiness
+from experiments import vllm_kv_ready_probe as probe
 from experiments.vllm_kv_ready_probe import MAX_BUFFERED_ATTEMPTS, readiness_receipt
 
 
@@ -66,3 +69,49 @@ class BufferedReadinessTests(unittest.TestCase):
                     "schemaVersion": 1, "mode": "buffered", "enginePid": worker.pid,
                     "eventCount": expected, "traceSha256": sha256(raw),
                 })
+
+    def test_handoff_paths_and_event_bound(self):
+        with patch.multiple(probe, HANDOFF=True, TRACE_FILE="memory", TRACE_FLUSH_FIFO="fifo",
+                            _events=[], _attempts={}, _closed=False, _overflow_recorded=False,
+                            _invalid_transitions=0), patch.object(probe, "Thread"):
+            def enqueue(index, context):
+                request = SimpleNamespace(request_id=f"engine-{index}", external_req_id=context, trace_headers=None)
+                probe.carry_dynamo_id(request)
+                probe.record_enqueue(request)
+                return request
+
+            direct = enqueue("direct", None)
+            probe.record_scheduled(direct, time.monotonic())
+            failed = enqueue("failed", "two")
+            probe.record_async_wait_started(failed)
+            probe.record_ready(failed, failed=True)
+            probe.record_scheduled(failed, time.monotonic())
+            self.assertEqual([e["event"] for e in probe._events], [
+                "decode_enqueue", "first_scheduled_without_async_kv", "decode_enqueue", "async_kv_wait_started", "kv_failed",
+            ])
+            self.assertIsNone(probe._events[0]["dynamoRequestId"])
+            for i in range(MAX_BUFFERED_ATTEMPTS - 2):
+                req = enqueue(i, f"router-{i}")
+                probe.record_async_wait_started(req)
+                probe.record_async_wait_started(req)
+                probe.record_ready(req, failed=False)
+                probe.record_ready(req, failed=False)
+                probe.record_scheduled(req, time.monotonic())
+                probe.record_scheduled(req, time.monotonic())
+                events = probe._events[-4:]
+                self.assertEqual([e["event"] for e in events], [
+                    "decode_enqueue", "async_kv_wait_started", "kv_ready", "first_scheduled_after_ready",
+                ])
+                self.assertEqual({e["engineRequestId"] for e in events}, {req.request_id})
+                self.assertEqual({e["dynamoRequestId"] for e in events}, {req.external_req_id})
+                times = [e["timeNs"] for e in events]
+                self.assertEqual(times, sorted(times))
+            self.assertEqual(probe._invalid_transitions, 0)
+            # A conflicting late failure for a scheduled attempt must invalidate the receipt.
+            probe.record_ready(req, failed=True)
+            self.assertEqual(probe._invalid_transitions, 1)
+            enqueue("extra-1", "extra-1")
+            enqueue("extra-2", "extra-2")
+            self.assertEqual(len(probe._attempts), MAX_BUFFERED_ATTEMPTS)
+            self.assertEqual(len(probe._events), 5 + 4 * (MAX_BUFFERED_ATTEMPTS - 2) + 1)
+            self.assertEqual(probe._events[-1]["event"], "overflow")

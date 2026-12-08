@@ -10,7 +10,9 @@ from statistics import median
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import agentx_dashboard, campaign_dashboard, campaign_portfolio, campaign_serving, live_engine_codesign
-from .collect_loaded_decode_readiness import RESULTS as LOADED_READINESS_RESULTS, TRACKER as LOADED_READINESS_TRACKER
+from .collect_loaded_decode_readiness import (
+    CROSSOVER_RESULTS, CROSSOVER_TRACKER, RESULTS as LOADED_READINESS_RESULTS, TRACKER as LOADED_READINESS_TRACKER,
+)
 
 
 SITE = "https://dyno-lean-performance-campaign.nvidia.chatgpt.site"
@@ -336,6 +338,32 @@ def snapshot(state: Path) -> dict:
             if verdict := loaded_readiness.get("result"):
                 status = "checked" if verdict["readinessQualified"] else "readiness incomplete"
             phase = f"GB300 loaded decode readiness · job {loaded_readiness['jobId']} {status}"
+    crossover = cluster_job(state, CROSSOVER_TRACKER)
+    if crossover:
+        hardware_checks.append({"title": "GB300 prefill probe crossover", **crossover})
+        status = crossover["state"].lower()
+        if crossover["state"] == "COMPLETED":
+            job_id = crossover["jobId"]
+            receipt = read(state / CROSSOVER_RESULTS / job_id / "checked/results.json")
+            if (receipt.get("kind") == CROSSOVER_RESULTS and receipt.get("slurmJobId") == job_id
+                    and receipt.get("phases", {}).keys() == {"forward", "reverse"}
+                    and all(run.get("servingLeanVerdict") == "accepted" for run in receipt["phases"].values())):
+                crossover["result"] = {key: receipt[key] for key in (
+                    "offersPerArm", "readinessQualified", "adjacentStockBaseline", "crossoverReceiptSha256",
+                )}
+                crossover["result"]["phases"] = {
+                    order: {key: run[key] for key in ("prefillProbeOff", "prefillProbeOn",
+                                                     "probeEffectAtPrefill512", "probeEffectAtPrefill1024")}
+                    for order, run in receipt["phases"].items()
+                }
+                for order, run in receipt["phases"].items():
+                    crossover["result"]["phases"][order]["arms"] = {
+                        arm: {key: row[key] for key in ("qualified", "qualityMismatches", "probeEnabled", "budgets")}
+                        for arm, row in run["arms"].items()
+                    }
+                status = "checked" if receipt["readinessQualified"] else "handoff check incomplete"
+        if not active:
+            phase = f"GB300 prefill probe crossover · job {crossover['jobId']} {status}"
     for title, job in (("GB300 KVCR smoke", kvcr), ("GB300 KVCR distinct-build smoke", kvcr_distinct)):
         if job:
             hardware_checks.append({"title": title, **job})
@@ -433,6 +461,7 @@ def snapshot(state: Path) -> dict:
             "gb300ItlBuild": itl_build, "gb300LoadedItl": loaded_itl, "gb300SplitBudgets": split_budgets,
             "gb300DecodeReadiness": decode_readiness,
             "gb300LoadedDecodeReadiness": loaded_readiness,
+            "gb300PrefillProbeCrossover": crossover,
             "veraRubin": {key: rubin.get(key) for key in ("status", "workloads", "updatedAt")} if rubin else None,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}

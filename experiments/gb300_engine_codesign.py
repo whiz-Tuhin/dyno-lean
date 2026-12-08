@@ -23,9 +23,8 @@ from types import SimpleNamespace
 
 from dynosim.capture import json_bytes
 from .gb300_handoff_metrics import registered_split_budgets, split_budget_factors
-from .live_engine_codesign import ARMS, capture, load_plan, request_body, require_factors
+from .live_engine_codesign import ARMS, PROBE_ON_ARMS, capture, load_plan, request_body, require_factors
 from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for_model
-from .vllm_kv_ready_probe import MAX_ATTEMPTS, MAX_BUFFERED_ATTEMPTS, readiness_receipt
 
 
 PENDING = b"dynamo_frontend_router_queue_pending_requests{"
@@ -66,6 +65,8 @@ print(json.dumps({
 
 
 def flush_readiness(fifo: Path, trace: Path, workers: tuple) -> None:
+    from .vllm_kv_ready_probe import readiness_receipt
+
     stop = time.monotonic() + 10
     while True:
         try:
@@ -191,8 +192,10 @@ def engine_settings(args, arm: str) -> tuple[int, int | None]:
 def arm_role_budgets(args, arm: str) -> dict | None:
     if not args.split_role_budgets:
         return None
-    return {"prefill": args.engine_budget if arm in ("routerOnly", "joint") else args.base_budget,
-            "decode": args.engine_budget if arm in ("engineOnly", "joint") else args.base_budget}
+    prefill = args.engine_budget if arm in ("routerOnly", "joint") else args.base_budget
+    decode = (args.engine_budget if arm in ("engineOnly", "joint")
+              and not getattr(args, "prefill_readiness_crossover", False) else args.base_budget)
+    return {"prefill": prefill, "decode": decode}
 
 
 def free_system_port(excluded: set[int]) -> int:
@@ -263,8 +266,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     if role_budgets is not None:
         budget = role_budgets["prefill"]
     topology = arm_topology(args, arm)
-    capture_readiness = plan.get("captureDecodeReadiness", False) and topology == "disaggregated"
-    buffered_readiness = capture_readiness and plan.get("bufferDecodeReadiness", False)
+    crossover = plan.get("prefillReadinessCrossover", False)
+    handoff_readiness = crossover and arm in PROBE_ON_ARMS
+    capture_readiness = handoff_readiness or plan.get("captureDecodeReadiness", False) and topology == "disaggregated"
+    buffered_readiness = handoff_readiness or capture_readiness and plan.get("bufferDecodeReadiness", False)
     sglang_capacity = args.sglang_prefill_tokens
     advertised_budget = budget if sglang_capacity is None else sglang_capacity
     threshold, token_limit = queue_settings(args, arm, advertised_budget)
@@ -335,6 +340,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         engine_env["DYNO_LEAN_KV_READY_FILE"] = str(readiness)
                         if buffered_readiness:
                             engine_env["DYNO_LEAN_KV_READY_FLUSH_FIFO"] = str(readiness_fifo)
+                        if handoff_readiness:
+                            engine_env["DYNO_LEAN_KV_READY_HANDOFF"] = "1"
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
                         role_commands[role] = worker_args
@@ -354,6 +361,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 time.sleep(0.1)
             runtime = read_runtime(dump, discovery, plan, threshold, budget, token_limit, kv_blocks,
                                    sglang_prefill_tokens=sglang_capacity, topology=topology, role_budgets=role_budgets)
+            if crossover:
+                runtime["readinessProbeEnabled"] = handoff_readiness
+                runtime["router"], runtime["engine"] = split_budget_factors(role_budgets, handoff_readiness)
             if topology == "disaggregated":
                 runtime["verifiedHandoffRoute"] = check_handoff_route(port, plan, runtime)
             if sglang_capacity is not None:
@@ -416,6 +426,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             (output / readiness.name).write_bytes(readiness.read_bytes())
             metric_names.append(readiness.name)
         if buffered_readiness:
+            from .vllm_kv_ready_probe import readiness_receipt
+
             receipt = readiness_receipt(readiness)
             (output / receipt.name).write_bytes(receipt.read_bytes())
             metric_names.append(receipt.name)
@@ -449,6 +461,8 @@ def main():
                         help="compare two aggregated workers against one NIXL prefill and one decode worker")
     parser.add_argument("--split-role-budgets", action="store_true",
                         help="use one NIXL prefill and one decode worker, varying each budget independently")
+    parser.add_argument("--prefill-readiness-crossover", action="store_true",
+                        help="hold decode fixed and run an on or off block of the sealed prefill crossover")
     parser.add_argument("--base-kv-blocks", type=int, help="override KV blocks per single-GPU worker")
     parser.add_argument("--engine-kv-blocks", type=int, help="change KV blocks per worker in the engine factor")
     parser.add_argument("--gpu-devices", help="comma-separated CUDA device selection within a whole-node allocation")
@@ -461,6 +475,7 @@ def main():
     parser.add_argument("--max-model-len", type=int, default=4096)
     parser.add_argument("--gpu-memory-utilization", type=float, default=0.35)
     parser.add_argument("--order", nargs=4, choices=ARMS, default=list(ARMS))
+    parser.add_argument("--arm-subset", nargs=2, choices=ARMS, help="two settings in one sealed probe block")
     args = parser.parse_args()
     args.output = args.output.resolve()
     args.model_dir = args.model_dir.resolve(strict=True)
@@ -468,9 +483,22 @@ def main():
     plan, digest = load_plan(args.plan)
     if args.split_role_budgets != plan.get("splitRoleBudgets", False):
         parser.error("split-role budget mode differs from the sealed plan")
+    if args.prefill_readiness_crossover != plan.get("prefillReadinessCrossover", False):
+        parser.error("prefill readiness crossover mode differs from the sealed plan")
+    if args.prefill_readiness_crossover:
+        blocks = ([arm for arm in args.order if arm in PROBE_ON_ARMS],
+                  [arm for arm in args.order if arm not in PROBE_ON_ARMS])
+        if args.arm_subset not in blocks:
+            parser.error("the crossover arm subset must match one probe block in the sealed phase")
+    elif args.arm_subset is not None:
+        parser.error("only a sealed prefill readiness crossover can run a partial phase")
+    launch_order = args.arm_subset or args.order
+    block_probe_enabled = args.prefill_readiness_crossover and all(arm in PROBE_ON_ARMS for arm in launch_order)
     args.disaggregation |= args.split_role_budgets
-    if plan.get("captureDecodeReadiness"):
-        buffered_readiness = plan.get("bufferDecodeReadiness", False)
+    if plan.get("captureDecodeReadiness") or block_probe_enabled:
+        from .vllm_kv_ready_probe import MAX_ATTEMPTS, MAX_BUFFERED_ATTEMPTS
+
+        buffered_readiness = block_probe_enabled or plan.get("bufferDecodeReadiness", False)
         limit = MAX_BUFFERED_ATTEMPTS if buffered_readiness else MAX_ATTEMPTS
         if (not args.disaggregation or not plan.get("captureTokenIds")
                 or len(plan["requests"]) + args.warmup + 1 > limit):
@@ -510,13 +538,15 @@ def main():
             parser.error(f"the ratio for budget {advertised_budget} does not realize the requested token cutoff exactly")
         role_budgets = arm_role_budgets(args, arm)
         if role_budgets is not None:
-            require_factors(plan, arm, *split_budget_factors(role_budgets))
+            probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
+            require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))
         else:
             require_factors(plan, arm, f"topology:{topology}" if topology else router_factor(threshold, token_limit),
                             engine_factor(budget, kv_blocks, sglang_capacity))
     common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
-    common.pop("DYNO_LEAN_KV_READY_FILE", None)
-    common.pop("DYNO_LEAN_KV_READY_FLUSH_FIFO", None)
+    for key in ("DYNO_LEAN_KV_READY_FILE", "DYNO_LEAN_KV_READY_FLUSH_FIFO", "DYNO_LEAN_KV_READY_HANDOFF",
+                "DYNO_LEAN_GB300_PROBE_RECEIPT"):
+        common.pop(key, None)
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,
                   HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
@@ -551,18 +581,18 @@ def main():
         common["CUDA_VISIBLE_DEVICES"] = ",".join(devices)
     args.output.mkdir(parents=True)
     allocation = {
-        "order": args.order, "coreSha256": core_digest, "planSha256": digest, "gpuNames": probe["gpuNames"],
+        "order": launch_order, "coreSha256": core_digest, "planSha256": digest, "gpuNames": probe["gpuNames"],
         "modelConfigSha256": file_sha256(args.model_dir / "config.json"), backend: probe["engineVersion"],
         "slurmJobId": os.getenv("SLURM_JOB_ID"), "slurmJobGpus": os.getenv("SLURM_JOB_GPUS"),
         "cudaVisibleDevices": common.get("CUDA_VISIBLE_DEVICES"),
         "usedGpuCount": gpu_count, "allocatedGpuCount": allocated,
     }
-    if plan.get("bufferDecodeReadiness"):
+    if plan.get("bufferDecodeReadiness") or block_probe_enabled:
         allocation["decodeReadinessProbe"] = check_imported_readiness_probe(plan, common)
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))
     results = {}
-    for arm in args.order:
+    for arm in launch_order:
         print(f"launching {arm}", flush=True)
         results[arm] = launch_arm(args, common, plan, digest, arm)
     (args.output / "launch-receipt.json").write_bytes(json_bytes({

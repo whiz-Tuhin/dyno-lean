@@ -10,15 +10,21 @@ from tempfile import TemporaryDirectory
 
 from . import campaign_loop
 from .check_loaded_decode_readiness import check_loaded
+from .check_prefill_probe_crossover import check_crossover
 
 
 TRACKER = "gb300-loaded-decode-readiness.json"
 RESULTS = "gb300-loaded-decode-readiness"
+CROSSOVER_RESULTS = "gb300-prefill-probe-crossover"
+CROSSOVER_TRACKER = f"{CROSSOVER_RESULTS}.json"
 TERMINAL = {"CANCELLED", "COMPLETED", "FAILED", "NODE_FAIL", "OUT_OF_MEMORY", "PREEMPTED", "TIMEOUT"}
 
 
-def collect(state: Path) -> None:
-    tracker = state / TRACKER
+def collect(state: Path, *, crossover: bool = False) -> None:
+    tracker = state / (CROSSOVER_TRACKER if crossover else TRACKER)
+    kind = CROSSOVER_RESULTS if crossover else RESULTS
+    remote_prefix = "prefill-probe-crossover" if crossover else "readiness-loaded"
+    verify = check_crossover if crossover else check_loaded
     job = campaign_loop.campaign_serving.read(tracker)
     if not job or job.get("collection") in ("checked", "readiness_incomplete", "check_failed", "job_failed"):
         return
@@ -28,7 +34,7 @@ def collect(state: Path) -> None:
     remote = PurePosixPath(job["runtimeRoot"])
     if not remote.is_relative_to("/lustre/fsw") or ".." in remote.parts:
         raise ValueError("the capture root must use an absolute Lustre path")
-    output = state / RESULTS / job_id
+    output = state / kind / job_id
     output.mkdir(parents=True, exist_ok=True)
     with (output / "collect.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -59,7 +65,7 @@ def collect(state: Path) -> None:
         checked = output / "checked"
         retained = campaign_loop.campaign_serving.read(checked / "results.json")
         if retained:
-            if retained.get("slurmJobId") != job_id or retained.get("kind") != "gb300-loaded-decode-readiness":
+            if retained.get("slurmJobId") != job_id or retained.get("kind") != kind:
                 raise ValueError("the retained receipt differs from the tracked GB300 job")
             job.update(collection="checked" if retained["readinessQualified"] else "readiness_incomplete",
                        completedArms=sum(len(phase["arms"]) for phase in retained["phases"].values()))
@@ -73,7 +79,7 @@ def collect(state: Path) -> None:
                 archive = temp / "captures.tar.gz"
                 unpacked = temp / "unpacked"
                 unpacked.mkdir()
-                path = shlex.quote(str(remote / f"readiness-loaded-{job_id}"))
+                path = shlex.quote(str(remote / f"{remote_prefix}-{job_id}"))
                 with archive.open("wb") as stream:
                     subprocess.run([*ssh, f"tar -czf - -C {path} ."], stdout=stream, stderr=subprocess.PIPE,
                                    check=True, timeout=90)
@@ -84,7 +90,7 @@ def collect(state: Path) -> None:
                     raise ValueError("the completed job archive could not be extracted") from error
                 unpacked.rename(captures)
             try:
-                result = check_loaded(
+                result = verify(
                     captures, Path(job["staging"]), Path(job["source"]), temp / "checked",
                     campaign_loop.ROOT / ".lake/build/bin/dyno-lean",
                 )
@@ -107,7 +113,9 @@ def collect(state: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=campaign_loop.DEFAULT_STATE)
-    collect(parser.parse_args().state.resolve())
+    parser.add_argument("--prefill-crossover", action="store_true", help="collect the stock versus buffered probe comparison")
+    args = parser.parse_args()
+    collect(args.state.resolve(), crossover=args.prefill_crossover)
 
 
 if __name__ == "__main__":

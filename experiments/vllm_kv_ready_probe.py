@@ -13,11 +13,15 @@ from dynosim.capture import json_bytes, rows_bytes, sha256
 
 TRACE_FILE = os.environ.get("DYNO_LEAN_KV_READY_FILE")
 TRACE_FLUSH_FIFO = os.environ.get("DYNO_LEAN_KV_READY_FLUSH_FIFO")
+HANDOFF = os.environ.get("DYNO_LEAN_KV_READY_HANDOFF") == "1"
+if HANDOFF and TRACE_FILE and not TRACE_FLUSH_FIFO:
+    raise ValueError("the decoder handoff probe requires buffered capture")
 EXTERNAL_HEADER = "x-dyno-lean-dynamo-id"
 MAX_ATTEMPTS = 256
 MAX_BUFFERED_ATTEMPTS = 1024
 _attempts = {}
 _overflow_recorded = False
+_invalid_transitions = 0
 _events = []
 _closed = False
 SOURCE_SHA256 = {
@@ -49,8 +53,11 @@ def flush_after_capture() -> None:
     trace.write_bytes(raw)
     receipt = readiness_receipt(trace)
     temporary = receipt.with_suffix(".tmp")
-    temporary.write_bytes(json_bytes({"schemaVersion": 1, "mode": "buffered", "enginePid": os.getpid(),
-                                      "eventCount": len(events), "traceSha256": sha256(raw)}))
+    receipt_data = {"schemaVersion": 1, "mode": "buffered", "enginePid": os.getpid(),
+                    "eventCount": len(events), "traceSha256": sha256(raw)}
+    if HANDOFF:
+        receipt_data["invalidAttemptTransitions"] = _invalid_transitions
+    temporary.write_bytes(json_bytes(receipt_data))
     temporary.replace(receipt)
 
 
@@ -67,35 +74,99 @@ def write_event(event: dict) -> None:
             output.write(json.dumps(event, separators=(",", ":")) + "\n")
 
 
-def record_ready(request, failed: bool) -> None:
+def space_for_attempt() -> bool:
     global _overflow_recorded
-    if not TRACE_FILE or _closed or request.request_id in _attempts:
+    limit = MAX_BUFFERED_ATTEMPTS if TRACE_FLUSH_FIFO else MAX_ATTEMPTS
+    if len(_attempts) < limit:
+        return True
+    if not _overflow_recorded:
+        write_event({"event": "overflow", "limit": limit})
+        _overflow_recorded = True
+    return False
+
+
+def write_attempt_event(request, external_id, event: str, time_ns: int | None = None) -> None:
+    write_event({"event": event, "engineRequestId": request.request_id, "dynamoRequestId": external_id,
+                 "timeNs": time.clock_gettime_ns(time.CLOCK_MONOTONIC) if time_ns is None else time_ns})
+
+
+def record_enqueue(request) -> None:
+    global _invalid_transitions
+    if not (HANDOFF and TRACE_FILE) or _closed:
+        return
+    if request.request_id in _attempts:
+        # This source hook is only reached for a new scheduler request.
+        _invalid_transitions += 1
+        return
+    if not space_for_attempt():
         return
     external_id = (request.trace_headers or {}).get(EXTERNAL_HEADER)
-    if not external_id:
+    # Preserve even unjoinable attempts so the entire cohort can be audited.
+    _attempts[request.request_id] = (external_id, "decode_enqueue")
+    write_attempt_event(request, external_id, "decode_enqueue")
+
+
+def handoff_transition(request, previous: str, event: str, time_ns: int | None = None) -> None:
+    global _invalid_transitions
+    attempt = _attempts.get(request.request_id)
+    if attempt is None:
+        _invalid_transitions += 1
         return
-    limit = MAX_BUFFERED_ATTEMPTS if TRACE_FLUSH_FIFO else MAX_ATTEMPTS
-    if len(_attempts) == limit:
-        if not _overflow_recorded:
-            write_event({"event": "overflow", "limit": limit})
-            _overflow_recorded = True
+    external_id, stage = attempt
+    if stage == event:
+        return
+    if stage != previous:
+        _invalid_transitions += 1
+        return
+    _attempts[request.request_id] = (external_id, event)
+    write_attempt_event(request, external_id, event, time_ns)
+
+
+def record_async_wait_started(request) -> None:
+    if HANDOFF and TRACE_FILE and not _closed:
+        handoff_transition(request, "decode_enqueue", "async_kv_wait_started")
+
+
+def record_ready(request, failed: bool) -> None:
+    if not TRACE_FILE or _closed:
+        return
+    event = "kv_failed" if failed else "kv_ready"
+    if HANDOFF:
+        handoff_transition(request, "async_kv_wait_started", event)
+        return
+    if request.request_id in _attempts:
+        return
+    external_id = (request.trace_headers or {}).get(EXTERNAL_HEADER)
+    if not external_id or not space_for_attempt():
         return
     _attempts[request.request_id] = None if failed else external_id
-    write_event({"event": "kv_failed" if failed else "kv_ready", "engineRequestId": request.request_id,
-                 "dynamoRequestId": external_id, "timeNs": time.clock_gettime_ns(time.CLOCK_MONOTONIC)})
+    write_attempt_event(request, external_id, event)
 
 
 def record_scheduled(request, scheduled_timestamp: float) -> None:
-    if not TRACE_FILE or not (external_id := _attempts.get(request.request_id)):
+    if not TRACE_FILE or _closed:
+        return
+    if HANDOFF:
+        attempt = _attempts.get(request.request_id)
+        stage = attempt[1] if attempt else None
+        if stage in ("first_scheduled_after_ready", "first_scheduled_without_async_kv", "kv_failed"):
+            return
+        if stage == "decode_enqueue":
+            handoff_transition(request, stage, "first_scheduled_without_async_kv", round(scheduled_timestamp * 1e9))
+        else:
+            handoff_transition(request, "kv_ready", "first_scheduled_after_ready", round(scheduled_timestamp * 1e9))
+        return
+    if not (external_id := _attempts.get(request.request_id)):
         return
     _attempts[request.request_id] = None
-    write_event({"event": "first_scheduled_after_ready", "engineRequestId": request.request_id,
-                 "dynamoRequestId": external_id, "timeNs": round(scheduled_timestamp * 1_000_000_000)})
+    write_attempt_event(request, external_id, "first_scheduled_after_ready", round(scheduled_timestamp * 1e9))
 
 
 def prepare(source: Path, output: Path) -> None:
     imports = "from experiments import vllm_kv_ready_probe as _dyno_kv_probe\n\n"
     ipc = "        # Add the EngineCoreRequest to EngineCore (separate process).\n        await self.engine_core.add_request_async(request)"
+    enqueue = "            self._enqueue_waiting_request(request)\n            self.requests[request.request_id] = request"
+    wait = "                    request.status = RequestStatus.WAITING_FOR_REMOTE_KVS"
     ready = "                self._set_kv_fetch_stage(req, KV_FETCH_COMPLETED_WAITING)\n            else:"
     schedule = "                # A resumed request is re-sent in full, like a new one: its"
     patches = {
@@ -103,6 +174,8 @@ def prepare(source: Path, output: Path) -> None:
                          (ipc, "        _dyno_kv_probe.carry_dynamo_id(request)\n" + ipc)),
         "scheduler.py": (("from vllm.compilation.cuda_graph import CUDAGraphStat",
                           imports + "from vllm.compilation.cuda_graph import CUDAGraphStat"),
+                         (enqueue, enqueue + "\n            _dyno_kv_probe.record_enqueue(request)"),
+                         (wait, wait + "\n                    _dyno_kv_probe.record_async_wait_started(request)"),
                          (ready, "                _dyno_kv_probe.record_ready(req, req_id in self.failed_recving_kv_req_ids)\n" + ready),
                          (schedule, "                _dyno_kv_probe.record_scheduled(request, scheduled_timestamp)\n" + schedule)),
     }

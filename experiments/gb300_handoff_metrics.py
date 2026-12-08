@@ -26,9 +26,11 @@ SAMPLE = re.compile(r'^vllm:(\w+)\{(.*)\}\s+(\S+)$')
 LABEL = re.compile(r'(\w+)="((?:\\.|[^"\\])*)"')
 
 
-def split_budget_factors(budgets: dict) -> tuple[str, str]:
-    return (f"vllm-prefill-token-budget:{budgets['prefill']}",
-            f"vllm-decode-token-budget:{budgets['decode']}")
+def split_budget_factors(budgets: dict, probe_enabled: bool | None = None) -> tuple[str, str]:
+    decode = f"vllm-decode-token-budget:{budgets['decode']}"
+    if probe_enabled is not None:
+        decode += f"/readiness:{'buffered' if probe_enabled else 'off'}"
+    return f"vllm-prefill-token-budget:{budgets['prefill']}", decode
 
 
 def registered_split_budgets(cards: list[dict]) -> dict[str, int]:

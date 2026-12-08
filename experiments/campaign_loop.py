@@ -413,6 +413,27 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             f"[Checked comparison]({path.relative_to(state)})",
         ])
         break
+    for path in sorted((state / "gb300-prefill-probe-crossover").glob("*/checked/results.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        phases = receipt.get("phases", {})
+        if (receipt.get("kind") != "gb300-prefill-probe-crossover" or phases.keys() != {"forward", "reverse"}
+                or any(run.get("servingLeanVerdict") != "accepted" for run in phases.values())):
+            continue
+        counts = []
+        for order in ("forward", "reverse"):
+            arms = phases[order]["arms"]
+            counts.append(f"{arms['baseline']['qualified']} to {arms['routerOnly']['qualified']}")
+        control = receipt["adjacentStockBaseline"]["qualifiedDelta"]
+        readiness = ("Lean also accepted the recorded handoff stages." if receipt["readinessQualified"]
+                     else "Handoff stage qualification was incomplete.")
+        showcase.extend([
+            "", "## GB300 prefill budget with stock vLLM", "",
+            f"Job {receipt['slurmJobId']} replayed {receipt['offersPerArm']} offers per window with decode fixed at 512. "
+            f"With the probe off, raising prefill from 512 to 1,024 changed within-SLO counts from "
+            f"{counts[0]} and from {counts[1]} in opposite orders. The adjacent stock baseline changed by "
+            f"{control:+d} within-SLO offers. {readiness} [Checked comparison]({path.relative_to(state)})",
+        ])
+        break
     showcase.extend(["", "## New reviewed benchmark rounds", ""])
     serving = []
     for job in campaign_serving.read(state / "serving.json").get("jobs", []):
