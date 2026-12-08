@@ -18,6 +18,7 @@ from .collect_conditional_trial import (
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
+from .collect_rubin_scheduler_issue import KIND as RUBIN_SCHEDULER_ISSUE
 from .collect_trtllm_prefill_overlap import CHECKED as TRT_OVERLAP_VERDICTS, EXPERIMENT as TRT_OVERLAP
 from .collect_trtllm_stock_reference import EXPERIMENT as TRT_STOCK_REFERENCE
 from .collect_loaded_decode_readiness import (
@@ -382,6 +383,20 @@ def snapshot(state: Path) -> dict:
     if job := cluster_job(state, "gb300-conditional-short-load-build.json"):
         hardware_checks.append({"title": "GB300 guarded short-load ARM64 build", **job})
     if job := cluster_job(state, TRT_STOCK_REFERENCE + ".json"):
+        tracker = read(state / (TRT_STOCK_REFERENCE + ".json"))
+        if tracker.get("collection") == "checked":
+            path = state / TRT_STOCK_REFERENCE / job["jobId"] / "results.json"
+            raw = path.read_bytes() if path.is_file() else b""
+            if hashlib.sha256(raw).hexdigest() == tracker.get("resultSha256"):
+                receipt = json.loads(raw)
+                if receipt.get("kind") == TRT_STOCK_REFERENCE and receipt.get("slurmJobId") == job["jobId"]:
+                    phases = receipt["phases"]
+                    job["result"] = {
+                        "status": receipt["status"], "loadedCompleted": sum(phase["completed"] for phase in phases.values()),
+                        "loadedTokenMismatches": sum(phase["completionTokenMismatches"] for phase in phases.values()),
+                        "isolatedChecksExact": receipt["isolatedChecksExact"],
+                        "reproducedAlternativeVectors": len(receipt["reproducedAlternatives"]),
+                    }
         hardware_checks.append({"title": "GB300 TensorRT-LLM stock reference stability", **job})
     for job, directory, title in (
         (sglang_loaded, SGLANG_RESULTS, "GB300 SGLang 72 requests/s"),
@@ -490,6 +505,25 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": title, **agentx_serving})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": agentx_serving["jobId"],
+        }]}
+    if scheduler_issue := cluster_job(state, RUBIN_SCHEDULER_ISSUE + ".json"):
+        title = "Rhea same-setting scheduler-counter diagnostic"
+        tracker = read(state / (RUBIN_SCHEDULER_ISSUE + ".json"))
+        status = f"Slurm {scheduler_issue['state'].lower()} · 8,192-token control followed by the scheduler probe"
+        if tracker.get("collection") in {"checked", "checked_declined"}:
+            path = state / RUBIN_SCHEDULER_ISSUE / scheduler_issue["jobId"] / "results.json"
+            raw = path.read_bytes() if path.is_file() else b""
+            if hashlib.sha256(raw).hexdigest() == tracker.get("resultSha256"):
+                receipt = json.loads(raw)
+                if (receipt.get("kind") == "vera-rubin-isolated-scheduler-diagnostic"
+                        and receipt.get("slurmJobId") == scheduler_issue["jobId"]):
+                    status = "Checked · both diagnostic starts qualified" if receipt["bothQualified"] else "Checked · diagnostic gate declined"
+                    scheduler_issue["result"] = {key: receipt[key] for key in ("completedPhaseReceipts", "bothQualified")}
+        elif tracker.get("collection") == "check_failed":
+            status = "Scheduler diagnostic evidence failed verification"
+        hardware_checks.append({"title": title, **scheduler_issue})
+        rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
+            "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": scheduler_issue["jobId"],
         }]}
     if trtllm_smoke:
         hardware_checks.append({"title": "GB300 TensorRT-LLM split-serving qualification", **trtllm_smoke})

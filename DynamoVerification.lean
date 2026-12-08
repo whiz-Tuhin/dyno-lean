@@ -2,6 +2,7 @@ import DynamoVerification.Artifact
 import DynamoVerification.Envelope
 import DynamoVerification.Expiry
 import DynamoVerification.HandoffReplay
+import DynamoVerification.HandoffWake
 import DynamoVerification.HashLayout
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
