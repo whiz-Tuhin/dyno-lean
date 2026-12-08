@@ -242,7 +242,7 @@ def stage(state: Path, output: Path) -> dict:
             "manifestSha256": sha256(manifest.encode()), "conditions": list(WAVE_SIZES)}
 
 
-def run_bursts(packet: Path, expected_manifest: str, eager_port: int, graph_port: int) -> dict:
+def load_burst_plan(packet: Path, expected_manifest: str) -> dict:
     manifest = checked_bytes(packet / "inputs.sha256", expected_manifest)
     seals = [line.split(maxsplit=1) for line in manifest.decode().splitlines()]
     if len(seals) != 2 or {name for _, name in seals} != {"audit.json", "burst-plan.json"}:
@@ -251,37 +251,48 @@ def run_bursts(packet: Path, expected_manifest: str, eager_port: int, graph_port
     plan = json.loads(sealed["burst-plan.json"])
     if plan["kind"] != "sglang-token-drift-burst-plan" or plan["schemaVersion"] != 1:
         raise ValueError("invalid SGLang diagnostic workload")
+    return plan
+
+
+def run_pass(plan: dict, port: int, label: str) -> list[dict]:
+    outcomes = []
+    for wave_index, wave in enumerate(plan["waves"]):
+        width = wave["offeredConcurrency"]
+        if width not in WAVE_SIZES or width != len(wave["vectors"]):
+            raise ValueError("diagnostic wave differs from the sealed offered concurrency")
+        barrier = Barrier(width)
+        origin = time.perf_counter_ns()
+        stop = origin + 10_000_000_000
+
+        def send(slot: int, vector: str) -> dict:
+            row = plan["vectors"][vector]
+            body = request_body(plan["model"], row)
+            if (sha256(body) != row["requestBodySha256"]
+                    or sha256(json_bytes(row["referenceTokenIds"])) != row["expectedTokenSha256"]):
+                raise ValueError("diagnostic vector differs from its immutable token reference")
+            offer = {**row, "id": f"drift-{label}-{wave_index:03d}-{slot:02d}", "arrivalUs": 0}
+            barrier.wait(timeout=5)
+            observed = observe(port, offer, body, origin, stop, True)
+            changed = [index for index, (a, b) in enumerate(zip(row["referenceTokenIds"], observed["tokenIds"]), 1)
+                       if a != b]
+            return {**observed, "offeredConcurrency": width, "repeat": wave["repeat"], "vector": vector,
+                    "isTarget": vector == plan["target"], "expectedTokenSha256": row["expectedTokenSha256"],
+                    "requestBodySha256": row["requestBodySha256"],
+                    "firstDifferentGeneratedToken": next(iter(changed), None)}
+
+        with ThreadPoolExecutor(max_workers=width) as pool:
+            futures = [pool.submit(send, slot, vector) for slot, vector in enumerate(wave["vectors"])]
+            outcomes.extend(future.result() for future in futures)
+    return outcomes
+
+
+def run_bursts(packet: Path, expected_manifest: str, eager_port: int, graph_port: int) -> dict:
+    plan = load_burst_plan(packet, expected_manifest)
     if eager_port == graph_port or not all(1 <= port <= 65535 for port in (eager_port, graph_port)):
         raise ValueError("expected distinct eager and graph loopback endpoints")
     ports = {"eager": eager_port, "graph": graph_port}
-    passes = []
-    for turn, path in enumerate(plan["pairedWorkerPortOrder"]):
-        outcomes = []
-        for wave_index, wave in enumerate(plan["waves"]):
-            width = wave["offeredConcurrency"]
-            barrier = Barrier(width)
-            origin = time.perf_counter_ns()
-            stop = origin + 10_000_000_000
-
-            def send(slot: int, vector: str) -> dict:
-                row = plan["vectors"][vector]
-                body = request_body(plan["model"], row)
-                if (sha256(body) != row["requestBodySha256"]
-                        or sha256(json_bytes(row["referenceTokenIds"])) != row["expectedTokenSha256"]):
-                    raise ValueError("diagnostic vector differs from its immutable token reference")
-                offer = {**row, "id": f"drift-{turn:02d}-{wave_index:03d}-{slot:02d}", "arrivalUs": 0}
-                barrier.wait(timeout=5)
-                observed = observe(ports[path], offer, body, origin, stop, True, capture_stream_details=True)
-                changed = [index for index, (a, b) in enumerate(zip(row["referenceTokenIds"], observed["tokenIds"]), 1)
-                           if a != b]
-                return {**observed, "offeredConcurrency": width, "repeat": wave["repeat"], "vector": vector,
-                        "isTarget": vector == plan["target"], "expectedTokenSha256": row["expectedTokenSha256"],
-                        "firstDifferentGeneratedToken": next(iter(changed), None)}
-
-            with ThreadPoolExecutor(max_workers=width) as pool:
-                futures = [pool.submit(send, slot, vector) for slot, vector in enumerate(wave["vectors"])]
-                outcomes.extend(future.result() for future in futures)
-        passes.append({"requestedMode": path, "outcomes": outcomes})
+    passes = [{"requestedMode": path, "outcomes": run_pass(plan, ports[path], f"{turn:02d}")}
+              for turn, path in enumerate(plan["pairedWorkerPortOrder"])]
     return {"kind": "sglang-token-drift-burst-client-observations", "schemaVersion": 1,
             "inputManifestSha256": expected_manifest, "passes": passes, "batchMembershipObserved": False,
             "workerModeAttested": False, "servingQualityVerdict": None}

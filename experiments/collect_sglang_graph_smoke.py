@@ -11,23 +11,26 @@ from time import sleep
 
 from dynosim.capture import json_bytes, sha256
 from .campaign_loop import DEFAULT_STATE, ROOT, now, write_json
+from .check_sglang_step_trace import FILES as STEP_TRACE_FILES, check as check_step
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
 from .sglang_graph_smoke import ORDERS, TRIAL_FILES, combine, readback
 
 
 PREFIX = "gb300-sglang-decode-graph-"
+STEP_TRACE_PREFIX = "gb300-sglang-step-trace-"
 CHECKER = ROOT / ".lake/build/bin/dyno-lean"
 
 
-def collect_order(state: Path, sequence: str) -> dict | None:
-    tracker = state / f"{PREFIX}{sequence}.json"
+def collect_order(state: Path, sequence: str, *, step_trace: bool = False) -> dict | None:
+    prefix = STEP_TRACE_PREFIX if step_trace else PREFIX
+    tracker = state / f"{prefix}{sequence}.json"
     if not tracker.is_file():
         return None
     job = json.loads(tracker.read_bytes())
     identifier = job["jobId"]
     if not isinstance(identifier, str) or not identifier.isascii() or not identifier.isdecimal() or job["sequence"] != sequence:
         raise ValueError("invalid SGLang allocation tracker")
-    target = state / f"{PREFIX}{sequence}" / identifier
+    target = state / f"{prefix}{sequence}" / identifier
     target.mkdir(parents=True, exist_ok=True)
     with (target / "collect.lock").open("a") as lock:
         try:
@@ -66,7 +69,8 @@ def collect_order(state: Path, sequence: str) -> dict | None:
             if not captures.exists():
                 archive = work / "capture.tar.gz"
                 # The four sealed allocation/launch files are already under arms.
-                files = sorted(name for name in TRIAL_FILES if not name.startswith("arms/"))
+                files = sorted(name for name in (STEP_TRACE_FILES if step_trace else TRIAL_FILES)
+                               if not name.startswith("arms/"))
                 with archive.open("wb") as stream:
                     subprocess.run([*SSH, f"cd {RUNTIME}/codesign-{identifier} && sha256sum --strict -c trial.sha256 "
                                     f">/dev/null && tar -czf - trial.sha256 {' '.join(files)} arms"],
@@ -75,7 +79,14 @@ def collect_order(state: Path, sequence: str) -> dict | None:
                     bundle.extractall(work / "captures", filter="data")
                 (work / "captures").rename(captures)
             try:
-                result = readback(captures, stage, work / "checked", CHECKER, identifier, sequence)
+                if step_trace:
+                    result = check_step(captures, stage, job["inputsManifestSha256"], identifier)
+                    if result["sequence"] != sequence:
+                        raise ValueError("SGLang diagnostic order differs from its tracker")
+                    result.update(slurmJobId=identifier, planSha256=job["planSha256"])
+                    (work / "checked").mkdir()
+                else:
+                    result = readback(captures, stage, work / "checked", CHECKER, identifier, sequence)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 write_json(target / "error.json", {"message": str(error)})
                 job.update(collection="check_failed", updatedAt=now())
@@ -89,12 +100,31 @@ def collect_order(state: Path, sequence: str) -> dict | None:
             return result
 
 
-def collect(state: Path) -> dict | None:
-    rows = [collect_order(state, sequence) for sequence in ORDERS]
+def combine_step_traces(rows: list[dict]) -> dict:
+    findings = {}
+    for row in rows:
+        cells = {}
+        for name, arm in row["arms"].items():
+            targets = arm["targetOffers"]
+            mismatches = [target for target in targets if target["firstDifferentGeneratedToken"] is not None]
+            cells[name] = {key: arm[key] for key in ("gpuUuid", "requestedMode", "offers", "completedOffers",
+                                                    "modeStepCounts")}
+            cells[name].update(targetOffers=len(targets),
+                               completedTargets=sum(target["offerStatus"] == "completed" for target in targets),
+                               targetMismatches=mismatches)
+        findings[row["sequence"]] = cells
+    return {"schemaVersion": 1, "kind": "gb300-sglang-step-diagnostic-pair",
+            "status": "checked_device_diagnostic", "slurmJobIds": [row["slurmJobId"] for row in rows],
+            "servingQualityVerdict": None, "orders": findings}
+
+
+def collect(state: Path, *, step_trace: bool = False) -> dict | None:
+    rows = [collect_order(state, sequence, step_trace=step_trace) for sequence in ORDERS]
     if not all(rows):
         return None
-    result = combine(rows)
-    path = state / f"{PREFIX}pair.json"
+    result = combine_step_traces(rows) if step_trace else combine(rows)
+    prefix = STEP_TRACE_PREFIX if step_trace else PREFIX
+    path = state / f"{prefix}pair.json"
     if not path.is_file() or json.loads(path.read_bytes()) != result:
         write_json(path, result)
     return result
@@ -104,10 +134,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
     parser.add_argument("--watch", action="store_true", help="poll only the two already-tracked experiments")
+    parser.add_argument("--step-trace", action="store_true", help="collect the targeted graph-token diagnostic")
     args = parser.parse_args()
     while True:
         try:
-            pair = collect(args.state)
+            pair = collect(args.state, step_trace=args.step_trace)
             if pair is not None:
                 print(pair["status"], pair["slurmJobIds"], flush=True)
                 return 0
@@ -118,7 +149,8 @@ def main() -> int:
         if not args.watch:
             return 0
         for sequence in ORDERS:
-            path = args.state / f"{PREFIX}{sequence}.json"
+            prefix = STEP_TRACE_PREFIX if args.step_trace else PREFIX
+            path = args.state / f"{prefix}{sequence}.json"
             if not path.is_file():
                 raise ValueError(f"missing tracker {path}")
             status = json.loads(path.read_bytes())["collection"]

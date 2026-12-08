@@ -46,7 +46,7 @@ python3 -m experiments.sglang_token_drift stage --output .lake/sglang-drift-diag
 
 The stage command produces `audit.json`, a `burst-plan.json` of frozen HTTP request bodies and reference token vectors, and an input manifest. The plan records the original job, plan and capture hashes. It contains eight waves at each of five offered concurrency levels. Each wave sends the frozen target together with zero, seven, eight, eleven or fifteen peers drawn from the original frozen prompts. The client waits for each wave to finish before starting the next. The levels around eight test a potential capture-size boundary in the original graph configuration, which captured 8 and 12 slots. The actual batch shape still needs engine instrumentation. [Graph configuration](sglang_decode_graph.py) · [Diagnostic builder](sglang_token_drift.py)
 
-For a future GPU diagnostic, expose two loopback Dynamo frontends, with one SGLang worker per frontend and the original model, image, prefill and KV limits. Configure one worker for eager decode and the other for full graph decode. Run the same packet again after exchanging the GPU assignments with fresh workers. Capture the model runner's actual successful decode mode, logical batch size and physical graph bucket for each step. At the scheduler, log the SGLang request ID and next generated-token position for each real member, with a step identifier shared with the model runner. Include the physical GPU UUID and keep warmup outside the measurements. These fields link a generated token from the target offer to its actual batch. [Pinned graph launch](prepare_sglang_graph_smoke.py)
+The client-only command can drive two independently configured localhost frontends. It runs eager, graph, graph and eager against the given ports. Use the instrumented packet below when determining which batch generated a particular token.
 
 ```bash
 packet=.lake/sglang-drift-diagnostic
@@ -56,4 +56,37 @@ python3 -m experiments.sglang_token_drift run \
   --eager-port 8000 --graph-port 8001 > "$packet/client-observations.json"
 ```
 
-The client runs eager, graph, graph and eager against the configured ports. Treat those labels as requested modes until the per-step evidence verifies them. Compare graph and eager outputs to the immutable eight-token reference separately in each realized batch and padding condition. A mismatch on a confirmed singleton would show that peers are unnecessary. A mismatch only with peers identifies a candidate condition to reproduce with pinned batches and a GPU swap. An exact targeted pass has limited power to rule out drift and does not clear the original all-offer quality gate. The original fixed-load crossover must pass after a candidate fix before using its ITL changes as a serving claim. [Checked pair](results/gb300-sglang-decode-graph-pair-4093902-4093905.json)
+## Trace the batch that generated token five
+
+The instrumented packet uses the checked container image, model configuration, Dynamo wheels, KV capacity and graph modes. It starts fresh one-GPU workers in separate passes. GPU 0 runs eager then graph and GPU 1 runs graph then eager in the ABBA packet. The BAAB packet reverses both orders. Each pass repeats each offered concurrency eight times. A second allocation may place the CUDA ordinals on different physical GPUs, so the readback reports the GPU UUID observed by each worker. [Packet builder](prepare_sglang_step_trace.py)
+
+The instrumented TP worker observes the actual return from the model forward. It associates the ordered scheduler request IDs and CPU-side sequence lengths with that step. For non-speculative decode, the next generated-token ordinal is the sequence length minus the prompt length plus one. A replay on nine logical requests may use a 12-slot graph. The trace records the actual replay key and bucket, and verifies that the independent ModelRunner mode counters saw the same number of forwards. Warmup precedes the trace window. [Step observer](sglang_step_trace.py) · [Readback](check_sglang_step_trace.py)
+
+```text
+TP worker's actual model forward return
+    ├── ordered SGLang request IDs + CPU sequence lengths → token positions
+    ├── observed replay key → actual graph bucket
+    └── CUDA device UUID → same physical GPU for eager and graph
+```
+
+The private stage is built from six exact SGLang source files extracted from the checked image. Their SHA-256 hashes and the image hash are recorded in the builder and sealed in each packet. The model runner overlay builds byte-for-byte as it did for jobs 4093902 and 4093905. Only the staged TP worker adds a new hook inside SGLang. The patched Dynamo launcher retains the checked startup geometry and moves from two live workers to one per diagnostic pass. The image and wheels are checked again by the staged launch script. [Exact source digests and staged configuration](prepare_sglang_step_trace.py)
+
+Rebuild with the six exact image source files arranged under the specified source directory.
+
+```bash
+python3 -m experiments.prepare_sglang_step_trace \
+  --base .lake/gb300-sglang-decode-graph-v2/abba \
+  --source "$pinned_sglang_srt_source" \
+  --burst .lake/gb300-sglang-token-drift/4093902-4093905 \
+  --output .lake/sglang-step-trace-new-abba --sequence abba
+```
+
+After the staged launch has a complete result, verify it against the packet manifest and the actual job ID.
+
+```bash
+python3 -m experiments.check_sglang_step_trace \
+  --captures "$capture_directory" --stage "$private_stage_directory" \
+  --manifest-sha256 "$sealed_stage_manifest_sha256" --job-id "$slurm_job_id"
+```
+
+Look for the same alternate token vector at a verified singleton, at a verified multi-request batch, or only in a specific real-size and graph-bucket combination. A singleton mismatch would show that the divergence can occur with no peers. The observer and burst pattern may affect which requests land in each batch. A targeted exact pass has limited power to rule out drift, and clearing the original all-offer quality gate still requires a matched fixed-load crossover after a candidate fix. [Checked pair](results/gb300-sglang-decode-graph-pair-4093902-4093905.json)
