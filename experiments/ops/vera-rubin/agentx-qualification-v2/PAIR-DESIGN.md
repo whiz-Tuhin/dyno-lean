@@ -14,4 +14,14 @@ For serving performance, report each run's native output-token rate normalized b
 
 The measured requests on 1504261 reused **97.984%** of reported prompt tokens. Their reported uncached portions were **1,633, 1,446, 1,961, and 556** tokens, or **5,596** in the entire measured set. The cold warmups reported **65,755** and **314,827** uncached tokens. This gives a concrete engagement check for the 8,192 → 16,384 candidate. Retain the cold and warm populations separately, and require direct scheduler evidence that the candidate uses the higher budget during measured turns. If a sustained run stays hot and never approaches the original budget, use the data to investigate prefix placement and scheduling waits at that operating point. The native records file matches the digest in the archived qualification receipt. [Retained aggregate evidence](../../../results/vera-rubin-agentx-qualification-1504261.json)
 
+The audit on Hecate 1509346 found **272,000 cached prompt tokens out of 277,596** on the four measured turns. The largest uncached portion of a measured turn was **1,961 tokens**. Two warmup requests each exceeded 8,192 uncached tokens. Concurrent measured requests can still exceed 8,192 in aggregate, so per-request cache usage is a workload check and the scheduler trace is the engagement check. The server reported all **786 measured completion tokens** as reasoning. The separate natural-quality check establishes the answer scores for its own prompts. [Checked token accounting](../../../results/vera-rubin-agentx-replay-audit-1509346.json) · [Natural-quality receipt](../../../results/vera-rubin-agentx-qualification-v2-1509346.json)
+
+The audit binds the native record digest and phase populations to the checked receipt and reports only aggregate token usage. Run it against the archived receipt and private native export.
+
+```sh
+python3 experiments/ops/vera-rubin/agentx-qualification-v2/audit_replay.py \
+  experiments/results/vera-rubin-agentx-qualification-v2-1509346.json \
+  /path/to/private/native/profile_export.jsonl
+```
+
 For attribution, confirm that candidate prefill steps exceed 8,192 tokens, and that the baseline has no such step. Compare direct scheduler-boundary records and effective KV capacities. The older aggregate engine histogram is unsuitable for this check. Lean can verify fixed-offer scheduler accounting when the direct events exist. The native profile measures agentic performance and the natural quality smoke remains a distinct gate. A direction that disappears on a second tray or stays within the repeated-setting variation needs further evidence before promotion.

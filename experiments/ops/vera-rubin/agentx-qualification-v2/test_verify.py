@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from audit_replay import USAGE, summarize, token_usage
 from verify import EOS_LOG, eos_policy, record_population
 
 
@@ -39,3 +40,22 @@ class NativeEvidenceTest(TestCase):
                 stream.write(json.dumps(rows[-1]) + "\n")
             with self.assertRaisesRegex(ValueError, "invalid timing, identity, or export phase"):
                 record_population(path)
+
+    def test_usage_keeps_uncached_prompt_and_reasoning_counts_separate(self):
+        counts = dict(prompt=9_000, cached=8_500, completion=8, reasoning=8, total=9_008)
+
+        def metrics(values):
+            return {USAGE[name]: {"value": value} for name, value in values.items()}
+
+        usage = token_usage(metrics(counts))
+        self.assertEqual(usage["uncached"], 500)
+        self.assertEqual(usage["reasoning"], 8)
+        empty = token_usage(metrics(counts | {"completion": 0, "reasoning": 0, "total": counts["prompt"]}))
+        self.assertEqual(summarize([usage, empty], 1)["requestsWithAllCompletionTokensReportedAsReasoning"], 1)
+        for name, impossible in (("cached", 9_001), ("reasoning", 9), ("total", 9_007), ("reasoning", True)):
+            with self.subTest(name=name, impossible=impossible):
+                with self.assertRaisesRegex(ValueError, "inconsistent token usage"):
+                    token_usage(metrics(counts | {name: impossible}))
+        del counts["cached"]
+        with self.assertRaisesRegex(ValueError, "missing token usage"):
+            token_usage(metrics(counts))

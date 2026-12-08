@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "kind": "vera-rubin-agentx-qualification-replay-audit",
+  "slurmJobId": "1509346",
+  "checkedReceiptSha256": "dc1dfdb5a8fe61af1964ca8044a3301003927bad4de4d4748dafdf34663be701",
+  "nativeRecordsSha256": "4bf5fd9a8ef15664f461e83113c11ef7e800f72feba19b38c953d49c95c39e68",
+  "referenceStepBudgetTokens": 8192,
+  "phaseUsage": {
+    "profiling": {
+      "requests": 4,
+      "traces": 1,
+      "promptTokens": 277596,
+      "cachedPromptTokens": 272000,
+      "uncachedPromptTokens": 5596,
+      "maximumUncachedPromptTokensPerRequest": 1961,
+      "requestsAboveReferenceStepBudget": 0,
+      "completionTokens": 786,
+      "reasoningTokens": 786,
+      "requestsWithAllCompletionTokensReportedAsReasoning": 4
+    },
+    "warmup": {
+      "requests": 4,
+      "traces": 2,
+      "promptTokens": 760783,
+      "cachedPromptTokens": 379904,
+      "uncachedPromptTokens": 380879,
+      "maximumUncachedPromptTokensPerRequest": 314827,
+      "requestsAboveReferenceStepBudget": 2,
+      "completionTokens": 4,
+      "reasoningTokens": 4,
+      "requestsWithAllCompletionTokensReportedAsReasoning": 4
+    }
+  }
+}
