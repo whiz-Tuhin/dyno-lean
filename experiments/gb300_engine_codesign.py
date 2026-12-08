@@ -311,11 +311,18 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     early_receive = "earlyReceiveCoreSha256" in plan
     capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
     fixed_decode_limit = plan.get("earlyReceiveFixedDecodeLimit")
+    profile_decode = (plan.get("earlyReceiveDeviceTrace") and args.output.name != "calibration"
+                      and arm in ("baseline", "engineOnly"))
     sglang_capacity = args.sglang_prefill_tokens
     advertised_budget = budget if sglang_capacity is None else sglang_capacity
     threshold, token_limit = queue_settings(args, arm, advertised_budget)
     output = args.output / arm
     output.mkdir()
+    if profile_decode:
+        from .vllm_decode_gpu_trace import RECEIPT, export_trace, profile_control
+
+        profile_dir = args.output.parent / "device-profiles" / arm
+        profile_dir.mkdir(parents=True)
     port = free_port()
     dump = output / "frontend-config.json"
     frontend = [
@@ -389,6 +396,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 prometheus.mkdir()
                 engine_env = {**env, "DYN_SYSTEM_PORT": str(metrics_port),
                               "PROMETHEUS_MULTIPROC_DIR": str(prometheus)}
+                engine_env.pop("DYNO_LEAN_DECODE_DEVICE_TRACE", None)
                 if device is not None:
                     engine_env["CUDA_VISIBLE_DEVICES"] = device
                 worker_args = worker
@@ -413,6 +421,12 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         if (limit := decode_admission_limit(arm, capacity_trial, fixed_decode_limit)) is not None:
                             worker_args[worker_args.index("--max-num-seqs") + 1] = str(DECODE_RUNNER_SLOTS)
                             worker_args.extend(["--max-num-active-seqs", str(limit)])
+                        if profile_decode:
+                            engine_env["DYNO_LEAN_DECODE_DEVICE_TRACE"] = "1"
+                            worker_args.extend(["--profiler-config", json.dumps({
+                                "profiler": "torch", "torch_profiler_dir": str(profile_dir),
+                                "torch_profiler_with_stack": False, "torch_profiler_dump_cuda_time_total": False,
+                            })])
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
                         role_commands[role] = worker_args
@@ -481,6 +495,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             stop = Event()
             samples = []
             monitor = Thread(target=sample_queue, args=(port, stop, samples))
+            if profile_decode:
+                profile_control(ports[1], start=True)
             monitor.start()
             try:
                 captured = capture(SimpleNamespace(arm=arm, port=port, router=runtime["router"],
@@ -489,6 +505,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 stop.set()
                 monitor.join()
                 (output / "queue-samples.json").write_bytes(json_bytes(samples))
+                if profile_decode:
+                    profile_control(ports[1], start=False)
             if any(child.poll() is not None for child in children):
                 raise RuntimeError("a serving process exited before the fixed observation window ended")
             if early_receive:
@@ -511,6 +529,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                                   "preemptionDelta": preemption_delta(initial, after)})
             (output / "engine-telemetry.json").write_bytes(json_bytes(telemetry))
             (output / "capture.json").write_bytes(json_bytes(captured))
+        if profile_decode:
+            export_trace(profile_dir, output / RECEIPT)
+            metric_names.append(RECEIPT)
         if capture_readiness:
             (output / readiness.name).write_bytes(readiness.read_bytes())
             metric_names.append(readiness.name)

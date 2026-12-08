@@ -121,6 +121,9 @@ def load_plan(path: Path) -> tuple[dict, str]:
     stream_details = plan.get("captureStreamDetails", False)
     if type(stream_details) is not bool or stream_details and fixed_limit != FIXED_DECODE_LIMIT:
         raise ValueError("chunk timing requires the fixed-capacity early-receive crossover")
+    device_trace = plan.get("earlyReceiveDeviceTrace", False)
+    if type(device_trace) is not bool or device_trace and (fixed_limit != FIXED_DECODE_LIMIT or stream_details):
+        raise ValueError("device tracing requires its separate fixed-capacity diagnostic")
     if type(capacity_trial) is not bool or capacity_trial and (not early or holdout_load != EARLY_RECEIVE_HOLDOUT_LOAD
                                                                or model_ref is not None):
         raise ValueError("the decode admission experiment requires the sealed 96-RPS workload")

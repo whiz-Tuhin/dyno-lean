@@ -32,6 +32,21 @@ def expiry_trace():
 
 
 class DynoLeanTests(unittest.TestCase):
+    def test_device_timeline_rejects_a_swap_or_a_missing_launch(self):
+        offer_ids = ["first", "second"]
+        expected = {"schemaVersion":1,"kind":"decode-device-workload","offerIds":offer_ids}
+        samples = [{"offerId":offer,"attemptId":f"attempt-{offer}","batchId":7,"kvUsableNs":4,
+                    "scheduledNs":5,"launchNs":8,"deviceStartNs":12,"deviceEndNs":14} for offer in offer_ids]
+        actual = {"schemaVersion":1,"kind":"decode-device-observations","samples":samples}
+        code, verdict = self.check("check-device-timeline", expected, actual)
+        self.assertEqual((code, verdict["details"]["checkedOffers"]), (0, 2))
+        samples[1]["launchNs"] = 9
+        code, verdict = self.check("check-device-timeline", expected, actual)
+        self.assertEqual((code, verdict["reason"]), (1, "invalid_decode_device_timeline"))
+        samples[1].pop("launchNs")
+        code, verdict = self.check("check-device-timeline", expected, actual)
+        self.assertEqual((code, verdict["status"]), (2, "invalid_input"))
+
     def check(self, command, *artifacts):
         with tempfile.TemporaryDirectory() as directory:
             paths = []

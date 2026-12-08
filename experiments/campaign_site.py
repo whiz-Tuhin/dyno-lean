@@ -16,7 +16,7 @@ from .collect_conditional_length_holdout import PREFIX as HOLDOUT_PREFIX
 from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
-from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, FIXED24_COHORT,
+from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, DEVICE_COHORT, FIXED24_COHORT,
                                    PREFIX as EARLY_RECEIVE, QWEN8B_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE
@@ -427,6 +427,8 @@ def snapshot(state: Path) -> dict:
             title = "GB300 early receive at 24 active decode requests"
         if prefix == STREAM_COHORT:
             title = "GB300 early receive with client chunk timing"
+        if prefix == DEVICE_COHORT:
+            title = "GB300 early receive with decode GPU trace"
         for order in ("abba", "baab"):
             kind = prefix + order
             if job := cluster_job(state, kind + ".json"):
@@ -436,7 +438,7 @@ def snapshot(state: Path) -> dict:
                     checked = linked_result(state, kind, job, tracker)
                     if checked.get("kind") == EARLY_RECEIVE + "order":
                         job["result"] = {key: checked[key] for key in ("qualityClear", "engagement", "signedAa", "signedContrasts")}
-                        for key in ("decodeCapacity", "fixedDecodeCapacity"):
+                        for key in ("decodeCapacity", "fixedDecodeCapacity", "deviceTiming"):
                             if key in checked:
                                 job["result"][key] = checked[key]
                         job["result"]["arms"] = {arm: early_receive_arm_summary(row)
@@ -595,6 +597,30 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": title, **agentx_serving})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": agentx_serving["jobId"],
+        }]}
+    if job := cluster_job(state, "vera-rubin-agentx-qualification-v2.json"):
+        title = "Hecate AgentX baseline qualification with a 4,096-token quality cap"
+        tracker = read(state / "vera-rubin-agentx-qualification-v2.json")
+        status = f"Slurm {job['state'].lower()} · fixed GSM8K and authored prompts"
+        if tracker.get("collection") == "checked":
+            status = "Checked · replay and quality smoke passed"
+        elif tracker.get("collection") == "gate_failed":
+            status = "Checked · qualification gate failed"
+        hardware_checks.append({"title": title, "collection": tracker.get("collection"), **job})
+        rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
+            "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
+        }]}
+    if job := cluster_job(state, "vera-rubin-native-output-controls.json"):
+        title = "Rhea same-tray native output controls"
+        tracker = read(state / "vera-rubin-native-output-controls.json")
+        status = f"Slurm {job['state'].lower()} · 8,192-token budget with fixed and default seeds"
+        result = tracker.get("result")
+        if tracker.get("collection") == "checked" and result:
+            status = f"Checked · {result['checkedOffers']} offers joined to native tokens"
+            job["result"] = {key: result[key] for key in ("checkedOffers", "sameNativeDifferentVisible", "bySamplingSeed")}
+        hardware_checks.append({"title": title, "collection": tracker.get("collection"), **job})
+        rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
+            "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
         }]}
     if scheduler_issue := cluster_job(state, RUBIN_SCHEDULER_ISSUE + ".json"):
         title = "Rhea same-setting scheduler-counter diagnostic"

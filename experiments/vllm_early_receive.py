@@ -92,7 +92,7 @@ class ReceiveGate:
         self.early = (batches, drained, dispatched + requests)
 
 
-def compose_core(source: Path, *, capture_capacity: bool = False) -> bytes:
+def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: bool = False) -> bytes:
     raw = source.read_bytes()
     if sha256(raw) != CORE_SOURCE_SHA256:
         raise ValueError("EngineCore does not match the measured GB300 image source")
@@ -114,7 +114,7 @@ def compose_core(source: Path, *, capture_capacity: bool = False) -> bytes:
     code = code[:start] + "    " + batch + code[end:]
     step = "        outputs, model_executed = self.step_fn()"
     scheduler = "self.scheduler" if capture_capacity else ""
-    return patch_source(code, (
+    code = patch_source(code, (
         (imports, "from experiments.vllm_early_receive import ReceiveGate\n" + imports),
         (init, init + f"\n        self._early_receive = ReceiveGate.from_env({scheduler})"),
         (step, "        gate = self._early_receive\n"
@@ -125,6 +125,35 @@ def compose_core(source: Path, *, capture_capacity: bool = False) -> bytes:
                "                self.output_queue.put_nowait(ready_output)\n"
                "            outputs, model_executed = self.step_with_batch_queue(early_receives=receives)\n"
                "        else:\n    " + step),
+    ), source.name)
+    if not device_trace:
+        return code
+    code = code.decode()
+    decode_init = "        self._early_receive = ReceiveGate.from_env(self.scheduler)"
+    remember = "        frontend_hashes = frontend_block_hashes(request, self.prefix_hash_config)"
+    update = "        engine_core_outputs = self.scheduler.update_from_output("
+    if code.count(update) != 2:
+        raise ValueError("expected both pinned scheduler result paths")
+    code = code.replace(update, "        if self._decode_markers is not None:\n"
+                                "            self._decode_markers.ready(model_output)\n" + update)
+    direct = "        future = self.model_executor.execute_model(scheduler_output, non_block=True)"
+    queued = ("                exec_future = self.model_executor.execute_model(\n"
+              "                    scheduler_output, non_block=True\n"
+              "                )")
+    return patch_source(code, (
+        (imports, "from experiments.vllm_decode_gpu_trace import DecodeMarkers\n" + imports),
+        (decode_init, decode_init + "\n        self._decode_markers = (DecodeMarkers()"
+         " if os.environ.get('DYNO_LEAN_DECODE_DEVICE_TRACE') == '1' else None)"),
+        (remember, "        if self._decode_markers is not None:\n"
+                   "            self._decode_markers.remember(request)\n" + remember),
+        (direct, "        future = (self._decode_markers.execute(self.model_executor, scheduler_output)\n"
+                 "                  if self._decode_markers is not None else\n"
+                 "                  self.model_executor.execute_model(scheduler_output, non_block=True))"),
+        (queued, "                exec_future = (\n"
+                 "                    self._decode_markers.execute(self.model_executor, scheduler_output)\n"
+                 "                    if self._decode_markers is not None else\n"
+                 "                    self.model_executor.execute_model(scheduler_output, non_block=True)\n"
+                 "                )"),
     ), source.name)
 
 

@@ -18,6 +18,8 @@ from .live_engine_codesign import (DECODE_RUNNER_SLOTS, EARLY_RECEIVE_HOLDOUT_LO
                                   EARLY_RECEIVE_QWEN8B_LOAD, compare, load_plan)
 from .live_http_ab import percentile
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
+from .vllm_decode_gpu_trace import RECEIPT as DEVICE_RECEIPT, summarize as summarize_device
+from .check_handoff_isolation import frontend_trace
 
 
 PREFIX = "gb300-early-receive-"
@@ -25,9 +27,10 @@ QWEN8B_COHORT = PREFIX + "qwen8b-"
 CAPACITY_COHORT = PREFIX + "capacity96-"
 FIXED24_COHORT = PREFIX + "fixed24-"
 STREAM_COHORT = PREFIX + "fixed24-stream-"
+DEVICE_COHORT = PREFIX + "fixed24-device-"
 COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FIXED24_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
-           STREAM_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD}
+           STREAM_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, DEVICE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD}
 TRIAL = {"plan.json", "inputs.sha256", "input-sha256.txt", "gpus.csv", "arms/allocation.json", "arms/launch-receipt.json"}
 TAILS = ("ttftMs", "meanItlMs", "responseMs", "dispatchDelayMs")
 PAIRS = (("baseline", "engineOnly"), ("routerOnly", "joint"))
@@ -57,6 +60,74 @@ def stream_timing(rows: list[dict]) -> dict:
 
     return {"fullWindow": summarize(completed),
             "steadyOffers": summarize([row for row in completed if 1_000_000 <= row["arrivalUs"] < 9_000_000])}
+
+
+def device_timing(arms: Path, plan: dict, launch: dict, output: Path, checker: Path) -> dict:
+    offers = {row["id"]: row for row in plan["requests"]}
+    arm_samples = {}
+    diagnostics = {}
+    for arm in ("baseline", "engineOnly"):
+        path = arms / arm / DEVICE_RECEIPT
+        raw = path.read_bytes()
+        if sha256(raw) != launch["arms"][arm]["files"][DEVICE_RECEIPT]:
+            raise ValueError("decode device evidence changed after capture")
+        observed = json.loads(raw)
+        if observed["kind"] != "vllm-decode-device-trace" or observed["schemaVersion"] != 1:
+            raise ValueError("unrecognized device profiler receipt")
+        completed = {row["id"] for row in json.loads((arms / arm / "capture.json").read_bytes())["outcomes"]
+                     if row["status"] == "completed" and row["tokenSha256"] == offers[row["id"]]["expectedTokenSha256"]}
+        traces, _ = frontend_trace(arms / arm / "frontend-request", {offer: offers[offer] for offer in completed})
+        context_to_offer = {trace["request_id"]: offer for offer, trace in traces.items()}
+        if len(context_to_offer) != len(traces):
+            raise ValueError("multiple offers share a Dynamo frontend request ID")
+        first = {}
+        for batch in observed["batches"]:
+            members = batch["members"]
+            if (len({attempt for attempt, _, _ in members}) != len(members)
+                    or any(type(tokens) is not int or tokens <= 0 for _, _, tokens in members)
+                    or sum(tokens for _, _, tokens in members) != batch["tokens"]):
+                raise ValueError("invalid scheduled device batch membership")
+            for attempt, context, _ in members:
+                offer = context_to_offer.get(context)
+                if offer in completed:
+                    previous = first.setdefault(offer, (attempt, batch))
+                    if previous[0] != attempt:
+                        raise ValueError("a frontend request maps to multiple device attempts")
+        samples = {}
+        for offer in offers:
+            if offer not in first:
+                continue
+            attempt, batch = first[offer]
+            ready = observed["readyByAttempt"].get(attempt)
+            if ready is None or "deviceStartUs" not in batch:
+                continue
+            scheduled, launch_time, start, end = (batch[field] for field in
+                                                  ("schedulerUs", "launchUs", "deviceStartUs", "deviceEndUs"))
+            samples[offer] = {"offerId": offer, "attemptId": attempt, "batchId": batch["batch"],
+                              "kvUsableNs": round(ready * 1000), "scheduledNs": round(scheduled * 1000),
+                              "launchNs": round(launch_time * 1000), "deviceStartNs": round(start * 1000),
+                              "deviceEndNs": round(end * 1000), "kvToBatchUs": scheduled - ready,
+                              "batchToCudaApiUs": launch_time - scheduled, "cudaApiToDeviceUs": start - launch_time,
+                              "kvToDeviceUs": start - ready}
+        expected = output / f"device-{arm}-workload.json"
+        expected.write_bytes(json_bytes({"schemaVersion": 1, "kind": "decode-device-workload", "offerIds": list(samples)}))
+        evidence = output / f"device-{arm}-observations.json"
+        evidence.write_bytes(json_bytes({"schemaVersion": 1, "kind": "decode-device-observations",
+                                         "samples": list(samples.values())}))
+        checked = subprocess.run([checker, "check-device-timeline", expected, evidence], capture_output=True, timeout=30)
+        verdict = json.loads(checked.stdout)
+        if checked.returncode or verdict.get("details", {}).get("checkedOffers") != len(samples):
+            raise ValueError(f"Lean rejected the joined device timeline for {arm}")
+        arm_samples[arm] = samples
+        diagnostics[arm] = {"batchMarkers": len(observed["batches"]),
+                            "batchesWithDevice": sum("deviceStartUs" in batch for batch in observed["batches"]),
+                            "firstScheduledOffers": len(first), "joinedOffers": len(samples),
+                            "rawTraceSha256": observed["rawTraceSha256"], "leanVerdict": verdict}
+    common = [offer for offer in offers if all(offer in samples for samples in arm_samples.values())]
+    return {"offered": len(offers), "pairedOffers": len(common), "coverageClear": len(common) * 10 >= len(offers) * 9,
+            "arms": diagnostics,
+            "pairedMediansMs": {arm: summarize_device([samples[offer] for offer in common])
+                                for arm, samples in arm_samples.items()} if common else {}}
 
 
 def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, sequence: str) -> dict:
@@ -120,6 +191,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
 
     aa = checked(calibration, plan["calibrationOrder"], True)
     ab = checked(launch_path, plan["armOrder"], False)
+    device = device_timing(arms, plan, launch, output, checker) if plan.get("earlyReceiveDeviceTrace") else None
     quality = all(score["qualityReferenceComplete"] and all(row["qualityMismatches"] == 0
                   for row in score["arms"].values()) for score in (aa, ab))
     engagement = {arm: result["earlyReceive"] for arm, result in ab["gb300"]["arms"].items()}
@@ -147,13 +219,15 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     return {"schemaVersion": 1, "kind": PREFIX + "order", "slurmJobId": job, "sequence": sequence, "planSha256": plan_sha,
             "matchedInputs": {key: plan[key] for key in ("earlyReceiveCoreSha256", "earlyReceiveSourcePlanSha256",
                                                         "nativeCoreSha256", "modelConfigSha256", "runtimeInputSha256",
-                                                        "earlyReceiveModelReferenceSha256", "captureStreamDetails")
+                                                        "earlyReceiveModelReferenceSha256", "captureStreamDetails",
+                                                        "earlyReceiveDeviceTrace")
                               if key in plan},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
             "signedContrasts": [ab["leanVerdict"]["details"][name] for name in ("firstEngineContrast", "secondEngineContrast")],
             "calibration": aa, "comparison": ab,
             **({"streamTiming": streams} if has_stream else {}),
+            **({"deviceTiming": device} if device is not None else {}),
             **({evidence_key: capacity_evidence} if capacity_evidence else {}),
             **({"offeredRate": plan["earlyReceiveLoadRps"]} if "earlyReceiveLoadRps" in plan else {})}
 
@@ -190,7 +264,11 @@ def combine(records: list[dict]) -> dict:
             counts["comparison"].extend(change(row["comparison"]["arms"], *pair) for pair in PAIRS)
     tails_clear = all(None not in row["comparison"] + row["calibration"]
                       and max(row["comparison"]) <= max(map(abs, row["calibration"])) for row in tail_deltas.values())
-    if quality and engaged and capacity_engaged and disjoint and tails_clear and all(delta > drift for delta in pairs):
+    device_diagnostic = records[0]["matchedInputs"].get("earlyReceiveDeviceTrace")
+    if device_diagnostic:
+        status = ("checked_device_diagnostic" if quality and engaged and capacity_engaged and disjoint
+                  and all(row["deviceTiming"]["coverageClear"] for row in records) else "inconclusive")
+    elif quality and engaged and capacity_engaged and disjoint and tails_clear and all(delta > drift for delta in pairs):
         status = "qualified_gain"
     elif quality and engaged and capacity_engaged and disjoint and all(delta < -drift for delta in pairs):
         status = "qualified_regression"
@@ -203,14 +281,16 @@ def combine(records: list[dict]) -> dict:
             **({"decodeCapacityEngaged": capacity_engaged} if capacity_trial else {}),
             **({"fixedDecodeCapacityEngaged": capacity_engaged} if fixed_capacity else {}),
             **({"streamTimingChecked": True} if records[0]["matchedInputs"].get("captureStreamDetails") else {}),
+            **({"deviceTiming": {row["sequence"]: row["deviceTiming"] for row in records}} if device_diagnostic else {}),
             **({"offeredRate": records[0]["offeredRate"]} if "offeredRate" in records[0] else {})}
 
 
 def matches_cohort(receipt: dict, prefix: str) -> bool:
     return (receipt.get("offeredRate") == COHORTS[prefix]
             and ("decodeCapacity" in receipt) == (prefix == CAPACITY_COHORT)
-            and ("fixedDecodeCapacity" in receipt) == (prefix in {FIXED24_COHORT, STREAM_COHORT})
-            and ("streamTiming" in receipt) == (prefix == STREAM_COHORT))
+            and ("fixedDecodeCapacity" in receipt) == (prefix in {FIXED24_COHORT, STREAM_COHORT, DEVICE_COHORT})
+            and ("streamTiming" in receipt) == (prefix == STREAM_COHORT)
+            and ("deviceTiming" in receipt) == (prefix == DEVICE_COHORT))
 
 
 def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | None:

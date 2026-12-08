@@ -74,19 +74,20 @@ def qwen8b_planned_load(plan: dict, reference_bytes: bytes) -> dict:
 
 def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: bool = False,
           qwen8b_reference: bool = False, qwen8b_inputs: Path | None = None,
-          decode_capacity: bool = False, fixed_decode_crossover: bool = False, stream_timing: bool = False) -> None:
+          decode_capacity: bool = False, fixed_decode_crossover: bool = False, stream_timing: bool = False,
+          device_trace: bool = False) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
-    fixed_limit = FIXED_DECODE_LIMIT if fixed_decode_crossover or stream_timing else None
+    fixed_limit = FIXED_DECODE_LIMIT if fixed_decode_crossover or stream_timing or device_trace else None
     with TemporaryDirectory(dir=output.parent) as folder:
         common = Path(folder) / "common"
         common.mkdir()
-        core = compose_core(core_source, capture_capacity=decode_capacity or fixed_limit is not None)
+        core = compose_core(core_source, capture_capacity=decode_capacity or fixed_limit is not None, device_trace=device_trace)
         (common / "core.py").write_bytes(core)
         (common / "runtime-inputs.sha256").write_text("".join(
             f"{source['runtimeInputSha256'][key]}  {name}\n" for key, name in RUNTIME_FILES.items()))
-        for name in (*RUNNER_FILES, "experiments/vllm_early_receive.py"):
+        for name in (*RUNNER_FILES, "experiments/vllm_early_receive.py", "experiments/vllm_decode_gpu_trace.py"):
             target = common / "runner" / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
@@ -112,6 +113,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
                 plan["earlyReceiveFixedDecodeLimit"] = fixed_limit
             if stream_timing:
                 plan["captureStreamDetails"] = True
+            if device_trace:
+                plan["earlyReceiveDeviceTrace"] = True
             if qwen8b_reference:
                 plan = reference_plan(plan)
             if qwen8b_inputs is not None:
@@ -142,7 +145,9 @@ if __name__ == "__main__":
     mode.add_argument("--decode-capacity", action="store_true")
     mode.add_argument("--fixed-decode-crossover", action="store_true")
     mode.add_argument("--stream-timing", action="store_true")
+    mode.add_argument("--device-trace", action="store_true")
     args = parser.parse_args()
     stage(args.source_plan, args.core_source, args.output, holdout_load=args.holdout_load,
           qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs, decode_capacity=args.decode_capacity,
-          fixed_decode_crossover=args.fixed_decode_crossover, stream_timing=args.stream_timing)
+          fixed_decode_crossover=args.fixed_decode_crossover, stream_timing=args.stream_timing,
+          device_trace=args.device_trace)

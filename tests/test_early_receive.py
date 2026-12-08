@@ -1,4 +1,5 @@
 from collections import deque
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,9 +10,30 @@ from unittest.mock import Mock
 
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
+from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches
 
 
 class EarlyReceiveTests(unittest.TestCase):
+    def test_device_trace_needs_the_same_launching_thread_and_cuda_correlation(self):
+        def event(name, category, start, duration, *, pid=7, tid=8, **args):
+            return {"ph":"X", "name":name, "cat":category, "ts":start, "dur":duration,
+                    "pid":pid, "tid":tid, "args":args}
+
+        events = [
+            event(READY + json.dumps(["retry"]), "user_annotation", 10, 1),
+            event(BATCH + json.dumps([3, 1, [["retry", "dynamo-id", 1]]]), "user_annotation", 20, 3),
+            event(BATCH + json.dumps([4, 1, [["other", "other-id", 1]]]), "user_annotation", 30, 3),
+            event("cudaGraphLaunch", "cuda_runtime", 21, 1, correlation=15),
+            event("cudaLaunchKernel", "cuda_runtime", 31, 1, tid=9, correlation=16),
+            event("actual_graph_kernel", "kernel", 25, 4, pid=0, correlation=15),
+            event("other_worker_kernel", "kernel", 32, 5, pid=0, correlation=16),
+        ]
+        batches, ready = decode_batches(events)
+        self.assertEqual(ready, {"retry": 10})
+        self.assertEqual((batches[0]["batch"], batches[0]["deviceStartUs"], batches[0]["deviceEndUs"]), (3, 25, 29))
+        self.assertEqual(batches[0]["launchMode"], "graph")
+        self.assertNotIn("deviceStartUs", batches[1])
+
     def test_inspects_copy_readiness_only_for_current_successful_receives(self):
         gate = object.__new__(ReceiveGate)
         gate.enabled, gate.copy_pending, gate.waiting = True, 0, "waiting"

@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import DynamoVerification.DecodeReadiness
+import DynamoVerification.DeviceTimeline
 import DynamoVerification.EngineReplay
 import DynamoVerification.Envelope
 import DynamoVerification.Expiry
@@ -415,6 +416,24 @@ private def checkCoDesign (workload observations : Json) : Except String Verdict
 
 def checkCoDesignArtifacts (workload observations : Json) : Verdict :=
   match checkCoDesign workload observations with
+  | .ok verdict => verdict
+  | .error message => invalidInput message
+
+private def checkDeviceTimeline (workload observations : Json) : Except String Verdict := do
+  header workload "decode-device-workload"
+  header observations "decode-device-observations"
+  let offers : List String ← field workload "offerIds"
+  let samples ← rows observations "samples" fun row => do
+    let entry : DeviceTimeline.Observation := ⟨← field row "offerId", ← field row "attemptId",
+      ← field row "batchId", ← field row "kvUsableNs", ← field row "scheduledNs",
+      ← field row "launchNs", ← field row "deviceStartNs", ← field row "deviceEndNs"⟩
+    pure entry
+  if DeviceTimeline.check offers samples then
+    return ⟨.accepted, "decode_device_timeline_conforms", [("checkedOffers", toJson samples.length)], none⟩
+  return ⟨.rejected, "invalid_decode_device_timeline", [], none⟩
+
+def checkDeviceTimelineArtifacts (workload observations : Json) : Verdict :=
+  match checkDeviceTimeline workload observations with
   | .ok verdict => verdict
   | .error message => invalidInput message
 
