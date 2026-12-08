@@ -19,7 +19,7 @@ from .live_engine_codesign import (DECODE_RUNNER_SLOTS, EARLY_RECEIVE_HOLDOUT_LO
 from .live_http_ab import percentile
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 from .vllm_decode_gpu_trace import RECEIPT as DEVICE_RECEIPT, summarize as summarize_device
-from .vllm_decode_graph import output_profile
+from .vllm_decode_graph import output_profile, paired_outputs
 from .check_handoff_isolation import frontend_trace
 from .check_passive_handoff import check_phase as check_handoff_phase, compare_pairs as compare_handoff_pairs
 
@@ -27,6 +27,7 @@ from .check_passive_handoff import check_phase as check_handoff_phase, compare_p
 PREFIX = "gb300-early-receive-"
 QWEN8B_COHORT = PREFIX + "qwen8b-"
 GRAPH_COHORT = PREFIX + "qwen8b-graph-"
+NATIVE_GRAPH_COHORT = PREFIX + "qwen8b-native-graph-"
 CAPACITY_COHORT = PREFIX + "capacity96-"
 FIXED24_COHORT = PREFIX + "fixed24-"
 STREAM_COHORT = PREFIX + "fixed24-stream-"
@@ -36,7 +37,7 @@ FORWARD_COHORT = PREFIX + "fixed24-forward-"
 OUTPUT_COHORT = PREFIX + "fixed24-output-"
 PRIORITY_COHORT = PREFIX + "fixed24-priority-"
 COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
-           GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
+           GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD, NATIVE_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FIXED24_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            STREAM_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, DEVICE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            PASSIVE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FORWARD_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
@@ -173,6 +174,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     forward_runner = plan.get("earlyReceiveForwardRunnerSha256")
     output_runner = plan.get("earlyReceiveFirstOutputSha256")
     graph_runner = plan.get("earlyReceiveGraphRunnerSha256")
+    native_graph_attention = plan.get("earlyReceiveGraphNativeAttention", False)
     expected_hashes = [*(plan["runtimeInputSha256"][name] for name in ("image", "frontendWheel", "runtimeWheel")),
                        plan["earlyReceiveCoreSha256"]]
     if handoff_worker:
@@ -200,6 +202,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     has_stream = plan.get("captureStreamDetails", False)
     streams = {}
     graph_quality = {}
+    attention_matches = {}
 
     def checked(path: Path, names: list[str], calibration_only: bool) -> dict:
         captures = [path.parent / name / "capture.json" for name in names]
@@ -220,6 +223,10 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             phase = "calibration" if calibration_only else "comparison"
             graph_quality[phase] = {name: output_profile(reference_document["references"], rows)
                                     for name, rows in observations.items()}
+        if native_graph_attention:
+            pairs = (("baseline", "routerOnly"),) if calibration_only else PAIRS
+            attention_matches[phase] = [{"baseline": a, "candidate": b,
+                                         **paired_outputs(observations[a], observations[b])} for a, b in pairs]
         return checked_result
 
     aa = checked(calibration, plan["calibrationOrder"], True)
@@ -269,7 +276,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                                                         "earlyReceiveModelReferenceSha256", "captureStreamDetails",
                                                         "earlyReceiveDeviceTrace", "earlyReceiveHandoffWorkerSha256",
                                                         "earlyReceiveForwardRunnerSha256", "earlyReceiveFirstOutputSha256",
-                                                        "earlyReceivePriorityTrial", "earlyReceiveGraphRunnerSha256")
+                                                        "earlyReceivePriorityTrial", "earlyReceiveGraphRunnerSha256",
+                                                        "earlyReceiveGraphNativeAttention")
                               if key in plan},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
@@ -277,6 +285,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             "calibration": aa, "comparison": ab,
             **({"streamTiming": streams} if has_stream else {}),
             **({"decodeGraphQuality": graph_quality} if graph_runner else {}),
+            **({"withinDecodeAttention": attention_matches} if native_graph_attention else {}),
             **({"deviceTiming": device} if device is not None else {}),
             **({"passiveTiming": handoff} if handoff is not None else {}),
             **({evidence_key: capacity_evidence} if capacity_evidence else {}),
@@ -330,6 +339,7 @@ def combine(records: list[dict]) -> dict:
     device_diagnostic = records[0]["matchedInputs"].get("earlyReceiveDeviceTrace")
     priority_trial = records[0]["matchedInputs"].get("earlyReceivePriorityTrial", False)
     graph_trial = bool(records[0]["matchedInputs"].get("earlyReceiveGraphRunnerSha256"))
+    native_graph_attention = bool(records[0]["matchedInputs"].get("earlyReceiveGraphNativeAttention"))
     passive_diagnostic = records[0]["matchedInputs"].get("earlyReceiveHandoffWorkerSha256")
     forward_diagnostic = records[0]["matchedInputs"].get("earlyReceiveForwardRunnerSha256")
     output_diagnostic = records[0]["matchedInputs"].get("earlyReceiveFirstOutputSha256")
@@ -379,6 +389,8 @@ def combine(records: list[dict]) -> dict:
                         "controlP95MeanItlMs": max(map(abs, controls)) / 1_000_000 if len(controls) == 2 else None,
                         "goodputWithinControls": min(pairs) >= -drift, "leanInputs": trial,
                         "leanVerdict": check_latency_gate(trial, "check-decode-graph")}
+        if native_graph_attention:
+            decode_graph["withinAttention"] = {row["sequence"]: row["withinDecodeAttention"] for row in records}
     if device_diagnostic:
         status = ("checked_device_diagnostic" if quality and engaged and capacity_engaged and disjoint
                   and all(row["deviceTiming"]["coverageClear"] for row in records) else "inconclusive")
@@ -417,7 +429,8 @@ def matches_cohort(receipt: dict, prefix: str) -> bool:
             and ("earlyReceiveForwardRunnerSha256" in receipt["matchedInputs"]) == (prefix in {FORWARD_COHORT, OUTPUT_COHORT})
             and ("earlyReceiveFirstOutputSha256" in receipt["matchedInputs"]) == (prefix == OUTPUT_COHORT)
             and bool(receipt["matchedInputs"].get("earlyReceivePriorityTrial")) == (prefix == PRIORITY_COHORT)
-            and bool(receipt["matchedInputs"].get("earlyReceiveGraphRunnerSha256")) == (prefix == GRAPH_COHORT))
+            and bool(receipt["matchedInputs"].get("earlyReceiveGraphRunnerSha256")) == (prefix in {GRAPH_COHORT, NATIVE_GRAPH_COHORT})
+            and bool(receipt["matchedInputs"].get("earlyReceiveGraphNativeAttention")) == (prefix == NATIVE_GRAPH_COHORT))
 
 
 def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | None:
@@ -467,7 +480,7 @@ def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | No
             temp = Path(folder)
             if not captures.exists():
                 archive = temp / "capture.tar.gz"
-                files = TRIAL | {"model-inputs.sha256"} if prefix in {QWEN8B_COHORT, GRAPH_COHORT} else TRIAL
+                files = TRIAL | {"model-inputs.sha256"} if prefix in {QWEN8B_COHORT, GRAPH_COHORT, NATIVE_GRAPH_COHORT} else TRIAL
                 with archive.open("wb") as output:
                     subprocess.run([*SSH, f"cd {RUNTIME}/codesign-{identifier} && sha256sum --strict -c trial.sha256 >/dev/null "
                                     f"&& tar -czf - trial.sha256 {' '.join(sorted(files))} arms"],

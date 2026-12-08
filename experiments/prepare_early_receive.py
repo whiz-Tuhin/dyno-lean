@@ -81,7 +81,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
           qwen8b_reference: bool = False, qwen8b_inputs: Path | None = None,
           decode_capacity: bool = False, fixed_decode_crossover: bool = False, stream_timing: bool = False,
           device_trace: bool = False, passive_handoff: Path | None = None, forward_events: Path | None = None,
-          first_output: Path | None = None, priority_output: bool = False, graph_runner: Path | None = None) -> None:
+          first_output: Path | None = None, priority_output: bool = False, graph_runner: Path | None = None,
+          native_graph_attention: bool = False) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
@@ -91,6 +92,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
         raise ValueError("first output requires the pinned forward runner")
     if graph_runner is not None and qwen8b_inputs is None:
         raise ValueError("decode graph comparison requires the qualified Qwen3-8B reference")
+    if native_graph_attention and graph_runner is None:
+        raise ValueError("native FlashInfer attention requires a sealed graph runner")
     fixed_limit = FIXED_DECODE_LIMIT if any((fixed_decode_crossover, stream_timing, device_trace, passive_handoff,
                                            priority_output)) else None
     with TemporaryDirectory(dir=output.parent) as folder:
@@ -124,7 +127,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
             shutil.copyfile(ROOT / "experiments/ops" / name, common / target)
         packet = Path(folder) / "packet"
         packet.mkdir()
-        variant = {"priority_trial": priority_output, "graph_trial": graph is not None}
+        variant = {"priority_trial": priority_output, "graph_trial": graph is not None,
+                   "native_graph_attention": native_graph_attention}
         router, engine_baseline = early_receive_factors("baseline", decode_capacity, fixed_limit, **variant)
         _, engine_candidate = early_receive_factors("engineOnly", decode_capacity, fixed_limit, **variant)
         orders = {"reference": EARLY_RECEIVE_ORDERS["abba"]} if qwen8b_reference else EARLY_RECEIVE_ORDERS
@@ -155,6 +159,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
                 plan["earlyReceiveFirstOutputSha256"] = sha256(output_runner)
             if graph is not None:
                 plan["earlyReceiveGraphRunnerSha256"] = sha256(graph)
+            if native_graph_attention:
+                plan["earlyReceiveGraphNativeAttention"] = True
             if qwen8b_reference:
                 plan = reference_plan(plan)
             if qwen8b_inputs is not None:
@@ -191,9 +197,11 @@ if __name__ == "__main__":
     parser.add_argument("--forward-events", type=Path, metavar="PINNED_GPU_MODEL_RUNNER")
     parser.add_argument("--first-output", type=Path, metavar="PINNED_ASYNC_UTILS")
     parser.add_argument("--graph-runner", type=Path, metavar="PINNED_GPU_MODEL_RUNNER")
+    parser.add_argument("--native-graph-attention", action="store_true")
     args = parser.parse_args()
     stage(args.source_plan, args.core_source, args.output, holdout_load=args.holdout_load,
           qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs, decode_capacity=args.decode_capacity,
           fixed_decode_crossover=args.fixed_decode_crossover, stream_timing=args.stream_timing,
           device_trace=args.device_trace, passive_handoff=args.passive_handoff, forward_events=args.forward_events,
-          first_output=args.first_output, priority_output=args.priority_output, graph_runner=args.graph_runner)
+          first_output=args.first_output, priority_output=args.priority_output, graph_runner=args.graph_runner,
+          native_graph_attention=args.native_graph_attention)

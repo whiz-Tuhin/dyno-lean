@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 
 from dynosim.capture import json_bytes, sha256
@@ -22,21 +23,33 @@ def settings(candidate: bool) -> dict:
             "cudagraph_capture_sizes": CAPTURE_SIZES, "max_cudagraph_capture_size": max(CAPTURE_SIZES)}
 
 
-def decode_arguments(worker: list[str], candidate: bool) -> list[str]:
-    return [*(arg for arg in worker if arg != "--enforce-eager"),
-            "--compilation-config", json.dumps(settings(candidate)),
-            "--kernel-config", json.dumps({"enable_jit_warmup": False}),
-            "--num-gpu-blocks-override", str(DECODE_KV_BLOCKS)]
+def decode_arguments(worker: list[str], candidate: bool, *, native_attention: bool = False) -> list[str]:
+    arguments = [*(arg for arg in worker if arg != "--enforce-eager"),
+                 "--compilation-config", json.dumps(settings(candidate)),
+                 "--kernel-config", json.dumps({"enable_jit_warmup": False}),
+                 "--num-gpu-blocks-override", str(DECODE_KV_BLOCKS)]
+    if native_attention:
+        arguments.extend(["--attention-config", json.dumps({"use_trtllm_attention": False})])
+    return arguments
 
 
-def check_arguments(workers: dict, candidate: bool, blocks: list[int]) -> None:
+def check_arguments(workers: dict, candidate: bool, blocks: list[int], *, native_attention: bool = False) -> None:
     prefill, decode = workers["prefill"], workers["decode"]
     expected = {"--compilation-config": settings(candidate), "--kernel-config": {"enable_jit_warmup": False},
                 "--num-gpu-blocks-override": DECODE_KV_BLOCKS}
+    if native_attention:
+        expected["--attention-config"] = {"use_trtllm_attention": False}
     if ("--enforce-eager" not in prefill or "--enforce-eager" in decode or blocks != [DECODE_KV_BLOCKS] * 2
             or any(decode.count(flag) != 1 or json.loads(decode[decode.index(flag) + 1]) != value
                    for flag, value in expected.items())):
         raise ValueError("the measured workers did not use the sealed decode graph and KV settings")
+
+
+def check_native_backend(log: Path) -> str:
+    modes = set(re.findall(r"FlashInfer resolved query dtypes: .*?decode_backend=([\w-]+),", log.read_text()))
+    if modes != {"flashinfer-native"}:
+        raise ValueError(f"expected native FlashInfer decode, observed {sorted(modes)}")
+    return "flashinfer-native"
 
 
 def record(mode: str) -> None:
@@ -69,6 +82,13 @@ def output_profile(reference: list[dict], outcomes: list[dict]) -> dict:
             "changedPrompts": [{"promptOrdinal": ordinal, "changedOffers": len(positions),
                                  "firstDifferingTokenPositions": sorted(set(positions))}
                                 for ordinal, positions in sorted(differences.items())]}
+
+
+def paired_outputs(control: list[dict], candidate: list[dict]) -> dict:
+    baseline = {row["id"]: row["tokenIds"] for row in control if row["status"] == "completed"}
+    treatment = {row["id"]: row["tokenIds"] for row in candidate if row["status"] == "completed"}
+    common = baseline.keys() & treatment.keys()
+    return {"comparedOffers": len(common), "changedOffers": sum(baseline[key] != treatment[key] for key in common)}
 
 
 def instrument_runner(source: Path) -> bytes:

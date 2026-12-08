@@ -258,6 +258,12 @@ Jobs `4092983` and `4092984` completed all **2,880 offers**, including the contr
 
 The exact-output gate failed. Each graph arm changed **30 of 240 outputs**, and every eager output matched the frozen reference. The same six of 48 prompts changed on all five repeats in all four graph arms. Their first differing token was at positions **2–6**. For each prompt, the graph-generated sequence was identical across repeats and both orders. Both modes selected FlashInfer with the `trtllm-gen` decode backend. The experiment isolates the graph policy at the serving boundary and leaves the kernel-level source of those token differences open. Lean returned **inconclusive** and issued no reward. [ABBA 4092983](results/gb300-early-receive-qwen8b-graph-abba-4092983.json) · [BAAB 4092984](results/gb300-early-receive-qwen8b-graph-baab-4092984.json) · [Checked pair and prompt-level diagnosis](results/gb300-early-receive-qwen8b-graph-pair-4092983-4092984.json)
 
+### Native FlashInfer decode graph experiment
+
+This follow-up keeps the Qwen3-8B prompts, 24 requests/s arrival schedule, reference tokens, prefill worker, and graph capture sizes fixed. Both decode arms set `use_trtllm_attention=false` and must report `flashinfer-native` in the pinned worker log. Only `NONE` versus `FULL_DECODE_ONLY` changes within this pair. [vLLM attention backend settings](https://docs.vllm.ai/en/latest/design/attention_backends/)
+
+The collector checks every arm against the original eager reference and also compares native eager and native graph token-for-token for the same offer. If both native arms change the same outputs, the backend switch accounts for those differences within this matrix. If the native graph arm changes further outputs, the graph-dependent difference persists with that backend. A serving gain still requires the original exact outputs and the predeclared graph replay, latency, and goodput gates.
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

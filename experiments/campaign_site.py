@@ -16,7 +16,7 @@ from .collect_conditional_length_holdout import PREFIX as HOLDOUT_PREFIX
 from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
-from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, DEVICE_COHORT, FIXED24_COHORT, GRAPH_COHORT,
+from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, DEVICE_COHORT, FIXED24_COHORT, GRAPH_COHORT, NATIVE_GRAPH_COHORT,
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
                                    QWEN8B_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
@@ -424,6 +424,8 @@ def snapshot(state: Path) -> dict:
             title += " on Qwen3-8B"
         if prefix == GRAPH_COHORT:
             title = "GB300 early receive with decode-only CUDA graphs on Qwen3-8B"
+        if prefix == NATIVE_GRAPH_COHORT:
+            title = "GB300 early receive with native FlashInfer decode graphs"
         if prefix == CAPACITY_COHORT:
             title = "GB300 decode admission at 96 requests/s"
         if prefix == FIXED24_COHORT:

@@ -12,7 +12,7 @@ from experiments.check_passive_handoff import compare_pairs, forward_bounds, out
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
 from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches, encode_marker
-from experiments.vllm_decode_graph import DECODE_KV_BLOCKS, check_arguments, decode_arguments
+from experiments.vllm_decode_graph import DECODE_KV_BLOCKS, check_arguments, check_native_backend, decode_arguments, paired_outputs
 from experiments.vllm_passive_handoff import HandoffTrace
 from experiments.vllm_first_output import FirstOutput
 
@@ -29,6 +29,29 @@ class EarlyReceiveTests(unittest.TestCase):
             check_arguments(workers, False, [DECODE_KV_BLOCKS] * 2)
         with self.assertRaisesRegex(ValueError, "sealed decode graph"):
             check_arguments(workers, True, [DECODE_KV_BLOCKS, DECODE_KV_BLOCKS - 1])
+
+    def test_native_flashinfer_requires_both_the_flag_and_the_observed_backend(self):
+        prefill = ["python", "--enforce-eager"]
+        decode = decode_arguments(prefill, True, native_attention=True)
+        check_arguments({"prefill": prefill, "decode": decode}, True, [DECODE_KV_BLOCKS] * 2, native_attention=True)
+        with self.assertRaisesRegex(ValueError, "sealed decode graph"):
+            check_arguments({"prefill": prefill, "decode": decode_arguments(prefill, True)}, True,
+                            [DECODE_KV_BLOCKS] * 2, native_attention=True)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "decode.log"
+            path.write_text("FlashInfer resolved query dtypes: prefill=bf16, decode=bf16, decode_backend=flashinfer-native, arch=sm103\n")
+            self.assertEqual(check_native_backend(path), "flashinfer-native")
+            with path.open("a") as stream:
+                stream.write("FlashInfer resolved query dtypes: prefill=bf16, decode=bf16, decode_backend=trtllm-gen, arch=sm103\n")
+            with self.assertRaisesRegex(ValueError, "expected native FlashInfer"):
+                check_native_backend(path)
+
+    def test_graph_quality_comparison_joins_the_same_offer_and_excludes_missing_results(self):
+        old = [{"id": "first", "status": "completed", "tokenIds": [9, 7]},
+               {"id": "second", "status": "completed", "tokenIds": [9, 8]}]
+        new = [{"id": "second", "status": "timeout"},
+               {"id": "first", "status": "completed", "tokenIds": [9, 8]}]
+        self.assertEqual(paired_outputs(old, new), {"comparedOffers": 1, "changedOffers": 1})
 
     def test_first_token_priority_only_inspects_cpu_samples_after_the_copy_is_ready(self):
         class Output(SimpleNamespace):
