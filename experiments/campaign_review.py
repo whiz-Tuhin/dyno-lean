@@ -14,9 +14,10 @@ import subprocess
 
 from . import (
     campaign_loop, collect_conditional_length_holdout, collect_conditional_trial,
-    collect_loaded_decode_readiness, collect_rubin_budget, collect_short_load_build, collect_trtllm_prefill_overlap,
-    collect_trtllm_stock_reference,
+    collect_loaded_decode_readiness, collect_rubin_agentx_prep, collect_rubin_budget, collect_short_load_build,
+    collect_trtllm_prefill_overlap, collect_trtllm_stock_reference,
 )
+from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 
 
 REVIEW_SCHEMA_VERSION = 6
@@ -50,14 +51,16 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("gb300-trtllm", "gb300-sglang", "engine-replay-trtllm", "gb300-decode-readiness"),
-    "serving": ("gb300-conditional-length-", "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
+    "serving": (SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-", "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
                 "conditional-length-", "gb300-prefill-probe-crossover"),
 }
 SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothOrders",
                   "bothBranchesInEachCandidate", "pairedDifferences", "offersPerArm", "measurement",
                   "completedConcurrentRequests", "nearLimitPromptTokens", "contextLimit", "gpuCount",
                   "qualityReferenceComplete", "tensorrtLlmVersion", "routeCounts",
-                  "isolatedConcurrency", "loadMismatchedIdUnion", "loadMismatchedIdIntersection", "lean")
+                  "isolatedConcurrency", "loadMismatchedIdUnion", "loadMismatchedIdIntersection", "lean",
+                  "experiment", "traceCount", "agentxVersion", "qualityClear", "signedAa", "signedContrasts",
+                  "stepEngagementPassed", "visibleOutputsMatched", "reportedKvCapacityMatched")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs")
 
@@ -65,8 +68,10 @@ ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches",
 def hardware_evidence_dirs(state: Path) -> list[Path]:
     return [state / name for name in (*collect_loaded_decode_readiness.EXPERIMENTS,
                                      collect_conditional_trial.EXPERIMENT, collect_trtllm_prefill_overlap.EXPERIMENT,
-                                     collect_rubin_budget.EXPERIMENT,
-                                     *(collect_conditional_length_holdout.PREFIX + seq for seq in ("abba", "baab")))]
+                                     collect_rubin_budget.EXPERIMENT, collect_rubin_agentx_prep.EXPERIMENT,
+                                     *(prefix + seq for prefix in (collect_conditional_length_holdout.PREFIX,
+                                                                   SHORT_LOAD_EXPERIMENT + "-")
+                                       for seq in ("abba", "baab")))]
 
 
 def review_inputs(state: Path) -> list[Path]:
@@ -141,10 +146,12 @@ def receipt_summary(path: Path) -> dict:
         elif isinstance(record.get(key), int):
             summary[key] = record[key]
     serving = record.get("serving", record)
-    arms = serving.get("arms", {}) if isinstance(serving, dict) else {}
-    if isinstance(arms, dict):
-        summary["arms"] = {name: {key: arm[key] for key in ARM_FIELDS if key in arm}
-                           for name, arm in list(arms.items())[:4] if isinstance(arm, dict)}
+    if isinstance(serving, dict):
+        for name, phase in (("arms", serving), ("calibration", serving.get("calibration")),
+                            ("comparison", serving.get("comparison"))):
+            if isinstance(phase, dict) and isinstance(arms := phase.get("arms", {}), dict):
+                summary[name] = {arm_name: {key: arm[key] for key in ARM_FIELDS if key in arm}
+                                 for arm_name, arm in list(arms.items())[:4] if isinstance(arm, dict)}
     return summary
 
 
@@ -220,7 +227,8 @@ def run(state: Path) -> int:
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 print(f"Collection of {experiment} deferred ({type(error).__name__}).", flush=True)
         for lane in (collect_conditional_trial, collect_trtllm_prefill_overlap, collect_trtllm_stock_reference,
-                     collect_conditional_length_holdout, collect_rubin_budget, collect_short_load_build):
+                     collect_conditional_length_holdout, collect_rubin_budget, collect_short_load_build,
+                     collect_rubin_agentx_prep):
             try:
                 lane.collect(state)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:

@@ -15,6 +15,7 @@ from .collect_conditional_length_holdout import PREFIX as HOLDOUT_PREFIX
 from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
+from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
 from .collect_trtllm_prefill_overlap import CHECKED as TRT_OVERLAP_VERDICTS, EXPERIMENT as TRT_OVERLAP
 from .collect_trtllm_stock_reference import EXPERIMENT as TRT_STOCK_REFERENCE
@@ -23,6 +24,7 @@ from .collect_loaded_decode_readiness import (
     RUBIN_RESULTS, RUBIN_TRACKER, SGLANG_RESULTS, SGLANG_REVERSE_RESULTS, SGLANG_REVERSE_TRACKER, SGLANG_TRACKER,
     TRTLLM_RESULTS, TRTLLM_TRACKER,
 )
+from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 
 
 SITE = "https://dyno-lean-performance-campaign.nvidia.chatgpt.site"
@@ -57,8 +59,8 @@ def linked_result(state: Path, directory: str, job: dict, descriptor: dict) -> d
     return {}
 
 
-def conditional_holdout(state: Path, order: str) -> dict | None:
-    directory = HOLDOUT_PREFIX + order
+def conditional_holdout(state: Path, order: str, prefix: str = HOLDOUT_PREFIX) -> dict | None:
+    directory = prefix + order
     tracker = directory + ".json"
     job = cluster_job(state, tracker)
     if job is None:
@@ -68,7 +70,7 @@ def conditional_holdout(state: Path, order: str) -> dict | None:
     if job["collection"] != "checked":
         return job
     result = linked_result(state, directory, job, descriptor)
-    if not result:
+    if not result or (result.get("experiment") == SHORT_LOAD_EXPERIMENT) != (prefix == SHORT_LOAD_EXPERIMENT + "-"):
         return job
     calibration = result["serving"]["calibration"]
     comparison = result["serving"]["comparison"]
@@ -78,6 +80,7 @@ def conditional_holdout(state: Path, order: str) -> dict | None:
     job["result"] = {
         "staticCalibration": [calibration["arms"][arm]["qualified"] for arm in ("baseline", "engineOnly")],
         "pairs": [{"baseline": arms[a]["qualified"], "candidate": arms[b]["qualified"],
+                   "baselineQualityQualified": arms[a]["qualityQualified"], "candidateQualityQualified": arms[b]["qualityQualified"],
                    "baselineMismatches": arms[a]["qualityMismatches"], "candidateMismatches": arms[b]["qualityMismatches"],
                    "routeChanges": sum(row["offers"] for row in cells if row["static"] != row["load"]) if cells else None}
                   for (a, b), cells in zip((("baseline", "routerOnly"), ("engineOnly", "joint")),
@@ -355,10 +358,13 @@ def snapshot(state: Path) -> dict:
     if conditional_repeat:
         hardware_checks.append({"title": "Independent GB300 conditional routing repeat", **conditional_repeat})
     length_holdouts = {order: conditional_holdout(state, order) for order in ("abba", "baab")}
+    guarded_holdouts = {order: conditional_holdout(state, order, SHORT_LOAD_EXPERIMENT + "-") for order in ("abba", "baab")}
     trt_overlap = trtllm_overlap(state)
     for title, job in (
         ("GB300 prompt-length holdout", length_holdouts["abba"]),
         ("GB300 prompt-length holdout repeat", length_holdouts["baab"]),
+        ("GB300 guarded short-load serving", guarded_holdouts["abba"]),
+        ("GB300 guarded short-load serving repeat", guarded_holdouts["baab"]),
         ("GB300 TensorRT-LLM prefill overlap", trt_overlap),
     ):
         if job:
@@ -430,6 +436,25 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": title, **rubin_budget})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": rubin_budget["jobId"],
+        }]}
+    if agentx_prep := cluster_job(state, RUBIN_AGENTX_TRACKER):
+        title = "Hecate offline ARM64 AgentX preparation"
+        tracker = read(state / RUBIN_AGENTX_TRACKER)
+        status = f"Slurm {agentx_prep['state'].lower()} · CPU-only input and runtime validation"
+        if tracker.get("collection") == "checked":
+            path = state / RUBIN_AGENTX_PREP / agentx_prep["jobId"] / "checked/results.json"
+            raw = path.read_bytes() if path.is_file() else b""
+            if hashlib.sha256(raw).hexdigest() == tracker.get("resultSha256"):
+                receipt = json.loads(raw)
+                if (receipt.get("kind") == RUBIN_AGENTX_PREP and receipt.get("slurmJobId") == agentx_prep["jobId"]
+                        and receipt.get("traceCount") == 393):
+                    status = f"Checked · validated all 393 official traces with AgentX {receipt['agentxVersion']} on ARM64"
+                    agentx_prep["result"] = {key: receipt[key] for key in ("traceCount", "agentxVersion", "crickWheelSha256")}
+        elif tracker.get("collection") == "check_failed":
+            status = "Completed allocation · AgentX input or runtime verification failed"
+        hardware_checks.append({"title": title, **agentx_prep})
+        rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
+            "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": agentx_prep["jobId"],
         }]}
     if trtllm_smoke:
         hardware_checks.append({"title": "GB300 TensorRT-LLM split-serving qualification", **trtllm_smoke})
@@ -705,7 +730,8 @@ def snapshot(state: Path) -> dict:
             "veraRubin": {key: rubin.get(key) for key in ("status", "workloads", "updatedAt")} if rubin else None,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks, "gb300ConditionalRoutes": conditional, "veraRubinBatchBudget": rubin_budget,
-            "gb300ConditionalRoutesRepeat": conditional_repeat, "gb300ConditionalLengthHoldout": length_holdouts,
+            "gb300ConditionalRoutesRepeat": conditional_repeat,
+            "gb300ConditionalLengthHoldout": {**length_holdouts, **{f"guarded {order}": run for order, run in guarded_holdouts.items()}},
             "gb300TrtllmPrefillOverlap": trt_overlap}
 
 

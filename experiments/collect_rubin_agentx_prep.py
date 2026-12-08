@@ -150,8 +150,9 @@ def collect(state: Path) -> None:
             return
         checked = directory / "checked"
         checked.mkdir(exist_ok=True)
-        write_json(checked / "results.json", {**sealed, **result})
-        current.update(result, collection="checked", updatedAt=now())
+        receipt = checked / "results.json"
+        write_json(receipt, {**sealed, **result, "kind": EXPERIMENT, "slurmJobId": job})
+        current.update(result, collection="checked", resultSha256=digest(receipt), updatedAt=now())
         write_json(tracker, current)
 
 
