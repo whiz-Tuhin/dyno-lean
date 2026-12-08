@@ -1,0 +1,30 @@
+{
+  "kind": "dynamo-native-host-one-turn-affinity",
+  "status": "passed",
+  "dynamoCommit": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "rustVersion": "rustc 1.96.1 (31fca3adb 2026-06-26)",
+  "patchSha256": "bf778103989a028828ec292ab3180526e70b7652f3ceaf7e9de0772bb3f1b4b6",
+  "scope": "Pinned Dynamo native routing host with in-process two-worker discovery, scripted native tokens and explicit test authorization.",
+  "nativeSuites": {
+    "one-turn-affinity-native-test": {
+      "passed": 13,
+      "failed": 0,
+      "logSha256": "2c8c0fdc1dbec8857bdad474ed0c8eb1ba761e15a84dd015a29f4eb14fe1bba3"
+    },
+    "one-turn-affinity-host-test": {
+      "passed": 1,
+      "failed": 0,
+      "logSha256": "3540418e5510bcaa7020844ccc890ccd0327fe2d9f293d9841a5c250ebff68cb"
+    },
+    "one-turn-affinity-host-regression": {
+      "passed": 62,
+      "failed": 0,
+      "logSha256": "11e4403fda9276e44e72c3df22cac843a83dfd16c25962dd961d7a3372dc8d3a"
+    }
+  },
+  "repeatedHostTrace": [
+    "retained-affinity fixture: stock=home override=peer next=home native_tokens=5,6 unauthorized=stopped_before_output bookings=0",
+    "retained-affinity fixture: stock=home override=peer next=home native_tokens=5,6 unauthorized=stopped_before_output bookings=0"
+  ],
+  "leanDecisionModel": "DynamoVerification/SessionRouting.lean"
+}
