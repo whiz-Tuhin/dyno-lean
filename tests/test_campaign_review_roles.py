@@ -155,6 +155,22 @@ class CampaignReviewRolesTest(unittest.TestCase):
         status = json.loads((self.state / "reviews" / "status.json").read_text())
         self.assertEqual(status["state"], "failed")
 
+    def test_area_packet_prefers_related_distinct_receipts_and_omits_raw_records(self):
+        results = self.root / "experiments" / "results"
+        reference = self.write(results / "gb300-trtllm-reference-123.json",
+                               '{"references": {"case": "digest"}, "observations": 2, "raw": ["private input"]}')
+        duplicate = self.write(self.state / "gb300-trtllm-reference" / "123" / "checked" / "results.json",
+                               reference.read_text())
+        rubin = self.write(results / "vera-rubin-long-context-456.json", '{"verified":true}')
+        sglang = self.write(results / "gb300-sglang-loaded-789.json", '{"qualityReferenceComplete":true}')
+        paths = [rubin, duplicate, reference, sglang]
+        digests = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+        selected = campaign_review.area_evidence("kernels", self.state, paths, digests)
+        self.assertIn(selected[0], (reference, duplicate))
+        self.assertEqual(selected[1], sglang)
+        self.assertEqual(campaign_review.receipt_summary(selected[0]),
+                         {"referencesCount": 1, "observations": 2, "arms": {}})
+
     def test_rejects_unpinned_checkout_before_dispatch(self):
         self.git.side_effect = lambda directory, *args: (
             "wrong-parent-pin\n" if args[-1] == "HEAD:vendor/dynamo" else self.git_result(directory, *args)

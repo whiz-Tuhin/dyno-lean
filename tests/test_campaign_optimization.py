@@ -1,9 +1,10 @@
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
 from experiments.campaign_loop import finalize_review
-from experiments.campaign_optimization import evaluate
+from experiments.campaign_optimization import RepeatedBenchmark, evaluate, reject_repeated_benchmark
 
 
 class CampaignOptimizationTest(unittest.TestCase):
@@ -49,6 +50,21 @@ class CampaignOptimizationTest(unittest.TestCase):
         result = finalize_review(review, None)
         self.assertEqual(result["outcome"], "inconclusive")
         self.assertEqual(result["measurementScope"], "simulation")
+
+    def test_only_a_retained_identical_measurement_is_skipped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            first = Path(directory) / "first"
+            (first / "benchmark").mkdir(parents=True)
+            current = Path(directory) / "current"
+            current.mkdir()
+            index = first / "optimization.json"
+            index.write_text(json.dumps({"benchmarkIdentity": "same-measurement"}))
+            reject_repeated_benchmark(current, "same-measurement")
+            (first / "benchmark/results.json").write_text("{}")
+            reject_repeated_benchmark(current, "other-measurement")
+            with self.assertRaises(RepeatedBenchmark) as raised:
+                reject_repeated_benchmark(current, "same-measurement")
+            self.assertEqual(raised.exception.receipt, index)
 
 
 if __name__ == "__main__":

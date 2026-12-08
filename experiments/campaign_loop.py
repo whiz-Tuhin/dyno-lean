@@ -763,6 +763,10 @@ Independent benchmark: {json.dumps(benchmark)}
 Skeptic's findings: {json.dumps(objection)}
 Executor summary: {json.dumps(execution)}""")
             reviewed = finalize_review(reviewed, benchmark)
+        except campaign_optimization.RepeatedBenchmark as error:
+            reviewed = {"summary": str(error), "measurementScope": "none", "outcome": "inconclusive",
+                        "evidence": [str(error.receipt)],
+                        "nextExperiment": "Evaluate a different source change or use a new held-out workload."}
         except ROUND_ERRORS as error:
             show_status(state, f"Round `{directory.name}` stopped in phase `{phase}`.", directory, "fixer")
             diagnosis = diagnose_failure(state, directory, phase, error)
