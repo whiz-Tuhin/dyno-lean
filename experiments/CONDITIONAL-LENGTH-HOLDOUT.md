@@ -145,6 +145,21 @@ The `--passive-handoff PINNED_BASE_WORKER` packet uses the fixed-24 release and 
 
 Every start, including the fresh off/off controls, uses the passive recorder. The pair keeps the original 960-offer scorer and p95 gate. Each interval compares the same completed, exact-output offer ID, and each contrast needs at least 90% joined coverage. A lower publication-to-consumption interval and fewer decision passes would support the receive handling hypothesis. Gains preceding publication would point toward prefill or transport, while a shift after submission would need device or output-path evidence.
 
+#### Matched passive result on GB300
+
+Both allocations completed all **11,520** offers across comparisons and controls. Every output matched, and Lean accepted all client and handoff ledgers. In each of the four comparisons, **959/960** offers needed fewer EngineCore passes from publication to submission. The off/off controls had no offers with a different pass count. [ABBA 4092313](results/gb300-early-receive-fixed24-passive-abba-4092313.json) · [BAAB 4092314](results/gb300-early-receive-fixed24-passive-baab-4092314.json)
+
+| Run order | Exact outputs within SLO, early receive off → on | First-token p95 change | Publication to consumption, mean paired change | Submission to first token, mean paired change |
+| --- | ---: | ---: | ---: | ---: |
+| ABBA, pair 1 | 36 → 960 | −53.89 ms | −24.05 ms | −25.67 ms |
+| ABBA, pair 2 | 289 → 958 | −38.18 ms | −22.08 ms | −21.01 ms |
+| BAAB, pair 1 | 55 → 960 | −53.19 ms | −24.08 ms | −25.25 ms |
+| BAAB, pair 2 | 45 → 960 | −55.36 ms | −24.22 ms | −25.94 ms |
+
+The stock control changed publication-to-consumption time by at most **0.81 ms**. Arrival-to-publication changes ranged from **−4.87 to +2.64 ms** in the comparisons. The repeat locates a **22–24 ms** software wait after the NIXL worker publishes readiness. Time from submission to the first client token also fell, and this recorder does not split that interval into device work and output delivery.
+
+The performance verdict is **inconclusive** under the original gate. Each gain of **669–924** qualifying offers exceeded the largest off/off change of **75**. One comparison increased p95 of per-request mean inter-token latency by **1.083 ms**, exceeding the **0.853 ms** control range. [Checked pair](results/gb300-early-receive-fixed24-passive-pair-4092313-4092314.json)
+
 The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
 
 Stock reference job `4086713` completed all 48 isolated requests in each of its two starts with identical token sequences. The sealed receipt records the five loaded shards and exact reference tokens for all 48 prompt IDs. [Qualified Qwen3-8B reference](results/gb300-qwen8b-early-receive-reference-4086713.json)

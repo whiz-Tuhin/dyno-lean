@@ -1,0 +1,279 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "inconclusive",
+  "jobs": [
+    "4092313",
+    "4092314"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "654ec7d44cb738eefaadeab5d248752a8f146e7a67a86a89d84d09940889c88c",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "earlyReceiveHandoffWorkerSha256": "0a4c56180bb6aa52b5137c73f4689632c2b7d59e344788ce651565dc4fda033d"
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": true,
+  "distinctGpuSets": true,
+  "maxAbsAa": 75,
+  "signedContrasts": [
+    924,
+    669,
+    905,
+    915
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        -2.2600000000000193,
+        -3.7079999999999984
+      ],
+      "comparison": [
+        -53.88500000000002,
+        -38.184,
+        -53.18600000000001,
+        -55.358999999999995
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        -0.29428571428571715,
+        -0.8525714285714301
+      ],
+      "comparison": [
+        -1.8415714285714273,
+        1.0828571428571436,
+        -1.2407142857142865,
+        -1.8191428571428574
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        -4.653999999999996,
+        -10.177000000000021
+      ],
+      "comparison": [
+        -66.507,
+        -31.86500000000001,
+        -63.28699999999998,
+        -69.471
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        -0.020000000000000018,
+        -0.010999999999999982
+      ],
+      "comparison": [
+        -0.02099999999999999,
+        -0.0020000000000000018,
+        -0.00899999999999998,
+        -0.013999999999999985
+      ]
+    }
+  },
+  "p95WithinAa": false,
+  "fixedDecodeCapacityEngaged": true,
+  "passiveTiming": {
+    "abba": {
+      "offered": 960,
+      "calibration": [
+        {
+          "baseline": "baseline",
+          "candidate": "routerOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -1.1492,
+              "median": -1.3344
+            },
+            "publishToConsumeMs": {
+              "mean": -0.317,
+              "median": -0.2864
+            },
+            "consumeToSubmitMs": {
+              "mean": 0.0008,
+              "median": 0.0003
+            },
+            "submitToFirstTokenMs": {
+              "mean": -0.6054,
+              "median": -0.5935
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -2.0708,
+              "median": -2.2265
+            }
+          },
+          "offersWithFewerPasses": 0,
+          "offersWithMorePasses": 0
+        }
+      ],
+      "comparison": [
+        {
+          "baseline": "baseline",
+          "candidate": "engineOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -4.3565,
+              "median": -4.52
+            },
+            "publishToConsumeMs": {
+              "mean": -24.0485,
+              "median": -23.8567
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0735,
+              "median": -0.0712
+            },
+            "submitToFirstTokenMs": {
+              "mean": -25.6676,
+              "median": -25.5438
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -54.1461,
+              "median": -54.313
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0
+        },
+        {
+          "baseline": "routerOnly",
+          "candidate": "joint",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": 2.637,
+              "median": 1.6788
+            },
+            "publishToConsumeMs": {
+              "mean": -22.0799,
+              "median": -22.1037
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0254,
+              "median": -0.0226
+            },
+            "submitToFirstTokenMs": {
+              "mean": -21.0085,
+              "median": -21.236
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -40.4767,
+              "median": -41.0515
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0
+        }
+      ]
+    },
+    "baab": {
+      "offered": 960,
+      "calibration": [
+        {
+          "baseline": "baseline",
+          "candidate": "routerOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -1.461,
+              "median": -1.4972
+            },
+            "publishToConsumeMs": {
+              "mean": -0.8056,
+              "median": -0.716
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0108,
+              "median": -0.0094
+            },
+            "submitToFirstTokenMs": {
+              "mean": -1.7135,
+              "median": -1.5022
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -3.9908,
+              "median": -4.245
+            }
+          },
+          "offersWithFewerPasses": 0,
+          "offersWithMorePasses": 0
+        }
+      ],
+      "comparison": [
+        {
+          "baseline": "baseline",
+          "candidate": "engineOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -4.092,
+              "median": -4.474
+            },
+            "publishToConsumeMs": {
+              "mean": -24.0751,
+              "median": -23.9424
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0639,
+              "median": -0.0615
+            },
+            "submitToFirstTokenMs": {
+              "mean": -25.2517,
+              "median": -25.3576
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -53.4827,
+              "median": -53.856
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0
+        },
+        {
+          "baseline": "routerOnly",
+          "candidate": "joint",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -4.8711,
+              "median": -5.0129
+            },
+            "publishToConsumeMs": {
+              "mean": -24.2204,
+              "median": -24.0973
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0749,
+              "median": -0.0751
+            },
+            "submitToFirstTokenMs": {
+              "mean": -25.9386,
+              "median": -26.0106
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -55.1051,
+              "median": -55.054
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0
+        }
+      ]
+    }
+  },
+  "offeredRate": 96
+}
