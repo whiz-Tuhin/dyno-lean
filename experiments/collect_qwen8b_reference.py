@@ -15,14 +15,13 @@ from .campaign_loop import DEFAULT_STATE, ROOT, now, write_json
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
 from .collect_early_receive import TRIAL, digest
 from .live_engine_codesign import SHA256, compare, load_plan
-from .prepare_early_receive import QWEN8B_METADATA, QWEN8B_MODEL, REFERENCE_INTERVAL_US
+from .prepare_early_receive import QWEN8B_METADATA, QWEN8B_MODEL, QWEN8B_REFERENCE_KIND, QWEN8B_WEIGHTS, REFERENCE_INTERVAL_US
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 
 
-KIND = "gb300-qwen8b-early-receive-reference"
+KIND = QWEN8B_REFERENCE_KIND
 ARMS = ["baseline", "routerOnly"]
 TRIAL_FILES = TRIAL | {"model-inputs.sha256"}
-WEIGHTS = {f"model-{index:05d}-of-00005.safetensors" for index in range(1, 6)}
 
 
 def verify(capture: Path, stage: Path, output: Path, checker: Path, job_id: str) -> dict:
@@ -35,7 +34,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job_id: str)
             or digest(capture / "inputs.sha256") != digest(stage / "inputs.sha256")
             or len(trial) != len(TRIAL_FILES) or {name for _, name in trial} != TRIAL_FILES
             or any(digest(capture / name) != checksum for checksum, name in trial)
-            or len(weights) != len(model) or model.keys() != QWEN8B_METADATA.keys() | WEIGHTS
+            or len(weights) != len(model) or model.keys() != QWEN8B_METADATA.keys() | QWEN8B_WEIGHTS
             or any(model[name] != checksum for name, checksum in QWEN8B_METADATA.items())
             or any(not SHA256.fullmatch(checksum) for checksum in model.values())
             or any(row["arrivalUs"] != i * REFERENCE_INTERVAL_US for i, row in enumerate(plan["requests"]))):

@@ -32,6 +32,7 @@ SHA256 = re.compile(r"[0-9a-f]{64}")
 EARLY_RECEIVE_ORDERS = {"abba": ["baseline", "engineOnly", "joint", "routerOnly"],
                         "baab": ["engineOnly", "baseline", "routerOnly", "joint"]}
 EARLY_RECEIVE_HOLDOUT_LOAD = 96
+EARLY_RECEIVE_QWEN8B_LOAD = 24
 
 
 def early_receive_factors(arm: str) -> tuple[str, str]:
@@ -99,11 +100,17 @@ def load_plan(path: Path) -> tuple[dict, str]:
         raise ValueError("unexpected frontend logging policy for this experiment")
     early = plan.get("earlyReceiveCoreSha256")
     holdout_load = plan.get("earlyReceiveLoadRps")
+    model_ref = plan.get("earlyReceiveModelReferenceSha256")
+    if "earlyReceiveModelReferenceSha256" in plan and (not isinstance(model_ref, str) or not SHA256.fullmatch(model_ref)
+            or holdout_load != EARLY_RECEIVE_QWEN8B_LOAD or not early):
+        raise ValueError("large-model serving comparison requires the sealed Qwen3-8B output reference")
     if "earlyReceiveLoadRps" in plan:
-        if (not early or type(holdout_load) is not int or holdout_load != EARLY_RECEIVE_HOLDOUT_LOAD
+        expected_rate = EARLY_RECEIVE_QWEN8B_LOAD if model_ref is not None else EARLY_RECEIVE_HOLDOUT_LOAD
+        if (not early or type(holdout_load) is not int or holdout_load != expected_rate
                 or plan["windowUs"] != 10_500_000 or len(plan["requests"]) != 10 * holdout_load
-                or any(row["arrivalUs"] != i * 1_000_000 // holdout_load for i, row in enumerate(plan["requests"]))):
-            raise ValueError("early-receive holdout needs the sealed ten-second offer schedule at 96 requests/s")
+                or any(row["arrivalUs"] != i * 1_000_000 // holdout_load or "expectedTokenSha256" not in row
+                       for i, row in enumerate(plan["requests"]))):
+            raise ValueError("early-receive holdout needs its sealed ten-second schedule and complete output references")
     if "earlyReceiveCoreSha256" in plan:
         if (not isinstance(early, str) or not SHA256.fullmatch(early) or plan.get("armOrder") not in EARLY_RECEIVE_ORDERS.values()
                 or plan.get("calibrationOrder") != ["baseline", "routerOnly"]

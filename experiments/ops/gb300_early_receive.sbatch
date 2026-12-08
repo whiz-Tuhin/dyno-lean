@@ -16,9 +16,14 @@ model=${3:-/lustre/share/coreai_dlalgo_ci/artifacts/model/qwen_qwen3-0.6b/hf/hf-
 model_receipt=
 if [[ -f "$stage/model-metadata.sha256" ]]; then
     (cd "$model" && sha256sum --strict -c "$stage/model-metadata.sha256")
-    model_receipt=$(mktemp)
-    trap 'rm -f -- "$model_receipt"' EXIT
-    (cd "$model" && sha256sum config.json tokenizer.json model.safetensors.index.json model-*.safetensors) > "$model_receipt"
+    if [[ -f "$stage/model-inputs-expected.sha256" ]]; then
+        model_receipt="$stage/model-inputs-expected.sha256"
+        (cd "$model" && sha256sum --strict -c "$model_receipt")
+    else
+        model_receipt=$(mktemp)
+        trap 'rm -f -- "$model_receipt"' EXIT
+        (cd "$model" && sha256sum config.json tokenizer.json model.safetensors.index.json model-*.safetensors) > "$model_receipt"
+    fi
 else
     printf '%s  %s\n' 660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd "$model/config.json" | sha256sum --strict -c
 fi

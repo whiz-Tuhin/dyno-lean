@@ -13,12 +13,13 @@ from types import SimpleNamespace
 from dynosim.capture import json_bytes, sha256
 from .campaign_loop import DEFAULT_STATE, ROOT, now, write_json
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
-from .live_engine_codesign import EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS, compare, load_plan
+from .live_engine_codesign import EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS, EARLY_RECEIVE_QWEN8B_LOAD, compare, load_plan
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 
 
 PREFIX = "gb300-early-receive-"
-COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD}
+QWEN8B_COHORT = PREFIX + "qwen8b-"
+COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_COHORT: EARLY_RECEIVE_QWEN8B_LOAD}
 TRIAL = {"plan.json", "inputs.sha256", "input-sha256.txt", "gpus.csv", "arms/allocation.json", "arms/launch-receipt.json"}
 TAILS = ("ttftMs", "meanItlMs", "responseMs", "dispatchDelayMs")
 PAIRS = (("baseline", "engineOnly"), ("routerOnly", "joint"))
@@ -31,11 +32,21 @@ def digest(path: Path) -> str:
 def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, sequence: str) -> dict:
     plan, plan_sha = load_plan(capture / "plan.json")
     trial = [line.split(maxsplit=1) for line in (capture / "trial.sha256").read_text().splitlines()]
+    weight_receipt = "model-inputs.sha256"
+    model_reference = plan.get("earlyReceiveModelReferenceSha256")
+    trial_files = TRIAL | {weight_receipt} if model_reference else TRIAL
     if (plan_sha != digest(stage / "plan.json") or digest(capture / "inputs.sha256") != digest(stage / "inputs.sha256")
             or plan["armOrder"] != EARLY_RECEIVE_ORDERS[sequence] or plan["earlyReceiveSourcePlanSha256"] != SOURCE_PLAN
-            or len(trial) != len(TRIAL) or {name for _, name in trial} != TRIAL
+            or len(trial) != len(trial_files) or {name for _, name in trial} != trial_files
             or any(digest(capture / name) != checksum for checksum, name in trial)):
         raise ValueError("early-receive trial does not match the sealed plan and order")
+    if model_reference:
+        reference = stage / "stock-output-reference.json"
+        model_files = {name: checksum for checksum, name in (
+            line.split(maxsplit=1) for line in (capture / weight_receipt).read_text().splitlines())}
+        if (digest(reference) != model_reference or model_files != json.loads(reference.read_bytes())["modelFileDigests"]
+                or digest(capture / weight_receipt) != digest(stage / "model-inputs-expected.sha256")):
+            raise ValueError("loaded Qwen3-8B weights do not match the qualified stock reference")
     arms = capture / "arms"
     launch_path = arms / "launch-receipt.json"
     alloc = json.loads((arms / "allocation.json").read_bytes())
@@ -75,7 +86,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     engagement = {arm: result["earlyReceive"] for arm, result in ab["gb300"]["arms"].items()}
     return {"schemaVersion": 1, "kind": PREFIX + "order", "slurmJobId": job, "sequence": sequence, "planSha256": plan_sha,
             "matchedInputs": {key: plan[key] for key in ("earlyReceiveCoreSha256", "earlyReceiveSourcePlanSha256",
-                                                        "nativeCoreSha256", "modelConfigSha256", "runtimeInputSha256")},
+                                                        "nativeCoreSha256", "modelConfigSha256", "runtimeInputSha256",
+                                                        "earlyReceiveModelReferenceSha256") if key in plan},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
             "signedContrasts": [ab["leanVerdict"]["details"][name] for name in ("firstEngineContrast", "secondEngineContrast")],
@@ -169,9 +181,10 @@ def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | No
             temp = Path(folder)
             if not captures.exists():
                 archive = temp / "capture.tar.gz"
+                files = TRIAL | {"model-inputs.sha256"} if prefix == QWEN8B_COHORT else TRIAL
                 with archive.open("wb") as output:
                     subprocess.run([*SSH, f"cd {RUNTIME}/codesign-{identifier} && sha256sum --strict -c trial.sha256 >/dev/null "
-                                    f"&& tar -czf - trial.sha256 {' '.join(sorted(TRIAL))} arms"],
+                                    f"&& tar -czf - trial.sha256 {' '.join(sorted(files))} arms"],
                                    stdout=output, stderr=subprocess.PIPE, check=True, timeout=240)
                 with tarfile.open(archive) as bundle:
                     bundle.extractall(temp / "captures", filter="data")

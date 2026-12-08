@@ -1,22 +1,26 @@
 """Stage the sealed GB300 early-receive A/B experiment in both orders."""
 
 import argparse
+import json
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 
 from dynosim.capture import json_bytes, sha256
-from .live_engine_codesign import EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS, early_receive_factors, load_plan
+from .live_engine_codesign import (EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS, EARLY_RECEIVE_QWEN8B_LOAD,
+                                  SHA256, early_receive_factors, load_plan)
 from .prepare_nixl_receive_diagnostic import ROOT, RUNNER_FILES, RUNTIME_FILES, SOURCE_PLAN
 from .vllm_early_receive import compose_core
 
 
 QWEN8B_MODEL = "qwen3-8b-codesign"
+QWEN8B_REFERENCE_KIND = "gb300-qwen8b-early-receive-reference"
 QWEN8B_METADATA = {
     "config.json": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
     "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
     "model.safetensors.index.json": "f9fdbcb91c23971c13ec5d5f2573d2349e8f61f2f049371ec699281748fdb1bc",
 }
+QWEN8B_WEIGHTS = {f"model-{index:05d}-of-00005.safetensors" for index in range(1, 6)}
 REFERENCE_INTERVAL_US = 500_000
 
 
@@ -39,8 +43,37 @@ def reference_plan(plan: dict) -> dict:
             "windowUs": (len(requests) + 1) * REFERENCE_INTERVAL_US}
 
 
+def qwen8b_planned_load(plan: dict, reference_bytes: bytes) -> dict:
+    receipt = json.loads(reference_bytes)
+    files = receipt["modelFileDigests"]
+    if (receipt["kind"] != QWEN8B_REFERENCE_KIND or receipt["status"] != "qualified" or receipt["model"] != QWEN8B_MODEL
+            or any(files.get(name) != checksum for name, checksum in QWEN8B_METADATA.items())
+            or files.keys() != QWEN8B_METADATA.keys() | QWEN8B_WEIGHTS
+            or any(not isinstance(checksum, str) or not SHA256.fullmatch(checksum) for checksum in files.values())):
+        raise ValueError("expected a qualified Qwen3-8B stock reference with all five weight shards")
+    isolated = reference_plan(plan)
+    refs = []
+    for prompt, old in zip(isolated["requests"], receipt["references"], strict=True):
+        tokens = old["tokenIds"]
+        if (prompt["id"] != old["offerId"] or sha256(json_bytes(prompt["prompt"])) != old["promptSha256"]
+                or not isinstance(tokens, list) or len(tokens) != prompt["outputTokens"]
+                or not SHA256.fullmatch(old["expectedTokenSha256"])
+                or sha256(json_bytes(tokens)) != old["expectedTokenSha256"]):
+            raise ValueError("larger-model reference does not match the sealed prompt and raw token sequence")
+        refs.append({**prompt, "expectedTokenSha256": old["expectedTokenSha256"]})
+    rate = EARLY_RECEIVE_QWEN8B_LOAD
+    requests = []
+    for index in range(rate * 10):
+        repeat, position = divmod(index, len(refs))
+        source = refs[position]
+        requests.append({**source, "id": f"{source['id']}-load{rate}-repeat{repeat}", "arrivalUs": index * 1_000_000 // rate})
+    return {**{key: value for key, value in isolated.items() if key != "earlyReceiveReference"},
+            "concurrency": plan["concurrency"], "requests": requests, "windowUs": plan["windowUs"],
+            "earlyReceiveLoadRps": rate, "earlyReceiveModelReferenceSha256": sha256(reference_bytes)}
+
+
 def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: bool = False,
-          qwen8b_reference: bool = False) -> None:
+          qwen8b_reference: bool = False, qwen8b_inputs: Path | None = None) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
@@ -73,6 +106,13 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
                 plan.update(earlyReceiveLoadRps=EARLY_RECEIVE_HOLDOUT_LOAD, requests=holdout_requests(plan["requests"]))
             if qwen8b_reference:
                 plan = reference_plan(plan)
+            if qwen8b_inputs is not None:
+                reference = qwen8b_inputs.read_bytes()
+                plan = qwen8b_planned_load(plan, reference)
+                (phase / "stock-output-reference.json").write_bytes(reference)
+                (phase / "model-inputs-expected.sha256").write_text("".join(
+                    f"{digest}  {name}\n" for name, digest in json.loads(reference)["modelFileDigests"].items()))
+            if qwen8b_reference or qwen8b_inputs is not None:
                 (phase / "model-metadata.sha256").write_text("".join(
                     f"{digest}  {name}\n" for name, digest in QWEN8B_METADATA.items()))
             (phase / "plan.json").write_bytes(json_bytes(plan))
@@ -90,6 +130,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--holdout-load", action="store_true")
     mode.add_argument("--qwen8b-reference", action="store_true")
+    mode.add_argument("--qwen8b-inputs", type=Path)
     args = parser.parse_args()
     stage(args.source_plan, args.core_source, args.output, holdout_load=args.holdout_load,
-          qwen8b_reference=args.qwen8b_reference)
+          qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs)

@@ -75,6 +75,8 @@ The held-out `--holdout-load` packet raises the offered rate from 72 to **96 req
 
 The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
 
+Passing the qualified receipt via `--qwen8b-inputs` stages the larger-model crossover at **24 requests/s**. The packet takes five repeats of its 48 prompt and reference pairs over the same ten-second offer period. The latency limits, split budgets, two orders and A/A comparison remain fixed. Before launch, the compute node verifies every model file against the reference capture. [Matched packet builder](prepare_early_receive.py)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh
