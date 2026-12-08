@@ -47,6 +47,10 @@ class EarlyReceiveTests(unittest.TestCase):
             os.mkfifo(gate.fifo, 0o600)
             thread = Thread(target=gate.snapshot, daemon=True)
             thread.start()
+            with gate.fifo.open("wb", buffering=0):
+                pass
+            thread.join(timeout=0.1)
+            self.assertTrue(thread.is_alive())
             flush_readiness(gate.fifo, path / BEFORE, (), receipt=path / BEFORE)
             gate.record_drained(3)
             gate.record_dispatch(2)

@@ -43,8 +43,13 @@ class ReceiveGate:
 
     def snapshot(self) -> None:
         for name in (BEFORE, AFTER):
-            with self.fifo.open("rb", buffering=0) as command:
-                if command.read(1) != b"F":
+            while True:
+                with self.fifo.open("rb", buffering=0) as command:
+                    marker = command.read(1)
+                if marker == b"F":
+                    break
+                # A writer may disconnect without delivering the next command.
+                if marker:
                     return
             target = self.output / name
             temp = target.with_suffix(".tmp")
