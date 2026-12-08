@@ -20,6 +20,7 @@ from . import (
     collect_trtllm_stock_reference, collect_sglang_graph_smoke,
 )
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
+from .collect_cohort_readiness import NAME as COHORT_READINESS
 
 
 REVIEW_SCHEMA_VERSION = 8
@@ -44,7 +45,7 @@ A/B that would distinguish the causes and what signal it must collect.""",
     ),
     "serving": (
         {"DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md",
-         "CONDITIONAL-LENGTH-HOLDOUT.md"},
+         "CONDITIONAL-LENGTH-HOLDOUT.md", "COHORT-READINESS-OBSERVATION.md"},
         """Choose one measurable prefill/decode, admission, routing, or KV transfer question. Tie it
 to the verified request and attempt events and name where coverage is missing. Propose the smallest
 matched baseline/candidate comparison with fixed offers, same runtime and allocation, engagement,
@@ -114,6 +115,12 @@ def hardware_in_flight(state: Path) -> dict:
                 "SUBMITTED", "PENDING", "RUNNING", "COMPLETING", "COMPLETED"} for job in submitted):
             active[experiment] = [{key: job[key] for key in ("jobId", "state", "collection", "sequence", "cluster")
                                    if key in job} for job in submitted]
+    readiness = campaign_loop.campaign_serving.read(state / f"{COHORT_READINESS}-status.json")
+    jobs = readiness.get("jobs", {})
+    if readiness.get("collection") == "pending" and jobs:
+        active[COHORT_READINESS] = [{"jobId": row["jobId"], "state": row["slurmState"],
+                                     "collection": row["collection"], "sequence": order, "cluster": "Lyris"}
+                                    for order, row in jobs.items() if row.get("jobId")]
     return active
 
 
@@ -122,7 +129,8 @@ def review_inputs(state: Path) -> list[Path]:
     plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md",
                                          "LIVE-SERVING.md", "VERA-RUBIN.md", "CONDITIONAL-LENGTH-HOLDOUT.md",
                                          "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md",
-                                         "SGLANG-GRAPH-PADDING.md", "SGLANG-COMPACT-SERVING.md")]
+                                         "SGLANG-GRAPH-PADDING.md", "SGLANG-COMPACT-SERVING.md",
+                                         "COHORT-READINESS-OBSERVATION.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
@@ -171,6 +179,9 @@ def review_inputs(state: Path) -> list[Path]:
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
     hardware.extend(path for path in early_pairs if path.is_file())
+    readiness = state / f"{COHORT_READINESS}-status.json"
+    if campaign_loop.campaign_serving.read(readiness).get("collection") == "checked":
+        hardware.append(readiness)
     return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving + hardware
 
 

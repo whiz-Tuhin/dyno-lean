@@ -24,6 +24,7 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
                                    QWEN8B_COHORT, SHUFFLED_LENGTH_BATCH_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
+from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_sglang_graph_smoke import COMPACT_SERVING_PREFIX as SGLANG_COMPACT_SERVING
 from .collect_sglang_graph_smoke import PREFIX as SGLANG_GRAPH
@@ -558,6 +559,32 @@ def snapshot(state: Path) -> dict:
             name = prefix + f"pair-{'-'.join(pair['slurmJobIds'])}.json"
             hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                     "result": pair, **recorded_receipt(name)})
+    if ready_tracker := read(state / f"{COHORT_READINESS}.json"):
+        title = "GB300 vLLM decode batches with KV readiness timing"
+        ready_status = read(state / f"{COHORT_READINESS}-status.json")
+        ready_ids = []
+        for order in ("abba", "baab"):
+            submitted = ready_tracker.get("runs", {}).get(order, {})
+            job_id = submitted.get("jobId", "")
+            if not isinstance(job_id, str) or not job_id.isascii() or not job_id.isdecimal():
+                continue
+            ready_ids.append(job_id)
+            job = ready_status.get("jobs", {}).get(order, {})
+            if job.get("jobId") != job_id:
+                job = {}
+            row = {"title": f"{title} {order.upper()}", "jobId": job_id,
+                   "state": job.get("slurmState", "SUBMITTED"), "collection": job.get("collection", "pending"),
+                   "updatedAt": job.get("updatedAt", ready_tracker.get("updatedAt"))}
+            row.update(recorded_receipt(f"{COHORT_READINESS}-{order}-{job_id}.json"))
+            hardware_checks.append(row)
+        if ready_status.get("collection") == "checked" and len(ready_ids) == 2:
+            pair_id = "-".join(ready_ids)
+            path = state / COHORT_READINESS / "paired" / pair_id / "results.json"
+            pair = ready_status["pair"]
+            if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == pair.get("evidenceSha256"):
+                summary = {key: value for key, value in pair.items() if key != "evidence"}
+                hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
+                                        "result": summary, **recorded_receipt(f"{COHORT_READINESS}-pair-{pair_id}.json")})
     for namespace, title in (
         (QWEN8B_REFERENCE, "GB300 Qwen3-8B stock output qualification"),
         (QWEN8B_MIXED_REFERENCE, "GB300 Qwen3-8B mixed-context eager output qualification"),

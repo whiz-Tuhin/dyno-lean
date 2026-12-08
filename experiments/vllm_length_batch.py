@@ -127,6 +127,10 @@ def snapshot() -> dict | None:
     if policy in {"strict", "ready"}:
         evidence.update(policy=policy, readyAttempts=ready_attempts, emptyReadyAttempts=empty_ready_attempts,
                         fallbackAttempts=fallback_attempts)
+    if os.environ.get("DYNO_LEAN_COHORT_READINESS") == "1":
+        from .vllm_cohort_readiness import trace
+
+        evidence["readinessObservation"] = trace.snapshot()
     return evidence
 
 
