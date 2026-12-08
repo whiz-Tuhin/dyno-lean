@@ -12,7 +12,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from . import agentx_dashboard, campaign_dashboard, campaign_portfolio, campaign_serving, live_engine_codesign
 from .collect_loaded_decode_readiness import (
     CROSSOVER_RESULTS, CROSSOVER_TRACKER, RESULTS as LOADED_READINESS_RESULTS, TRACKER as LOADED_READINESS_TRACKER,
-    SGLANG_RESULTS, SGLANG_TRACKER,
+    SGLANG_RESULTS, SGLANG_TRACKER, TRTLLM_RESULTS, TRTLLM_TRACKER,
 )
 
 
@@ -214,7 +214,7 @@ def snapshot(state: Path) -> dict:
     sglang_scheduling = cluster_job(state, "gb300-codesign-sglang.json")
     sglang_reference = cluster_job(state, "gb300-codesign-sglang-reference.json")
     sglang_loaded = cluster_job(state, SGLANG_TRACKER)
-    trtllm_smoke = cluster_job(state, "gb300-trtllm-smoke.json")
+    trtllm_smoke = cluster_job(state, TRTLLM_TRACKER)
     kvcr = cluster_job(state, "gb300-kvcr-smoke.json")
     kvcr_build = cluster_job(state, "gb300-kvcr-build.json")
     kvcr_distinct = cluster_job(state, "gb300-kvcr-distinct-smoke.json")
@@ -235,9 +235,16 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "GB300 SGLang 72 requests/s", **sglang_loaded})
         path = state / SGLANG_RESULTS / sglang_loaded["jobId"] / "checked/results.json"
         if result := checked_scheduling(state, sglang_loaded, path):
+            result["runtime"] = {arm: {key: row[key] for key in ("advertisedBatchTokens", "peakSampledPending")}
+                                 for arm, row in result["runtime"].items()}
             sglang_loaded["result"] = result
     if trtllm_smoke:
         hardware_checks.append({"title": "GB300 TensorRT-LLM split-serving qualification", **trtllm_smoke})
+        if trtllm_smoke["state"] == "COMPLETED":
+            receipt = read(state / TRTLLM_RESULTS / trtllm_smoke["jobId"] / "checked/results.json")
+            if (receipt.get("kind") == TRTLLM_RESULTS and receipt.get("slurmJobId") == trtllm_smoke["jobId"]
+                    and receipt.get("verified") is True):
+                trtllm_smoke["result"] = receipt
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
                        ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control),
                        ("GB300 96 requests/s scheduling", midpoint), ("GB300 SGLang scheduling", sglang_scheduling),
@@ -394,7 +401,7 @@ def snapshot(state: Path) -> dict:
                 }
                 for order, run in receipt["phases"].items():
                     crossover["result"]["phases"][order]["arms"] = {
-                        arm: {key: row[key] for key in ("qualified", "qualityMismatches", "probeEnabled", "budgets")}
+                        arm: {key: row[key] for key in ("qualified", "qualityMismatches")}
                         for arm, row in run["arms"].items()
                     }
                 status = "checked" if receipt["readinessQualified"] else "handoff check incomplete"

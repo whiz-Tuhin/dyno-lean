@@ -1,6 +1,7 @@
 """Collect and check the already-submitted GB300 readiness experiment."""
 
 import argparse
+import csv
 import fcntl
 import json
 from pathlib import Path, PurePosixPath
@@ -10,7 +11,7 @@ import tarfile
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from dynosim.capture import json_bytes
+from dynosim.capture import json_bytes, sha256
 from . import campaign_loop
 from .check_loaded_decode_readiness import check_loaded
 from .check_prefill_probe_crossover import check_crossover
@@ -23,6 +24,9 @@ CROSSOVER_RESULTS = "gb300-prefill-probe-crossover"
 CROSSOVER_TRACKER = f"{CROSSOVER_RESULTS}.json"
 SGLANG_RESULTS = "gb300-sglang-loaded"
 SGLANG_TRACKER = f"{SGLANG_RESULTS}.json"
+TRTLLM_RESULTS = "gb300-trtllm-smoke"
+TRTLLM_TRACKER = f"{TRTLLM_RESULTS}.json"
+TRTLLM_IMAGE = "nvcr.io#nvidia/ai-dynamo/tensorrtllm-runtime@sha256:46e8aff664e29cb42d302f557188cba25c2adf69db46671c605424c65bcbeb30"
 TERMINAL = {"CANCELLED", "COMPLETED", "FAILED", "NODE_FAIL", "OUT_OF_MEMORY", "PREEMPTED", "TIMEOUT"}
 
 
@@ -43,10 +47,41 @@ def check_sglang(captures: Path, staging: Path, _source: Path, output: Path, che
     return result
 
 
+def check_trtllm(captures: Path, staging: Path, _source: Path, output: Path, _checker: Path) -> dict:
+    manifest = captures / "inputs.sha256"
+    report = captures / "serve" / "smoke.json"
+    measured = json.loads(report.read_bytes())
+    with (captures / "gpus.csv").open() as inventory:
+        devices = list(csv.DictReader(inventory, skipinitialspace=True))
+    workers = measured["workerInstanceIds"]
+    route = measured["route"]
+    if ((captures / "image.txt").read_text().strip() != TRTLLM_IMAGE
+            or manifest.read_bytes() != (staging / "inputs.sha256").read_bytes()
+            or len({row["uuid"] for row in devices if "GB300" in row["name"]}) != 4
+            or measured.get("kind") != "qwen3-0.6b-trtllm-pd-smoke" or measured.get("machine") != "aarch64"
+            or measured.get("model") != "Qwen3-0.6B" or measured.get("completionTokens") != 8
+            or measured.get("modelConfigSha256") != "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd"
+            or not measured.get("tensorrtLlmVersion") or measured["tensorrtLlmVersion"] == "unknown"
+            or workers.keys() != {"prefill", "decode"} or not all(workers.values())
+            or len(set(workers.values())) != 2
+            or any(route.get(f"{role}_worker_id") != worker for role, worker in workers.items())
+            or any(sha256((staging / f"{role}.yaml").read_bytes()) != measured["roleConfigsSha256"][role]
+                   for role in workers)):
+        raise ValueError("the TensorRT-LLM run did not prove the pinned ARM64 runtime and both worker roles")
+    output.mkdir(parents=True)
+    result = {"schemaVersion": 1, "kind": TRTLLM_RESULTS, "slurmJobId": captures.parent.name,
+              "verified": True, "image": TRTLLM_IMAGE, "nativeSmokeSha256": sha256(report.read_bytes()),
+              **{key: measured[key] for key in ("model", "machine", "tensorrtLlmVersion", "completionTokens",
+                                               "modelConfigSha256", "roleConfigsSha256")}}
+    (output / "results.json").write_bytes(json_bytes(result))
+    return result
+
+
 EXPERIMENTS = {
     RESULTS: (TRACKER, "readiness-loaded", check_loaded, RESULTS),
     CROSSOVER_RESULTS: (CROSSOVER_TRACKER, "prefill-probe-crossover", check_crossover, CROSSOVER_RESULTS),
     SGLANG_RESULTS: (SGLANG_TRACKER, "codesign", check_sglang, "codesign-live-http"),
+    TRTLLM_RESULTS: (TRTLLM_TRACKER, "trtllm-smoke", check_trtllm, TRTLLM_RESULTS),
 }
 
 
@@ -55,7 +90,7 @@ def finish(job: dict, result: dict, expected_kind: str) -> None:
     if checked_job != job["jobId"] or result.get("kind") != expected_kind:
         raise ValueError("the checked receipt differs from the tracked GB300 job")
     arms = (sum(len(phase["arms"]) for phase in result["phases"].values())
-            if "phases" in result else len(result["arms"]))
+            if "phases" in result else len(result.get("arms", ())) or int(result.get("verified", False)))
     job.update(collection="checked" if result.get("readinessQualified", True) else "readiness_incomplete",
                completedArms=arms, updatedAt=campaign_loop.now())
 
@@ -149,6 +184,7 @@ def main() -> None:
     tracks = parser.add_mutually_exclusive_group()
     tracks.add_argument("--prefill-crossover", dest="experiment", action="store_const", const=CROSSOVER_RESULTS)
     tracks.add_argument("--sglang", dest="experiment", action="store_const", const=SGLANG_RESULTS)
+    tracks.add_argument("--trtllm", dest="experiment", action="store_const", const=TRTLLM_RESULTS)
     parser.set_defaults(experiment=RESULTS)
     args = parser.parse_args()
     collect(args.state.resolve(), args.experiment)

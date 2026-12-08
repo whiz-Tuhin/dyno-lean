@@ -1,0 +1,16 @@
+# Bounded GB300 Qwen3-0.6B prefill/decode smoke. Adapted from Dynamo's
+# tests/serve/trtllm/engine_configs/qwen3/{prefill,decode}.yaml.
+tensor_parallel_size: 1
+moe_expert_parallel_size: 1
+enable_attention_dp: false
+max_num_tokens: 1024
+trust_remote_code: true
+backend: pytorch
+enable_chunked_prefill: true
+disable_overlap_scheduler: true
+cuda_graph_config:
+  max_batch_size: 4
+kv_cache_config:
+  free_gpu_memory_fraction: 0.24
+cache_transceiver_config:
+  backend: DEFAULT
