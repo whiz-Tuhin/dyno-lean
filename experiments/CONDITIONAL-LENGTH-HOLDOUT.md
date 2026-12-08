@@ -33,3 +33,14 @@ bash experiments/ops/conditional_length_replay.sh \
 ```
 
 The process-local Rust fixture passed all 24 cases. Below the decoder guard, the static and load policies disagreed on idle-prefill short prompts and busy-prefill long prompts. Above the guard, both routed remotely. The stock `isl_bounding` policy routed all eight of its cold cases remotely. Each case identified the destination workers, verified the handoff and rejected swapped worker IDs. The mock decoder returned one synthetic token. [Physical dispatch receipt](results/conditional-length-load-router-replay.json) · [Native fixture](conditional_length_replay.rs)
+
+## Private ARM64 build
+
+The compile-only packet reconstructs pinned commit `e78fed08`, applies the experimental policy patch and the three hash-checked source changes from measured build 4082306. The native crate has the same locked Cargo features as that build. Both serving arms must use the same new native wheel and the same Python wheel derived from the measured stock frontend. The Python repack changes only the policy-choice member and its wheel RECORD. The build runs both frontend argument paths through the ARM64 native constructor in the actual serving image and checks that default routing remains disabled with policy `isl_bounding`. It writes `same-wheel-recipe.json` with both wheel and native-library hashes only once all these checks pass. Shell syntax checks and CPU policy results alone cannot establish that readback.
+
+```bash
+bash experiments/ops/conditional_length/prepare.sh \
+  .lake/gb300-conditional-length-build-new .lake/gb300-response-itl-build.VUB2MN/overlay.tar
+```
+
+After copying that directory to a dedicated private ARM64 runtime stage, `launch.sbatch` accepts the runtime root followed by the packet directory. It compiles and validates configuration without serving model requests. Qualifying the eventual four-arm run requires both actual worker registrations, a common read-back native digest, matching per-arm command lines except the policy, and the complete physical dispatch and output ledgers described above. [Compile-only job](ops/conditional_length/build.sbatch) · [Wheel and config verifier](ops/conditional_length/wheels.py)
