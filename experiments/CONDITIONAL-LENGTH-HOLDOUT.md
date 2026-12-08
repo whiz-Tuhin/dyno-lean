@@ -127,6 +127,18 @@ The `--device-trace` packet holds the same 960 offers, GPU roles, 24 active and 
 
 In the initial profile jobs, `4091169` and `4091168`, the profiler retained CPU launch calls and GPU kernels. It replaced the quote characters in marker names, causing both reductions to fail. Each first profiled start completed 729 of 960 offers inside the window. The revised packet uses quote-free markers, caps the profiler at 96 iterations, and uses the first 96 planned offers for trace coverage while keeping the full 960-offer load. It requires at least 90% shared coverage of those 96 IDs in both run orders. Profiled timing is reserved for attribution. [Trace adapter](vllm_decode_gpu_trace.py) · [Lean timeline](../DynamoVerification/DeviceTimeline.lean)
 
+Jobs `4091387` and `4091388` each joined all **96** prospectively chosen offers in both starts. All joined outputs matched the reference. The raw profiles independently reproduced the launch correlations, and their clocks joined to the same-node frontend receive timestamp. CUDA launch-to-kernel time was about **16 µs** in every start. The table reports the mean of on-minus-off for each matched offer. Its first four rows add to the last row within rounding. [Timeline pair](results/gb300-early-receive-fixed24-device-pair-4091387-4091388.json) · [ABBA ingress join](results/gb300-early-receive-fixed24-device-ingress-abba-4091387.json) · [BAAB ingress join](results/gb300-early-receive-fixed24-device-ingress-baab-4091388.json)
+
+| Interval | ABBA mean change | BAAB mean change |
+| --- | ---: | ---: |
+| Frontend receive to scheduler-visible KV | −37.87 ms | −51.86 ms |
+| Scheduler-visible KV to batch submission | −10.77 ms | −13.37 ms |
+| Batch submission to CUDA call | +0.030 ms | −0.019 ms |
+| CUDA call to first device kernel | +0.0001 ms | −0.0001 ms |
+| Frontend receive to first device kernel | **−48.61 ms** | **−65.25 ms** |
+
+The first device kernel occurred earlier on **85/96** and **93/96** offers. Most of the paired change appeared before KV became visible to the scheduler. That interval includes frontend, prefill, transfer and processing the completion notification. The trace stops short of assigning that interval to a specific one of those pieces. The four profiled starts completed **266–303 of 960** requests inside the window, compared with **960/960** in the unprofiled controls. These results identify where time moved under the profiler. A lower-overhead trace of the worker's completion notification can test whether the same decomposition holds under the unprofiled workload.
+
 The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
 
 Stock reference job `4086713` completed all 48 isolated requests in each of its two starts with identical token sequences. The sealed receipt records the five loaded shards and exact reference tokens for all 48 prompt IDs. [Qualified Qwen3-8B reference](results/gb300-qwen8b-early-receive-reference-4086713.json)

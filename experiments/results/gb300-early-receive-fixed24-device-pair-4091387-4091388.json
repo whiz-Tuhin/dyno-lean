@@ -1,0 +1,191 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "checked_device_diagnostic",
+  "jobs": [
+    "4091387",
+    "4091388"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "013c3632159bebd954b19de0dd84fe5550d7abd9ec62b289c3eabd16f2851947",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "earlyReceiveDeviceTrace": 96
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": true,
+  "distinctGpuSets": true,
+  "maxAbsAa": 70,
+  "signedContrasts": [
+    0,
+    771,
+    0,
+    706
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        -3.419000000000011,
+        0.4899999999999807
+      ],
+      "comparison": [
+        -78.16499999999996,
+        -45.156000000000006,
+        -48.108000000000175,
+        -45.798000000000016
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        -0.8337142857142865,
+        -0.3230000000000004
+      ],
+      "comparison": [
+        39.51285714285723,
+        0.09842857142857397,
+        29.944000000000074,
+        -0.6755714285714269
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        -10.137,
+        -2.651999999999987
+      ],
+      "comparison": [
+        -33.16100000000006,
+        -45.05699999999996,
+        -31.125,
+        -50.92399999999998
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        -0.035999999999999976,
+        -0.013000000000000012
+      ],
+      "comparison": [
+        -0.00899999999999998,
+        0.003999999999999976,
+        -0.002999999999999975,
+        -0.03
+      ]
+    }
+  },
+  "p95WithinAa": false,
+  "fixedDecodeCapacityEngaged": true,
+  "deviceTiming": {
+    "abba": {
+      "offered": 96,
+      "pairedOffers": 96,
+      "coverageClear": true,
+      "arms": {
+        "baseline": {
+          "batchMarkers": 95,
+          "batchesWithDevice": 94,
+          "firstScheduledOffers": 96,
+          "joinedOffers": 96,
+          "rawTraceSha256": "924481e19a0ae22f342100135106ddb6af9ced953609b97a9eccd4dc79d7a88e",
+          "leanVerdict": {
+            "details": {
+              "checkedOffers": 96
+            },
+            "reason": "decode_device_timeline_conforms",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          }
+        },
+        "engineOnly": {
+          "batchMarkers": 95,
+          "batchesWithDevice": 94,
+          "firstScheduledOffers": 96,
+          "joinedOffers": 96,
+          "rawTraceSha256": "a2cd9ed20ae007dbdaf82521c52750e4c0a79ac65cd549b33dbb70a0237ef0bd",
+          "leanVerdict": {
+            "details": {
+              "checkedOffers": 96
+            },
+            "reason": "decode_device_timeline_conforms",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          }
+        }
+      },
+      "pairedMediansMs": {
+        "baseline": {
+          "kvToBatchUs": 0.7863,
+          "batchToCudaApiUs": 0.3385,
+          "cudaApiToDeviceUs": 0.016,
+          "kvToDeviceUs": 1.2409
+        },
+        "engineOnly": {
+          "kvToBatchUs": 0.7765,
+          "batchToCudaApiUs": 0.3772,
+          "cudaApiToDeviceUs": 0.0163,
+          "kvToDeviceUs": 1.2446
+        }
+      }
+    },
+    "baab": {
+      "offered": 96,
+      "pairedOffers": 96,
+      "coverageClear": true,
+      "arms": {
+        "baseline": {
+          "batchMarkers": 94,
+          "batchesWithDevice": 93,
+          "firstScheduledOffers": 96,
+          "joinedOffers": 96,
+          "rawTraceSha256": "ccc4b7422c219c3b28873d55d00902df9cdeadab5105fe28551deb00e533d742",
+          "leanVerdict": {
+            "details": {
+              "checkedOffers": 96
+            },
+            "reason": "decode_device_timeline_conforms",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          }
+        },
+        "engineOnly": {
+          "batchMarkers": 95,
+          "batchesWithDevice": 94,
+          "firstScheduledOffers": 96,
+          "joinedOffers": 96,
+          "rawTraceSha256": "9df28b3ae6a2017e29c8a8241a9eae93322f689406987dabc3f580dae976a951",
+          "leanVerdict": {
+            "details": {
+              "checkedOffers": 96
+            },
+            "reason": "decode_device_timeline_conforms",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          }
+        }
+      },
+      "pairedMediansMs": {
+        "baseline": {
+          "kvToBatchUs": 33.1248,
+          "batchToCudaApiUs": 0.3509,
+          "cudaApiToDeviceUs": 0.0162,
+          "kvToDeviceUs": 33.4892
+        },
+        "engineOnly": {
+          "kvToBatchUs": 0.9092,
+          "batchToCudaApiUs": 0.3693,
+          "cudaApiToDeviceUs": 0.0155,
+          "kvToDeviceUs": 1.281
+        }
+      }
+    }
+  },
+  "offeredRate": 96
+}

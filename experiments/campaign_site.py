@@ -450,6 +450,19 @@ def snapshot(state: Path) -> dict:
             summary["p95ChangeMs"] = {metric: {phase: [round(value, 3) if value is not None else None for value in values]
                 for phase, values in phases.items()} for metric, phases in pair["p95ChangeMs"].items()}
             name = f"{prefix}pair-{'-'.join(pair['jobs'])}.json"
+            if prefix == DEVICE_COHORT:
+                for order, job_id in zip(("abba", "baab"), pair["jobs"], strict=True):
+                    clock = read(campaign_dashboard.RESULTS / f"{prefix}ingress-{order}-{job_id}.json")
+                    timing = summary["deviceTiming"][order]
+                    digests = {arm: row["rawTraceSha256"] for arm, row in timing["arms"].items()}
+                    archive = campaign_dashboard.RESULTS / f"{prefix}{order}-{job_id}.json"
+                    if (clock.get("kind") == "frontend-to-decode-device-timing" and clock.get("slurmJobId") == job_id
+                            and clock.get("pairedOffers") == timing["pairedOffers"] and clock.get("rawTraceSha256") == digests
+                            and archive.is_file() and hashlib.sha256(archive.read_bytes()).hexdigest() == clock["deviceReceiptSha256"]):
+                        for arm, metrics in clock["pairedMediansMs"].items():
+                            timing["pairedMediansMs"][arm] = {**timing["pairedMediansMs"][arm], **metrics}
+                        timing["pairedChangeMs"] = clock["pairedChangeMs"]
+                        timing["offersWithEarlierDeviceKernel"] = clock["offersWithEarlierDeviceKernel"]
             hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                     "result": summary, **recorded_receipt(name)})
     if job := cluster_job(state, QWEN8B_REFERENCE + ".json"):

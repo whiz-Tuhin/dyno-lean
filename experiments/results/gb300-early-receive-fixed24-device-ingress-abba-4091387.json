@@ -1,0 +1,51 @@
+{
+  "deviceReceiptSha256": "576bd5e9436973eca46c1ececb84fabe021d00d81a2bd64063de5647acd32d2f",
+  "kind": "frontend-to-decode-device-timing",
+  "offersWithEarlierDeviceKernel": 85,
+  "pairedChangeMs": {
+    "batchToCudaApiMs": {
+      "mean": 0.0301,
+      "median": 0.0193
+    },
+    "cudaApiToFirstDeviceKernelMs": {
+      "mean": 0.0001,
+      "median": 0.0004
+    },
+    "frontendToFirstDeviceKernelMs": {
+      "mean": -48.6072,
+      "median": -35.7807
+    },
+    "frontendToKvVisibleMs": {
+      "mean": -37.8684,
+      "median": -33.889
+    },
+    "kvVisibleToBatchMs": {
+      "mean": -10.7691,
+      "median": -0.044
+    }
+  },
+  "pairedMediansMs": {
+    "baseline": {
+      "batchToCudaApiMs": 0.3385,
+      "cudaApiToFirstDeviceKernelMs": 0.016,
+      "frontendToFirstDeviceKernelMs": 283.973,
+      "frontendToKvVisibleMs": 184.9059,
+      "kvVisibleToBatchMs": 0.7863
+    },
+    "engineOnly": {
+      "batchToCudaApiMs": 0.3772,
+      "cudaApiToFirstDeviceKernelMs": 0.0163,
+      "frontendToFirstDeviceKernelMs": 239.1631,
+      "frontendToKvVisibleMs": 188.7798,
+      "kvVisibleToBatchMs": 0.7765
+    }
+  },
+  "pairedOffers": 96,
+  "rawTraceSha256": {
+    "baseline": "924481e19a0ae22f342100135106ddb6af9ced953609b97a9eccd4dc79d7a88e",
+    "engineOnly": "a2cd9ed20ae007dbdaf82521c52750e4c0a79ac65cd549b33dbb70a0237ef0bd"
+  },
+  "schemaVersion": 1,
+  "sequence": "abba",
+  "slurmJobId": "4091387"
+}
