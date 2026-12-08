@@ -2,7 +2,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from experiments import campaign_loop
 from experiments.campaign_loop import finalize_review
 from experiments.campaign_optimization import RepeatedBenchmark, evaluate, reject_repeated_benchmark
 
@@ -65,6 +67,23 @@ class CampaignOptimizationTest(unittest.TestCase):
             with self.assertRaises(RepeatedBenchmark) as raised:
                 reject_repeated_benchmark(current, "same-measurement")
             self.assertEqual(raised.exception.receipt, index)
+
+    def test_one_portfolio_check_does_not_spend_the_entire_experiment_tick(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory)
+            with (
+                patch.object(campaign_loop.campaign_serving, "next_job", return_value=None),
+                patch.object(campaign_loop.campaign_portfolio, "next_track", return_value="scala"),
+                patch.object(campaign_loop.campaign_portfolio, "run_track", return_value={"status": "completed"}) as track,
+                patch.object(campaign_loop, "show_status"),
+                patch.object(campaign_loop, "prepare_component_checkout", side_effect=OSError("preflight reached")) as preflight,
+                patch.object(campaign_loop, "diagnose_failure", return_value={}),
+            ):
+                self.assertEqual(campaign_loop.run_round(state), 0)
+                track.assert_called_once_with("scala", state)
+                preflight.assert_called_once()
+                result = json.loads(next((state / "runs").glob("*/result.json")).read_text())
+                self.assertEqual(result["summary"], "preflight reached")
 
 
 if __name__ == "__main__":

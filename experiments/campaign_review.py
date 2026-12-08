@@ -18,7 +18,7 @@ from . import (
 )
 
 
-REVIEW_SCHEMA_VERSION = 5
+REVIEW_SCHEMA_VERSION = 6
 AREA_CONCURRENCY = 2
 SOLIS_CORE = "compute/solis/solis-auto-core@056347cb3f542370b8bcd24a182e2e9d160993f9"
 AREAS = {
@@ -49,13 +49,14 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("gb300-trtllm", "gb300-sglang", "engine-replay-trtllm", "gb300-decode-readiness"),
-    "serving": ("gb300-conditional-length-", "conditional-route-length-census", "gb300-conditional-routes",
+    "serving": ("gb300-conditional-length-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
                 "conditional-length-", "gb300-prefill-probe-crossover"),
 }
 SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothOrders",
                   "bothBranchesInEachCandidate", "pairedDifferences", "offersPerArm", "measurement",
                   "completedConcurrentRequests", "nearLimitPromptTokens", "contextLimit", "gpuCount",
-                  "qualityReferenceComplete", "tensorrtLlmVersion", "routeCounts")
+                  "qualityReferenceComplete", "tensorrtLlmVersion", "routeCounts",
+                  "isolatedConcurrency", "loadMismatchedIdUnion", "loadMismatchedIdIntersection")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs")
 
@@ -77,6 +78,7 @@ def review_inputs(state: Path) -> list[Path]:
         "conditional-guard-router-replay.json",
         "conditional-guard-threshold-native.json",
         "conditional-route-length-census.json",
+        "conditional-topology-output-4083517.json",
         "conditional-length-load-router-replay.json",
         "vllm-kv-readmissions.json",
         "gb300-engine-codesign-4080761.json",
@@ -165,7 +167,10 @@ def review_area(role: str, state: Path, checkout: Path, directory: Path, inputs:
     selected = area_evidence(role, state, candidates, inputs)
     assigned = {name: digest for name, digest in inputs.items() if Path(name) in context or Path(name) in selected}
     campaign_loop.write_json(area / "input.json", assigned)
-    campaign_loop.write_json(area / "schema.json", campaign_loop.response_schema())
+    schema = campaign_loop.response_schema()
+    if assigned:
+        schema["properties"]["evidence"]["items"]["enum"] = list(assigned)
+    campaign_loop.write_json(area / "schema.json", schema)
     status_path = area / "status.json"
     campaign_loop.write_json(status_path, {"state": "reviewing", "updatedAt": campaign_loop.now()})
     try:

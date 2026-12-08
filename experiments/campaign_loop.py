@@ -698,7 +698,6 @@ def run_round(state: Path) -> int:
             show_status(state, f"Running the {title} portfolio check.")
             receipt = campaign_portfolio.run_track(track, state)
             show_status(state, f"The {title} portfolio check is {receipt['status']}.")
-            return 0
         if (state / "BLOCKED").is_file():
             show_status(state, (state / "BLOCKED").read_text().strip())
             return 0
