@@ -1,0 +1,23 @@
+{
+  "cluster": "hecate",
+  "account": "coreai_comparch_aarwlt",
+  "partition": "backfill-xdr",
+  "jobId": "1509346",
+  "scope": "one-tray-bounded-native-agentx-serving-qualification-v2",
+  "nodeCount": 1,
+  "gpuCount": 4,
+  "requestedCpus": 24,
+  "timeLimitMinutes": 45,
+  "stage": "/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-rubin-agentx-serve-v2-62b172d73977869e",
+  "inputsSha256": "62b172d73977869e6bb0ac6095345d2cfdca2bc5cb97a9783995e311f469970e",
+  "protocolSha256": "9248a4b1de36547fae2320dd1ed2b297b7eafd4ade92c4ce2c1788983a3c6f7f",
+  "imageSha256": "129e810e29106f3466ccbaab3f5820f7f43d1e36303ed56a5813a0cfa5042caf",
+  "agentxArmPrepJobId": "1502699",
+  "agentxVersion": "1.0.14",
+  "wekaRevision": "23f152f6f0f9399a85901b89a6458def0ef16729",
+  "submittedAt": "2026-12-08T05:13:02-08:00",
+  "baselineBudgetTokens": 8192,
+  "qualityMaxCompletionTokens": 4096,
+  "qualityRequestTimeoutSeconds": 150,
+  "originalV1JobId": "1504261"
+}
