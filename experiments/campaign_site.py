@@ -33,6 +33,7 @@ from .sglang_graph_smoke import WINDOW_US as SGLANG_GRAPH_WINDOW_US
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
+from .collect_rubin_fixed_seed import TRACKER as RUBIN_FIXED_SEED
 from .collect_rubin_scheduler_issue import KIND as RUBIN_SCHEDULER_ISSUE
 from .collect_trtllm_prefill_overlap import CHECKED as TRT_OVERLAP_VERDICTS, EXPERIMENT as TRT_OVERLAP
 from .collect_trtllm_stock_reference import EXPERIMENT as TRT_STOCK_REFERENCE
@@ -755,6 +756,18 @@ def snapshot(state: Path) -> dict:
                                                          "sameNativeAcrossSeeds", "firstCrossSeedDifference", "slurmState")
                              if key in result}
             job.update(recorded_receipt(f"vera-rubin-native-output-controls-{job['jobId']}.json"))
+        hardware_checks.append({"title": title, "collection": tracker.get("collection"), **job})
+        rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
+            "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
+        }]}
+    if job := cluster_job(state, RUBIN_FIXED_SEED + ".json"):
+        tracker = read(state / (RUBIN_FIXED_SEED + ".json"))
+        title = "Hecate fixed-seed scheduler issue and worker completion"
+        result = tracker.get("result")
+        status = f"Slurm {job['state'].lower()} · seed 42 and 8,192-token budget"
+        if tracker.get("collection") in {"checked", "checked_partial"} and result:
+            job["result"] = result
+            status = "Checked · " + (result.get("status", "partial native control")).replace("_", " ")
         hardware_checks.append({"title": title, "collection": tracker.get("collection"), **job})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],

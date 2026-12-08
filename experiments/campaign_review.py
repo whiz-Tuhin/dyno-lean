@@ -95,7 +95,7 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
 def hardware_in_flight(state: Path) -> dict:
     groups = {prefix.removesuffix("-"): [prefix + sequence for sequence in collect_early_receive.EARLY_RECEIVE_ORDERS]
               for prefix in collect_early_receive.COHORTS}
-    for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls"):
+    for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls", "vera-rubin-fixed-seed-issued"):
         groups[name] = [name]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
@@ -156,6 +156,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_rubin_scheduler_issue.KIND).glob("*/results.json"))[-3:])
     hardware.extend(sorted((state / collect_short_load_build.TRACKER).glob("*/same-wheel-recipe.json"))[-3:])
     hardware.extend(sorted((state / "vera-rubin-native-output-controls").glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / "vera-rubin-fixed-seed-issued").glob("*/result.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
     hardware.extend(path for path in early_pairs if path.is_file())
