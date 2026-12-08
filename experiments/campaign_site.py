@@ -579,6 +579,19 @@ def snapshot(state: Path) -> dict:
                     agentx_serving["result"] = {key: receipt[key] for key in ("verified", "submissionValid", "replay", "qualitySmoke")}
         elif tracker.get("collection") == "check_failed":
             status = "Completed allocation · AgentX serving evidence failed verification"
+        elif tracker.get("collection") == "job_failed":
+            name = f"vera-rubin-agentx-qualification-{agentx_serving['jobId']}.json"
+            receipt = read(campaign_dashboard.RESULTS / name)
+            if (receipt.get("kind") == "vera-rubin-agentx-qualification-postmortem"
+                    and receipt.get("slurmJobId") == agentx_serving["jobId"]
+                    and receipt.get("inputManifestSha256") == tracker.get("inputsSha256")
+                    and receipt.get("protocolSha256") == tracker.get("protocolSha256")
+                    and receipt.get("qualification") == "quality_gate_failed"):
+                quality, replay = receipt["qualitySmoke"], receipt["nativeReplay"]
+                status = (f"{replay['measuredRequests']} measured requests · GSM8K {quality['gsm8kCorrect']}/"
+                          f"{quality['gsm8kTotal']} with {quality['gsm8kRequired']} required · qualification failed")
+                agentx_serving.update(result={"qualification": receipt["qualification"], "qualitySmoke": quality,
+                                              "nativeReplay": replay}, **recorded_receipt(name))
         hardware_checks.append({"title": title, **agentx_serving})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": agentx_serving["jobId"],

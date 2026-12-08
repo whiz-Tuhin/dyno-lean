@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "kind": "vera-rubin-agentx-qualification-postmortem",
+  "slurmJobId": "1504261",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "slurmState": "FAILED",
+  "slurmExitCode": "1:0",
+  "stagePhase": "qualification-verification",
+  "verifierFailure": "AgentX 1.0.14 did not export input_config.endpoint.extra; the sealed verifier raised KeyError('extra').",
+  "qualification": "quality_gate_failed",
+  "submissionValid": false,
+  "protocolSha256": "6bebc9b9b302626fe6f41049174f2ba7ab4bee52f468611e46a115df2b407c27",
+  "inputManifestSha256": "231339f6934a812aee719ecb8b35268facc045cea44ee6ff17d6e04502bec4d7",
+  "sourceSha256": {
+    "nativeProfile": "76e347a0c5a971c29cbba51e2479ed0cd9decff269c753c2f40a18f83432b0b6",
+    "nativeRecords": "92865c1a678e9e3e29277d7694885728ee2fb11cd306ad7b6797853b4e573fda",
+    "nativeLog": "b27db054aa3927ca5ff42e8eaeb238d3fcad9b2a43f252e6d58a5bf3e5eb36de",
+    "qualityEvidence": "63c7026acbe5dd753c7661eeb89cdfec6bc612a0dd4060818b39aec852488dde"
+  },
+  "nativeReplay": {
+    "measuredRequests": 4,
+    "recordCountByPhase": {
+      "warmup": 4,
+      "profiling": 4
+    },
+    "ignoreEosClientLog": true,
+    "serverTokenCounts": true
+  },
+  "qualitySmoke": {
+    "gsm8kCorrect": 13,
+    "gsm8kTotal": 16,
+    "gsm8kRequired": 15,
+    "authoredCorrect": 3,
+    "authoredTotal": 3,
+    "successfulResponses": 19
+  }
+}
