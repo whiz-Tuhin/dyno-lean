@@ -1,0 +1,61 @@
+{
+  "arms": [
+    {
+      "arm": "1-8192",
+      "completionTokens": 8,
+      "configuredBudget": 8192,
+      "finishReason": "length",
+      "id": "rubin-near-limit",
+      "node": "rhea0108",
+      "promptSha256": "19c148b19377b2694ed050c14ad39c29e952ebd43cd96db50b7b541c7fc7aaec",
+      "promptTokens": 983040,
+      "rawCaptureSha256": "6ba45bf006e701c274587316015dcdd9c1ffa9a2037e45a248845cbea7d8f3c6",
+      "slurmJobId": "253479",
+      "visibleTextSha256": "7864d0bd2cb8e275a31cdab45f0343592b7624beb5c7c11d528945ba1d8788be"
+    },
+    {
+      "arm": "2-16384",
+      "completionTokens": 8,
+      "configuredBudget": 16384,
+      "finishReason": "length",
+      "id": "rubin-near-limit",
+      "node": "rhea0108",
+      "promptSha256": "19c148b19377b2694ed050c14ad39c29e952ebd43cd96db50b7b541c7fc7aaec",
+      "promptTokens": 983040,
+      "rawCaptureSha256": "dd90da427a2a4028bfcbbcaeb358c979302979a81e45c4f88cf604b56998f43d",
+      "slurmJobId": "253479",
+      "visibleTextSha256": "786e9b4cc5ed63f901a29f99b031e5b164e45d3f566fc1608c33f771f227f4a5"
+    },
+    {
+      "arm": "off",
+      "completionTokens": 8,
+      "configuredBudget": 8192,
+      "finishReason": "length",
+      "id": "rubin-near-limit",
+      "node": "rhea0123",
+      "promptSha256": "19c148b19377b2694ed050c14ad39c29e952ebd43cd96db50b7b541c7fc7aaec",
+      "promptTokens": 983040,
+      "rawCaptureSha256": "db977c479d2c2489e8df6fa36653f0b87dc50fd1d1b380cb7370de9d90783011",
+      "slurmJobId": "254864",
+      "visibleTextSha256": "786e9b4cc5ed63f901a29f99b031e5b164e45d3f566fc1608c33f771f227f4a5"
+    }
+  ],
+  "checkedReceiptSha256": {
+    "vera-rubin-batch-budget-253479-partial.json": "564a664eae5107ef7b3b0d99f6ae9db5981164cb2a05a22f76758591261657d3",
+    "vera-rubin-scheduler-issue-254864.json": "a6ac6a2df0475dd93bf59b94d3aeba4cc29e4b2d53d479b97bcd3e72d3f60a28"
+  },
+  "hardwareIssuedStepsMeasured": false,
+  "kind": "rubin-checked-isolated-visible-output-join",
+  "new8192EqualsHistorical16384": true,
+  "newUntappedMetrics": {
+    "samples": 5,
+    "samplesAbove8192": 1,
+    "sum": 983048
+  },
+  "offerId": "rubin-near-limit",
+  "performanceVerdict": "unscored",
+  "sameBudgetVisibleMatch": false,
+  "schemaVersion": 1,
+  "scope": "One isolated deterministic-token input at temperature zero across two cold-start jobs on different Rubin nodes.",
+  "tappedStartExecuted": false
+}
