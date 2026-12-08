@@ -36,7 +36,7 @@ and identify a calibration or held-out comparison that would change the ranking.
     ),
     "kernels": (
         {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "VERA-RUBIN.md", "SGLANG-GRAPH-PADDING.md",
-         "SGLANG-COMPACT-SERVING.md", "PRIORITY-MODELS.md"},
+         "SGLANG-COMPACT-SERVING.md", "SGLANG-FLASH-ASSET-READINESS.md", "PRIORITY-MODELS.md"},
         """Identify one observable kernel, GPU scheduling, or host-to-device bottleneck at a recorded
 shape. Separate instrumented observations from hypotheses about occupancy, launch, memory or
 communication costs. Cite the runtime configuration and the evidence that the mechanism engaged.
@@ -104,7 +104,8 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
 def hardware_in_flight(state: Path) -> dict:
     groups = {prefix.removesuffix("-"): [prefix + sequence for sequence in collect_early_receive.EARLY_RECEIVE_ORDERS]
               for prefix in collect_early_receive.COHORTS}
-    for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls", "vera-rubin-fixed-seed-issued"):
+    for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls", "vera-rubin-fixed-seed-issued",
+                 "deepseek-v41-routing"):
         groups[name] = [name]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
@@ -132,7 +133,7 @@ def review_inputs(state: Path) -> list[Path]:
                                          "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md",
                                          "SGLANG-GRAPH-PADDING.md", "SGLANG-COMPACT-SERVING.md",
                                          "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md",
-                                         "PRIORITY-MODELS.md")]
+                                         "PRIORITY-MODELS.md", "SGLANG-FLASH-ASSET-READINESS.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",

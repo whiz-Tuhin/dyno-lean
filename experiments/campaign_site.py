@@ -777,6 +777,14 @@ def snapshot(state: Path) -> dict:
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
         }]}
+    if job := cluster_job(state, "deepseek-v41-routing.json"):
+        tracker = read(state / "deepseek-v41-routing.json")
+        status = f"Slurm {job['state'].lower()} · two TP2 workers and hard-affinity checks"
+        if tracker.get("collection") == "checked":
+            status = "Checked · 10 requests finished, both workers responded and all 4 sessions kept their worker"
+        if tracker.get("collection") == "failed":
+            status = f"Slurm {job['state'].lower()} · routing qualification incomplete"
+        hardware_checks.append({"title": "GB300 DeepSeek V4.1 Flash routing qualification", "status": status, **job})
     if job := cluster_job(state, "vera-rubin-native-output-controls.json"):
         tracker = read(state / "vera-rubin-native-output-controls.json")
         cluster = {"hecate": "Hecate", "rhea": "Rhea"}.get(tracker.get("cluster"), "Vera Rubin")

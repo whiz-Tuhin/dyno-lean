@@ -1,0 +1,93 @@
+import Std
+
+namespace DynamoVerification.SessionRouting
+
+structure Target where
+  worker : Nat
+  rank : Nat
+  generation : Nat
+  deriving DecidableEq
+
+/-- The observation adapter supplies conservative first-token cost bounds for one request. -/
+structure Observation where
+  target : Target
+  requestKey : Nat
+  sampledNs : Nat
+  lowerNs : Nat
+  upperNs : Nat
+  residencyVerified : Bool
+
+def Observation.usable (sample : Observation) (target : Target)
+    (requestKey nowNs maxAgeNs : Nat) : Prop :=
+  sample.target = target ∧ sample.requestKey = requestKey ∧ sample.sampledNs ≤ nowNs ∧
+    nowNs - sample.sampledNs ≤ maxAgeNs ∧ sample.lowerNs ≤ sample.upperNs ∧
+    sample.residencyVerified = true
+
+instance (sample : Observation) (target : Target) (requestKey nowNs maxAgeNs : Nat) :
+    Decidable (sample.usable target requestKey nowNs maxAgeNs) := by
+  unfold Observation.usable
+  infer_instance
+
+structure Decision where
+  requestKey : Nat
+  nowNs : Nat
+  maxAgeNs : Nat
+  minSavingsNs : Nat
+  explicitlyPinned : Bool := false
+  preferred : Target
+  alternative : Target
+
+def Decision.permits (route : Decision) (preferred alternative : Observation) : Prop :=
+  route.explicitlyPinned = false ∧ route.preferred ≠ route.alternative ∧
+    preferred.usable route.preferred route.requestKey route.nowNs route.maxAgeNs ∧
+    alternative.usable route.alternative route.requestKey route.nowNs route.maxAgeNs ∧
+    alternative.upperNs + route.minSavingsNs < preferred.lowerNs
+
+instance (route : Decision) (preferred alternative : Observation) :
+    Decidable (route.permits preferred alternative) := by
+  unfold Decision.permits
+  infer_instance
+
+def Decision.shouldOverride (route : Decision) (preferred alternative : Option Observation) : Bool :=
+  match preferred, alternative with
+  | some preferred, some alternative => decide (route.permits preferred alternative)
+  | _, _ => false
+
+theorem noOverrideWithoutAlternativeObservation (route : Decision) (preferred : Option Observation) :
+    route.shouldOverride preferred none = false := by
+  cases preferred <;> rfl
+
+theorem overrideRequiresCurrentObservations (route : Decision) (preferred alternative : Observation)
+    (accepted : route.shouldOverride (some preferred) (some alternative) = true) :
+    route.explicitlyPinned = false ∧
+      preferred.usable route.preferred route.requestKey route.nowNs route.maxAgeNs ∧
+      alternative.usable route.alternative route.requestKey route.nowNs route.maxAgeNs := by
+  have permit : route.permits preferred alternative := of_decide_eq_true accepted
+  exact ⟨permit.1, permit.2.2.1, permit.2.2.2.1⟩
+
+/-- A move pays for the configured margin even at the worst alternative and best current costs. -/
+theorem overrideBeatsMargin (route : Decision) (preferred alternative : Observation)
+    (accepted : route.shouldOverride (some preferred) (some alternative) = true)
+    (preferredNs alternativeNs : Nat) (preferredBound : preferred.lowerNs ≤ preferredNs)
+    (alternativeBound : alternativeNs ≤ alternative.upperNs) :
+    alternativeNs + route.minSavingsNs < preferredNs := by
+  have permit : route.permits preferred alternative := of_decide_eq_true accepted
+  exact Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt (Nat.add_le_add_right alternativeBound _) permit.2.2.2.2)
+    preferredBound
+
+private def route : Decision := {
+  requestKey := 7, nowNs := 1000000, maxAgeNs := 100000, minSavingsNs := 2000000,
+  preferred := ⟨1, 0, 9⟩, alternative := ⟨2, 0, 3⟩ }
+
+private def current : Observation := ⟨route.preferred, 7, 950000, 15000000, 18000000, true⟩
+private def alternative : Observation := ⟨route.alternative, 7, 960000, 8000000, 12000000, true⟩
+
+example : route.shouldOverride (some current) (some alternative) = true := by decide
+example : route.shouldOverride (some current) (some { alternative with upperNs := 13000000 }) = false := by decide
+example : route.shouldOverride (some current) (some { alternative with residencyVerified := false }) = false := by decide
+example : route.shouldOverride (some current) (some { alternative with sampledNs := 899999 }) = false := by decide
+example : route.shouldOverride (some current)
+    (some { alternative with target.generation := 2 }) = false := by decide
+example : { route with explicitlyPinned := true }.shouldOverride (some current) (some alternative) = false := by decide
+
+end DynamoVerification.SessionRouting
