@@ -1,0 +1,82 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "inconclusive",
+  "jobs": [
+    "4086769",
+    "4086770"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "2cb0d02714479df8614fb30b8ad2f4764f0246da4bc2d90b1980bb1a4b2b2b0f",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "earlyReceiveModelReferenceSha256": "f48da1b91a4fff3beb1a3dced17b63fd7e8edcdd9c781fea716ced536db78563"
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": true,
+  "distinctGpuSets": true,
+  "maxAbsAa": 26,
+  "signedContrasts": [
+    45,
+    30,
+    65,
+    65
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        3.796999999999997,
+        1.8429999999999893
+      ],
+      "comparison": [
+        -35.008999999999986,
+        -39.17400000000001,
+        -39.23599999999999,
+        -36.03699999999999
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        0.05299999999999727,
+        0.235714285714284
+      ],
+      "comparison": [
+        -0.5831428571428532,
+        0.15714285714285836,
+        0.34199999999999875,
+        0.053142857142855604
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        5.228999999999985,
+        2.742999999999995
+      ],
+      "comparison": [
+        -40.98999999999995,
+        -38.03000000000003,
+        -44.968999999999994,
+        -34.093999999999994
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        0.07100000000000001,
+        -0.101
+      ],
+      "comparison": [
+        -0.012999999999999998,
+        0.022999999999999993,
+        0.012999999999999998,
+        0.008000000000000007
+      ]
+    }
+  },
+  "p95WithinAa": false,
+  "offeredRate": 24
+}

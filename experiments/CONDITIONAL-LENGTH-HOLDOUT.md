@@ -85,6 +85,12 @@ Stock reference job `4086713` completed all 48 isolated requests in each of its 
 
 Passing the qualified receipt via `--qwen8b-inputs` stages the larger-model crossover at **24 requests/s**. The packet takes five repeats of its 48 prompt and reference pairs over the same ten-second offer period. The latency limits, split budgets, two orders and A/A comparison remain fixed. Before launch, the compute node verifies every model file against the reference capture. [Matched packet builder](prepare_early_receive.py)
 
+### Matched Qwen3-8B result on GB300
+
+The two loaded allocations completed all **2,880** scored requests, including the stock A/A starts, with exact reference tokens. Each candidate recorded 239 early dispatches on 240 offers. The four adjacent comparisons had **194 → 239**, **209 → 239**, **172 → 237**, and **173 → 238** exact-output completions within all latency targets. The smallest change, +30, exceeded the maximum stock A/A difference of 26. Candidate p95 first-token latency fell **35–39 ms**, and p95 full-response latency fell **34–45 ms**. [ABBA job 4086769](results/gb300-early-receive-qwen8b-abba-4086769.json) · [BAAB job 4086770](results/gb300-early-receive-qwen8b-baab-4086770.json)
+
+The pair verdict is **inconclusive** under the predeclared tail gate. In one reverse-order comparison, p95 of per-request mean inter-token latency rose **0.342 ms**, above the largest measured stock A/A change of **0.236 ms**. Across the four comparisons, the mean per-offer inter-token latency decreased **0.66–1.32 ms**. A per-token trace on fresh stock and early-receive runs could show whether a specific decode step explains the tail movement. [Checked pair verdict](results/gb300-early-receive-qwen8b-pair-4086769-4086770.json)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh
