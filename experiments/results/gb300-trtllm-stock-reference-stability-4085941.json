@@ -1,0 +1,281 @@
+{
+  "allocatedGpuCount": 4,
+  "cacheDefaultsSha256": "58d6afa49c1adacfee07e4b47a38641e24bc486f4e514a5dd71716792344944e",
+  "cacheUsageAvailable": 2880,
+  "cachedPromptTokenCounts": {
+    "0": 160,
+    "63": 1360,
+    "255": 1360
+  },
+  "collectedResultSha256": "6ec246c749ff2f29204f76f55b30e61b2acfb2054a526c768b9e64539ed34f23",
+  "collection": "checked",
+  "completedArms": 4,
+  "exitCode": "0:0",
+  "installedCacheDefaults": {
+    "defaults": {
+      "copy_on_partial_reuse": true,
+      "enable_block_reuse": true,
+      "enable_partial_reuse": true
+    },
+    "dynamoVersion": "1.7.1",
+    "tensorrtLlmVersion": "1.4.0rc2"
+  },
+  "isolatedExact": 32,
+  "kind": "gb300-trtllm-stock-reference-stability",
+  "launchSha256": "88f8254cd8ed670b67e395677111c13352a4b72db92635cb96aa7ae39f8fc294",
+  "loadedExact": 2880,
+  "loadedOffersPerPhase": 720,
+  "modeOrder": [
+    "A1",
+    "A2",
+    "A3",
+    "A4"
+  ],
+  "node": "theia0003",
+  "phases": {
+    "A1": {
+      "cachedPromptTokenCounts": {
+        "0": 40,
+        "63": 340,
+        "255": 340
+      },
+      "evidenceSha256": {
+        "capture.json": "2df48e6f7f36873cf2733b8133032faaa86e230daa942f9efd1847e4ccbfec45",
+        "decode.log": "6c532ca8a87f68e987e0ce4a64e510a183315c4c87184b841f70964c3f647642",
+        "frontend.log": "cea57cacbba3c7207afc659fb92c8d96b9cda56d7081450613d9a1f943eae80f",
+        "metrics-source.json": "5698a6e3c8080ca0668fa33c22231015cc7eeff5825cb663a73f1679c947c3e9",
+        "native-prefill-iterations.jsonl": "60fe3ccd7f192fdeb23513ea629e9c3b669754897555aee7e7b0dc4bccbbcb9a",
+        "prefill.log": "3be5f9b2a920b638a449e48e9e5543fce90444f0020cd8e6c607b68bf2cd62c4"
+      },
+      "isolatedExact": 8,
+      "leanVerdict": {
+        "details": {
+          "completed": 720,
+          "offered": 720,
+          "qualifying": 720
+        },
+        "reason": "completion_ledger_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "loadedExact": 720,
+      "nativeMode": {
+        "clockBridgePassed": true,
+        "engaged": true,
+        "modeMatched": true,
+        "prefillIterations": 373,
+        "queuedPrefillIterations": 372,
+        "rowsWithUnknownSchema": 0,
+        "seenModes": [
+          "non_overlap"
+        ]
+      }
+    },
+    "A2": {
+      "cachedPromptTokenCounts": {
+        "0": 40,
+        "63": 340,
+        "255": 340
+      },
+      "evidenceSha256": {
+        "capture.json": "76c34f92604e664f597ea5700a5d5d735eff8e8ff8765711edbb0845b6e1dbbb",
+        "decode.log": "e18fd666412be6796d0e01610edf3ac78d443b154600a8d6bc87799c8d75c0a7",
+        "frontend.log": "372218c20e8856d7863899b999c946342a95fab2a94331007b4b42cadf3d52eb",
+        "metrics-source.json": "5698a6e3c8080ca0668fa33c22231015cc7eeff5825cb663a73f1679c947c3e9",
+        "native-prefill-iterations.jsonl": "33522aa105cbb275dcf5ec64167ea2f0e51a838ce0c4783c9ba5cc393a91c27e",
+        "prefill.log": "139987d1e153954ee7cdec379dd2f2ad562939a23cae2397ce1919120f9fd7d3"
+      },
+      "isolatedExact": 8,
+      "leanVerdict": {
+        "details": {
+          "completed": 720,
+          "offered": 720,
+          "qualifying": 720
+        },
+        "reason": "completion_ledger_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "loadedExact": 720,
+      "nativeMode": {
+        "clockBridgePassed": true,
+        "engaged": true,
+        "modeMatched": true,
+        "prefillIterations": 380,
+        "queuedPrefillIterations": 379,
+        "rowsWithUnknownSchema": 0,
+        "seenModes": [
+          "non_overlap"
+        ]
+      }
+    },
+    "A3": {
+      "cachedPromptTokenCounts": {
+        "0": 40,
+        "63": 340,
+        "255": 340
+      },
+      "evidenceSha256": {
+        "capture.json": "2b39a57622cdc637240a42caec4ec4004f379d2daa1b1e20bc52e64b0a863b0a",
+        "decode.log": "fc64b799c0a704aef330536f8a5aac027acbcb828328896d7bbb4b9cd62e5ff4",
+        "frontend.log": "b45682d37caf377a05f4ae382c640b6507e1faedc686ca770aeeb8a6f799201a",
+        "metrics-source.json": "5698a6e3c8080ca0668fa33c22231015cc7eeff5825cb663a73f1679c947c3e9",
+        "native-prefill-iterations.jsonl": "9eb4757bb9b820eb6a543f8dca0b93d55b481438debba7fbb7a8868da73a6428",
+        "prefill.log": "18b7d1773ee60dd46abe8a2ed36ae2437e68debea8df7405845cb372a74fa391"
+      },
+      "isolatedExact": 8,
+      "leanVerdict": {
+        "details": {
+          "completed": 720,
+          "offered": 720,
+          "qualifying": 720
+        },
+        "reason": "completion_ledger_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "loadedExact": 720,
+      "nativeMode": {
+        "clockBridgePassed": true,
+        "engaged": true,
+        "modeMatched": true,
+        "prefillIterations": 384,
+        "queuedPrefillIterations": 384,
+        "rowsWithUnknownSchema": 0,
+        "seenModes": [
+          "non_overlap"
+        ]
+      }
+    },
+    "A4": {
+      "cachedPromptTokenCounts": {
+        "0": 40,
+        "63": 340,
+        "255": 340
+      },
+      "evidenceSha256": {
+        "capture.json": "fa2be6232184cfdc136c85afdcd97d053bc587cb7dbd509f24fdad8c97e5e5e6",
+        "decode.log": "140a924637814897ad314ddb72f2c20dd4fccb7007a48b1ff4544706e97e5914",
+        "frontend.log": "25a7cb7a520461c0773f985be666081b2f09a9443139ee9dd7bfd1ad7eca02ff",
+        "metrics-source.json": "5698a6e3c8080ca0668fa33c22231015cc7eeff5825cb663a73f1679c947c3e9",
+        "native-prefill-iterations.jsonl": "2973ddfb20160295da7a3e5e8d0a523b9b7943093b5539aa487c7c0ac36cae80",
+        "prefill.log": "a573ae3305605d428028d8b4c84c5ed47c5784a535359afff785972f4d3304d7"
+      },
+      "isolatedExact": 8,
+      "leanVerdict": {
+        "details": {
+          "completed": 720,
+          "offered": 720,
+          "qualifying": 720
+        },
+        "reason": "completion_ledger_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "loadedExact": 720,
+      "nativeMode": {
+        "clockBridgePassed": true,
+        "engaged": true,
+        "modeMatched": true,
+        "prefillIterations": 387,
+        "queuedPrefillIterations": 386,
+        "rowsWithUnknownSchema": 0,
+        "seenModes": [
+          "non_overlap"
+        ]
+      }
+    }
+  },
+  "planSha256": "b55dc61f033ee1b2686d9a225a0cfd086e75977d3ef2fa2c006de4ce81e54095",
+  "priorTerminalReceiptSha256": "38db89c8de4c5964370ae31697c6dad71b436c80d240f40ea0832cbb642ae8ae",
+  "referenceReceiptSha256": "65d6a2ddbf6b56e80819436e3b0cd7027f469d5fee887b70ef19acdb77f0f2fe",
+  "referenceSlurmJobId": "4083234",
+  "replacedSlurmJobId": "4083652",
+  "runtimeHostname": "theia0003.lyris.clusters.nvidia.com",
+  "schemaVersion": 1,
+  "scientificPurpose": "reference-stability",
+  "slurmJobId": "4085941",
+  "slurmLogSha256": "b2e90340d3e32a60dd2319d4e04bd151b95046f9c441ad979674900ae966a4aa",
+  "slurmState": "COMPLETED",
+  "sourceOverlapReceiptSha256": "ca41c46c448c99c1c0d13640b84dec3d2229a677520bdd3a88ea1c3541cfbfb7",
+  "sourceOverlapSlurmJobId": "4083469",
+  "stageManifestSha256": "2767a1667a85e6513d521d135df34488f72df47f4d17d82bc23b31ffbca62694",
+  "startupHttp503Retries": 0,
+  "status": "all-loaded-stock-vectors-exact",
+  "stockDriftReproduced": false,
+  "suspects": {
+    "request-17-r00": {
+      "A1": {
+        "cachedPromptTokenCounts": {
+          "0": 1,
+          "63": 14
+        },
+        "loadedExact": 15,
+        "tokenSha256": "9aaf189d52740685edb0c9221cad2f4e7b3fe058656ddbdf91c9ee49f768d4dc"
+      },
+      "A2": {
+        "cachedPromptTokenCounts": {
+          "0": 1,
+          "63": 14
+        },
+        "loadedExact": 15,
+        "tokenSha256": "9aaf189d52740685edb0c9221cad2f4e7b3fe058656ddbdf91c9ee49f768d4dc"
+      },
+      "A3": {
+        "cachedPromptTokenCounts": {
+          "0": 1,
+          "63": 14
+        },
+        "loadedExact": 15,
+        "tokenSha256": "9aaf189d52740685edb0c9221cad2f4e7b3fe058656ddbdf91c9ee49f768d4dc"
+      },
+      "A4": {
+        "cachedPromptTokenCounts": {
+          "0": 1,
+          "63": 14
+        },
+        "loadedExact": 15,
+        "tokenSha256": "9aaf189d52740685edb0c9221cad2f4e7b3fe058656ddbdf91c9ee49f768d4dc"
+      }
+    },
+    "request-21-r00": {
+      "A1": {
+        "cachedPromptTokenCounts": {
+          "0": 1,
+          "63": 14
+        },
+        "loadedExact": 15,
+        "tokenSha256": "9607759d29369dd309241402ca4e1fdba86f45e4ee42a0bd5431f90f27f9d452"
+      },
+      "A2": {
+        "cachedPromptTokenCounts": {
+          "0": 1,
+          "63": 14
+        },
+        "loadedExact": 15,
+        "tokenSha256": "9607759d29369dd309241402ca4e1fdba86f45e4ee42a0bd5431f90f27f9d452"
+      },
+      "A3": {
+        "cachedPromptTokenCounts": {
+          "0": 1,
+          "63": 14
+        },
+        "loadedExact": 15,
+        "tokenSha256": "9607759d29369dd309241402ca4e1fdba86f45e4ee42a0bd5431f90f27f9d452"
+      },
+      "A4": {
+        "cachedPromptTokenCounts": {
+          "0": 1,
+          "63": 14
+        },
+        "loadedExact": 15,
+        "tokenSha256": "9607759d29369dd309241402ca4e1fdba86f45e4ee42a0bd5431f90f27f9d452"
+      }
+    }
+  },
+  "usedGpuCount": 2
+}
