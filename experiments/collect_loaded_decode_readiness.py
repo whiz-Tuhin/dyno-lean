@@ -63,6 +63,7 @@ def collect(state: Path) -> None:
                 raise ValueError("the retained receipt differs from the tracked GB300 job")
             job.update(collection="checked" if retained["readinessQualified"] else "readiness_incomplete")
             campaign_loop.write_json(tracker, job)
+            campaign_loop.write_showcase(state)
             return
         captures = output / "captures"
         with TemporaryDirectory(dir=output, prefix="collect-") as scratch:
@@ -98,6 +99,7 @@ def collect(state: Path) -> None:
         job.update(collection="checked" if result["readinessQualified"] else "readiness_incomplete",
                    updatedAt=campaign_loop.now())
         campaign_loop.write_json(tracker, job)
+        campaign_loop.write_showcase(state)
 
 
 def main() -> None:

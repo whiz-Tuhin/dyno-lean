@@ -377,6 +377,32 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             f"[Checked qualification](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-vera-rubin/experiments/results/{path.name})",
         ])
         break
+    for path in sorted((state / "gb300-loaded-decode-readiness").glob("*/checked/results.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        phases = receipt.get("phases", {})
+        if (receipt.get("kind") != "gb300-loaded-decode-readiness" or phases.keys() != {"forward", "reverse"}
+                or any(run.get("servingLeanVerdict") != "accepted" for run in phases.values())):
+            continue
+        pairs = [(phases[order]["arms"]["baseline"], phases[order]["arms"]["engineOnly"])
+                 for order in ("forward", "reverse")]
+        counts = [f"{before['qualified']} to {after['qualified']}" for before, after in pairs]
+        findings = (
+            f"With prefill held at 512 tokens, raising decode from 512 to 1,024 changed the within-SLO "
+            f"count from {counts[0]} and from {counts[1]} in the two orders."
+        )
+        if receipt.get("readinessQualified"):
+            timing = [f"{before['readyToScheduleMedianMs']:.2f} to {after['readyToScheduleMedianMs']:.2f} ms"
+                      for before, after in pairs]
+            findings += f" Median ready-to-scheduled waits changed from {timing[0]} and from {timing[1]}."
+        else:
+            findings += " Readiness qualification was incomplete."
+        showcase.extend([
+            "", "## GB300 decode readiness under load", "",
+            f"Job {receipt['slurmJobId']} replayed {receipt['offersPerArm']} offers per configuration in opposite "
+            f"orders on the same node, with the engine probe enabled throughout. {findings} "
+            f"[Checked comparison]({path.relative_to(state)})",
+        ])
+        break
     showcase.extend(["", "## New reviewed benchmark rounds", ""])
     serving = []
     for job in campaign_serving.read(state / "serving.json").get("jobs", []):

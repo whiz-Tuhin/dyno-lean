@@ -99,6 +99,27 @@ In one vLLM Mocker replay the four counts were 16, 10, 46, and 20. The queue-onl
 
 **Exercise.** Imagine the queue-only run leaves a failed request out of its log. All other rows show the same outputs and timings. Would the four-way comparison still be valid? Then try recomputing the interaction if the joint score were 40. Lean's two checks follow the same reasoning. Every scheduled request needs an outcome, and a score of 40 would imply zero interaction. [Checker and proof](DynamoVerification/EngineReplay.lean)
 
+## Example 5. Where does a request wait after prefill?
+
+In split serving, one GPU worker reads the prompt and produces a **KV cache**, the saved information the next worker needs to generate tokens. The decode worker receives that cache, then waits for its scheduler to choose the request. The client sees a token later, after the engine has produced it and the server has streamed it.
+
+The diagram follows one request. The timestamps for the two outlined boxes come from the same decode process.
+
+```mermaid
+flowchart LR
+    A[Prefill finishes] --> B[Decode scheduler receives notice that the KV cache is ready]
+    B --> C[Decode scheduler first selects the request]
+    C --> D[Client receives the first token]
+    style B stroke:#406aa6,stroke-width:2px
+    style C stroke:#406aa6,stroke-width:2px
+```
+
+The hard part is making sure the two timestamps describe **the same attempt**. The client names each offer. Dynamo maps that offer to its request ID. vLLM adds an engine attempt ID, which can change if it retries. The checker follows those IDs and asks Lean to verify that each planned offer has one distinct attempt, with readiness recorded at or before scheduling. Choosing the right endpoints in the actual engine is part of the instrumentation. The proof checks the records the instrument produces. [Lean readiness check](DynamoVerification/DecodeReadiness.lean) · [Hardware evidence check](experiments/check_loaded_decode_readiness.py)
+
+The first GB300 run replayed one request at a time. All 32 split requests joined successfully, and their median ready-to-scheduled wait was about **1.16 ms** at both budgets. The loaded experiment sends 72 requests per second. It writes the probe's buffer after it finishes timing each group and repeats the settings in reverse order on the same node. This lets us compare budget settings while keeping the hardware and workload fixed. [Isolated run](experiments/results/gb300-decode-readiness-4082565.json) · [Loaded experiment](experiments/DYNAMO-FRONTIER.md#dynamo--engine-experiment)
+
+**Exercise.** A request's cache becomes ready at 10 ms and the scheduler selects it at 14 ms. The first-token deadline is 150 ms and the client measures 162 ms. How much does this one wait contribute? Eliminating the entire 4 ms still leaves 158 ms if everything else stays fixed. If the two timestamps came from different engine attempts, the checker would reject the subtraction.
+
 ## How to read a Dyno-Lean result
 
 | Evidence | What it lets us conclude |
