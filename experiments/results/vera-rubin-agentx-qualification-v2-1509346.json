@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "kind": "vera-rubin-agentx-serving-qualification",
+  "slurmJobId": "1509346",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "verified": true,
+  "submissionValid": false,
+  "gpuCount": 4,
+  "versions": {
+    "ai-dynamo": "1.6.0.dev20260924",
+    "ai-dynamo-runtime": "1.6.0.dev20260924",
+    "vllm": "0.20.2rc1.dev6087+g0c1a8b357.d20261010.cu134",
+    "torch": "2.15.0.dev20260908+cu134"
+  },
+  "protocolSha256": "9248a4b1de36547fae2320dd1ed2b297b7eafd4ade92c4ce2c1788983a3c6f7f",
+  "nativeProfileSha256": "f1a11ca3f2b2cc86535108a738f6a6d19729d147e17bd9e0fd6ea13a4aabf871",
+  "qualityEvidenceSha256": "712462f8bcd7918710462d3709c4734aed28578c1414c47edecd1033ebdc15d5",
+  "imageSha256": "129e810e29106f3466ccbaab3f5820f7f43d1e36303ed56a5813a0cfa5042caf",
+  "replay": {
+    "passed": true,
+    "requests": 4,
+    "errors": 0,
+    "contextOverflows": 0,
+    "recordCountByPhase": {
+      "warmup": 4,
+      "profiling": 4
+    },
+    "traceCountByPhase": {
+      "warmup": 2,
+      "profiling": 1
+    },
+    "usedServerTokenCounts": true,
+    "ignoreEosAttestation": "agentx_1_0_14_validator_log",
+    "inputTokensMinimum": 67297.0,
+    "completionTokensAverage": 196.5,
+    "ttftP90Ms": 1383.5170188,
+    "nativeProfileSha256": "f1a11ca3f2b2cc86535108a738f6a6d19729d147e17bd9e0fd6ea13a4aabf871",
+    "nativeRecordsSha256": "4bf5fd9a8ef15664f461e83113c11ef7e800f72feba19b38c953d49c95c39e68",
+    "nativeLogSha256": "6659162f4d0cef580539792d164880c7b23f1a5fa1e6134621ba4de65d00dea5"
+  },
+  "qualitySmoke": {
+    "passed": true,
+    "gsm8kCorrect": 15,
+    "gsm8kTotal": 16,
+    "gsm8kRequired": 15,
+    "gsm8kLengthLimited": 0,
+    "naturalCorrect": 3,
+    "naturalTotal": 3,
+    "maxCompletionTokens": 4096,
+    "parquetSha256": "ee7b8da9e381df27b9e3f7758a159ab2bdaa4dbaa910546cbbc47e0cb44e4f59",
+    "qualityEvidenceSha256": "712462f8bcd7918710462d3709c4734aed28578c1414c47edecd1033ebdc15d5"
+  }
+}
