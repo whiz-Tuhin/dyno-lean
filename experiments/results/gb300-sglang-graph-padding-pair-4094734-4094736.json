@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-sglang-graph-padding-pair",
+  "status": "checked_device_diagnostic",
+  "slurmJobIds": [
+    "4094734",
+    "4094736"
+  ],
+  "programSha256": "5d45c8d62cb68d8c0b11e220af7a9983d49c755af088be6abcdb4499beb2919c",
+  "scheduledPairs": 64,
+  "matchedPairs": 64,
+  "exclusions": {},
+  "matchedFullPrefixPairs": [
+    {
+      "twelveSlots": "known-alternate",
+      "nineSlots": "exact",
+      "pairs": 64
+    }
+  ],
+  "servingQualityVerdict": null,
+  "originalServingGate": {
+    "file": "gb300-sglang-decode-graph-pair-4093902-4093905.json",
+    "qualityClear": false,
+    "sha256": "39b08d27c5c42fa4323622c70681ffc4b1abb046277c1892febf5cd24258de18",
+    "status": "inconclusive"
+  },
+  "priorServingGate": {
+    "comparisonGoodputCounts": [
+      600,
+      539,
+      448,
+      494
+    ],
+    "controlGoodputCounts": [
+      26,
+      12
+    ],
+    "distinctGpuSets": true,
+    "graphEngaged": true,
+    "kind": "gb300-sglang-decode-graph-pair",
+    "leanInputs": {
+      "contrasts": [
+        {
+          "fullGraphBatches": 1171,
+          "goodputDelta": 600,
+          "meanItlDeltaNs": -39485429
+        },
+        {
+          "fullGraphBatches": 1027,
+          "goodputDelta": 539,
+          "meanItlDeltaNs": -24381143
+        },
+        {
+          "fullGraphBatches": 927,
+          "goodputDelta": 448,
+          "meanItlDeltaNs": -15268286
+        },
+        {
+          "fullGraphBatches": 960,
+          "goodputDelta": 494,
+          "meanItlDeltaNs": -16422857
+        }
+      ],
+      "goodputControls": [
+        26,
+        12
+      ],
+      "kind": "decode-graph-comparison",
+      "meanItlControlsNs": [
+        -603571,
+        -1931286
+      ],
+      "runtimeClear": false,
+      "schemaVersion": 1,
+      "tailsClear": true
+    },
+    "leanVerdict": {
+      "details": {},
+      "reason": "decode_graph_did_not_clear_gate",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "inconclusive"
+    },
+    "p95ChangeMs": {
+      "dispatchDelayMs": {
+        "calibration": [
+          -0.035,
+          -0.03900000000000001
+        ],
+        "comparison": [
+          0.009000000000000008,
+          -0.03699999999999998,
+          -0.025000000000000022,
+          0.01100000000000001
+        ]
+      },
+      "meanItlMs": {
+        "calibration": [
+          -0.6035714285714207,
+          -1.931285714285714
+        ],
+        "comparison": [
+          -39.48542857142857,
+          -24.381142857142855,
+          -15.26828571428571,
+          -16.42285714285714
+        ]
+      },
+      "responseMs": {
+        "calibration": [
+          -233.40300000000002,
+          -103.45399999999995
+        ],
+        "comparison": [
+          -379.80899999999997,
+          -234.324,
+          -171.777,
+          -222.91000000000003
+        ]
+      },
+      "ttftMs": {
+        "calibration": [
+          -302.58799999999997,
+          -160.00499999999997
+        ],
+        "comparison": [
+          -137.34199999999998,
+          -109.141,
+          -132.629,
+          -125.00899999999999
+        ]
+      }
+    },
+    "qualityClear": false,
+    "schemaVersion": 1,
+    "slurmJobIds": [
+      "4094397",
+      "4094398"
+    ],
+    "status": "inconclusive"
+  },
+  "orders": {
+    "abba": [
+      {
+        "gpuUuid": "GPU-04efb539-3505-ef0c-d314-a6071e6b3317",
+        "oldestPosition": 7,
+        "scheduledPairs": 8,
+        "exclusions": {},
+        "matchedFullPrefixPairs": [
+          {
+            "twelveSlots": "known-alternate",
+            "nineSlots": "exact",
+            "pairs": 8
+          }
+        ]
+      },
+      {
+        "gpuUuid": "GPU-04efb539-3505-ef0c-d314-a6071e6b3317",
+        "oldestPosition": 8,
+        "scheduledPairs": 8,
+        "exclusions": {},
+        "matchedFullPrefixPairs": [
+          {
+            "twelveSlots": "known-alternate",
+            "nineSlots": "exact",
+            "pairs": 8
+          }
+        ]
+      },
+      {
+        "gpuUuid": "GPU-9d694119-00a5-b8e7-9e31-758a2c2665a3",
+        "oldestPosition": 7,
+        "scheduledPairs": 8,
+        "exclusions": {},
+        "matchedFullPrefixPairs": [
+          {
+            "twelveSlots": "known-alternate",
+            "nineSlots": "exact",
+            "pairs": 8
+          }
+        ]
+      },
+      {
+        "gpuUuid": "GPU-9d694119-00a5-b8e7-9e31-758a2c2665a3",
+        "oldestPosition": 8,
+        "scheduledPairs": 8,
+        "exclusions": {},
+        "matchedFullPrefixPairs": [
+          {
+            "twelveSlots": "known-alternate",
+            "nineSlots": "exact",
+            "pairs": 8
+          }
+        ]
+      }
+    ],
+    "baab": [
+      {
+        "gpuUuid": "GPU-2e72fcef-3aed-a66b-4197-4cd535095538",
+        "oldestPosition": 7,
+        "scheduledPairs": 8,
+        "exclusions": {},
+        "matchedFullPrefixPairs": [
+          {
+            "twelveSlots": "known-alternate",
+            "nineSlots": "exact",
+            "pairs": 8
+          }
+        ]
+      },
+      {
+        "gpuUuid": "GPU-2e72fcef-3aed-a66b-4197-4cd535095538",
+        "oldestPosition": 8,
+        "scheduledPairs": 8,
+        "exclusions": {},
+        "matchedFullPrefixPairs": [
+          {
+            "twelveSlots": "known-alternate",
+            "nineSlots": "exact",
+            "pairs": 8
+          }
+        ]
+      },
+      {
+        "gpuUuid": "GPU-830965a8-b7d1-1085-cda2-1194d553256d",
+        "oldestPosition": 7,
+        "scheduledPairs": 8,
+        "exclusions": {},
+        "matchedFullPrefixPairs": [
+          {
+            "twelveSlots": "known-alternate",
+            "nineSlots": "exact",
+            "pairs": 8
+          }
+        ]
+      },
+      {
+        "gpuUuid": "GPU-830965a8-b7d1-1085-cda2-1194d553256d",
+        "oldestPosition": 8,
+        "scheduledPairs": 8,
+        "exclusions": {},
+        "matchedFullPrefixPairs": [
+          {
+            "twelveSlots": "known-alternate",
+            "nineSlots": "exact",
+            "pairs": 8
+          }
+        ]
+      }
+    ]
+  }
+}

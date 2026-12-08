@@ -34,7 +34,7 @@ component evidence at their own scope. Reassess one parked avenue using its own 
 and identify a calibration or held-out comparison that would change the ranking.""",
     ),
     "kernels": (
-        {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "VERA-RUBIN.md"},
+        {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "VERA-RUBIN.md", "SGLANG-GRAPH-PADDING.md"},
         """Identify one observable kernel, GPU scheduling, or host-to-device bottleneck at a recorded
 shape. Separate instrumented observations from hypotheses about occupancy, launch, memory or
 communication costs. Cite the runtime configuration and the evidence that the mechanism engaged.
@@ -53,7 +53,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": (collect_early_receive.PREFIX, collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
+    "kernels": (collect_sglang_graph_smoke.GRAPH_PADDING_PREFIX + "pair-", collect_early_receive.PREFIX,
+                collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": (SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-", "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
@@ -71,7 +72,8 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "submissionValid", "replay", "qualitySmoke", "completedPhaseReceipts", "bothQualified",
                   "status", "loadedOffersPerPhase", "isolatedChecksExact", "reproducedAlternatives",
                   "boundedOffers", "medianNs", "workerAndSchedulerReportedSamePid", "engineStepPaths", "receiveBoundaryLeanVerdict",
-                  "receivedInLaterStep", "engagement", "maxAbsAa", "p95WithinAa", "allCandidateStartsDispatchedEarly", "offeredRate")
+                  "receivedInLaterStep", "engagement", "maxAbsAa", "p95WithinAa", "allCandidateStartsDispatchedEarly", "offeredRate",
+                  "slurmJobIds", "scheduledPairs", "matchedPairs", "matchedFullPrefixPairs", "originalServingGate")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
@@ -147,7 +149,8 @@ def review_inputs(state: Path) -> list[Path]:
         "gb300-kvcr-smoke-4081304.json",
     )]
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
-                    "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json"):
+                    "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json",
+                    "gb300-sglang-graph-padding-pair-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]

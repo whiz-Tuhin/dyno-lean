@@ -19,6 +19,12 @@ Each reciprocal allocation runs both slot counts on each physical GPU, with a fr
 
 Repeated known alternate outputs in twelve-slot graph replays and exact outputs in nine-slot replays would establish that the graph bucket or capture configuration affects this controlled result. Reproducing the alternate in both would establish that three extra slots are unnecessary here. These outcomes leave the individual kernel cause open. The original all-offer serving verdict remains in force. If nine-slot capture cannot initialize on the pinned GPU backend, the closest wider-bucket control uses the original list versus the same list with 12 removed, producing 12 versus 16 slots for the same nine logical requests. [Original serving gate](results/gb300-sglang-decode-graph-pair-4093902-4093905.json)
 
+## Adding the nine-slot capture restored the exact output
+
+GB300 jobs `4094734` and `4094736` checked **64 of 64 scheduled pairs** across four serving GPUs on two nodes. Every 12-slot replay produced the known alternate starting at token five. Every nine-slot replay returned the exact frozen target output. All pairs matched the ordered requests, their positions and token prefixes, and the earlier decode geometry. Both arms used full CUDA graphs. [ABBA](results/gb300-sglang-graph-padding-abba-4094734.json) · [BAAB](results/gb300-sglang-graph-padding-baab-4094736.json) · [Checked pair](results/gb300-sglang-graph-padding-pair-4094734-4094736.json)
+
+This isolates the graph bucket or capture configuration as a cause of the reproduced token difference. The experiment measures a controlled target step. The original loaded serving result remains inconclusive. The next qualification compares compact graphs and eager decode under the original 72 requests/s workload, with an isolated token reference and fresh same-setting controls for latency and goodput.
+
 ## Stage and read the test
 
 The stage command rechecks the two completed peer replays before creating a private launch packet from their pinned configuration.
