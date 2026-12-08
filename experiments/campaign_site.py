@@ -787,6 +787,14 @@ def snapshot(state: Path) -> dict:
                                           f"{details['rejectedWrongRank']} wrong-rank send stopped before output · "
                                           f"{details['liveBookings']} bookings left",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(normal_guard_receipt)})
+    live_affinity_receipt = "deepseek-v41-live-retained-affinity.json"
+    live_affinity = read(campaign_dashboard.RESULTS / live_affinity_receipt).get("leanVerdict", {})
+    if live_affinity.get("status") == "accepted":
+        details = live_affinity["details"]
+        hardware_checks.append({"title": "DeepSeek opt-in affinity under native CPU router load",
+                                "status": f"Lean checked {details['checkedTurns']} turns · "
+                                          f"{details['peerTurns']} retained peer route · late eviction stopped before send",
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(live_affinity_receipt)})
     residency_fence_receipt = "deepseek-v41-primary-residency-fence.json"
     residency_fence = read(campaign_dashboard.RESULTS / residency_fence_receipt).get("leanVerdict", {})
     if residency_fence.get("status") == "accepted":
@@ -915,6 +923,14 @@ def snapshot(state: Path) -> dict:
             elif (residency and not wire_capture and pressure_verdict.get("status") == "accepted" and
                     pressure_verdict.get("details", {}).get("matchedTimingPairs") == 4):
                 status += " · CPU Mocker frontend pressure matched in 4/4 controls"
+            # The collector rewrites this time only after a successful Slurm poll.
+            try:
+                last_seen = datetime.fromisoformat(job.get("updatedAt") or "")
+                poll_age = (datetime.now(timezone.utc) - last_seen).total_seconds()
+            except (TypeError, ValueError):
+                poll_age = None
+            if poll_age is None or poll_age > 180:
+                status = f"Last known: {job['state'].lower()} · waiting for a fresh Slurm update · {scope}"
         hardware_checks.append({"title": title, "status": status, **job})
     if job := cluster_job(state, "vera-rubin-native-output-controls.json"):
         tracker = read(state / "vera-rubin-native-output-controls.json")

@@ -1,0 +1,1005 @@
+diff --git a/lib/router/host/src/README.md b/lib/router/host/src/README.md
+--- a/lib/router/host/src/README.md
++++ b/lib/router/host/src/README.md
+@@ -177,10 +177,19 @@
+ | Encoder handoff / mandatory prefill | `PreprocessedRequest::encoder_result` and `requires_encoder_result` from the admitted prefill card |
+ | Query-only selection (KV plane) | annotation `query_instance_id` in `PreprocessedRequest::annotations` |
+ | Decode progress (experimental picker input) | Original streamed-output observations in this frontend's native bookings; enabled by the policy's `DECODE_PROGRESS` declaration, independent of output-block accounting. The standalone EPP has no producer and supplies none. |
++| One-turn affinity experiment | A trusted estimate from `RoutingHostBuilder::retained_affinity_policy` over the local scheduler and primary device index. It applies only to eligible returning text requests on a two-worker aggregated KV host with hard affinity. |
+
+ The frontend's prefill operator owns the handoff bypass decision. Runtime EPP query and
+ reservation inputs are unchanged.
+
++For the one-turn affinity experiment, the router holds the original session binding. It
++books the peer only when the peer's upper first-token estimate plus the configured margin
++is lower than the home worker's lower estimate. If the booked route has already lost its
++cache observation, the router releases it and selects the home worker. It also checks the
++device index versions after tracking and before sending. An invalidation at that point aborts
++the booked attempt before sending. A successful peer response commits against the actual
++dispatched rank and keeps the original binding for the next turn.
++
+ The token-only Runtime EPP selection API has no output options and retains its existing cache
+ behavior. Worker sampling options are unaffected by this conservative accounting rule.
+
+diff --git a/lib/router/host/src/lib.rs b/lib/router/host/src/lib.rs
+--- a/lib/router/host/src/lib.rs
++++ b/lib/router/host/src/lib.rs
+@@ -93,7 +93,9 @@
+ pub use encoder_router::EncoderRouter;
+ pub use managed::ManagedKvRouter;
+ pub use prefill_router::PrefillRouter;
+-pub use routing_host::{EVERY_ROLE, check_hint_policies_route_on_kv_path};
++pub use routing_host::{
++    EVERY_ROLE, FirstTokenBounds, RetainedAffinityPolicy, check_hint_policies_route_on_kv_path,
++};
+ pub use routing_host::{
+     KvPushRouter, LlmDispatch, MultimodalCache, RoutingHost, RoutingHostBuilder,
+ };
+diff --git a/lib/router/host/src/live_route_observation.rs b/lib/router/host/src/live_route_observation.rs
+--- a/lib/router/host/src/live_route_observation.rs
++++ b/lib/router/host/src/live_route_observation.rs
+@@ -8,7 +8,7 @@
+ use std::sync::{Arc, Weak};
+ use std::time::Duration;
+
+-use dynamo_kv_hashing::ExternalSequenceBlockHash;
++use dynamo_kv_hashing::{ExternalSequenceBlockHash, LocalBlockHash};
+ use dynamo_kv_indexer::PrimaryResidencyVersion;
+ use dynamo_slot_tracker::host::WorkerLoadProjection;
+ use tokio::time::Instant;
+@@ -37,6 +37,7 @@
+ pub struct RoutePairObservation {
+     router: Weak<KvRouter>,
+     request: RouteObservationRequest,
++    block_hashes: Vec<LocalBlockHash>,
+     started_at: Instant,
+     ranks: [RankRouteObservation; 2],
+ }
+@@ -48,6 +49,20 @@
+ }
+
+ impl KvRouter {
++    /// A successful admission adds the request's own booking to the load.
++    /// Recheck the unaffected device versions and the age after that write.
++    pub(crate) fn route_pair_device_state_still_matches(
++        self: &Arc<Self>,
++        observed: &RoutePairObservation,
++        max_age: Duration,
++    ) -> bool {
++        observed.router.ptr_eq(&Arc::downgrade(self))
++            && observed.ranks.iter().all(|rank| {
++                self.indexer.primary_residency_version(rank.rank) == Some(rank.residency_version)
++            })
++            && observed.started_at.elapsed() <= max_age
++    }
++
+     /// Measure the two ranks through this serving router's own scheduler and
+     /// primary device index. Decline if either changes during the read.
+     pub async fn observe_route_pair(
+@@ -56,8 +71,21 @@
+         workers: [WorkerWithDpRank; 2],
+     ) -> Result<Option<RoutePairObservation>, KvRouterError> {
+         let started_at = Instant::now();
++        if !self.kv_router_config.use_kv_events || workers[0] == workers[1] {
++            return Ok(None);
++        }
++        let block_hashes = compute_block_hash_for_seq(
++            &request.tokens,
++            self.block_size,
++            BlockHashOptions {
++                block_mm_infos: None,
++                lora_name: request.lora_name.as_deref(),
++                cache_namespace: request.cache_namespace.as_deref(),
++                is_eagle: Some(self.is_eagle),
++            },
++        );
+         let Some(ranks) = self
+-            .read_observed_ranks(&request, workers, started_at)
++            .read_observed_ranks(&block_hashes, workers, started_at)
+             .await?
+         else {
+             return Ok(None);
+@@ -65,6 +93,7 @@
+         Ok(Some(RoutePairObservation {
+             router: Arc::downgrade(self),
+             request,
++            block_hashes,
+             started_at,
+             ranks,
+         }))
+@@ -87,20 +116,17 @@
+         }
+         let workers = observed.ranks.map(|rank| rank.rank);
+         let current = self
+-            .read_observed_ranks(request, workers, observed.started_at)
++            .read_observed_ranks(&observed.block_hashes, workers, observed.started_at)
+             .await?;
+         Ok(current == Some(observed.ranks) && observed.started_at.elapsed() <= max_age)
+     }
+
+     async fn read_observed_ranks(
+         &self,
+-        request: &RouteObservationRequest,
++        block_hashes: &[LocalBlockHash],
+         workers: [WorkerWithDpRank; 2],
+         decay_at: Instant,
+     ) -> Result<Option<[RankRouteObservation; 2]>, KvRouterError> {
+-        if !self.kv_router_config.use_kv_events || workers[0] == workers[1] {
+-            return Ok(None);
+-        }
+         let scheduler = self.selection.scheduler();
+         let versions = || workers.map(|worker| self.indexer.primary_residency_version(worker));
+         let [Some(home_version), Some(peer_version)] = versions() else {
+@@ -109,17 +135,10 @@
+         let Some(loads) = scheduler.observe_rank_load_pair(workers, decay_at) else {
+             return Ok(None);
+         };
+-        let hashes = compute_block_hash_for_seq(
+-            &request.tokens,
+-            self.block_size,
+-            BlockHashOptions {
+-                block_mm_infos: None,
+-                lora_name: request.lora_name.as_deref(),
+-                cache_namespace: request.cache_namespace.as_deref(),
+-                is_eagle: Some(self.is_eagle),
+-            },
+-        );
+-        let details = self.indexer.find_primary_match_details_ref(&hashes).await?;
++        let details = self
++            .indexer
++            .find_primary_match_details_ref(block_hashes)
++            .await?;
+         if versions() != [Some(home_version), Some(peer_version)]
+             || scheduler.observe_rank_load_pair(workers, decay_at) != Some(loads)
+         {
+diff --git a/lib/router/host/src/routing_host.rs b/lib/router/host/src/routing_host.rs
+--- a/lib/router/host/src/routing_host.rs
++++ b/lib/router/host/src/routing_host.rs
+@@ -57,6 +57,7 @@
+ mod kv_selection;
+ mod occupancy;
+ mod request_guard;
++mod retained_affinity;
+
+ pub(crate) use builder::hosted_picker;
+ pub use builder::{EVERY_ROLE, check_hint_policies_route_on_kv_path};
+@@ -68,6 +69,7 @@
+ use occupancy::HostedOccupancy;
+ pub(crate) use request_guard::prompt_private_blocks;
+ use request_guard::{KvRequestCleanup, RequestGuard};
++pub use retained_affinity::{FirstTokenBounds, RetainedAffinityPolicy};
+
+ const OUTPUT_REPLAY_ID_ANNOTATION_KEY: &str = "output_replay_id";
+ const OUTPUT_REPLAY_CONSUMER_RUNTIME_KEY: &str = "output_replay_consumer";
+@@ -303,6 +305,7 @@
+     policy: RoutingPolicy,
+     request_metrics: Arc<RouterRequestMetrics>,
+     affinity: Option<AffinityCoordinator>,
++    retained_affinity: Option<RetainedAffinityPolicy>,
+     session_affinity_mode: SessionAffinityMode,
+     hosted_occupancy: Option<HostedOccupancy>,
+     lora: Option<Arc<LoraHostedPolicy>>,
+@@ -323,6 +326,7 @@
+     selection: WorkerSelection,
+     cleanup: KvRequestCleanup,
+     affinity: Option<DispatchAffinity>,
++    retained_check: Option<retained_affinity::RetainedRouteCheck>,
+     /// Carried forward from the [`RoutePreview`] this plan was admitted from, so
+     /// preview, admission and dispatch draw on one budget instead of three.
+     budget: CleanupBudget,
+@@ -330,7 +334,6 @@
+
+ pub(super) enum DispatchAffinity {
+     Stock(Hold),
+-    #[cfg(test)]
+     Retained(dynamo_session_affinity::host::RetainedAffinityDispatch),
+ }
+
+@@ -505,7 +508,6 @@
+         };
+         let committed = match hold {
+             DispatchAffinity::Stock(hold) => affinity.commit(hold, dispatched_target),
+-            #[cfg(test)]
+             DispatchAffinity::Retained(authorization) => {
+                 affinity.commit_retained_dispatch(authorization, dispatched_target)
+             }
+diff --git a/lib/router/host/src/session_affinity/coordinator.rs b/lib/router/host/src/session_affinity/coordinator.rs
+--- a/lib/router/host/src/session_affinity/coordinator.rs
++++ b/lib/router/host/src/session_affinity/coordinator.rs
+@@ -23,7 +23,6 @@
+     error::{DynamoError, ErrorType},
+     pipeline::Error,
+ };
+-#[cfg(test)]
+ use dynamo_session_affinity::host::RetainedAffinityDispatch;
+ use dynamo_session_affinity::host::{
+     AcquireStep, AffinityError, AffinityLease, Hold, SessionAffinity,
+@@ -173,7 +172,6 @@
+             .map_err(affinity_error)
+     }
+
+-    #[cfg(test)]
+     pub(crate) fn authorize_retained_dispatch(
+         &self,
+         hold: Hold,
+@@ -185,7 +183,6 @@
+             .map_err(affinity_error)
+     }
+
+-    #[cfg(test)]
+     pub(crate) fn commit_retained_dispatch(
+         &self,
+         authorization: RetainedAffinityDispatch,
+diff --git a/lib/router/host/src/routing_host/builder.rs b/lib/router/host/src/routing_host/builder.rs
+--- a/lib/router/host/src/routing_host/builder.rs
++++ b/lib/router/host/src/routing_host/builder.rs
+@@ -29,7 +29,9 @@
+ };
+ use dynamo_worker_selection::host::{HostedWorkerPicker, SelectionConfig};
+
+-use super::{HostedOccupancy, RoutingHost, RoutingPolicy};
++use super::{
++    HostedOccupancy, RetainedAffinityPolicy, RoutingHost, RoutingPolicy, SessionAffinityMode,
++};
+ use crate::{
+     KvRouter, lora_demand::LoraDemand, lora_routing::LoraHostedPolicy,
+     metrics::RouterRequestMetrics, session_affinity::AffinityCoordinator,
+@@ -57,6 +59,7 @@
+     kv_router: Option<Arc<KvRouter>>,
+     load_context: Option<Arc<RoutingLoadContext>>,
+     affinity: Option<AffinityCoordinator>,
++    retained_affinity: Option<RetainedAffinityPolicy>,
+     lora: Option<(Arc<LoraFilter>, Arc<LoadEstimator>)>,
+     lora_policy: Option<Arc<LoraHostedPolicy>>,
+     dispatch: Option<LlmDispatch>,
+@@ -73,6 +76,7 @@
+             kv_router: None,
+             load_context: None,
+             affinity: None,
++            retained_affinity: None,
+             lora: None,
+             lora_policy: None,
+             dispatch: None,
+@@ -112,6 +116,12 @@
+         self
+     }
+
++    /// Opt in with a trusted estimator for the measured two-worker stack.
++    pub fn retained_affinity_policy(mut self, policy: RetainedAffinityPolicy) -> Self {
++        self.retained_affinity = Some(policy);
++        self
++    }
++
+     /// Legacy local-demand LoRA selection for round-robin and random routing.
+     /// This constructor does not start a peer demand feed.
+     pub fn lora(mut self, lora: impl Into<Option<(Arc<LoraFilter>, Arc<LoadEstimator>)>>) -> Self {
+@@ -142,11 +152,20 @@
+             kv_router,
+             load_context,
+             affinity,
++            retained_affinity,
+             lora,
+             lora_policy,
+             dispatch,
+             multimodal_cache,
+         } = self;
++        if retained_affinity.is_some()
++            && (router_mode != RouterMode::KV
++                || !affinity
++                    .as_ref()
++                    .is_some_and(|coordinator| coordinator.mode() == SessionAffinityMode::Hard))
++        {
++            anyhow::bail!("retained affinity requires hard affinity on the KV router");
++        }
+         let lora = match (lora_policy, lora) {
+             (Some(policy), _) => Some(policy),
+             (None, Some((filter, estimator))) => {
+@@ -181,7 +200,7 @@
+             },
+         )
+         .await?;
+-        assemble(inner, inputs, affinity)
++        assemble(inner, inputs, affinity, retained_affinity)
+     }
+ }
+
+@@ -327,6 +346,7 @@
+     inner: LlmPushRouter,
+     inputs: PolicyInputs,
+     affinity: Option<AffinityCoordinator>,
++    retained_affinity: Option<RetainedAffinityPolicy>,
+ ) -> anyhow::Result<RoutingHost> {
+     let session_affinity_mode = affinity
+         .as_ref()
+@@ -348,6 +368,7 @@
+                 request_metrics,
+                 session_affinity_mode,
+                 affinity,
++                retained_affinity,
+                 hosted_occupancy: None,
+                 lora: None,
+                 routing_context: load_context,
+@@ -373,6 +394,7 @@
+                 request_metrics,
+                 session_affinity_mode,
+                 affinity,
++                retained_affinity: None,
+                 hosted_occupancy,
+                 lora,
+                 routing_context: Some(load_context),
+diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routing_host/kv.rs
+--- a/lib/router/host/src/routing_host/kv.rs
++++ b/lib/router/host/src/routing_host/kv.rs
+@@ -265,12 +265,13 @@
+
+         let phase_label = phase.to_string();
+         let route_guard = StageGuard::new(STAGE_ROUTE, &phase_label);
+-        #[cfg(test)]
+-        let fixture = if phase == RequestPhase::Aggregated
++        let can_move = (self.retained_affinity.is_some() || cfg!(test))
++            && phase == RequestPhase::Aggregated
+             && planned_worker.is_none()
+             && self.session_affinity_mode == SessionAffinityMode::Hard
+-            && explicit_target(request.content(), phase)?.is_none()
+-        {
++            && explicit_target(request.content(), phase)?.is_none();
++        #[cfg(test)]
++        let fixture = if can_move {
+             request
+                 .get_optional::<retained_affinity_guard::FixtureInput>(
+                     retained_affinity_guard::INPUT_KEY,
+@@ -280,23 +281,58 @@
+         } else {
+             None
+         };
+-        #[cfg(test)]
+         let retained_target = std::sync::Mutex::new(None);
+         let select = || {
+             self.select_with_session_affinity(request, phase, false, &budget, |target| {
+-                #[cfg(test)]
+-                let target = {
+-                    let alternate = target.and_then(|held| {
+-                        let alternate = fixture.as_ref()?.read_target(request, held)?;
+-                        (self.affinity_target_is_valid(held)
+-                            && self.affinity_target_is_valid(alternate))
+-                        .then_some((held, alternate))
+-                    });
+-                    *retained_target.lock().unwrap() = alternate;
+-                    alternate.map(|(_, other)| other).or(target)
+-                };
+                 let budget = &budget;
++                let retained_target = &retained_target;
++                #[cfg(test)]
++                let fixture = &fixture;
+                 async move {
++                    if can_move {
++                        *retained_target.lock().unwrap() = None;
++                    }
++                    if can_move
++                        && let Some(home) = target
++                        && let Some(check) = self.live_retained_route(request, home).await
++                    {
++                        let peer = route_target(check.alternate());
++                        let outcome = self
++                            .select_request_outcome(
++                                request,
++                                phase,
++                                false,
++                                Some(peer),
++                                planned_worker,
++                                FindBestMatchAdmission::WithAdmission,
++                                budget,
++                            )
++                            .await?;
++                        if let SelectionOutcome::Routed(mut selection) = outcome {
++                            if route_target(selection.worker) == peer
++                                && check.still_current(self.kv_router())
++                            {
++                                *retained_target.lock().unwrap() = Some((home, peer, Some(check)));
++                                return Ok(selection);
++                            }
++                            if let Some(booking) = selection.booking.take() {
++                                booking.release().await?;
++                            }
++                        }
++                    }
++                    #[cfg(test)]
++                    let target = {
++                        let alternate = target.and_then(|home| {
++                            let peer = fixture.as_ref()?.read_target(request, home)?;
++                            (self.affinity_target_is_valid(home)
++                                && self.affinity_target_is_valid(peer))
++                            .then_some((home, peer))
++                        });
++                        if let Some((home, peer)) = alternate {
++                            *retained_target.lock().unwrap() = Some((home, peer, None));
++                        }
++                        alternate.map(|(_, peer)| peer).or(target)
++                    };
+                     self.select_request_outcome(
+                         request,
+                         phase,
+@@ -315,7 +351,6 @@
+             .select_with_request_lifecycle(request, phase, select)
+             .await?;
+         drop(route_guard);
+-        #[allow(unused_mut)]
+         let mut plan = RoutePlan {
+             phase,
+             cleanup: KvRequestCleanup::new(
+@@ -326,12 +361,10 @@
+             ),
+             selection,
+             affinity: affinity.map(DispatchAffinity::Stock),
++            retained_check: None,
+             budget,
+         };
+-        #[cfg(test)]
+-        if let (Some(fixture), Some((home, alternate))) =
+-            (fixture, retained_target.into_inner().unwrap())
+-        {
++        if let Some((home, alternate, check)) = retained_target.into_inner().unwrap() {
+             let mut seal = || {
+                 let Some(DispatchAffinity::Stock(hold)) = plan.affinity.take() else {
+                     return Err(anyhow::anyhow!(
+@@ -352,8 +385,12 @@
+             };
+             match seal() {
+                 Ok(authorization) => {
+-                    fixture.trace.lock().unwrap().authorized = Some((home, alternate));
++                    #[cfg(test)]
++                    if let Some(fixture) = fixture {
++                        fixture.trace.lock().unwrap().authorized = Some((home, alternate));
++                    }
+                     plan.affinity = Some(DispatchAffinity::Retained(authorization));
++                    plan.retained_check = check;
+                 }
+                 Err(error) => {
+                     plan.abort(Some(&error)).await;
+@@ -410,6 +447,7 @@
+             mut selection,
+             cleanup,
+             affinity,
++            retained_check,
+             budget,
+             ..
+         } = plan;
+@@ -420,6 +458,11 @@
+             guard.abort(Some(error.as_ref())).await;
+             return Err(error);
+         }
++        if retained_check.is_some_and(|check| !check.still_current(self.kv_router())) {
++            let error = anyhow::anyhow!("retained affinity observation changed before dispatch");
++            guard.abort(Some(error.as_ref())).await;
++            return Err(error);
++        }
+         self.dispatch_selection(request, selection, phase, guard, &budget, affinity)
+             .await
+     }
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -4730,6 +4730,15 @@
+     dispatch: Arc<dyn StreamingDispatch<PreprocessedRequest, Annotated<LLMEngineOutput>>>,
+     classifier: Option<RecordingClassifier>,
+ ) -> MigrationHarness {
++    two_worker_harness(namespace, dispatch, classifier, false).await
++}
++
++async fn two_worker_harness(
++    namespace: &str,
++    dispatch: Arc<dyn StreamingDispatch<PreprocessedRequest, Annotated<LLMEngineOutput>>>,
++    classifier: Option<RecordingClassifier>,
++    use_kv_events: bool,
++) -> MigrationHarness {
+     async fn shared_drt(runtime: Runtime, store_path: &std::path::Path) -> DistributedRuntime {
+         DistributedRuntime::new(
+             runtime,
+@@ -4797,9 +4806,17 @@
+         .map(|worker_id| (worker_id, ModelRuntimeConfig::default()))
+         .collect::<HashMap<_, _>>();
+     let (_workers_tx, workers) = watch::channel(workers);
++    let membership = use_kv_events.then(|| {
++        dynamo_state_sync::membership::KvSourceMembershipCoordinator::start(
++            endpoint.id(),
++            workers.clone(),
++            router_drt.discovery(),
++        )
++        .subscribe()
++    });
+     let config = KvRouterConfig {
+         skip_initial_worker_wait: true,
+-        use_kv_events: false,
++        use_kv_events,
+         router_track_active_blocks: false,
+         ..Default::default()
+     };
+@@ -4807,12 +4824,12 @@
+         endpoint,
+         client.clone(),
+         workers,
+-        None,
++        membership,
+         16,
+         SelectionPolicySource::Registry,
+         Some(config),
+         None,
+-        None,
++        use_kv_events.then_some(dynamo_router_protocol::WorkerType::Aggregated),
+         "decode",
+         None,
+         false,
+@@ -6889,6 +6906,288 @@
+     harness.runtime.shutdown();
+ }
+
++#[tokio::test]
++#[serial_test::serial]
++async fn live_retained_affinity_respects_native_load_and_rejects_a_stale_dispatch() {
++    use crate::live_route_observation::RouteObservationRequest;
++    use dynamo_kv_events::event::{
++        KvCacheEvent, KvCacheEventData, KvCacheStoreData, KvCacheStoredBlockData, RouterEvent,
++    };
++    use dynamo_kv_hashing::{
++        ExternalSequenceBlockHash,
++        routing::{BlockHashOptions, compute_block_hash_for_seq, compute_seq_hash_for_block},
++    };
++    use dynamo_slot_tracker::SequenceRequest;
++
++    let dispatch = Arc::new(PendingThenCompletedDispatch {
++        token_ids: vec![5, 6],
++        ..Default::default()
++    });
++    let harness = two_worker_harness("live-retained", dispatch.clone(), None, true).await;
++    let chooser = &harness.chooser;
++    let mut workers: Vec<_> = harness.registered_ids.iter().copied().collect();
++    workers.sort_unstable();
++    let [home, peer] = [
++        WorkerWithDpRank::new(workers[0], 0),
++        WorkerWithDpRank::new(workers[1], 0),
++    ];
++    let client = chooser.client().clone();
++    let host = async || {
++        RoutingHost::builder(client.clone(), RouterMode::KV)
++            .kv_router(chooser.clone())
++            .load_context(test_load_context(&client).await)
++            .affinity_coordinator(
++                AffinityCoordinator::new(Duration::from_secs(60), SessionAffinityMode::Hard)
++                    .unwrap(),
++            )
++            .dispatch(dispatch.clone() as LlmDispatch)
++    };
++    let baseline = host().await.build().await.unwrap();
++    let samples = Arc::new(Mutex::new(Vec::new()));
++    let estimate_samples = samples.clone();
++    let margin_ms = 2;
++    let policy = RetainedAffinityPolicy::new(
++        Duration::from_secs(1),
++        Duration::from_millis(margin_ms),
++        move |_, _, sample| {
++            if sample.device_blocks != 2 {
++                return None;
++            }
++            let (lower, upper) = if sample.load.active_requests == 0 {
++                (8, 12)
++            } else {
++                (15, 18)
++            };
++            estimate_samples.lock().unwrap().push((
++                sample.rank,
++                sample.load.active_requests,
++                sample.device_blocks,
++                lower,
++                upper,
++            ));
++            Some(FirstTokenBounds {
++                lower: Duration::from_millis(lower),
++                upper: Duration::from_millis(upper),
++            })
++        },
++    );
++    let candidate = host()
++        .await
++        .retained_affinity_policy(policy)
++        .build()
++        .await
++        .unwrap();
++    let session = SessionAffinityId::new("live-retained");
++    for router in [&baseline, &candidate] {
++        bind_affinity_target(router, &session, route_target(home)).await;
++    }
++    let tokens = vec![11u32; 33];
++    let hashes = compute_block_hash_for_seq(
++        &tokens,
++        chooser.block_size(),
++        BlockHashOptions {
++            is_eagle: Some(false),
++            ..Default::default()
++        },
++    );
++    let sequence_hashes = compute_seq_hash_for_block(&hashes);
++    let store = KvCacheEventData::Stored(KvCacheStoreData {
++        parent_hash: None,
++        start_position: Some(0),
++        blocks: hashes
++            .into_iter()
++            .zip(sequence_hashes)
++            .map(|(tokens_hash, sequence_hash)| KvCacheStoredBlockData {
++                block_hash: ExternalSequenceBlockHash(sequence_hash),
++                tokens_hash,
++                mm_extra_info: None,
++            })
++            .collect(),
++    });
++    let publish = async |rank: WorkerWithDpRank, event_id, data| {
++        chooser
++            .indexer()
++            .try_apply_event(RouterEvent::new(
++                rank.worker_id,
++                KvCacheEvent {
++                    event_id,
++                    dp_rank: rank.dp_rank,
++                    data,
++                },
++            ))
++            .await
++            .unwrap();
++    };
++    publish(home, 1, store.clone()).await;
++    publish(peer, 1, store).await;
++    tokio::time::timeout(Duration::from_secs(3), async {
++        let request = RouteObservationRequest {
++            request_id: "live-retained-probe".into(),
++            attempt: 0,
++            tokens: Arc::new(tokens.clone()),
++            cache_namespace: None,
++            lora_name: None,
++        };
++        loop {
++            if chooser
++                .observe_route_pair(request.clone(), [home, peer])
++                .await
++                .unwrap()
++                .is_some_and(|sample| sample.ranks().iter().all(|rank| rank.device_blocks == 2))
++            {
++                break;
++            }
++            tokio::task::yield_now().await;
++        }
++    })
++    .await
++    .expect("both cache events must reach the primary index");
++
++    let offer = |id: &str, explicit: bool| {
++        let mut content = request();
++        content.token_ids = Arc::new(tokens.clone());
++        if explicit {
++            content.routing_mut().backend_instance_id = Some(home.worker_id);
++            content.routing_mut().dp_rank = Some(home.dp_rank);
++        }
++        let mut context =
++            Context::with_id_and_metadata(content, id.to_string(), Default::default());
++        context.insert(SESSION_AFFINITY_CONTEXT_KEY, session.clone());
++        context
++    };
++    let scheduler = chooser.selection.scheduler();
++    scheduler
++        .add_request_admitted(SequenceRequest {
++            request_id: "live-retained-load".into(),
++            token_sequence: None,
++            track_prefill_tokens: false,
++            expected_output_tokens: None,
++            prefill_load_hint: None,
++            worker: home,
++        })
++        .await
++        .unwrap();
++    let cases = [
++        ("baseline_busy", &baseline, false, home),
++        ("candidate_busy", &candidate, false, peer),
++        ("explicit_pin", &candidate, true, home),
++        ("next_turn", &candidate, false, home),
++    ];
++    let normalize = |rank: WorkerWithDpRank| {
++        if rank == home {
++            1
++        } else {
++            assert_eq!(rank, peer);
++            2
++        }
++    };
++    let mut records = Vec::new();
++    for (label, router, explicit, expected) in cases {
++        if label == "next_turn" {
++            scheduler.free("live-retained-load").await.unwrap();
++        }
++        samples.lock().unwrap().clear();
++        let native_bookings = scheduler
++            .observe_rank_load_pair([home, peer], tokio::time::Instant::now())
++            .unwrap()
++            .map(|rank| rank.active_requests);
++        let output: Vec<_> = router
++            .generate(offer(label, explicit))
++            .await
++            .unwrap()
++            .flat_map(|chunk| stream::iter(chunk.data.into_iter().flat_map(|data| data.token_ids)))
++            .collect()
++            .await;
++        assert_eq!(output, [5, 6]);
++        let sent = WorkerWithDpRank::new(
++            *dispatch.worker_ids.lock().unwrap().last().unwrap(),
++            dispatch.ranks.lock().unwrap().last().unwrap().unwrap(),
++        );
++        assert_eq!(sent, expected);
++        let binding = router
++            .affinity
++            .as_ref()
++            .unwrap()
++            .query_target(&session, None)
++            .unwrap()
++            .unwrap();
++        assert_eq!(binding, route_target(home));
++        let measured: Vec<_> = samples.lock().unwrap().iter().map(|(rank, active, cached, lower, upper)|
++            serde_json::json!({"worker": normalize(*rank), "active": active, "cachedBlocks": cached,
++                "lowerMs": lower, "upperMs": upper})
++        ).collect();
++        records.push(
++            serde_json::json!({"label": label, "sent": normalize(sent), "rank": sent.dp_rank,
++            "bound": normalize(WorkerWithDpRank::new(binding.worker_id, binding.dp_rank.unwrap())),
++            "tokens": output, "nativeBookings": native_bookings, "inputs": measured}),
++        );
++    }
++    scheduler
++        .add_request_admitted(SequenceRequest {
++            request_id: "live-retained-load".into(),
++            token_sequence: None,
++            track_prefill_tokens: false,
++            expected_output_tokens: None,
++            prefill_load_hint: None,
++            worker: home,
++        })
++        .await
++        .unwrap();
++    let request = offer("eviction_after_booking", false);
++    let plan = candidate
++        .plan_kv_route(
++            &request,
++            RequestPhase::Aggregated,
++            None,
++            CleanupBudget::default(),
++        )
++        .await
++        .unwrap();
++    let stale_planned_worker = plan.worker();
++    assert_eq!(stale_planned_worker, peer);
++    assert!(plan.retained_check.is_some());
++    let sends_before = dispatch.worker_ids.lock().unwrap().len();
++    publish(peer, 2, KvCacheEventData::Cleared).await;
++    let error = candidate
++        .dispatch_kv_plan(request, plan)
++        .await
++        .err()
++        .expect("stale route must fail before dispatch");
++    assert!(
++        error
++            .to_string()
++            .contains("observation changed before dispatch")
++    );
++    let sends_after = dispatch.worker_ids.lock().unwrap().len();
++    assert_eq!(sends_before, sends_after);
++    scheduler.free("live-retained-load").await.unwrap();
++    let loads = potential_loads(&candidate).await;
++    let bookings: usize = [home, peer]
++        .into_iter()
++        .map(|worker| active_requests_for(&loads, worker.worker_id, worker.dp_rank))
++        .sum();
++    assert_eq!(bookings, 0);
++    let stale_binding = candidate
++        .affinity
++        .as_ref()
++        .unwrap()
++        .query_target(&session, None)
++        .unwrap()
++        .unwrap();
++    assert_eq!(stale_binding, route_target(home));
++    println!(
++        "live retained affinity receipt: {}",
++        serde_json::json!({
++        "schemaVersion": 1, "kind": "live-retained-affinity", "cases": records, "marginMs": margin_ms,
++        "stalePlannedWorker": normalize(stale_planned_worker), "staleObservedWorkerSends": sends_after - sends_before,
++        "remainingBookings": bookings, "bindingAfterStale": normalize(WorkerWithDpRank::new(stale_binding.worker_id, stale_binding.dp_rank.unwrap())),
++        })
++    );
++    drop(candidate);
++    drop(baseline);
++    harness.runtime.shutdown();
++}
++
+ /// The committed session lease lives in the request guard: held while the
+ /// response stream exists, even past the idle TTL, and released with a refreshed
+ /// TTL when the stream is dropped.
+diff --git a/lib/router/host/src/routing_host/retained_affinity_guard.rs b/lib/router/host/src/routing_host/retained_affinity_guard.rs
+--- a/lib/router/host/src/routing_host/retained_affinity_guard.rs
++++ b/lib/router/host/src/routing_host/retained_affinity_guard.rs
+@@ -3,7 +3,9 @@
+
+ use serde::Serialize;
+ use std::sync::Mutex;
++use std::time::Duration;
+
++use super::retained_affinity::{FirstTokenBounds, beats_margin};
+ use super::{AffinityTarget, PreprocessedRequest, SingleIn, get_route_trace_context};
+
+ pub(super) const INPUT_KEY: &str = "dyno-lean.retained-affinity-fixture";
+@@ -57,16 +59,21 @@
+         alternative: Option<Observation>,
+     ) -> Option<Target> {
+         let (preferred, alternative) = (preferred?, alternative?);
++        let bounds = |sample: Observation| FirstTokenBounds {
++            lower: Duration::from_nanos(sample.lower_ns),
++            upper: Duration::from_nanos(sample.upper_ns),
++        };
+         let different_placement = (self.preferred.worker, self.preferred.rank)
+             != (self.alternative.worker, self.alternative.rank);
+         (!self.explicitly_pinned
+             && different_placement
+             && self.usable(preferred, self.preferred)
+             && self.usable(alternative, self.alternative)
+-            && alternative
+-                .upper_ns
+-                .checked_add(self.min_savings_ns)
+-                .is_some_and(|limit| limit < preferred.lower_ns))
++            && beats_margin(
++                bounds(preferred),
++                bounds(alternative),
++                Duration::from_nanos(self.min_savings_ns),
++            ))
+         .then_some(self.alternative)
+     }
+ }
+diff --git a/lib/router/host/src/routing_host/retained_affinity.rs b/lib/router/host/src/routing_host/retained_affinity.rs
+new file mode 100644
+--- /dev/null
++++ b/lib/router/host/src/routing_host/retained_affinity.rs
+@@ -0,0 +1,141 @@
++// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++// SPDX-License-Identifier: Apache-2.0
++
++use crate::live_route_observation::{
++    RankRouteObservation, RouteObservationRequest, RoutePairObservation,
++};
++
++use super::*;
++
++/// Conservative first-token bounds from an estimator calibrated for this serving stack.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct FirstTokenBounds {
++    pub lower: Duration,
++    pub upper: Duration,
++}
++
++type CostEstimator =
++    dyn Fn(usize, u32, &RankRouteObservation) -> Option<FirstTokenBounds> + Send + Sync;
++
++/// Server-owned opt-in for a two-worker aggregated serving comparison.
++/// Return no estimate when the sample is outside the calibrated workload.
++pub struct RetainedAffinityPolicy {
++    max_age: Duration,
++    min_savings: Duration,
++    estimate: Box<CostEstimator>,
++}
++
++impl RetainedAffinityPolicy {
++    pub fn new(
++        max_age: Duration,
++        min_savings: Duration,
++        estimate: impl Fn(usize, u32, &RankRouteObservation) -> Option<FirstTokenBounds>
++        + Send
++        + Sync
++        + 'static,
++    ) -> Self {
++        Self {
++            max_age,
++            min_savings,
++            estimate: Box::new(estimate),
++        }
++    }
++}
++
++pub(super) fn beats_margin(
++    home: FirstTokenBounds,
++    peer: FirstTokenBounds,
++    margin: Duration,
++) -> bool {
++    home.lower <= home.upper
++        && peer.lower <= peer.upper
++        && peer
++            .upper
++            .checked_add(margin)
++            .is_some_and(|limit| limit < home.lower)
++}
++
++pub(super) struct RetainedRouteCheck {
++    observation: RoutePairObservation,
++    max_age: Duration,
++}
++
++impl RetainedRouteCheck {
++    pub(super) fn alternate(&self) -> WorkerWithDpRank {
++        self.observation.ranks()[1].rank
++    }
++
++    pub(super) fn still_current(&self, router: &Arc<KvRouter>) -> bool {
++        router.route_pair_device_state_still_matches(&self.observation, self.max_age)
++    }
++}
++
++impl RoutingHost {
++    pub(super) async fn live_retained_route(
++        &self,
++        request: &SingleIn<PreprocessedRequest>,
++        home: AffinityTarget,
++    ) -> Option<RetainedRouteCheck> {
++        let policy = self.retained_affinity.as_ref()?;
++        let chooser = self.kv_router();
++        let rank = home.dp_rank?;
++        let attempt = get_route_trace_context(request).map_or(0, |trace| trace.attempt());
++        let parts = RoutingRequestParts::new(request);
++        let hints = request.routing.as_ref();
++        if attempt != 0
++            || parts.block_mm_infos.is_some()
++            || request.staged_kv_cleanup
++            || request.output_options.prompt_logprobs.is_some()
++            || hints.is_some_and(|hints| {
++                hints.lora_name.is_some()
++                    || hints.allowed_worker_ids.is_some()
++                    || hints.routing_constraints.is_some()
++            })
++        {
++            return None;
++        }
++        let peer = {
++            let workers = chooser.workers_with_configs.borrow();
++            if workers.len() != 2 || !workers.contains_key(&home.worker_id) {
++                return None;
++            }
++            *workers.keys().find(|worker| **worker != home.worker_id)?
++        };
++        let ranks = [
++            WorkerWithDpRank::new(home.worker_id, rank),
++            WorkerWithDpRank::new(peer, rank),
++        ];
++        if !ranks
++            .into_iter()
++            .all(|rank| self.affinity_target_is_valid(route_target(rank)))
++        {
++            return None;
++        }
++
++        let query = RouteObservationRequest {
++            request_id: request.context().id().to_string(),
++            attempt,
++            tokens: request.token_ids.clone(),
++            cache_namespace: hints.and_then(|hints| hints.cache_namespace.clone()),
++            lora_name: None,
++        };
++        let observation = chooser
++            .observe_route_pair(query.clone(), ranks)
++            .await
++            .ok()??;
++        let [home, peer] = observation.ranks();
++        let estimate = |rank| (policy.estimate)(parts.token_ids.len(), chooser.block_size(), rank);
++        if !beats_margin(estimate(home)?, estimate(peer)?, policy.min_savings)
++            || !chooser
++                .route_pair_still_matches(&observation, &query, policy.max_age)
++                .await
++                .ok()?
++        {
++            return None;
++        }
++        Some(RetainedRouteCheck {
++            observation,
++            max_age: policy.max_age,
++        })
++    }
++}

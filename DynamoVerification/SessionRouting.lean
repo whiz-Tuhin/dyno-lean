@@ -82,6 +82,43 @@ theorem overrideBeatsMargin (route : Decision) (preferred alternative : Observat
   exact Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt (Nat.add_le_add_right alternativeBound _) permit.2.2.2.2)
     preferredBound
 
+structure LivePolicySample where
+  worker : Nat
+  active : Nat
+  cachedBlocks : Nat
+  lowerMs : Nat
+  upperMs : Nat
+
+structure LivePolicyTurn where
+  label : String
+  sent : Nat
+  rank : Nat
+  bound : Nat
+  tokens : List Nat
+  nativeBookings : List Nat
+  inputs : List LivePolicySample
+
+def LivePolicyTurn.conforms (turn : LivePolicyTurn) (marginMs : Nat) : Bool :=
+  turn.rank == 0 && turn.bound == 1 && turn.tokens == [5, 6] &&
+    match turn.inputs with
+    | [] => turn.sent == 1 && turn.nativeBookings == [1, 0]
+    | [home, peer] =>
+      let expectedBooking := if turn.label == "candidate_busy" then [1, 0] else [0, 0]
+      let homeTarget : Target := ⟨1, 0, 0⟩
+      let peerTarget : Target := ⟨2, 0, 0⟩
+      -- Generation and age are checked by the native primary-index gate. This
+      -- replay uses those already-observed cost inputs to check the decision.
+      let route : Decision := ⟨1, 0, 0, marginMs * 1000000, false, homeTarget, peerTarget⟩
+      let observation (sample : LivePolicySample) (target : Target) : Observation :=
+        ⟨target, 1, 0, sample.lowerMs * 1000000, sample.upperMs * 1000000, sample.cachedBlocks == 2⟩
+      let move := route.shouldOverride (some (observation home homeTarget)) (some (observation peer peerTarget))
+      [home.worker, peer.worker] == [1, 2] &&
+        [home.active, peer.active] == expectedBooking && turn.nativeBookings == expectedBooking &&
+        home.cachedBlocks == 2 && peer.cachedBlocks == 2 &&
+        home.lowerMs ≤ home.upperMs && peer.lowerMs ≤ peer.upperMs &&
+        move == (turn.label == "candidate_busy") && turn.sent == (if move then 2 else 1)
+    | _ => false
+
 /-- A normalized route and response recorded by the in-process native router fixture. -/
 structure GuardReplayTurn where
   label : String

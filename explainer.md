@@ -463,6 +463,8 @@ flowchart LR
 
 **Try it.** Save the `receipt` object from the native result and run `dyno-lean check-primary-route-residency` on it. In the second indexer, change the third value in `localRankVersions` from 2 to 1. The hashes still agree, but the checker rejects the receipt. Explain which cache change the unchanged version missed.
 
+The next fixture joined that check to the normal serving route. Both arms saw one active booking at home and none at the peer. Stock affinity still picked home. The candidate used its test costs to make one exception and kept the home binding. An explicit pin stayed home, as did the next turn after the load cleared. When the fixture evicted the peer's cache after the router had booked it, the router stopped before the send and released the booking. Lean recomputed the cost decision from the observations and verified the observed dispatch and binding for each case. [Checked serving-route fixture](experiments/results/deepseek-v41-live-retained-affinity.json)
+
 ## TensorRT-LLM and Vera Rubin
 
 To compare optimizations safely on another engine, first make sure the right runtime serves the model, then record a reference for that engine's own outputs. A deterministic response can be compared by token ID. Practical benchmarks with variable output use their own quality rules.

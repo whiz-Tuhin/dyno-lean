@@ -1,0 +1,122 @@
+{
+  "kind": "deepseek-v41-live-retained-affinity",
+  "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "patchSha256": "18a3bcd6c4326c43c7f2ba09c3160d336b987d84affac1ceb4594c7458610894",
+  "receipt": {
+    "schemaVersion": 1,
+    "kind": "live-retained-affinity",
+    "cases": [
+      {
+        "label": "baseline_busy",
+        "sent": 1,
+        "rank": 0,
+        "bound": 1,
+        "tokens": [
+          5,
+          6
+        ],
+        "nativeBookings": [
+          1,
+          0
+        ],
+        "inputs": []
+      },
+      {
+        "label": "candidate_busy",
+        "sent": 2,
+        "rank": 0,
+        "bound": 1,
+        "tokens": [
+          5,
+          6
+        ],
+        "nativeBookings": [
+          1,
+          0
+        ],
+        "inputs": [
+          {
+            "worker": 1,
+            "active": 1,
+            "cachedBlocks": 2,
+            "lowerMs": 15,
+            "upperMs": 18
+          },
+          {
+            "worker": 2,
+            "active": 0,
+            "cachedBlocks": 2,
+            "lowerMs": 8,
+            "upperMs": 12
+          }
+        ]
+      },
+      {
+        "label": "explicit_pin",
+        "sent": 1,
+        "rank": 0,
+        "bound": 1,
+        "tokens": [
+          5,
+          6
+        ],
+        "nativeBookings": [
+          1,
+          0
+        ],
+        "inputs": []
+      },
+      {
+        "label": "next_turn",
+        "sent": 1,
+        "rank": 0,
+        "bound": 1,
+        "tokens": [
+          5,
+          6
+        ],
+        "nativeBookings": [
+          0,
+          0
+        ],
+        "inputs": [
+          {
+            "worker": 1,
+            "active": 0,
+            "cachedBlocks": 2,
+            "lowerMs": 8,
+            "upperMs": 12
+          },
+          {
+            "worker": 2,
+            "active": 0,
+            "cachedBlocks": 2,
+            "lowerMs": 8,
+            "upperMs": 12
+          }
+        ]
+      }
+    ],
+    "marginMs": 2,
+    "stalePlannedWorker": 2,
+    "staleObservedWorkerSends": 0,
+    "remainingBookings": 0,
+    "bindingAfterStale": 1
+  },
+  "leanVerdict": {
+    "details": {
+      "checkedTurns": 4,
+      "lateEviction": [
+        2,
+        0,
+        0,
+        1
+      ],
+      "peerTurns": 1
+    },
+    "reason": "native_affinity_inputs_and_late_eviction_conform",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

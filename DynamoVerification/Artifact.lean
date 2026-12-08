@@ -365,6 +365,31 @@ def checkPrimaryRouteResidency (input : Json) : Verdict :=
       [("indexers", toJson (indexers.map fun (threads, passed) =>
         Json.mkObj [("threads", toJson threads), ("passed", toJson passed)]))], none⟩
 
+def checkLiveRetainedAffinity (input : Json) : Verdict :=
+  let decoded : Except String (List SessionRouting.LivePolicyTurn × Nat × List Nat) := do
+    header input "live-retained-affinity"
+    let cases ← rows input "cases" fun row => do
+      let inputs ← rows row "inputs" fun item => do
+        return SessionRouting.LivePolicySample.mk (← field item "worker") (← field item "active")
+          (← field item "cachedBlocks") (← field item "lowerMs") (← field item "upperMs")
+      return SessionRouting.LivePolicyTurn.mk (← field row "label") (← field row "sent")
+        (← field row "rank") (← field row "bound") (← field row "tokens") (← field row "nativeBookings") inputs
+    let late ← ["stalePlannedWorker", "staleObservedWorkerSends", "remainingBookings", "bindingAfterStale"].mapM
+      (field input ·)
+    return (cases, ← field input "marginMs", late)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (cases, margin, late) =>
+    let details := [("checkedTurns", toJson cases.length),
+      ("peerTurns", toJson (cases.filter (·.sent == 2)).length),
+      ("lateEviction", toJson late)]
+    if margin == 2 && late == [2, 0, 0, 1] &&
+        cases.map (·.label) == ["baseline_busy", "candidate_busy", "explicit_pin", "next_turn"] &&
+        cases.map (·.inputs.length) == [0, 2, 0, 2] && cases.all (·.conforms margin) then
+      ⟨.accepted, "native_affinity_inputs_and_late_eviction_conform", details, none⟩
+    else
+      ⟨.rejected, "native_affinity_inputs_or_late_eviction_mismatched", details, none⟩
+
 private def decodeQualityReceipt (input : Json) : Except String QualityControls.Receipt := do
   header input "deepseek-same-worker-quality-controls"
   let trials ← rows input "cases" fun trial => do
