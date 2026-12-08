@@ -182,6 +182,22 @@ def timing_change(base, change, matched, boundaries):
     return intervals
 
 
+def output_arm_summary(rows):
+    first_forward = 0
+    ready_before_wait = 0
+    wait_bounds = []
+    for row in rows:
+        timing = row["outputTiming"]
+        first_forward += timing["producerPass"] == row["submittedPass"]
+        low, high = row["copyReady"]
+        wait_start = timing["waitStartNs"]
+        ready_before_wait += high <= wait_start
+        wait_bounds.append((wait_start - high, wait_start - low))
+    intervals = [round(mean(bound) / 1_000_000, 4) for bound in zip(*wait_bounds)]
+    return {"firstTokenFromInitialForward": first_forward, "copyReadyBeforeWait": ready_before_wait,
+            "meanCopyReadyToWaitMs": intervals}
+
+
 def compare_pairs(samples: dict, pairs: tuple, offered: int, *, forward_events: bool = False,
                   output_events: bool = False) -> list[dict]:
     results = []
@@ -208,10 +224,7 @@ def compare_pairs(samples: dict, pairs: tuple, offered: int, *, forward_events: 
             matched = [key for key in sorted(common) if "outputTiming" in base[key] and "outputTiming" in change[key]]
             row["outputEvents"] = {"commonOffers": len(matched), "coverageClear": len(matched) * 10 >= offered * 9,
                                    "meanPairedBoundsMs": timing_change(base, change, matched, OUTPUT_BOUNDARIES),
-                                   "arms": {name: {"firstTokenFromInitialForward": sum(t["producerPass"] == samples[name][key]["submittedPass"]
-                                       for key in matched if (t := samples[name][key]["outputTiming"])),
-                                       "copyReadyBeforeWait": sum(samples[name][key]["copyReady"][1]
-                                           <= samples[name][key]["outputTiming"]["waitStartNs"] for key in matched)}
+                                   "arms": {name: output_arm_summary(samples[name][key] for key in matched)
                                             for name in (baseline, candidate)}}
         results.append(row)
     return results

@@ -1,0 +1,1086 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-early-receive-order",
+  "slurmJobId": "4092608",
+  "sequence": "baab",
+  "planSha256": "b1cb54f98fdbe10f8d3621685c4cf274d0c1e3eea75265646e6cddfa06a675fc",
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "f5e3d794713cdadb6653a7f824871b1825a652a98d27930fa1f26cb549f7ab11",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "earlyReceiveHandoffWorkerSha256": "0a4c56180bb6aa52b5137c73f4689632c2b7d59e344788ce651565dc4fda033d",
+    "earlyReceiveForwardRunnerSha256": "9725ebdd0d2d6f3cf8aa924567f78e150128deba533f15041188eb9f62592213",
+    "earlyReceiveFirstOutputSha256": "77fcf846ae3d6cf0436f57ae04c745c96e0a7fef539dc07b5cb38a998aec931b"
+  },
+  "gpuUuids": [
+    "GPU-cea7a72e-5c94-15c2-a1bb-45c7673954f9",
+    "GPU-b0c15068-7548-da38-9cd6-2e848a0bf248",
+    "GPU-5c2fccf2-1770-e4a4-0566-663e890a32a3",
+    "GPU-6ecd594e-d9bc-4e36-eeb6-1d6b3fc0c96e"
+  ],
+  "qualityClear": true,
+  "engagement": {
+    "baseline": {
+      "receiveBatches": 0,
+      "copyPending": 0,
+      "earlyBatches": 0,
+      "earlyRequests": 0,
+      "earlyDispatchedRequests": 0
+    },
+    "engineOnly": {
+      "receiveBatches": 423,
+      "copyPending": 0,
+      "earlyBatches": 423,
+      "earlyRequests": 959,
+      "earlyDispatchedRequests": 959
+    },
+    "joint": {
+      "receiveBatches": 424,
+      "copyPending": 0,
+      "earlyBatches": 424,
+      "earlyRequests": 959,
+      "earlyDispatchedRequests": 959
+    },
+    "routerOnly": {
+      "receiveBatches": 0,
+      "copyPending": 0,
+      "earlyBatches": 0,
+      "earlyRequests": 0,
+      "earlyDispatchedRequests": 0
+    }
+  },
+  "signedAa": 15,
+  "signedContrasts": [
+    797,
+    939
+  ],
+  "calibration": {
+    "schemaVersion": 1,
+    "kind": "codesign-live-http",
+    "planSha256": "b1cb54f98fdbe10f8d3621685c4cf274d0c1e3eea75265646e6cddfa06a675fc",
+    "checkerSha256": "4bfc97d39d15b6f66a522f7c25d76293d71ce93501cc25cfce03044a55c04daf",
+    "captureSha256": {
+      "baseline": "8da9a8e023a5edd16ba6777c55a5bb3a3c1ff309d0f64c69898dc40968a4780a",
+      "routerOnly": "a4663830fac56199af947310ea31dd45a797939be00151afc1c348eb04f20029"
+    },
+    "usedGpuCount": 2,
+    "allocatedGpuCount": 4,
+    "measurement": {
+      "offers": 960,
+      "windowUs": 10500000,
+      "ttftUs": 150000,
+      "meanItlUs": 30000,
+      "responseUs": 400000
+    },
+    "qualityReferenceComplete": true,
+    "arms": {
+      "baseline": {
+        "qualityCompared": 960,
+        "qualityMismatches": 0,
+        "completed": 960,
+        "dispatchDelayMs": {
+          "p95": 0.181,
+          "p99": 0.266
+        },
+        "ttftMs": {
+          "p95": 175.302,
+          "p99": 179.242
+        },
+        "responseMs": {
+          "p95": 338.179,
+          "p99": 343.578
+        },
+        "meanItlMs": {
+          "p95": 23.579,
+          "p99": 23.732142857142858
+        },
+        "failed": 0,
+        "qualified": 166,
+        "qualityQualified": 166,
+        "captureElapsedUs": 10501689,
+        "latencyQualifiedPerGpuSecond": 3.952380952380952,
+        "qualityValidatedGoodputPerGpuSecond": 3.952380952380952
+      },
+      "routerOnly": {
+        "qualityCompared": 960,
+        "qualityMismatches": 0,
+        "completed": 960,
+        "dispatchDelayMs": {
+          "p95": 0.181,
+          "p99": 0.359
+        },
+        "ttftMs": {
+          "p95": 174.795,
+          "p99": 180.451
+        },
+        "responseMs": {
+          "p95": 337.79,
+          "p99": 344.74
+        },
+        "meanItlMs": {
+          "p95": 23.520285714285713,
+          "p99": 23.69614285714286
+        },
+        "failed": 0,
+        "qualified": 181,
+        "qualityQualified": 181,
+        "captureElapsedUs": 10502138,
+        "latencyQualifiedPerGpuSecond": 4.309523809523809,
+        "qualityValidatedGoodputPerGpuSecond": 4.309523809523809
+      }
+    },
+    "leanVerdict": {
+      "details": {
+        "arms": {
+          "baseline": {
+            "failed": 0,
+            "qualified": 166,
+            "qualityCompared": 960,
+            "qualityMismatches": 0,
+            "qualityQualified": 166
+          },
+          "routerOnly": {
+            "failed": 0,
+            "qualified": 181,
+            "qualityCompared": 960,
+            "qualityMismatches": 0,
+            "qualityQualified": 181
+          }
+        },
+        "gpuMicrosecondsPerArm": 42000000,
+        "offeredPerArm": 960,
+        "qualityReferenceComplete": true,
+        "secondMinusFirst": 15
+      },
+      "reason": "same_policy_ledgers_conform",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "captureTokenIds": true,
+    "gb300": {
+      "launchSha256": "75d9a5ced89fcfdc723fc84e5c6615bf39786af8d456f86aeaa93f45217f4903",
+      "slurmJobId": "4092608",
+      "coreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+      "order": [
+        "baseline",
+        "routerOnly"
+      ],
+      "backend": "vllm",
+      "engineVersion": "0.34.0",
+      "arms": {
+        "baseline": {
+          "advertisedBatchTokens": 512,
+          "busyAboveTokens": null,
+          "queueSamples": 202,
+          "queueSamplesMissing": 0,
+          "peakSampledPending": 0,
+          "reportedKvBlocks": [
+            55264,
+            55264
+          ],
+          "ranksPerWorker": 1,
+          "preemptions": null,
+          "topology": "topology:disaggregated",
+          "handoffCounters": [
+            {
+              "role": "prefill",
+              "transfers": 0,
+              "transferSeconds": 0.0,
+              "postSeconds": 0.0,
+              "transferredBytes": 0,
+              "failedTransfers": 0,
+              "computedPromptTokens": 153600,
+              "externalPromptTokens": 0,
+              "iterationsLe16": 0,
+              "iterationsLe512": 503,
+              "iterationsLe1024": 505,
+              "engineIterations": 505,
+              "engineIterationTokens": 154560,
+              "queueObservations": 960,
+              "queueSeconds": 0.007550289970822632,
+              "prefillObservations": 960,
+              "prefillSeconds": 38.05422300484497,
+              "decodeObservations": 960,
+              "decodeSeconds": 0.0
+            },
+            {
+              "role": "decode",
+              "transfers": 960,
+              "transferSeconds": 1.0830060000000004,
+              "postSeconds": 1.0043439999999992,
+              "transferredBytes": 17616076800,
+              "failedTransfers": 0,
+              "computedPromptTokens": 0,
+              "externalPromptTokens": 153600,
+              "iterationsLe16": 26,
+              "iterationsLe512": 443,
+              "iterationsLe1024": 443,
+              "engineIterations": 443,
+              "engineIterationTokens": 7680,
+              "queueObservations": 960,
+              "queueSeconds": 44.55046407447662,
+              "prefillObservations": 960,
+              "prefillSeconds": 44.06946900335606,
+              "decodeObservations": 960,
+              "decodeSeconds": 154.4842427186668
+            }
+          ],
+          "earlyReceive": {
+            "receiveBatches": 0,
+            "copyPending": 0,
+            "earlyBatches": 0,
+            "earlyRequests": 0,
+            "earlyDispatchedRequests": 0
+          },
+          "roleBudgets": {
+            "decode": 512,
+            "prefill": 512
+          }
+        },
+        "routerOnly": {
+          "advertisedBatchTokens": 512,
+          "busyAboveTokens": null,
+          "queueSamples": 204,
+          "queueSamplesMissing": 0,
+          "peakSampledPending": 0,
+          "reportedKvBlocks": [
+            55264,
+            55264
+          ],
+          "ranksPerWorker": 1,
+          "preemptions": null,
+          "topology": "topology:disaggregated",
+          "handoffCounters": [
+            {
+              "role": "prefill",
+              "transfers": 0,
+              "transferSeconds": 0.0,
+              "postSeconds": 0.0,
+              "transferredBytes": 0,
+              "failedTransfers": 0,
+              "computedPromptTokens": 153600,
+              "externalPromptTokens": 0,
+              "iterationsLe16": 0,
+              "iterationsLe512": 506,
+              "iterationsLe1024": 507,
+              "engineIterations": 507,
+              "engineIterationTokens": 154560,
+              "queueObservations": 960,
+              "queueSeconds": 0.02601854980457574,
+              "prefillObservations": 960,
+              "prefillSeconds": 37.85419519932475,
+              "decodeObservations": 960,
+              "decodeSeconds": 0.0
+            },
+            {
+              "role": "decode",
+              "transfers": 960,
+              "transferSeconds": 1.047554,
+              "postSeconds": 1.006693,
+              "transferredBytes": 17616076800,
+              "failedTransfers": 0,
+              "computedPromptTokens": 0,
+              "externalPromptTokens": 153600,
+              "iterationsLe16": 55,
+              "iterationsLe512": 445,
+              "iterationsLe1024": 445,
+              "engineIterations": 445,
+              "engineIterationTokens": 7680,
+              "queueObservations": 960,
+              "queueSeconds": 44.31827212846838,
+              "prefillObservations": 960,
+              "prefillSeconds": 43.939874558360316,
+              "decodeObservations": 960,
+              "decodeSeconds": 154.05313442251645
+            }
+          ],
+          "earlyReceive": {
+            "receiveBatches": 0,
+            "copyPending": 0,
+            "earlyBatches": 0,
+            "earlyRequests": 0,
+            "earlyDispatchedRequests": 0
+          },
+          "roleBudgets": {
+            "decode": 512,
+            "prefill": 512
+          }
+        }
+      }
+    }
+  },
+  "comparison": {
+    "schemaVersion": 1,
+    "kind": "codesign-live-http",
+    "planSha256": "b1cb54f98fdbe10f8d3621685c4cf274d0c1e3eea75265646e6cddfa06a675fc",
+    "checkerSha256": "4bfc97d39d15b6f66a522f7c25d76293d71ce93501cc25cfce03044a55c04daf",
+    "captureSha256": {
+      "engineOnly": "4b897262ec66b0d0098f9f21d4ee84f6d1f53026892c18373bc138bfcdbca6d1",
+      "baseline": "e73abca8ffe5833774f1e945b726d2372eedc33ed98a18eadf8596b57d4c4245",
+      "routerOnly": "0e4f9a561a0783f4338118dd51769ef1c8b9b6fe17db09037c0594ed83a02dc5",
+      "joint": "4689644d60f9de818a8af3adb8df1bed226ba08a261fc67e22108705aaae0c18"
+    },
+    "usedGpuCount": 2,
+    "allocatedGpuCount": 4,
+    "measurement": {
+      "offers": 960,
+      "windowUs": 10500000,
+      "ttftUs": 150000,
+      "meanItlUs": 30000,
+      "responseUs": 400000
+    },
+    "qualityReferenceComplete": true,
+    "arms": {
+      "engineOnly": {
+        "qualityCompared": 960,
+        "qualityMismatches": 0,
+        "completed": 960,
+        "dispatchDelayMs": {
+          "p95": 0.197,
+          "p99": 0.372
+        },
+        "ttftMs": {
+          "p95": 129.242,
+          "p99": 133.055
+        },
+        "responseMs": {
+          "p95": 294.476,
+          "p99": 298.68
+        },
+        "meanItlMs": {
+          "p95": 23.99514285714286,
+          "p99": 24.32314285714286
+        },
+        "failed": 0,
+        "qualified": 960,
+        "qualityQualified": 960,
+        "captureElapsedUs": 10501821,
+        "latencyQualifiedPerGpuSecond": 22.857142857142854,
+        "qualityValidatedGoodputPerGpuSecond": 22.857142857142854
+      },
+      "baseline": {
+        "qualityCompared": 960,
+        "qualityMismatches": 0,
+        "completed": 960,
+        "dispatchDelayMs": {
+          "p95": 0.173,
+          "p99": 0.271
+        },
+        "ttftMs": {
+          "p95": 174.55,
+          "p99": 178.333
+        },
+        "responseMs": {
+          "p95": 336.828,
+          "p99": 341.53
+        },
+        "meanItlMs": {
+          "p95": 23.49328571428571,
+          "p99": 23.682142857142857
+        },
+        "failed": 0,
+        "qualified": 163,
+        "qualityQualified": 163,
+        "captureElapsedUs": 10501675,
+        "latencyQualifiedPerGpuSecond": 3.880952380952381,
+        "qualityValidatedGoodputPerGpuSecond": 3.880952380952381
+      },
+      "routerOnly": {
+        "qualityCompared": 960,
+        "qualityMismatches": 0,
+        "completed": 960,
+        "dispatchDelayMs": {
+          "p95": 0.177,
+          "p99": 0.288
+        },
+        "ttftMs": {
+          "p95": 183.373,
+          "p99": 187.478
+        },
+        "responseMs": {
+          "p95": 357.492,
+          "p99": 362.533
+        },
+        "meanItlMs": {
+          "p95": 25.055714285714288,
+          "p99": 25.158
+        },
+        "failed": 0,
+        "qualified": 21,
+        "qualityQualified": 21,
+        "captureElapsedUs": 10501853,
+        "latencyQualifiedPerGpuSecond": 0.5,
+        "qualityValidatedGoodputPerGpuSecond": 0.5
+      },
+      "joint": {
+        "qualityCompared": 960,
+        "qualityMismatches": 0,
+        "completed": 960,
+        "dispatchDelayMs": {
+          "p95": 0.202,
+          "p99": 0.301
+        },
+        "ttftMs": {
+          "p95": 127.395,
+          "p99": 132.141
+        },
+        "responseMs": {
+          "p95": 292.897,
+          "p99": 298.927
+        },
+        "meanItlMs": {
+          "p95": 24.005,
+          "p99": 24.326
+        },
+        "failed": 0,
+        "qualified": 960,
+        "qualityQualified": 960,
+        "captureElapsedUs": 10501618,
+        "latencyQualifiedPerGpuSecond": 22.857142857142854,
+        "qualityValidatedGoodputPerGpuSecond": 22.857142857142854
+      }
+    },
+    "leanVerdict": {
+      "details": {
+        "arms": {
+          "baseline": {
+            "failed": 0,
+            "qualified": 163,
+            "qualityCompared": 960,
+            "qualityMismatches": 0,
+            "qualityQualified": 163
+          },
+          "engineOnly": {
+            "failed": 0,
+            "qualified": 960,
+            "qualityCompared": 960,
+            "qualityMismatches": 0,
+            "qualityQualified": 960
+          },
+          "joint": {
+            "failed": 0,
+            "qualified": 960,
+            "qualityCompared": 960,
+            "qualityMismatches": 0,
+            "qualityQualified": 960
+          },
+          "routerOnly": {
+            "failed": 0,
+            "qualified": 21,
+            "qualityCompared": 960,
+            "qualityMismatches": 0,
+            "qualityQualified": 21
+          }
+        },
+        "firstEngineContrast": 797,
+        "gpuMicrosecondsPerArm": 42000000,
+        "offeredPerArm": 960,
+        "qualityReferenceComplete": true,
+        "secondEngineContrast": 939
+      },
+      "reason": "replicated_engine_ledgers_conform",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "captureTokenIds": true,
+    "gb300": {
+      "launchSha256": "2f388cbf7cb4aa678f0e794f7fcb0a5abf28f715148c85c975a9ff26ce7f882e",
+      "slurmJobId": "4092608",
+      "coreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+      "order": [
+        "engineOnly",
+        "baseline",
+        "routerOnly",
+        "joint"
+      ],
+      "backend": "vllm",
+      "engineVersion": "0.34.0",
+      "arms": {
+        "baseline": {
+          "advertisedBatchTokens": 512,
+          "busyAboveTokens": null,
+          "queueSamples": 203,
+          "queueSamplesMissing": 0,
+          "peakSampledPending": 0,
+          "reportedKvBlocks": [
+            55264,
+            55264
+          ],
+          "ranksPerWorker": 1,
+          "preemptions": null,
+          "topology": "topology:disaggregated",
+          "handoffCounters": [
+            {
+              "role": "prefill",
+              "transfers": 0,
+              "transferSeconds": 0.0,
+              "postSeconds": 0.0,
+              "transferredBytes": 0,
+              "failedTransfers": 0,
+              "computedPromptTokens": 153600,
+              "externalPromptTokens": 0,
+              "iterationsLe16": 0,
+              "iterationsLe512": 503,
+              "iterationsLe1024": 504,
+              "engineIterations": 504,
+              "engineIterationTokens": 154560,
+              "queueObservations": 960,
+              "queueSeconds": 0.007148563861846924,
+              "prefillObservations": 960,
+              "prefillSeconds": 38.02777468122076,
+              "decodeObservations": 960,
+              "decodeSeconds": 0.0
+            },
+            {
+              "role": "decode",
+              "transfers": 960,
+              "transferSeconds": 1.0448270000000002,
+              "postSeconds": 1.0081350000000007,
+              "transferredBytes": 17616076800,
+              "failedTransfers": 0,
+              "computedPromptTokens": 0,
+              "externalPromptTokens": 153600,
+              "iterationsLe16": 21,
+              "iterationsLe512": 444,
+              "iterationsLe1024": 444,
+              "engineIterations": 444,
+              "engineIterationTokens": 7680,
+              "queueObservations": 960,
+              "queueSeconds": 44.44941200572066,
+              "prefillObservations": 960,
+              "prefillSeconds": 44.036726144957356,
+              "decodeObservations": 960,
+              "decodeSeconds": 154.511582007166
+            }
+          ],
+          "earlyReceive": {
+            "receiveBatches": 0,
+            "copyPending": 0,
+            "earlyBatches": 0,
+            "earlyRequests": 0,
+            "earlyDispatchedRequests": 0
+          },
+          "roleBudgets": {
+            "decode": 512,
+            "prefill": 512
+          }
+        },
+        "engineOnly": {
+          "advertisedBatchTokens": 512,
+          "busyAboveTokens": null,
+          "queueSamples": 203,
+          "queueSamplesMissing": 0,
+          "peakSampledPending": 0,
+          "reportedKvBlocks": [
+            55264,
+            55264
+          ],
+          "ranksPerWorker": 1,
+          "preemptions": null,
+          "topology": "topology:disaggregated",
+          "handoffCounters": [
+            {
+              "role": "prefill",
+              "transfers": 0,
+              "transferSeconds": 0.0,
+              "postSeconds": 0.0,
+              "transferredBytes": 0,
+              "failedTransfers": 0,
+              "computedPromptTokens": 153600,
+              "externalPromptTokens": 0,
+              "iterationsLe16": 0,
+              "iterationsLe512": 516,
+              "iterationsLe1024": 516,
+              "engineIterations": 516,
+              "engineIterationTokens": 154560,
+              "queueObservations": 960,
+              "queueSeconds": 0.00686180405318737,
+              "prefillObservations": 960,
+              "prefillSeconds": 37.14836425811518,
+              "decodeObservations": 960,
+              "decodeSeconds": 0.0
+            },
+            {
+              "role": "decode",
+              "transfers": 960,
+              "transferSeconds": 1.0746729999999993,
+              "postSeconds": 1.0209579999999998,
+              "transferredBytes": 17616076800,
+              "failedTransfers": 0,
+              "computedPromptTokens": 0,
+              "externalPromptTokens": 153600,
+              "iterationsLe16": 40,
+              "iterationsLe512": 434,
+              "iterationsLe1024": 434,
+              "engineIterations": 434,
+              "engineIterationTokens": 7680,
+              "queueObservations": 960,
+              "queueSeconds": 23.211593606392853,
+              "prefillObservations": 960,
+              "prefillSeconds": 22.639344905735925,
+              "decodeObservations": 960,
+              "decodeSeconds": 157.98779990896583
+            }
+          ],
+          "earlyReceive": {
+            "receiveBatches": 423,
+            "copyPending": 0,
+            "earlyBatches": 423,
+            "earlyRequests": 959,
+            "earlyDispatchedRequests": 959
+          },
+          "roleBudgets": {
+            "decode": 512,
+            "prefill": 512
+          }
+        },
+        "joint": {
+          "advertisedBatchTokens": 512,
+          "busyAboveTokens": null,
+          "queueSamples": 203,
+          "queueSamplesMissing": 0,
+          "peakSampledPending": 0,
+          "reportedKvBlocks": [
+            55264,
+            55264
+          ],
+          "ranksPerWorker": 1,
+          "preemptions": null,
+          "topology": "topology:disaggregated",
+          "handoffCounters": [
+            {
+              "role": "prefill",
+              "transfers": 0,
+              "transferSeconds": 0.0,
+              "postSeconds": 0.0,
+              "transferredBytes": 0,
+              "failedTransfers": 0,
+              "computedPromptTokens": 153600,
+              "externalPromptTokens": 0,
+              "iterationsLe16": 0,
+              "iterationsLe512": 525,
+              "iterationsLe1024": 525,
+              "engineIterations": 525,
+              "engineIterationTokens": 154560,
+              "queueObservations": 960,
+              "queueSeconds": 0.006830130936577916,
+              "prefillObservations": 960,
+              "prefillSeconds": 36.49413522274699,
+              "decodeObservations": 960,
+              "decodeSeconds": 0.0
+            },
+            {
+              "role": "decode",
+              "transfers": 960,
+              "transferSeconds": 1.0657110000000007,
+              "postSeconds": 1.0370290000000013,
+              "transferredBytes": 17616076800,
+              "failedTransfers": 0,
+              "computedPromptTokens": 0,
+              "externalPromptTokens": 153600,
+              "iterationsLe16": 38,
+              "iterationsLe512": 434,
+              "iterationsLe1024": 434,
+              "engineIterations": 434,
+              "engineIterationTokens": 7680,
+              "queueObservations": 960,
+              "queueSeconds": 23.175803927588277,
+              "prefillObservations": 960,
+              "prefillSeconds": 22.601357438019477,
+              "decodeObservations": 960,
+              "decodeSeconds": 157.93629856652115
+            }
+          ],
+          "earlyReceive": {
+            "receiveBatches": 424,
+            "copyPending": 0,
+            "earlyBatches": 424,
+            "earlyRequests": 959,
+            "earlyDispatchedRequests": 959
+          },
+          "roleBudgets": {
+            "decode": 512,
+            "prefill": 512
+          }
+        },
+        "routerOnly": {
+          "advertisedBatchTokens": 512,
+          "busyAboveTokens": null,
+          "queueSamples": 203,
+          "queueSamplesMissing": 0,
+          "peakSampledPending": 0,
+          "reportedKvBlocks": [
+            55264,
+            55264
+          ],
+          "ranksPerWorker": 1,
+          "preemptions": null,
+          "topology": "topology:disaggregated",
+          "handoffCounters": [
+            {
+              "role": "prefill",
+              "transfers": 0,
+              "transferSeconds": 0.0,
+              "postSeconds": 0.0,
+              "transferredBytes": 0,
+              "failedTransfers": 0,
+              "computedPromptTokens": 153600,
+              "externalPromptTokens": 0,
+              "iterationsLe16": 0,
+              "iterationsLe512": 488,
+              "iterationsLe1024": 490,
+              "engineIterations": 490,
+              "engineIterationTokens": 154560,
+              "queueObservations": 960,
+              "queueSeconds": 0.007019726210273802,
+              "prefillObservations": 960,
+              "prefillSeconds": 39.2491568562109,
+              "decodeObservations": 960,
+              "decodeSeconds": 0.0
+            },
+            {
+              "role": "decode",
+              "transfers": 960,
+              "transferSeconds": 1.0190280000000003,
+              "postSeconds": 1.0166750000000004,
+              "transferredBytes": 17616076800,
+              "failedTransfers": 0,
+              "computedPromptTokens": 0,
+              "externalPromptTokens": 153600,
+              "iterationsLe16": 18,
+              "iterationsLe512": 417,
+              "iterationsLe1024": 417,
+              "engineIterations": 417,
+              "engineIterationTokens": 7680,
+              "queueObservations": 960,
+              "queueSeconds": 47.37324126891326,
+              "prefillObservations": 960,
+              "prefillSeconds": 46.9036803470226,
+              "decodeObservations": 960,
+              "decodeSeconds": 164.8030987366801
+            }
+          ],
+          "earlyReceive": {
+            "receiveBatches": 0,
+            "copyPending": 0,
+            "earlyBatches": 0,
+            "earlyRequests": 0,
+            "earlyDispatchedRequests": 0
+          },
+          "roleBudgets": {
+            "decode": 512,
+            "prefill": 512
+          }
+        }
+      }
+    }
+  },
+  "passiveTiming": {
+    "offered": 960,
+    "calibration": [
+      {
+        "baseline": "baseline",
+        "candidate": "routerOnly",
+        "commonOffers": 960,
+        "coverageClear": true,
+        "pairedChangeMs": {
+          "arrivalToPublishMs": {
+            "mean": -0.3427,
+            "median": -0.7483
+          },
+          "publishToConsumeMs": {
+            "mean": -0.1122,
+            "median": -0.0609
+          },
+          "consumeToSubmitMs": {
+            "mean": -0.0085,
+            "median": -0.007
+          },
+          "submitToFirstTokenMs": {
+            "mean": -0.1407,
+            "median": -0.0932
+          },
+          "arrivalToFirstTokenMs": {
+            "mean": -0.604,
+            "median": -0.975
+          }
+        },
+        "offersWithFewerPasses": 0,
+        "offersWithMorePasses": 0,
+        "forwardEvents": {
+          "commonOffers": 960,
+          "coverageClear": true,
+          "meanPairedBoundsMs": {
+            "submitToForwardStartMs": [
+              -0.0704,
+              -0.011
+            ],
+            "gpuForwardMs": [
+              -0.0711,
+              0.0479
+            ],
+            "forwardEndToFirstTokenMs": [
+              -0.1181,
+              -0.0586
+            ]
+          }
+        },
+        "outputEvents": {
+          "commonOffers": 960,
+          "coverageClear": true,
+          "meanPairedBoundsMs": {
+            "forwardEndToCopyReadyMs": [
+              -0.0702,
+              0.0488
+            ],
+            "copyReadyToRetrievedMs": [
+              -0.0937,
+              -0.0342
+            ],
+            "retrievedToQueuedMs": [
+              -0.0054,
+              -0.0054
+            ],
+            "engineQueueToSocketMs": [
+              -0.0091,
+              -0.0091
+            ],
+            "socketToFirstTokenMs": [
+              0.0008,
+              0.0008
+            ]
+          },
+          "arms": {
+            "baseline": {
+              "firstTokenFromInitialForward": 960,
+              "copyReadyBeforeWait": 960,
+              "meanCopyReadyToWaitMs": [
+                25.7087,
+                25.7384
+              ]
+            },
+            "routerOnly": {
+              "firstTokenFromInitialForward": 960,
+              "copyReadyBeforeWait": 960,
+              "meanCopyReadyToWaitMs": [
+                25.6449,
+                25.6747
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "comparison": [
+      {
+        "baseline": "baseline",
+        "candidate": "engineOnly",
+        "commonOffers": 960,
+        "coverageClear": true,
+        "pairedChangeMs": {
+          "arrivalToPublishMs": {
+            "mean": -0.2338,
+            "median": -0.26
+          },
+          "publishToConsumeMs": {
+            "mean": -22.9268,
+            "median": -22.8337
+          },
+          "consumeToSubmitMs": {
+            "mean": -0.033,
+            "median": -0.0315
+          },
+          "submitToFirstTokenMs": {
+            "mean": -22.3577,
+            "median": -22.5537
+          },
+          "arrivalToFirstTokenMs": {
+            "mean": -45.5513,
+            "median": -45.6885
+          }
+        },
+        "offersWithFewerPasses": 959,
+        "offersWithMorePasses": 0,
+        "forwardEvents": {
+          "commonOffers": 960,
+          "coverageClear": true,
+          "meanPairedBoundsMs": {
+            "submitToForwardStartMs": [
+              -0.0171,
+              0.0432
+            ],
+            "gpuForwardMs": [
+              0.3281,
+              0.4487
+            ],
+            "forwardEndToFirstTokenMs": [
+              -22.7894,
+              -22.7291
+            ]
+          }
+        },
+        "outputEvents": {
+          "commonOffers": 960,
+          "coverageClear": true,
+          "meanPairedBoundsMs": {
+            "forwardEndToCopyReadyMs": [
+              -0.0538,
+              0.0668
+            ],
+            "copyReadyToRetrievedMs": [
+              -22.7194,
+              -22.6591
+            ],
+            "retrievedToQueuedMs": [
+              -0.0052,
+              -0.0052
+            ],
+            "engineQueueToSocketMs": [
+              -0.0321,
+              -0.0321
+            ],
+            "socketToFirstTokenMs": [
+              -0.0393,
+              -0.0393
+            ]
+          },
+          "arms": {
+            "baseline": {
+              "firstTokenFromInitialForward": 960,
+              "copyReadyBeforeWait": 960,
+              "meanCopyReadyToWaitMs": [
+                25.7065,
+                25.7364
+              ]
+            },
+            "engineOnly": {
+              "firstTokenFromInitialForward": 960,
+              "copyReadyBeforeWait": 960,
+              "meanCopyReadyToWaitMs": [
+                3.0197,
+                3.0501
+              ]
+            }
+          }
+        }
+      },
+      {
+        "baseline": "routerOnly",
+        "candidate": "joint",
+        "commonOffers": 960,
+        "coverageClear": true,
+        "pairedChangeMs": {
+          "arrivalToPublishMs": {
+            "mean": -5.321,
+            "median": -4.7347
+          },
+          "publishToConsumeMs": {
+            "mean": -24.4454,
+            "median": -24.2256
+          },
+          "consumeToSubmitMs": {
+            "mean": -0.0574,
+            "median": -0.0579
+          },
+          "submitToFirstTokenMs": {
+            "mean": -25.4066,
+            "median": -25.449
+          },
+          "arrivalToFirstTokenMs": {
+            "mean": -55.2304,
+            "median": -54.932
+          }
+        },
+        "offersWithFewerPasses": 959,
+        "offersWithMorePasses": 0,
+        "forwardEvents": {
+          "commonOffers": 960,
+          "coverageClear": true,
+          "meanPairedBoundsMs": {
+            "submitToForwardStartMs": [
+              -0.0744,
+              -0.0144
+            ],
+            "gpuForwardMs": [
+              -0.9102,
+              -0.7903
+            ],
+            "forwardEndToFirstTokenMs": [
+              -24.5419,
+              -24.4819
+            ]
+          }
+        },
+        "outputEvents": {
+          "commonOffers": 960,
+          "coverageClear": true,
+          "meanPairedBoundsMs": {
+            "forwardEndToCopyReadyMs": [
+              -0.0772,
+              0.0428
+            ],
+            "copyReadyToRetrievedMs": [
+              -24.404,
+              -24.3441
+            ],
+            "retrievedToQueuedMs": [
+              -0.0146,
+              -0.0146
+            ],
+            "engineQueueToSocketMs": [
+              -0.0584,
+              -0.0584
+            ],
+            "socketToFirstTokenMs": [
+              -0.0477,
+              -0.0477
+            ]
+          },
+          "arms": {
+            "routerOnly": {
+              "firstTokenFromInitialForward": 960,
+              "copyReadyBeforeWait": 960,
+              "meanCopyReadyToWaitMs": [
+                27.3908,
+                27.4207
+              ]
+            },
+            "joint": {
+              "firstTokenFromInitialForward": 960,
+              "copyReadyBeforeWait": 960,
+              "meanCopyReadyToWaitMs": [
+                3.0186,
+                3.0486
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "fixedDecodeCapacity": {
+    "comparisonStepsAbove16Tokens": {
+      "baseline": 423,
+      "engineOnly": 394,
+      "joint": 396,
+      "routerOnly": 399
+    },
+    "calibrationStepsAbove16Tokens": {
+      "baseline": 417,
+      "routerOnly": 390
+    },
+    "engaged": true,
+    "matchedKvBlocks": true,
+    "activeLimit": 24,
+    "runnerSlots": 32
+  },
+  "offeredRate": 96
+}

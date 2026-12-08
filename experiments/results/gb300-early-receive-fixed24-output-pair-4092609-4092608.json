@@ -1,0 +1,653 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "inconclusive",
+  "jobs": [
+    "4092609",
+    "4092608"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "f5e3d794713cdadb6653a7f824871b1825a652a98d27930fa1f26cb549f7ab11",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "earlyReceiveHandoffWorkerSha256": "0a4c56180bb6aa52b5137c73f4689632c2b7d59e344788ce651565dc4fda033d",
+    "earlyReceiveForwardRunnerSha256": "9725ebdd0d2d6f3cf8aa924567f78e150128deba533f15041188eb9f62592213",
+    "earlyReceiveFirstOutputSha256": "77fcf846ae3d6cf0436f57ae04c745c96e0a7fef539dc07b5cb38a998aec931b"
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": true,
+  "distinctGpuSets": true,
+  "maxAbsAa": 32,
+  "signedContrasts": [
+    803,
+    860,
+    797,
+    939
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        -3.483000000000004,
+        -0.507000000000005
+      ],
+      "comparison": [
+        -45.129999999999995,
+        -45.861999999999995,
+        -45.30800000000002,
+        -55.977999999999994
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        0.15814285714285958,
+        -0.05871428571428794
+      ],
+      "comparison": [
+        1.16357142857143,
+        0.4555714285714316,
+        0.5018571428571477,
+        -1.0507142857142888
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        -2.8449999999999704,
+        -0.38899999999995316
+      ],
+      "comparison": [
+        -38.42900000000003,
+        -44.952,
+        -42.351999999999975,
+        -64.59500000000003
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        -0.034,
+        0.0
+      ],
+      "comparison": [
+        -0.018000000000000016,
+        -0.034,
+        0.02400000000000002,
+        0.025000000000000022
+      ]
+    }
+  },
+  "p95WithinAa": false,
+  "fixedDecodeCapacityEngaged": true,
+  "passiveTiming": {
+    "abba": {
+      "offered": 960,
+      "calibration": [
+        {
+          "baseline": "baseline",
+          "candidate": "routerOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -1.9176,
+              "median": -4.6387
+            },
+            "publishToConsumeMs": {
+              "mean": 0.018,
+              "median": 0.002
+            },
+            "consumeToSubmitMs": {
+              "mean": 0.0005,
+              "median": 0.0004
+            },
+            "submitToFirstTokenMs": {
+              "mean": -0.0118,
+              "median": 0.0294
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -1.9109,
+              "median": -5.0735
+            }
+          },
+          "offersWithFewerPasses": 0,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                -0.0222,
+                0.0373
+              ],
+              "gpuForwardMs": [
+                -0.0372,
+                0.082
+              ],
+              "forwardEndToFirstTokenMs": [
+                -0.0716,
+                -0.012
+              ]
+            }
+          },
+          "outputEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "forwardEndToCopyReadyMs": [
+                -0.0548,
+                0.0644
+              ],
+              "copyReadyToRetrievedMs": [
+                -0.0897,
+                -0.0301
+              ],
+              "retrievedToQueuedMs": [
+                0.002,
+                0.002
+              ],
+              "engineQueueToSocketMs": [
+                -0.0001,
+                -0.0001
+              ],
+              "socketToFirstTokenMs": [
+                0.0114,
+                0.0114
+              ]
+            },
+            "arms": {
+              "baseline": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  25.5529,
+                  25.5827
+                ]
+              },
+              "routerOnly": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  25.4927,
+                  25.5225
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "comparison": [
+        {
+          "baseline": "baseline",
+          "candidate": "engineOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -0.2268,
+              "median": -0.955
+            },
+            "publishToConsumeMs": {
+              "mean": -22.8927,
+              "median": -22.815
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0039,
+              "median": -0.0017
+            },
+            "submitToFirstTokenMs": {
+              "mean": -21.8312,
+              "median": -21.9943
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -44.9547,
+              "median": -45.176
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                0.0332,
+                0.0929
+              ],
+              "gpuForwardMs": [
+                0.5792,
+                0.6987
+              ],
+              "forwardEndToFirstTokenMs": [
+                -22.563,
+                -22.5033
+              ]
+            }
+          },
+          "outputEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "forwardEndToCopyReadyMs": [
+                -0.0384,
+                0.0811
+              ],
+              "copyReadyToRetrievedMs": [
+                -22.6297,
+                -22.5699
+              ],
+              "retrievedToQueuedMs": [
+                0.0074,
+                0.0074
+              ],
+              "engineQueueToSocketMs": [
+                -0.001,
+                -0.001
+              ],
+              "socketToFirstTokenMs": [
+                0.039,
+                0.039
+              ]
+            },
+            "arms": {
+              "baseline": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  25.649,
+                  25.6789
+                ]
+              },
+              "engineOnly": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  3.0505,
+                  3.0804
+                ]
+              }
+            }
+          }
+        },
+        {
+          "baseline": "routerOnly",
+          "candidate": "joint",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": 0.438,
+              "median": -0.0772
+            },
+            "publishToConsumeMs": {
+              "mean": -23.5316,
+              "median": -23.4346
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0323,
+              "median": -0.0313
+            },
+            "submitToFirstTokenMs": {
+              "mean": -23.1653,
+              "median": -23.2682
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -46.2912,
+              "median": -46.459
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                -0.016,
+                0.0435
+              ],
+              "gpuForwardMs": [
+                0.1856,
+                0.3046
+              ],
+              "forwardEndToFirstTokenMs": [
+                -23.454,
+                -23.3945
+              ]
+            }
+          },
+          "outputEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "forwardEndToCopyReadyMs": [
+                -0.0488,
+                0.0702
+              ],
+              "copyReadyToRetrievedMs": [
+                -23.357,
+                -23.2975
+              ],
+              "retrievedToQueuedMs": [
+                -0.0067,
+                -0.0067
+              ],
+              "engineQueueToSocketMs": [
+                -0.0271,
+                -0.0271
+              ],
+              "socketToFirstTokenMs": [
+                -0.0739,
+                -0.0739
+              ]
+            },
+            "arms": {
+              "routerOnly": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  26.4033,
+                  26.4331
+                ]
+              },
+              "joint": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  3.0783,
+                  3.108
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "baab": {
+      "offered": 960,
+      "calibration": [
+        {
+          "baseline": "baseline",
+          "candidate": "routerOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -0.3427,
+              "median": -0.7483
+            },
+            "publishToConsumeMs": {
+              "mean": -0.1122,
+              "median": -0.0609
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0085,
+              "median": -0.007
+            },
+            "submitToFirstTokenMs": {
+              "mean": -0.1407,
+              "median": -0.0932
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -0.604,
+              "median": -0.975
+            }
+          },
+          "offersWithFewerPasses": 0,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                -0.0704,
+                -0.011
+              ],
+              "gpuForwardMs": [
+                -0.0711,
+                0.0479
+              ],
+              "forwardEndToFirstTokenMs": [
+                -0.1181,
+                -0.0586
+              ]
+            }
+          },
+          "outputEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "forwardEndToCopyReadyMs": [
+                -0.0702,
+                0.0488
+              ],
+              "copyReadyToRetrievedMs": [
+                -0.0937,
+                -0.0342
+              ],
+              "retrievedToQueuedMs": [
+                -0.0054,
+                -0.0054
+              ],
+              "engineQueueToSocketMs": [
+                -0.0091,
+                -0.0091
+              ],
+              "socketToFirstTokenMs": [
+                0.0008,
+                0.0008
+              ]
+            },
+            "arms": {
+              "baseline": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  25.7087,
+                  25.7384
+                ]
+              },
+              "routerOnly": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  25.6449,
+                  25.6747
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "comparison": [
+        {
+          "baseline": "baseline",
+          "candidate": "engineOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -0.2338,
+              "median": -0.26
+            },
+            "publishToConsumeMs": {
+              "mean": -22.9268,
+              "median": -22.8337
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.033,
+              "median": -0.0315
+            },
+            "submitToFirstTokenMs": {
+              "mean": -22.3577,
+              "median": -22.5537
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -45.5513,
+              "median": -45.6885
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                -0.0171,
+                0.0432
+              ],
+              "gpuForwardMs": [
+                0.3281,
+                0.4487
+              ],
+              "forwardEndToFirstTokenMs": [
+                -22.7894,
+                -22.7291
+              ]
+            }
+          },
+          "outputEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "forwardEndToCopyReadyMs": [
+                -0.0538,
+                0.0668
+              ],
+              "copyReadyToRetrievedMs": [
+                -22.7194,
+                -22.6591
+              ],
+              "retrievedToQueuedMs": [
+                -0.0052,
+                -0.0052
+              ],
+              "engineQueueToSocketMs": [
+                -0.0321,
+                -0.0321
+              ],
+              "socketToFirstTokenMs": [
+                -0.0393,
+                -0.0393
+              ]
+            },
+            "arms": {
+              "baseline": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  25.7065,
+                  25.7364
+                ]
+              },
+              "engineOnly": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  3.0197,
+                  3.0501
+                ]
+              }
+            }
+          }
+        },
+        {
+          "baseline": "routerOnly",
+          "candidate": "joint",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -5.321,
+              "median": -4.7347
+            },
+            "publishToConsumeMs": {
+              "mean": -24.4454,
+              "median": -24.2256
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0574,
+              "median": -0.0579
+            },
+            "submitToFirstTokenMs": {
+              "mean": -25.4066,
+              "median": -25.449
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -55.2304,
+              "median": -54.932
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                -0.0744,
+                -0.0144
+              ],
+              "gpuForwardMs": [
+                -0.9102,
+                -0.7903
+              ],
+              "forwardEndToFirstTokenMs": [
+                -24.5419,
+                -24.4819
+              ]
+            }
+          },
+          "outputEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "forwardEndToCopyReadyMs": [
+                -0.0772,
+                0.0428
+              ],
+              "copyReadyToRetrievedMs": [
+                -24.404,
+                -24.3441
+              ],
+              "retrievedToQueuedMs": [
+                -0.0146,
+                -0.0146
+              ],
+              "engineQueueToSocketMs": [
+                -0.0584,
+                -0.0584
+              ],
+              "socketToFirstTokenMs": [
+                -0.0477,
+                -0.0477
+              ]
+            },
+            "arms": {
+              "routerOnly": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  27.3908,
+                  27.4207
+                ]
+              },
+              "joint": {
+                "firstTokenFromInitialForward": 960,
+                "copyReadyBeforeWait": 960,
+                "meanCopyReadyToWaitMs": [
+                  3.0186,
+                  3.0486
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "offeredRate": 96
+}

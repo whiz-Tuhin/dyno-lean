@@ -199,6 +199,22 @@ First forward → first-token producer pass → copy ready → result retrieved 
 
 The worker sample, emitted EngineCore result and first client token must carry the same token for the same live attempt. Lean checks both pass IDs, the timestamp order and the partition of the total interval. The controls and comparison reuse the pinned workload and decode limit. Reporting skips intervals with less than 90% paired coverage.
 
+#### Matched first-token output result on GB300
+
+Jobs `4092609` and `4092608` joined all **960 offers per arm** across both off/off controls and all four off/on comparisons. Every first token came from its initial forward and its device-to-host copy was ready before EngineCore began its existing wait. The estimated mean time from copy-ready to entering that wait was **25.7–27.4 ms** with early receive off and **3.0–3.1 ms** with it on. The wait call itself took **5–8 μs** on average. This locates the loss before EngineCore asks for the available result.
+
+| Mean candidate minus baseline | ABBA pair 1 | ABBA pair 2 | BAAB pair 1 | BAAB pair 2 |
+| --- | ---: | ---: | ---: | ---: |
+| First forward end to copy ready, ms | −0.038 to +0.081 | −0.049 to +0.070 | −0.054 to +0.067 | −0.077 to +0.043 |
+| Copy ready to result retrieval, ms | −22.630 to −22.570 | −23.357 to −23.298 | −22.719 to −22.659 | −24.404 to −24.344 |
+| Retrieval to EngineCore queue, ms | +0.007 | −0.007 | −0.005 | −0.015 |
+| EngineCore queue to socket, ms | −0.001 | −0.027 | −0.032 | −0.058 |
+| EngineCore socket to first client token, ms | +0.039 | −0.074 | −0.039 | −0.048 |
+
+P95 first-token latency fell **45.13–55.98 ms**. **959–960 of 960** exact-output offers met all latency targets with early receive, up from **21–163** in the paired baselines. Those goodput increases of **797–939 offers** all cleared the off/off difference of **32**. The preregistered verdict is **inconclusive** because the largest P95 increase in per-request mean inter-token latency was **1.164 ms**, above the **0.158 ms** same-setting range. [ABBA 4092609](results/gb300-early-receive-fixed24-output-abba-4092609.json) · [BAAB 4092608](results/gb300-early-receive-fixed24-output-baab-4092608.json) · [Checked pair](results/gb300-early-receive-fixed24-output-pair-4092609-4092608.json)
+
+The next candidate is to retrieve and publish a first token whose output copy has already completed before submitting another batch. Keep early receive and the decode limit fixed in both arms. Bound retrieval to one already-ready batch per pass and test whether earlier delivery preserves the inter-token tail with the probe removed. The pinned scheduler's waiting-queue branch counts running requests plus paused streaming requests toward the active cap. Replaying that branch selected KV loads only at 24 counted requests with 32 physical slots and selected the ready-decode queue at 23 counted requests with token budget left. That replay covered the queue-selection branch with fixture queues.
+
 The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
 
 Stock reference job `4086713` completed all 48 isolated requests in each of its two starts with identical token sequences. The sealed receipt records the five loaded shards and exact reference tokens for all 48 prompt IDs. [Qualified Qwen3-8B reference](results/gb300-qwen8b-early-receive-reference-4086713.json)
