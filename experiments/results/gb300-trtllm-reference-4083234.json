@@ -1,0 +1,312 @@
+{
+  "casesSha256": "5352b4b823b06bf03030fbcd4311e873765864125fce6ec83d01f2da98ebf3e1",
+  "collection": "checked",
+  "containerImage": "nvcr.io/nvidia/ai-dynamo/tensorrtllm-runtime@sha256:46e8aff664e29cb42d302f557188cba25c2adf69db46671c605424c65bcbeb30",
+  "kind": "gb300-trtllm-token-reference",
+  "model": "Qwen3-0.6B",
+  "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+  "observations": 96,
+  "observationsSha256": "880c878e4540deabe114eff4e2074e11edbc807914d03369c1da2c8c1a56c7d8",
+  "passes": 2,
+  "references": [
+    {
+      "caseId": "request-00-r00",
+      "outputTokens": 8,
+      "promptSha256": "e1fab2e0fe30b90d34eaac10fc4cfc2e15a419bd0ba4c13a9c789e7ff6f21a1b",
+      "tokenSha256": "5d0cf2dab82c4f426b35588a30bb9791ce91c4ead15568e979bb3cd1ad58f063"
+    },
+    {
+      "caseId": "request-01-r00",
+      "outputTokens": 8,
+      "promptSha256": "5d7681a2ab4389674360f788e9b037c6c78b5acdb01f9727b618d3ece983f449",
+      "tokenSha256": "f01094e4e2ed79a7d7402ff67e0bdaf9a07c43f3e5fefe00fd1e19c26ef187cc"
+    },
+    {
+      "caseId": "request-02-r00",
+      "outputTokens": 8,
+      "promptSha256": "e99cda23918c929784cdd79a50d97d642015d42b3f07e1828eea6487c1909656",
+      "tokenSha256": "64d8a5ffb34f2a125d455cd6ce528537fc9e72095ee5c110f56943801b59026b"
+    },
+    {
+      "caseId": "request-03-r00",
+      "outputTokens": 8,
+      "promptSha256": "589016039028b191da988ae4486aef981d0afe93f00358c85e1229b8b653b4b2",
+      "tokenSha256": "d3349555f37734e44ca8ff0a165937294bbf9ddbfe0e9be4f20fa217ef9d2038"
+    },
+    {
+      "caseId": "request-04-r00",
+      "outputTokens": 8,
+      "promptSha256": "157b063b28e3bddfebbfa2795b67dbae72e7e50bf55b00871e707f2094b1fd85",
+      "tokenSha256": "c7600d1f929bde9f74d9d40c4c082485afc8d9ea249f1d44180a7169f183cbb3"
+    },
+    {
+      "caseId": "request-05-r00",
+      "outputTokens": 8,
+      "promptSha256": "c16c3884b02d77737ce4805a838ceeb7f8080336c3decb3d9d2f8f56a994d656",
+      "tokenSha256": "539def0ef83f76566911457fe3cf6c087b78cd35884554bc1e8738b7d39e83db"
+    },
+    {
+      "caseId": "request-06-r00",
+      "outputTokens": 8,
+      "promptSha256": "61a2b8d00aa38e5b147b3658e0eeaae173dc61b968a74a55428c012d9cbc3d7c",
+      "tokenSha256": "d714f3dddaea7aa56918e83233ee26a2e79135441d2d0448e81274f684653cd7"
+    },
+    {
+      "caseId": "request-07-r00",
+      "outputTokens": 8,
+      "promptSha256": "2e923c82be3031873bca4df4a597420a2b3c52e211763789663cb24373a7fa37",
+      "tokenSha256": "57fadb984f923d117e2aa9e3abaa4742bed07bbe6e9d8f2be4589b644e3313b7"
+    },
+    {
+      "caseId": "request-08-r00",
+      "outputTokens": 8,
+      "promptSha256": "124ad7164319abf3d59079d6f9c8d269fc07b91c68b896e6644711970c0951b2",
+      "tokenSha256": "2443221f0a3ae19f6e73dfdd5d0913431219f6f85101d96ae97af58f39687ff1"
+    },
+    {
+      "caseId": "request-09-r00",
+      "outputTokens": 8,
+      "promptSha256": "a8d461b63fd6e2eadda5f09d0680d0e050eb4bf768f25b1157e94aa0e26aba99",
+      "tokenSha256": "79e6856501eafc6cbefe2df95c50b79af81043846f7f7a5e868ce65e81104657"
+    },
+    {
+      "caseId": "request-10-r00",
+      "outputTokens": 8,
+      "promptSha256": "db587ae767c28314c028f14f7aa71a10d3ece0dc1fd4878e6b989b6a9928fbfc",
+      "tokenSha256": "01f830df3b26c4de1bb5d99d43f6c68d1618a14f7c5233c3055c7e1258eb03a8"
+    },
+    {
+      "caseId": "request-11-r00",
+      "outputTokens": 8,
+      "promptSha256": "77ffd2d3953a10f2d3aabd184b20b03238f0d818a901387cb39f2c5e0d6a2c57",
+      "tokenSha256": "ce5dbe38496c8ae6420e30ed3211985e9426ebdcd6e8c379c291fd7f7f78bec0"
+    },
+    {
+      "caseId": "request-12-r00",
+      "outputTokens": 8,
+      "promptSha256": "4e49f80fa59e7ac537e397a445c05237aac91631355ba6356b8c2d6874d6a20e",
+      "tokenSha256": "69040cedb1e7e8f79b6e7e7d0cd5bb7827d519aa40a1faf0bd1b7475521b13a6"
+    },
+    {
+      "caseId": "request-13-r00",
+      "outputTokens": 8,
+      "promptSha256": "49f8efff41be4c88e2a8fa396dcabf3a29e83f43bc36337604b31787da0028d6",
+      "tokenSha256": "3157ae96a8cfb509ac89bcf7fa47c513d95139ca397844075c93b4abd3d3f6ab"
+    },
+    {
+      "caseId": "request-14-r00",
+      "outputTokens": 8,
+      "promptSha256": "c6a93b4ae357acc2d9b79059f16615e0d5299ad11f324dcb66286b41d202d195",
+      "tokenSha256": "64d8a5ffb34f2a125d455cd6ce528537fc9e72095ee5c110f56943801b59026b"
+    },
+    {
+      "caseId": "request-15-r00",
+      "outputTokens": 8,
+      "promptSha256": "c76325430fb54ec10e840f8782057607e9f50defa61d107e19397952f13bf288",
+      "tokenSha256": "6e4a3cf45c56dfe8eac7f11f7fa63366dfb6c331ffec2e1497ee8d21bb3ad3ab"
+    },
+    {
+      "caseId": "request-16-r00",
+      "outputTokens": 8,
+      "promptSha256": "85d70db495f1e0dafe066fd0d793a604a64372eda6274f056258db53c89732dc",
+      "tokenSha256": "f01094e4e2ed79a7d7402ff67e0bdaf9a07c43f3e5fefe00fd1e19c26ef187cc"
+    },
+    {
+      "caseId": "request-17-r00",
+      "outputTokens": 8,
+      "promptSha256": "739978573331b962d3f8a6041fa4b3f5336f39d0a64aa5b15c0e19302dcb2307",
+      "tokenSha256": "9aaf189d52740685edb0c9221cad2f4e7b3fe058656ddbdf91c9ee49f768d4dc"
+    },
+    {
+      "caseId": "request-18-r00",
+      "outputTokens": 8,
+      "promptSha256": "db0ad497fd0b66b4b7364380ce99770e619f96511bfcf567b2b0a6926789bed6",
+      "tokenSha256": "844da763aca61fd50c4e9e34d9cbe9879440a778d205e3849f7a8f84cefbde18"
+    },
+    {
+      "caseId": "request-19-r00",
+      "outputTokens": 8,
+      "promptSha256": "4d418ad164f86b2097d55875e404b4205f3bebdfc0a4b21b3fe96574bb2cdc9f",
+      "tokenSha256": "8fe36b7f439f715cdff43ba79b7d9473409de6453a771eccdd8cb6ea5ca19dd7"
+    },
+    {
+      "caseId": "request-20-r00",
+      "outputTokens": 8,
+      "promptSha256": "56c48a08e74ebb42959a2e84f1351d89cfc0686b88f68f272f3bd4b24aa4710b",
+      "tokenSha256": "f01094e4e2ed79a7d7402ff67e0bdaf9a07c43f3e5fefe00fd1e19c26ef187cc"
+    },
+    {
+      "caseId": "request-21-r00",
+      "outputTokens": 8,
+      "promptSha256": "15d95a506ddc147b47b71448e4a286426e3468cc639edea449708e1d4ce77585",
+      "tokenSha256": "9607759d29369dd309241402ca4e1fdba86f45e4ee42a0bd5431f90f27f9d452"
+    },
+    {
+      "caseId": "request-22-r00",
+      "outputTokens": 8,
+      "promptSha256": "255c9e7f95bd6bcbb9aa751bab6dc25e8d120740848f2444796b3f4591475f67",
+      "tokenSha256": "f01094e4e2ed79a7d7402ff67e0bdaf9a07c43f3e5fefe00fd1e19c26ef187cc"
+    },
+    {
+      "caseId": "request-23-r00",
+      "outputTokens": 8,
+      "promptSha256": "a0e24d164c4a60f3c0108444e9e158bdbc439fe4a11e66b2d45b3709b876a461",
+      "tokenSha256": "ba7a28f72897f9267bb83a666db4e235a85243291358adf880890751a32a52d8"
+    },
+    {
+      "caseId": "request-24-r00",
+      "outputTokens": 8,
+      "promptSha256": "44e9ed3f7cf69dbf6150e34a95f7212d3658f3796f7b32d3f6419d9b03628fce",
+      "tokenSha256": "0586d146668cdb934402e2493d9e9f7fdbc60aee112739e62f593daaac536fac"
+    },
+    {
+      "caseId": "request-25-r00",
+      "outputTokens": 8,
+      "promptSha256": "083c3144e01fca3af80d0239ffe6e386a86060a7791fad51ab8cfdcfa3312903",
+      "tokenSha256": "f918f4ffd08875023700f35390b83181cf8bd49ebb154fa3a4f866ba32823945"
+    },
+    {
+      "caseId": "request-26-r00",
+      "outputTokens": 8,
+      "promptSha256": "3b195d1b4d90e435d0ed5f9c528769440693c8cacef7382c7694f5629ccbf671",
+      "tokenSha256": "f8a7d17de77a4bbfadeb0eca25340b74df367ed4380a2a73ff49f9e617f08f25"
+    },
+    {
+      "caseId": "request-27-r00",
+      "outputTokens": 8,
+      "promptSha256": "6b8144fd2b2f137c937f63d27a0e5da21a0fff4db673ae48c801de6242e8ce66",
+      "tokenSha256": "0c292f1b41eea2fe1913b94f499d801407223a35199c2a55f7a8262e134142c5"
+    },
+    {
+      "caseId": "request-28-r00",
+      "outputTokens": 8,
+      "promptSha256": "fb0721c673bf1da10abf2fff9bdb84ddef957a1ee99163fe12b06bd917b475f7",
+      "tokenSha256": "75b6ff097d8bd98d15568879b38643ddce26d85895c7374d5b087934249c5d8c"
+    },
+    {
+      "caseId": "request-29-r00",
+      "outputTokens": 8,
+      "promptSha256": "0bafa7730f6fb4b6cd186c4d0fcc0e590dae9f22b96dfacd33882b433e514587",
+      "tokenSha256": "8d14b7b345ca3971adfc00d6cc2684c5f26d3276b5c6f1d614cf10209c584954"
+    },
+    {
+      "caseId": "request-30-r00",
+      "outputTokens": 8,
+      "promptSha256": "f0fa30e8323cb94b1d35d0592bc47142fc4980f9056bbd39d0ae1c022306bb0f",
+      "tokenSha256": "323587c1f484861f37b704056ce34a691ad72f9720c47c7ce79a5f97004cc35f"
+    },
+    {
+      "caseId": "request-31-r00",
+      "outputTokens": 8,
+      "promptSha256": "45462ed21346ab5a2954d5571382789c7c5c59f66415163fccf40cf25078f41a",
+      "tokenSha256": "898fa610d8fa6253203f04b1780ad854e8710782a54cd064cbb6c9df685c98cd"
+    },
+    {
+      "caseId": "request-32-r00",
+      "outputTokens": 8,
+      "promptSha256": "e88bbcdc94c131fc267d4d52c40a123c191f5ca6a9c29c89a825338067aec77c",
+      "tokenSha256": "359fe9fc116544fae9c781e09c3a30a5b828d0d114dc39b9758ea87c9bef0ed7"
+    },
+    {
+      "caseId": "request-33-r00",
+      "outputTokens": 8,
+      "promptSha256": "7b1f47288fc35ac50cef8424595b8b184069b490383ccd9a3927991e4efa46a9",
+      "tokenSha256": "008761e9d7543a7b29eaa2d41201a6ece0ceb8fb0113004618a108c56352625d"
+    },
+    {
+      "caseId": "request-34-r00",
+      "outputTokens": 8,
+      "promptSha256": "2d7f0327b16a80ffe68a1d039185fd87825653ba589296a75d348cc7fd9f60be",
+      "tokenSha256": "062884ad2a2c876ee41049120853c0966791fd8980f91585eada9fdfe2e2c246"
+    },
+    {
+      "caseId": "request-35-r00",
+      "outputTokens": 8,
+      "promptSha256": "6686da055fff2ce1534a9195f4d3339ff0a4c7fc954b22df0355cd3430e8d3ed",
+      "tokenSha256": "53169e358a329d2fc37132bf1fc2e7c2ab3b49f0c7b3ed57a778d4de45360246"
+    },
+    {
+      "caseId": "request-36-r00",
+      "outputTokens": 8,
+      "promptSha256": "5b61d528942fde096f2ae3dea0e54b2a4734222afc7d8359812f6c0854cc2668",
+      "tokenSha256": "f01094e4e2ed79a7d7402ff67e0bdaf9a07c43f3e5fefe00fd1e19c26ef187cc"
+    },
+    {
+      "caseId": "request-37-r00",
+      "outputTokens": 8,
+      "promptSha256": "67b73a7d724bf3727bd782e3d86abf97a6a4e13b8afbcd02d120d5ff450707e2",
+      "tokenSha256": "5f223292762f1a8f621cfe31316a31ea3552cd5e87433f10ca3e9d778dd767d8"
+    },
+    {
+      "caseId": "request-38-r00",
+      "outputTokens": 8,
+      "promptSha256": "f11edf452903227ef0909b6b21ac09682ecfae00ed84b3e8d4d55399cd3a4f5e",
+      "tokenSha256": "94f868b025f635e7aff0343c9a20e4645b93a09a67688dbd372b469b40bd3da3"
+    },
+    {
+      "caseId": "request-39-r00",
+      "outputTokens": 8,
+      "promptSha256": "f9f1fa163388bad6237614494d1ea127daba29e13d8abe917704fe6a78ea9365",
+      "tokenSha256": "bae3d9dfe574a2a3dd461611d7b46dd097b9d5069d8ffb735491fc685f79e01e"
+    },
+    {
+      "caseId": "request-40-r00",
+      "outputTokens": 8,
+      "promptSha256": "53dc54743f97e0b26dabdd210b2e14be203be2775d79132060cceb9a1f341a09",
+      "tokenSha256": "98468bc48187c0a71d4fb1f5420e5bd195480a1f051b09c28ebbb0ec8f5ac39e"
+    },
+    {
+      "caseId": "request-41-r00",
+      "outputTokens": 8,
+      "promptSha256": "9cab778896861067d0a47bd3e5e8805330e4c5435132bc62f298de7ccda7b479",
+      "tokenSha256": "a578f2a019c9f46f8a6cae663a10b9bd6940419e624878c752bb2386fefd079c"
+    },
+    {
+      "caseId": "request-42-r00",
+      "outputTokens": 8,
+      "promptSha256": "bd68ec88a3451b6d304908bc8445501e2f271c86fdd9cc28516cc42302fd3b1c",
+      "tokenSha256": "429f82f6daac9bffdbc834708dfd7aa4b1b7c051ee6860d8ccb0cf2c8b894f93"
+    },
+    {
+      "caseId": "request-43-r00",
+      "outputTokens": 8,
+      "promptSha256": "325a64443fa1a7f67ece4d1b61a04093e1006db5595ddb7819bd951e39ae9d11",
+      "tokenSha256": "886596b25820f433b3b47ef0553141851a11a981d77941292d3578554d5cbbcd"
+    },
+    {
+      "caseId": "request-44-r00",
+      "outputTokens": 8,
+      "promptSha256": "1806eea11750adf116ad6335c21dc59b8cd54dcfdefbe6ef9ea5728ea6a96529",
+      "tokenSha256": "53d9b621322ef1e11f0b646b604d875093334af9fb5c1d8e08682de2c62fdde4"
+    },
+    {
+      "caseId": "request-45-r00",
+      "outputTokens": 8,
+      "promptSha256": "491e1a51c069353418a9900cd7c9adcf3653a35300e003c75edf429a046e7cba",
+      "tokenSha256": "35a70ab56da7212205fdb192d51e313727e415b7fe5dd8f888120eab8dc12927"
+    },
+    {
+      "caseId": "request-46-r00",
+      "outputTokens": 8,
+      "promptSha256": "c9b9c48be00673ad498818a5ecab7009c2c3fbf1191dc7bf01cfbd518c1d906b",
+      "tokenSha256": "f8a7d17de77a4bbfadeb0eca25340b74df367ed4380a2a73ff49f9e617f08f25"
+    },
+    {
+      "caseId": "request-47-r00",
+      "outputTokens": 8,
+      "promptSha256": "afb8b1ed3baf55ecaef7f4a4d3c12230e4ddb2bf5a99a9da9b4019293fa29006",
+      "tokenSha256": "93d7c6eee8931245f7ab1e54012d7955b890fcc884118fca42a24324358adcba"
+    }
+  ],
+  "roleConfigsSha256": {
+    "decode": "888a6f5b66980894328e7eec1412b5814dc058dc3a1c53ed49ec166511df2334",
+    "prefill": "4e370245cd2299f296d4ce0b50048c38e9b70dccab5480698e6c632e7829b875"
+  },
+  "schemaVersion": 1,
+  "slurmJobId": "4083234",
+  "smokeSha256": "f4338532f391104c23a9a22a78cc54876fdec99e1e8b4d1aa7c30f4ef24c169c",
+  "sourcePlanSha256": "c781907e0bbf7d78178216375ef1a60fdbc5a31639d49391e1774a14bcd9181a",
+  "stageManifestSha256": "5a19945d874d93499607b07c8edcea40d0c53d35d44a910fdec8b5e4cd11cbdc",
+  "tensorrtLlmVersion": "1.4.0rc2",
+  "verified": true
+}

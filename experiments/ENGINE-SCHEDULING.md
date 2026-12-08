@@ -64,6 +64,8 @@ On GB300, SGLang 0.5.19 job 4082976 replayed 720 offers at 72 requests/s on two 
 
 Job `4083071` returned eight Qwen3-0.6B tokens through distinct prefill and decode workers on the digest-pinned ARM64 Dynamo image with TensorRT-LLM `1.4.0rc2`. The opt-in `--reference` launch repeats that route check, then sends the 48 distinct raw prompt and output-cap pairs from the 720-offer replay twice at concurrency one. The second pass reverses case order. Each streamed completion must return the requested number of native token IDs, and both token sequences must match exactly. The resulting digests supply the TensorRT-LLM quality reference for a later load test. [Launcher](ops/gb300_trtllm_smoke.sbatch) · [Token capture and check](ops/trtllm_smoke/reference.py)
 
+Job `4083234` completed all 96 streamed requests on that split stack. Both passes returned identical native token sequences for all 48 cases, and the checker recorded a reference digest for every case. [Checked TensorRT-LLM reference](results/gb300-trtllm-reference-4083234.json)
+
 `collect_loaded_decode_readiness --trtllm-reference` checks the staged inputs, checkpoint and worker identities, raw completion IDs, and reference receipt. It records `native_ids_absent` only when every observed stream reaches its terminal markers and reports the full server count without an ID chunk. Other malformed or contradictory terminal artifacts are retained with a `check_failed` disposition. [Reference checker](check_trtllm_reference.py) · [Background collector](collect_loaded_decode_readiness.py)
 
 ## Match the queue threshold across engine budgets
