@@ -469,6 +469,12 @@ The next fixture joined that check to the normal serving route. Both arms saw on
 
 We first pin probes to both workers under the same prompt and cache conditions. Suppose the home worker's first-token times fall between 15 and 18 ms, and the peer's fall between 8 and 12 ms. Measure new prompts under the same observed load as a check on those intervals. If the peer takes 14 ms on a held-out prompt, the original upper bound failed. Lean withholds the profile and the frontend keeps using stock affinity. The calibration code passed this exercise with synthetic data. It still needs the matching GPU samples. [Calibration model](DynamoVerification/RouteCalibration.lean) · [Rehearsal result](experiments/results/deepseek-v41-affinity-calibration-readiness.json)
 
+### What happened when a real frontend received the turn?
+
+We ran Dynamo's HTTP frontend with two CPU Mocker workers. Four scripted requests occupied the conversation's home worker. The peer was idle, and neither worker could reuse the returning prompt. With stock affinity, the turn waited behind that queue. With a test profile enabled, the returning turn went to the peer and the following turn went home. Median time to first token fell from **4.652 seconds to 22.7 milliseconds** over four comparisons in opposite orders. The largest difference between two stock repeats was **15.1 milliseconds**. Mocker generated the same eight prescribed tokens in every arm. The deliberately slow queue makes this a test of the routing mechanism. The DeepSeek GPU result still depends on measured cache and queue costs and natural outputs. [HTTP runner](experiments/ops/deepseek-v41-routing/check_affinity_http.py) · [Checked receipt](experiments/results/deepseek-v41-affinity-http-cpu.json)
+
+**What Lean contributed.** The checker inspected the wheel identifiers, observed queue pressure, worker assignments, cache counts, and output IDs. It then recomputed all four latency differences and checked that each exceeded the largest difference between stock repeats. Try changing the candidate's `followingWorker` to its `returnWorker` in a copy of the inner `receipt`. `dyno-lean check-affinity-http-crossover` rejects it because the later turn failed to return home.
+
 ## TensorRT-LLM and Vera Rubin
 
 To compare optimizations safely on another engine, first make sure the right runtime serves the model, then record a reference for that engine's own outputs. A deterministic response can be compared by token ID. Practical benchmarks with variable output use their own quality rules.

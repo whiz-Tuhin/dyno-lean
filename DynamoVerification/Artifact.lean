@@ -420,6 +420,76 @@ def checkAffinityCalibration (input : Json) : Verdict :=
     | .ok profile =>
       ⟨.accepted, "held_out_affinity_bounds_conform", ("profile", profile.json plan) :: counts, none⟩
 
+private structure AffinityHttpLoad where
+  activeRequests : Nat
+  activePrefillTokens : Nat
+  activeDecodeBlocks : Nat
+  deriving BEq, FromJson
+
+private structure AffinityHttpArm where
+  mode : String
+  profileLoaded : Bool
+  homeSlot : Nat
+  workers : List Nat
+  seedWorker : Nat
+  peerInitWorker : Nat
+  backgroundWorkers : List Nat
+  busyLoad : AffinityHttpLoad
+  idleLoad : AffinityHttpLoad
+  snapshotAgeNs : Nat
+  returnWorker : Nat
+  followingWorker : Nat
+  cachedPromptTokens : Nat
+  nativeOutputTokens : List Nat
+  firstTokenNs : Nat
+  deriving FromJson
+
+private def AffinityHttpArm.valid (arm : AffinityHttpArm) (homeSlot : Nat) : Bool :=
+  match arm.workers with
+  | [first, second] =>
+    let (home, peer) := if homeSlot == 0 then (first, second) else (second, first)
+    let candidate := arm.mode == "B"
+    decide (0 < first ∧ first < second ∧ arm.snapshotAgeNs ≤ 100000000) && arm.homeSlot == homeSlot &&
+    arm.profileLoaded == candidate && arm.seedWorker == home && arm.peerInitWorker == peer &&
+    arm.backgroundWorkers == List.replicate 4 home && arm.followingWorker == home &&
+    arm.returnWorker == (if candidate then peer else home) &&
+    arm.busyLoad == ⟨4, 243, 20⟩ && arm.idleLoad == ⟨0, 0, 0⟩ && arm.cachedPromptTokens == 0 &&
+    arm.nativeOutputTokens == List.range' 22 8 &&
+    (if candidate then decide (0 < arm.firstTokenNs ∧ arm.firstTokenNs ≤ 400000000)
+     else decide (1000000000 ≤ arm.firstTokenNs ∧ arm.firstTokenNs ≤ 7000000000))
+  | _ => false
+
+private def affinityHttpChange (stock candidate : AffinityHttpArm) : Int :=
+  Int.ofNat stock.firstTokenNs - Int.ofNat candidate.firstTokenNs
+
+def checkAffinityHttpCrossover (input : Json) : Verdict :=
+  let decoded : Except String (List (List AffinityHttpArm) × Bool) := do
+    header input "deepseek-affinity-http-cpu"
+    let arch : String ← field input "architecture"
+    let version : String ← field input "dynamoVersion"
+    let digests ← ["nativeCoreSha256", "runtimeWheelSha256", "frontendWheelSha256"].mapM (field input)
+    let orders ← field input "orders"
+    return (orders, arch == "x86_64" && version == "1.8.0" && digests.all RouteCalibration.isDigest &&
+      decide digests.Nodup)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok ([[controlA, controlB, a, b, c, d], [controlC, controlD, e, f, g, h]], true) =>
+    let orders := [[controlA, controlB, a, b, c, d], [controlC, controlD, e, f, g, h]]
+    if orders.map (List.map AffinityHttpArm.mode) !=
+        [["A", "A", "A", "B", "B", "A"], ["A", "A", "B", "A", "A", "B"]] ||
+        !(orders.zipIdx.all fun (arms, slot) => arms.all (·.valid slot)) then
+      ⟨.rejected, "http_crossover_route_load_output_or_timing_mismatch", [], none⟩
+    else
+      let noise := [(affinityHttpChange controlA controlB).natAbs, (affinityHttpChange controlC controlD).natAbs]
+      let gains := [affinityHttpChange a b, affinityHttpChange d c, affinityHttpChange f e, affinityHttpChange g h]
+      let passed := gains.all fun gain => noise.all fun delta => gain > Int.ofNat (max delta 10000000)
+      let details := [("absoluteAaDeltaNs", toJson noise), ("stockMinusCandidateNs", toJson gains),
+        ("firstTokenNsByOrder", toJson (orders.map (List.map AffinityHttpArm.firstTokenNs))),
+        ("positiveInBothOrders", toJson passed)]
+      if passed then ⟨.accepted, "cpu_mocker_http_override_beats_controls", details, none⟩
+      else ⟨.inconclusive, "http_crossover_within_repeatability_control", details, none⟩
+  | .ok _ => ⟨.rejected, "http_crossover_wheel_or_order_mismatch", [], none⟩
+
 def checkAffinityWheelReadback (input : Json) (expectedArchitecture : String) : Verdict :=
   let decoded : Except String (String × String × List String × List Bool) := do
     header input "deepseek-affinity-wheel-readback"

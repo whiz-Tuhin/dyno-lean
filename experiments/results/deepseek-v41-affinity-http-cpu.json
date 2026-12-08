@@ -1,0 +1,559 @@
+{
+  "kind": "deepseek-affinity-http-cpu-checked",
+  "receipt": {
+    "kind": "deepseek-affinity-http-cpu",
+    "schemaVersion": 1,
+    "architecture": "x86_64",
+    "dynamoVersion": "1.8.0",
+    "nativeCoreSha256": "30c8e1e4ac97152895a36e83ca052e2803c606a961901e497f92f3b872f8f6d2",
+    "runtimeWheelSha256": "cf1fe389db65eedc3b3deccba62f876c0f3f87006ec64ca23824fd69049ac476",
+    "frontendWheelSha256": "f0420144454e3fde0da554437bf1a8f4f3dac7fd94cc112105e21042e504f5aa",
+    "orders": [
+      [
+        {
+          "mode": "A",
+          "profileLoaded": false,
+          "homeSlot": 0,
+          "workers": [
+            1867419275960532952,
+            17367289015155098248
+          ],
+          "seedWorker": 1867419275960532952,
+          "peerInitWorker": 17367289015155098248,
+          "backgroundWorkers": [
+            1867419275960532952,
+            1867419275960532952,
+            1867419275960532952,
+            1867419275960532952
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 13413354,
+          "returnWorker": 1867419275960532952,
+          "followingWorker": 1867419275960532952,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 4647793162
+        },
+        {
+          "mode": "A",
+          "profileLoaded": false,
+          "homeSlot": 0,
+          "workers": [
+            8432731406723803572,
+            17636197430075069436
+          ],
+          "seedWorker": 8432731406723803572,
+          "peerInitWorker": 17636197430075069436,
+          "backgroundWorkers": [
+            8432731406723803572,
+            8432731406723803572,
+            8432731406723803572,
+            8432731406723803572
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 12545698,
+          "returnWorker": 8432731406723803572,
+          "followingWorker": 8432731406723803572,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 4648841546
+        },
+        {
+          "mode": "A",
+          "profileLoaded": false,
+          "homeSlot": 0,
+          "workers": [
+            12873557919293714586,
+            13372724165170745366
+          ],
+          "seedWorker": 12873557919293714586,
+          "peerInitWorker": 13372724165170745366,
+          "backgroundWorkers": [
+            12873557919293714586,
+            12873557919293714586,
+            12873557919293714586,
+            12873557919293714586
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 14374260,
+          "returnWorker": 12873557919293714586,
+          "followingWorker": 12873557919293714586,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 4645573228
+        },
+        {
+          "mode": "B",
+          "profileLoaded": true,
+          "homeSlot": 0,
+          "workers": [
+            6549462534927943440,
+            12920514401759351807
+          ],
+          "seedWorker": 6549462534927943440,
+          "peerInitWorker": 12920514401759351807,
+          "backgroundWorkers": [
+            6549462534927943440,
+            6549462534927943440,
+            6549462534927943440,
+            6549462534927943440
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 13414334,
+          "returnWorker": 12920514401759351807,
+          "followingWorker": 6549462534927943440,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 23932993
+        },
+        {
+          "mode": "B",
+          "profileLoaded": true,
+          "homeSlot": 0,
+          "workers": [
+            5284622578603733594,
+            17973086993379044594
+          ],
+          "seedWorker": 5284622578603733594,
+          "peerInitWorker": 17973086993379044594,
+          "backgroundWorkers": [
+            5284622578603733594,
+            5284622578603733594,
+            5284622578603733594,
+            5284622578603733594
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 11722512,
+          "returnWorker": 17973086993379044594,
+          "followingWorker": 5284622578603733594,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 22152935
+        },
+        {
+          "mode": "A",
+          "profileLoaded": false,
+          "homeSlot": 0,
+          "workers": [
+            2229452130145237943,
+            4886922368467674938
+          ],
+          "seedWorker": 2229452130145237943,
+          "peerInitWorker": 4886922368467674938,
+          "backgroundWorkers": [
+            2229452130145237943,
+            2229452130145237943,
+            2229452130145237943,
+            2229452130145237943
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 13924625,
+          "returnWorker": 2229452130145237943,
+          "followingWorker": 2229452130145237943,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 4648073849
+        }
+      ],
+      [
+        {
+          "mode": "A",
+          "profileLoaded": false,
+          "homeSlot": 1,
+          "workers": [
+            1655737047525645367,
+            5210454607717100889
+          ],
+          "seedWorker": 5210454607717100889,
+          "peerInitWorker": 1655737047525645367,
+          "backgroundWorkers": [
+            5210454607717100889,
+            5210454607717100889,
+            5210454607717100889,
+            5210454607717100889
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 13491838,
+          "returnWorker": 5210454607717100889,
+          "followingWorker": 5210454607717100889,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 4662237669
+        },
+        {
+          "mode": "A",
+          "profileLoaded": false,
+          "homeSlot": 1,
+          "workers": [
+            1208676432847090618,
+            12544552297940996610
+          ],
+          "seedWorker": 12544552297940996610,
+          "peerInitWorker": 1208676432847090618,
+          "backgroundWorkers": [
+            12544552297940996610,
+            12544552297940996610,
+            12544552297940996610,
+            12544552297940996610
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 15050489,
+          "returnWorker": 12544552297940996610,
+          "followingWorker": 12544552297940996610,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 4647185157
+        },
+        {
+          "mode": "B",
+          "profileLoaded": true,
+          "homeSlot": 1,
+          "workers": [
+            4890275587925740380,
+            16225279306038773100
+          ],
+          "seedWorker": 16225279306038773100,
+          "peerInitWorker": 4890275587925740380,
+          "backgroundWorkers": [
+            16225279306038773100,
+            16225279306038773100,
+            16225279306038773100,
+            16225279306038773100
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 14032504,
+          "returnWorker": 4890275587925740380,
+          "followingWorker": 16225279306038773100,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 22852486
+        },
+        {
+          "mode": "A",
+          "profileLoaded": false,
+          "homeSlot": 1,
+          "workers": [
+            59814464166583292,
+            17628046426461466790
+          ],
+          "seedWorker": 17628046426461466790,
+          "peerInitWorker": 59814464166583292,
+          "backgroundWorkers": [
+            17628046426461466790,
+            17628046426461466790,
+            17628046426461466790,
+            17628046426461466790
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 11718913,
+          "returnWorker": 17628046426461466790,
+          "followingWorker": 17628046426461466790,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 4656475891
+        },
+        {
+          "mode": "A",
+          "profileLoaded": false,
+          "homeSlot": 1,
+          "workers": [
+            6719660618964987478,
+            10055843121204441249
+          ],
+          "seedWorker": 10055843121204441249,
+          "peerInitWorker": 6719660618964987478,
+          "backgroundWorkers": [
+            10055843121204441249,
+            10055843121204441249,
+            10055843121204441249,
+            10055843121204441249
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 12335150,
+          "returnWorker": 10055843121204441249,
+          "followingWorker": 10055843121204441249,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 4665992298
+        },
+        {
+          "mode": "B",
+          "profileLoaded": true,
+          "homeSlot": 1,
+          "workers": [
+            3241319450688715690,
+            9852326908500804738
+          ],
+          "seedWorker": 9852326908500804738,
+          "peerInitWorker": 3241319450688715690,
+          "backgroundWorkers": [
+            9852326908500804738,
+            9852326908500804738,
+            9852326908500804738,
+            9852326908500804738
+          ],
+          "busyLoad": {
+            "activeRequests": 4,
+            "activePrefillTokens": 243,
+            "activeDecodeBlocks": 20
+          },
+          "idleLoad": {
+            "activeRequests": 0,
+            "activePrefillTokens": 0,
+            "activeDecodeBlocks": 0
+          },
+          "snapshotAgeNs": 13640235,
+          "returnWorker": 3241319450688715690,
+          "followingWorker": 9852326908500804738,
+          "cachedPromptTokens": 0,
+          "nativeOutputTokens": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "firstTokenNs": 22464259
+        }
+      ]
+    ]
+  },
+  "leanVerdict": {
+    "details": {
+      "absoluteAaDeltaNs": [
+        1048384,
+        15052512
+      ],
+      "firstTokenNsByOrder": [
+        [
+          4647793162,
+          4648841546,
+          4645573228,
+          23932993,
+          22152935,
+          4648073849
+        ],
+        [
+          4662237669,
+          4647185157,
+          22852486,
+          4656475891,
+          4665992298,
+          22464259
+        ]
+      ],
+      "positiveInBothOrders": true,
+      "stockMinusCandidateNs": [
+        4621640235,
+        4625920914,
+        4633623405,
+        4643528039
+      ]
+    },
+    "reason": "cpu_mocker_http_override_beats_controls",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

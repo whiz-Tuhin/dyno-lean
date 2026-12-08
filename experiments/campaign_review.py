@@ -61,7 +61,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("deepseek-v41-routing", "deepseek-v41-affinity-wheel-rehearsal", "deepseek-v41-live-retained-affinity",
+    "serving": ("deepseek-v41-affinity-http-cpu", "deepseek-v41-routing", "deepseek-v41-affinity-wheel-rehearsal", "deepseek-v41-live-retained-affinity",
                 "deepseek-v41-affinity-calibration-readiness", "deepseek-v41-primary-residency-fence",
                 "deepseek-v41-live-route-pair-observation",
                 "deepseek-v41-one-turn-affinity-normal-path", "deepseek-v41-ipc-publisher-cpu",
@@ -165,6 +165,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-v41-routing-4098305.json",
         "deepseek-v41-routing-4097632.json", "deepseek-v41-ipc-publisher-cpu.json",
         "deepseek-v41-affinity-cpu-mocker-crossover.json",
+        "deepseek-v41-affinity-http-cpu.json",
         "deepseek-v41-event-residency-cpu-mocker.json", "deepseek-v41-event-wire-cpu-mocker.json",
         "deepseek-v41-frontend-pressure-cpu-mocker.json",
         "deepseek-v41-one-turn-affinity-native.json",
@@ -435,9 +436,11 @@ the exception in the independent repeat and distinguish path engagement from a s
 Audit which avenues were parked or closed, what current evidence supports their bounds, and whether
 a fixable software overhead was priced as a limit. Identify which area's highest-upside question
 needs an owner or stronger evidence. Select one falsifiable next experiment across the areas.
-Use the archived PRIORITY-MODELS.md lane evidence. Prefer an unblocked Kimi K3.1 Pro, MiniMax M4,
-GLM-5.3, or DeepSeek V4.1 Flash experiment over a new Qwen hardware holdout. Where a frontier model
-requires capability or quality evidence, name its smallest qualifying check and keep proxy measurements scoped.
+Use the highest-priority comparisons in the archived PRIORITY-MODELS.md. Prefer a distinct DeepSeek V4.1
+Flash 1017, Kimi K3.1 Pro, GLM-5.3, or MiniMax experiment over a new Qwen hardware holdout. Reuse the
+benchmark teams' completed baselines and avoid duplicating their active sweeps. Separate fill and TTFT from
+steady decode ITL, and treat engine, drafter, topology, and workload changes as distinct factors. If a model
+requires capability or quality evidence, name the smallest qualifying check and keep proxy measurements scoped.
 Prefer measurable prefill/decode handoff, GPU scheduling, and SLO goodput. Name the smallest proof
 or replay check, the engagement signal for the changed path, the matched baseline/candidate, the
 metric, and the GPU escalation gate. Name an A/A or reversed crossover where drift could explain
