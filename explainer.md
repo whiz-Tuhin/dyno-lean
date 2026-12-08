@@ -217,6 +217,8 @@ flowchart LR
 
 **What Lean contributed.** It checked the four complete offer ledgers against the same rules in each run. The expected tokens came from SGLang, which lets us compare the change within one engine. The reversed order tests whether the observation survives changing which configuration runs first. [Original run](experiments/results/gb300-sglang-loaded-4082976.json) · [Reverse run](experiments/results/gb300-sglang-loaded-reverse-4083177.json)
 
+We then held those 512-token chunks fixed and enabled CUDA graphs only during decode. Replaying the recorded GPU operations cut the p95 inter-token delay by **16–33 ms**. Three graph runs changed the fifth generated token for some copies of the same prompt. Lean's comparison kept the expected answer fixed and held the result at **inconclusive**, despite the timing gain. The recurring prompt gives us a small case to retest at different batch sizes. [Checked SGLang graph experiment](experiments/ENGINE-SCHEDULING.md#checked-sglang-decode-graph-result)
+
 ## Serving on one worker or splitting the work
 
 One worker can process a prompt and generate the answer. A split layout dedicates a worker to each stage. The two stages can then be scaled separately, but the decode worker has to receive the prompt's saved model state, called **KV cache**. That adds a handoff and another scheduler.
@@ -357,6 +359,8 @@ With a 4,096-token limit, each graph arm changed **30 of 240 outputs**. Setting 
 A fresh run disabled early receive in both arms and passed. P95 inter-token latency fell from about **25 ms to 3.8 ms** and every output matched. Lean checked that the gain was larger than the variation between fresh eager starts, while graph replay, goodput, and the other latency thresholds held. [Checked graph-only result](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-graph-only-result-on-gb300)
 
 For mixed lengths, imagine a batch with one 64-token request and one 512-token request. The worker can serve both with its 4,096-token limit. The 512-token request exceeds the captured graph's bound, so that particular batch runs eagerly. On GB300 this happened often enough that only **17.5%** of candidate forwards replayed the graph. Lean checked the recorded batch lengths and confirmed that every replay fit. Separately, the output check found that eager and graph decode agreed with each other under load, while both changed the same two prompts against isolated eager. Those checks tell us to study batching before treating the short-only gain as a mixed-workload gain. [Checked mixed-context result](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-mixed-context-result-on-gb300)
+
+We then let short and long requests take turns in separate batches. Graph replay covered more than half of scheduled tokens, and the candidate matched every reference output. The first token arrived sooner, while the later gaps between tokens grew. Lean separately checked the grouping rule and the timing rules. That distinction lets us retain evidence about the scheduler behavior even though the strict alternation policy missed the performance gate. [Matched length-batching experiment](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-vllm-length-batching-result-on-gb300)
 
 ## KV-transfer planning
 

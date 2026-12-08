@@ -322,6 +322,14 @@ The matched scheduler experiment keeps guarded CUDA graphs enabled in both arms,
 
 The checker joins every nonempty scheduler step to a worker forward and uses Lean to verify the cohort and active-slot rules. To qualify, the candidate must raise the share of scheduled tokens that replay a graph by at least 15 percentage points in each matched comparison and meet the prior graph replay, exact-output and overall latency gates. P95 tails for longer requests must stay within the same-setting variation measured by the A/A controls. The all-offer and longer-request measurements use the same sealed workload in both arms. [Batching theorem and checker](../DynamoVerification/HandoffWake.lean) · [Matched comparison checks](collect_early_receive.py)
 
+#### Matched vLLM length-batching result on GB300
+
+Jobs `4093954` and `4093955` completed all **2,880 offers**. Both length groups ran. Lean verified that the candidate scheduled them separately and kept each below 16 active slots. The stock scheduler mixed lengths in **348–381 measured forwards** per arm. The candidate mixed them in **zero**. Its graph replay share rose from **10.1–17.7% to 52.8–57.6% of scheduled tokens**, while both variants retained the live context guard. [ABBA 4093954](results/gb300-early-receive-qwen8b-length-batches-abba-4093954.json) · [BAAB 4093955](results/gb300-early-receive-qwen8b-length-batches-baab-4093955.json)
+
+Every candidate output matched the isolated eager reference. Each stock arm changed ten outputs. The candidate produced **218–238 exact outputs within all latency targets** per 240 offers. Stock produced **106–127 responses within the latency targets** before checking output parity. P95 first-token latency fell **52–70 ms**. P95 inter-token latency rose **1.50–3.12 ms**, beyond the **1.46 ms** same-setting movement in every comparison, and the larger-offer tail guard also failed. The paired verdict is **inconclusive**. [Checked length-batching pair](results/gb300-early-receive-qwen8b-length-batches-pair-4093954-4093955.json)
+
+This gives us two questions for the next scheduler change. Can we preserve the length separation that restored the two sensitive outputs? Can the scheduler choose which group to serve based on readiness and waiting time so it avoids the inter-token cost of strict alternation? The device trace can test which part of the longer token gap moves.
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh
