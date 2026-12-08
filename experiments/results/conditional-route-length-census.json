@@ -1,0 +1,104 @@
+{
+  "kind": "conditional-route-length-census",
+  "method": "Exact counts derived from offers and input-token totals because the sealed workload has only lengths 64 and 256.",
+  "routeCounts": [
+    {
+      "countsByArm": {
+        "baseline": {
+          "bypass": {
+            "256": 0,
+            "64": 0
+          },
+          "remote": {
+            "256": 360,
+            "64": 360
+          }
+        },
+        "engineOnly": {
+          "bypass": {
+            "256": 0,
+            "64": 0
+          },
+          "remote": {
+            "256": 360,
+            "64": 360
+          }
+        },
+        "joint": {
+          "bypass": {
+            "256": 0,
+            "64": 360
+          },
+          "remote": {
+            "256": 360,
+            "64": 0
+          }
+        },
+        "routerOnly": {
+          "bypass": {
+            "256": 0,
+            "64": 360
+          },
+          "remote": {
+            "256": 360,
+            "64": 0
+          }
+        }
+      },
+      "jobId": "4083256",
+      "planSha256": "fa6c0378cc20b717b43cbbeee5daf938778c71508d886cafd4b2544b712dd154",
+      "resultSha256": "742d25db35cd518412ddb775368ede91f2ae9d020e52705c8a9da6595940ecfc",
+      "sequence": "abba"
+    },
+    {
+      "countsByArm": {
+        "baseline": {
+          "bypass": {
+            "256": 0,
+            "64": 0
+          },
+          "remote": {
+            "256": 360,
+            "64": 360
+          }
+        },
+        "engineOnly": {
+          "bypass": {
+            "256": 0,
+            "64": 0
+          },
+          "remote": {
+            "256": 360,
+            "64": 360
+          }
+        },
+        "joint": {
+          "bypass": {
+            "256": 0,
+            "64": 360
+          },
+          "remote": {
+            "256": 360,
+            "64": 0
+          }
+        },
+        "routerOnly": {
+          "bypass": {
+            "256": 1,
+            "64": 359
+          },
+          "remote": {
+            "256": 359,
+            "64": 1
+          }
+        }
+      },
+      "jobId": "4083358",
+      "planSha256": "8c9820a3eee862c2dbad20bb69ebbd2f153cf3047f2f4a052c0aeec8013d2c8b",
+      "resultSha256": "51ab544cf1bf4ac93e61ae1f48378e0d49a814312d7eabe0e51c125bddbbce98",
+      "sequence": "baab"
+    }
+  ],
+  "schemaVersion": 1,
+  "verified": true
+}

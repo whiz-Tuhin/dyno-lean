@@ -14,7 +14,7 @@ import subprocess
 
 from . import (
     campaign_loop, collect_conditional_length_holdout, collect_conditional_trial,
-    collect_loaded_decode_readiness, collect_trtllm_prefill_overlap,
+    collect_loaded_decode_readiness, collect_rubin_budget, collect_trtllm_prefill_overlap,
 )
 
 
@@ -49,13 +49,13 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("gb300-trtllm", "gb300-sglang", "engine-replay-trtllm", "gb300-decode-readiness"),
-    "serving": ("gb300-conditional-length-", "gb300-conditional-routes",
+    "serving": ("gb300-conditional-length-", "conditional-route-length-census", "gb300-conditional-routes",
                 "conditional-length-", "gb300-prefill-probe-crossover"),
 }
 SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothOrders",
                   "bothBranchesInEachCandidate", "pairedDifferences", "offersPerArm", "measurement",
                   "completedConcurrentRequests", "nearLimitPromptTokens", "contextLimit", "gpuCount",
-                  "qualityReferenceComplete", "tensorrtLlmVersion")
+                  "qualityReferenceComplete", "tensorrtLlmVersion", "routeCounts")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs")
 
@@ -63,6 +63,7 @@ ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches",
 def hardware_evidence_dirs(state: Path) -> list[Path]:
     return [state / name for name in (*collect_loaded_decode_readiness.EXPERIMENTS,
                                      collect_conditional_trial.EXPERIMENT, collect_trtllm_prefill_overlap.EXPERIMENT,
+                                     collect_rubin_budget.EXPERIMENT,
                                      *(collect_conditional_length_holdout.PREFIX + seq for seq in ("abba", "baab")))]
 
 
@@ -75,6 +76,7 @@ def review_inputs(state: Path) -> list[Path]:
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
         "conditional-guard-router-replay.json",
         "conditional-guard-threshold-native.json",
+        "conditional-route-length-census.json",
         "conditional-length-load-router-replay.json",
         "vllm-kv-readmissions.json",
         "gb300-engine-codesign-4080761.json",
@@ -206,7 +208,8 @@ def run(state: Path) -> int:
                 collect_loaded_decode_readiness.collect(state, experiment)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 print(f"Collection of {experiment} deferred ({type(error).__name__}).", flush=True)
-        for lane in (collect_conditional_trial, collect_trtllm_prefill_overlap, collect_conditional_length_holdout):
+        for lane in (collect_conditional_trial, collect_trtllm_prefill_overlap,
+                     collect_conditional_length_holdout, collect_rubin_budget):
             try:
                 lane.collect(state)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
@@ -252,6 +255,8 @@ def run(state: Path) -> int:
 Read {directory / 'input.json'} and the area outcomes indexed in {area_index}. Check specialist
 claims against primary evidence at their actual measurement scope. Slack summaries, earlier
 agents and current area receipts are leads. Record a failed area's analysis as unavailable.
+Use the checked route-length census when describing which prompts selected a path. Account for
+the exception in the independent repeat and distinguish path engagement from a static-policy comparison.
 Audit which avenues were parked or closed, what current evidence supports their bounds, and whether
 a fixable software overhead was priced as a limit. Identify which area's highest-upside question
 needs an owner or stronger evidence. Select one falsifiable next experiment across the areas.

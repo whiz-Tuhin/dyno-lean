@@ -143,6 +143,17 @@ def records(state: Path, limit: int | None = 12) -> list[tuple[Path, dict]]:
     return [(path, json.loads(path.read_text())) for path in paths[:limit]]
 
 
+def active_cluster_experiments(state: Path) -> dict[str, dict]:
+    active = {}
+    for path in sorted(state.glob("*.json")):
+        entry = campaign_serving.read(path)
+        job = entry.get("jobId") if isinstance(entry, dict) else None
+        if (isinstance(job, str) and job.isascii() and job.isdecimal()
+                and entry.get("state") in {"SUBMITTED", "PENDING", "RUNNING", "COMPLETING"}):
+            active[path.stem] = {"jobId": job, "state": entry["state"]}
+    return active
+
+
 def summary_line(value: str) -> str:
     return " ".join(value.split())
 
@@ -705,6 +716,7 @@ def run_round(state: Path) -> int:
             cases = {name: matrix for name, (matrix, _, _) in campaign_optimization.TRACKS.items()}
             review = campaign_serving.read(state / "reviews" / "latest.json")
             suggestion = {key: review[key] for key in ("round", "summary", "nextExperiment", "areas") if key in review}
+            in_flight = active_cluster_experiments(state)
             phase = "source-reader"
             show_status(state, f"Round `{directory.name}` is tracing the pinned code path.", directory, phase)
             scout = run_role(phase, checkout, directory, f"""Trace one Dynamo mechanism from the latest review
@@ -726,8 +738,10 @@ identify what its repeat will establish. This phase is read-only. Previous outco
 If the Astra review identifies a missing prerequisite on the prefill/decode, engine, or GPU path,
 prefer the smallest local correctness or trace-replay test that closes it. Refer to the review round
 in your summary when using it. Preserve the existing matched measurement and evidence gates.
+Use the accepted cluster jobs to avoid duplicating a test that is already in progress.
 Recent results: {json.dumps(recent)}
 Latest Astra recommendation: {json.dumps(suggestion)}
+Accepted cluster jobs: {json.dumps(in_flight)}
 Source-reader findings: {json.dumps(scout)}""")
             phase = "skeptic"
             show_status(state, f"Round `{directory.name}` is challenging the proposed experiment.", directory, phase)
@@ -750,6 +764,9 @@ lib/router/kv-hints/src/transfer.rs. Leave vendor/dynamo clean. The controller b
 and runs the Lean checks and benchmark independently, so concentrate on the change, its rationale,
 and any useful focused correctness tests. If optimization is null, run the specified correctness
 experiment. Retain actual commands, outcomes, and evidence under `.lake/campaign/{directory.name}`.
+Check prerequisites before a long build. If a required local dependency or a temporary test
+listener fails preflight, return the exact error and a recovery action instead of rebuilding
+the same fixture repeatedly in this sandbox.
 Address the skeptic's material concern in a focused control or explain with evidence why it
 does not apply. Keep the plan's target and preserve the original paired comparison. Set
 optimization to null in your response.

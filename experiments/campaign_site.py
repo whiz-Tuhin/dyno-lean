@@ -14,6 +14,7 @@ from . import agentx_dashboard, campaign_dashboard, campaign_loop, campaign_port
 from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
+from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
 from .collect_loaded_decode_readiness import (
     CROSSOVER_RESULTS, CROSSOVER_TRACKER, RESULTS as LOADED_READINESS_RESULTS, TRACKER as LOADED_READINESS_TRACKER,
     RUBIN_RESULTS, RUBIN_TRACKER, SGLANG_RESULTS, SGLANG_REVERSE_RESULTS, SGLANG_REVERSE_TRACKER, SGLANG_TRACKER,
@@ -325,6 +326,38 @@ def snapshot(state: Path) -> dict:
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": rubin_context["jobId"],
         }]}
+    rubin_budget = cluster_job(state, RUBIN_BUDGET_TRACKER)
+    if rubin_budget:
+        title = "Rhea fixed-workload batch budget comparison"
+        tracker = read(state / RUBIN_BUDGET_TRACKER)
+        status = f"Slurm {rubin_budget['state'].lower()} · 8,192 vs. 16,384 batched tokens"
+        path = state / RUBIN_BUDGET_RESULTS / rubin_budget["jobId"] / "checked/results.json"
+        if tracker.get("collection") in {"checked", "checked_not_engaged"} and path.is_file():
+            raw = path.read_bytes()
+            if hashlib.sha256(raw).hexdigest() == tracker.get("resultSha256"):
+                receipt = json.loads(raw)
+                if receipt.get("slurmJobId") == rubin_budget["jobId"]:
+                    flags = ("stepEngagementPassed", "visibleOutputsMatched", "reportedKvCapacityMatched")
+                    metrics = ("budget", "kvTokenSlotsReported", "nearLimitFirstTextMs", "concurrentFirstTextMedianMs",
+                               "concurrentFirstTextMaxMs", "concurrentElapsedMs")
+                    rubin_budget["result"] = {key: receipt[key] for key in flags}
+                    rubin_budget["result"]["arms"] = [
+                        {key: arm[key] for key in metrics} | {
+                            scope: {"stepsAbove8192": arm[scope]["stepsAbove8192"]}
+                            for scope in ("isolated", "concurrent")
+                        }
+                        for arm in receipt["arms"]
+                    ]
+                    if not receipt["stepEngagementPassed"]:
+                        status = "Checked · the experiment did not verify larger engine steps"
+                    elif not all(receipt[key] for key in flags):
+                        status = "Larger engine steps checked · output or KV capacity differed"
+                    else:
+                        status = "Checked · larger engine steps and matched visible outputs and KV capacity"
+        hardware_checks.append({"title": title, **rubin_budget})
+        rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
+            "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": rubin_budget["jobId"],
+        }]}
     if trtllm_smoke:
         hardware_checks.append({"title": "GB300 TensorRT-LLM split-serving qualification", **trtllm_smoke})
         if trtllm_smoke["state"] == "COMPLETED":
@@ -598,7 +631,7 @@ def snapshot(state: Path) -> dict:
             "gb300PrefillProbeCrossover": crossover,
             "veraRubin": {key: rubin.get(key) for key in ("status", "workloads", "updatedAt")} if rubin else None,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
-            "hardwareChecks": hardware_checks, "gb300ConditionalRoutes": conditional,
+            "hardwareChecks": hardware_checks, "gb300ConditionalRoutes": conditional, "veraRubinBatchBudget": rubin_budget,
             "gb300ConditionalRoutesRepeat": conditional_repeat}
 
 
