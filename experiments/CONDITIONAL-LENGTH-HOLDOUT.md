@@ -360,6 +360,12 @@ Of **78** offers that newly crossed the 150 ms first-token limit, **46** were th
 
 The shuffled holdout keeps the first eight requests for identical warmup and assigns the other 232 frozen offers to the same arrival slots in a different order. Every prompt length follows every predecessor length. The verifier inverts the permutation to check the original workload digest, including every expected token vector. Compare the original strict and ready policies and show first-token threshold misses by current length and by predecessor. This comparison tests sensitivity to arrival order. Request-level engine timing is a subsequent diagnostic of the specific delay. [Shuffled workload and verifier](guarded_graph_workload.py)
 
+#### Matched shuffled-arrival holdout on GB300
+
+Jobs `4094342` and `4094362` matched the frozen tokens on all **2,880 offers**. Ready fallback reduced **200–221 empty attempts with observed ready work to zero** in every comparison. It also ran **12–90 more nonempty forwards** for the same 1,920 scheduled tokens, with the graph share preserved within the control range. Goodput fell from **229 to 216**, **233 to 215**, **227 to 209**, and **220 to 215** per 240 offers. The same-setting goodput movement was four. P95 first-token latency rose **6.35–19.52 ms**. The Lean performance verdict remains inconclusive. [ABBA](results/gb300-early-receive-qwen8b-shuffled-length-batches-abba-4094342.json) · [BAAB](results/gb300-early-receive-qwen8b-shuffled-length-batches-baab-4094362.json) · [Checked pair](results/gb300-early-receive-qwen8b-shuffled-length-batches-pair-4094342-4094362.json)
+
+Across all four comparisons after excluding the first eight offers, the original two adjacency patterns accounted for **75 misses in 232 opportunities** in the periodic workload and **seven in 40** in the shuffled workload. Elsewhere the new misses went from **one in 696** to **54 in 888**. The 1,024-token class still accounted for **24 of 61** new misses in the shuffled workload. Reordering moved the misses across predecessor classes and left the first-token cost intact. A later scheduler candidate should measure whether packing more same-length requests per forward improves goodput while checking first-token waits for both length groups.
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

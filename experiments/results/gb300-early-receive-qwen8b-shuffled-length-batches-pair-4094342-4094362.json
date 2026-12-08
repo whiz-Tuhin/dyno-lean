@@ -1,0 +1,3462 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "inconclusive",
+  "jobs": [
+    "4094342",
+    "4094362"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "2cb0d02714479df8614fb30b8ad2f4764f0246da4bc2d90b1980bb1a4b2b2b0f",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "earlyReceiveModelReferenceSha256": "33a1d8c4061b1e613de3efbd48ee827c2aff2938469d669f8ea39df8adcffb3f",
+    "earlyReceiveGraphRunnerSha256": "e3cfb771193086a08aef965a5998398b7424b20d6faf241423f56d44b44ab061",
+    "decodeGraphWithoutEarlyReceive": true,
+    "decodeGraphCaptureBound": 272,
+    "decodeGraphModelStateSha256": "d36959e73af3927ed3f56ecc8f5839a734b9cade11fec0315ad9c00f6c0b280c",
+    "decodeGraphMixedWorkload": true,
+    "decodeGraphCohortSchedulerSha256": "1a7887cd38eafe2c9114e45e71198f72feb9720882a3149426d7ca61911a126b",
+    "decodeGraphReadyLengthBatches": true,
+    "decodeGraphShuffledLengthOffers": {
+      "fixedPrefixOffers": 8,
+      "kind": "gb300-qwen8b-mixed-graph-shuffle",
+      "method": "sha256-source-slot",
+      "offerCount": 240,
+      "predecessorCounts": {
+        "1024": {
+          "1024": 3,
+          "256": 3,
+          "263": 4,
+          "264": 3,
+          "265": 6,
+          "266": 2,
+          "512": 6,
+          "64": 2
+        },
+        "256": {
+          "1024": 4,
+          "256": 5,
+          "263": 3,
+          "264": 3,
+          "265": 2,
+          "266": 3,
+          "512": 3,
+          "64": 6
+        },
+        "263": {
+          "1024": 3,
+          "256": 2,
+          "263": 3,
+          "264": 4,
+          "265": 6,
+          "266": 3,
+          "512": 6,
+          "64": 2
+        },
+        "264": {
+          "1024": 2,
+          "256": 1,
+          "263": 4,
+          "264": 5,
+          "265": 3,
+          "266": 7,
+          "512": 4,
+          "64": 3
+        },
+        "265": {
+          "1024": 8,
+          "256": 4,
+          "263": 3,
+          "264": 4,
+          "265": 2,
+          "266": 5,
+          "512": 1,
+          "64": 2
+        },
+        "266": {
+          "1024": 2,
+          "256": 5,
+          "263": 4,
+          "264": 5,
+          "265": 1,
+          "266": 3,
+          "512": 4,
+          "64": 5
+        },
+        "512": {
+          "1024": 5,
+          "256": 5,
+          "263": 5,
+          "264": 3,
+          "265": 2,
+          "266": 2,
+          "512": 3,
+          "64": 4
+        },
+        "64": {
+          "1024": 3,
+          "256": 4,
+          "263": 3,
+          "264": 2,
+          "265": 7,
+          "266": 3,
+          "512": 2,
+          "64": 5
+        }
+      },
+      "schemaVersion": 1,
+      "seed": "dyno-lean/guarded-graph-shuffle-v1/6",
+      "shuffledRequestsSha256": "1b86511ac26c2b2cedfd30ace8ca85f099d80f86705a0e72920a8dbd6f969fda",
+      "sourceRequestsSha256": "7b5dac561fe6025678577b89256b24e48285916d433e7a799b04f5041889f6be",
+      "summarySha256": "79dd7520f92e8d82456f3d0eb4c4b5dca8e4316552a9cc46f520ca4f3b61f4b7"
+    }
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": false,
+  "distinctGpuSets": true,
+  "maxAbsAa": 4,
+  "signedContrasts": [
+    -13,
+    -18,
+    -18,
+    -5
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        5.460999999999984,
+        -0.5029999999999859
+      ],
+      "comparison": [
+        12.206000000000017,
+        19.516999999999996,
+        12.12100000000001,
+        6.350000000000023
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        -0.4778571428571432,
+        -1.1391428571428577
+      ],
+      "comparison": [
+        -0.054999999999999716,
+        0.03214285714285481,
+        0.5064285714285717,
+        -2.1167142857142878
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        1.530999999999949,
+        -5.281999999999982
+      ],
+      "comparison": [
+        4.621000000000038,
+        10.411000000000001,
+        12.000999999999976,
+        -19.28800000000001
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        0.0050000000000000044,
+        -0.11299999999999999
+      ],
+      "comparison": [
+        0.016999999999999987,
+        -0.012999999999999998,
+        -0.017999999999999988,
+        -0.010000000000000009
+      ]
+    }
+  },
+  "p95WithinAa": false,
+  "decodeGraph": {
+    "engaged": true,
+    "arms": {
+      "abba": {
+        "baseline": {
+          "FULL": 602,
+          "NONE": 309,
+          "PIECEWISE": 0
+        },
+        "engineOnly": {
+          "FULL": 613,
+          "NONE": 317,
+          "PIECEWISE": 0
+        },
+        "joint": {
+          "FULL": 615,
+          "NONE": 317,
+          "PIECEWISE": 0
+        },
+        "routerOnly": {
+          "FULL": 609,
+          "NONE": 311,
+          "PIECEWISE": 0
+        }
+      },
+      "baab": {
+        "baseline": {
+          "FULL": 609,
+          "NONE": 310,
+          "PIECEWISE": 0
+        },
+        "engineOnly": {
+          "FULL": 618,
+          "NONE": 314,
+          "PIECEWISE": 0
+        },
+        "joint": {
+          "FULL": 637,
+          "NONE": 320,
+          "PIECEWISE": 0
+        },
+        "routerOnly": {
+          "FULL": 566,
+          "NONE": 301,
+          "PIECEWISE": 0
+        }
+      }
+    },
+    "graphOutputsStableAcrossOrders": true,
+    "candidateMismatchProfiles": [
+      [],
+      [],
+      [],
+      []
+    ],
+    "controlP95MeanItlMs": 1.139143,
+    "goodputWithinControls": false,
+    "leanInputs": {
+      "schemaVersion": 1,
+      "kind": "decode-graph-comparison",
+      "tailsClear": false,
+      "runtimeClear": true,
+      "meanItlControlsNs": [
+        -477857,
+        -1139143
+      ],
+      "goodputControls": [
+        -4,
+        0
+      ],
+      "contrasts": [
+        {
+          "fullGraphBatches": 613,
+          "meanItlDeltaNs": -55000,
+          "goodputDelta": -13
+        },
+        {
+          "fullGraphBatches": 615,
+          "meanItlDeltaNs": 32143,
+          "goodputDelta": -18
+        },
+        {
+          "fullGraphBatches": 618,
+          "meanItlDeltaNs": 506429,
+          "goodputDelta": -18
+        },
+        {
+          "fullGraphBatches": 637,
+          "meanItlDeltaNs": -2116714,
+          "goodputDelta": -5
+        }
+      ]
+    },
+    "leanVerdict": {
+      "details": {},
+      "reason": "decode_graph_did_not_clear_gate",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "inconclusive"
+    },
+    "backendLogsSealed": true,
+    "earlyReceiveDisabled": true,
+    "captureBoundTokens": 272,
+    "serviceContextTokens": 4096,
+    "withinCaptureBound": {
+      "abba": {
+        "calibration": [
+          {
+            "baseline": "baseline",
+            "candidate": "routerOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ],
+        "comparison": [
+          {
+            "baseline": "baseline",
+            "candidate": "engineOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          },
+          {
+            "baseline": "routerOnly",
+            "candidate": "joint",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ]
+      },
+      "baab": {
+        "calibration": [
+          {
+            "baseline": "baseline",
+            "candidate": "routerOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ],
+        "comparison": [
+          {
+            "baseline": "baseline",
+            "candidate": "engineOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          },
+          {
+            "baseline": "routerOnly",
+            "candidate": "joint",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ]
+      }
+    },
+    "guardClear": true,
+    "guardedArms": {
+      "abba": {
+        "calibration": {
+          "baseline": {
+            "captureCalls": 17,
+            "oversizedBatches": 306,
+            "mixedBatches": 190,
+            "forwardCount": 898,
+            "traceSha256": "59ab649b2c9c1dfffc82892dcebe2f17e8c6281fe187c1c44420563580d83e56",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 898
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1122,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 463,
+              "longSteps": 435,
+              "mixedSteps": 0,
+              "traceSha256": "cf4a9fddf9797e3888d28ba4c4bec91b59d4da5757eb7a2beda1629b1dfc1185",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 898
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "strict",
+              "readyAttempts": 1095,
+              "emptyReadyAttempts": 197,
+              "fallbackAttempts": 0
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.164,
+                  "p99": 0.232
+                },
+                "ttftMs": {
+                  "p95": 131.756,
+                  "p99": 145.903
+                },
+                "responseMs": {
+                  "p95": 325.95,
+                  "p99": 340.282
+                },
+                "meanItlMs": {
+                  "p95": 28.188,
+                  "p99": 28.33514285714286
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.088,
+                  "p99": 0.217
+                },
+                "ttftMs": {
+                  "p95": 160.559,
+                  "p99": 163.844
+                },
+                "responseMs": {
+                  "p95": 352.399,
+                  "p99": 357.65
+                },
+                "meanItlMs": {
+                  "p95": 28.45057142857143,
+                  "p99": 29.11342857142857
+                }
+              }
+            }
+          },
+          "routerOnly": {
+            "captureCalls": 17,
+            "oversizedBatches": 307,
+            "mixedBatches": 186,
+            "forwardCount": 908,
+            "traceSha256": "5c3a0995f4c9269eaa268d36c1485b1bf826e9384b871b2c19c9fa2241b7a62f",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 908
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1129,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 465,
+              "longSteps": 443,
+              "mixedSteps": 0,
+              "traceSha256": "d08959ae3e63fae999ab01edcfff57a7289bd7ed9aa7436dcf4227a0f923e22d",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 908
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "strict",
+              "readyAttempts": 1125,
+              "emptyReadyAttempts": 217,
+              "fallbackAttempts": 0
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.091,
+                  "p99": 0.204
+                },
+                "ttftMs": {
+                  "p95": 133.14,
+                  "p99": 137.316
+                },
+                "responseMs": {
+                  "p95": 322.619,
+                  "p99": 327.903
+                },
+                "meanItlMs": {
+                  "p95": 27.88585714285714,
+                  "p99": 28.052285714285713
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.119,
+                  "p99": 0.209
+                },
+                "ttftMs": {
+                  "p95": 159.284,
+                  "p99": 163.734
+                },
+                "responseMs": {
+                  "p95": 351.52,
+                  "p99": 358.312
+                },
+                "meanItlMs": {
+                  "p95": 28.08571428571429,
+                  "p99": 28.799
+                }
+              }
+            }
+          }
+        },
+        "comparison": {
+          "baseline": {
+            "captureCalls": 17,
+            "oversizedBatches": 309,
+            "mixedBatches": 191,
+            "forwardCount": 911,
+            "traceSha256": "1a03b0d92b61dd675d8a570a968230e8584dd1d61f467a8f2436ab8c3c041654",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 911
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1124,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 470,
+              "longSteps": 441,
+              "mixedSteps": 0,
+              "traceSha256": "0397e6f57ddcf0994ebab01e618aba8983cdea7f32a56394c5925f857b0267a0",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 911
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "strict",
+              "readyAttempts": 1124,
+              "emptyReadyAttempts": 213,
+              "fallbackAttempts": 0
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.098,
+                  "p99": 0.222
+                },
+                "ttftMs": {
+                  "p95": 130.814,
+                  "p99": 135.095
+                },
+                "responseMs": {
+                  "p95": 322.579,
+                  "p99": 326.411
+                },
+                "meanItlMs": {
+                  "p95": 27.786571428571428,
+                  "p99": 28.16485714285714
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.125,
+                  "p99": 0.202
+                },
+                "ttftMs": {
+                  "p95": 155.867,
+                  "p99": 161.218
+                },
+                "responseMs": {
+                  "p95": 346.78,
+                  "p99": 352.648
+                },
+                "meanItlMs": {
+                  "p95": 27.976142857142857,
+                  "p99": 28.134
+                }
+              }
+            }
+          },
+          "engineOnly": {
+            "captureCalls": 17,
+            "oversizedBatches": 317,
+            "mixedBatches": 189,
+            "forwardCount": 930,
+            "traceSha256": "765828b5eed7ece767932ffe54619f3f6e3e59ad4223dd017bf1dfaa79c0c699",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 930
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1123,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 475,
+              "longSteps": 455,
+              "mixedSteps": 0,
+              "traceSha256": "da9384d5e644c1b3d0785aa3eab48f73635f9e36ff9a7971bc93e6f78de9c04f",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 930
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "ready",
+              "readyAttempts": 930,
+              "emptyReadyAttempts": 0,
+              "fallbackAttempts": 155
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.112,
+                  "p99": 0.182
+                },
+                "ttftMs": {
+                  "p95": 142.966,
+                  "p99": 156.924
+                },
+                "responseMs": {
+                  "p95": 329.984,
+                  "p99": 344.954
+                },
+                "meanItlMs": {
+                  "p95": 27.866857142857143,
+                  "p99": 28.084857142857143
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.164,
+                  "p99": 0.2
+                },
+                "ttftMs": {
+                  "p95": 175.697,
+                  "p99": 214.076
+                },
+                "responseMs": {
+                  "p95": 351.41,
+                  "p99": 388.157
+                },
+                "meanItlMs": {
+                  "p95": 27.86957142857143,
+                  "p99": 30.049142857142858
+                }
+              }
+            }
+          },
+          "joint": {
+            "captureCalls": 17,
+            "oversizedBatches": 317,
+            "mixedBatches": 190,
+            "forwardCount": 932,
+            "traceSha256": "f930c4b7d0bbe9c2fc56e23e0857d1932af51d532c44db847200aea04fc274f6",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 932
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1126,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 474,
+              "longSteps": 458,
+              "mixedSteps": 0,
+              "traceSha256": "d3ea36a76f4f02952c6988a3e7fea7537a0ca67aae8abfd550f5e613d951935c",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 932
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "ready",
+              "readyAttempts": 932,
+              "emptyReadyAttempts": 0,
+              "fallbackAttempts": 146
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.156,
+                  "p99": 0.185
+                },
+                "ttftMs": {
+                  "p95": 141.133,
+                  "p99": 151.711
+                },
+                "responseMs": {
+                  "p95": 329.787,
+                  "p99": 344.694
+                },
+                "meanItlMs": {
+                  "p95": 27.79171428571429,
+                  "p99": 28.16957142857143
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.088,
+                  "p99": 0.177
+                },
+                "ttftMs": {
+                  "p95": 174.694,
+                  "p99": 191.265
+                },
+                "responseMs": {
+                  "p95": 357.012,
+                  "p99": 384.689
+                },
+                "meanItlMs": {
+                  "p95": 27.81285714285714,
+                  "p99": 30.08557142857143
+                }
+              }
+            }
+          },
+          "routerOnly": {
+            "captureCalls": 17,
+            "oversizedBatches": 311,
+            "mixedBatches": 189,
+            "forwardCount": 920,
+            "traceSha256": "3dc1e81e264551f99ff68ece5b01f60878e2903df5580993d5c3b8b1ab8b7bff",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 920
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1130,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 471,
+              "longSteps": 449,
+              "mixedSteps": 0,
+              "traceSha256": "faf08a01f8044eca82287861f4338cb715e443c72bae95517058e93d234247c4",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 920
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "strict",
+              "readyAttempts": 1132,
+              "emptyReadyAttempts": 212,
+              "fallbackAttempts": 0
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.16,
+                  "p99": 0.211
+                },
+                "ttftMs": {
+                  "p95": 130.352,
+                  "p99": 132.808
+                },
+                "responseMs": {
+                  "p95": 321.091,
+                  "p99": 323.932
+                },
+                "meanItlMs": {
+                  "p95": 27.68114285714286,
+                  "p99": 28.020857142857142
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.091,
+                  "p99": 0.208
+                },
+                "ttftMs": {
+                  "p95": 150.113,
+                  "p99": 158.314
+                },
+                "responseMs": {
+                  "p95": 340.711,
+                  "p99": 350.135
+                },
+                "meanItlMs": {
+                  "p95": 27.780714285714286,
+                  "p99": 28.203285714285713
+                }
+              }
+            }
+          }
+        }
+      },
+      "baab": {
+        "calibration": {
+          "baseline": {
+            "captureCalls": 17,
+            "oversizedBatches": 308,
+            "mixedBatches": 191,
+            "forwardCount": 893,
+            "traceSha256": "ae6939889192d913281268c1e3a7ff89ecffc7066b6f5a28d37b516cfb40c2c3",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 893
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1121,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 454,
+              "longSteps": 439,
+              "mixedSteps": 0,
+              "traceSha256": "930c54cbb17b2c55835d9eb14e8939768ca4593377cafd1ef73e57eaf6f22ff9",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 893
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "strict",
+              "readyAttempts": 1098,
+              "emptyReadyAttempts": 205,
+              "fallbackAttempts": 0
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.234,
+                  "p99": 0.289
+                },
+                "ttftMs": {
+                  "p95": 135.299,
+                  "p99": 145.727
+                },
+                "responseMs": {
+                  "p95": 334.857,
+                  "p99": 339.756
+                },
+                "meanItlMs": {
+                  "p95": 28.930714285714288,
+                  "p99": 29.383
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.106,
+                  "p99": 0.255
+                },
+                "ttftMs": {
+                  "p95": 156.22,
+                  "p99": 162.62
+                },
+                "responseMs": {
+                  "p95": 349.853,
+                  "p99": 356.423
+                },
+                "meanItlMs": {
+                  "p95": 29.00557142857143,
+                  "p99": 29.463285714285714
+                }
+              }
+            }
+          },
+          "routerOnly": {
+            "captureCalls": 17,
+            "oversizedBatches": 309,
+            "mixedBatches": 184,
+            "forwardCount": 922,
+            "traceSha256": "836282a9934bb117a2ad74912482db9d05dcb3790fbc4ca4265d7babdb133749",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 922
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1135,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 470,
+              "longSteps": 452,
+              "mixedSteps": 0,
+              "traceSha256": "64f8c3448882fc174da6a5af21c9f0fd2991926f7ae3a6b5ae6b828621ef4dcb",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 922
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "strict",
+              "readyAttempts": 1148,
+              "emptyReadyAttempts": 226,
+              "fallbackAttempts": 0
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.1,
+                  "p99": 0.187
+                },
+                "ttftMs": {
+                  "p95": 129.985,
+                  "p99": 133.571
+                },
+                "responseMs": {
+                  "p95": 321.016,
+                  "p99": 322.844
+                },
+                "meanItlMs": {
+                  "p95": 27.88757142857143,
+                  "p99": 28.17214285714286
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.094,
+                  "p99": 0.243
+                },
+                "ttftMs": {
+                  "p95": 152.341,
+                  "p99": 162.289
+                },
+                "responseMs": {
+                  "p95": 347.531,
+                  "p99": 351.994
+                },
+                "meanItlMs": {
+                  "p95": 27.83,
+                  "p99": 28.022714285714287
+                }
+              }
+            }
+          }
+        },
+        "comparison": {
+          "engineOnly": {
+            "captureCalls": 17,
+            "oversizedBatches": 314,
+            "mixedBatches": 188,
+            "forwardCount": 932,
+            "traceSha256": "96b9323387e9f44a69eede89beed8ae87a1cbf5bb52dd648054df5ab7c70777d",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 932
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1127,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 477,
+              "longSteps": 455,
+              "mixedSteps": 0,
+              "traceSha256": "f96680504ecbcd4e00b0193cc7980e83f8e077ac181266b8f9e66868712e9a0f",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 932
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "ready",
+              "readyAttempts": 932,
+              "emptyReadyAttempts": 0,
+              "fallbackAttempts": 156
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.103,
+                  "p99": 0.212
+                },
+                "ttftMs": {
+                  "p95": 139.916,
+                  "p99": 151.514
+                },
+                "responseMs": {
+                  "p95": 324.228,
+                  "p99": 340.358
+                },
+                "meanItlMs": {
+                  "p95": 27.945857142857143,
+                  "p99": 28.49985714285714
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.097,
+                  "p99": 0.202
+                },
+                "ttftMs": {
+                  "p95": 176.265,
+                  "p99": 211.592
+                },
+                "responseMs": {
+                  "p95": 363.293,
+                  "p99": 394.256
+                },
+                "meanItlMs": {
+                  "p95": 28.34785714285714,
+                  "p99": 30.33342857142857
+                }
+              }
+            }
+          },
+          "baseline": {
+            "captureCalls": 17,
+            "oversizedBatches": 310,
+            "mixedBatches": 188,
+            "forwardCount": 919,
+            "traceSha256": "f3246ade270fd9eeaab459b100b755134adb53f6bc467feaab720304b3218b56",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 919
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1128,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 472,
+              "longSteps": 447,
+              "mixedSteps": 0,
+              "traceSha256": "bf1a725e08ce1e251a4c76cc9d133268da41db83cd892fcf7976f6f98a8b1295",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 919
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "strict",
+              "readyAttempts": 1140,
+              "emptyReadyAttempts": 221,
+              "fallbackAttempts": 0
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.1,
+                  "p99": 0.217
+                },
+                "ttftMs": {
+                  "p95": 129.178,
+                  "p99": 138.828
+                },
+                "responseMs": {
+                  "p95": 317.514,
+                  "p99": 321.049
+                },
+                "meanItlMs": {
+                  "p95": 27.62242857142857,
+                  "p99": 27.811285714285713
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.201,
+                  "p99": 0.259
+                },
+                "ttftMs": {
+                  "p95": 156.324,
+                  "p99": 159.629
+                },
+                "responseMs": {
+                  "p95": 346.304,
+                  "p99": 351.291
+                },
+                "meanItlMs": {
+                  "p95": 27.889142857142858,
+                  "p99": 28.177285714285713
+                }
+              }
+            }
+          },
+          "routerOnly": {
+            "captureCalls": 17,
+            "oversizedBatches": 301,
+            "mixedBatches": 190,
+            "forwardCount": 867,
+            "traceSha256": "3c13e29918421e637e29404395a2554dee54bbeb179b162a6b5725eb4bb9c1d9",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 867
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1114,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 446,
+              "longSteps": 421,
+              "mixedSteps": 0,
+              "traceSha256": "3f4f12f2dc37e73b380bcc4b7a18aed89d50759c5352335f3b3b3e321c3ff524",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 867
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "strict",
+              "readyAttempts": 1067,
+              "emptyReadyAttempts": 200,
+              "fallbackAttempts": 0
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.188,
+                  "p99": 0.225
+                },
+                "ttftMs": {
+                  "p95": 139.675,
+                  "p99": 145.67
+                },
+                "responseMs": {
+                  "p95": 339.079,
+                  "p99": 344.11
+                },
+                "meanItlMs": {
+                  "p95": 29.23914285714286,
+                  "p99": 29.55014285714286
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.095,
+                  "p99": 0.205
+                },
+                "ttftMs": {
+                  "p95": 162.024,
+                  "p99": 171.17
+                },
+                "responseMs": {
+                  "p95": 362.638,
+                  "p99": 372.595
+                },
+                "meanItlMs": {
+                  "p95": 29.528142857142857,
+                  "p99": 29.860857142857142
+                }
+              }
+            }
+          },
+          "joint": {
+            "captureCalls": 17,
+            "oversizedBatches": 320,
+            "mixedBatches": 186,
+            "forwardCount": 957,
+            "traceSha256": "08ccdda1219cf24d85e9d566883911afd1470cfa2585251ea62239345747e587",
+            "leanVerdict": {
+              "details": {
+                "checkedBatches": 957
+              },
+              "reason": "decode_graph_context_bound_holds",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "accepted"
+            },
+            "scheduledTokens": 1920,
+            "replayedTokens": 1136,
+            "lengthBatching": {
+              "enabled": true,
+              "shortSteps": 490,
+              "longSteps": 467,
+              "mixedSteps": 0,
+              "traceSha256": "108d2b6c9ef9e274952059c6690611f06720a9d47c9a47f66c79a96b8d832733",
+              "leanVerdict": {
+                "details": {
+                  "checkedSteps": 957
+                },
+                "reason": "decode_length_batch_policy_conforms",
+                "reward": null,
+                "schemaVersion": 1,
+                "status": "accepted"
+              },
+              "policy": "ready",
+              "readyAttempts": 957,
+              "emptyReadyAttempts": 0,
+              "fallbackAttempts": 168
+            },
+            "cohortTiming": {
+              "fitsEntireOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.104,
+                  "p99": 0.194
+                },
+                "ttftMs": {
+                  "p95": 141.267,
+                  "p99": 159.416
+                },
+                "responseMs": {
+                  "p95": 324.46,
+                  "p99": 337.948
+                },
+                "meanItlMs": {
+                  "p95": 27.25257142857143,
+                  "p99": 27.498
+                }
+              },
+              "largerOffer": {
+                "completed": 120,
+                "dispatchDelayMs": {
+                  "p95": 0.1,
+                  "p99": 0.215
+                },
+                "ttftMs": {
+                  "p95": 181.862,
+                  "p99": 223.498
+                },
+                "responseMs": {
+                  "p95": 349.056,
+                  "p99": 391.617
+                },
+                "meanItlMs": {
+                  "p95": 27.423571428571428,
+                  "p99": 28.99442857142857
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "lengthBatching": {
+      "schedulerClear": true,
+      "replayPreserved": true,
+      "controlReplayFractionDifferences": [
+        0.003645833333333348,
+        0.007291666666666696
+      ],
+      "fewerReadyEmptyAttempts": true,
+      "readyEmptyDifferences": {
+        "calibration": [
+          20,
+          21
+        ],
+        "comparison": [
+          -213,
+          -212,
+          -221,
+          -200
+        ]
+      },
+      "candidateFallbackAttempts": [
+        155,
+        146,
+        156,
+        168
+      ],
+      "replayFractionByScheduledToken": {
+        "baseline": [
+          0.5854166666666667,
+          0.5885416666666666,
+          0.5875,
+          0.5802083333333333
+        ],
+        "candidate": [
+          0.5848958333333333,
+          0.5864583333333333,
+          0.5869791666666667,
+          0.5916666666666667
+        ]
+      },
+      "largerOfferP95ChangeMs": {
+        "ttftMs": {
+          "calibration": [
+            -1.2750000000000057,
+            -3.8789999999999907
+          ],
+          "comparison": [
+            19.830000000000013,
+            24.58099999999999,
+            19.940999999999974,
+            19.837999999999994
+          ]
+        },
+        "meanItlMs": {
+          "calibration": [
+            -0.3648571428571401,
+            -1.1755714285714305
+          ],
+          "comparison": [
+            -0.10657142857142787,
+            0.03214285714285481,
+            0.45871428571428297,
+            -2.104571428571429
+          ]
+        },
+        "responseMs": {
+          "calibration": [
+            -0.8790000000000191,
+            -2.3220000000000027
+          ],
+          "comparison": [
+            4.630000000000052,
+            16.300999999999988,
+            16.989000000000033,
+            -13.581999999999994
+          ]
+        },
+        "dispatchDelayMs": {
+          "calibration": [
+            0.031,
+            -0.011999999999999997
+          ],
+          "comparison": [
+            0.03900000000000001,
+            -0.0030000000000000027,
+            -0.10400000000000001,
+            0.0050000000000000044
+          ]
+        }
+      },
+      "largerOfferTailsClear": false
+    }
+  },
+  "shuffledArrivalTtftCrossings": {
+    "abba": [
+      {
+        "baseline": "baseline",
+        "candidate": "engineOnly",
+        "ttftLimitUs": 150000,
+        "predecessorCells": [
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 64,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 256,
+            "offers": 6,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 263,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 264,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 265,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 512,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 1024,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 64,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 256,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 263,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 264,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 265,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 264,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 265,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 266,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 1024,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 64,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 263,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 264,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 265,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 512,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 64,
+            "offers": 7,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 256,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 263,
+            "offers": 6,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 264,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 265,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 266,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 512,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 1024,
+            "offers": 6,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 264,
+            "offers": 7,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 265,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 266,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 512,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 1024,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 64,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 263,
+            "offers": 6,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 264,
+            "offers": 4,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 265,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 266,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 512,
+            "offers": 3,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 1024,
+            "offers": 6,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 256,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 264,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 265,
+            "offers": 8,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 266,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          }
+        ]
+      },
+      {
+        "baseline": "routerOnly",
+        "candidate": "joint",
+        "ttftLimitUs": 150000,
+        "predecessorCells": [
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 64,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 256,
+            "offers": 6,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 263,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 264,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 265,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 512,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 1024,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 64,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 256,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 263,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 264,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 265,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 264,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 265,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 266,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 1024,
+            "offers": 4,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 64,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 263,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 264,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 265,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 512,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 64,
+            "offers": 7,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 256,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 263,
+            "offers": 6,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 264,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 265,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 266,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 512,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 1024,
+            "offers": 6,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 264,
+            "offers": 7,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 265,
+            "offers": 5,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 266,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 512,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 1024,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 64,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 263,
+            "offers": 6,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 264,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 265,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 266,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 512,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 1024,
+            "offers": 6,
+            "newMisses": 3,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 256,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 264,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 265,
+            "offers": 8,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 266,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 1,
+            "withoutPairedFirstToken": 0
+          }
+        ]
+      }
+    ],
+    "baab": [
+      {
+        "baseline": "baseline",
+        "candidate": "engineOnly",
+        "ttftLimitUs": 150000,
+        "predecessorCells": [
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 64,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 256,
+            "offers": 6,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 263,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 264,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 265,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 512,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 1024,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 64,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 256,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 263,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 264,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 265,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 264,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 265,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 266,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 1024,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 1,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 64,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 263,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 264,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 265,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 512,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 64,
+            "offers": 7,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 256,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 263,
+            "offers": 6,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 264,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 265,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 266,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 512,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 1024,
+            "offers": 6,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 264,
+            "offers": 7,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 265,
+            "offers": 5,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 266,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 512,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 1024,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 64,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 263,
+            "offers": 6,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 264,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 265,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 266,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 512,
+            "offers": 3,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 1024,
+            "offers": 6,
+            "newMisses": 1,
+            "recovered": 2,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 256,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 264,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 265,
+            "offers": 8,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 266,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          }
+        ]
+      },
+      {
+        "baseline": "routerOnly",
+        "candidate": "joint",
+        "ttftLimitUs": 150000,
+        "predecessorCells": [
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 64,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 256,
+            "offers": 6,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 263,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 264,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 265,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 512,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 64,
+            "promptTokens": 1024,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 1,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 64,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 256,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 263,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 264,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 265,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 256,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 1,
+            "recovered": 1,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 264,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 265,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 266,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 263,
+            "promptTokens": 1024,
+            "offers": 4,
+            "newMisses": 1,
+            "recovered": 2,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 64,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 263,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 264,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 265,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 266,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 512,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 264,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 1,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 64,
+            "offers": 7,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 256,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 263,
+            "offers": 6,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 264,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 265,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 266,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 512,
+            "offers": 2,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 265,
+            "promptTokens": 1024,
+            "offers": 6,
+            "newMisses": 1,
+            "recovered": 2,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 264,
+            "offers": 7,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 265,
+            "offers": 5,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 266,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 512,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 266,
+            "promptTokens": 1024,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 64,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 256,
+            "offers": 3,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 263,
+            "offers": 6,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 264,
+            "offers": 4,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 265,
+            "offers": 1,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 266,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 512,
+            "offers": 3,
+            "newMisses": 2,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 512,
+            "promptTokens": 1024,
+            "offers": 6,
+            "newMisses": 1,
+            "recovered": 2,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 64,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 256,
+            "offers": 4,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 263,
+            "offers": 3,
+            "newMisses": 0,
+            "recovered": 1,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 264,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 265,
+            "offers": 8,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 266,
+            "offers": 2,
+            "newMisses": 0,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 512,
+            "offers": 5,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          },
+          {
+            "predecessorTokens": 1024,
+            "promptTokens": 1024,
+            "offers": 3,
+            "newMisses": 1,
+            "recovered": 0,
+            "withoutPairedFirstToken": 0
+          }
+        ]
+      }
+    ]
+  },
+  "offeredRate": 24
+}
