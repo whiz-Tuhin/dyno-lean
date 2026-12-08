@@ -20,6 +20,19 @@ The unchanged Lean comparison gate requires every scheduled offer to complete an
 
 The original token-five divergence remains part of the historical quality record. The new result applies to this candidate, pinned stack, model and workload. The prior controlled experiment supplies the bucket comparison.
 
+## Checked full-load GB300 gain
+
+Jobs `4095287` and `4095289` matched all **8,640** outputs across the eager calibrations and the four matched comparisons. All four graph starts replayed a native nine-request, nine-slot graph. Lean accepted the exact-output goodput and p95 inter-token latency gains. Counts below use the original latency limits and 720 offers per arm. [ABBA](results/gb300-sglang-compact-serving-abba-4095287.json) · [BAAB](results/gb300-sglang-compact-serving-baab-4095289.json) · [Checked pair](results/gb300-sglang-compact-serving-pair-4095287-4095289.json)
+
+| Matched comparison | Exact outputs within SLO, eager → compact | P95 mean inter-token latency, eager → compact | Native nine-slot graph forwards |
+| --- | ---: | ---: | ---: |
+| ABBA, first pair | 109 → 652 | 58.80 → 31.88 ms | 90 |
+| ABBA, second pair | 107 → 654 | 55.05 → 31.97 ms | 81 |
+| BAAB, first pair | 109 → 689 | 55.70 → 24.78 ms | 16 |
+| BAAB, second pair | 139 → 673 | 56.34 → 28.15 ms | 17 |
+
+Compact graphs delivered **534–580** additional qualifying completions per window, or **4.8–6.3×** the eager goodput on this workload. The largest eager A/A goodput change was **46** offers. P95 mean inter-token latency fell **23.09–30.92 ms**, exceeding the **1.04 ms** eager A/A movement. P95 first-token latency decreased **122–150 ms** in the comparisons, while eager A/A moved **221–287 ms**. We report the first-token values as descriptive. The result covers the frozen Qwen3-0.6B workload with two workers at 72 requests/s.
+
 ## Build and read the paired experiment
 
 Run one reciprocal order per exclusive four-GPU GB300 node, with two active workers per cell. Historical runs spent about five minutes from the first to the last frontend activity. Allow roughly five to six minutes per allocated job plus queue time. The packet retains the original 16-minute time limit.

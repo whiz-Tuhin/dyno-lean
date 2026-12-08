@@ -1,0 +1,718 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-sglang-compact-serving-pair",
+  "slurmJobIds": [
+    "4095287",
+    "4095289"
+  ],
+  "status": "qualified_gain",
+  "qualityClear": true,
+  "distinctGpuSets": true,
+  "graphEngaged": true,
+  "controlGoodputCounts": [
+    15,
+    46
+  ],
+  "comparisonGoodputCounts": [
+    543,
+    547,
+    580,
+    534
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        -220.68500000000003,
+        -287.46399999999994
+      ],
+      "comparison": [
+        -128.75900000000001,
+        -141.875,
+        -122.481,
+        -149.99
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        1.0397142857142825,
+        -0.4540000000000006
+      ],
+      "comparison": [
+        -26.915571428571425,
+        -23.086428571428577,
+        -30.915571428571425,
+        -28.189571428571423
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        -125.399,
+        -208.50599999999997
+      ],
+      "comparison": [
+        -276.22799999999995,
+        -283.047,
+        -295.26000000000005,
+        -280.71299999999997
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        -0.026999999999999996,
+        -0.032
+      ],
+      "comparison": [
+        -0.0010000000000000009,
+        -0.032,
+        -0.034,
+        -0.013000000000000012
+      ]
+    }
+  },
+  "leanInputs": {
+    "schemaVersion": 1,
+    "kind": "decode-graph-comparison",
+    "runtimeClear": true,
+    "tailsClear": true,
+    "meanItlControlsNs": [
+      1039714,
+      -454000
+    ],
+    "goodputControls": [
+      15,
+      46
+    ],
+    "contrasts": [
+      {
+        "fullGraphBatches": 1042,
+        "meanItlDeltaNs": -26915571,
+        "goodputDelta": 543
+      },
+      {
+        "fullGraphBatches": 1050,
+        "meanItlDeltaNs": -23086429,
+        "goodputDelta": 547
+      },
+      {
+        "fullGraphBatches": 1170,
+        "meanItlDeltaNs": -30915571,
+        "goodputDelta": 580
+      },
+      {
+        "fullGraphBatches": 1094,
+        "meanItlDeltaNs": -28189571,
+        "goodputDelta": 534
+      }
+    ]
+  },
+  "leanVerdict": {
+    "details": {},
+    "reason": "decode_graph_qualifies",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "nativeNineUsed": true,
+  "fullNineByWorker": {
+    "4095287": {
+      "engineOnly": [
+        44,
+        46
+      ],
+      "joint": [
+        40,
+        41
+      ]
+    },
+    "4095289": {
+      "engineOnly": [
+        14,
+        2
+      ],
+      "joint": [
+        3,
+        14
+      ]
+    }
+  },
+  "shapeCoverageByWorker": {
+    "4095287": {
+      "engineOnly": [
+        [
+          {
+            "logicalSize": 1,
+            "actualGraphBucket": 1,
+            "steps": 77
+          },
+          {
+            "logicalSize": 2,
+            "actualGraphBucket": 2,
+            "steps": 2
+          },
+          {
+            "logicalSize": 3,
+            "actualGraphBucket": 4,
+            "steps": 124
+          },
+          {
+            "logicalSize": 4,
+            "actualGraphBucket": 4,
+            "steps": 80
+          },
+          {
+            "logicalSize": 5,
+            "actualGraphBucket": 8,
+            "steps": 80
+          },
+          {
+            "logicalSize": 6,
+            "actualGraphBucket": 8,
+            "steps": 16
+          },
+          {
+            "logicalSize": 7,
+            "actualGraphBucket": 8,
+            "steps": 71
+          },
+          {
+            "logicalSize": 8,
+            "actualGraphBucket": 8,
+            "steps": 20
+          },
+          {
+            "logicalSize": 9,
+            "actualGraphBucket": 9,
+            "steps": 44
+          },
+          {
+            "logicalSize": 10,
+            "actualGraphBucket": 12,
+            "steps": 24
+          },
+          {
+            "logicalSize": 11,
+            "actualGraphBucket": 12,
+            "steps": 2
+          },
+          {
+            "logicalSize": 12,
+            "actualGraphBucket": 12,
+            "steps": 2
+          },
+          {
+            "logicalSize": 13,
+            "actualGraphBucket": 16,
+            "steps": 1
+          },
+          {
+            "logicalSize": 14,
+            "actualGraphBucket": 16,
+            "steps": 7
+          }
+        ],
+        [
+          {
+            "logicalSize": 1,
+            "actualGraphBucket": 1,
+            "steps": 34
+          },
+          {
+            "logicalSize": 2,
+            "actualGraphBucket": 2,
+            "steps": 13
+          },
+          {
+            "logicalSize": 3,
+            "actualGraphBucket": 4,
+            "steps": 24
+          },
+          {
+            "logicalSize": 4,
+            "actualGraphBucket": 4,
+            "steps": 77
+          },
+          {
+            "logicalSize": 5,
+            "actualGraphBucket": 8,
+            "steps": 160
+          },
+          {
+            "logicalSize": 6,
+            "actualGraphBucket": 8,
+            "steps": 19
+          },
+          {
+            "logicalSize": 7,
+            "actualGraphBucket": 8,
+            "steps": 24
+          },
+          {
+            "logicalSize": 9,
+            "actualGraphBucket": 9,
+            "steps": 46
+          },
+          {
+            "logicalSize": 10,
+            "actualGraphBucket": 12,
+            "steps": 60
+          },
+          {
+            "logicalSize": 12,
+            "actualGraphBucket": 12,
+            "steps": 24
+          },
+          {
+            "logicalSize": 13,
+            "actualGraphBucket": 16,
+            "steps": 1
+          },
+          {
+            "logicalSize": 15,
+            "actualGraphBucket": 16,
+            "steps": 10
+          }
+        ]
+      ],
+      "joint": [
+        [
+          {
+            "logicalSize": 1,
+            "actualGraphBucket": 1,
+            "steps": 81
+          },
+          {
+            "logicalSize": 2,
+            "actualGraphBucket": 2,
+            "steps": 2
+          },
+          {
+            "logicalSize": 3,
+            "actualGraphBucket": 4,
+            "steps": 129
+          },
+          {
+            "logicalSize": 4,
+            "actualGraphBucket": 4,
+            "steps": 69
+          },
+          {
+            "logicalSize": 5,
+            "actualGraphBucket": 8,
+            "steps": 70
+          },
+          {
+            "logicalSize": 6,
+            "actualGraphBucket": 8,
+            "steps": 36
+          },
+          {
+            "logicalSize": 7,
+            "actualGraphBucket": 8,
+            "steps": 59
+          },
+          {
+            "logicalSize": 8,
+            "actualGraphBucket": 8,
+            "steps": 40
+          },
+          {
+            "logicalSize": 9,
+            "actualGraphBucket": 9,
+            "steps": 40
+          },
+          {
+            "logicalSize": 10,
+            "actualGraphBucket": 12,
+            "steps": 9
+          },
+          {
+            "logicalSize": 11,
+            "actualGraphBucket": 12,
+            "steps": 8
+          },
+          {
+            "logicalSize": 14,
+            "actualGraphBucket": 16,
+            "steps": 3
+          },
+          {
+            "logicalSize": 16,
+            "actualGraphBucket": 16,
+            "steps": 3
+          }
+        ],
+        [
+          {
+            "logicalSize": 1,
+            "actualGraphBucket": 1,
+            "steps": 32
+          },
+          {
+            "logicalSize": 2,
+            "actualGraphBucket": 2,
+            "steps": 12
+          },
+          {
+            "logicalSize": 3,
+            "actualGraphBucket": 4,
+            "steps": 19
+          },
+          {
+            "logicalSize": 4,
+            "actualGraphBucket": 4,
+            "steps": 85
+          },
+          {
+            "logicalSize": 5,
+            "actualGraphBucket": 8,
+            "steps": 146
+          },
+          {
+            "logicalSize": 6,
+            "actualGraphBucket": 8,
+            "steps": 6
+          },
+          {
+            "logicalSize": 7,
+            "actualGraphBucket": 8,
+            "steps": 74
+          },
+          {
+            "logicalSize": 8,
+            "actualGraphBucket": 8,
+            "steps": 29
+          },
+          {
+            "logicalSize": 9,
+            "actualGraphBucket": 9,
+            "steps": 41
+          },
+          {
+            "logicalSize": 10,
+            "actualGraphBucket": 12,
+            "steps": 27
+          },
+          {
+            "logicalSize": 11,
+            "actualGraphBucket": 12,
+            "steps": 2
+          },
+          {
+            "logicalSize": 12,
+            "actualGraphBucket": 12,
+            "steps": 12
+          },
+          {
+            "logicalSize": 14,
+            "actualGraphBucket": 16,
+            "steps": 9
+          },
+          {
+            "logicalSize": 16,
+            "actualGraphBucket": 16,
+            "steps": 7
+          }
+        ]
+      ]
+    },
+    "4095289": {
+      "engineOnly": [
+        [
+          {
+            "logicalSize": 1,
+            "actualGraphBucket": 1,
+            "steps": 106
+          },
+          {
+            "logicalSize": 2,
+            "actualGraphBucket": 2,
+            "steps": 6
+          },
+          {
+            "logicalSize": 3,
+            "actualGraphBucket": 4,
+            "steps": 168
+          },
+          {
+            "logicalSize": 4,
+            "actualGraphBucket": 4,
+            "steps": 87
+          },
+          {
+            "logicalSize": 5,
+            "actualGraphBucket": 8,
+            "steps": 114
+          },
+          {
+            "logicalSize": 6,
+            "actualGraphBucket": 8,
+            "steps": 47
+          },
+          {
+            "logicalSize": 7,
+            "actualGraphBucket": 8,
+            "steps": 26
+          },
+          {
+            "logicalSize": 8,
+            "actualGraphBucket": 8,
+            "steps": 50
+          },
+          {
+            "logicalSize": 9,
+            "actualGraphBucket": 9,
+            "steps": 14
+          },
+          {
+            "logicalSize": 10,
+            "actualGraphBucket": 12,
+            "steps": 1
+          },
+          {
+            "logicalSize": 11,
+            "actualGraphBucket": 12,
+            "steps": 4
+          },
+          {
+            "logicalSize": 12,
+            "actualGraphBucket": 12,
+            "steps": 7
+          }
+        ],
+        [
+          {
+            "logicalSize": 1,
+            "actualGraphBucket": 1,
+            "steps": 44
+          },
+          {
+            "logicalSize": 2,
+            "actualGraphBucket": 2,
+            "steps": 12
+          },
+          {
+            "logicalSize": 3,
+            "actualGraphBucket": 4,
+            "steps": 11
+          },
+          {
+            "logicalSize": 4,
+            "actualGraphBucket": 4,
+            "steps": 117
+          },
+          {
+            "logicalSize": 5,
+            "actualGraphBucket": 8,
+            "steps": 170
+          },
+          {
+            "logicalSize": 6,
+            "actualGraphBucket": 8,
+            "steps": 12
+          },
+          {
+            "logicalSize": 7,
+            "actualGraphBucket": 8,
+            "steps": 21
+          },
+          {
+            "logicalSize": 8,
+            "actualGraphBucket": 8,
+            "steps": 107
+          },
+          {
+            "logicalSize": 9,
+            "actualGraphBucket": 9,
+            "steps": 2
+          },
+          {
+            "logicalSize": 10,
+            "actualGraphBucket": 12,
+            "steps": 20
+          },
+          {
+            "logicalSize": 11,
+            "actualGraphBucket": 12,
+            "steps": 8
+          },
+          {
+            "logicalSize": 12,
+            "actualGraphBucket": 12,
+            "steps": 7
+          },
+          {
+            "logicalSize": 13,
+            "actualGraphBucket": 16,
+            "steps": 2
+          },
+          {
+            "logicalSize": 16,
+            "actualGraphBucket": 16,
+            "steps": 7
+          }
+        ]
+      ],
+      "joint": [
+        [
+          {
+            "logicalSize": 1,
+            "actualGraphBucket": 1,
+            "steps": 57
+          },
+          {
+            "logicalSize": 2,
+            "actualGraphBucket": 2,
+            "steps": 5
+          },
+          {
+            "logicalSize": 3,
+            "actualGraphBucket": 4,
+            "steps": 40
+          },
+          {
+            "logicalSize": 4,
+            "actualGraphBucket": 4,
+            "steps": 94
+          },
+          {
+            "logicalSize": 5,
+            "actualGraphBucket": 8,
+            "steps": 136
+          },
+          {
+            "logicalSize": 6,
+            "actualGraphBucket": 8,
+            "steps": 25
+          },
+          {
+            "logicalSize": 7,
+            "actualGraphBucket": 8,
+            "steps": 48
+          },
+          {
+            "logicalSize": 8,
+            "actualGraphBucket": 8,
+            "steps": 73
+          },
+          {
+            "logicalSize": 9,
+            "actualGraphBucket": 9,
+            "steps": 3
+          },
+          {
+            "logicalSize": 10,
+            "actualGraphBucket": 12,
+            "steps": 13
+          },
+          {
+            "logicalSize": 11,
+            "actualGraphBucket": 12,
+            "steps": 2
+          },
+          {
+            "logicalSize": 12,
+            "actualGraphBucket": 12,
+            "steps": 6
+          },
+          {
+            "logicalSize": 13,
+            "actualGraphBucket": 16,
+            "steps": 19
+          },
+          {
+            "logicalSize": 14,
+            "actualGraphBucket": 16,
+            "steps": 2
+          },
+          {
+            "logicalSize": 16,
+            "actualGraphBucket": 16,
+            "steps": 3
+          }
+        ],
+        [
+          {
+            "logicalSize": 1,
+            "actualGraphBucket": 1,
+            "steps": 79
+          },
+          {
+            "logicalSize": 2,
+            "actualGraphBucket": 2,
+            "steps": 4
+          },
+          {
+            "logicalSize": 3,
+            "actualGraphBucket": 4,
+            "steps": 110
+          },
+          {
+            "logicalSize": 4,
+            "actualGraphBucket": 4,
+            "steps": 65
+          },
+          {
+            "logicalSize": 5,
+            "actualGraphBucket": 8,
+            "steps": 110
+          },
+          {
+            "logicalSize": 6,
+            "actualGraphBucket": 8,
+            "steps": 48
+          },
+          {
+            "logicalSize": 7,
+            "actualGraphBucket": 8,
+            "steps": 56
+          },
+          {
+            "logicalSize": 8,
+            "actualGraphBucket": 8,
+            "steps": 64
+          },
+          {
+            "logicalSize": 9,
+            "actualGraphBucket": 9,
+            "steps": 14
+          },
+          {
+            "logicalSize": 10,
+            "actualGraphBucket": 12,
+            "steps": 2
+          },
+          {
+            "logicalSize": 12,
+            "actualGraphBucket": 12,
+            "steps": 8
+          },
+          {
+            "logicalSize": 16,
+            "actualGraphBucket": 16,
+            "steps": 8
+          }
+        ]
+      ]
+    }
+  },
+  "priorPaddingProbe": {
+    "jobs": [
+      "4094734",
+      "4094736"
+    ],
+    "matchedFullPrefixPairs": [
+      {
+        "nineSlots": "exact",
+        "pairs": 64,
+        "twelveSlots": "known-alternate"
+      }
+    ],
+    "sha256": "c27a884e17c0d219bb6b906dd1016b67d5ff6f9ff6e980a4506609cd6d14e835"
+  },
+  "originalServingGate": {
+    "file": "gb300-sglang-decode-graph-pair-4093902-4093905.json",
+    "qualityClear": false,
+    "sha256": "39b08d27c5c42fa4323622c70681ffc4b1abb046277c1892febf5cd24258de18",
+    "status": "inconclusive"
+  }
+}

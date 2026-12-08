@@ -1,0 +1,1172 @@
+{
+  "calibration": {
+    "arms": {
+      "baseline": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.216,
+          "p99": 0.372
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 0,
+            "FULL_NINE": 0,
+            "LOGICAL_NINE": 7,
+            "NONE": 207,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 1,
+                "steps": 4
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 2,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 3,
+                "steps": 5
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 5,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 6,
+                "steps": 6
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 7,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 8,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 9,
+                "steps": 7
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 10,
+                "steps": 6
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 11,
+                "steps": 7
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 12,
+                "steps": 9
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 13,
+                "steps": 25
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 14,
+                "steps": 14
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 15,
+                "steps": 43
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 16,
+                "steps": 75
+              }
+            ]
+          },
+          {
+            "FULL": 0,
+            "FULL_NINE": 0,
+            "LOGICAL_NINE": 0,
+            "NONE": 206,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 2,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 3,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 4,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 5,
+                "steps": 12
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 6,
+                "steps": 5
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 7,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 10,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 11,
+                "steps": 21
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 12,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 13,
+                "steps": 12
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 14,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 15,
+                "steps": 39
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 16,
+                "steps": 104
+              }
+            ]
+          }
+        ],
+        "meanItlMs": {
+          "p95": 55.38314285714286,
+          "p99": 62.409571428571425
+        },
+        "qualified": 105,
+        "qualityCompared": 720,
+        "qualityMismatches": 0,
+        "qualityQualified": 105,
+        "responseMs": {
+          "p95": 702.541,
+          "p99": 883.203
+        },
+        "ttftMs": {
+          "p95": 455.213,
+          "p99": 561.833
+        }
+      },
+      "routerOnly": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.189,
+          "p99": 0.339
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 0,
+            "FULL_NINE": 0,
+            "LOGICAL_NINE": 0,
+            "NONE": 207,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 1,
+                "steps": 16
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 2,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 3,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 5,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 10,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 12,
+                "steps": 4
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 13,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 14,
+                "steps": 8
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 15,
+                "steps": 35
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 16,
+                "steps": 130
+              }
+            ]
+          },
+          {
+            "FULL": 0,
+            "FULL_NINE": 0,
+            "LOGICAL_NINE": 3,
+            "NONE": 203,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 2,
+                "steps": 9
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 3,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 4,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 5,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 6,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 7,
+                "steps": 5
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 8,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 9,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 10,
+                "steps": 7
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 11,
+                "steps": 13
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 12,
+                "steps": 5
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 13,
+                "steps": 18
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 14,
+                "steps": 30
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 15,
+                "steps": 16
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 16,
+                "steps": 89
+              }
+            ]
+          }
+        ],
+        "meanItlMs": {
+          "p95": 56.42285714285714,
+          "p99": 69.78314285714285
+        },
+        "qualified": 120,
+        "qualityCompared": 720,
+        "qualityMismatches": 0,
+        "qualityQualified": 120,
+        "responseMs": {
+          "p95": 577.142,
+          "p99": 618.936
+        },
+        "ttftMs": {
+          "p95": 234.528,
+          "p99": 268.405
+        }
+      }
+    },
+    "captureSha256": {
+      "baseline": "abe5c309687a56919daf36a09f1ad3929ee6a4e1d83fad7b4029243282cd03ba",
+      "routerOnly": "93ea6d661f90c1ea4b28bc59af846abb0884ed78c38e57b6a1adccfedefab13c"
+    },
+    "leanVerdict": {
+      "details": {
+        "arms": {
+          "baseline": {
+            "failed": 0,
+            "qualified": 105,
+            "qualityCompared": 720,
+            "qualityMismatches": 0,
+            "qualityQualified": 105
+          },
+          "routerOnly": {
+            "failed": 0,
+            "qualified": 120,
+            "qualityCompared": 720,
+            "qualityMismatches": 0,
+            "qualityQualified": 120
+          }
+        },
+        "gpuMicrosecondsPerArm": 42000000,
+        "offeredPerArm": 720,
+        "qualityReferenceComplete": true,
+        "secondMinusFirst": 15
+      },
+      "reason": "same_policy_ledgers_conform",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
+  "comparison": {
+    "arms": {
+      "baseline": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.194,
+          "p99": 0.318
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 0,
+            "FULL_NINE": 0,
+            "LOGICAL_NINE": 0,
+            "NONE": 216,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 2,
+                "steps": 20
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 3,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 5,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 8,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 10,
+                "steps": 9
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 11,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 12,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 13,
+                "steps": 4
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 14,
+                "steps": 25
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 15,
+                "steps": 8
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 16,
+                "steps": 142
+              }
+            ]
+          },
+          {
+            "FULL": 0,
+            "FULL_NINE": 0,
+            "LOGICAL_NINE": 3,
+            "NONE": 191,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 1,
+                "steps": 5
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 3,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 4,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 5,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 6,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 7,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 8,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 9,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 10,
+                "steps": 4
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 11,
+                "steps": 11
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 12,
+                "steps": 7
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 13,
+                "steps": 22
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 14,
+                "steps": 38
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 15,
+                "steps": 44
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 16,
+                "steps": 45
+              }
+            ]
+          }
+        ],
+        "meanItlMs": {
+          "p95": 58.796571428571426,
+          "p99": 64.64057142857142
+        },
+        "qualified": 109,
+        "qualityCompared": 720,
+        "qualityMismatches": 0,
+        "qualityQualified": 109,
+        "responseMs": {
+          "p95": 558.262,
+          "p99": 603.396
+        },
+        "ttftMs": {
+          "p95": 207.995,
+          "p99": 259.103
+        }
+      },
+      "engineOnly": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.193,
+          "p99": 0.32
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 550,
+            "FULL_NINE": 44,
+            "LOGICAL_NINE": 44,
+            "NONE": 0,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": 1,
+                "logicalSize": 1,
+                "steps": 77
+              },
+              {
+                "actualGraphBucket": 2,
+                "logicalSize": 2,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": 4,
+                "logicalSize": 3,
+                "steps": 124
+              },
+              {
+                "actualGraphBucket": 4,
+                "logicalSize": 4,
+                "steps": 80
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 5,
+                "steps": 80
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 6,
+                "steps": 16
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 7,
+                "steps": 71
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 8,
+                "steps": 20
+              },
+              {
+                "actualGraphBucket": 9,
+                "logicalSize": 9,
+                "steps": 44
+              },
+              {
+                "actualGraphBucket": 12,
+                "logicalSize": 10,
+                "steps": 24
+              },
+              {
+                "actualGraphBucket": 12,
+                "logicalSize": 11,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": 12,
+                "logicalSize": 12,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": 16,
+                "logicalSize": 13,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": 16,
+                "logicalSize": 14,
+                "steps": 7
+              }
+            ]
+          },
+          {
+            "FULL": 492,
+            "FULL_NINE": 46,
+            "LOGICAL_NINE": 46,
+            "NONE": 0,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": 1,
+                "logicalSize": 1,
+                "steps": 34
+              },
+              {
+                "actualGraphBucket": 2,
+                "logicalSize": 2,
+                "steps": 13
+              },
+              {
+                "actualGraphBucket": 4,
+                "logicalSize": 3,
+                "steps": 24
+              },
+              {
+                "actualGraphBucket": 4,
+                "logicalSize": 4,
+                "steps": 77
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 5,
+                "steps": 160
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 6,
+                "steps": 19
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 7,
+                "steps": 24
+              },
+              {
+                "actualGraphBucket": 9,
+                "logicalSize": 9,
+                "steps": 46
+              },
+              {
+                "actualGraphBucket": 12,
+                "logicalSize": 10,
+                "steps": 60
+              },
+              {
+                "actualGraphBucket": 12,
+                "logicalSize": 12,
+                "steps": 24
+              },
+              {
+                "actualGraphBucket": 16,
+                "logicalSize": 13,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": 16,
+                "logicalSize": 15,
+                "steps": 10
+              }
+            ]
+          }
+        ],
+        "meanItlMs": {
+          "p95": 31.881,
+          "p99": 39.257714285714286
+        },
+        "qualified": 652,
+        "qualityCompared": 720,
+        "qualityMismatches": 0,
+        "qualityQualified": 652,
+        "responseMs": {
+          "p95": 282.034,
+          "p99": 392.366
+        },
+        "ttftMs": {
+          "p95": 79.236,
+          "p99": 252.545
+        }
+      },
+      "joint": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.173,
+          "p99": 0.248
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 549,
+            "FULL_NINE": 40,
+            "LOGICAL_NINE": 40,
+            "NONE": 0,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": 1,
+                "logicalSize": 1,
+                "steps": 81
+              },
+              {
+                "actualGraphBucket": 2,
+                "logicalSize": 2,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": 4,
+                "logicalSize": 3,
+                "steps": 129
+              },
+              {
+                "actualGraphBucket": 4,
+                "logicalSize": 4,
+                "steps": 69
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 5,
+                "steps": 70
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 6,
+                "steps": 36
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 7,
+                "steps": 59
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 8,
+                "steps": 40
+              },
+              {
+                "actualGraphBucket": 9,
+                "logicalSize": 9,
+                "steps": 40
+              },
+              {
+                "actualGraphBucket": 12,
+                "logicalSize": 10,
+                "steps": 9
+              },
+              {
+                "actualGraphBucket": 12,
+                "logicalSize": 11,
+                "steps": 8
+              },
+              {
+                "actualGraphBucket": 16,
+                "logicalSize": 14,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": 16,
+                "logicalSize": 16,
+                "steps": 3
+              }
+            ]
+          },
+          {
+            "FULL": 501,
+            "FULL_NINE": 41,
+            "LOGICAL_NINE": 41,
+            "NONE": 0,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": 1,
+                "logicalSize": 1,
+                "steps": 32
+              },
+              {
+                "actualGraphBucket": 2,
+                "logicalSize": 2,
+                "steps": 12
+              },
+              {
+                "actualGraphBucket": 4,
+                "logicalSize": 3,
+                "steps": 19
+              },
+              {
+                "actualGraphBucket": 4,
+                "logicalSize": 4,
+                "steps": 85
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 5,
+                "steps": 146
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 6,
+                "steps": 6
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 7,
+                "steps": 74
+              },
+              {
+                "actualGraphBucket": 8,
+                "logicalSize": 8,
+                "steps": 29
+              },
+              {
+                "actualGraphBucket": 9,
+                "logicalSize": 9,
+                "steps": 41
+              },
+              {
+                "actualGraphBucket": 12,
+                "logicalSize": 10,
+                "steps": 27
+              },
+              {
+                "actualGraphBucket": 12,
+                "logicalSize": 11,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": 12,
+                "logicalSize": 12,
+                "steps": 12
+              },
+              {
+                "actualGraphBucket": 16,
+                "logicalSize": 14,
+                "steps": 9
+              },
+              {
+                "actualGraphBucket": 16,
+                "logicalSize": 16,
+                "steps": 7
+              }
+            ]
+          }
+        ],
+        "meanItlMs": {
+          "p95": 31.96785714285714,
+          "p99": 57.42071428571428
+        },
+        "qualified": 654,
+        "qualityCompared": 720,
+        "qualityMismatches": 0,
+        "qualityQualified": 654,
+        "responseMs": {
+          "p95": 293.736,
+          "p99": 460.466
+        },
+        "ttftMs": {
+          "p95": 78.879,
+          "p99": 246.953
+        }
+      },
+      "routerOnly": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.205,
+          "p99": 0.349
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 0,
+            "FULL_NINE": 0,
+            "LOGICAL_NINE": 1,
+            "NONE": 207,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 1,
+                "steps": 16
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 2,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 3,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 4,
+                "steps": 5
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 6,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 8,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 9,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 10,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 11,
+                "steps": 10
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 12,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 13,
+                "steps": 9
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 15,
+                "steps": 27
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 16,
+                "steps": 130
+              }
+            ]
+          },
+          {
+            "FULL": 0,
+            "FULL_NINE": 0,
+            "LOGICAL_NINE": 0,
+            "NONE": 204,
+            "decodeShapes": [
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 2,
+                "steps": 6
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 3,
+                "steps": 1
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 4,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 5,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 6,
+                "steps": 6
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 7,
+                "steps": 11
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 8,
+                "steps": 2
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 10,
+                "steps": 3
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 11,
+                "steps": 6
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 12,
+                "steps": 11
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 13,
+                "steps": 15
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 14,
+                "steps": 27
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 15,
+                "steps": 22
+              },
+              {
+                "actualGraphBucket": null,
+                "logicalSize": 16,
+                "steps": 89
+              }
+            ]
+          }
+        ],
+        "meanItlMs": {
+          "p95": 55.05428571428572,
+          "p99": 61.05171428571428
+        },
+        "qualified": 107,
+        "qualityCompared": 720,
+        "qualityMismatches": 0,
+        "qualityQualified": 107,
+        "responseMs": {
+          "p95": 576.783,
+          "p99": 608.521
+        },
+        "ttftMs": {
+          "p95": 220.754,
+          "p99": 260.006
+        }
+      }
+    },
+    "captureSha256": {
+      "baseline": "e4a9583ea98b5b1e600f4dc901da51005513eb2dc2124191280c1c171a5873d4",
+      "engineOnly": "f4c8b6165b9c9c5033fc403ab466ae9d34c3856e15941c39c9287d51dfa687ac",
+      "joint": "cb5d9d49d582001e2c5eed6f9187982e6c20a4f47ad41c6914e85d73bcb39ac6",
+      "routerOnly": "7bea84a4b5ca2818d0a91e6d934431dd1704a6d9b53651cae26b327e02dbdd99"
+    },
+    "leanVerdict": {
+      "details": {
+        "arms": {
+          "baseline": {
+            "failed": 0,
+            "qualified": 109,
+            "qualityCompared": 720,
+            "qualityMismatches": 0,
+            "qualityQualified": 109
+          },
+          "engineOnly": {
+            "failed": 0,
+            "qualified": 652,
+            "qualityCompared": 720,
+            "qualityMismatches": 0,
+            "qualityQualified": 652
+          },
+          "joint": {
+            "failed": 0,
+            "qualified": 654,
+            "qualityCompared": 720,
+            "qualityMismatches": 0,
+            "qualityQualified": 654
+          },
+          "routerOnly": {
+            "failed": 0,
+            "qualified": 107,
+            "qualityCompared": 720,
+            "qualityMismatches": 0,
+            "qualityQualified": 107
+          }
+        },
+        "firstEngineContrast": 543,
+        "gpuMicrosecondsPerArm": 42000000,
+        "offeredPerArm": 720,
+        "qualityReferenceComplete": true,
+        "secondEngineContrast": 547
+      },
+      "reason": "replicated_engine_ledgers_conform",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
+  "gpuUuids": [
+    "GPU-2d326937-2022-f203-dc8c-78930725ddb6",
+    "GPU-795d1034-4710-7239-e33a-47996327dca3",
+    "GPU-6831ff9c-d3eb-2450-59bc-b56b372a37c2",
+    "GPU-005421b5-71c4-10e5-0206-b8a8e5e77864"
+  ],
+  "inputsManifestSha256": "b0a948730be64e1d41b4123d80346939de5874794387fdb55f94e70e49bef521",
+  "kind": "gb300-sglang-compact-serving-order",
+  "matchedPlanSha256": "3abc1489b16fadeda85ee220ee4cfbf521423bb688f077fc57d5749c0d8fd298",
+  "originalServingGate": {
+    "file": "gb300-sglang-decode-graph-pair-4093902-4093905.json",
+    "qualityClear": false,
+    "sha256": "39b08d27c5c42fa4323622c70681ffc4b1abb046277c1892febf5cd24258de18",
+    "status": "inconclusive"
+  },
+  "planSha256": "af0fe28ef93218d581e9dd26a948bdb33f7c55a075b9df6c1d6c809ef66e5331",
+  "priorPaddingProbe": {
+    "jobs": [
+      "4094734",
+      "4094736"
+    ],
+    "matchedFullPrefixPairs": [
+      {
+        "nineSlots": "exact",
+        "pairs": 64,
+        "twelveSlots": "known-alternate"
+      }
+    ],
+    "sha256": "c27a884e17c0d219bb6b906dd1016b67d5ff6f9ff6e980a4506609cd6d14e835"
+  },
+  "runtimeSha256": "fb15b0a95fbf6e58fc6c699e4f9e3013da90f967f8e88a8c39cd9dd32e668503",
+  "schemaVersion": 1,
+  "sequence": "abba",
+  "slurmJobId": "4095287"
+}
