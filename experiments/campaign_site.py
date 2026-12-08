@@ -15,8 +15,9 @@ from .collect_conditional_length_holdout import PREFIX as HOLDOUT_PREFIX
 from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
-from .collect_early_receive import PREFIX as EARLY_RECEIVE
+from .collect_early_receive import COHORTS as EARLY_RECEIVE_COHORTS, PREFIX as EARLY_RECEIVE
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
+from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
@@ -397,19 +398,30 @@ def snapshot(state: Path) -> dict:
                               "engineStepPaths", "receiveBoundaryLeanVerdict", "receivedInLaterStep")
                     job["result"] = {key: receipt[key] for key in fields if key in receipt}
             hardware_checks.append({"title": title, **job})
-    for order in ("abba", "baab"):
-        kind = EARLY_RECEIVE + order
-        if job := cluster_job(state, kind + ".json"):
-            tracker = read(state / (kind + ".json"))
-            job["collection"] = tracker.get("collection")
-            if job["collection"] == "checked":
-                checked = linked_result(state, kind, job, tracker)
-                if checked.get("kind") == EARLY_RECEIVE + "order":
-                    job["result"] = {key: checked[key] for key in ("qualityClear", "engagement", "signedAa", "signedContrasts")}
-                    job["result"]["arms"] = checked["comparison"]["arms"]
-            hardware_checks.append({"title": "GB300 early receive " + order.upper(), **job})
-    if pair := read(state / (EARLY_RECEIVE + "pair.json")):
-        hardware_checks.append({"title": "GB300 early receive replication", "state": "COMPLETED", "collection": "checked", "result": pair})
+    for prefix, rate in EARLY_RECEIVE_COHORTS.items():
+        title = f"GB300 early receive at {rate} requests/s" if rate else "GB300 early receive"
+        for order in ("abba", "baab"):
+            kind = prefix + order
+            if job := cluster_job(state, kind + ".json"):
+                tracker = read(state / (kind + ".json"))
+                job["collection"] = tracker.get("collection")
+                if job["collection"] == "checked":
+                    checked = linked_result(state, kind, job, tracker)
+                    if checked.get("kind") == EARLY_RECEIVE + "order":
+                        job["result"] = {key: checked[key] for key in ("qualityClear", "engagement", "signedAa", "signedContrasts")}
+                        job["result"]["arms"] = checked["comparison"]["arms"]
+                hardware_checks.append({"title": title + " " + order.upper(), **job})
+        if pair := read(state / (prefix + "pair.json")):
+            hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked", "result": pair})
+    if job := cluster_job(state, QWEN8B_REFERENCE + ".json"):
+        tracker = read(state / (QWEN8B_REFERENCE + ".json"))
+        job["collection"] = tracker.get("collection")
+        if job["collection"] == "checked":
+            checked = linked_result(state, QWEN8B_REFERENCE, job, tracker)
+            if checked.get("kind") == QWEN8B_REFERENCE:
+                job["result"] = {key: checked[key] for key in ("model", "status", "referenceOffers", "completedByArm",
+                                                              "isolatedByArm", "mismatchedOfferIds")}
+        hardware_checks.append({"title": "GB300 Qwen3-8B stock output qualification", **job})
     if job := cluster_job(state, TRT_STOCK_REFERENCE + ".json"):
         tracker = read(state / (TRT_STOCK_REFERENCE + ".json"))
         if tracker.get("collection") == "checked":

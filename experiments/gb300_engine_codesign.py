@@ -593,7 +593,9 @@ def main():
             != (16, 16, 4096, 0.35, 8)
             or not os.environ.get("DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT")):
         parser.error("the receive diagnostic requires the sealed stock P512/D512 baseline and both mounted probes")
-    launch_order = ["baseline"] if receive_diagnostic else args.arm_subset or args.order
+    reference_only = plan.get("earlyReceiveReference", False)
+    launch_order = (plan["calibrationOrder"] if reference_only else
+                    ["baseline"] if receive_diagnostic else args.arm_subset or args.order)
     block_probe_enabled = args.prefill_readiness_crossover and all(arm in PROBE_ON_ARMS for arm in launch_order)
     args.disaggregation |= args.split_role_budgets
     if plan.get("captureDecodeReadiness") or block_probe_enabled:
@@ -708,7 +710,7 @@ def main():
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))
     calibration_seal = {}
-    if "conditionalControlPolicy" in plan or early_receive:
+    if "conditionalControlPolicy" in plan or early_receive and not reference_only:
         calibration = args.output / "calibration"
         calibration.mkdir()
         calibration_args = SimpleNamespace(**{**vars(args), "output": calibration})

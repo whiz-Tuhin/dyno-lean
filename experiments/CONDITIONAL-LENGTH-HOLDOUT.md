@@ -71,6 +71,10 @@ The candidate qualified in all four comparisons on Qwen3-0.6B with vLLM 0.34.0, 
 
 The four gains were **47% to 188%** in exact-output SLO goodput. The smallest change was **+231** requests per window. The largest stock A/A change was **164**. Client p95 response latency improved **35.25 to 46.29 ms**, and the largest p95 inter-token regression was **0.65 ms**, within the **0.98 ms** stock A/A range. The paired result supports the one-prefill, one-decode recipe at this load. The next test should keep the gate and score fixed while varying the workload and checking GPU utilization and overlap.
 
+The held-out `--holdout-load` packet raises the offered rate from 72 to **96 requests/s**. It uses 20 repeats of the original 48 tokenized prompt and exact-output pairs for 960 offers across ten seconds. The 10.5-second scoring window, latency limits, model, split budgets, hardware exposure, overlay, fresh A/A starts, and two comparison orders stay fixed. This tests the established gain under more contention. [Held-out packet builder](prepare_early_receive.py)
+
+The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

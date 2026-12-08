@@ -13,7 +13,15 @@ stage=${2:?sealed early-receive stage}
 model=${3:-/lustre/share/coreai_dlalgo_ci/artifacts/model/qwen_qwen3-0.6b/hf/hf-c1899de_orig}
 (cd "$stage" && sha256sum --strict -c inputs.sha256)
 (cd "$runtime" && sha256sum --strict -c "$stage/runtime-inputs.sha256")
-printf '%s  %s\n' 660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd "$model/config.json" | sha256sum --strict -c
+model_receipt=
+if [[ -f "$stage/model-metadata.sha256" ]]; then
+    (cd "$model" && sha256sum --strict -c "$stage/model-metadata.sha256")
+    model_receipt=$(mktemp)
+    trap 'rm -f -- "$model_receipt"' EXIT
+    (cd "$model" && sha256sum config.json tokenizer.json model.safetensors.index.json model-*.safetensors) > "$model_receipt"
+else
+    printf '%s  %s\n' 660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd "$model/config.json" | sha256sum --strict -c
+fi
 unset DYNO_LEAN_GB300_IMAGE DYNO_LEAN_GB300_PYTHON_DIR DYNO_LEAN_GB300_PROBE_DIR
 unset DYNO_LEAN_GB300_PROBE_RECEIPT DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT
 export DYNO_LEAN_GB300_PYTHON_WHEEL="$runtime/work/build-4079104/artifacts/ai_dynamo-1.8.0-py3-none-any.whl"
@@ -25,4 +33,9 @@ bash "$stage/engine.sbatch" "$runtime" "$stage/runner" "$stage/plan.json" "$mode
   --base-budget 512 --engine-budget 512 --gpu-devices 0,1 --split-role-budgets --order "${order[@]}"
 output="$runtime/codesign-${SLURM_JOB_ID:?}"
 cp "$stage/plan.json" "$stage/inputs.sha256" "$output/"
-(cd "$output" && sha256sum plan.json inputs.sha256 input-sha256.txt gpus.csv arms/allocation.json arms/launch-receipt.json > trial.sha256)
+extra=()
+if [[ -n "$model_receipt" ]]; then
+    cp "$model_receipt" "$output/model-inputs.sha256"
+    extra+=(model-inputs.sha256)
+fi
+(cd "$output" && sha256sum plan.json inputs.sha256 input-sha256.txt gpus.csv arms/allocation.json arms/launch-receipt.json "${extra[@]}" > trial.sha256)

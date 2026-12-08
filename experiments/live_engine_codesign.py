@@ -31,6 +31,7 @@ PROBE_ON_ARMS = {"engineOnly", "joint"}
 SHA256 = re.compile(r"[0-9a-f]{64}")
 EARLY_RECEIVE_ORDERS = {"abba": ["baseline", "engineOnly", "joint", "routerOnly"],
                         "baab": ["engineOnly", "baseline", "routerOnly", "joint"]}
+EARLY_RECEIVE_HOLDOUT_LOAD = 96
 
 
 def early_receive_factors(arm: str) -> tuple[str, str]:
@@ -97,6 +98,12 @@ def load_plan(path: Path) -> tuple[dict, str]:
     if "conditionalDecisionLog" in plan and (not guarded or plan["conditionalDecisionLog"] != SHORT_LOAD_DECISION_LOG):
         raise ValueError("unexpected frontend logging policy for this experiment")
     early = plan.get("earlyReceiveCoreSha256")
+    holdout_load = plan.get("earlyReceiveLoadRps")
+    if "earlyReceiveLoadRps" in plan:
+        if (not early or type(holdout_load) is not int or holdout_load != EARLY_RECEIVE_HOLDOUT_LOAD
+                or plan["windowUs"] != 10_500_000 or len(plan["requests"]) != 10 * holdout_load
+                or any(row["arrivalUs"] != i * 1_000_000 // holdout_load for i, row in enumerate(plan["requests"]))):
+            raise ValueError("early-receive holdout needs the sealed ten-second offer schedule at 96 requests/s")
     if "earlyReceiveCoreSha256" in plan:
         if (not isinstance(early, str) or not SHA256.fullmatch(early) or plan.get("armOrder") not in EARLY_RECEIVE_ORDERS.values()
                 or plan.get("calibrationOrder") != ["baseline", "routerOnly"]
@@ -114,6 +121,11 @@ def load_plan(path: Path) -> tuple[dict, str]:
             raise ValueError("expected an opposed-order conditional route trial at fixed P512/D512")
     elif plan["routerBaseline"] == plan["routerCandidate"] or plan["engineBaseline"] == plan["engineCandidate"]:
         raise ValueError("both factors must change in their candidate conditions")
+    if "earlyReceiveReference" in plan:
+        if (plan["earlyReceiveReference"] is not True or not early or holdout_load is not None
+                or plan["concurrency"] != 1 or len(plan["requests"]) != 48
+                or any("expectedTokenSha256" in row for row in plan["requests"])):
+            raise ValueError("stock reference generation requires 48 isolated prompts with no inherited output reference")
     if "armOrder" in plan:
         order = plan["armOrder"]
         if not isinstance(order, list) or len(order) != len(ARMS) or any(

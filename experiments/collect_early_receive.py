@@ -13,11 +13,12 @@ from types import SimpleNamespace
 from dynosim.capture import json_bytes, sha256
 from .campaign_loop import DEFAULT_STATE, ROOT, now, write_json
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
-from .live_engine_codesign import EARLY_RECEIVE_ORDERS, compare, load_plan
+from .live_engine_codesign import EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS, compare, load_plan
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 
 
 PREFIX = "gb300-early-receive-"
+COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD}
 TRIAL = {"plan.json", "inputs.sha256", "input-sha256.txt", "gpus.csv", "arms/allocation.json", "arms/launch-receipt.json"}
 TAILS = ("ttftMs", "meanItlMs", "responseMs", "dispatchDelayMs")
 PAIRS = (("baseline", "engineOnly"), ("routerOnly", "joint"))
@@ -78,13 +79,15 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
             "signedContrasts": [ab["leanVerdict"]["details"][name] for name in ("firstEngineContrast", "secondEngineContrast")],
-            "calibration": aa, "comparison": ab}
+            "calibration": aa, "comparison": ab,
+            **({"offeredRate": plan["earlyReceiveLoadRps"]} if "earlyReceiveLoadRps" in plan else {})}
 
 
 def combine(records: list[dict]) -> dict:
     if ([row["sequence"] for row in records] != list(EARLY_RECEIVE_ORDERS)
             or len({row["slurmJobId"] for row in records}) != len(EARLY_RECEIVE_ORDERS)
             or records[0]["matchedInputs"] != records[1]["matchedInputs"]
+            or records[0].get("offeredRate") != records[1].get("offeredRate")
             or records[0]["comparison"]["measurement"] != records[1]["comparison"]["measurement"]):
         raise ValueError("paired evidence must use both allocations and one sealed runtime and workload")
     drift = max(abs(row["signedAa"]) for row in records)
@@ -114,18 +117,20 @@ def combine(records: list[dict]) -> dict:
     return {"kind": PREFIX + "pair", "status": status, "jobs": [row["slurmJobId"] for row in records],
             "matchedInputs": records[0]["matchedInputs"],
             "qualityClear": quality, "allCandidateStartsDispatchedEarly": engaged, "distinctGpuSets": disjoint,
-            "maxAbsAa": drift, "signedContrasts": pairs, "p95ChangeMs": tail_deltas, "p95WithinAa": tails_clear}
+            "maxAbsAa": drift, "signedContrasts": pairs, "p95ChangeMs": tail_deltas, "p95WithinAa": tails_clear,
+            **({"offeredRate": records[0]["offeredRate"]} if "offeredRate" in records[0] else {})}
 
 
-def collect_order(state: Path, sequence: str) -> dict | None:
-    tracker = state / (PREFIX + sequence + ".json")
+def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | None:
+    rate = COHORTS[prefix]
+    tracker = state / (prefix + sequence + ".json")
     if not tracker.is_file():
         return None
     job = json.loads(tracker.read_bytes())
     identifier = job["jobId"]
     if not identifier.isascii() or not identifier.isdecimal() or job["sequence"] != sequence:
         raise ValueError("invalid early-receive allocation tracker")
-    target = state / (PREFIX + sequence) / identifier
+    target = state / (prefix + sequence) / identifier
     target.mkdir(parents=True, exist_ok=True)
     with (target / "collect.lock").open("a") as lock:
         try:
@@ -139,7 +144,10 @@ def collect_order(state: Path, sequence: str) -> dict | None:
         if job["collection"] == "checked":
             if digest(saved) != job["resultSha256"]:
                 raise ValueError("retained early-receive result digest changed")
-            return json.loads(saved.read_bytes())
+            checked = json.loads(saved.read_bytes())
+            if checked.get("offeredRate") != rate:
+                raise ValueError("retained receipt belongs to a different offered load")
+            return checked
         stage = Path(job["staging"])
         if digest(stage / "inputs.sha256") != job["inputsManifestSha256"] or digest(stage / "plan.json") != job["planSha256"]:
             raise ValueError("the tracked early-receive packet changed")
@@ -171,6 +179,8 @@ def collect_order(state: Path, sequence: str) -> dict | None:
             checked = temp / "checked"
             try:
                 result = verify(captures, stage, checked, ROOT / ".lake/build/bin/dyno-lean", identifier, sequence)
+                if result.get("offeredRate") != rate:
+                    raise ValueError("collected early-receive receipt belongs to a different offered load")
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 write_json(target / "error.json", {"message": str(error)})
                 job.update(collection="check_failed", updatedAt=now())
@@ -183,12 +193,13 @@ def collect_order(state: Path, sequence: str) -> dict | None:
 
 
 def collect(state: Path) -> None:
-    rows = [collect_order(state, sequence) for sequence in EARLY_RECEIVE_ORDERS]
-    if all(rows):
-        result = combine(rows)
-        pair = state / (PREFIX + "pair.json")
-        if not pair.exists() or json.loads(pair.read_bytes()) != result:
-            write_json(pair, result)
+    for prefix in COHORTS:
+        rows = [collect_order(state, sequence, prefix) for sequence in EARLY_RECEIVE_ORDERS]
+        if all(rows):
+            result = combine(rows)
+            pair = state / (prefix + "pair.json")
+            if not pair.exists() or json.loads(pair.read_bytes()) != result:
+                write_json(pair, result)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ import subprocess
 
 from . import (
     campaign_loop, collect_conditional_length_holdout, collect_conditional_trial, collect_early_receive, collect_gb300_nixl_receive,
-    collect_loaded_decode_readiness, collect_rubin_agentx_prep, collect_rubin_agentx_serving,
+    collect_loaded_decode_readiness, collect_qwen8b_reference, collect_rubin_agentx_prep, collect_rubin_agentx_serving,
     collect_rubin_budget, collect_rubin_scheduler_issue, collect_short_load_build, collect_trtllm_prefill_overlap,
     collect_trtllm_stock_reference,
 )
@@ -70,7 +70,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "submissionValid", "replay", "qualitySmoke", "completedPhaseReceipts", "bothQualified",
                   "status", "loadedOffersPerPhase", "isolatedChecksExact", "reproducedAlternatives",
                   "boundedOffers", "medianNs", "workerAndSchedulerReportedSamePid", "engineStepPaths", "receiveBoundaryLeanVerdict",
-                  "receivedInLaterStep", "engagement", "maxAbsAa", "p95WithinAa", "allCandidateStartsDispatchedEarly")
+                  "receivedInLaterStep", "engagement", "maxAbsAa", "p95WithinAa", "allCandidateStartsDispatchedEarly", "offeredRate")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 
@@ -81,7 +81,8 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
                                      collect_rubin_budget.EXPERIMENT, collect_rubin_agentx_prep.EXPERIMENT,
                                      collect_rubin_agentx_serving.EXPERIMENT, collect_gb300_nixl_receive.KIND,
                                      collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.QUEUE_KIND,
-                                     *(collect_early_receive.PREFIX + sequence for sequence in ("abba", "baab")),
+                                     collect_qwen8b_reference.KIND,
+                                     *(prefix + sequence for prefix in collect_early_receive.COHORTS for sequence in ("abba", "baab")),
                                      *(prefix + seq for prefix in (collect_conditional_length_holdout.PREFIX,
                                                                    SHORT_LOAD_EXPERIMENT + "-")
                                        for seq in ("abba", "baab")))]
@@ -131,9 +132,8 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_trtllm_stock_reference.EXPERIMENT).glob("*/results.json"))[-3:])
     hardware.extend(sorted((state / collect_rubin_scheduler_issue.KIND).glob("*/results.json"))[-3:])
     hardware.extend(sorted((state / collect_short_load_build.TRACKER).glob("*/same-wheel-recipe.json"))[-3:])
-    early_pair = state / (collect_early_receive.PREFIX + "pair.json")
-    if early_pair.is_file():
-        hardware.append(early_pair)
+    early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
+    hardware.extend(path for path in early_pairs if path.is_file())
     return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving + hardware
 
 
@@ -248,7 +248,7 @@ def run(state: Path) -> int:
         for lane in (collect_conditional_trial, collect_trtllm_prefill_overlap, collect_trtllm_stock_reference,
                      collect_conditional_length_holdout, collect_rubin_budget, collect_short_load_build,
                      collect_rubin_agentx_prep, collect_rubin_agentx_serving, collect_rubin_scheduler_issue,
-                     collect_gb300_nixl_receive, collect_early_receive):
+                     collect_gb300_nixl_receive, collect_early_receive, collect_qwen8b_reference):
             try:
                 lane.collect(state)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
