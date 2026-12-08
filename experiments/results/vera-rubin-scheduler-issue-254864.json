@@ -1,0 +1,38 @@
+{
+  "kind": "vera-rubin-isolated-scheduler-diagnostic",
+  "slurmJobId": "254864",
+  "completedPhaseReceipts": [
+    "off"
+  ],
+  "bothQualified": false,
+  "arms": {
+    "off": {
+      "captureSha256": {
+        "after.prom": "9f2d44d8c6113f6d078b9fb83e6ee53a75b002a056e9fcf99d787227ac0b5494",
+        "before.prom": "62e738bd9cdfc2539a699b94d8803be9e6c9dffc5695de6573088904657a77ce",
+        "frontend.log": "2560de5fbbe460d3fe330f37c0911eb495a1b9abe52a8e8e3d6098babe4efc3b",
+        "gpu-uuids.txt": "5485a6daa82c8d73f21b6daed337700624c3c44b5c3dc49f661ae11d0995a1f1",
+        "imports.json": "4c7dfcc592eda7e234da7bb913ffe42dca07dfa16f0065c033b63bd2a359f102",
+        "offer.json": "db977c479d2c2489e8df6fa36653f0b87dc50fd1d1b380cb7370de9d90783011",
+        "probe_results.json": "4b0daa7fe0168a04e6884cf75c37777d0b0226ecf9a136d5ac36313859fdb2a3",
+        "worker.log": "04992eee4fb5f1cfbbfe4b55177e4c19d493dc183b46cda2a5dc839d4eaedb29"
+      },
+      "clientElapsedMs": 24686.622605,
+      "metricsSamples": 5,
+      "metricsSamplesAbove8192": 1,
+      "mode": "off",
+      "nativeRequestId": "f2d76f13-6cf2-4f49-8f23-07ec221589ef",
+      "prometheusTokenSum": 983048,
+      "sameSettingHistoricalVisibleControl": false,
+      "visibleTextSha256": "786e9b4cc5ed63f901a29f99b031e5b164e45d3f566fc1608c33f771f227f4a5"
+    }
+  },
+  "captureSha256": {
+    "inputs.sha256": "bf4f6f1a3a24b803fb683fb4854ac5382087f1086b9bee735751a23c713ed53f",
+    "diagnostic.json": "e246ba9306c4b8332cdce1d166d183ec4fe7da7d662d5cf0a2d61b393d047ca2",
+    "workload.json": "11351ef32c3b6588e31826b062d17cdaa88145dcd87bc1940a4dec5698fc24b3",
+    "gpus.csv": "55cb2b2d0eef526a92b2039298a089e3ffa188a9796259d29c83b2ac986900fd",
+    "image-check.txt": "76a2a249a22a42b70a14e85d1b3de169513be13a52ec844dac15e078e30af05c",
+    "model-check.txt": "8d284cad050df6995836e577f3732183e304a226c28144a05ffaa5746169f57f"
+  }
+}
