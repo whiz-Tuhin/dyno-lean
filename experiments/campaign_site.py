@@ -11,10 +11,12 @@ from statistics import median
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import agentx_dashboard, campaign_dashboard, campaign_loop, campaign_portfolio, campaign_serving, live_engine_codesign
+from .collect_conditional_length_holdout import PREFIX as HOLDOUT_PREFIX
 from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
+from .collect_trtllm_prefill_overlap import CHECKED as TRT_OVERLAP_VERDICTS, EXPERIMENT as TRT_OVERLAP
 from .collect_loaded_decode_readiness import (
     CROSSOVER_RESULTS, CROSSOVER_TRACKER, RESULTS as LOADED_READINESS_RESULTS, TRACKER as LOADED_READINESS_TRACKER,
     RUBIN_RESULTS, RUBIN_TRACKER, SGLANG_RESULTS, SGLANG_REVERSE_RESULTS, SGLANG_REVERSE_TRACKER, SGLANG_TRACKER,
@@ -40,22 +42,85 @@ def cluster_job(state: Path, filename: str) -> dict | None:
     return None
 
 
+def linked_result(state: Path, directory: str, job: dict, descriptor: dict) -> dict:
+    path = state / directory / str(job["jobId"]) / "checked/results.json"
+    try:
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() == descriptor.get("resultSha256"):
+            result = json.loads(raw)
+            if (isinstance(result, dict) and result.get("slurmJobId") == job["jobId"]
+                    and result.get("planSha256") == descriptor.get("planSha256")):
+                return result
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def conditional_holdout(state: Path, order: str) -> dict | None:
+    directory = HOLDOUT_PREFIX + order
+    tracker = directory + ".json"
+    job = cluster_job(state, tracker)
+    if job is None:
+        return None
+    descriptor = campaign_dashboard.read_json(state / tracker)
+    job["collection"] = descriptor.get("collection")
+    if job["collection"] != "checked":
+        return job
+    result = linked_result(state, directory, job, descriptor)
+    if not result:
+        return job
+    calibration = result["serving"]["calibration"]
+    comparison = result["serving"]["comparison"]
+    if any(block["leanVerdict"]["status"] != "accepted" for block in (calibration, comparison)):
+        return job
+    arms = comparison["arms"]
+    job["result"] = {
+        "staticCalibration": [calibration["arms"][arm]["qualified"] for arm in ("baseline", "engineOnly")],
+        "pairs": [{"baseline": arms[a]["qualified"], "candidate": arms[b]["qualified"],
+                   "baselineMismatches": arms[a]["qualityMismatches"], "candidateMismatches": arms[b]["qualityMismatches"],
+                   "routeChanges": sum(row["offers"] for row in cells if row["static"] != row["load"]) if cells else None}
+                  for (a, b), cells in zip((("baseline", "routerOnly"), ("engineOnly", "joint")),
+                                           result["routeCells"], strict=True)],
+        "qualityClear": result["qualityClear"],
+        "routesChecked": not result["routeQualificationErrors"],
+        "aboveLocalAa": descriptor["aboveLocalAa"],
+    }
+    return job
+
+
+def trtllm_overlap(state: Path) -> dict | None:
+    tracker = TRT_OVERLAP + ".json"
+    job = cluster_job(state, tracker)
+    if job is None:
+        return None
+    descriptor = campaign_dashboard.read_json(state / tracker)
+    job["collection"] = descriptor.get("collection")
+    if job["collection"] not in {"checked", "unengaged"}:
+        return job
+    result = linked_result(state, TRT_OVERLAP, job, descriptor)
+    if result.get("kind") != TRT_OVERLAP or result.get("status") not in TRT_OVERLAP_VERDICTS:
+        return job
+    keys = ("completed", "completionTokenMismatches", "exactSloQualified", "matchedTtftP95Us", "matchedMeanItlP95Us")
+    job["result"] = {
+        "status": result["status"],
+        "baselineExactSloSpread": result["baselineExactSloSpread"],
+        "pairs": result["pairs"],
+        "phases": {arm: {key: metrics[key] for key in keys} | {
+            "engaged": metrics["engagement"]["engaged"],
+            "prefillIterations": metrics["engagement"]["prefillIterations"],
+        } for arm, metrics in result["phases"].items()},
+    }
+    return job
+
+
 def conditional_run(state: Path, tracker: str) -> dict | None:
     job = cluster_job(state, tracker)
     descriptor = campaign_dashboard.read_json(state / tracker)
     if job is None or descriptor.get("collection") != "checked":
         return job
-    path = state / CONDITIONAL_RESULTS / job["jobId"] / "checked/results.json"
-    try:
-        raw = path.read_bytes()
-    except OSError:
-        return job
-    if hashlib.sha256(raw).hexdigest() != descriptor.get("resultSha256"):
-        return job
-    receipt = json.loads(raw)
+    receipt = linked_result(state, CONDITIONAL_RESULTS, job, descriptor)
     ledger = receipt.get("serving", {}).get("leanVerdict", {})
-    if (receipt.get("slurmJobId") == job["jobId"] and receipt.get("planSha256") == descriptor.get("planSha256")
-            and receipt.get("sequence") == descriptor.get("sequence")
+    if (receipt.get("sequence") == descriptor.get("sequence")
             and ledger.get("reason") == "replicated_router_ledgers_conform"
             and ledger.get("status") == "accepted"):
         details = ledger["details"]
@@ -288,14 +353,17 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "GB300 conditional prefill/decode A/B", **conditional})
     if conditional_repeat:
         hardware_checks.append({"title": "Independent GB300 conditional routing repeat", **conditional_repeat})
-    for tracker, title in (
-        ("gb300-conditional-length-build.json", "GB300 prompt-length comparator ARM64 build"),
-        ("gb300-conditional-length-abba.json", "GB300 prompt-length holdout"),
-        ("gb300-conditional-length-baab.json", "GB300 prompt-length holdout repeat"),
-        ("gb300-trtllm-prefill-overlap.json", "GB300 TensorRT-LLM prefill overlap"),
+    length_holdouts = {order: conditional_holdout(state, order) for order in ("abba", "baab")}
+    trt_overlap = trtllm_overlap(state)
+    for title, job in (
+        ("GB300 prompt-length holdout", length_holdouts["abba"]),
+        ("GB300 prompt-length holdout repeat", length_holdouts["baab"]),
+        ("GB300 TensorRT-LLM prefill overlap", trt_overlap),
     ):
-        if job := cluster_job(state, tracker):
-            hardware_checks.append({"title": title, **job})
+        if job:
+            hardware_checks.append({"title": title, **{key: val for key, val in job.items() if key != "result"}})
+    if job := cluster_job(state, "gb300-conditional-length-build.json"):
+        hardware_checks.append({"title": "GB300 prompt-length comparator ARM64 build", **job})
     for job, directory, title in (
         (sglang_loaded, SGLANG_RESULTS, "GB300 SGLang 72 requests/s"),
         (sglang_reverse, SGLANG_REVERSE_RESULTS, "GB300 SGLang 72 requests/s, reverse order"),
@@ -632,7 +700,8 @@ def snapshot(state: Path) -> dict:
             "veraRubin": {key: rubin.get(key) for key in ("status", "workloads", "updatedAt")} if rubin else None,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks, "gb300ConditionalRoutes": conditional, "veraRubinBatchBudget": rubin_budget,
-            "gb300ConditionalRoutesRepeat": conditional_repeat}
+            "gb300ConditionalRoutesRepeat": conditional_repeat, "gb300ConditionalLengthHoldout": length_holdouts,
+            "gb300TrtllmPrefillOverlap": trt_overlap}
 
 
 class NoRedirects(HTTPRedirectHandler):
