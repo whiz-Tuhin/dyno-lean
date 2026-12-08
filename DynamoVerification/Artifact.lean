@@ -477,6 +477,23 @@ def checkPassiveHandoffArtifacts (workload observations : Json) : Verdict :=
       ⟨.accepted, "passive_handoff_timeline_conforms", details, none⟩
     else ⟨.rejected, "invalid_passive_handoff_timeline", [], none⟩
 
+def checkReadyFirstArtifacts (observations : Json) : Verdict :=
+  let decoded : Except String Bool := do
+    header observations "ready-first-token-comparison"
+    let runtime : Bool ← field observations "runtimeClear"
+    let tails : Bool ← field observations "tailsClear"
+    let firstToken : List Int ← field observations "firstTokenControlsUs"
+    let goodput : List Int ← field observations "goodputControls"
+    let pairs ← rows observations "contrasts" fun row => do
+      let contrast : HandoffWake.PriorityContrast := ⟨← field row "emitted", ← field row "firstTokenDeltaUs",
+        ← field row "goodputDelta"⟩
+      pure contrast
+    return HandoffWake.checkPriority runtime tails firstToken goodput pairs
+  match decoded with
+  | .error message => invalidInput message
+  | .ok true => ⟨.accepted, "first_token_priority_qualifies", [], none⟩
+  | .ok false => ⟨.inconclusive, "first_token_priority_did_not_clear_gate", [], none⟩
+
 private def checkPickerCases (json : Json) : Except String Verdict := do
   header json "worker-picker-sampling"
   let cases ← rows json "cases" fun value => do

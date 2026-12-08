@@ -259,4 +259,30 @@ theorem FirstOutput.accountsForPostForward (out : FirstOutput) (row : PassiveTim
   simp [FirstOutput.valid] at valid
   omega
 
+structure PriorityContrast where
+  emitted : Nat
+  firstTokenDeltaUs : Int
+  goodputDelta : Int
+
+def controlDrift (controls : List Int) : Int :=
+  Int.ofNat (controls.foldl (fun worst delta => max worst delta.natAbs) 0)
+
+def PriorityContrast.withinGate (row : PriorityContrast) (firstTokenDrift goodputDrift : Int) : Bool :=
+  decide (0 < row.emitted ∧ row.firstTokenDeltaUs < -firstTokenDrift ∧ -goodputDrift ≤ row.goodputDelta)
+
+theorem PriorityContrast.keepsGoodput (row : PriorityContrast) (firstTokenDrift goodputDrift : Int)
+    (qualified : row.withinGate firstTokenDrift goodputDrift = true) : -goodputDrift ≤ row.goodputDelta := by
+  simp [PriorityContrast.withinGate] at qualified
+  exact qualified.2.2
+
+def checkPriority (runtimeClear tailsClear : Bool) (firstTokenControls goodputControls : List Int)
+    (contrasts : List PriorityContrast) : Bool :=
+  runtimeClear && tailsClear && firstTokenControls.length == 2 && goodputControls.length == 2 &&
+    contrasts.length == 4 && contrasts.all (fun row =>
+      row.withinGate (controlDrift firstTokenControls) (controlDrift goodputControls))
+
+example : checkPriority true true [12, -18] [1, -4] (List.replicate 4 ⟨6, -19, -4⟩) = true := by decide
+example : checkPriority true true [12, -18] [1, -4] (List.replicate 4 ⟨6, -18, -4⟩) = false := by decide
+example : checkPriority true true [12, -18] [1, -4] (List.replicate 4 ⟨0, -19, -4⟩) = false := by decide
+
 end DynamoVerification.HandoffWake

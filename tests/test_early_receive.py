@@ -6,6 +6,7 @@ from threading import Thread
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
+from queue import SimpleQueue
 
 from experiments.check_passive_handoff import compare_pairs, forward_bounds, output_bounds
 from experiments.gb300_engine_codesign import flush_readiness
@@ -16,6 +17,41 @@ from experiments.vllm_first_output import FirstOutput
 
 
 class EarlyReceiveTests(unittest.TestCase):
+    def test_first_token_priority_only_inspects_cpu_samples_after_the_copy_is_ready(self):
+        class Output(SimpleNamespace):
+            pass
+
+        class Future(SimpleNamespace):
+            pass
+
+        gate = object.__new__(ReceiveGate)
+        gate.enabled, gate.first_output_mode = True, "1"
+        gate.future_type, gate.output_type, gate.running = Future, Output, "running"
+        ready = Mock(return_value=False)
+        samples = Mock()
+        samples.__getitem__ = Mock(side_effect=[1, 0])
+        output = Output(copy_event=SimpleNamespace(query=ready), pending_aux_output=None, _has_fault=None,
+                        get_kv_connector_output=lambda: None, num_sampled_tokens_np=samples,
+                        model_runner_output=SimpleNamespace(req_ids=("retired", "retry", "started", "masked", "stale")))
+        live = SimpleNamespace(status="running", num_output_tokens=0, num_stale_output_tokens=0)
+        core = SimpleNamespace(batch_queue=deque([(Future(async_output=output),)]), check_for_draft_tokens=False,
+                               aborts_queue=SimpleQueue(), scheduler=SimpleNamespace(requests={"retry": live, "masked": live,
+                               "stale": SimpleNamespace(status="running", num_output_tokens=0, num_stale_output_tokens=1),
+                               "started": SimpleNamespace(status="running", num_output_tokens=1, num_stale_output_tokens=0)}))
+        self.assertEqual(gate.ready_first_tokens(core), frozenset())
+        samples.__getitem__.assert_not_called()
+        ready.return_value = True
+        self.assertEqual(gate.ready_first_tokens(core), frozenset({"retry"}))
+        self.assertEqual([call.args for call in samples.__getitem__.call_args_list], [(1,), (3,)])
+        core.aborts_queue.put("retry")
+        self.assertEqual(gate.ready_first_tokens(core), frozenset())
+        self.assertEqual(ready.call_count, 2)
+        gate.first_output = (0, 0, 0)
+        out = SimpleNamespace(outputs=[SimpleNamespace(request_id="retry", new_token_ids=[7]),
+                                       SimpleNamespace(request_id="retired", new_token_ids=[5])])
+        gate.record_first_output({"retry", "masked"}, {0: out})
+        self.assertEqual(gate.first_output, (1, 2, 1))
+
     def test_output_copy_tracks_the_live_native_attempt_and_its_producer_pass(self):
         gpu = SimpleNamespace(clock_start=1, closed=False, stream=SimpleNamespace(device=0))
         output = FirstOutput(gpu)
@@ -140,6 +176,7 @@ class EarlyReceiveTests(unittest.TestCase):
             gate = object.__new__(ReceiveGate)
             gate.fifo, gate.output = path / "scores.fifo", path
             gate.enabled, gate.copy_pending, gate.early = True, 1, (1, 2, 1)
+            gate.first_output_mode = None
             gate.scheduler_capacity = (32, 24)
             os.mkfifo(gate.fifo, 0o600)
             thread = Thread(target=gate.snapshot, daemon=True)

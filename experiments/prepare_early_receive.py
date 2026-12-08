@@ -80,7 +80,7 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
           qwen8b_reference: bool = False, qwen8b_inputs: Path | None = None,
           decode_capacity: bool = False, fixed_decode_crossover: bool = False, stream_timing: bool = False,
           device_trace: bool = False, passive_handoff: Path | None = None, forward_events: Path | None = None,
-          first_output: Path | None = None) -> None:
+          first_output: Path | None = None, priority_output: bool = False) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
@@ -88,13 +88,14 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
         raise ValueError("forward events require the pinned passive handoff worker")
     if first_output is not None and forward_events is None:
         raise ValueError("first output requires the pinned forward runner")
-    fixed_limit = FIXED_DECODE_LIMIT if fixed_decode_crossover or stream_timing or device_trace or passive_handoff else None
+    fixed_limit = FIXED_DECODE_LIMIT if any((fixed_decode_crossover, stream_timing, device_trace, passive_handoff,
+                                           priority_output)) else None
     with TemporaryDirectory(dir=output.parent) as folder:
         common = Path(folder) / "common"
         common.mkdir()
         core = compose_core(core_source, capture_capacity=decode_capacity or fixed_limit is not None,
                             device_trace=device_trace, passive_handoff=passive_handoff is not None,
-                            first_output=first_output is not None)
+                            first_output=first_output is not None, priority_output=priority_output)
         (common / "core.py").write_bytes(core)
         worker = instrument_worker(passive_handoff) if passive_handoff is not None else None
         if worker is not None:
@@ -117,8 +118,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
             shutil.copyfile(ROOT / "experiments/ops" / name, common / target)
         packet = Path(folder) / "packet"
         packet.mkdir()
-        router, engine_baseline = early_receive_factors("baseline", decode_capacity, fixed_limit)
-        _, engine_candidate = early_receive_factors("engineOnly", decode_capacity, fixed_limit)
+        router, engine_baseline = early_receive_factors("baseline", decode_capacity, fixed_limit, priority_trial=priority_output)
+        _, engine_candidate = early_receive_factors("engineOnly", decode_capacity, fixed_limit, priority_trial=priority_output)
         orders = {"reference": EARLY_RECEIVE_ORDERS["abba"]} if qwen8b_reference else EARLY_RECEIVE_ORDERS
         for sequence, order in orders.items():
             phase = packet / sequence
@@ -133,6 +134,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
                 plan["earlyReceiveDecodeCapacity"] = True
             if fixed_limit is not None:
                 plan["earlyReceiveFixedDecodeLimit"] = fixed_limit
+            if priority_output:
+                plan["earlyReceivePriorityTrial"] = True
             if stream_timing:
                 plan["captureStreamDetails"] = True
             if device_trace:
@@ -175,6 +178,7 @@ if __name__ == "__main__":
     mode.add_argument("--stream-timing", action="store_true")
     mode.add_argument("--device-trace", action="store_true")
     mode.add_argument("--passive-handoff", type=Path, metavar="PINNED_BASE_WORKER")
+    mode.add_argument("--priority-output", action="store_true")
     parser.add_argument("--forward-events", type=Path, metavar="PINNED_GPU_MODEL_RUNNER")
     parser.add_argument("--first-output", type=Path, metavar="PINNED_ASYNC_UTILS")
     args = parser.parse_args()
@@ -182,4 +186,4 @@ if __name__ == "__main__":
           qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs, decode_capacity=args.decode_capacity,
           fixed_decode_crossover=args.fixed_decode_crossover, stream_timing=args.stream_timing,
           device_trace=args.device_trace, passive_handoff=args.passive_handoff, forward_events=args.forward_events,
-          first_output=args.first_output)
+          first_output=args.first_output, priority_output=args.priority_output)

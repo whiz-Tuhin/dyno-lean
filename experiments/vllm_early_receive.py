@@ -12,15 +12,20 @@ from .vllm_nixl_receive_probe import CORE_SOURCE_SHA256, patch_source
 BEFORE = "early-receive-before.json"
 AFTER = "early-receive-after.json"
 FIELDS = ("receiveBatches", "copyPending", "earlyBatches", "earlyRequests", "earlyDispatchedRequests")
+FIRST_OUTPUT_ENV = "DYNO_LEAN_READY_FIRST_TOKEN"
+FIRST_OUTPUT_FIELDS = ("batches", "eligibleRequests", "emittedRequests")
 
 
 class ReceiveGate:
-    def __init__(self, mode: str, fifo: Path, output: Path, scheduler_capacity: tuple[int, int] | None):
+    def __init__(self, mode: str, fifo: Path, output: Path, scheduler_capacity: tuple[int, int] | None,
+                 first_output_mode: str | None = None):
         self.enabled = mode == "1"
         self.fifo, self.output = fifo, output
         self.copy_pending = 0
         self.early = (0, 0, 0)
         self.scheduler_capacity = scheduler_capacity
+        self.first_output_mode = first_output_mode
+        self.first_output = (0, 0, 0)
         from vllm.v1.executor.uniproc_executor import AsyncOutputFuture
         from vllm.v1.request import RequestStatus
         from vllm.v1.worker.gpu.async_utils import AsyncOutput
@@ -28,6 +33,7 @@ class ReceiveGate:
         self.future_type = AsyncOutputFuture
         self.output_type = AsyncOutput
         self.waiting = RequestStatus.WAITING_FOR_REMOTE_KVS
+        self.running = RequestStatus.RUNNING
         Thread(target=self.snapshot, daemon=True, name="dyno-lean-early-receive").start()
 
     @classmethod
@@ -37,9 +43,12 @@ class ReceiveGate:
             return None
         if mode not in {"0", "1"}:
             raise ValueError("expected early receive setting 0 or 1")
+        first_output_mode = os.environ.get(FIRST_OUTPUT_ENV)
+        if first_output_mode is not None and (first_output_mode not in {"0", "1"} or mode != "1"):
+            raise ValueError("the first-token output comparison requires early receive in both arms")
         capacity = (scheduler.max_num_running_reqs, scheduler.max_num_active_reqs) if scheduler is not None else None
         return cls(mode, Path(os.environ["DYNO_LEAN_EARLY_RECEIVE_FIFO"]),
-                   Path(os.environ["DYNO_LEAN_EARLY_RECEIVE_OUTPUT"]), capacity)
+                   Path(os.environ["DYNO_LEAN_EARLY_RECEIVE_OUTPUT"]), capacity, first_output_mode)
 
     def snapshot(self) -> None:
         for name in (BEFORE, AFTER):
@@ -60,10 +69,13 @@ class ReceiveGate:
             record = {"schemaVersion": 1, "enginePid": os.getpid(), "enabled": self.enabled, "counts": counts}
             if self.scheduler_capacity is not None:
                 record["schedulerCapacity"] = self.scheduler_capacity
+            if self.first_output_mode is not None:
+                record["firstOutput"] = {"enabled": self.first_output_mode == "1",
+                                         **dict(zip(FIRST_OUTPUT_FIELDS, self.first_output))}
             temp.write_bytes(json_bytes(record))
             temp.replace(target)
 
-    def ready_requests(self, engine) -> frozenset[str] | None:
+    def oldest_async_output(self, engine):
         if not self.enabled or not engine.batch_queue or len(engine.batch_queue) != 1 or engine.check_for_draft_tokens:
             return None
         future = engine.batch_queue[-1][0]
@@ -71,6 +83,12 @@ class ReceiveGate:
             return None
         output = future.async_output
         if type(output) is not self.output_type or output.pending_aux_output is not None or output._has_fault is not None:
+            return None
+        return output
+
+    def ready_requests(self, engine) -> frozenset[str] | None:
+        output = self.oldest_async_output(engine)
+        if output is None:
             return None
         kv = output.get_kv_connector_output()
         if not kv or not kv.finished_recving or kv.finished_sending or kv.failed_recving or kv.invalid_block_ids:
@@ -83,6 +101,30 @@ class ReceiveGate:
             return None
         return frozenset(kv.finished_recving)
 
+    def ready_first_tokens(self, engine) -> frozenset[str]:
+        if self.first_output_mode != "1" or not engine.aborts_queue.empty():
+            return frozenset()
+        output = self.oldest_async_output(engine)
+        if output is None:
+            return frozenset()
+        kv = output.get_kv_connector_output()
+        if kv and (kv.finished_recving or kv.finished_sending or kv.failed_recving or kv.invalid_block_ids):
+            return frozenset()
+        requests = engine.scheduler.requests
+        candidates = [(index, attempt) for index, attempt in enumerate(output.model_runner_output.req_ids)
+                      if (request := requests.get(attempt)) is not None and request.status == self.running
+                      and request.num_output_tokens == 0 and not request.num_stale_output_tokens]
+        if not candidates or not output.copy_event.query():
+            return frozenset()
+        # The event guards the CPU view of the asynchronous output copy.
+        return frozenset(attempt for index, attempt in candidates if output.num_sampled_tokens_np[index] > 0)
+
+    def record_first_output(self, eligible, outputs) -> None:
+        emitted = {out.request_id for batch in (outputs or {}).values() for out in batch.outputs
+                   if out.request_id in eligible and out.new_token_ids}
+        batches, candidates, successes = self.first_output
+        self.first_output = (batches + 1, candidates + len(eligible), successes + len(emitted))
+
     def record_drained(self, requests: int) -> None:
         batches, drained, dispatched = self.early
         self.early = (batches + 1, drained + requests, dispatched)
@@ -93,7 +135,7 @@ class ReceiveGate:
 
 
 def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: bool = False,
-                 passive_handoff: bool = False, first_output: bool = False) -> bytes:
+                 passive_handoff: bool = False, first_output: bool = False, priority_output: bool = False) -> bytes:
     raw = source.read_bytes()
     if sha256(raw) != CORE_SOURCE_SHA256:
         raise ValueError("EngineCore does not match the measured GB300 image source")
@@ -115,6 +157,12 @@ def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: 
     code = code[:start] + "    " + batch + code[end:]
     step = "        outputs, model_executed = self.step_fn()"
     scheduler = "self.scheduler" if capture_capacity else ""
+    priority_step = ("        elif gate is not None and (first_tokens := gate.ready_first_tokens(self)):\n"
+                     "            ready_outputs, _ = self.step_with_batch_queue(receive_only=True)\n"
+                     "            gate.record_first_output(first_tokens, ready_outputs)\n"
+                     "            for ready_output in ready_outputs.items() if ready_outputs else ():\n"
+                     "                self.output_queue.put_nowait(ready_output)\n"
+                     "            outputs, model_executed = self.step_fn()\n") if priority_output else ""
     code = patch_source(code, (
         (imports, "from experiments.vllm_early_receive import ReceiveGate\n" + imports),
         (init, init + f"\n        self._early_receive = ReceiveGate.from_env({scheduler})"),
@@ -125,7 +173,7 @@ def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: 
                "            for ready_output in ready_outputs.items() if ready_outputs else ():\n"
                "                self.output_queue.put_nowait(ready_output)\n"
                "            outputs, model_executed = self.step_with_batch_queue(early_receives=receives)\n"
-               "        else:\n    " + step),
+               + priority_step + "        else:\n    " + step),
     ), source.name)
     decode_init = "        self._early_receive = ReceiveGate.from_env(self.scheduler)"
     remember = "        frontend_hashes = frontend_block_hashes(request, self.prefix_hash_config)"
@@ -193,7 +241,8 @@ def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: 
     ), source.name)
 
 
-def observed_delta(directory: Path, expected: bool, *, capacity: tuple[int, int] | None = None) -> dict:
+def observed_delta(directory: Path, expected: bool, *, capacity: tuple[int, int] | None = None,
+                   priority: bool | None = None) -> dict:
     initial, final = [json.loads((directory / name).read_bytes()) for name in (BEFORE, AFTER)]
     for row in (initial, final):
         counts = row["counts"]
@@ -208,4 +257,17 @@ def observed_delta(directory: Path, expected: bool, *, capacity: tuple[int, int]
             or counts["earlyBatches"] > counts["earlyRequests"]
             or counts["earlyDispatchedRequests"] > counts["earlyRequests"]):
         raise ValueError("inconsistent early-receive accounting")
+    if priority is not None:
+        prior, after = (frame["firstOutput"] for frame in (initial, final))
+        for frame in (prior, after):
+            if (frame.keys() != {"enabled", *FIRST_OUTPUT_FIELDS} or frame["enabled"] is not priority
+                    or any(type(frame[key]) is not int or frame[key] < 0 for key in FIRST_OUTPUT_FIELDS)):
+                raise ValueError("invalid first-token priority counter snapshot")
+        delta = {key: after[key] - prior[key] for key in FIRST_OUTPUT_FIELDS}
+        if (min(delta.values()) < 0 or (not priority and any(delta.values()))
+                or max(delta["batches"], delta["emittedRequests"]) > delta["eligibleRequests"]):
+            raise ValueError("inconsistent first-token priority accounting")
+        counts["firstOutput"] = delta
+    elif any("firstOutput" in frame for frame in (initial, final)):
+        raise ValueError("unexpected first-token priority counters")
     return counts

@@ -32,11 +32,12 @@ DEVICE_COHORT = PREFIX + "fixed24-device-"
 PASSIVE_COHORT = PREFIX + "fixed24-passive-"
 FORWARD_COHORT = PREFIX + "fixed24-forward-"
 OUTPUT_COHORT = PREFIX + "fixed24-output-"
+PRIORITY_COHORT = PREFIX + "fixed24-priority-"
 COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FIXED24_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            STREAM_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, DEVICE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            PASSIVE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FORWARD_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
-           OUTPUT_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD}
+           OUTPUT_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, PRIORITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD}
 TRIAL = {"plan.json", "inputs.sha256", "input-sha256.txt", "gpus.csv", "arms/allocation.json", "arms/launch-receipt.json"}
 TAILS = ("ttftMs", "meanItlMs", "responseMs", "dispatchDelayMs")
 PAIRS = (("baseline", "engineOnly"), ("routerOnly", "joint"))
@@ -224,6 +225,9 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                    "comparison": compare_handoff_pairs(trial, PAIRS, all_offers, **traces)}
     quality = all(score["qualityReferenceComplete"] and all(row["qualityMismatches"] == 0
                   for row in score["arms"].values()) for score in (aa, ab))
+    if plan.get("earlyReceivePriorityTrial"):
+        quality = quality and all(row["completed"] == len(plan["requests"]) and row["failed"] == 0
+                                  for trial in (aa, ab) for row in trial["arms"].values())
     engagement = {arm: result["earlyReceive"] for arm, result in ab["gb300"]["arms"].items()}
     capacity_evidence = {}
     fixed_limit = plan.get("earlyReceiveFixedDecodeLimit")
@@ -251,7 +255,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                                                         "nativeCoreSha256", "modelConfigSha256", "runtimeInputSha256",
                                                         "earlyReceiveModelReferenceSha256", "captureStreamDetails",
                                                         "earlyReceiveDeviceTrace", "earlyReceiveHandoffWorkerSha256",
-                                                        "earlyReceiveForwardRunnerSha256", "earlyReceiveFirstOutputSha256")
+                                                        "earlyReceiveForwardRunnerSha256", "earlyReceiveFirstOutputSha256",
+                                                        "earlyReceivePriorityTrial")
                               if key in plan},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
@@ -262,6 +267,18 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             **({"passiveTiming": handoff} if handoff is not None else {}),
             **({evidence_key: capacity_evidence} if capacity_evidence else {}),
             **({"offeredRate": plan["earlyReceiveLoadRps"]} if "earlyReceiveLoadRps" in plan else {})}
+
+
+def check_priority_gate(trial: dict) -> dict:
+    with TemporaryDirectory() as directory:
+        input_file = Path(directory) / "priority.json"
+        input_file.write_bytes(json_bytes(trial))
+        checked = subprocess.run([ROOT / ".lake/build/bin/dyno-lean", "check-ready-first", input_file],
+                                 capture_output=True, timeout=15)
+        verdict = json.loads(checked.stdout)
+        if (checked.returncode, verdict["status"]) not in {(0, "accepted"), (3, "inconclusive")}:
+            raise ValueError("Lean could not check the first-token priority comparison")
+        return verdict
 
 
 def combine(records: list[dict]) -> dict:
@@ -297,6 +314,7 @@ def combine(records: list[dict]) -> dict:
     tails_clear = all(None not in row["comparison"] + row["calibration"]
                       and max(row["comparison"]) <= max(map(abs, row["calibration"])) for row in tail_deltas.values())
     device_diagnostic = records[0]["matchedInputs"].get("earlyReceiveDeviceTrace")
+    priority_trial = records[0]["matchedInputs"].get("earlyReceivePriorityTrial", False)
     passive_diagnostic = records[0]["matchedInputs"].get("earlyReceiveHandoffWorkerSha256")
     forward_diagnostic = records[0]["matchedInputs"].get("earlyReceiveForwardRunnerSha256")
     output_diagnostic = records[0]["matchedInputs"].get("earlyReceiveFirstOutputSha256")
@@ -305,9 +323,30 @@ def combine(records: list[dict]) -> dict:
         and (not output_diagnostic or pair["outputEvents"]["coverageClear"])
         for row in records for phase in ("calibration", "comparison")
         for pair in row["passiveTiming"][phase])
+    ready_first = None
+    if priority_trial:
+        counters = {row["sequence"]: {arm: evidence["firstOutput"] for arm, evidence in row["engagement"].items()}
+                    for row in records}
+        emissions = [arms[candidate]["emittedRequests"] for arms in counters.values() for _, candidate in PAIRS]
+        ttft = {phase: [round(delta * 1_000) for delta in values] if None not in values else []
+                for phase, values in tail_deltas["ttftMs"].items()}
+        controls, deltas = ttft["calibration"], ttft["comparison"]
+        trial = {"schemaVersion": 1, "kind": "ready-first-token-comparison", "tailsClear": tails_clear,
+                 "runtimeClear": quality and engaged and capacity_engaged and disjoint,
+                 "firstTokenControlsUs": controls, "goodputControls": [row["signedAa"] for row in records],
+                 "contrasts": [{"emitted": count, "firstTokenDeltaUs": delta, "goodputDelta": goodput}
+                               for count, delta, goodput in zip(emissions, deltas, pairs)]}
+        ready_first = {"engaged": min(emissions) > 0, "arms": counters,
+                       "controlP95TtftMs": max(map(abs, controls)) / 1_000 if len(controls) == 2 else None,
+                       "p95TtftImprovedBeyondControls": len(controls) == 2 and len(deltas) == 4
+                           and max(deltas) < -max(map(abs, controls)),
+                       "goodputWithinControls": min(pairs) >= -drift, "leanInputs": trial,
+                       "leanVerdict": check_priority_gate(trial)}
     if device_diagnostic:
         status = ("checked_device_diagnostic" if quality and engaged and capacity_engaged and disjoint
                   and all(row["deviceTiming"]["coverageClear"] for row in records) else "inconclusive")
+    elif ready_first is not None:
+        status = "qualified_gain" if ready_first["leanVerdict"]["status"] == "accepted" else "inconclusive"
     elif quality and engaged and capacity_engaged and disjoint and handoff_coverage and tails_clear and all(delta > drift for delta in pairs):
         status = "qualified_gain"
     elif quality and engaged and capacity_engaged and disjoint and handoff_coverage and all(delta < -drift for delta in pairs):
@@ -323,6 +362,7 @@ def combine(records: list[dict]) -> dict:
             **({"streamTimingChecked": True} if records[0]["matchedInputs"].get("captureStreamDetails") else {}),
             **({"deviceTiming": {row["sequence"]: row["deviceTiming"] for row in records}} if device_diagnostic else {}),
             **({"passiveTiming": {row["sequence"]: row["passiveTiming"] for row in records}} if passive_diagnostic else {}),
+            **({"readyFirstToken": ready_first} if ready_first is not None else {}),
             **({"offeredRate": records[0]["offeredRate"]} if "offeredRate" in records[0] else {})}
 
 
@@ -330,12 +370,13 @@ def matches_cohort(receipt: dict, prefix: str) -> bool:
     return (receipt.get("offeredRate") == COHORTS[prefix]
             and ("decodeCapacity" in receipt) == (prefix == CAPACITY_COHORT)
             and ("fixedDecodeCapacity" in receipt) == (prefix in {FIXED24_COHORT, STREAM_COHORT, DEVICE_COHORT,
-                                                                   PASSIVE_COHORT, FORWARD_COHORT, OUTPUT_COHORT})
+                                                                   PASSIVE_COHORT, FORWARD_COHORT, OUTPUT_COHORT, PRIORITY_COHORT})
             and ("streamTiming" in receipt) == (prefix == STREAM_COHORT)
             and ("deviceTiming" in receipt) == (prefix == DEVICE_COHORT)
             and ("passiveTiming" in receipt) == (prefix in {PASSIVE_COHORT, FORWARD_COHORT, OUTPUT_COHORT})
             and ("earlyReceiveForwardRunnerSha256" in receipt["matchedInputs"]) == (prefix in {FORWARD_COHORT, OUTPUT_COHORT})
-            and ("earlyReceiveFirstOutputSha256" in receipt["matchedInputs"]) == (prefix == OUTPUT_COHORT))
+            and ("earlyReceiveFirstOutputSha256" in receipt["matchedInputs"]) == (prefix == OUTPUT_COHORT)
+            and bool(receipt["matchedInputs"].get("earlyReceivePriorityTrial")) == (prefix == PRIORITY_COHORT))
 
 
 def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | None:
