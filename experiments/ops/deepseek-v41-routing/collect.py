@@ -48,6 +48,7 @@ def main():
     modes.add_argument("--event-residency", action="store_true")
     modes.add_argument("--frontend-pressure", action="store_true")
     modes.add_argument("--quality-controls", action="store_true")
+    modes.add_argument("--dspark-crossover", action="store_true")
     args = parser.parse_args()
     job = str(args.job_id)
     if args.tracker.exists():
@@ -80,6 +81,8 @@ def main():
             command, kind = "check-frontend-pressure", "deepseek-v41-frontend-pressure-checked"
         elif args.quality_controls:
             command, kind = "check-same-worker-quality", "deepseek-v41-same-worker-quality-checked"
+        elif args.dspark_crossover:
+            command, kind = "check-dspark-crossover", "deepseek-v41-dspark-crossover-checked"
         else:
             command, kind = "check-hard-affinity", "deepseek-v41-hard-affinity-checked"
         verdict = check_receipt(raw_path, command)
@@ -90,7 +93,7 @@ def main():
                     "rawReceiptSha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
                     "leanVerdict": verdict, **verdict["details"]}
         decoded = json.loads(raw)
-        if (collection == "checked" or args.frontend_pressure or args.quality_controls or
+        if (collection == "checked" or args.frontend_pressure or args.quality_controls or args.dspark_crossover or
                 (args.event_residency and "wireStartup" in decoded)):
             artifact["receipt"] = decoded
         if args.event_residency and "wireStartup" in decoded:

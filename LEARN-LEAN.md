@@ -185,6 +185,12 @@ A session can stay associated with one worker even when a single turn runs on a 
 
 **Try it.** Extract the receipt object and run `dyno-lean check-normal-guard-replay` on it. In the `wrong_rank` case, change only `commitTarget.rank` from `1` to `0`, leaving `sent.rank` at `1`. Lean rejects the ledger because the commit checked a different rank from the one recorded at the transport boundary. Restore it, then add one token to that row. The checker also rejects this attempted response leak.
 
+### How do we tell whether the draft model affects the answer?
+
+Speculative decoding uses a draft model to propose tokens that the serving engine verifies. On GB300, the same worker gave different first tokens when the cache was cold and warm, even with the same cache salt. To test whether DSpark plays a role, run it on one pair of GPUs and turn it off on the other. Restart both workers and swap the modes. Each GPU pair now supplies its own comparison. Lean checks that the prompts, seeds, cache salts and counts of reused tokens match, then compares the output token lists. [Original GB300 quality receipt](experiments/results/deepseek-v41-routing-4097632.json) · [Crossover checker](DynamoVerification/QualityControls.lean)
+
+**Try it.** Suppose DSpark on reuses 512 tokens and DSpark off reuses 384 for the same warm request. Even if the answers differ, that pair cannot isolate the effect of DSpark. Explain which part of the checker would discard it and why the startup logs still matter.
+
 ### What can go wrong when the router acts on load?
 
 ```mermaid

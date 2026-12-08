@@ -798,6 +798,7 @@ def snapshot(state: Path) -> dict:
         ("deepseek-v41-1017-event-ipc.json", "GB300 DeepSeek V4.1 Flash 1017 private KV event socket", "vLLM IPC listener, raw store events and router-to-engine residency"),
         ("deepseek-v41-1017-native-pressure.json", "GB300 DeepSeek V4.1 Flash 1017 load calibration", "alternating pinned load and native vLLM counters"),
         ("deepseek-v41-1017-same-worker-quality.json", "GB300 DeepSeek V4.1 Flash 1017 quality controls", "same-worker cold and warm output repeats with default and fixed seeds"),
+        ("deepseek-v41-1017-dspark-crossover.json", "GB300 DeepSeek V4.1 Flash 1017 DSpark output crossover", "DSpark on and off across the same two physical TP2 pairs"),
     ):
         job = cluster_job(state, tracker_name)
         if not job:
@@ -808,6 +809,7 @@ def snapshot(state: Path) -> dict:
         residency = tracker_name == "deepseek-v41-1017-event-residency.json" or wire_capture
         native_pressure = tracker_name == "deepseek-v41-1017-native-pressure.json"
         native_quality = tracker_name == "deepseek-v41-1017-same-worker-quality.json"
+        draft_crossover = tracker_name == "deepseek-v41-1017-dspark-crossover.json"
         status = f"Slurm {job['state'].lower()} · {scope}"
         if job["state"] == "PENDING" and tracker.get("reason") == "Priority":
             status = f"Waiting for Slurm priority · {scope}"
@@ -826,6 +828,10 @@ def snapshot(state: Path) -> dict:
                 details = quality.get("leanVerdict", {}).get("details", {})
                 if type(first_drift := details.get("sameSaltFirstTokenDifferences")) is int:
                     status += f" · first-token drift in {first_drift}/{2 * tracker['checkedQualityCases']} same-salt contrasts"
+            elif draft_crossover:
+                status = (f"Lean checked {tracker['matchedDraftPairs']} slot-matched cases · "
+                          f"fully repeatable with DSpark in {tracker['dsparkRepeatableCases']} and without in "
+                          f"{tracker['noDraftRepeatableCases']}")
             else:
                 status = (f"Lean checked · {tracker['completedRequests']} requests finished · "
                           f"{tracker['directWorkers']} workers responded · {tracker['retainedSessions']} sessions kept their worker")
@@ -860,6 +866,10 @@ def snapshot(state: Path) -> dict:
             elif native_quality:
                 status = (f"Slurm completed · {tracker.get('checkedQualityCases', 0)}/"
                           f"{tracker.get('offeredQualityCases', 8)} quality controls had cache and native token evidence")
+            elif draft_crossover:
+                status = (f"Slurm completed · {tracker.get('matchedDraftPairs', 0)}/8 DSpark contrasts had "
+                          "matched native output and cache accounting")
+                job.update(recorded_receipt(f"deepseek-v41-routing-{job['jobId']}.json"))
             else:
                 status = "Slurm completed · unbound routing did not exercise the affinity contrast"
         if tracker.get("collection") == "failed":

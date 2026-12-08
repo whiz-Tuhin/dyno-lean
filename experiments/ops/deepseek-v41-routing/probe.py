@@ -15,7 +15,7 @@ import urllib.request
 
 ENDPOINT = "deepseek-routing.backend.generate"
 BASE = "http://127.0.0.1:8000"
-OUTPUT = Path("/output")
+OUTPUT = Path(os.environ.get("DYN_LEAN_OUTPUT_DIR", "/output"))
 WORKER_ARGS = Path("/bench/worker-args.json")
 
 
@@ -24,8 +24,13 @@ def kv_event_endpoint(index):
     return f"ipc://{directory / f'worker-{index}.sock'}"
 
 
-def worker(index, *, kv_events=False):
+def worker(index, *, kv_events=False, dspark_off=False):
     argv = json.loads(WORKER_ARGS.read_text())
+    if dspark_off:
+        spec = argv.index("--speculative-config")
+        if json.loads(argv[spec + 1])["method"] != "dspark":
+            raise ValueError("expected the sealed DSpark baseline")
+        del argv[spec:spec + 2]
     argv.extend(["--endpoint", ENDPOINT, "--dump-config-to", str(OUTPUT / f"worker-{index}.json")])
     if kv_events:
         config = {"publisher": "zmq", "topic": "kv-events", "endpoint": kv_event_endpoint(index),
@@ -174,6 +179,6 @@ def main():
 
 if __name__ == "__main__":
     if sys.argv[1] == "--worker":
-        worker(int(sys.argv[2]), kv_events="--kv-events" in sys.argv[3:])
+        worker(int(sys.argv[2]), kv_events="--kv-events" in sys.argv[3:], dspark_off="--no-dspark" in sys.argv[3:])
     else:
         main()

@@ -3,6 +3,7 @@
 import asyncio
 from functools import partial
 import json
+import os
 import sys
 
 from calibrate_pressure import identify_workers
@@ -34,9 +35,13 @@ def main():
     workers = sorted(asyncio.run(wait_workers([int(arg) for arg in sys.argv[1:]], model)))
     send_request = partial(send, model=model)
     try:
-        _, witnesses = identify_workers(workers, send_request)
+        ports, witnesses = identify_workers(workers, send_request)
     except (OSError, ValueError) as error:
-        witnesses = [{"error": str(error)}]
+        ports, witnesses = {}, [{"error": str(error)}]
+    if "DYN_LEAN_DSPARK_OFF_INDEX" in os.environ:
+        if len(ports) != 2:
+            raise ValueError("could not attribute quality probes to both physical worker slots")
+        workers = sorted(workers, key=ports.__getitem__)
     receipt = {"schemaVersion": 1, "kind": "deepseek-same-worker-quality-controls", "servedModel": model,
                "workerIds": workers, "engineWorkerPortWitnesses": witnesses, "cases": replay(workers, send_request)}
     (OUTPUT / "checked.json").write_text(json.dumps(receipt, indent=2) + "\n")

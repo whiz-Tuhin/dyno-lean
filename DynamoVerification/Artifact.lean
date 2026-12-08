@@ -318,15 +318,17 @@ def checkRouterLocalObservation (input : Json) : Verdict :=
       ⟨.inconclusive, "router_observation_pattern_not_reproduced", [], none⟩
   | .ok _ => ⟨.rejected, "router_observation_expected_two_workers", [], none⟩
 
+private def decodeQualityReceipt (input : Json) : Except String QualityControls.Receipt := do
+  header input "deepseek-same-worker-quality-controls"
+  let trials ← rows input "cases" fun trial => do
+    let samples ← rows trial "samples" fun sample => do
+      return QualityControls.Sample.mk (← field sample "expectedCache") (← field sample "salt")
+        (← field sample "workerId") (← field sample "cachedPromptTokens") (← field sample "nativeTokens")
+    return QualityControls.Case.mk (← field trial "targetWorkerId") (← field trial "promptTokens") (← field trial "seed") samples
+  return ⟨← field input "workerIds", trials⟩
+
 def checkSameWorkerQuality (input : Json) : Verdict :=
-  let decoded : Except String QualityControls.Receipt := do
-    header input "deepseek-same-worker-quality-controls"
-    let trials ← rows input "cases" fun trial => do
-      let samples ← rows trial "samples" fun sample => do
-        return QualityControls.Sample.mk (← field sample "expectedCache") (← field sample "salt")
-          (← field sample "workerId") (← field sample "cachedPromptTokens") (← field sample "nativeTokens")
-      return QualityControls.Case.mk (← field trial "targetWorkerId") (← field trial "promptTokens") (← field trial "seed") samples
-    return ⟨← field input "workerIds", trials⟩
+  let decoded := decodeQualityReceipt input
   match decoded with
   | .error message => invalidInput message
   | .ok receipt =>
@@ -351,6 +353,33 @@ def checkSameWorkerQuality (input : Json) : Verdict :=
         ⟨.accepted, "same_worker_quality_cases_checked", details, none⟩
       else
         ⟨.inconclusive, "same_worker_quality_missing_cache_or_native_tokens", details, none⟩
+
+def checkDsparkCrossover (input : Json) : Verdict :=
+  let decoded : Except String (List QualityControls.DraftPhase) := do
+    header input "deepseek-dspark-crossover"
+    rows input "phases" fun phase => do
+      let workers ← rows phase "workers" fun worker => do
+        return QualityControls.DraftWorker.mk (← field worker "workerId") (← field worker "slot")
+          (← field worker "gpuHashes") (← field worker "effectiveDraft")
+      return ⟨← field phase "offSlot", workers, ← field phase "quality" >>= decodeQualityReceipt⟩
+  match decoded with
+  | .error message => invalidInput message
+  | .ok phases =>
+    match QualityControls.draftPairs phases with
+    | none => ⟨.rejected, "dspark_crossover_worker_slots_or_observed_modes_differ", [], none⟩
+    | some pairs =>
+      let compared := pairs.filterMap QualityControls.DraftPair.comparison
+      let on := compared.map Prod.fst
+      let off := compared.map Prod.snd
+      let details := [("matchedDraftPairs", toJson compared.length),
+        ("dsparkRepeatableCases", toJson (on.filter (·.fullyRepeatable)).length),
+        ("noDraftRepeatableCases", toJson (off.filter (·.fullyRepeatable)).length),
+        ("dsparkFirstTokenDifferences", toJson (on.map (·.sameSaltFirstTokenDifferences)).sum),
+        ("noDraftFirstTokenDifferences", toJson (off.map (·.sameSaltFirstTokenDifferences)).sum)]
+      if compared.length == 8 then
+        ⟨.accepted, "dspark_crossover_matched_output_controls", details, none⟩
+      else
+        ⟨.inconclusive, "dspark_crossover_missing_matched_cache_or_native_tokens", details, none⟩
 
 def checkDecodeReadinessArtifacts (workload observations : Json) : Verdict :=
   let decoded : Except String (List String × List DecodeReadiness.Observation) := do

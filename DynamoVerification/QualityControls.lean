@@ -62,4 +62,54 @@ def Receipt.controlled (receipt : Receipt) : Bool :=
   decide seen.Nodup && (seen.length == required.length) && decide coldSalts.Nodup && !coldSalts.contains "" &&
   required.all seen.contains && receipt.cases.all Case.controlled
 
+structure DraftWorker where
+  workerId : Nat
+  slot : Nat
+  gpuHashes : List String
+  effectiveDraft : String
+
+structure DraftPhase where
+  offSlot : Nat
+  workers : List DraftWorker
+  quality : Receipt
+
+def DraftPhase.controlled (phase : DraftPhase) : Bool :=
+  let devices := phase.workers.flatMap (·.gpuHashes)
+  phase.quality.controlled &&
+  decide (phase.offSlot < 2 ∧ phase.workers.map (·.slot) = [0, 1] ∧
+    phase.workers.map (·.workerId) = phase.quality.workers ∧ devices.Nodup) &&
+  phase.workers.all fun worker =>
+    decide (worker.gpuHashes.length = 2 ∧
+      worker.effectiveDraft = (if worker.slot == phase.offSlot then "off" else "dspark6")) &&
+    worker.gpuHashes.all (·.length == 64)
+
+structure DraftPair where
+  dspark : Case
+  off : Case
+
+def DraftPair.comparison (pair : DraftPair) : Option (Comparison × Comparison) := do
+  let matchingInputs := decide (pair.dspark.promptTokens = pair.off.promptTokens ∧
+    pair.dspark.seed = pair.off.seed ∧
+    pair.dspark.samples.map (fun sample => (sample.cache, sample.salt, sample.reused)) =
+      pair.off.samples.map (fun sample => (sample.cache, sample.salt, sample.reused)))
+  if matchingInputs then
+    return (← pair.dspark.comparison, ← pair.off.comparison)
+  else none
+
+def draftPairs (phases : List DraftPhase) : Option (List DraftPair) := do
+  let [ab, ba] := phases | none
+  let [abLeft, abRight] := ab.workers | none
+  let [baLeft, baRight] := ba.workers | none
+  if ab.controlled && ba.controlled &&
+      decide (ab.offSlot = 1 ∧ ba.offSlot = 0 ∧ abLeft.gpuHashes = baLeft.gpuHashes ∧
+        abRight.gpuHashes = baRight.gpuHashes ∧ (ab.quality.workers ++ ba.quality.workers).Nodup) then
+    let cases := fun (phase : DraftPhase) (worker : DraftWorker) =>
+      phase.quality.cases.filter (·.worker == worker.workerId)
+    return List.zipWith DraftPair.mk (cases ab abLeft) (cases ba baLeft) ++
+      List.zipWith DraftPair.mk (cases ba baRight) (cases ab abRight)
+  else none
+
+def Comparison.fullyRepeatable (result : Comparison) : Bool :=
+  result.coldRepeatable && result.warmRepeatable && result.coldWarmEqual
+
 end DynamoVerification.QualityControls
