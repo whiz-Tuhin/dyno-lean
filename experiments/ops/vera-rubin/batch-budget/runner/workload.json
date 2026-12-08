@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "kind": "vera-rubin-fixed-workload-proxy-plan",
+  "sourceJobId": "253158",
+  "sourceLongContextSha256": "7154b227b6f6f09a4918e3b7acf7b1b2544933b848ca69a5ae1f5f570e357ade",
+  "sourceCheckedReceiptSha256": "ef3f43dc11c43d0424ac3dd8f09892ac0e391383d54ec25bcca2242968442e6f",
+  "imageSha256": "129e810e29106f3466ccbaab3f5820f7f43d1e36303ed56a5813a0cfa5042caf",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "runtimeVersions": {
+    "ai-dynamo": "1.6.0.dev20260924",
+    "ai-dynamo-runtime": "1.6.0.dev20260924",
+    "vllm": "0.20.2rc1.dev6087+g0c1a8b357.d20261010.cu134",
+    "torch": "2.15.0.dev20260908+cu134"
+  },
+  "order": [
+    8192,
+    16384,
+    16384,
+    8192
+  ],
+  "requests": [
+    {
+      "id": "rubin-near-limit",
+      "promptTokens": 983040,
+      "promptSha256": "19c148b19377b2694ed050c14ad39c29e952ebd43cd96db50b7b541c7fc7aaec",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-00",
+      "promptTokens": 2048,
+      "promptSha256": "f6ec53db0e2ba367b78f30d151c5c73ef84be23aa20e6a99ef1e76de3c9b99e2",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-01",
+      "promptTokens": 8192,
+      "promptSha256": "55d6311bc566ca4a76eaca241e6a1aab8abfbd124b5203592aba600f9ed60d7f",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-02",
+      "promptTokens": 32768,
+      "promptSha256": "568c9d83f0a9b1a5a73e9883a6ac64eb55252510f4d85171263f5335cf220720",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-03",
+      "promptTokens": 65536,
+      "promptSha256": "b105c3e307a3b52c8bade3e8227b58c009e024419a66e4b42970dd8946dbb6cb",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-04",
+      "promptTokens": 2048,
+      "promptSha256": "90958675ba8e01be50f114c61b8323d87221d66a03458211b925204d3b483460",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-05",
+      "promptTokens": 8192,
+      "promptSha256": "2df817e394360a1b3016a04c430cd9f17e4763d2d9985765f9c0dc60ee4943ea",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-06",
+      "promptTokens": 32768,
+      "promptSha256": "a0227d32b846beb33711019bad592b65f2ac9eafaf71573fe84e3a28b298b4a1",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-07",
+      "promptTokens": 65536,
+      "promptSha256": "53b818092a22392abd8947d887dd28442a792b87fb8bba7bd2c5be3447c642ef",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-08",
+      "promptTokens": 2048,
+      "promptSha256": "2410c3ce5faad2ee54e4f5c573cf538f9852652dd96b94da1e265cbab6661949",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-09",
+      "promptTokens": 8192,
+      "promptSha256": "55eb9c1111fcbe3b9d7137084aca390b17f62048399e008782d2c06a001dca1a",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-10",
+      "promptTokens": 32768,
+      "promptSha256": "095d6bd1a19d08ca0579a584d504d331a92bcfa2fa9dd97440ac6fe0a18bce11",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-11",
+      "promptTokens": 65536,
+      "promptSha256": "602b3ecb69281d80a2273ef0dea9db7734c430a1fd42f25d65e7d7f226197214",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-12",
+      "promptTokens": 2048,
+      "promptSha256": "7b5b064ce9a0196b6ece249bbd0c7e68e7a5d8f977a3df9cbf61276c0efca5b4",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-13",
+      "promptTokens": 8192,
+      "promptSha256": "ca526273c956a62a05482f513b9e995f6774266abf38673c5abc1d8abbfa4e6c",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-14",
+      "promptTokens": 32768,
+      "promptSha256": "69b489fa1f41e050717247137e9386261b228f6284388d8c7daa439d5a6acb81",
+      "completionTokens": 8,
+      "finishReason": "length"
+    },
+    {
+      "id": "rubin-c16-15",
+      "promptTokens": 65536,
+      "promptSha256": "6e6c51cb8b51cb4c9c324c30fdc03c41ae3ded4b57741928afbc50a7164a43dd",
+      "completionTokens": 8,
+      "finishReason": "length"
+    }
+  ]
+}

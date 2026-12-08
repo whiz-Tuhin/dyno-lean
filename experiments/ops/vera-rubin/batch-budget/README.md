@@ -1,0 +1,11 @@
+# Rubin DeepSeek V4.1 Flash fixed-workload proxy
+
+This is a TP4 experiment on one four-GPU Rubin tray. It uses the runtime and checkpoint checks from Rhea job 253158 and changes the vLLM token budget in the order 8,192, 16,384, 16,384, 8,192. Each arm restarts the frontend and worker on the same GPUs. It keeps the 1,048,576 context limit, 16 sequences, CUDA graph limit, cache policy, and six-token DSpark policy fixed.
+
+The sealed workload carries the fingerprints and completion accounting of the original 983,040-token input and its separate 16-request wave. The source receipt records 16 overlapping requests with inputs from 2,048 to 65,536 tokens. Each arm also runs the same two readiness prompts before measurement. The comparison retains per-offer first visible text, full-response time, streamed text-chunk timings, and hashes of the visible output.
+
+The qualified image's vLLM histogram `vllm:iteration_tokens_total` records computed prompt tokens plus generated tokens per engine step. Its native 8,192 and 16,384 boundaries distinguish larger realized steps from a changed configuration flag. The source file hashes from the image are `e0c91a1685c1df72efb24b8278b3239372458110b98c8e7bf87bd342a8e71602` for `vllm/v1/metrics/loggers.py` and `32c0eaae832df0bc8044c91ec5f9d4606a0d5b8a199f1bf31013d8b5635e796e` for `vllm/v1/metrics/buckets.py`. Three identical snapshots bracket each arm's isolated and concurrent windows. The mechanism passes only when both 16,384 arms have steps above 8,192 in both windows, while neither 8,192 arm does. Check client metrics by opposed pair and compare the reported KV capacities before attributing a performance effect.
+
+The inputs are synthetic raw-token prompts and a finite concurrency wave. They measure what the real Rubin engine does on this workload. Native token quality evaluation, production workload behavior, and official AgentX or AgentPerf scoring require their own tests.
+
+The same server startup and image, model, GPU and runtime checks can support a separately sealed AgentX arm once the pinned client, offline Weka cache and quality policy are qualified. Use the public loader and retain its validity artifact. For AgentPerf v2, use the authorized versioned trajectory and runner, including the benchmark's tool and wait policy and native scoring.
