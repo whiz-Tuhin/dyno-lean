@@ -1,0 +1,77 @@
+{
+  "arms": {
+    "off": {
+      "captureSha256": {
+        "after.prom": "c4a58532698bf49a557afb052333bae1da48e5170c59cba13fc944f444832928",
+        "before.prom": "ea0142e2b5d3d425f37e48cd0bf56a851a237b5802fc2f4d7ce05653128a0fe2",
+        "frontend.log": "e83f9c68a54154d8ccfdf93a5108523652584e0caf586d59e5f6db583263d157",
+        "gpu-uuids.txt": "b6bef1300a9aa50582c81f0527cbd3071d43c3aa83de52bfa81fcba96e83e3b0",
+        "imports.json": "60c39bdc4fdb3d788b9f4ac2e40d9bf044521e09c80c50cb8e0b689db07b87a5",
+        "native.jsonl": "4419d250be89e52753a0253e77105f9b717ff984a6ed937b8cebc34136fd5841",
+        "offer.json": "7abe8abc341f95639f15f23d63d4a9255c1766bdf3ec744e7e8f309416053638",
+        "probe_results.json": "91fed83158b6e7591eb7ebf79301065950be2290e8b95c7315c859c1bff18cc7",
+        "worker.log": "1089124a12cdf37719cc4796264bfa098eba66dba02c73eb282282771a85e408"
+      },
+      "elapsedMs": 24512.03404,
+      "enginePid": 2172410,
+      "firstTextMs": 24480.44809,
+      "histogramSamples": 5,
+      "histogramSamplesAbove8192": 1,
+      "histogramTokens": 983048,
+      "mode": "off",
+      "nativeReferenceMatches": true,
+      "nativeTokenSha256": "dc29017d58c10a80c222b1f87c7d362fd55e0ccc23027d5bdd26d678071d1257"
+    },
+    "on": {
+      "captureSha256": {
+        "after.prom": "4a7d8c39ad4df3387d02be039c8efac462e9de68efc1e1c67a9b71bde4f1f8a8",
+        "before.prom": "4de62f6367f8d05a155c8aa96a2fc2aa6764b25771d7ad15d4f633cc76c1bb32",
+        "frontend.log": "13c36a48c1776b86157f3cb8a1a6483c4210e989139a3a251ba85802b870ac55",
+        "gpu-uuids.txt": "b6bef1300a9aa50582c81f0527cbd3071d43c3aa83de52bfa81fcba96e83e3b0",
+        "imports.json": "a72e14405b6de4dc41fc903cbf66e4a0dfac5feb3ecf95126b7f0e942440a384",
+        "native.jsonl": "c7a3ee80d3c1bacb207fc866aa8dff619ad82cded72c81e34d0029d54cfa0076",
+        "offer.json": "7d116c70da3ba49b64a01825cd88812405bdc862e65cf933daf99206598bf376",
+        "probe_results.json": "38ad53650b17d72d45cd7597e43c1073446f3b3194774b3805b679dd1d74b70c",
+        "schedule.json": "58419670f64fcc99c36b82fe96159e80af9531f460e22eac7837b7d19dde7546",
+        "worker.log": "e381dab83b8cac9ef7944c2c2a4993d1dcfb3c940a7acb5fc6cb7d142ff64743"
+      },
+      "elapsedMs": 24543.426674,
+      "enginePid": 2179795,
+      "firstTextMs": 24511.270737,
+      "histogramMatchesPositiveReturns": false,
+      "histogramSamples": 5,
+      "histogramSamplesAbove8192": 1,
+      "histogramSumMatchesIssued": false,
+      "histogramTokens": 983048,
+      "mode": "on",
+      "nativeReferenceMatches": true,
+      "nativeTokenSha256": "dc29017d58c10a80c222b1f87c7d362fd55e0ccc23027d5bdd26d678071d1257",
+      "scheduler": {
+        "configuredBatchTokens": 8192,
+        "issuedTokens": 983075,
+        "maxIssued": 8187,
+        "meanObserverCpuNsPerReturn": 1543.1259842519685,
+        "nativeScheduledCap": 8192,
+        "nonemptySteps": 126,
+        "observerThreadCpuNs": 195977,
+        "returnedSteps": 127,
+        "stepsAboveConfiguredBatchTokens": 0,
+        "stepsAboveNativeCap": 0,
+        "zeroSteps": 1
+      },
+      "workerOutputSteps": 126
+    }
+  },
+  "exactReferenceParity": true,
+  "histogramMatchesPositiveReturns": false,
+  "inputManifestSha256": "b9306de46bd42e0680bab5922b69d7f56cff5721340a88cdbcf4313e96b8715f",
+  "kind": "rubin-fixed-seed-issued-step-result",
+  "nativeCapsClear": true,
+  "performanceVerdict": "unscored",
+  "planSha256": "5b25a14b02b5116a6bfc4aaa248c2c044a03b1d1c611d213a06d6a0418b45435",
+  "schemaVersion": 1,
+  "status": "checked_diagnostic",
+  "slurmJobId": "1513534",
+  "slurmState": "COMPLETED",
+  "slurmExitCode": "0:0"
+}

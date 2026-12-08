@@ -583,6 +583,8 @@ def snapshot(state: Path) -> dict:
             pair = ready_status["pair"]
             if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == pair.get("evidenceSha256"):
                 summary = {key: value for key, value in pair.items() if key != "evidence"}
+                summary.update(kind="gb300-cohort-readiness-observation-pair", probeStatus=pair["status"],
+                               status="checked_device_diagnostic" if pair["status"] == "checked_observation" else "inconclusive")
                 hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                         "result": summary, **recorded_receipt(f"{COHORT_READINESS}-pair-{pair_id}.json")})
     for namespace, title in (
@@ -801,6 +803,12 @@ def snapshot(state: Path) -> dict:
         if tracker.get("collection") in {"checked", "checked_partial"} and result:
             job["result"] = result
             status = "Checked · " + (result.get("status", "partial native control")).replace("_", " ")
+            if result.get("nativeCapsClear") and result.get("exactReferenceParity"):
+                scheduler = result["arms"]["on"]["scheduler"]
+                status += f" · {scheduler['nonemptySteps']} positive returns, maximum {scheduler['maxIssued']:,} tokens"
+                if result.get("histogramMatchesPositiveReturns") is False:
+                    status += " · histogram count differs from scheduler returns"
+            job.update(recorded_receipt(f"{RUBIN_FIXED_SEED}-{job['jobId']}.json"))
         hardware_checks.append({"title": title, "collection": tracker.get("collection"), **job})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],

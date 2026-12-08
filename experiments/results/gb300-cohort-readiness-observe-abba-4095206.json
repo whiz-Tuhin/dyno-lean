@@ -1,0 +1,4283 @@
+{
+  "planSha256": "22356962585033ba96a35c9a2beed157ac7c3ca98eb2d918bb4c740c0cad9528",
+  "workloadSha256": "1b86511ac26c2b2cedfd30ace8ca85f099d80f86705a0e72920a8dbd6f969fda",
+  "gpuUuids": [
+    "GPU-2e72fcef-3aed-a66b-4197-4cd535095538",
+    "GPU-414f3507-7450-0707-26a3-38181935dd79",
+    "GPU-830965a8-b7d1-1085-cda2-1194d553256d",
+    "GPU-dd3fde3f-2524-6c3e-ae9a-999cce5ca8aa"
+  ],
+  "allocation": {
+    "allocatedGpuCount": 4,
+    "coreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "cudaVisibleDevices": "0,1",
+    "decodeGraphCohortSchedulerSha256": "17497cba9f83de6009ba0e7c9c48a53c56a761864fb7b3104aa0f7f7f1327ddf",
+    "decodeGraphModelStateSha256": "d36959e73af3927ed3f56ecc8f5839a734b9cade11fec0315ad9c00f6c0b280c",
+    "earlyReceiveCoreSha256": "8e95dc7b57a5c029d791486ce3ec70cefd8436a822469517498d29ac07bc0eac",
+    "earlyReceiveGraphRunnerSha256": "e3cfb771193086a08aef965a5998398b7424b20d6faf241423f56d44b44ab061",
+    "gpuNames": [
+      "NVIDIA GB300",
+      "NVIDIA GB300"
+    ],
+    "modelConfigSha256": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "order": [
+      "baseline",
+      "engineOnly",
+      "joint",
+      "routerOnly"
+    ],
+    "planSha256": "22356962585033ba96a35c9a2beed157ac7c3ca98eb2d918bb4c740c0cad9528",
+    "slurmJobGpus": null,
+    "slurmJobId": "4095206",
+    "usedGpuCount": 2,
+    "vllm": "0.34.0"
+  },
+  "calibration": {
+    "baseline": {
+      "probeOn": false,
+      "exactOffers": 240,
+      "goodput": 209,
+      "p95TtftUs": 167454,
+      "p95MeanItlUs": 27956.571428571428,
+      "p95ResponseUs": 349377,
+      "issueTrace": null
+    },
+    "routerOnly": {
+      "probeOn": false,
+      "exactOffers": 240,
+      "goodput": 213,
+      "p95TtftUs": 162672,
+      "p95MeanItlUs": 27530.714285714286,
+      "p95ResponseUs": 343446,
+      "issueTrace": null
+    }
+  },
+  "comparison": {
+    "baseline": {
+      "probeOn": false,
+      "exactOffers": 240,
+      "goodput": 210,
+      "p95TtftUs": 162321,
+      "p95MeanItlUs": 27785.14285714286,
+      "p95ResponseUs": 346890,
+      "issueTrace": null
+    },
+    "engineOnly": {
+      "probeOn": true,
+      "exactOffers": 240,
+      "goodput": 216,
+      "p95TtftUs": 161622,
+      "p95MeanItlUs": 27925.571428571428,
+      "p95ResponseUs": 345482,
+      "issueTrace": {
+        "coveredOffers": 232,
+        "observations": {
+          "request-28-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 120.449,
+            "promotionToEligibilityUs": 6.848,
+            "eligibilityToFirstIssueUs": 101.793,
+            "receiptToFirstIssueUs": 229.09,
+            "eligibleStep": 255,
+            "issuedStep": 255
+          },
+          "request-24-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 89.056,
+            "promotionToEligibilityUs": 9.408,
+            "eligibilityToFirstIssueUs": 49.249,
+            "receiptToFirstIssueUs": 147.713,
+            "eligibleStep": 256,
+            "issuedStep": 256
+          },
+          "request-06-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 103.137,
+            "promotionToEligibilityUs": 6.176,
+            "eligibilityToFirstIssueUs": 47.424,
+            "receiptToFirstIssueUs": 156.737,
+            "eligibleStep": 259,
+            "issuedStep": 259
+          },
+          "request-37-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 112.064,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 50.401,
+            "receiptToFirstIssueUs": 169.153,
+            "eligibleStep": 261,
+            "issuedStep": 261
+          },
+          "request-04-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 105.761,
+            "promotionToEligibilityUs": 6.528,
+            "eligibilityToFirstIssueUs": 45.248,
+            "receiptToFirstIssueUs": 157.537,
+            "eligibleStep": 263,
+            "issuedStep": 263
+          },
+          "request-02-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 111.137,
+            "promotionToEligibilityUs": 6.272,
+            "eligibilityToFirstIssueUs": 23086.361,
+            "receiptToFirstIssueUs": 23203.77,
+            "eligibleStep": 267,
+            "issuedStep": 268
+          },
+          "request-27-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 107.232,
+            "promotionToEligibilityUs": 6.305,
+            "eligibilityToFirstIssueUs": 23985.917,
+            "receiptToFirstIssueUs": 24099.454,
+            "eligibleStep": 271,
+            "issuedStep": 272
+          },
+          "request-11-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 109.088,
+            "promotionToEligibilityUs": 6.88,
+            "eligibilityToFirstIssueUs": 23189.53,
+            "receiptToFirstIssueUs": 23305.498,
+            "eligibleStep": 273,
+            "issuedStep": 274
+          },
+          "request-26-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 118.529,
+            "promotionToEligibilityUs": 7.392,
+            "eligibilityToFirstIssueUs": 1517.064,
+            "receiptToFirstIssueUs": 1642.985,
+            "eligibleStep": 277,
+            "issuedStep": 278
+          },
+          "request-22-r00-load24-repeat0": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 109.089,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 3862.74,
+            "receiptToFirstIssueUs": 3978.325,
+            "eligibleStep": 280,
+            "issuedStep": 281
+          },
+          "request-35-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 90.561,
+            "promotionToEligibilityUs": 7.68,
+            "eligibilityToFirstIssueUs": 23499.099,
+            "receiptToFirstIssueUs": 23597.34,
+            "eligibleStep": 285,
+            "issuedStep": 286
+          },
+          "request-36-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 97.601,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 47.52,
+            "receiptToFirstIssueUs": 151.841,
+            "eligibleStep": 289,
+            "issuedStep": 289
+          },
+          "request-17-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 107.745,
+            "promotionToEligibilityUs": 6.912,
+            "eligibilityToFirstIssueUs": 45.376,
+            "receiptToFirstIssueUs": 160.033,
+            "eligibleStep": 290,
+            "issuedStep": 290
+          },
+          "request-27-r00-load24-repeat0": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 238.561,
+            "promotionToEligibilityUs": 6.368,
+            "eligibilityToFirstIssueUs": 23894.205,
+            "receiptToFirstIssueUs": 24139.134,
+            "eligibleStep": 295,
+            "issuedStep": 296
+          },
+          "request-29-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 103.616,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 3801.908,
+            "receiptToFirstIssueUs": 3912.084,
+            "eligibleStep": 298,
+            "issuedStep": 299
+          },
+          "request-05-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 97.985,
+            "promotionToEligibilityUs": 6.528,
+            "eligibilityToFirstIssueUs": 3884.98,
+            "receiptToFirstIssueUs": 3989.493,
+            "eligibleStep": 304,
+            "issuedStep": 305
+          },
+          "request-45-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 94.433,
+            "promotionToEligibilityUs": 7.136,
+            "eligibilityToFirstIssueUs": 42.912,
+            "receiptToFirstIssueUs": 144.481,
+            "eligibleStep": 314,
+            "issuedStep": 314
+          },
+          "request-33-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 76.577,
+            "promotionToEligibilityUs": 9.248,
+            "eligibilityToFirstIssueUs": 44.096,
+            "receiptToFirstIssueUs": 129.921,
+            "eligibleStep": 318,
+            "issuedStep": 318
+          },
+          "request-16-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 90.145,
+            "promotionToEligibilityUs": 7.904,
+            "eligibilityToFirstIssueUs": 43.648,
+            "receiptToFirstIssueUs": 141.697,
+            "eligibleStep": 328,
+            "issuedStep": 328
+          },
+          "request-16-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 90.113,
+            "promotionToEligibilityUs": 7.232,
+            "eligibilityToFirstIssueUs": 40.576,
+            "receiptToFirstIssueUs": 137.921,
+            "eligibleStep": 334,
+            "issuedStep": 334
+          },
+          "request-11-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 1102.182,
+            "promotionToEligibilityUs": 9.792,
+            "eligibilityToFirstIssueUs": 40.608,
+            "receiptToFirstIssueUs": 1152.582,
+            "eligibleStep": 345,
+            "issuedStep": 345
+          },
+          "request-40-r00-load24-repeat0": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 1100.326,
+            "promotionToEligibilityUs": 10.4,
+            "eligibilityToFirstIssueUs": 39.552,
+            "receiptToFirstIssueUs": 1150.278,
+            "eligibleStep": 357,
+            "issuedStep": 357
+          },
+          "request-01-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 1105.734,
+            "promotionToEligibilityUs": 9.728,
+            "eligibilityToFirstIssueUs": 39.328,
+            "receiptToFirstIssueUs": 1154.79,
+            "eligibleStep": 369,
+            "issuedStep": 369
+          },
+          "request-37-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 1100.581,
+            "promotionToEligibilityUs": 11.2,
+            "eligibilityToFirstIssueUs": 39.297,
+            "receiptToFirstIssueUs": 1151.078,
+            "eligibleStep": 382,
+            "issuedStep": 382
+          },
+          "request-43-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 1104.934,
+            "promotionToEligibilityUs": 10.72,
+            "eligibilityToFirstIssueUs": 42.912,
+            "receiptToFirstIssueUs": 1158.566,
+            "eligibleStep": 393,
+            "issuedStep": 393
+          },
+          "request-03-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 1106.15,
+            "promotionToEligibilityUs": 11.072,
+            "eligibilityToFirstIssueUs": 42.72,
+            "receiptToFirstIssueUs": 1159.942,
+            "eligibleStep": 403,
+            "issuedStep": 403
+          },
+          "request-13-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 1101.286,
+            "promotionToEligibilityUs": 9.984,
+            "eligibilityToFirstIssueUs": 40.832,
+            "receiptToFirstIssueUs": 1152.102,
+            "eligibleStep": 415,
+            "issuedStep": 415
+          },
+          "request-08-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 1103.301,
+            "promotionToEligibilityUs": 10.465,
+            "eligibilityToFirstIssueUs": 41.696,
+            "receiptToFirstIssueUs": 1155.462,
+            "eligibleStep": 426,
+            "issuedStep": 426
+          },
+          "request-37-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 1106.31,
+            "promotionToEligibilityUs": 11.104,
+            "eligibilityToFirstIssueUs": 42.464,
+            "receiptToFirstIssueUs": 1159.878,
+            "eligibleStep": 436,
+            "issuedStep": 436
+          },
+          "request-06-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 1101.094,
+            "promotionToEligibilityUs": 10.432,
+            "eligibilityToFirstIssueUs": 41.664,
+            "receiptToFirstIssueUs": 1153.19,
+            "eligibleStep": 448,
+            "issuedStep": 448
+          },
+          "request-00-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 77.12,
+            "promotionToEligibilityUs": 10.048,
+            "eligibilityToFirstIssueUs": 44.672,
+            "receiptToFirstIssueUs": 131.84,
+            "eligibleStep": 452,
+            "issuedStep": 452
+          },
+          "request-23-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 88.353,
+            "promotionToEligibilityUs": 7.584,
+            "eligibilityToFirstIssueUs": 68.384,
+            "receiptToFirstIssueUs": 164.321,
+            "eligibleStep": 457,
+            "issuedStep": 457
+          },
+          "request-44-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 114.241,
+            "promotionToEligibilityUs": 5.12,
+            "eligibilityToFirstIssueUs": 42.592,
+            "receiptToFirstIssueUs": 161.953,
+            "eligibleStep": 457,
+            "issuedStep": 457
+          },
+          "request-23-r00-load24-repeat0": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 93.984,
+            "promotionToEligibilityUs": 7.008,
+            "eligibilityToFirstIssueUs": 44.928,
+            "receiptToFirstIssueUs": 145.92,
+            "eligibleStep": 463,
+            "issuedStep": 463
+          },
+          "request-47-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 110.689,
+            "promotionToEligibilityUs": 7.008,
+            "eligibilityToFirstIssueUs": 50.016,
+            "receiptToFirstIssueUs": 167.713,
+            "eligibleStep": 467,
+            "issuedStep": 467
+          },
+          "request-24-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 114.432,
+            "promotionToEligibilityUs": 7.264,
+            "eligibilityToFirstIssueUs": 99.361,
+            "receiptToFirstIssueUs": 221.057,
+            "eligibleStep": 466,
+            "issuedStep": 466
+          },
+          "request-33-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 108.865,
+            "promotionToEligibilityUs": 7.296,
+            "eligibilityToFirstIssueUs": 44.128,
+            "receiptToFirstIssueUs": 160.289,
+            "eligibleStep": 468,
+            "issuedStep": 468
+          },
+          "request-15-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 124.929,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 46.592,
+            "receiptToFirstIssueUs": 178.017,
+            "eligibleStep": 475,
+            "issuedStep": 475
+          },
+          "request-46-r00-load24-repeat0": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 111.969,
+            "promotionToEligibilityUs": 7.2,
+            "eligibilityToFirstIssueUs": 1542.216,
+            "receiptToFirstIssueUs": 1661.385,
+            "eligibleStep": 474,
+            "issuedStep": 475
+          },
+          "request-31-r00-load24-repeat0": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 108.736,
+            "promotionToEligibilityUs": 6.432,
+            "eligibilityToFirstIssueUs": 74.529,
+            "receiptToFirstIssueUs": 189.697,
+            "eligibleStep": 481,
+            "issuedStep": 481
+          },
+          "request-36-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 131.265,
+            "promotionToEligibilityUs": 4.928,
+            "eligibilityToFirstIssueUs": 51.104,
+            "receiptToFirstIssueUs": 187.297,
+            "eligibleStep": 481,
+            "issuedStep": 481
+          },
+          "request-41-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 119.233,
+            "promotionToEligibilityUs": 7.168,
+            "eligibilityToFirstIssueUs": 23496.699,
+            "receiptToFirstIssueUs": 23623.1,
+            "eligibleStep": 483,
+            "issuedStep": 484
+          },
+          "request-18-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 108.929,
+            "promotionToEligibilityUs": 6.528,
+            "eligibilityToFirstIssueUs": 22788.312,
+            "receiptToFirstIssueUs": 22903.769,
+            "eligibleStep": 487,
+            "issuedStep": 488
+          },
+          "request-36-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 116.545,
+            "promotionToEligibilityUs": 6.88,
+            "eligibilityToFirstIssueUs": 49.728,
+            "receiptToFirstIssueUs": 173.153,
+            "eligibleStep": 491,
+            "issuedStep": 491
+          },
+          "request-18-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 103.808,
+            "promotionToEligibilityUs": 6.016,
+            "eligibilityToFirstIssueUs": 22959.322,
+            "receiptToFirstIssueUs": 23069.146,
+            "eligibleStep": 493,
+            "issuedStep": 494
+          },
+          "request-30-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 105.345,
+            "promotionToEligibilityUs": 6.368,
+            "eligibilityToFirstIssueUs": 46.976,
+            "receiptToFirstIssueUs": 158.689,
+            "eligibleStep": 497,
+            "issuedStep": 497
+          },
+          "request-05-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 99.872,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 43.425,
+            "receiptToFirstIssueUs": 150.017,
+            "eligibleStep": 499,
+            "issuedStep": 499
+          },
+          "request-34-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 100.705,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 23261.787,
+            "receiptToFirstIssueUs": 23369.276,
+            "eligibleStep": 503,
+            "issuedStep": 504
+          },
+          "request-47-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 110.144,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 1501.736,
+            "receiptToFirstIssueUs": 1618.568,
+            "eligibleStep": 508,
+            "issuedStep": 509
+          },
+          "request-02-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 117.665,
+            "promotionToEligibilityUs": 5.696,
+            "eligibilityToFirstIssueUs": 23283.036,
+            "receiptToFirstIssueUs": 23406.397,
+            "eligibleStep": 509,
+            "issuedStep": 510
+          },
+          "request-12-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 112.897,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 49.568,
+            "receiptToFirstIssueUs": 169.217,
+            "eligibleStep": 513,
+            "issuedStep": 513
+          },
+          "request-28-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 104.065,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 43.744,
+            "receiptToFirstIssueUs": 154.369,
+            "eligibleStep": 515,
+            "issuedStep": 515
+          },
+          "request-17-r00-load24-repeat0": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 110.689,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 46.016,
+            "receiptToFirstIssueUs": 163.681,
+            "eligibleStep": 518,
+            "issuedStep": 518
+          },
+          "request-00-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 122.913,
+            "promotionToEligibilityUs": 6.912,
+            "eligibilityToFirstIssueUs": 100.256,
+            "receiptToFirstIssueUs": 230.081,
+            "eligibleStep": 522,
+            "issuedStep": 522
+          },
+          "request-32-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 102.72,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 3385.938,
+            "receiptToFirstIssueUs": 3495.634,
+            "eligibleStep": 525,
+            "issuedStep": 526
+          },
+          "request-24-r00-load24-repeat0": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 97.377,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 3858.644,
+            "receiptToFirstIssueUs": 3962.741,
+            "eligibleStep": 529,
+            "issuedStep": 530
+          },
+          "request-41-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 1105.766,
+            "promotionToEligibilityUs": 11.168,
+            "eligibilityToFirstIssueUs": 41.697,
+            "receiptToFirstIssueUs": 1158.631,
+            "eligibleStep": 540,
+            "issuedStep": 540
+          },
+          "request-00-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 1101.318,
+            "promotionToEligibilityUs": 10.464,
+            "eligibilityToFirstIssueUs": 41.056,
+            "receiptToFirstIssueUs": 1152.838,
+            "eligibleStep": 552,
+            "issuedStep": 552
+          },
+          "request-30-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 1096.902,
+            "promotionToEligibilityUs": 9.472,
+            "eligibilityToFirstIssueUs": 45.696,
+            "receiptToFirstIssueUs": 1152.07,
+            "eligibleStep": 566,
+            "issuedStep": 566
+          },
+          "request-10-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 95.041,
+            "promotionToEligibilityUs": 7.968,
+            "eligibilityToFirstIssueUs": 23076.538,
+            "receiptToFirstIssueUs": 23179.547,
+            "eligibleStep": 571,
+            "issuedStep": 572
+          },
+          "request-33-r00-load24-repeat0": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 122.209,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 94.912,
+            "receiptToFirstIssueUs": 223.681,
+            "eligibleStep": 572,
+            "issuedStep": 572
+          },
+          "request-05-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 94.304,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 48.097,
+            "receiptToFirstIssueUs": 149.441,
+            "eligibleStep": 575,
+            "issuedStep": 575
+          },
+          "request-32-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 95.264,
+            "promotionToEligibilityUs": 7.136,
+            "eligibilityToFirstIssueUs": 3203.473,
+            "receiptToFirstIssueUs": 3305.873,
+            "eligibleStep": 577,
+            "issuedStep": 578
+          },
+          "request-09-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 101.728,
+            "promotionToEligibilityUs": 6.528,
+            "eligibilityToFirstIssueUs": 42.753,
+            "receiptToFirstIssueUs": 151.009,
+            "eligibleStep": 582,
+            "issuedStep": 582
+          },
+          "request-46-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 88.8,
+            "promotionToEligibilityUs": 7.648,
+            "eligibilityToFirstIssueUs": 3878.229,
+            "receiptToFirstIssueUs": 3974.677,
+            "eligibleStep": 592,
+            "issuedStep": 593
+          },
+          "request-06-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 98.977,
+            "promotionToEligibilityUs": 7.584,
+            "eligibilityToFirstIssueUs": 50.976,
+            "receiptToFirstIssueUs": 157.537,
+            "eligibleStep": 597,
+            "issuedStep": 597
+          },
+          "request-10-r00-load24-repeat0": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 104.832,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 22855.193,
+            "receiptToFirstIssueUs": 22966.809,
+            "eligibleStep": 599,
+            "issuedStep": 600
+          },
+          "request-34-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 99.041,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 24022.623,
+            "receiptToFirstIssueUs": 24128.384,
+            "eligibleStep": 601,
+            "issuedStep": 602
+          },
+          "request-30-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 102.753,
+            "promotionToEligibilityUs": 6.848,
+            "eligibilityToFirstIssueUs": 48.96,
+            "receiptToFirstIssueUs": 158.561,
+            "eligibleStep": 603,
+            "issuedStep": 603
+          },
+          "request-19-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 104.096,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 23352.092,
+            "receiptToFirstIssueUs": 23462.972,
+            "eligibleStep": 605,
+            "issuedStep": 606
+          },
+          "request-00-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 106.945,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 23127.482,
+            "receiptToFirstIssueUs": 23241.211,
+            "eligibleStep": 609,
+            "issuedStep": 610
+          },
+          "request-45-r00-load24-repeat0": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 99.936,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 42.433,
+            "receiptToFirstIssueUs": 149.409,
+            "eligibleStep": 611,
+            "issuedStep": 611
+          },
+          "request-16-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 109.537,
+            "promotionToEligibilityUs": 7.328,
+            "eligibilityToFirstIssueUs": 22763.288,
+            "receiptToFirstIssueUs": 22880.153,
+            "eligibleStep": 615,
+            "issuedStep": 616
+          },
+          "request-40-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 97.088,
+            "promotionToEligibilityUs": 7.457,
+            "eligibilityToFirstIssueUs": 3269.713,
+            "receiptToFirstIssueUs": 3374.258,
+            "eligibleStep": 619,
+            "issuedStep": 620
+          },
+          "request-31-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 88.257,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 3827.06,
+            "receiptToFirstIssueUs": 3921.941,
+            "eligibleStep": 630,
+            "issuedStep": 631
+          },
+          "request-08-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 100.961,
+            "promotionToEligibilityUs": 6.528,
+            "eligibilityToFirstIssueUs": 23997.759,
+            "receiptToFirstIssueUs": 24105.248,
+            "eligibleStep": 631,
+            "issuedStep": 632
+          },
+          "request-16-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 92.512,
+            "promotionToEligibilityUs": 7.488,
+            "eligibilityToFirstIssueUs": 23515.997,
+            "receiptToFirstIssueUs": 23615.997,
+            "eligibleStep": 635,
+            "issuedStep": 636
+          },
+          "request-38-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 100.576,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 43.905,
+            "receiptToFirstIssueUs": 151.585,
+            "eligibleStep": 637,
+            "issuedStep": 637
+          },
+          "request-15-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 108.224,
+            "promotionToEligibilityUs": 7.008,
+            "eligibilityToFirstIssueUs": 75.073,
+            "receiptToFirstIssueUs": 190.305,
+            "eligibleStep": 645,
+            "issuedStep": 645
+          },
+          "request-14-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 133.28,
+            "promotionToEligibilityUs": 5.12,
+            "eligibilityToFirstIssueUs": 49.825,
+            "receiptToFirstIssueUs": 188.225,
+            "eligibleStep": 645,
+            "issuedStep": 645
+          },
+          "request-26-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 116.0,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 23085.307,
+            "receiptToFirstIssueUs": 23208.347,
+            "eligibleStep": 647,
+            "issuedStep": 648
+          },
+          "request-21-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 107.233,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 49.344,
+            "receiptToFirstIssueUs": 163.137,
+            "eligibleStep": 651,
+            "issuedStep": 651
+          },
+          "request-36-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 110.72,
+            "promotionToEligibilityUs": 6.368,
+            "eligibilityToFirstIssueUs": 44.128,
+            "receiptToFirstIssueUs": 161.216,
+            "eligibleStep": 653,
+            "issuedStep": 653
+          },
+          "request-22-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 109.824,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 47.105,
+            "receiptToFirstIssueUs": 163.649,
+            "eligibleStep": 657,
+            "issuedStep": 657
+          },
+          "request-39-r00-load24-repeat0": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 140.001,
+            "promotionToEligibilityUs": 6.272,
+            "eligibilityToFirstIssueUs": 45.696,
+            "receiptToFirstIssueUs": 191.969,
+            "eligibleStep": 663,
+            "issuedStep": 663
+          },
+          "request-37-r00-load24-repeat0": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 104.992,
+            "promotionToEligibilityUs": 7.232,
+            "eligibilityToFirstIssueUs": 1547.368,
+            "receiptToFirstIssueUs": 1659.592,
+            "eligibleStep": 662,
+            "issuedStep": 663
+          },
+          "request-31-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 119.425,
+            "promotionToEligibilityUs": 6.464,
+            "eligibilityToFirstIssueUs": 53.312,
+            "receiptToFirstIssueUs": 179.201,
+            "eligibleStep": 668,
+            "issuedStep": 668
+          },
+          "request-12-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 133.568,
+            "promotionToEligibilityUs": 7.232,
+            "eligibilityToFirstIssueUs": 106.593,
+            "receiptToFirstIssueUs": 247.393,
+            "eligibleStep": 667,
+            "issuedStep": 667
+          },
+          "request-22-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 139.265,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 108.993,
+            "receiptToFirstIssueUs": 255.042,
+            "eligibleStep": 670,
+            "issuedStep": 670
+          },
+          "request-07-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 126.625,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 108.864,
+            "receiptToFirstIssueUs": 242.529,
+            "eligibleStep": 673,
+            "issuedStep": 673
+          },
+          "request-15-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 149.857,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 113.952,
+            "receiptToFirstIssueUs": 270.593,
+            "eligibleStep": 675,
+            "issuedStep": 675
+          },
+          "request-46-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 125.313,
+            "promotionToEligibilityUs": 6.88,
+            "eligibilityToFirstIssueUs": 55.264,
+            "receiptToFirstIssueUs": 187.457,
+            "eligibleStep": 674,
+            "issuedStep": 674
+          },
+          "request-24-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 172.641,
+            "promotionToEligibilityUs": 5.216,
+            "eligibilityToFirstIssueUs": 25231.462,
+            "receiptToFirstIssueUs": 25409.319,
+            "eligibleStep": 675,
+            "issuedStep": 676
+          },
+          "request-12-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 127.392,
+            "promotionToEligibilityUs": 7.232,
+            "eligibilityToFirstIssueUs": 51.681,
+            "receiptToFirstIssueUs": 186.305,
+            "eligibleStep": 677,
+            "issuedStep": 677
+          },
+          "request-42-r00-load24-repeat0": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 114.433,
+            "promotionToEligibilityUs": 6.592,
+            "eligibilityToFirstIssueUs": 23225.147,
+            "receiptToFirstIssueUs": 23346.172,
+            "eligibleStep": 679,
+            "issuedStep": 680
+          },
+          "request-22-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 116.16,
+            "promotionToEligibilityUs": 6.4,
+            "eligibilityToFirstIssueUs": 52.577,
+            "receiptToFirstIssueUs": 175.137,
+            "eligibleStep": 683,
+            "issuedStep": 683
+          },
+          "request-45-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 120.129,
+            "promotionToEligibilityUs": 6.848,
+            "eligibilityToFirstIssueUs": 47.2,
+            "receiptToFirstIssueUs": 174.177,
+            "eligibleStep": 685,
+            "issuedStep": 685
+          },
+          "request-17-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 116.768,
+            "promotionToEligibilityUs": 6.88,
+            "eligibilityToFirstIssueUs": 23066.619,
+            "receiptToFirstIssueUs": 23190.267,
+            "eligibleStep": 689,
+            "issuedStep": 690
+          },
+          "request-27-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 109.409,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 23760.094,
+            "receiptToFirstIssueUs": 23876.255,
+            "eligibleStep": 693,
+            "issuedStep": 694
+          },
+          "request-42-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 97.568,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 23118.587,
+            "receiptToFirstIssueUs": 23222.843,
+            "eligibleStep": 695,
+            "issuedStep": 696
+          },
+          "request-34-r00-load24-repeat0": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 106.464,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 23837.023,
+            "receiptToFirstIssueUs": 23950.207,
+            "eligibleStep": 699,
+            "issuedStep": 700
+          },
+          "request-32-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 115.809,
+            "promotionToEligibilityUs": 6.432,
+            "eligibilityToFirstIssueUs": 43.68,
+            "receiptToFirstIssueUs": 165.921,
+            "eligibleStep": 701,
+            "issuedStep": 701
+          },
+          "request-20-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 85.568,
+            "promotionToEligibilityUs": 9.376,
+            "eligibilityToFirstIssueUs": 44.673,
+            "receiptToFirstIssueUs": 139.617,
+            "eligibleStep": 707,
+            "issuedStep": 707
+          },
+          "request-47-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 1102.565,
+            "promotionToEligibilityUs": 10.88,
+            "eligibilityToFirstIssueUs": 47.169,
+            "receiptToFirstIssueUs": 1160.614,
+            "eligibleStep": 723,
+            "issuedStep": 723
+          },
+          "request-20-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 77.472,
+            "promotionToEligibilityUs": 7.168,
+            "eligibilityToFirstIssueUs": 44.993,
+            "receiptToFirstIssueUs": 129.633,
+            "eligibleStep": 724,
+            "issuedStep": 724
+          },
+          "request-02-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 96.992,
+            "promotionToEligibilityUs": 10.304,
+            "eligibilityToFirstIssueUs": 106.145,
+            "receiptToFirstIssueUs": 213.441,
+            "eligibleStep": 728,
+            "issuedStep": 728
+          },
+          "request-44-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 100.032,
+            "promotionToEligibilityUs": 6.656,
+            "eligibilityToFirstIssueUs": 48.8,
+            "receiptToFirstIssueUs": 155.488,
+            "eligibleStep": 729,
+            "issuedStep": 729
+          },
+          "request-13-r00-load24-repeat0": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 118.977,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 98.369,
+            "receiptToFirstIssueUs": 224.162,
+            "eligibleStep": 731,
+            "issuedStep": 731
+          },
+          "request-43-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 114.848,
+            "promotionToEligibilityUs": 7.52,
+            "eligibilityToFirstIssueUs": 99.489,
+            "receiptToFirstIssueUs": 221.857,
+            "eligibleStep": 734,
+            "issuedStep": 734
+          },
+          "request-34-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 100.736,
+            "promotionToEligibilityUs": 6.432,
+            "eligibilityToFirstIssueUs": 3821.973,
+            "receiptToFirstIssueUs": 3929.141,
+            "eligibleStep": 737,
+            "issuedStep": 738
+          },
+          "request-27-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 106.593,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 43.968,
+            "receiptToFirstIssueUs": 157.377,
+            "eligibleStep": 746,
+            "issuedStep": 746
+          },
+          "request-25-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 91.104,
+            "promotionToEligibilityUs": 7.521,
+            "eligibilityToFirstIssueUs": 42.304,
+            "receiptToFirstIssueUs": 140.929,
+            "eligibleStep": 752,
+            "issuedStep": 752
+          },
+          "request-21-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 1101.99,
+            "promotionToEligibilityUs": 10.432,
+            "eligibilityToFirstIssueUs": 42.048,
+            "receiptToFirstIssueUs": 1154.47,
+            "eligibleStep": 763,
+            "issuedStep": 763
+          },
+          "request-14-r00-load24-repeat0": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 1104.582,
+            "promotionToEligibilityUs": 10.592,
+            "eligibilityToFirstIssueUs": 44.576,
+            "receiptToFirstIssueUs": 1159.75,
+            "eligibleStep": 774,
+            "issuedStep": 774
+          },
+          "request-15-r00-load24-repeat0": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 112.064,
+            "promotionToEligibilityUs": 7.169,
+            "eligibilityToFirstIssueUs": 2209.611,
+            "receiptToFirstIssueUs": 2328.844,
+            "eligibleStep": 780,
+            "issuedStep": 781
+          },
+          "request-25-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 112.897,
+            "promotionToEligibilityUs": 8.384,
+            "eligibilityToFirstIssueUs": 25232.518,
+            "receiptToFirstIssueUs": 25353.799,
+            "eligibleStep": 779,
+            "issuedStep": 780
+          },
+          "request-13-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 122.337,
+            "promotionToEligibilityUs": 6.208,
+            "eligibilityToFirstIssueUs": 110.016,
+            "receiptToFirstIssueUs": 238.561,
+            "eligibleStep": 781,
+            "issuedStep": 781
+          },
+          "request-27-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 110.497,
+            "promotionToEligibilityUs": 7.584,
+            "eligibilityToFirstIssueUs": 112.801,
+            "receiptToFirstIssueUs": 230.882,
+            "eligibleStep": 784,
+            "issuedStep": 784
+          },
+          "request-19-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 100.864,
+            "promotionToEligibilityUs": 6.656,
+            "eligibilityToFirstIssueUs": 23541.373,
+            "receiptToFirstIssueUs": 23648.893,
+            "eligibleStep": 787,
+            "issuedStep": 788
+          },
+          "request-45-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 105.376,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 48.416,
+            "receiptToFirstIssueUs": 160.544,
+            "eligibleStep": 791,
+            "issuedStep": 791
+          },
+          "request-20-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 120.353,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 45.824,
+            "receiptToFirstIssueUs": 172.897,
+            "eligibleStep": 793,
+            "issuedStep": 793
+          },
+          "request-39-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 88.032,
+            "promotionToEligibilityUs": 6.593,
+            "eligibilityToFirstIssueUs": 3871.668,
+            "receiptToFirstIssueUs": 3966.293,
+            "eligibleStep": 802,
+            "issuedStep": 803
+          },
+          "request-23-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 110.241,
+            "promotionToEligibilityUs": 7.488,
+            "eligibilityToFirstIssueUs": 53.696,
+            "receiptToFirstIssueUs": 171.425,
+            "eligibleStep": 806,
+            "issuedStep": 806
+          },
+          "request-14-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 114.977,
+            "promotionToEligibilityUs": 6.432,
+            "eligibilityToFirstIssueUs": 48.608,
+            "receiptToFirstIssueUs": 170.017,
+            "eligibleStep": 807,
+            "issuedStep": 807
+          },
+          "request-35-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 88.833,
+            "promotionToEligibilityUs": 9.76,
+            "eligibilityToFirstIssueUs": 46.656,
+            "receiptToFirstIssueUs": 145.249,
+            "eligibleStep": 808,
+            "issuedStep": 808
+          },
+          "request-31-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 109.473,
+            "promotionToEligibilityUs": 6.272,
+            "eligibilityToFirstIssueUs": 61.92,
+            "receiptToFirstIssueUs": 177.665,
+            "eligibleStep": 813,
+            "issuedStep": 813
+          },
+          "request-08-r00-load24-repeat0": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 139.457,
+            "promotionToEligibilityUs": 5.568,
+            "eligibilityToFirstIssueUs": 24632.291,
+            "receiptToFirstIssueUs": 24777.316,
+            "eligibleStep": 813,
+            "issuedStep": 814
+          },
+          "request-26-r00-load24-repeat0": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 127.585,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 23704.318,
+            "receiptToFirstIssueUs": 23838.527,
+            "eligibleStep": 815,
+            "issuedStep": 816
+          },
+          "request-43-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 115.808,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 24402.53,
+            "receiptToFirstIssueUs": 24525.058,
+            "eligibleStep": 819,
+            "issuedStep": 820
+          },
+          "request-11-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 116.641,
+            "promotionToEligibilityUs": 6.4,
+            "eligibilityToFirstIssueUs": 23641.021,
+            "receiptToFirstIssueUs": 23764.062,
+            "eligibleStep": 821,
+            "issuedStep": 822
+          },
+          "request-38-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 101.184,
+            "promotionToEligibilityUs": 7.264,
+            "eligibilityToFirstIssueUs": 46.176,
+            "receiptToFirstIssueUs": 154.624,
+            "eligibleStep": 825,
+            "issuedStep": 825
+          },
+          "request-39-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 94.496,
+            "promotionToEligibilityUs": 7.744,
+            "eligibilityToFirstIssueUs": 59.809,
+            "receiptToFirstIssueUs": 162.049,
+            "eligibleStep": 831,
+            "issuedStep": 831
+          },
+          "request-43-r00-load24-repeat0": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 120.352,
+            "promotionToEligibilityUs": 4.928,
+            "eligibilityToFirstIssueUs": 24590.115,
+            "receiptToFirstIssueUs": 24715.395,
+            "eligibleStep": 831,
+            "issuedStep": 832
+          },
+          "request-11-r00-load24-repeat0": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 107.969,
+            "promotionToEligibilityUs": 6.528,
+            "eligibilityToFirstIssueUs": 24042.304,
+            "receiptToFirstIssueUs": 24156.801,
+            "eligibleStep": 833,
+            "issuedStep": 834
+          },
+          "request-38-r00-load24-repeat0": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 101.409,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 48.992,
+            "receiptToFirstIssueUs": 157.025,
+            "eligibleStep": 837,
+            "issuedStep": 837
+          },
+          "request-18-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 107.553,
+            "promotionToEligibilityUs": 6.88,
+            "eligibilityToFirstIssueUs": 24586.338,
+            "receiptToFirstIssueUs": 24700.771,
+            "eligibleStep": 839,
+            "issuedStep": 840
+          },
+          "request-07-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 104.609,
+            "promotionToEligibilityUs": 7.072,
+            "eligibilityToFirstIssueUs": 49.152,
+            "receiptToFirstIssueUs": 160.833,
+            "eligibleStep": 847,
+            "issuedStep": 847
+          },
+          "request-01-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 126.529,
+            "promotionToEligibilityUs": 7.584,
+            "eligibilityToFirstIssueUs": 106.464,
+            "receiptToFirstIssueUs": 240.577,
+            "eligibleStep": 846,
+            "issuedStep": 846
+          },
+          "request-29-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 107.36,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 49.825,
+            "receiptToFirstIssueUs": 163.873,
+            "eligibleStep": 849,
+            "issuedStep": 849
+          },
+          "request-35-r00-load24-repeat0": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 106.081,
+            "promotionToEligibilityUs": 6.272,
+            "eligibilityToFirstIssueUs": 23408.796,
+            "receiptToFirstIssueUs": 23521.149,
+            "eligibleStep": 851,
+            "issuedStep": 852
+          },
+          "request-12-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 105.185,
+            "promotionToEligibilityUs": 6.432,
+            "eligibilityToFirstIssueUs": 48.448,
+            "receiptToFirstIssueUs": 160.065,
+            "eligibleStep": 855,
+            "issuedStep": 855
+          },
+          "request-43-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 105.857,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 24537.122,
+            "receiptToFirstIssueUs": 24649.603,
+            "eligibleStep": 857,
+            "issuedStep": 858
+          },
+          "request-31-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 103.521,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 71.68,
+            "receiptToFirstIssueUs": 182.305,
+            "eligibleStep": 865,
+            "issuedStep": 865
+          },
+          "request-04-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 128.033,
+            "promotionToEligibilityUs": 4.896,
+            "eligibilityToFirstIssueUs": 47.488,
+            "receiptToFirstIssueUs": 180.417,
+            "eligibleStep": 865,
+            "issuedStep": 865
+          },
+          "request-25-r00-load24-repeat0": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 125.664,
+            "promotionToEligibilityUs": 7.488,
+            "eligibilityToFirstIssueUs": 104.257,
+            "receiptToFirstIssueUs": 237.409,
+            "eligibleStep": 866,
+            "issuedStep": 866
+          },
+          "request-30-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 111.008,
+            "promotionToEligibilityUs": 7.072,
+            "eligibilityToFirstIssueUs": 46.977,
+            "receiptToFirstIssueUs": 165.057,
+            "eligibleStep": 869,
+            "issuedStep": 869
+          },
+          "request-45-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 123.585,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 52.224,
+            "receiptToFirstIssueUs": 182.625,
+            "eligibleStep": 873,
+            "issuedStep": 873
+          },
+          "request-03-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 114.529,
+            "promotionToEligibilityUs": 6.656,
+            "eligibilityToFirstIssueUs": 23416.988,
+            "receiptToFirstIssueUs": 23538.173,
+            "eligibleStep": 875,
+            "issuedStep": 876
+          },
+          "request-36-r00-load24-repeat0": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 123.969,
+            "promotionToEligibilityUs": 6.528,
+            "eligibilityToFirstIssueUs": 46.88,
+            "receiptToFirstIssueUs": 177.377,
+            "eligibleStep": 879,
+            "issuedStep": 879
+          },
+          "request-39-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 109.121,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 58.496,
+            "receiptToFirstIssueUs": 174.657,
+            "eligibleStep": 885,
+            "issuedStep": 885
+          },
+          "request-42-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 133.665,
+            "promotionToEligibilityUs": 5.056,
+            "eligibilityToFirstIssueUs": 24063.52,
+            "receiptToFirstIssueUs": 24202.241,
+            "eligibleStep": 885,
+            "issuedStep": 886
+          },
+          "request-17-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 109.824,
+            "promotionToEligibilityUs": 7.136,
+            "eligibilityToFirstIssueUs": 24259.009,
+            "receiptToFirstIssueUs": 24375.969,
+            "eligibleStep": 889,
+            "issuedStep": 890
+          },
+          "request-17-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 132.929,
+            "promotionToEligibilityUs": 5.856,
+            "eligibilityToFirstIssueUs": 44.32,
+            "receiptToFirstIssueUs": 183.105,
+            "eligibleStep": 890,
+            "issuedStep": 890
+          },
+          "request-33-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 114.497,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 23622.653,
+            "receiptToFirstIssueUs": 23744.126,
+            "eligibleStep": 895,
+            "issuedStep": 896
+          },
+          "request-25-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 133.857,
+            "promotionToEligibilityUs": 5.472,
+            "eligibilityToFirstIssueUs": 43.616,
+            "receiptToFirstIssueUs": 182.945,
+            "eligibleStep": 896,
+            "issuedStep": 896
+          },
+          "request-20-r00-load24-repeat0": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 90.304,
+            "promotionToEligibilityUs": 9.472,
+            "eligibilityToFirstIssueUs": 44.929,
+            "receiptToFirstIssueUs": 144.705,
+            "eligibleStep": 901,
+            "issuedStep": 901
+          },
+          "request-47-r00-load24-repeat0": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 1111.75,
+            "promotionToEligibilityUs": 12.0,
+            "eligibilityToFirstIssueUs": 49.376,
+            "receiptToFirstIssueUs": 1173.126,
+            "eligibleStep": 918,
+            "issuedStep": 918
+          },
+          "request-29-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 97.92,
+            "promotionToEligibilityUs": 7.616,
+            "eligibilityToFirstIssueUs": 48.032,
+            "receiptToFirstIssueUs": 153.568,
+            "eligibleStep": 920,
+            "issuedStep": 920
+          },
+          "request-44-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 120.833,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 113.633,
+            "receiptToFirstIssueUs": 241.282,
+            "eligibleStep": 921,
+            "issuedStep": 921
+          },
+          "request-28-r00-load24-repeat0": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 112.896,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 47.137,
+            "receiptToFirstIssueUs": 167.137,
+            "eligibleStep": 923,
+            "issuedStep": 923
+          },
+          "request-07-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 111.169,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 62.848,
+            "receiptToFirstIssueUs": 180.577,
+            "eligibleStep": 929,
+            "issuedStep": 929
+          },
+          "request-26-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 123.393,
+            "promotionToEligibilityUs": 6.208,
+            "eligibilityToFirstIssueUs": 24708.611,
+            "receiptToFirstIssueUs": 24838.212,
+            "eligibleStep": 927,
+            "issuedStep": 928
+          },
+          "request-32-r00-load24-repeat0": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 135.553,
+            "promotionToEligibilityUs": 5.632,
+            "eligibilityToFirstIssueUs": 24221.889,
+            "receiptToFirstIssueUs": 24363.074,
+            "eligibleStep": 929,
+            "issuedStep": 930
+          },
+          "request-13-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 107.201,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 43.808,
+            "receiptToFirstIssueUs": 157.729,
+            "eligibleStep": 931,
+            "issuedStep": 931
+          },
+          "request-10-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 111.905,
+            "promotionToEligibilityUs": 7.008,
+            "eligibilityToFirstIssueUs": 24107.776,
+            "receiptToFirstIssueUs": 24226.689,
+            "eligibleStep": 935,
+            "issuedStep": 936
+          },
+          "request-05-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 100.608,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 43.808,
+            "receiptToFirstIssueUs": 151.2,
+            "eligibleStep": 937,
+            "issuedStep": 937
+          },
+          "request-47-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 112.129,
+            "promotionToEligibilityUs": 6.912,
+            "eligibilityToFirstIssueUs": 72.16,
+            "receiptToFirstIssueUs": 191.201,
+            "eligibleStep": 945,
+            "issuedStep": 945
+          },
+          "request-44-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 135.521,
+            "promotionToEligibilityUs": 4.704,
+            "eligibilityToFirstIssueUs": 49.024,
+            "receiptToFirstIssueUs": 189.249,
+            "eligibleStep": 945,
+            "issuedStep": 945
+          },
+          "request-41-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 117.921,
+            "promotionToEligibilityUs": 7.424,
+            "eligibilityToFirstIssueUs": 44.288,
+            "receiptToFirstIssueUs": 169.633,
+            "eligibleStep": 946,
+            "issuedStep": 946
+          },
+          "request-30-r00-load24-repeat0": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 125.344,
+            "promotionToEligibilityUs": 7.265,
+            "eligibilityToFirstIssueUs": 2893.679,
+            "receiptToFirstIssueUs": 3026.288,
+            "eligibleStep": 950,
+            "issuedStep": 951
+          },
+          "request-42-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 128.097,
+            "promotionToEligibilityUs": 7.776,
+            "eligibilityToFirstIssueUs": 26379.116,
+            "receiptToFirstIssueUs": 26514.989,
+            "eligibleStep": 953,
+            "issuedStep": 954
+          },
+          "request-42-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 113.121,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 23901.279,
+            "receiptToFirstIssueUs": 24021.216,
+            "eligibleStep": 955,
+            "issuedStep": 956
+          },
+          "request-24-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 318.178,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 27065.743,
+            "receiptToFirstIssueUs": 27390.961,
+            "eligibleStep": 959,
+            "issuedStep": 960
+          },
+          "request-38-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 134.241,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 2507.117,
+            "receiptToFirstIssueUs": 2648.078,
+            "eligibleStep": 962,
+            "issuedStep": 963
+          },
+          "request-41-r00-load24-repeat0": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 116.385,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 45.6,
+            "receiptToFirstIssueUs": 168.769,
+            "eligibleStep": 964,
+            "issuedStep": 964
+          },
+          "request-09-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 101.121,
+            "promotionToEligibilityUs": 7.584,
+            "eligibilityToFirstIssueUs": 24161.856,
+            "receiptToFirstIssueUs": 24270.561,
+            "eligibleStep": 967,
+            "issuedStep": 968
+          },
+          "request-08-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 97.344,
+            "promotionToEligibilityUs": 7.264,
+            "eligibilityToFirstIssueUs": 23508.093,
+            "receiptToFirstIssueUs": 23612.701,
+            "eligibleStep": 971,
+            "issuedStep": 972
+          },
+          "request-18-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 100.896,
+            "promotionToEligibilityUs": 7.072,
+            "eligibilityToFirstIssueUs": 24339.298,
+            "receiptToFirstIssueUs": 24447.266,
+            "eligibleStep": 975,
+            "issuedStep": 976
+          },
+          "request-13-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 96.961,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 43.104,
+            "receiptToFirstIssueUs": 147.105,
+            "eligibleStep": 977,
+            "issuedStep": 977
+          },
+          "request-35-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 95.328,
+            "promotionToEligibilityUs": 6.848,
+            "eligibilityToFirstIssueUs": 3907.221,
+            "receiptToFirstIssueUs": 4009.397,
+            "eligibleStep": 981,
+            "issuedStep": 982
+          },
+          "request-29-r00-load24-repeat0": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 98.016,
+            "promotionToEligibilityUs": 6.432,
+            "eligibilityToFirstIssueUs": 3808.949,
+            "receiptToFirstIssueUs": 3913.397,
+            "eligibleStep": 988,
+            "issuedStep": 989
+          },
+          "request-35-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 88.48,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 3844.341,
+            "receiptToFirstIssueUs": 3939.925,
+            "eligibleStep": 995,
+            "issuedStep": 996
+          },
+          "request-46-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 82.624,
+            "promotionToEligibilityUs": 9.184,
+            "eligibilityToFirstIssueUs": 44.352,
+            "receiptToFirstIssueUs": 136.16,
+            "eligibleStep": 1005,
+            "issuedStep": 1005
+          },
+          "request-14-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 94.337,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 50.944,
+            "receiptToFirstIssueUs": 152.257,
+            "eligibleStep": 1009,
+            "issuedStep": 1009
+          },
+          "request-14-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 106.4,
+            "promotionToEligibilityUs": 7.073,
+            "eligibilityToFirstIssueUs": 46.816,
+            "receiptToFirstIssueUs": 160.289,
+            "eligibleStep": 1011,
+            "issuedStep": 1011
+          },
+          "request-41-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 106.848,
+            "promotionToEligibilityUs": 9.792,
+            "eligibilityToFirstIssueUs": 102.113,
+            "receiptToFirstIssueUs": 218.753,
+            "eligibleStep": 1014,
+            "issuedStep": 1014
+          },
+          "request-40-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 108.128,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 23872.063,
+            "receiptToFirstIssueUs": 23987.167,
+            "eligibleStep": 1017,
+            "issuedStep": 1018
+          },
+          "request-46-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 120.608,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 45.825,
+            "receiptToFirstIssueUs": 173.409,
+            "eligibleStep": 1019,
+            "issuedStep": 1019
+          },
+          "request-03-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 137.313,
+            "promotionToEligibilityUs": 6.656,
+            "eligibilityToFirstIssueUs": 24613.474,
+            "receiptToFirstIssueUs": 24757.443,
+            "eligibleStep": 1023,
+            "issuedStep": 1024
+          },
+          "request-04-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 101.185,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 42.592,
+            "receiptToFirstIssueUs": 150.465,
+            "eligibleStep": 1025,
+            "issuedStep": 1025
+          },
+          "request-26-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 104.385,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 24194.24,
+            "receiptToFirstIssueUs": 24305.185,
+            "eligibleStep": 1029,
+            "issuedStep": 1030
+          },
+          "request-22-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 101.792,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 43.136,
+            "receiptToFirstIssueUs": 151.68,
+            "eligibleStep": 1031,
+            "issuedStep": 1031
+          },
+          "request-04-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 107.873,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 48.672,
+            "receiptToFirstIssueUs": 163.105,
+            "eligibleStep": 1035,
+            "issuedStep": 1035
+          },
+          "request-19-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 109.825,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 23821.278,
+            "receiptToFirstIssueUs": 23937.599,
+            "eligibleStep": 1037,
+            "issuedStep": 1038
+          },
+          "request-33-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 264.097,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 95.296,
+            "receiptToFirstIssueUs": 366.369,
+            "eligibleStep": 1040,
+            "issuedStep": 1040
+          },
+          "request-01-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 100.704,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 23566.941,
+            "receiptToFirstIssueUs": 23674.397,
+            "eligibleStep": 1043,
+            "issuedStep": 1044
+          },
+          "request-11-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 113.184,
+            "promotionToEligibilityUs": 7.297,
+            "eligibilityToFirstIssueUs": 3333.521,
+            "receiptToFirstIssueUs": 3454.002,
+            "eligibleStep": 1047,
+            "issuedStep": 1048
+          },
+          "request-40-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 117.057,
+            "promotionToEligibilityUs": 6.144,
+            "eligibilityToFirstIssueUs": 46.016,
+            "receiptToFirstIssueUs": 169.217,
+            "eligibleStep": 1051,
+            "issuedStep": 1051
+          },
+          "request-21-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 1104.646,
+            "promotionToEligibilityUs": 10.976,
+            "eligibilityToFirstIssueUs": 44.321,
+            "receiptToFirstIssueUs": 1159.943,
+            "eligibleStep": 1062,
+            "issuedStep": 1062
+          },
+          "request-28-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 1107.654,
+            "promotionToEligibilityUs": 10.368,
+            "eligibilityToFirstIssueUs": 42.816,
+            "receiptToFirstIssueUs": 1160.838,
+            "eligibleStep": 1072,
+            "issuedStep": 1072
+          },
+          "request-09-r00-load24-repeat0": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 71.744,
+            "promotionToEligibilityUs": 10.464,
+            "eligibilityToFirstIssueUs": 41.312,
+            "receiptToFirstIssueUs": 123.52,
+            "eligibleStep": 1080,
+            "issuedStep": 1080
+          },
+          "request-38-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 1099.558,
+            "promotionToEligibilityUs": 9.536,
+            "eligibilityToFirstIssueUs": 40.832,
+            "receiptToFirstIssueUs": 1149.926,
+            "eligibleStep": 1093,
+            "issuedStep": 1093
+          },
+          "request-10-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 92.544,
+            "promotionToEligibilityUs": 10.24,
+            "eligibilityToFirstIssueUs": 105.121,
+            "receiptToFirstIssueUs": 207.905,
+            "eligibleStep": 1098,
+            "issuedStep": 1098
+          },
+          "request-19-r00-load24-repeat0": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 105.056,
+            "promotionToEligibilityUs": 7.616,
+            "eligibilityToFirstIssueUs": 24383.458,
+            "receiptToFirstIssueUs": 24496.13,
+            "eligibleStep": 1099,
+            "issuedStep": 1100
+          },
+          "request-37-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 91.265,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 43.712,
+            "receiptToFirstIssueUs": 141.953,
+            "eligibleStep": 1101,
+            "issuedStep": 1101
+          },
+          "request-10-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 109.953,
+            "promotionToEligibilityUs": 7.36,
+            "eligibilityToFirstIssueUs": 3192.145,
+            "receiptToFirstIssueUs": 3309.458,
+            "eligibleStep": 1105,
+            "issuedStep": 1106
+          },
+          "request-15-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 75.712,
+            "promotionToEligibilityUs": 9.376,
+            "eligibilityToFirstIssueUs": 45.92,
+            "receiptToFirstIssueUs": 131.008,
+            "eligibleStep": 1121,
+            "issuedStep": 1121
+          },
+          "request-03-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 90.241,
+            "promotionToEligibilityUs": 7.552,
+            "eligibilityToFirstIssueUs": 45.28,
+            "receiptToFirstIssueUs": 143.073,
+            "eligibleStep": 1118,
+            "issuedStep": 1118
+          },
+          "request-39-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 93.057,
+            "promotionToEligibilityUs": 7.264,
+            "eligibilityToFirstIssueUs": 75.552,
+            "receiptToFirstIssueUs": 175.873,
+            "eligibleStep": 1127,
+            "issuedStep": 1127
+          },
+          "request-06-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 124.865,
+            "promotionToEligibilityUs": 4.992,
+            "eligibilityToFirstIssueUs": 50.304,
+            "receiptToFirstIssueUs": 180.161,
+            "eligibleStep": 1127,
+            "issuedStep": 1127
+          },
+          "request-40-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 111.713,
+            "promotionToEligibilityUs": 7.584,
+            "eligibilityToFirstIssueUs": 23943.711,
+            "receiptToFirstIssueUs": 24063.008,
+            "eligibleStep": 1129,
+            "issuedStep": 1130
+          },
+          "request-12-r00-load24-repeat0": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 114.592,
+            "promotionToEligibilityUs": 7.2,
+            "eligibilityToFirstIssueUs": 50.785,
+            "receiptToFirstIssueUs": 172.577,
+            "eligibleStep": 1133,
+            "issuedStep": 1133
+          },
+          "request-16-r00-load24-repeat0": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 113.825,
+            "promotionToEligibilityUs": 7.008,
+            "eligibilityToFirstIssueUs": 24343.841,
+            "receiptToFirstIssueUs": 24464.674,
+            "eligibleStep": 1135,
+            "issuedStep": 1136
+          },
+          "request-23-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 107.329,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 61.152,
+            "receiptToFirstIssueUs": 175.233,
+            "eligibleStep": 1143,
+            "issuedStep": 1143
+          },
+          "request-08-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 138.945,
+            "promotionToEligibilityUs": 5.312,
+            "eligibilityToFirstIssueUs": 24790.852,
+            "receiptToFirstIssueUs": 24935.109,
+            "eligibleStep": 1143,
+            "issuedStep": 1144
+          },
+          "request-20-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 110.049,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 49.312,
+            "receiptToFirstIssueUs": 166.145,
+            "eligibleStep": 1145,
+            "issuedStep": 1145
+          },
+          "request-34-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 109.057,
+            "promotionToEligibilityUs": 6.432,
+            "eligibilityToFirstIssueUs": 24537.986,
+            "receiptToFirstIssueUs": 24653.475,
+            "eligibleStep": 1147,
+            "issuedStep": 1148
+          },
+          "request-07-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 122.433,
+            "promotionToEligibilityUs": 7.36,
+            "eligibilityToFirstIssueUs": 2391.564,
+            "receiptToFirstIssueUs": 2521.357,
+            "eligibleStep": 1154,
+            "issuedStep": 1155
+          },
+          "request-28-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 124.673,
+            "promotionToEligibilityUs": 5.824,
+            "eligibilityToFirstIssueUs": 49.216,
+            "receiptToFirstIssueUs": 179.713,
+            "eligibleStep": 1155,
+            "issuedStep": 1155
+          },
+          "request-09-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 121.025,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 24455.362,
+            "receiptToFirstIssueUs": 24583.107,
+            "eligibleStep": 1157,
+            "issuedStep": 1158
+          },
+          "request-44-r00-load24-repeat0": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 114.624,
+            "promotionToEligibilityUs": 6.432,
+            "eligibilityToFirstIssueUs": 44.225,
+            "receiptToFirstIssueUs": 165.281,
+            "eligibleStep": 1159,
+            "issuedStep": 1159
+          },
+          "request-19-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 108.129,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 24161.088,
+            "receiptToFirstIssueUs": 24275.905,
+            "eligibleStep": 1163,
+            "issuedStep": 1164
+          },
+          "request-18-r00-load24-repeat0": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 107.169,
+            "promotionToEligibilityUs": 6.592,
+            "eligibilityToFirstIssueUs": 23491.613,
+            "receiptToFirstIssueUs": 23605.374,
+            "eligibleStep": 1165,
+            "issuedStep": 1166
+          },
+          "request-25-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 117.761,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 46.016,
+            "receiptToFirstIssueUs": 170.529,
+            "eligibleStep": 1168,
+            "issuedStep": 1168
+          },
+          "request-23-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 88.001,
+            "promotionToEligibilityUs": 9.568,
+            "eligibilityToFirstIssueUs": 44.864,
+            "receiptToFirstIssueUs": 142.433,
+            "eligibleStep": 1181,
+            "issuedStep": 1181
+          },
+          "request-01-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 98.689,
+            "promotionToEligibilityUs": 7.072,
+            "eligibilityToFirstIssueUs": 46.176,
+            "receiptToFirstIssueUs": 151.937,
+            "eligibleStep": 1178,
+            "issuedStep": 1178
+          },
+          "request-02-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 87.136,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 23664.67,
+            "receiptToFirstIssueUs": 23758.43,
+            "eligibleStep": 1185,
+            "issuedStep": 1186
+          },
+          "request-21-r00-load24-repeat0": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 94.08,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 48.193,
+            "receiptToFirstIssueUs": 149.025,
+            "eligibleStep": 1189,
+            "issuedStep": 1189
+          },
+          "request-09-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 107.329,
+            "promotionToEligibilityUs": 6.656,
+            "eligibilityToFirstIssueUs": 44.48,
+            "receiptToFirstIssueUs": 158.465,
+            "eligibleStep": 1190,
+            "issuedStep": 1190
+          },
+          "request-32-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 100.705,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 23997.919,
+            "receiptToFirstIssueUs": 24105.248,
+            "eligibleStep": 1195,
+            "issuedStep": 1196
+          },
+          "request-29-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 101.568,
+            "promotionToEligibilityUs": 6.592,
+            "eligibilityToFirstIssueUs": 41.536,
+            "receiptToFirstIssueUs": 149.696,
+            "eligibleStep": 1197,
+            "issuedStep": 1197
+          },
+          "request-21-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 104.224,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 44.0,
+            "receiptToFirstIssueUs": 155.04,
+            "eligibleStep": 1203,
+            "issuedStep": 1203
+          }
+        },
+        "visitSteps": 0,
+        "budgetStopSteps": 0,
+        "waitingAllocationBlockedSteps": 0
+      }
+    },
+    "routerOnly": {
+      "probeOn": false,
+      "exactOffers": 240,
+      "goodput": 208,
+      "p95TtftUs": 168700,
+      "p95MeanItlUs": 28705.714285714286,
+      "p95ResponseUs": 357245,
+      "issueTrace": null
+    },
+    "joint": {
+      "probeOn": true,
+      "exactOffers": 240,
+      "goodput": 205,
+      "p95TtftUs": 169768,
+      "p95MeanItlUs": 28467.0,
+      "p95ResponseUs": 361366,
+      "issueTrace": {
+        "coveredOffers": 232,
+        "observations": {
+          "request-28-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 101.185,
+            "promotionToEligibilityUs": 7.136,
+            "eligibilityToFirstIssueUs": 51.2,
+            "receiptToFirstIssueUs": 159.521,
+            "eligibleStep": 257,
+            "issuedStep": 257
+          },
+          "request-24-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 115.457,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 23717.978,
+            "receiptToFirstIssueUs": 23840.475,
+            "eligibleStep": 259,
+            "issuedStep": 260
+          },
+          "request-06-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 105.185,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 48.096,
+            "receiptToFirstIssueUs": 159.777,
+            "eligibleStep": 261,
+            "issuedStep": 261
+          },
+          "request-37-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 109.953,
+            "promotionToEligibilityUs": 7.2,
+            "eligibilityToFirstIssueUs": 49.664,
+            "receiptToFirstIssueUs": 166.817,
+            "eligibleStep": 263,
+            "issuedStep": 263
+          },
+          "request-04-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 110.497,
+            "promotionToEligibilityUs": 6.112,
+            "eligibilityToFirstIssueUs": 45.28,
+            "receiptToFirstIssueUs": 161.889,
+            "eligibleStep": 265,
+            "issuedStep": 265
+          },
+          "request-02-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 121.889,
+            "promotionToEligibilityUs": 6.592,
+            "eligibilityToFirstIssueUs": 24314.846,
+            "receiptToFirstIssueUs": 24443.327,
+            "eligibleStep": 269,
+            "issuedStep": 270
+          },
+          "request-27-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 120.576,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 24705.601,
+            "receiptToFirstIssueUs": 24833.217,
+            "eligibleStep": 271,
+            "issuedStep": 272
+          },
+          "request-11-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 112.385,
+            "promotionToEligibilityUs": 6.272,
+            "eligibilityToFirstIssueUs": 25098.148,
+            "receiptToFirstIssueUs": 25216.805,
+            "eligibleStep": 275,
+            "issuedStep": 276
+          },
+          "request-26-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 109.793,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 24275.006,
+            "receiptToFirstIssueUs": 24391.423,
+            "eligibleStep": 277,
+            "issuedStep": 278
+          },
+          "request-22-r00-load24-repeat0": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 119.489,
+            "promotionToEligibilityUs": 7.264,
+            "eligibilityToFirstIssueUs": 3850.969,
+            "receiptToFirstIssueUs": 3977.722,
+            "eligibleStep": 282,
+            "issuedStep": 283
+          },
+          "request-35-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 93.089,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 24558.527,
+            "receiptToFirstIssueUs": 24658.304,
+            "eligibleStep": 287,
+            "issuedStep": 288
+          },
+          "request-36-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 89.217,
+            "promotionToEligibilityUs": 6.528,
+            "eligibilityToFirstIssueUs": 41.824,
+            "receiptToFirstIssueUs": 137.569,
+            "eligibleStep": 289,
+            "issuedStep": 289
+          },
+          "request-17-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 98.72,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 24513.536,
+            "receiptToFirstIssueUs": 24618.944,
+            "eligibleStep": 293,
+            "issuedStep": 294
+          },
+          "request-27-r00-load24-repeat0": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 97.216,
+            "promotionToEligibilityUs": 6.592,
+            "eligibilityToFirstIssueUs": 23980.925,
+            "receiptToFirstIssueUs": 24084.733,
+            "eligibleStep": 295,
+            "issuedStep": 296
+          },
+          "request-29-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 101.376,
+            "promotionToEligibilityUs": 7.36,
+            "eligibilityToFirstIssueUs": 45.761,
+            "receiptToFirstIssueUs": 154.497,
+            "eligibleStep": 299,
+            "issuedStep": 299
+          },
+          "request-05-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 101.345,
+            "promotionToEligibilityUs": 6.368,
+            "eligibilityToFirstIssueUs": 41.6,
+            "receiptToFirstIssueUs": 149.313,
+            "eligibleStep": 301,
+            "issuedStep": 301
+          },
+          "request-45-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 99.264,
+            "promotionToEligibilityUs": 6.592,
+            "eligibilityToFirstIssueUs": 42.529,
+            "receiptToFirstIssueUs": 148.385,
+            "eligibleStep": 311,
+            "issuedStep": 311
+          },
+          "request-33-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 79.712,
+            "promotionToEligibilityUs": 8.8,
+            "eligibilityToFirstIssueUs": 43.361,
+            "receiptToFirstIssueUs": 131.873,
+            "eligibleStep": 316,
+            "issuedStep": 316
+          },
+          "request-16-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 94.049,
+            "promotionToEligibilityUs": 7.552,
+            "eligibilityToFirstIssueUs": 42.848,
+            "receiptToFirstIssueUs": 144.449,
+            "eligibleStep": 323,
+            "issuedStep": 323
+          },
+          "request-16-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 89.856,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 41.28,
+            "receiptToFirstIssueUs": 137.888,
+            "eligibleStep": 330,
+            "issuedStep": 330
+          },
+          "request-11-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 1106.055,
+            "promotionToEligibilityUs": 11.296,
+            "eligibilityToFirstIssueUs": 41.248,
+            "receiptToFirstIssueUs": 1158.599,
+            "eligibleStep": 340,
+            "issuedStep": 340
+          },
+          "request-40-r00-load24-repeat0": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 1103.592,
+            "promotionToEligibilityUs": 10.08,
+            "eligibilityToFirstIssueUs": 41.536,
+            "receiptToFirstIssueUs": 1155.208,
+            "eligibleStep": 351,
+            "issuedStep": 351
+          },
+          "request-01-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 1106.087,
+            "promotionToEligibilityUs": 9.984,
+            "eligibilityToFirstIssueUs": 40.032,
+            "receiptToFirstIssueUs": 1156.103,
+            "eligibleStep": 363,
+            "issuedStep": 363
+          },
+          "request-37-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 1108.391,
+            "promotionToEligibilityUs": 10.688,
+            "eligibilityToFirstIssueUs": 42.752,
+            "receiptToFirstIssueUs": 1161.831,
+            "eligibleStep": 375,
+            "issuedStep": 375
+          },
+          "request-43-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 1104.775,
+            "promotionToEligibilityUs": 10.112,
+            "eligibilityToFirstIssueUs": 50.944,
+            "receiptToFirstIssueUs": 1165.831,
+            "eligibleStep": 386,
+            "issuedStep": 386
+          },
+          "request-03-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 1102.407,
+            "promotionToEligibilityUs": 10.176,
+            "eligibilityToFirstIssueUs": 40.576,
+            "receiptToFirstIssueUs": 1153.159,
+            "eligibleStep": 397,
+            "issuedStep": 397
+          },
+          "request-13-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 1105.927,
+            "promotionToEligibilityUs": 9.92,
+            "eligibilityToFirstIssueUs": 42.881,
+            "receiptToFirstIssueUs": 1158.728,
+            "eligibleStep": 408,
+            "issuedStep": 408
+          },
+          "request-08-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 1108.103,
+            "promotionToEligibilityUs": 10.464,
+            "eligibilityToFirstIssueUs": 43.616,
+            "receiptToFirstIssueUs": 1162.183,
+            "eligibleStep": 418,
+            "issuedStep": 418
+          },
+          "request-37-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 1107.238,
+            "promotionToEligibilityUs": 10.977,
+            "eligibilityToFirstIssueUs": 42.496,
+            "receiptToFirstIssueUs": 1160.711,
+            "eligibleStep": 428,
+            "issuedStep": 428
+          },
+          "request-06-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 1106.823,
+            "promotionToEligibilityUs": 11.264,
+            "eligibilityToFirstIssueUs": 49.856,
+            "receiptToFirstIssueUs": 1167.943,
+            "eligibleStep": 439,
+            "issuedStep": 439
+          },
+          "request-00-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 94.112,
+            "promotionToEligibilityUs": 7.84,
+            "eligibilityToFirstIssueUs": 23905.364,
+            "receiptToFirstIssueUs": 24007.316,
+            "eligibleStep": 443,
+            "issuedStep": 444
+          },
+          "request-23-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 110.625,
+            "promotionToEligibilityUs": 5.92,
+            "eligibilityToFirstIssueUs": 42.208,
+            "receiptToFirstIssueUs": 158.753,
+            "eligibleStep": 447,
+            "issuedStep": 447
+          },
+          "request-44-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 95.873,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 1659.242,
+            "receiptToFirstIssueUs": 1762.091,
+            "eligibleStep": 446,
+            "issuedStep": 447
+          },
+          "request-23-r00-load24-repeat0": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 117.665,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 141.473,
+            "receiptToFirstIssueUs": 266.178,
+            "eligibleStep": 453,
+            "issuedStep": 453
+          },
+          "request-47-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 105.792,
+            "promotionToEligibilityUs": 6.656,
+            "eligibilityToFirstIssueUs": 59.041,
+            "receiptToFirstIssueUs": 171.489,
+            "eligibleStep": 457,
+            "issuedStep": 457
+          },
+          "request-24-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 108.897,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 24418.263,
+            "receiptToFirstIssueUs": 24533.976,
+            "eligibleStep": 455,
+            "issuedStep": 456
+          },
+          "request-33-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 136.001,
+            "promotionToEligibilityUs": 5.696,
+            "eligibilityToFirstIssueUs": 24738.937,
+            "receiptToFirstIssueUs": 24880.634,
+            "eligibleStep": 457,
+            "issuedStep": 458
+          },
+          "request-15-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 102.881,
+            "promotionToEligibilityUs": 7.232,
+            "eligibilityToFirstIssueUs": 70.017,
+            "receiptToFirstIssueUs": 180.13,
+            "eligibleStep": 465,
+            "issuedStep": 465
+          },
+          "request-46-r00-load24-repeat0": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 129.025,
+            "promotionToEligibilityUs": 5.088,
+            "eligibilityToFirstIssueUs": 44.001,
+            "receiptToFirstIssueUs": 178.114,
+            "eligibleStep": 465,
+            "issuedStep": 465
+          },
+          "request-31-r00-load24-repeat0": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 110.432,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 72.385,
+            "receiptToFirstIssueUs": 189.313,
+            "eligibleStep": 471,
+            "issuedStep": 471
+          },
+          "request-36-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 133.6,
+            "promotionToEligibilityUs": 4.64,
+            "eligibilityToFirstIssueUs": 48.609,
+            "receiptToFirstIssueUs": 186.849,
+            "eligibleStep": 471,
+            "issuedStep": 471
+          },
+          "request-41-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 124.897,
+            "promotionToEligibilityUs": 7.264,
+            "eligibilityToFirstIssueUs": 98.4,
+            "receiptToFirstIssueUs": 230.561,
+            "eligibleStep": 472,
+            "issuedStep": 472
+          },
+          "request-18-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 112.545,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 24094.261,
+            "receiptToFirstIssueUs": 24213.91,
+            "eligibleStep": 475,
+            "issuedStep": 476
+          },
+          "request-36-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 116.961,
+            "promotionToEligibilityUs": 6.24,
+            "eligibilityToFirstIssueUs": 50.912,
+            "receiptToFirstIssueUs": 174.113,
+            "eligibleStep": 479,
+            "issuedStep": 479
+          },
+          "request-18-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 115.041,
+            "promotionToEligibilityUs": 6.336,
+            "eligibilityToFirstIssueUs": 24006.581,
+            "receiptToFirstIssueUs": 24127.958,
+            "eligibleStep": 481,
+            "issuedStep": 482
+          },
+          "request-30-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 114.017,
+            "promotionToEligibilityUs": 6.656,
+            "eligibilityToFirstIssueUs": 51.36,
+            "receiptToFirstIssueUs": 172.033,
+            "eligibleStep": 485,
+            "issuedStep": 485
+          },
+          "request-05-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 111.585,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 43.744,
+            "receiptToFirstIssueUs": 162.145,
+            "eligibleStep": 487,
+            "issuedStep": 487
+          },
+          "request-34-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 105.089,
+            "promotionToEligibilityUs": 6.912,
+            "eligibilityToFirstIssueUs": 24446.391,
+            "receiptToFirstIssueUs": 24558.392,
+            "eligibleStep": 491,
+            "issuedStep": 492
+          },
+          "request-47-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 116.705,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 52.768,
+            "receiptToFirstIssueUs": 176.097,
+            "eligibleStep": 497,
+            "issuedStep": 497
+          },
+          "request-02-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 122.497,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 114.688,
+            "receiptToFirstIssueUs": 243.969,
+            "eligibleStep": 496,
+            "issuedStep": 496
+          },
+          "request-12-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 109.601,
+            "promotionToEligibilityUs": 6.336,
+            "eligibilityToFirstIssueUs": 45.248,
+            "receiptToFirstIssueUs": 161.185,
+            "eligibleStep": 499,
+            "issuedStep": 499
+          },
+          "request-28-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 128.545,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 94.177,
+            "receiptToFirstIssueUs": 229.698,
+            "eligibleStep": 503,
+            "issuedStep": 503
+          },
+          "request-17-r00-load24-repeat0": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 103.329,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 23841.263,
+            "receiptToFirstIssueUs": 23951.568,
+            "eligibleStep": 505,
+            "issuedStep": 506
+          },
+          "request-00-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 106.593,
+            "promotionToEligibilityUs": 7.328,
+            "eligibilityToFirstIssueUs": 23904.079,
+            "receiptToFirstIssueUs": 24018.0,
+            "eligibleStep": 509,
+            "issuedStep": 510
+          },
+          "request-32-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 109.312,
+            "promotionToEligibilityUs": 6.88,
+            "eligibilityToFirstIssueUs": 1577.034,
+            "receiptToFirstIssueUs": 1693.226,
+            "eligibleStep": 513,
+            "issuedStep": 514
+          },
+          "request-24-r00-load24-repeat0": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 100.832,
+            "promotionToEligibilityUs": 6.24,
+            "eligibilityToFirstIssueUs": 3885.271,
+            "receiptToFirstIssueUs": 3992.343,
+            "eligibleStep": 515,
+            "issuedStep": 516
+          },
+          "request-41-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 99.745,
+            "promotionToEligibilityUs": 7.264,
+            "eligibilityToFirstIssueUs": 43.136,
+            "receiptToFirstIssueUs": 150.145,
+            "eligibleStep": 524,
+            "issuedStep": 524
+          },
+          "request-00-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 1103.495,
+            "promotionToEligibilityUs": 10.528,
+            "eligibilityToFirstIssueUs": 40.896,
+            "receiptToFirstIssueUs": 1154.919,
+            "eligibleStep": 535,
+            "issuedStep": 535
+          },
+          "request-30-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 1100.327,
+            "promotionToEligibilityUs": 10.08,
+            "eligibilityToFirstIssueUs": 41.696,
+            "receiptToFirstIssueUs": 1152.103,
+            "eligibleStep": 549,
+            "issuedStep": 549
+          },
+          "request-10-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 92.417,
+            "promotionToEligibilityUs": 11.296,
+            "eligibilityToFirstIssueUs": 116.225,
+            "receiptToFirstIssueUs": 219.938,
+            "eligibleStep": 554,
+            "issuedStep": 554
+          },
+          "request-33-r00-load24-repeat0": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 93.729,
+            "promotionToEligibilityUs": 6.912,
+            "eligibilityToFirstIssueUs": 24378.321,
+            "receiptToFirstIssueUs": 24478.962,
+            "eligibleStep": 555,
+            "issuedStep": 556
+          },
+          "request-05-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 92.225,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 42.176,
+            "receiptToFirstIssueUs": 141.505,
+            "eligibleStep": 557,
+            "issuedStep": 557
+          },
+          "request-32-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 100.897,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 2477.679,
+            "receiptToFirstIssueUs": 2585.136,
+            "eligibleStep": 561,
+            "issuedStep": 562
+          },
+          "request-09-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 96.832,
+            "promotionToEligibilityUs": 6.368,
+            "eligibilityToFirstIssueUs": 3929.976,
+            "receiptToFirstIssueUs": 4033.176,
+            "eligibleStep": 563,
+            "issuedStep": 564
+          },
+          "request-46-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 103.969,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 3816.887,
+            "receiptToFirstIssueUs": 3927.48,
+            "eligibleStep": 574,
+            "issuedStep": 575
+          },
+          "request-06-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 98.465,
+            "promotionToEligibilityUs": 7.008,
+            "eligibilityToFirstIssueUs": 50.24,
+            "receiptToFirstIssueUs": 155.713,
+            "eligibleStep": 579,
+            "issuedStep": 579
+          },
+          "request-10-r00-load24-repeat0": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 120.929,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 26490.206,
+            "receiptToFirstIssueUs": 26617.887,
+            "eligibleStep": 581,
+            "issuedStep": 582
+          },
+          "request-34-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 108.609,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 24223.921,
+            "receiptToFirstIssueUs": 24339.09,
+            "eligibleStep": 583,
+            "issuedStep": 584
+          },
+          "request-30-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 133.281,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 4173.401,
+            "receiptToFirstIssueUs": 4313.178,
+            "eligibleStep": 584,
+            "issuedStep": 585
+          },
+          "request-19-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 109.825,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 24164.017,
+            "receiptToFirstIssueUs": 24280.53,
+            "eligibleStep": 587,
+            "issuedStep": 588
+          },
+          "request-00-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 100.641,
+            "promotionToEligibilityUs": 7.36,
+            "eligibilityToFirstIssueUs": 23986.704,
+            "receiptToFirstIssueUs": 24094.705,
+            "eligibleStep": 589,
+            "issuedStep": 590
+          },
+          "request-45-r00-load24-repeat0": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 102.304,
+            "promotionToEligibilityUs": 6.944,
+            "eligibilityToFirstIssueUs": 47.297,
+            "receiptToFirstIssueUs": 156.545,
+            "eligibleStep": 593,
+            "issuedStep": 593
+          },
+          "request-16-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 100.16,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 24208.72,
+            "receiptToFirstIssueUs": 24315.92,
+            "eligibleStep": 595,
+            "issuedStep": 596
+          },
+          "request-40-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 114.977,
+            "promotionToEligibilityUs": 7.488,
+            "eligibilityToFirstIssueUs": 25228.947,
+            "receiptToFirstIssueUs": 25351.412,
+            "eligibleStep": 599,
+            "issuedStep": 600
+          },
+          "request-31-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 89.217,
+            "promotionToEligibilityUs": 8.0,
+            "eligibilityToFirstIssueUs": 44.672,
+            "receiptToFirstIssueUs": 141.889,
+            "eligibleStep": 609,
+            "issuedStep": 609
+          },
+          "request-08-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 105.248,
+            "promotionToEligibilityUs": 7.488,
+            "eligibilityToFirstIssueUs": 51.041,
+            "receiptToFirstIssueUs": 163.777,
+            "eligibleStep": 608,
+            "issuedStep": 608
+          },
+          "request-16-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 96.513,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 25496.213,
+            "receiptToFirstIssueUs": 25599.542,
+            "eligibleStep": 613,
+            "issuedStep": 614
+          },
+          "request-38-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 93.793,
+            "promotionToEligibilityUs": 7.328,
+            "eligibilityToFirstIssueUs": 45.824,
+            "receiptToFirstIssueUs": 146.945,
+            "eligibleStep": 615,
+            "issuedStep": 615
+          },
+          "request-15-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 117.184,
+            "promotionToEligibilityUs": 7.168,
+            "eligibilityToFirstIssueUs": 74.817,
+            "receiptToFirstIssueUs": 199.169,
+            "eligibleStep": 621,
+            "issuedStep": 621
+          },
+          "request-14-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 142.144,
+            "promotionToEligibilityUs": 4.864,
+            "eligibilityToFirstIssueUs": 49.857,
+            "receiptToFirstIssueUs": 196.865,
+            "eligibleStep": 621,
+            "issuedStep": 621
+          },
+          "request-26-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 117.408,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 24114.605,
+            "receiptToFirstIssueUs": 24238.797,
+            "eligibleStep": 623,
+            "issuedStep": 624
+          },
+          "request-21-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 111.297,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 52.704,
+            "receiptToFirstIssueUs": 170.753,
+            "eligibleStep": 627,
+            "issuedStep": 627
+          },
+          "request-36-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 110.208,
+            "promotionToEligibilityUs": 6.592,
+            "eligibilityToFirstIssueUs": 47.585,
+            "receiptToFirstIssueUs": 164.385,
+            "eligibleStep": 629,
+            "issuedStep": 629
+          },
+          "request-22-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 109.537,
+            "promotionToEligibilityUs": 7.2,
+            "eligibilityToFirstIssueUs": 48.768,
+            "receiptToFirstIssueUs": 165.505,
+            "eligibleStep": 633,
+            "issuedStep": 633
+          },
+          "request-39-r00-load24-repeat0": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 134.113,
+            "promotionToEligibilityUs": 5.792,
+            "eligibilityToFirstIssueUs": 46.4,
+            "receiptToFirstIssueUs": 186.305,
+            "eligibleStep": 639,
+            "issuedStep": 639
+          },
+          "request-37-r00-load24-repeat0": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 101.505,
+            "promotionToEligibilityUs": 7.04,
+            "eligibilityToFirstIssueUs": 1656.969,
+            "receiptToFirstIssueUs": 1765.514,
+            "eligibleStep": 638,
+            "issuedStep": 639
+          },
+          "request-31-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 110.336,
+            "promotionToEligibilityUs": 6.912,
+            "eligibilityToFirstIssueUs": 102.177,
+            "receiptToFirstIssueUs": 219.425,
+            "eligibleStep": 644,
+            "issuedStep": 644
+          },
+          "request-12-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 136.128,
+            "promotionToEligibilityUs": 4.865,
+            "eligibilityToFirstIssueUs": 77.664,
+            "receiptToFirstIssueUs": 218.657,
+            "eligibleStep": 644,
+            "issuedStep": 644
+          },
+          "request-22-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 159.777,
+            "promotionToEligibilityUs": 3.744,
+            "eligibilityToFirstIssueUs": 61.024,
+            "receiptToFirstIssueUs": 224.545,
+            "eligibleStep": 644,
+            "issuedStep": 644
+          },
+          "request-07-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 129.793,
+            "promotionToEligibilityUs": 6.88,
+            "eligibilityToFirstIssueUs": 110.753,
+            "receiptToFirstIssueUs": 247.426,
+            "eligibleStep": 649,
+            "issuedStep": 649
+          },
+          "request-15-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 123.169,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 85.728,
+            "receiptToFirstIssueUs": 215.617,
+            "eligibleStep": 651,
+            "issuedStep": 651
+          },
+          "request-46-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 150.529,
+            "promotionToEligibilityUs": 4.832,
+            "eligibilityToFirstIssueUs": 62.912,
+            "receiptToFirstIssueUs": 218.273,
+            "eligibleStep": 651,
+            "issuedStep": 651
+          },
+          "request-24-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 172.225,
+            "promotionToEligibilityUs": 4.768,
+            "eligibilityToFirstIssueUs": 25345.876,
+            "receiptToFirstIssueUs": 25522.869,
+            "eligibleStep": 651,
+            "issuedStep": 652
+          },
+          "request-12-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 137.825,
+            "promotionToEligibilityUs": 6.912,
+            "eligibilityToFirstIssueUs": 2754.128,
+            "receiptToFirstIssueUs": 2898.865,
+            "eligibleStep": 652,
+            "issuedStep": 653
+          },
+          "request-42-r00-load24-repeat0": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 115.361,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 24789.425,
+            "receiptToFirstIssueUs": 24911.57,
+            "eligibleStep": 655,
+            "issuedStep": 656
+          },
+          "request-22-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 112.064,
+            "promotionToEligibilityUs": 6.848,
+            "eligibilityToFirstIssueUs": 46.433,
+            "receiptToFirstIssueUs": 165.345,
+            "eligibleStep": 657,
+            "issuedStep": 657
+          },
+          "request-45-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 120.48,
+            "promotionToEligibilityUs": 6.848,
+            "eligibilityToFirstIssueUs": 50.945,
+            "receiptToFirstIssueUs": 178.273,
+            "eligibleStep": 661,
+            "issuedStep": 661
+          },
+          "request-17-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 114.784,
+            "promotionToEligibilityUs": 6.208,
+            "eligibilityToFirstIssueUs": 53.217,
+            "receiptToFirstIssueUs": 174.209,
+            "eligibleStep": 662,
+            "issuedStep": 662
+          },
+          "request-27-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 122.081,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 24982.287,
+            "receiptToFirstIssueUs": 25110.864,
+            "eligibleStep": 667,
+            "issuedStep": 668
+          },
+          "request-42-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 113.249,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 23995.881,
+            "receiptToFirstIssueUs": 24115.882,
+            "eligibleStep": 669,
+            "issuedStep": 670
+          },
+          "request-34-r00-load24-repeat0": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 110.881,
+            "promotionToEligibilityUs": 7.424,
+            "eligibilityToFirstIssueUs": 1641.545,
+            "receiptToFirstIssueUs": 1759.85,
+            "eligibleStep": 673,
+            "issuedStep": 674
+          },
+          "request-32-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 105.345,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 25345.873,
+            "receiptToFirstIssueUs": 25457.778,
+            "eligibleStep": 675,
+            "issuedStep": 676
+          },
+          "request-20-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 106.913,
+            "promotionToEligibilityUs": 6.272,
+            "eligibilityToFirstIssueUs": 3929.335,
+            "receiptToFirstIssueUs": 4042.52,
+            "eligibleStep": 680,
+            "issuedStep": 681
+          },
+          "request-47-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 89.248,
+            "promotionToEligibilityUs": 7.072,
+            "eligibilityToFirstIssueUs": 42.177,
+            "receiptToFirstIssueUs": 138.497,
+            "eligibleStep": 699,
+            "issuedStep": 699
+          },
+          "request-20-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 1109.03,
+            "promotionToEligibilityUs": 10.016,
+            "eligibilityToFirstIssueUs": 46.144,
+            "receiptToFirstIssueUs": 1165.19,
+            "eligibleStep": 697,
+            "issuedStep": 697
+          },
+          "request-02-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 100.832,
+            "promotionToEligibilityUs": 10.336,
+            "eligibilityToFirstIssueUs": 104.193,
+            "receiptToFirstIssueUs": 215.361,
+            "eligibleStep": 702,
+            "issuedStep": 702
+          },
+          "request-44-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 111.553,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 98.593,
+            "receiptToFirstIssueUs": 217.25,
+            "eligibleStep": 705,
+            "issuedStep": 705
+          },
+          "request-13-r00-load24-repeat0": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 114.464,
+            "promotionToEligibilityUs": 8.0,
+            "eligibilityToFirstIssueUs": 3752.246,
+            "receiptToFirstIssueUs": 3874.71,
+            "eligibleStep": 708,
+            "issuedStep": 709
+          },
+          "request-43-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 117.216,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 25882.645,
+            "receiptToFirstIssueUs": 26006.357,
+            "eligibleStep": 711,
+            "issuedStep": 712
+          },
+          "request-34-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 101.952,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 43.201,
+            "receiptToFirstIssueUs": 151.873,
+            "eligibleStep": 714,
+            "issuedStep": 714
+          },
+          "request-27-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 98.144,
+            "promotionToEligibilityUs": 6.336,
+            "eligibilityToFirstIssueUs": 43.584,
+            "receiptToFirstIssueUs": 148.064,
+            "eligibleStep": 720,
+            "issuedStep": 720
+          },
+          "request-25-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 97.792,
+            "promotionToEligibilityUs": 7.36,
+            "eligibilityToFirstIssueUs": 42.753,
+            "receiptToFirstIssueUs": 147.905,
+            "eligibleStep": 727,
+            "issuedStep": 727
+          },
+          "request-21-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 1105.094,
+            "promotionToEligibilityUs": 11.488,
+            "eligibilityToFirstIssueUs": 42.08,
+            "receiptToFirstIssueUs": 1158.662,
+            "eligibleStep": 738,
+            "issuedStep": 738
+          },
+          "request-14-r00-load24-repeat0": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 1103.814,
+            "promotionToEligibilityUs": 10.785,
+            "eligibilityToFirstIssueUs": 43.2,
+            "receiptToFirstIssueUs": 1157.799,
+            "eligibleStep": 749,
+            "issuedStep": 749
+          },
+          "request-15-r00-load24-repeat0": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 90.24,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 67.073,
+            "receiptToFirstIssueUs": 163.873,
+            "eligibleStep": 755,
+            "issuedStep": 755
+          },
+          "request-25-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 86.113,
+            "promotionToEligibilityUs": 10.112,
+            "eligibilityToFirstIssueUs": 53.824,
+            "receiptToFirstIssueUs": 150.049,
+            "eligibleStep": 754,
+            "issuedStep": 754
+          },
+          "request-13-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 119.072,
+            "promotionToEligibilityUs": 4.832,
+            "eligibilityToFirstIssueUs": 44.257,
+            "receiptToFirstIssueUs": 168.161,
+            "eligibleStep": 755,
+            "issuedStep": 755
+          },
+          "request-27-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 112.353,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 24545.741,
+            "receiptToFirstIssueUs": 24664.654,
+            "eligibleStep": 759,
+            "issuedStep": 760
+          },
+          "request-19-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 124.577,
+            "promotionToEligibilityUs": 7.296,
+            "eligibilityToFirstIssueUs": 24188.395,
+            "receiptToFirstIssueUs": 24320.268,
+            "eligibleStep": 761,
+            "issuedStep": 762
+          },
+          "request-45-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 105.473,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 50.528,
+            "receiptToFirstIssueUs": 162.625,
+            "eligibleStep": 765,
+            "issuedStep": 765
+          },
+          "request-20-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 108.064,
+            "promotionToEligibilityUs": 6.336,
+            "eligibilityToFirstIssueUs": 45.217,
+            "receiptToFirstIssueUs": 159.617,
+            "eligibleStep": 767,
+            "issuedStep": 767
+          },
+          "request-39-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 97.152,
+            "promotionToEligibilityUs": 6.88,
+            "eligibilityToFirstIssueUs": 45.888,
+            "receiptToFirstIssueUs": 149.92,
+            "eligibleStep": 777,
+            "issuedStep": 777
+          },
+          "request-23-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 87.841,
+            "promotionToEligibilityUs": 10.528,
+            "eligibilityToFirstIssueUs": 2075.531,
+            "receiptToFirstIssueUs": 2173.9,
+            "eligibleStep": 782,
+            "issuedStep": 783
+          },
+          "request-14-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 101.121,
+            "promotionToEligibilityUs": 4.8,
+            "eligibilityToFirstIssueUs": 2066.699,
+            "receiptToFirstIssueUs": 2172.62,
+            "eligibleStep": 782,
+            "issuedStep": 783
+          },
+          "request-35-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 114.849,
+            "promotionToEligibilityUs": 3.776,
+            "eligibilityToFirstIssueUs": 45.984,
+            "receiptToFirstIssueUs": 164.609,
+            "eligibleStep": 782,
+            "issuedStep": 782
+          },
+          "request-31-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 110.209,
+            "promotionToEligibilityUs": 6.592,
+            "eligibilityToFirstIssueUs": 53.216,
+            "receiptToFirstIssueUs": 170.017,
+            "eligibleStep": 787,
+            "issuedStep": 787
+          },
+          "request-08-r00-load24-repeat0": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 116.481,
+            "promotionToEligibilityUs": 7.776,
+            "eligibilityToFirstIssueUs": 109.121,
+            "receiptToFirstIssueUs": 233.378,
+            "eligibleStep": 786,
+            "issuedStep": 786
+          },
+          "request-26-r00-load24-repeat0": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 114.688,
+            "promotionToEligibilityUs": 6.272,
+            "eligibilityToFirstIssueUs": 24329.386,
+            "receiptToFirstIssueUs": 24450.346,
+            "eligibleStep": 789,
+            "issuedStep": 790
+          },
+          "request-43-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 110.656,
+            "promotionToEligibilityUs": 6.272,
+            "eligibilityToFirstIssueUs": 24948.237,
+            "receiptToFirstIssueUs": 25065.165,
+            "eligibleStep": 793,
+            "issuedStep": 794
+          },
+          "request-11-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 110.208,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 24037.864,
+            "receiptToFirstIssueUs": 24154.568,
+            "eligibleStep": 795,
+            "issuedStep": 796
+          },
+          "request-38-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 105.92,
+            "promotionToEligibilityUs": 7.137,
+            "eligibilityToFirstIssueUs": 42.88,
+            "receiptToFirstIssueUs": 155.937,
+            "eligibleStep": 799,
+            "issuedStep": 799
+          },
+          "request-39-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 100.512,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 51.648,
+            "receiptToFirstIssueUs": 158.944,
+            "eligibleStep": 805,
+            "issuedStep": 805
+          },
+          "request-43-r00-load24-repeat0": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 139.329,
+            "promotionToEligibilityUs": 7.264,
+            "eligibilityToFirstIssueUs": 106.593,
+            "receiptToFirstIssueUs": 253.186,
+            "eligibleStep": 804,
+            "issuedStep": 804
+          },
+          "request-11-r00-load24-repeat0": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 117.952,
+            "promotionToEligibilityUs": 6.817,
+            "eligibilityToFirstIssueUs": 26582.71,
+            "receiptToFirstIssueUs": 26707.479,
+            "eligibleStep": 807,
+            "issuedStep": 808
+          },
+          "request-38-r00-load24-repeat0": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 131.777,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 3830.07,
+            "receiptToFirstIssueUs": 3968.471,
+            "eligibleStep": 810,
+            "issuedStep": 811
+          },
+          "request-18-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 106.464,
+            "promotionToEligibilityUs": 6.401,
+            "eligibilityToFirstIssueUs": 25113.742,
+            "receiptToFirstIssueUs": 25226.607,
+            "eligibleStep": 813,
+            "issuedStep": 814
+          },
+          "request-07-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 106.849,
+            "promotionToEligibilityUs": 6.272,
+            "eligibilityToFirstIssueUs": 49.536,
+            "receiptToFirstIssueUs": 162.657,
+            "eligibleStep": 819,
+            "issuedStep": 819
+          },
+          "request-01-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 133.473,
+            "promotionToEligibilityUs": 7.712,
+            "eligibilityToFirstIssueUs": 109.6,
+            "receiptToFirstIssueUs": 250.785,
+            "eligibleStep": 818,
+            "issuedStep": 818
+          },
+          "request-29-r00-load24-repeat1": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 110.016,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 43.169,
+            "receiptToFirstIssueUs": 159.873,
+            "eligibleStep": 821,
+            "issuedStep": 821
+          },
+          "request-35-r00-load24-repeat0": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 110.272,
+            "promotionToEligibilityUs": 5.984,
+            "eligibilityToFirstIssueUs": 24303.818,
+            "receiptToFirstIssueUs": 24420.074,
+            "eligibleStep": 825,
+            "issuedStep": 826
+          },
+          "request-12-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 110.496,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 44.256,
+            "receiptToFirstIssueUs": 161.312,
+            "eligibleStep": 827,
+            "issuedStep": 827
+          },
+          "request-43-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 108.448,
+            "promotionToEligibilityUs": 6.912,
+            "eligibilityToFirstIssueUs": 24691.916,
+            "receiptToFirstIssueUs": 24807.276,
+            "eligibleStep": 831,
+            "issuedStep": 832
+          },
+          "request-31-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 97.44,
+            "promotionToEligibilityUs": 6.656,
+            "eligibilityToFirstIssueUs": 73.025,
+            "receiptToFirstIssueUs": 177.121,
+            "eligibleStep": 837,
+            "issuedStep": 837
+          },
+          "request-04-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 129.152,
+            "promotionToEligibilityUs": 4.576,
+            "eligibilityToFirstIssueUs": 47.361,
+            "receiptToFirstIssueUs": 181.089,
+            "eligibleStep": 837,
+            "issuedStep": 837
+          },
+          "request-25-r00-load24-repeat0": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 123.009,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 48.0,
+            "receiptToFirstIssueUs": 178.113,
+            "eligibleStep": 838,
+            "issuedStep": 838
+          },
+          "request-30-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 109.345,
+            "promotionToEligibilityUs": 6.656,
+            "eligibilityToFirstIssueUs": 49.536,
+            "receiptToFirstIssueUs": 165.537,
+            "eligibleStep": 843,
+            "issuedStep": 843
+          },
+          "request-45-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 109.377,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 46.144,
+            "receiptToFirstIssueUs": 162.145,
+            "eligibleStep": 845,
+            "issuedStep": 845
+          },
+          "request-03-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 123.041,
+            "promotionToEligibilityUs": 7.072,
+            "eligibilityToFirstIssueUs": 24362.665,
+            "receiptToFirstIssueUs": 24492.778,
+            "eligibleStep": 849,
+            "issuedStep": 850
+          },
+          "request-36-r00-load24-repeat0": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 117.473,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 46.272,
+            "receiptToFirstIssueUs": 170.241,
+            "eligibleStep": 851,
+            "issuedStep": 851
+          },
+          "request-39-r00-load24-repeat1": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 122.625,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 53.856,
+            "receiptToFirstIssueUs": 183.297,
+            "eligibleStep": 859,
+            "issuedStep": 859
+          },
+          "request-42-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 119.456,
+            "promotionToEligibilityUs": 7.36,
+            "eligibilityToFirstIssueUs": 109.185,
+            "receiptToFirstIssueUs": 236.001,
+            "eligibleStep": 858,
+            "issuedStep": 858
+          },
+          "request-17-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 109.985,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 24884.331,
+            "receiptToFirstIssueUs": 25001.1,
+            "eligibleStep": 861,
+            "issuedStep": 862
+          },
+          "request-17-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 130.881,
+            "promotionToEligibilityUs": 5.376,
+            "eligibilityToFirstIssueUs": 43.296,
+            "receiptToFirstIssueUs": 179.553,
+            "eligibleStep": 862,
+            "issuedStep": 862
+          },
+          "request-33-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 131.457,
+            "promotionToEligibilityUs": 7.488,
+            "eligibilityToFirstIssueUs": 111.841,
+            "receiptToFirstIssueUs": 250.786,
+            "eligibleStep": 866,
+            "issuedStep": 866
+          },
+          "request-25-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 119.457,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 48.096,
+            "receiptToFirstIssueUs": 174.113,
+            "eligibleStep": 868,
+            "issuedStep": 868
+          },
+          "request-20-r00-load24-repeat0": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 93.345,
+            "promotionToEligibilityUs": 7.008,
+            "eligibilityToFirstIssueUs": 42.432,
+            "receiptToFirstIssueUs": 142.785,
+            "eligibleStep": 873,
+            "issuedStep": 873
+          },
+          "request-47-r00-load24-repeat0": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 89.729,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 49.376,
+            "receiptToFirstIssueUs": 146.209,
+            "eligibleStep": 885,
+            "issuedStep": 885
+          },
+          "request-29-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 119.873,
+            "promotionToEligibilityUs": 7.264,
+            "eligibilityToFirstIssueUs": 102.112,
+            "receiptToFirstIssueUs": 229.249,
+            "eligibleStep": 886,
+            "issuedStep": 886
+          },
+          "request-44-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 135.841,
+            "promotionToEligibilityUs": 6.848,
+            "eligibilityToFirstIssueUs": 99.232,
+            "receiptToFirstIssueUs": 241.921,
+            "eligibleStep": 888,
+            "issuedStep": 888
+          },
+          "request-28-r00-load24-repeat0": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 131.168,
+            "promotionToEligibilityUs": 6.944,
+            "eligibilityToFirstIssueUs": 144.705,
+            "receiptToFirstIssueUs": 282.817,
+            "eligibleStep": 891,
+            "issuedStep": 891
+          },
+          "request-07-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 151.393,
+            "promotionToEligibilityUs": 6.208,
+            "eligibilityToFirstIssueUs": 4425.849,
+            "receiptToFirstIssueUs": 4583.45,
+            "eligibleStep": 894,
+            "issuedStep": 895
+          },
+          "request-26-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 119.456,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 24500.009,
+            "receiptToFirstIssueUs": 24626.249,
+            "eligibleStep": 893,
+            "issuedStep": 894
+          },
+          "request-32-r00-load24-repeat0": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 159.233,
+            "promotionToEligibilityUs": 4.768,
+            "eligibilityToFirstIssueUs": 100.832,
+            "receiptToFirstIssueUs": 264.833,
+            "eligibleStep": 894,
+            "issuedStep": 894
+          },
+          "request-13-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 123.808,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 50.817,
+            "receiptToFirstIssueUs": 181.249,
+            "eligibleStep": 897,
+            "issuedStep": 897
+          },
+          "request-10-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 108.449,
+            "promotionToEligibilityUs": 6.24,
+            "eligibilityToFirstIssueUs": 24322.056,
+            "receiptToFirstIssueUs": 24436.745,
+            "eligibleStep": 899,
+            "issuedStep": 900
+          },
+          "request-05-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 108.288,
+            "promotionToEligibilityUs": 6.464,
+            "eligibilityToFirstIssueUs": 44.768,
+            "receiptToFirstIssueUs": 159.52,
+            "eligibleStep": 903,
+            "issuedStep": 903
+          },
+          "request-47-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 129.633,
+            "promotionToEligibilityUs": 5.408,
+            "eligibilityToFirstIssueUs": 50.528,
+            "receiptToFirstIssueUs": 185.569,
+            "eligibleStep": 909,
+            "issuedStep": 909
+          },
+          "request-44-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 133.344,
+            "promotionToEligibilityUs": 7.169,
+            "eligibilityToFirstIssueUs": 2420.973,
+            "receiptToFirstIssueUs": 2561.486,
+            "eligibleStep": 908,
+            "issuedStep": 909
+          },
+          "request-41-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 121.985,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 24325.608,
+            "receiptToFirstIssueUs": 24454.377,
+            "eligibleStep": 911,
+            "issuedStep": 912
+          },
+          "request-30-r00-load24-repeat0": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 114.433,
+            "promotionToEligibilityUs": 6.784,
+            "eligibilityToFirstIssueUs": 52.224,
+            "receiptToFirstIssueUs": 173.441,
+            "eligibleStep": 915,
+            "issuedStep": 915
+          },
+          "request-42-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 113.632,
+            "promotionToEligibilityUs": 6.592,
+            "eligibilityToFirstIssueUs": 24253.447,
+            "receiptToFirstIssueUs": 24373.671,
+            "eligibleStep": 917,
+            "issuedStep": 918
+          },
+          "request-42-r00-load24-repeat3": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 109.472,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 24717.193,
+            "receiptToFirstIssueUs": 24833.385,
+            "eligibleStep": 921,
+            "issuedStep": 922
+          },
+          "request-24-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 111.361,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 24051.621,
+            "receiptToFirstIssueUs": 24169.702,
+            "eligibleStep": 923,
+            "issuedStep": 924
+          },
+          "request-38-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 100.929,
+            "promotionToEligibilityUs": 6.464,
+            "eligibilityToFirstIssueUs": 52.224,
+            "receiptToFirstIssueUs": 159.617,
+            "eligibleStep": 927,
+            "issuedStep": 927
+          },
+          "request-41-r00-load24-repeat0": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 106.944,
+            "promotionToEligibilityUs": 6.4,
+            "eligibilityToFirstIssueUs": 24420.232,
+            "receiptToFirstIssueUs": 24533.576,
+            "eligibleStep": 929,
+            "issuedStep": 930
+          },
+          "request-09-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 137.057,
+            "promotionToEligibilityUs": 7.008,
+            "eligibilityToFirstIssueUs": 100.064,
+            "receiptToFirstIssueUs": 244.129,
+            "eligibleStep": 932,
+            "issuedStep": 932
+          },
+          "request-08-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 96.224,
+            "promotionToEligibilityUs": 6.848,
+            "eligibilityToFirstIssueUs": 24418.92,
+            "receiptToFirstIssueUs": 24521.992,
+            "eligibleStep": 935,
+            "issuedStep": 936
+          },
+          "request-18-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 99.328,
+            "promotionToEligibilityUs": 7.169,
+            "eligibilityToFirstIssueUs": 24954.986,
+            "receiptToFirstIssueUs": 25061.483,
+            "eligibleStep": 939,
+            "issuedStep": 940
+          },
+          "request-13-r00-load24-repeat3": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 99.713,
+            "promotionToEligibilityUs": 6.464,
+            "eligibilityToFirstIssueUs": 44.32,
+            "receiptToFirstIssueUs": 150.497,
+            "eligibleStep": 941,
+            "issuedStep": 941
+          },
+          "request-35-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 104.257,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 3941.078,
+            "receiptToFirstIssueUs": 4052.055,
+            "eligibleStep": 945,
+            "issuedStep": 946
+          },
+          "request-29-r00-load24-repeat0": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 96.481,
+            "promotionToEligibilityUs": 6.816,
+            "eligibilityToFirstIssueUs": 41.856,
+            "receiptToFirstIssueUs": 145.153,
+            "eligibleStep": 953,
+            "issuedStep": 953
+          },
+          "request-35-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 90.081,
+            "promotionToEligibilityUs": 6.752,
+            "eligibilityToFirstIssueUs": 3843.733,
+            "receiptToFirstIssueUs": 3940.566,
+            "eligibleStep": 959,
+            "issuedStep": 960
+          },
+          "request-46-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 86.753,
+            "promotionToEligibilityUs": 10.144,
+            "eligibilityToFirstIssueUs": 45.44,
+            "receiptToFirstIssueUs": 142.337,
+            "eligibleStep": 971,
+            "issuedStep": 971
+          },
+          "request-14-r00-load24-repeat1": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 98.4,
+            "promotionToEligibilityUs": 7.264,
+            "eligibilityToFirstIssueUs": 50.464,
+            "receiptToFirstIssueUs": 156.128,
+            "eligibleStep": 975,
+            "issuedStep": 975
+          },
+          "request-14-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 252.961,
+            "promotionToEligibilityUs": 7.296,
+            "eligibilityToFirstIssueUs": 103.585,
+            "receiptToFirstIssueUs": 363.842,
+            "eligibleStep": 977,
+            "issuedStep": 977
+          },
+          "request-41-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 91.105,
+            "promotionToEligibilityUs": 9.92,
+            "eligibilityToFirstIssueUs": 50.528,
+            "receiptToFirstIssueUs": 151.553,
+            "eligibleStep": 978,
+            "issuedStep": 978
+          },
+          "request-40-r00-load24-repeat3": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 108.416,
+            "promotionToEligibilityUs": 6.848,
+            "eligibilityToFirstIssueUs": 24640.361,
+            "receiptToFirstIssueUs": 24755.625,
+            "eligibleStep": 979,
+            "issuedStep": 980
+          },
+          "request-46-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 118.113,
+            "promotionToEligibilityUs": 7.008,
+            "eligibilityToFirstIssueUs": 112.737,
+            "receiptToFirstIssueUs": 237.858,
+            "eligibleStep": 983,
+            "issuedStep": 983
+          },
+          "request-03-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 129.761,
+            "promotionToEligibilityUs": 7.392,
+            "eligibilityToFirstIssueUs": 105.12,
+            "receiptToFirstIssueUs": 242.273,
+            "eligibleStep": 986,
+            "issuedStep": 986
+          },
+          "request-04-r00-load24-repeat2": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 123.265,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 97.632,
+            "receiptToFirstIssueUs": 227.521,
+            "eligibleStep": 989,
+            "issuedStep": 989
+          },
+          "request-26-r00-load24-repeat2": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 127.777,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 105.248,
+            "receiptToFirstIssueUs": 240.001,
+            "eligibleStep": 992,
+            "issuedStep": 992
+          },
+          "request-22-r00-load24-repeat2": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 114.305,
+            "promotionToEligibilityUs": 7.296,
+            "eligibilityToFirstIssueUs": 101.281,
+            "receiptToFirstIssueUs": 222.882,
+            "eligibleStep": 995,
+            "issuedStep": 995
+          },
+          "request-04-r00-load24-repeat1": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 122.208,
+            "promotionToEligibilityUs": 7.2,
+            "eligibilityToFirstIssueUs": 4056.663,
+            "receiptToFirstIssueUs": 4186.071,
+            "eligibleStep": 998,
+            "issuedStep": 999
+          },
+          "request-19-r00-load24-repeat2": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 107.585,
+            "promotionToEligibilityUs": 6.56,
+            "eligibilityToFirstIssueUs": 24144.677,
+            "receiptToFirstIssueUs": 24258.822,
+            "eligibleStep": 1001,
+            "issuedStep": 1002
+          },
+          "request-33-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 111.297,
+            "promotionToEligibilityUs": 7.168,
+            "eligibilityToFirstIssueUs": 24465.159,
+            "receiptToFirstIssueUs": 24583.624,
+            "eligibleStep": 1003,
+            "issuedStep": 1004
+          },
+          "request-01-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 102.272,
+            "promotionToEligibilityUs": 6.944,
+            "eligibilityToFirstIssueUs": 24324.551,
+            "receiptToFirstIssueUs": 24433.767,
+            "eligibleStep": 1007,
+            "issuedStep": 1008
+          },
+          "request-11-r00-load24-repeat4": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 105.761,
+            "promotionToEligibilityUs": 6.944,
+            "eligibilityToFirstIssueUs": 1637.865,
+            "receiptToFirstIssueUs": 1750.57,
+            "eligibleStep": 1011,
+            "issuedStep": 1012
+          },
+          "request-40-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 98.689,
+            "promotionToEligibilityUs": 6.464,
+            "eligibilityToFirstIssueUs": 3923.093,
+            "receiptToFirstIssueUs": 4028.246,
+            "eligibleStep": 1013,
+            "issuedStep": 1014
+          },
+          "request-21-r00-load24-repeat2": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 77.984,
+            "promotionToEligibilityUs": 9.888,
+            "eligibilityToFirstIssueUs": 44.224,
+            "receiptToFirstIssueUs": 132.096,
+            "eligibleStep": 1022,
+            "issuedStep": 1022
+          },
+          "request-28-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 1111.975,
+            "promotionToEligibilityUs": 10.688,
+            "eligibilityToFirstIssueUs": 44.576,
+            "receiptToFirstIssueUs": 1167.239,
+            "eligibleStep": 1032,
+            "issuedStep": 1032
+          },
+          "request-09-r00-load24-repeat0": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 72.224,
+            "promotionToEligibilityUs": 10.496,
+            "eligibilityToFirstIssueUs": 43.297,
+            "receiptToFirstIssueUs": 126.017,
+            "eligibleStep": 1040,
+            "issuedStep": 1040
+          },
+          "request-38-r00-load24-repeat3": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 1102.503,
+            "promotionToEligibilityUs": 11.36,
+            "eligibilityToFirstIssueUs": 43.52,
+            "receiptToFirstIssueUs": 1157.383,
+            "eligibleStep": 1051,
+            "issuedStep": 1051
+          },
+          "request-10-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 98.592,
+            "promotionToEligibilityUs": 7.168,
+            "eligibilityToFirstIssueUs": 24068.805,
+            "receiptToFirstIssueUs": 24174.565,
+            "eligibleStep": 1055,
+            "issuedStep": 1056
+          },
+          "request-19-r00-load24-repeat0": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 124.929,
+            "promotionToEligibilityUs": 6.528,
+            "eligibilityToFirstIssueUs": 99.328,
+            "receiptToFirstIssueUs": 230.785,
+            "eligibleStep": 1056,
+            "issuedStep": 1056
+          },
+          "request-37-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 107.936,
+            "promotionToEligibilityUs": 7.36,
+            "eligibilityToFirstIssueUs": 103.137,
+            "receiptToFirstIssueUs": 218.433,
+            "eligibleStep": 1059,
+            "issuedStep": 1059
+          },
+          "request-10-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 103.137,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 44.96,
+            "receiptToFirstIssueUs": 155.073,
+            "eligibleStep": 1062,
+            "issuedStep": 1062
+          },
+          "request-15-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 86.945,
+            "promotionToEligibilityUs": 8.704,
+            "eligibilityToFirstIssueUs": 45.056,
+            "receiptToFirstIssueUs": 140.705,
+            "eligibleStep": 1075,
+            "issuedStep": 1075
+          },
+          "request-03-r00-load24-repeat1": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 99.649,
+            "promotionToEligibilityUs": 7.232,
+            "eligibilityToFirstIssueUs": 49.472,
+            "receiptToFirstIssueUs": 156.353,
+            "eligibleStep": 1074,
+            "issuedStep": 1074
+          },
+          "request-39-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 115.584,
+            "promotionToEligibilityUs": 6.08,
+            "eligibilityToFirstIssueUs": 51.009,
+            "receiptToFirstIssueUs": 172.673,
+            "eligibleStep": 1081,
+            "issuedStep": 1081
+          },
+          "request-06-r00-load24-repeat4": {
+            "promptTokens": 512,
+            "receiptToPromotionUs": 121.057,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 3693.173,
+            "receiptToFirstIssueUs": 3821.334,
+            "eligibleStep": 1080,
+            "issuedStep": 1081
+          },
+          "request-40-r00-load24-repeat2": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 109.6,
+            "promotionToEligibilityUs": 7.392,
+            "eligibilityToFirstIssueUs": 23892.708,
+            "receiptToFirstIssueUs": 24009.7,
+            "eligibleStep": 1083,
+            "issuedStep": 1084
+          },
+          "request-12-r00-load24-repeat0": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 112.705,
+            "promotionToEligibilityUs": 7.072,
+            "eligibilityToFirstIssueUs": 51.52,
+            "receiptToFirstIssueUs": 171.297,
+            "eligibleStep": 1087,
+            "issuedStep": 1087
+          },
+          "request-16-r00-load24-repeat0": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 109.985,
+            "promotionToEligibilityUs": 7.104,
+            "eligibilityToFirstIssueUs": 24688.04,
+            "receiptToFirstIssueUs": 24805.129,
+            "eligibleStep": 1089,
+            "issuedStep": 1090
+          },
+          "request-23-r00-load24-repeat3": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 110.145,
+            "promotionToEligibilityUs": 6.624,
+            "eligibilityToFirstIssueUs": 50.528,
+            "receiptToFirstIssueUs": 167.297,
+            "eligibleStep": 1097,
+            "issuedStep": 1097
+          },
+          "request-08-r00-load24-repeat1": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 126.977,
+            "promotionToEligibilityUs": 7.36,
+            "eligibilityToFirstIssueUs": 108.065,
+            "receiptToFirstIssueUs": 242.402,
+            "eligibleStep": 1096,
+            "issuedStep": 1096
+          },
+          "request-20-r00-load24-repeat4": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 110.177,
+            "promotionToEligibilityUs": 6.496,
+            "eligibilityToFirstIssueUs": 51.136,
+            "receiptToFirstIssueUs": 167.809,
+            "eligibleStep": 1099,
+            "issuedStep": 1099
+          },
+          "request-34-r00-load24-repeat4": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 111.488,
+            "promotionToEligibilityUs": 6.689,
+            "eligibilityToFirstIssueUs": 24821.672,
+            "receiptToFirstIssueUs": 24939.849,
+            "eligibleStep": 1101,
+            "issuedStep": 1102
+          },
+          "request-07-r00-load24-repeat2": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 100.449,
+            "promotionToEligibilityUs": 6.336,
+            "eligibilityToFirstIssueUs": 79.136,
+            "receiptToFirstIssueUs": 185.921,
+            "eligibleStep": 1109,
+            "issuedStep": 1109
+          },
+          "request-28-r00-load24-repeat3": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 129.121,
+            "promotionToEligibilityUs": 4.64,
+            "eligibilityToFirstIssueUs": 54.88,
+            "receiptToFirstIssueUs": 188.641,
+            "eligibleStep": 1109,
+            "issuedStep": 1109
+          },
+          "request-09-r00-load24-repeat1": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 150.881,
+            "promotionToEligibilityUs": 4.736,
+            "eligibilityToFirstIssueUs": 25015.241,
+            "receiptToFirstIssueUs": 25170.858,
+            "eligibleStep": 1109,
+            "issuedStep": 1110
+          },
+          "request-44-r00-load24-repeat0": {
+            "promptTokens": 265,
+            "receiptToPromotionUs": 116.8,
+            "promotionToEligibilityUs": 7.008,
+            "eligibilityToFirstIssueUs": 45.185,
+            "receiptToFirstIssueUs": 168.993,
+            "eligibleStep": 1113,
+            "issuedStep": 1113
+          },
+          "request-19-r00-load24-repeat3": {
+            "promptTokens": 264,
+            "receiptToPromotionUs": 111.36,
+            "promotionToEligibilityUs": 7.712,
+            "eligibilityToFirstIssueUs": 25088.682,
+            "receiptToFirstIssueUs": 25207.754,
+            "eligibleStep": 1117,
+            "issuedStep": 1118
+          },
+          "request-18-r00-load24-repeat0": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 110.785,
+            "promotionToEligibilityUs": 6.72,
+            "eligibilityToFirstIssueUs": 24047.78,
+            "receiptToFirstIssueUs": 24165.285,
+            "eligibleStep": 1119,
+            "issuedStep": 1120
+          },
+          "request-25-r00-load24-repeat4": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 117.025,
+            "promotionToEligibilityUs": 7.52,
+            "eligibilityToFirstIssueUs": 24389.222,
+            "receiptToFirstIssueUs": 24513.767,
+            "eligibleStep": 1123,
+            "issuedStep": 1124
+          },
+          "request-23-r00-load24-repeat4": {
+            "promptTokens": 1024,
+            "receiptToPromotionUs": 76.705,
+            "promotionToEligibilityUs": 10.624,
+            "eligibilityToFirstIssueUs": 3854.229,
+            "receiptToFirstIssueUs": 3941.558,
+            "eligibleStep": 1134,
+            "issuedStep": 1135
+          },
+          "request-01-r00-load24-repeat2": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 89.153,
+            "promotionToEligibilityUs": 5.184,
+            "eligibilityToFirstIssueUs": 42.592,
+            "receiptToFirstIssueUs": 136.929,
+            "eligibleStep": 1134,
+            "issuedStep": 1134
+          },
+          "request-02-r00-load24-repeat1": {
+            "promptTokens": 263,
+            "receiptToPromotionUs": 104.097,
+            "promotionToEligibilityUs": 7.136,
+            "eligibilityToFirstIssueUs": 24612.679,
+            "receiptToFirstIssueUs": 24723.912,
+            "eligibleStep": 1139,
+            "issuedStep": 1140
+          },
+          "request-21-r00-load24-repeat0": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 93.856,
+            "promotionToEligibilityUs": 6.912,
+            "eligibilityToFirstIssueUs": 44.128,
+            "receiptToFirstIssueUs": 144.896,
+            "eligibleStep": 1141,
+            "issuedStep": 1141
+          },
+          "request-09-r00-load24-repeat3": {
+            "promptTokens": 64,
+            "receiptToPromotionUs": 125.633,
+            "promotionToEligibilityUs": 7.328,
+            "eligibilityToFirstIssueUs": 100.929,
+            "receiptToFirstIssueUs": 233.89,
+            "eligibleStep": 1144,
+            "issuedStep": 1144
+          },
+          "request-32-r00-load24-repeat4": {
+            "promptTokens": 256,
+            "receiptToPromotionUs": 103.265,
+            "promotionToEligibilityUs": 6.976,
+            "eligibilityToFirstIssueUs": 23977.988,
+            "receiptToFirstIssueUs": 24088.229,
+            "eligibleStep": 1147,
+            "issuedStep": 1148
+          },
+          "request-29-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 105.377,
+            "promotionToEligibilityUs": 6.688,
+            "eligibilityToFirstIssueUs": 48.416,
+            "receiptToFirstIssueUs": 160.481,
+            "eligibleStep": 1151,
+            "issuedStep": 1151
+          },
+          "request-21-r00-load24-repeat4": {
+            "promptTokens": 266,
+            "receiptToPromotionUs": 106.848,
+            "promotionToEligibilityUs": 6.305,
+            "eligibilityToFirstIssueUs": 44.128,
+            "receiptToFirstIssueUs": 157.281,
+            "eligibleStep": 1153,
+            "issuedStep": 1153
+          }
+        },
+        "visitSteps": 0,
+        "budgetStopSteps": 0,
+        "waitingAllocationBlockedSteps": 0
+      }
+    }
+  }
+}
