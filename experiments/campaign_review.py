@@ -45,7 +45,7 @@ A/B that would distinguish the causes and what signal it must collect.""",
     ),
     "serving": (
         {"DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md",
-         "CONDITIONAL-LENGTH-HOLDOUT.md", "COHORT-READINESS-OBSERVATION.md"},
+         "CONDITIONAL-LENGTH-HOLDOUT.md", "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md"},
         """Choose one measurable prefill/decode, admission, routing, or KV transfer question. Tie it
 to the verified request and attempt events and name where coverage is missing. Propose the smallest
 matched baseline/candidate comparison with fixed offers, same runtime and allocation, engagement,
@@ -60,7 +60,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": (SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-", "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
+    "serving": ("gb300-cohort-readiness-step-audit-", SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-", "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
                 "conditional-length-", "gb300-prefill-probe-crossover"),
 }
 SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothOrders",
@@ -78,7 +78,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "receivedInLaterStep", "engagement", "maxAbsAa", "p95WithinAa", "allCandidateStartsDispatchedEarly", "offeredRate",
                   "slurmJobIds", "scheduledPairs", "matchedPairs", "matchedFullPrefixPairs", "originalServingGate",
                   "nativeNineUsed", "fullNineByWorker", "graphEngaged", "controlGoodputCounts",
-                  "comparisonGoodputCounts", "p95ChangeMs")
+                  "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
@@ -130,7 +130,7 @@ def review_inputs(state: Path) -> list[Path]:
                                          "LIVE-SERVING.md", "VERA-RUBIN.md", "CONDITIONAL-LENGTH-HOLDOUT.md",
                                          "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md",
                                          "SGLANG-GRAPH-PADDING.md", "SGLANG-COMPACT-SERVING.md",
-                                         "COHORT-READINESS-OBSERVATION.md")]
+                                         "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
@@ -162,7 +162,8 @@ def review_inputs(state: Path) -> list[Path]:
     )]
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
                     "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json",
-                    "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json"):
+                    "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json",
+                    "gb300-cohort-readiness-step-audit-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]

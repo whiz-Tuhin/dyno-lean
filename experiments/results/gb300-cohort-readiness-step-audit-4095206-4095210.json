@@ -1,0 +1,98 @@
+{
+  "arms": [
+    {
+      "arm": "engineOnly",
+      "jobId": "4095206",
+      "longWaitedBeyondEligibleStep": 14,
+      "selectedOffers": 232,
+      "shortWaitedBeyondEligibleStep": 74
+    },
+    {
+      "arm": "joint",
+      "jobId": "4095206",
+      "longWaitedBeyondEligibleStep": 16,
+      "selectedOffers": 232,
+      "shortWaitedBeyondEligibleStep": 74
+    },
+    {
+      "arm": "engineOnly",
+      "jobId": "4095210",
+      "longWaitedBeyondEligibleStep": 13,
+      "selectedOffers": 232,
+      "shortWaitedBeyondEligibleStep": 77
+    },
+    {
+      "arm": "joint",
+      "jobId": "4095210",
+      "longWaitedBeyondEligibleStep": 15,
+      "selectedOffers": 232,
+      "shortWaitedBeyondEligibleStep": 77
+    }
+  ],
+  "gainScored": false,
+  "kind": "gb300-cohort-readiness-step-audit",
+  "observedEligibilityToFirstIssue": [
+    {
+      "cohort": "long",
+      "eligibleStepCohort": "same",
+      "eligibleStepGraphMode": "FULL",
+      "medianUs": 43.1845,
+      "offers": 46,
+      "p95Us": 50.177,
+      "stepsUntilIssue": 0
+    },
+    {
+      "cohort": "long",
+      "eligibleStepCohort": "same",
+      "eligibleStepGraphMode": "NONE",
+      "medianUs": 49.169,
+      "offers": 360,
+      "p95Us": 104.13,
+      "stepsUntilIssue": 0
+    },
+    {
+      "cohort": "long",
+      "eligibleStepCohort": "opposite",
+      "eligibleStepGraphMode": "FULL",
+      "medianUs": 3589.125,
+      "offers": 58,
+      "p95Us": 4173.401,
+      "stepsUntilIssue": 1
+    },
+    {
+      "cohort": "short",
+      "eligibleStepCohort": "same",
+      "eligibleStepGraphMode": "FULL",
+      "medianUs": 45.248000000000005,
+      "offers": 162,
+      "p95Us": 109.121,
+      "stepsUntilIssue": 0
+    },
+    {
+      "cohort": "short",
+      "eligibleStepCohort": "opposite",
+      "eligibleStepGraphMode": "FULL",
+      "medianUs": 3603.9555,
+      "offers": 40,
+      "p95Us": 3965.946,
+      "stepsUntilIssue": 1
+    },
+    {
+      "cohort": "short",
+      "eligibleStepCohort": "opposite",
+      "eligibleStepGraphMode": "NONE",
+      "medianUs": 23942.657,
+      "offers": 262,
+      "p95Us": 25232.518,
+      "stepsUntilIssue": 1
+    }
+  ],
+  "probeStatus": "probe_perturbed_workload",
+  "recordingWorkLowerBounds": {
+    "observedFirstEligibleWaiting": 960,
+    "registeredAttempts": 960,
+    "scheduledItemsVisitedByFinalizer": 7680,
+    "schedulerStepFinalizerCalls": 4108
+  },
+  "schemaVersion": 1
+}

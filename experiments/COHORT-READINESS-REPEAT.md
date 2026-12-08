@@ -1,0 +1,40 @@
+# Lower-overhead GB300 readiness repeat
+
+Jobs `4095206` and `4095210` completed all 2,880 exact-output offers and joined all 928 selected attempts. The observer moved metrics beyond the two probe-off control comparisons. The largest absolute movements were seven versus four goodput offers, 6.637 versus 4.782 ms p95 first-token latency, and 0.647 versus 0.426 ms p95 mean inter-token latency. The contrasts moved in both directions. This makes the captured timing descriptive of the observed runs. The pair cannot distinguish recorder overhead from serving variation. [Checked pair](results/gb300-cohort-readiness-observe-pair-4095206-4095210.json)
+
+Every selected offer issued either on its first eligible scheduler step or on the next step. Every delayed offer saw a nonempty opposite-cohort forward on the eligibility step. The table joins that step to the recorded graph mode. The interval measures host eligibility to finalized issue, which includes time between scheduler passes.
+
+| Delayed cohort | Opposite forward mode | Offers | Median | P95 |
+| --- | --- | ---: | ---: | ---: |
+| Short | Long full graph | 40 | 3.604 ms | 3.966 ms |
+| Short | Long eager | 262 | 23.943 ms | 25.233 ms |
+| Long | Short full graph | 58 | 3.589 ms | 4.173 ms |
+
+There were 302 delayed short offers and 58 delayed long offers out of 464 per cohort. Same-step p95 was at most 0.109 ms. All 960 measured native attempts across the probe-on arms first reached the waiting gate. The graph/eager association is compatible with different forward cadences. The trace does not partition the wait into GPU execution, result handling and host scheduling.
+
+## Two host timestamps and an offline join
+
+1. Keep the existing native attempt ID and `EngineCoreRequest.external_req_id` registration. The verified frontend trace already maps the external Dynamo request ID to the sealed HTTP offer ID. Select the fixed 232 offers offline after checking the full 240-offer identity and route bijection. Registration needs an attempt fence and capture-epoch membership. It needs no per-request clock or additional transported request fields.
+2. Keep a successful async KV receipt marker and scheduler step for each fenced attempt. A failed or repeated receipt invalidates that attempt. At the native waiting gate, immediately before the existing cohort veto, take the first monotonic timestamp and retain its step. All measured attempts used this path. Make a later first issue with no waiting observation fail coverage.
+3. At finalized scheduler issue, walk the existing `scheduled_new_reqs` list and look up those requests in `num_scheduled_tokens`. Record the second timestamp only for the first positive issue. Require one positive token, matching attempt and object identity, and zero preemptions. A later resumed or retried attempt cannot replace the first record. The checked scheduler normally places the request in `scheduled_new_reqs` only after successful admission and uses this same scheduler output to issue work.
+
+The timing endpoints answer whether an eligible first token waited behind another cohort. This design drops the receive and promotion **clocks**, so a separate study would be needed to time receipt-to-eligibility. Keep the existing graph-mode and step receipts for the offline join. Leave optional eligibility visit aggregates disabled in the primary repeat. Keep short, lock-protected updates for cross-thread registration, the first event transitions and the existing arm/seal barriers. Avoid locks and lookups on every running-token visit.
+
+The original observer made at least 4,108 step-finalizer calls in the observed step spans and visited 7,680 issued token items. Every issued item also passed a native eligibility callback. These are lower bounds on recorder work, not CPU timings. The lighter recorder handles first issue for newly admitted requests rather than all scheduled items. A desk replay can compare CPU time for the two recorders on the same callback workload. If a GPU-side overhead sample is needed, collect paired thread-CPU readings around a bounded sample of scheduler calls in a separate diagnostic, with the same sampler in both conditions. Report sample coverage and CPU time separately from client latency.
+
+## Matched repeat
+
+Freeze the same 240 offers, output vectors, input manifests, graph guard, ready policy, P512/D512 settings, warmup order and exclusive placement. Run both opposite orders with the lighter observer and fresh probe-off same-setting repeats on each allocation. Include additional off/off block pairs if control variation is still comparable to the original probe contrasts. Report each signed probe contrast and the contemporaneous off/off spread at allocation level. Individual offers on one worker share a queue and cannot substitute for independent control runs.
+
+The repeat can support an ordinary serving diagnosis only if both orders preserve all exact outputs and physical route identities, every selected attempt joins within its capture window, and probe effects stay within the predeclared limits on goodput, p95 first-token latency, p95 mean inter-token latency and p95 response latency. Report separate short and long tails. Reject missing or duplicate attempts, failed KV receipt, preemption, dropped records and reordered timestamps. Treat a first issue without its waiting-gate event as missing coverage. Report any new eligibility-to-issue gap pattern even if the overall latency gate passes.
+
+If the observer passes those controls, check whether one-step delay counts and the full-graph/eager split persist in both orders. That would support a separate bounded first-token urgency experiment. An off/off-only replay can estimate whether the original contrast magnitudes are common at this allocation and load. It cannot establish what happened inside its uninstrumented scheduler.
+
+Reproduce the step and graph audit locally.
+
+```bash
+python3 -B -m experiments.analyze_cohort_readiness_steps \
+  .lake/gb300-cohort-readiness-observe-v2 \
+  .lake/agent-campaign/gb300-cohort-readiness-observe/abba/4095206/captures \
+  .lake/agent-campaign/gb300-cohort-readiness-observe/baab/4095210/captures
+```
