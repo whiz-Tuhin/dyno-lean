@@ -292,6 +292,14 @@ This follow-up holds the decode limit at 272 tokens with `trtllm-gen` and keeps 
 
 The checker verifies the runtime setting and both counter snapshots in every arm. For a result to qualify, all arms must match the frozen outputs, the graph arms must replay full graphs in at least half their measured forwards, and the four p95 improvements must exceed eager A/A variation. Goodput and the other latency tails must also stay within the original control bounds. A passing result would establish that graphs can improve this workload with early receive disabled. The earlier experiment keeps its original verdict. [Python evidence checker](collect_early_receive.py) · [Lean paired-latency gate](../DynamoVerification/HandoffWake.lean)
 
+#### Matched graph-only result on GB300
+
+Jobs `4093529` and `4093531` passed on separate GB300 nodes. With early receive disabled throughout, the number of exact-output requests within all latency targets rose from **183 → 240**, **118 → 240**, **125 → 240**, and **120 → 240** out of 240 offers per comparison. The smallest increase was 57, above the 37-request same-setting movement. All **2,880 offers** across the comparisons and calibration completed with the frozen reference tokens. Each graph arm replayed all 1,920 decode forwards. [ABBA 4093529](results/gb300-early-receive-qwen8b-isolated-graph-abba-4093529.json) · [BAAB 4093531](results/gb300-early-receive-qwen8b-isolated-graph-baab-4093531.json)
+
+P95 of per-request mean inter-token latency fell from **24.63–25.86 ms to 3.80–3.82 ms**, with a reduction of **20.82–22.04 ms** in every comparison. P95 first-token latency fell **131.89–141.75 ms**. Lean accepted the predeclared gate. The qualified result applies to this Qwen3-8B workload at 24 requests/s with a 272-token limit on the decode worker. [Checked pair verdict](results/gb300-early-receive-qwen8b-isolated-graph-pair-4093529-4093531.json)
+
+#### Extend the tested fast path to mixed contexts
+
 The next design to test keeps the service's context limit at 4,096 and captures the fast graph with a 272-token attention bound. Before dispatch, the runner would compute the same CPU upper bound used by eager attention, `computed tokens + scheduled tokens`, for each live request. It would replay the graph only if every request fits. A mixed batch containing one longer request would run eagerly without truncating its context. The first experiment would exercise single-rank decoding at the boundary, then mix requests just below and above it under load.
 
 The `dyno-lean check-decode-graph-bound` command checks batch records against that rule. Lean proves that every request in a permitted batch fits whenever the reported computed-token bound is sound. The GPU follow-up still needs to join those records to the realized forwards and check exact tokens, graph engagement, and the latency cost of switching to eager execution. [Lean bound check and theorem](../DynamoVerification/HandoffWake.lean)

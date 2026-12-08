@@ -352,7 +352,9 @@ flowchart LR
     D --> E[Lean checks the declared timing and runtime conditions]
 ```
 
-With a 4,096-token limit, each graph arm changed **30 of 240 outputs**. Setting a **272-token limit** in both arms covered every prompt and its output on this workload. Across both GB300 runs, all **2,880 outputs** matched, and p95 inter-token latency fell from roughly **28–29 ms to 3.8 ms**. Lean still withheld qualification because the protocol required observed early dispatches, and those counters were zero with graphs. The native counters showed all KV transfers completed. The next matched run disables early receive in both arms to test the latency gain from graphs alone. [Graph experiments and checked receipts](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#decode-only-cuda-graph-experiment-on-qwen3-8b)
+With a 4,096-token limit, each graph arm changed **30 of 240 outputs**. Setting a **272-token limit** in both arms covered every prompt and its output on this workload. Across both GB300 runs, all **2,880 outputs** matched, and p95 inter-token latency fell from roughly **28–29 ms to 3.8 ms**. Lean still withheld qualification because the protocol required observed early dispatches, and those counters were zero with graphs. The native counters showed all KV transfers completed. [Checked 272-token result](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-272-token-decode-graph-result-on-gb300)
+
+A fresh run disabled early receive in both arms and passed. P95 inter-token latency fell from about **25 ms to 3.8 ms** and every output matched. Lean checked that the gain was larger than the variation between fresh eager starts, while graph replay, goodput, and the other latency thresholds held. [Checked graph-only result](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-graph-only-result-on-gb300)
 
 ## KV-transfer planning
 
