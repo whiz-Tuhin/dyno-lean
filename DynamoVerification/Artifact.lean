@@ -73,11 +73,8 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
 
-def checkHardAffinityReceipt (input : Json) : Verdict :=
+private def checkHardAffinitySmoke (input : Json) : Verdict :=
   let decoded : Except String SessionRouting.HardAffinityReceipt := do
-    let kind : String ← field input "kind"
-    unless kind == "deepseek-v41-flash-two-worker-routing-qualification" do
-      throw "expected a DeepSeek two-worker routing qualification"
     let sessionRoutes ← rows input "sessionRoutes" fun pair => do
       return SessionRouting.TurnPair.mk (← field pair "firstWorkerId") (← field pair "returnWorkerId")
     return ⟨← field input "workerIds", ← field input "directRoutes", sessionRoutes, ← field input "completed"⟩
@@ -89,6 +86,36 @@ def checkHardAffinityReceipt (input : Json) : Verdict :=
         ("retainedSessions", toJson receipt.sessionRoutes.length), ("completedRequests", toJson receipt.completed)], none⟩
     else
       ⟨.rejected, "hard_affinity_receipt_mismatch", [], none⟩
+
+private def checkHardAffinityCrossover (input : Json) : Verdict :=
+  let decoded : Except String SessionRouting.CrossoverReceipt := do
+    let cases ← rows input "sessionRoutes" fun row => do
+      return SessionRouting.CrossoverCase.mk ⟨← field row "firstWorkerId", ← field row "returnWorkerId"⟩
+        (← field row "seededTargetId") (← field row "warmupWorkerId") (← field row "unboundWorkerId")
+    return ⟨← field input "workerIds", ← field input "directRoutes", cases, ← field input "completed"⟩
+  match decoded with
+  | .error message => invalidInput message
+  | .ok receipt =>
+    if !receipt.valid then
+      ⟨.rejected, "hard_affinity_crossover_accounting_mismatch", [], none⟩
+    else
+      let engaged := (receipt.cases.filter SessionRouting.CrossoverCase.controlEngaged).length
+      let retained := (receipt.cases.filter (fun row => row.returnWorkerId == row.firstWorkerId)).length
+      let details := [("directWorkers", toJson receipt.directRoutes.length), ("retainedSessions", toJson retained),
+        ("engagedControls", toJson engaged), ("completedRequests", toJson receipt.completed)]
+      if retained != receipt.cases.length then
+        ⟨.rejected, "hard_affinity_moved_a_session", details, none⟩
+      else if engaged != receipt.cases.length then
+        ⟨.inconclusive, "hard_affinity_control_did_not_select_the_other_worker", details, none⟩
+      else
+        ⟨.accepted, "hard_affinity_crossover_conforms", details, none⟩
+
+def checkHardAffinityReceipt (input : Json) : Verdict :=
+  match field input "kind" with
+  | .ok "deepseek-v41-flash-two-worker-routing-qualification" => checkHardAffinitySmoke input
+  | .ok "deepseek-v41-flash-affinity-crossover" => checkHardAffinityCrossover input
+  | .ok (_ : String) => invalidInput "expected a DeepSeek hard-affinity receipt"
+  | .error message => invalidInput message
 
 def checkDecodeReadinessArtifacts (workload observations : Json) : Verdict :=
   let decoded : Except String (List String × List DecodeReadiness.Observation) := do

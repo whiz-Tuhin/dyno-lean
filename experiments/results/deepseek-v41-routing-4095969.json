@@ -1,0 +1,49 @@
+{
+  "kind": "deepseek-v41-hard-affinity-checked",
+  "slurmJobId": "4095969",
+  "rawReceiptSha256": "6ae51c893bbc6e68729e95c7cd97f0af13933dc89e7028b426b4adcb8c3a0c0e",
+  "leanVerdict": {
+    "details": {
+      "completedRequests": 10,
+      "directWorkers": 2,
+      "retainedSessions": 4
+    },
+    "reason": "hard_affinity_receipt_conforms",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "completedRequests": 10,
+  "directWorkers": 2,
+  "retainedSessions": 4,
+  "receipt": {
+    "kind": "deepseek-v41-flash-two-worker-routing-qualification",
+    "workerIds": [
+      10479238432776509984,
+      15272840081994905101
+    ],
+    "directRoutes": [
+      10479238432776509984,
+      15272840081994905101
+    ],
+    "sessionRoutes": [
+      {
+        "firstWorkerId": 10479238432776509984,
+        "returnWorkerId": 10479238432776509984
+      },
+      {
+        "firstWorkerId": 15272840081994905101,
+        "returnWorkerId": 15272840081994905101
+      },
+      {
+        "firstWorkerId": 15272840081994905101,
+        "returnWorkerId": 15272840081994905101
+      },
+      {
+        "firstWorkerId": 10479238432776509984,
+        "returnWorkerId": 10479238432776509984
+      }
+    ],
+    "completed": 10
+  }
+}

@@ -51,6 +51,22 @@ class DynoLeanTests(unittest.TestCase):
                 code, verdict = self.check("check-hard-affinity", {**receipt, **change})
                 self.assertEqual((code, verdict["reason"]), (1, "hard_affinity_receipt_mismatch"))
 
+    def test_affinity_crossover_requires_an_unbound_control_to_choose_the_other_worker(self):
+        pairs = [{"seededTargetId": worker, "firstWorkerId": worker, "returnWorkerId": worker,
+                  "warmupWorkerId": other, "unboundWorkerId": other} for worker, other in ((1, 2), (2, 1))] * 2
+        receipt = {"kind": "deepseek-v41-flash-affinity-crossover", "workerIds": [1, 2],
+                   "directRoutes": [1, 2], "sessionRoutes": pairs, "completed": 18}
+        code, verdict = self.check("check-hard-affinity", receipt)
+        self.assertEqual((code, verdict["details"]["engagedControls"]), (0, 4))
+
+        pairs[0] = {**pairs[0], "unboundWorkerId": 1}
+        code, verdict = self.check("check-hard-affinity", receipt)
+        self.assertEqual((code, verdict["status"], verdict["details"]["engagedControls"]), (3, "inconclusive", 3))
+
+        pairs[0] = {**pairs[0], "unboundWorkerId": 2, "returnWorkerId": 2}
+        code, verdict = self.check("check-hard-affinity", receipt)
+        self.assertEqual((code, verdict["reason"]), (1, "hard_affinity_moved_a_session"))
+
     def test_passive_timeline_rejects_submission_before_receive_consumption(self):
         work = {"schemaVersion": 1, "kind": "passive-handoff-workload", "offerIds": ["offer"]}
         row = {"offerId": "offer", "attemptId": "retry", "arrivalNs": 1, "publishedNs": 2, "consumedNs": 4,

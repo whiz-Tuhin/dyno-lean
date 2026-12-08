@@ -93,15 +93,41 @@ structure HardAffinityReceipt where
   sessionRoutes : List TurnPair
   completed : Nat
 
+private def directRoutesConform (workers routes : List Nat) : Bool :=
+  decide (workers.length = 2 ∧ workers.Nodup ∧ 0 ∉ workers ∧ routes = workers)
+
 def HardAffinityReceipt.valid (receipt : HardAffinityReceipt) : Bool :=
-  decide (receipt.workerIds.length = 2 ∧ receipt.workerIds.Nodup ∧ 0 ∉ receipt.workerIds ∧
-    receipt.directRoutes = receipt.workerIds ∧ receipt.sessionRoutes.length = 4 ∧
+  directRoutesConform receipt.workerIds receipt.directRoutes &&
+  decide (receipt.sessionRoutes.length = 4 ∧
     receipt.completed = receipt.directRoutes.length + 2 * receipt.sessionRoutes.length) &&
   receipt.sessionRoutes.all (fun pair => decide (pair.retained receipt.workerIds))
 
 theorem checkedTurnsRetained (receipt : HardAffinityReceipt) (accepted : receipt.valid = true)
     (pair : TurnPair) (observed : pair ∈ receipt.sessionRoutes) : pair.retained receipt.workerIds := by
   exact of_decide_eq_true ((List.all_eq_true.mp (Bool.and_eq_true_iff.mp accepted).2) pair observed)
+
+structure CrossoverCase extends TurnPair where
+  seededTargetId : Nat
+  warmupWorkerId : Nat
+  unboundWorkerId : Nat
+
+def CrossoverCase.valid (row : CrossoverCase) (workers : List Nat) : Bool :=
+  decide (row.firstWorkerId = row.seededTargetId ∧ row.firstWorkerId ∈ workers ∧
+    row.warmupWorkerId ∈ workers ∧ row.warmupWorkerId ≠ row.firstWorkerId ∧ row.unboundWorkerId ∈ workers)
+
+def CrossoverCase.controlEngaged (row : CrossoverCase) : Bool := row.unboundWorkerId == row.warmupWorkerId
+
+structure CrossoverReceipt where
+  workerIds : List Nat
+  directRoutes : List Nat
+  cases : List CrossoverCase
+  completed : Nat
+
+def CrossoverReceipt.valid (receipt : CrossoverReceipt) : Bool :=
+  directRoutesConform receipt.workerIds receipt.directRoutes &&
+  receipt.cases.all (·.valid receipt.workerIds) &&
+  receipt.workerIds.all (fun worker => (receipt.cases.filter (·.firstWorkerId == worker)).length == 2) &&
+  receipt.completed == receipt.directRoutes.length + 4 * receipt.cases.length
 
 private def route : Decision := {
   requestKey := 7, nowNs := 1000000, maxAgeNs := 100000, minSavingsNs := 2000000,

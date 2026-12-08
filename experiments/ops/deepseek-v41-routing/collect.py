@@ -33,7 +33,7 @@ def atomic_write(path, content):
 def check_receipt(path):
     result = subprocess.run([CHECKER, "check-hard-affinity", path], capture_output=True, text=True, timeout=10)
     verdict = json.loads(result.stdout)
-    status = {0: "accepted", 1: "rejected", 2: "invalid_input"}.get(result.returncode)
+    status = {0: "accepted", 1: "rejected", 2: "invalid_input", 3: "inconclusive"}.get(result.returncode)
     if not status or verdict.get("status") != status:
         raise ValueError("Inconsistent hard-affinity checker result")
     return verdict
@@ -71,13 +71,13 @@ def main():
         raw_path = path.with_suffix(".receipt")
         atomic_write(raw_path, raw)
         verdict = check_receipt(raw_path)
-        accepted = verdict["status"] == "accepted"
-        tracker.update(collection="checked" if accepted else "rejected", leanVerdict=verdict["status"])
+        verdict_status = verdict["status"]
+        collection = {"accepted": "checked", "inconclusive": "inconclusive"}.get(verdict_status, "rejected")
+        tracker.update(collection=collection, leanVerdict=verdict_status, **verdict["details"])
         artifact = {"kind": "deepseek-v41-hard-affinity-checked", "slurmJobId": job,
-                    "rawReceiptSha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(), "leanVerdict": verdict}
-        if accepted:
-            tracker.update(verdict["details"])
-            artifact.update(verdict["details"])
+                    "rawReceiptSha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+                    "leanVerdict": verdict, **verdict["details"]}
+        if collection == "checked":
             artifact["receipt"] = json.loads(raw)
         atomic_write(path, json.dumps(artifact, indent=2) + "\n")
     elif state in TERMINAL:

@@ -1,0 +1,169 @@
+{
+  "kind": "dynamo-cpu-mocker-affinity-crossover",
+  "nativeSha256": "abc31e0f8dc8cf348194001737b5350ae3be890b16269cdbd7b22d78d6289a60",
+  "probeSha256": "185ae06b5d594445c98ca3ae16ab8374b1adbee0ac3ee3dde33f5d43df0b0d31",
+  "arms": {
+    "affinityOn": {
+      "receipt": {
+        "kind": "deepseek-v41-flash-affinity-crossover",
+        "workerIds": [
+          1934873955054524088,
+          17780711859319807708
+        ],
+        "directRoutes": [
+          1934873955054524088,
+          17780711859319807708
+        ],
+        "sessionRoutes": [
+          {
+            "firstWorkerId": 1934873955054524088,
+            "returnWorkerId": 1934873955054524088,
+            "seededTargetId": 1934873955054524088,
+            "warmupWorkerId": 17780711859319807708,
+            "unboundWorkerId": 17780711859319807708,
+            "unboundFirstTokenNs": 1346315,
+            "returnFirstTokenNs": 1046311,
+            "unboundCachedPromptTokens": 576,
+            "returnCachedPromptTokens": 0,
+            "unboundNativeOutputSha256": "47b167801f07afb6e23abc19af94b315a0145b31b7c2a59aca9083dba819399e",
+            "returnNativeOutputSha256": "fcd1a69503e930f5945352b53812d28d77151e01cf0b0de69823a2c63f772674"
+          },
+          {
+            "firstWorkerId": 17780711859319807708,
+            "returnWorkerId": 17780711859319807708,
+            "seededTargetId": 17780711859319807708,
+            "warmupWorkerId": 1934873955054524088,
+            "unboundWorkerId": 1934873955054524088,
+            "unboundFirstTokenNs": 1334819,
+            "returnFirstTokenNs": 955115,
+            "unboundCachedPromptTokens": 576,
+            "returnCachedPromptTokens": 0,
+            "unboundNativeOutputSha256": "59b1146953a1eacf0db0e82d99331fdd53bdd8122d1d33b316726658ea6a4ef2",
+            "returnNativeOutputSha256": "bd48f7f6931ff825555695899c8a9bb0c199fb609b4a6a7e2e91b3b97bd10175"
+          },
+          {
+            "firstWorkerId": 1934873955054524088,
+            "returnWorkerId": 1934873955054524088,
+            "seededTargetId": 1934873955054524088,
+            "warmupWorkerId": 17780711859319807708,
+            "unboundWorkerId": 17780711859319807708,
+            "unboundFirstTokenNs": 757716,
+            "returnFirstTokenNs": 679050,
+            "unboundCachedPromptTokens": 576,
+            "returnCachedPromptTokens": 0,
+            "unboundNativeOutputSha256": "1a49550974277789a6b8b7f4bfad7fb2384899d6ea93cbbf0038b7840f75f95f",
+            "returnNativeOutputSha256": "60c9aed3e518944bc2a5b4637c16395ef6da4675d04afca591588f3a235699a5"
+          },
+          {
+            "firstWorkerId": 17780711859319807708,
+            "returnWorkerId": 17780711859319807708,
+            "seededTargetId": 17780711859319807708,
+            "warmupWorkerId": 1934873955054524088,
+            "unboundWorkerId": 1934873955054524088,
+            "unboundFirstTokenNs": 777897,
+            "returnFirstTokenNs": 773504,
+            "unboundCachedPromptTokens": 576,
+            "returnCachedPromptTokens": 0,
+            "unboundNativeOutputSha256": "f4d728990a258de71ee7f4bfcc1e6e5d3745cd0f4aac179dcee77f7c38f8a8e1",
+            "returnNativeOutputSha256": "bd37e8cdadf23bd8293c5adafaedb79799a38dbaf430696a2b43a97e1f655f2b"
+          }
+        ],
+        "completed": 18
+      },
+      "leanVerdict": {
+        "details": {
+          "completedRequests": 18,
+          "directWorkers": 2,
+          "engagedControls": 4,
+          "retainedSessions": 4
+        },
+        "reason": "hard_affinity_crossover_conforms",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "checkerExitCode": 0
+    },
+    "affinityOff": {
+      "receipt": {
+        "kind": "deepseek-v41-flash-affinity-crossover",
+        "workerIds": [
+          8830205372260193770,
+          10685235099205521525
+        ],
+        "directRoutes": [
+          8830205372260193770,
+          10685235099205521525
+        ],
+        "sessionRoutes": [
+          {
+            "firstWorkerId": 8830205372260193770,
+            "returnWorkerId": 10685235099205521525,
+            "seededTargetId": 8830205372260193770,
+            "warmupWorkerId": 10685235099205521525,
+            "unboundWorkerId": 10685235099205521525,
+            "unboundFirstTokenNs": 929561,
+            "returnFirstTokenNs": 915613,
+            "unboundCachedPromptTokens": 576,
+            "returnCachedPromptTokens": 576,
+            "unboundNativeOutputSha256": "fc462dbecfdb645372e48afc3bebcb44990ee1b2d6cc9b1ef7c397341212d8b1",
+            "returnNativeOutputSha256": "5ba7485f95a144697fc80f325e878d05367bbbdeeb8fcb1084690f8121621166"
+          },
+          {
+            "firstWorkerId": 10685235099205521525,
+            "returnWorkerId": 8830205372260193770,
+            "seededTargetId": 10685235099205521525,
+            "warmupWorkerId": 8830205372260193770,
+            "unboundWorkerId": 8830205372260193770,
+            "unboundFirstTokenNs": 706995,
+            "returnFirstTokenNs": 593584,
+            "unboundCachedPromptTokens": 576,
+            "returnCachedPromptTokens": 576,
+            "unboundNativeOutputSha256": "e53ed8ba00245097e1a2a4b96788b6a31d845df673201e70a77c14176dce9f3f",
+            "returnNativeOutputSha256": "973cb3e85fa78b3e2e806208654d0a93ff0daedc9c4cd3832696ff804d791976"
+          },
+          {
+            "firstWorkerId": 8830205372260193770,
+            "returnWorkerId": 10685235099205521525,
+            "seededTargetId": 8830205372260193770,
+            "warmupWorkerId": 10685235099205521525,
+            "unboundWorkerId": 10685235099205521525,
+            "unboundFirstTokenNs": 606546,
+            "returnFirstTokenNs": 597648,
+            "unboundCachedPromptTokens": 576,
+            "returnCachedPromptTokens": 576,
+            "unboundNativeOutputSha256": "979942a682f400ef65f94ed1c5afcb92d672d0036d002556e98b4f748b05946a",
+            "returnNativeOutputSha256": "6f74fb46d786bfebedda921217d436e179ce911f4ade9dda72d2765d1849102a"
+          },
+          {
+            "firstWorkerId": 10685235099205521525,
+            "returnWorkerId": 8830205372260193770,
+            "seededTargetId": 10685235099205521525,
+            "warmupWorkerId": 8830205372260193770,
+            "unboundWorkerId": 8830205372260193770,
+            "unboundFirstTokenNs": 621099,
+            "returnFirstTokenNs": 509480,
+            "unboundCachedPromptTokens": 576,
+            "returnCachedPromptTokens": 576,
+            "unboundNativeOutputSha256": "228d964b66fbb4f76ca393b85225504f45c4d83cdc397b2f924e55ad0eb121cc",
+            "returnNativeOutputSha256": "cb9eac185e1913a0fb8a7cebb4fb5d04627d1af36679d8efe4d1f0a6cd5bd24f"
+          }
+        ],
+        "completed": 18
+      },
+      "leanVerdict": {
+        "details": {
+          "completedRequests": 18,
+          "directWorkers": 2,
+          "engagedControls": 4,
+          "retainedSessions": 0
+        },
+        "reason": "hard_affinity_moved_a_session",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "rejected"
+      },
+      "checkerExitCode": 1
+    }
+  }
+}
