@@ -140,6 +140,21 @@ class CampaignReviewRolesTest(unittest.TestCase):
         self.assertIn("outside its input manifest", error["message"])
         self.assertEqual(latest["areas"]["serving"]["status"], "completed")
 
+    def test_changed_evidence_leaves_the_previous_review_in_place(self):
+        previous = {"summary": "previous completed review"}
+        self.write(self.state / "reviews" / "latest.json", json.dumps(previous))
+
+        def run_role(role, _checkout, _directory, _instruction):
+            if role == "reviewer":
+                self.measured.write_text('{"arrived_during_review":true}')
+            return self.specification.copy()
+
+        with patch.object(campaign_review.campaign_loop, "run_role", side_effect=run_role):
+            self.assertEqual(campaign_review.run(self.state), 1)
+        self.assertEqual(self.latest(), previous)
+        status = json.loads((self.state / "reviews" / "status.json").read_text())
+        self.assertEqual(status["state"], "failed")
+
     def test_rejects_unpinned_checkout_before_dispatch(self):
         self.git.side_effect = lambda directory, *args: (
             "wrong-parent-pin\n" if args[-1] == "HEAD:vendor/dynamo" else self.git_result(directory, *args)

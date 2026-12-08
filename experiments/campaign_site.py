@@ -10,6 +10,7 @@ from statistics import median
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import agentx_dashboard, campaign_dashboard, campaign_loop, campaign_portfolio, campaign_serving, live_engine_codesign
+from .collect_conditional_trial import EXPERIMENT as CONDITIONAL_RESULTS, TRACKER as CONDITIONAL_TRACKER
 from .collect_loaded_decode_readiness import (
     CROSSOVER_RESULTS, CROSSOVER_TRACKER, RESULTS as LOADED_READINESS_RESULTS, TRACKER as LOADED_READINESS_TRACKER,
     RUBIN_RESULTS, RUBIN_TRACKER, SGLANG_RESULTS, SGLANG_REVERSE_RESULTS, SGLANG_REVERSE_TRACKER, SGLANG_TRACKER,
@@ -108,8 +109,18 @@ def snapshot(state: Path) -> dict:
     review = None
     if review_status.get("state") in {"reviewing", "completed", "failed"}:
         review = {key: review_status.get(key) for key in ("state", "round", "updatedAt")}
+        round_id = review["round"]
+        if isinstance(round_id, str) and round_id.isascii() and round_id.replace("T", "").replace("Z", "").isdigit():
+            directory = state / "reviews" / round_id
+            review["areas"] = {}
+            for role in ("modelling", "kernels", "serving"):
+                status = read(directory / "areas" / role / "status.json").get("state")
+                if status in {"reviewing", "completed", "failed"}:
+                    review["areas"][role] = status
         if not active and review["state"] == "reviewing":
-            phase = "GPT-6.2 Astra is reviewing new campaign evidence"
+            phase = ("SOLIS specialists are reviewing campaign evidence"
+                     if "reviewing" in review.get("areas", {}).values()
+                     else "GPT-6.2 Astra is reviewing campaign evidence")
     serving = []
     config = read(state / "serving.json")
     for job in config.get("jobs", []):
@@ -237,6 +248,24 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    conditional = cluster_job(state, CONDITIONAL_TRACKER)
+    if conditional:
+        hardware_checks.append({"title": "GB300 conditional prefill/decode A/B", **conditional})
+        conditional_tracker = read(state / CONDITIONAL_TRACKER)
+        if conditional_tracker.get("collection") == "checked":
+            receipt = read(state / CONDITIONAL_RESULTS / conditional["jobId"] / "checked/results.json")
+            ledger = receipt.get("serving", {}).get("leanVerdict", {})
+            if (receipt.get("slurmJobId") == conditional["jobId"]
+                    and ledger.get("reason") == "replicated_router_ledgers_conform"
+                    and ledger.get("status") == "accepted"):
+                details = ledger["details"]
+                conditional["result"] = {
+                    "offersPerArm": details["offeredPerArm"],
+                    "bothBranchesInEachCandidate": receipt["bothBranchesInEachCandidate"],
+                    "pairs": [{"baseline": details["arms"][pair["control"]]["qualityQualified"],
+                               "candidate": details["arms"][pair["candidate"]]["qualityQualified"]}
+                              for pair in receipt["pairedDifferences"]],
+                }
     for job, directory, title in (
         (sglang_loaded, SGLANG_RESULTS, "GB300 SGLang 72 requests/s"),
         (sglang_reverse, SGLANG_REVERSE_RESULTS, "GB300 SGLang 72 requests/s, reverse order"),
@@ -464,7 +493,8 @@ def snapshot(state: Path) -> dict:
     live_checks = [f"{job['title']} {job['jobId']} {job['state'].lower()}"
                    for job in hardware_checks if job["state"] in ("PENDING", "RUNNING")]
     if live_checks:
-        phase = " · ".join(live_checks)
+        current = [phase] if active or (review and review["state"] == "reviewing") else []
+        phase = " · ".join(current + live_checks)
 
     hardware = []
     hardware_pairs = []
@@ -539,7 +569,7 @@ def snapshot(state: Path) -> dict:
             "gb300PrefillProbeCrossover": crossover,
             "veraRubin": {key: rubin.get(key) for key in ("status", "workloads", "updatedAt")} if rubin else None,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
-            "hardwareChecks": hardware_checks}
+            "hardwareChecks": hardware_checks, "gb300ConditionalRoutes": conditional}
 
 
 class NoRedirects(HTTPRedirectHandler):

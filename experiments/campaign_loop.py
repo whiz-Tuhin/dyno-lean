@@ -25,14 +25,14 @@ from experiments import agentx_dashboard, campaign_optimization, campaign_portfo
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_STATE = ROOT / ".lake/agent-campaign"
 ROLES = {
-    "source-reader": ("gpt-6.2-sol", "high", "read-only", 180),
+    "source-reader": ("gpt-6.2-sol", "high", "read-only", 240),
     "designer": ("gpt-6.2-sol", "xhigh", "read-only", 240),
     "skeptic": ("gpt-6.2-sol", "xhigh", "read-only", 180),
     "executor": ("gpt-6-luna", "max", "workspace-write", 1080),
     "fixer": ("gpt-6.2-sol", "high", "read-only", 180),
-    "modelling": ("gpt-6-luna", "max", "read-only", 180),
-    "kernels": ("gpt-6-luna", "max", "read-only", 180),
-    "serving": ("gpt-6-luna", "max", "read-only", 180),
+    "modelling": ("gpt-6-luna", "max", "read-only", 240),
+    "kernels": ("gpt-6-luna", "max", "read-only", 240),
+    "serving": ("gpt-6-luna", "max", "read-only", 240),
     "reviewer": ("gpt-6.2-astra", "high", "read-only", 300),
 }
 SCOPES = ("proof", "simulation", "component CPU", "live CPU", "none")
@@ -153,6 +153,8 @@ def finalize_review(review: dict, benchmark: dict | None) -> dict:
             review["measurementScope"] = "none"
             review["outcome"] = "inconclusive"
             review["summary"] += " No independent paired benchmark ran for this claim."
+        elif review["outcome"] == "improvement":
+            review["outcome"] = "inconclusive"
         return review
     target = benchmark["targetMedianRatio"]
     low, high = benchmark["targetInterval"]
@@ -269,6 +271,20 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             f"Each setting replayed {receipt['measurement']['offers']} offers. "
             f"[Lean-checked SGLang run]({path.relative_to(state)})",
         ])
+        break
+    for path in sorted((state / "gb300-sglang-loaded-reverse").glob("*/checked/results.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        if (receipt.get("gb300", {}).get("backend") != "sglang"
+                or receipt.get("leanVerdict", {}).get("status") != "accepted"
+                or not receipt.get("qualityReferenceComplete")
+                or any(arm["qualityMismatches"] for arm in receipt["arms"].values())):
+            continue
+        arms = receipt["arms"]
+        fits = ", ".join(f"{arms[arm]['qualityQualified']:,}" for arm in ("baseline", "routerOnly", "engineOnly", "joint"))
+        showcase.append(
+            f"Reverse-order job {receipt['gb300']['slurmJobId']} qualified {fits} exact-output requests "
+            f"out of {receipt['measurement']['offers']} offers per setting. "
+            f"[Lean-checked reverse run]({path.relative_to(state)})")
         break
     for path in sorted((ROOT / "experiments" / "results").glob("gb300-kvcr-smoke-*.json"), reverse=True):
         receipt = campaign_serving.read(path)
@@ -512,10 +528,12 @@ def run_role(role: str, checkout: Path, directory: Path, instruction: str) -> di
     error_path = directory / f"{role}.stderr.log"
     prompt = f"{RULES}\n{instruction}"
     atomic(directory / f"{role}.prompt.txt", prompt)
-    command = ["codex", "exec", "--ephemeral", "--sandbox", sandbox, "-m", model,
+    command = ["codex", "exec", "--ephemeral", "--disable", "apps", "--disable", "plugins",
+               "--sandbox", sandbox, "-m", model,
                "-c", f'model_reasoning_effort="{effort}"', "--json",
                "--output-schema", directory / "schema.json", "--output-last-message", response, "-"]
     start = time.monotonic()
+    timed_out = False
     with events_path.open("w") as events, error_path.open("w") as errors:
         process = subprocess.Popen(command, cwd=checkout, start_new_session=True,
                                    env={**os.environ, "TMPDIR": str(checkout / ".lake/tmp")},
@@ -523,6 +541,7 @@ def run_role(role: str, checkout: Path, directory: Path, instruction: str) -> di
         try:
             process.communicate(prompt, timeout=limit)
         except subprocess.TimeoutExpired:
+            timed_out = True
             os.killpg(process.pid, signal.SIGTERM)
             try:
                 process.communicate(timeout=10)
@@ -531,8 +550,10 @@ def run_role(role: str, checkout: Path, directory: Path, instruction: str) -> di
                 process.communicate()
     write_json(directory / f"{role}.execution.json", {
         "model": model, "reasoningEffort": effort, "elapsedSeconds": round(time.monotonic() - start, 2),
-        "exitCode": process.returncode,
+        "exitCode": process.returncode, "timedOut": timed_out,
     })
+    if timed_out:
+        raise RuntimeError(f"{role} timed out after {limit}s. See {role}.events.jsonl.")
     if process.returncode or not response.is_file():
         tail = error_path.read_text(errors="replace")[-4000:].lower() + events_path.read_text(errors="replace")[-4000:].lower()
         if any(marker in tail for marker in ("401 unauthorized", "token refresh failed", "model is not supported")):
@@ -608,6 +629,18 @@ modify the worktree, or infer a performance outcome. Use optimization: null.""")
         failure.update(status="diagnosis-unavailable", diagnosisError=type(diagnosis_error).__name__)
     write_json(directory / "failure.json", failure)
     return failure
+
+
+def pinned_benchmark_checkout(state: Path, pins: dict) -> Path:
+    checkout = checkout_for(state, "benchmark-checkout")
+    dynamo = checkout / "vendor/dynamo"
+    if git(checkout, "status", "--porcelain").strip() or git(dynamo, "status", "--porcelain").strip():
+        raise ValueError("The benchmark checkout must be clean.")
+    git(checkout, "checkout", "--detach", pins["frameworkRevision"])
+    git(dynamo, "checkout", "--detach", pins["dynamoRevision"])
+    if git(checkout, "status", "--porcelain").strip():
+        raise ValueError("The benchmark checkout must match the round's framework and Dynamo pins.")
+    return checkout
 
 
 def run_round(state: Path) -> int:
@@ -710,10 +743,8 @@ Skeptic's findings: {json.dumps(objection)}""")
                     raise ValueError("Candidate patch directory escaped the isolated checkout.")
                 show_status(state, f"Round `{directory.name}` is running the controlled CPU comparison.", directory, phase)
                 atomic(directory / "benchmark.started", now())
-                trusted = checkout_for(state, "benchmark-checkout")
-                refresh_checkout(trusted)
-                if git(trusted, "status", "--porcelain").strip() or git(trusted, "rev-parse", "HEAD") != git(ROOT, "rev-parse", "HEAD"):
-                    raise ValueError("The benchmark checkout must be clean and match the controller revision.")
+                pins = campaign_serving.read(directory / "before.json")
+                trusted = pinned_benchmark_checkout(state, pins)
                 benchmark = campaign_optimization.run(plan["optimization"], output / "candidate.patch", trusted, directory)
                 write_json(directory / "optimization.json", benchmark)
             phase = "reviewer"

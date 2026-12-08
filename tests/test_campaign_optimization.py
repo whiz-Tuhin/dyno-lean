@@ -43,6 +43,13 @@ class CampaignOptimizationTest(unittest.TestCase):
         self.assertEqual(result["outcome"], "inconclusive")
         self.assertEqual(result["measurementScope"], "none")
 
+    def test_reviewer_cannot_promote_an_unchecked_modelled_improvement(self):
+        review = {"summary": "Predicted faster", "outcome": "improvement",
+                  "measurementScope": "simulation", "evidence": ["model.json"]}
+        result = finalize_review(review, None)
+        self.assertEqual(result["outcome"], "inconclusive")
+        self.assertEqual(result["measurementScope"], "simulation")
+
 
 if __name__ == "__main__":
     unittest.main()

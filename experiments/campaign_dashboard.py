@@ -20,7 +20,7 @@ from time import sleep
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from . import agentx_dashboard, campaign_portfolio, campaign_serving
+from . import agentx_dashboard, campaign_loop, campaign_portfolio, campaign_serving
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -208,7 +208,11 @@ def render(state: Path, *, served: bool) -> str:
     if result:
         phase = f"Round {result['outcome']}"
     elif current and round_is_active(state):
-        if active_role == "executor" and (current / "benchmark.started").is_file():
+        recorded_phase = read_json(current / "phase.json").get("phase")
+        if recorded_phase in campaign_loop.COMPONENT_PHASES:
+            phase = campaign_loop.COMPONENT_PHASES[recorded_phase]
+            active_role = recorded_phase
+        elif active_role == "executor" and (current / "benchmark.started").is_file():
             phase = "Paired CPU benchmark active"
         else:
             phase = f"{active_role.capitalize()} active" if active_role else "Round starting"
