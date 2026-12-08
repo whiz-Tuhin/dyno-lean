@@ -32,11 +32,13 @@ CHECKED = {UNENGAGED, "candidate", "engaged-null-at-screening-threshold", "incon
            "inconclusive-repeat-or-client-variance", "quality-regression", "regressed-itl", "regressed-slo"}
 
 
-def scheduler_status() -> tuple[str, str, str] | None:
-    status = subprocess.run([*SSH, f"sacct -X -j {JOB_ID} -n -P -o JobIDRaw,State,ExitCode,NodeList"],
+def scheduler_status(job_id: str = JOB_ID) -> tuple[str, str, str] | None:
+    if not job_id.isascii() or not job_id.isdecimal():
+        raise ValueError("expected a numeric Slurm job ID")
+    status = subprocess.run([*SSH, f"sacct -X -j {job_id} -n -P -o JobIDRaw,State,ExitCode,NodeList"],
                             capture_output=True, check=True, text=True, timeout=90)
     for line in status.stdout.splitlines():
-        if line.startswith(JOB_ID + "|"):
+        if line.startswith(job_id + "|"):
             _, state, code, node = line.split("|")
             return state.split()[0].rstrip("+"), code, node
     return None
@@ -55,7 +57,10 @@ def remote_outputs(job: dict) -> tuple[PurePosixPath, PurePosixPath]:
 
 
 def fetch_captures(job: dict, output: Path, scratch: Path) -> None:
-    captures, log = remote_outputs(job)
+    fetch_artifacts(*remote_outputs(job), output, scratch)
+
+
+def fetch_artifacts(captures: PurePosixPath, log: PurePosixPath, output: Path, scratch: Path) -> None:
     quote = lambda path: shlex.quote(str(path))
     command = ("set -e; set --; "
                f'if test -d {quote(captures)}; then set -- "$@" -C {quote(captures.parent)} {quote(captures.name)}; fi; '
