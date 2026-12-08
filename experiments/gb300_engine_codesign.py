@@ -70,20 +70,29 @@ def check_imported_nixl_probe(plan: dict, env: dict) -> dict:
     if digest != plan["nixlReceiveProbeSha256"]:
         raise ValueError("the mounted NIXL probe receipt differs from the sealed plan")
     code = """
-import json
+import json, sys
 from vllm.distributed.kv_transfer.kv_connector.v1.nixl import base_worker
 from experiments import vllm_nixl_receive_probe
-print(json.dumps([base_worker.__file__, vllm_nixl_receive_probe.__file__]))
+paths = [base_worker.__file__, vllm_nixl_receive_probe.__file__]
+if sys.argv[1] == '1':
+    from vllm.v1.engine import core
+    paths.append(core.__file__)
+print(json.dumps(paths))
 """
+    core_receive = plan.get("nixlCoreReceive", False)
     paths = json.loads(subprocess.check_output(
-        [sys.executable, "-B", "-c", code], env=env, text=True, timeout=90,
+        [sys.executable, "-B", "-c", code, "1" if core_receive else "0"], env=env, text=True, timeout=90,
     ).splitlines()[-1])
-    module, recorder = (file_sha256(Path(path)) for path in paths)
+    module, recorder, *core = (file_sha256(Path(path)) for path in paths)
     expected = json.loads(receipt.read_bytes())
     if (expected.get("kind") != "vllm-nixl-receive-probe-source"
-            or module != expected["instrumentedSha256"] or recorder != expected["probeSha256"]):
+            or module != expected["instrumentedSha256"] or recorder != expected["probeSha256"]
+            or core_receive and core != [expected["instrumentedCoreSha256"]]):
         raise RuntimeError("the imported NIXL probe files differ from the sealed overlay")
-    return {"receiptSha256": digest, "moduleSha256": module, "probeSha256": recorder}
+    imported = {"receiptSha256": digest, "moduleSha256": module, "probeSha256": recorder}
+    if core_receive:
+        imported["coreModuleSha256"] = core[0]
+    return imported
 
 
 def flush_readiness(fifo: Path, trace: Path, workers: tuple, *, receipt: Path | None = None) -> None:
@@ -385,6 +394,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                     if capture_nixl and role == "decode":
                         engine_env["DYNO_LEAN_NIXL_RECEIVE_FILE"] = str(receive)
                         engine_env["DYNO_LEAN_NIXL_RECEIVE_FLUSH_FIFO"] = str(receive_fifo)
+                        if plan.get("nixlCoreReceive", False):
+                            engine_env["DYNO_LEAN_NIXL_CORE_TIMING"] = "1"
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
                         role_commands[role] = worker_args
@@ -618,7 +629,7 @@ def main():
     common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
     for key in ("DYNO_LEAN_KV_READY_FILE", "DYNO_LEAN_KV_READY_FLUSH_FIFO", "DYNO_LEAN_KV_READY_HANDOFF",
                 "DYNO_LEAN_GB300_PROBE_RECEIPT", "DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT",
-                "DYNO_LEAN_NIXL_RECEIVE_FILE", "DYNO_LEAN_NIXL_RECEIVE_FLUSH_FIFO"):
+                "DYNO_LEAN_NIXL_RECEIVE_FILE", "DYNO_LEAN_NIXL_RECEIVE_FLUSH_FIFO", "DYNO_LEAN_NIXL_CORE_TIMING"):
         common.pop(key, None)
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,

@@ -33,6 +33,10 @@ if [[ -n ${DYNO_LEAN_GB300_PROBE_DIR:-} ]]; then
     if [[ -n ${DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT:-} ]]; then
         sha256sum "$probe/base_worker.py" >> "$output/input-sha256.txt"
         mounts+=",$probe:/probe:ro,$probe/base_worker.py:$vllm/distributed/kv_transfer/kv_connector/v1/nixl/base_worker.py:ro"
+        if [[ -f $probe/core.py ]]; then
+            sha256sum "$probe/core.py" >> "$output/input-sha256.txt"
+            mounts+=",$probe/core.py:$vllm/v1/engine/core.py:ro"
+        fi
     fi
 fi
 nvidia-smi --query-gpu=name,uuid,driver_version --format=csv > "$output/gpus.csv"

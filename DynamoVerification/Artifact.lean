@@ -4,6 +4,7 @@ import DynamoVerification.EngineReplay
 import DynamoVerification.Envelope
 import DynamoVerification.Expiry
 import DynamoVerification.HandoffReplay
+import DynamoVerification.HandoffWake
 import DynamoVerification.HashLayout
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
@@ -86,6 +87,24 @@ def checkDecodeReadinessArtifacts (workload observations : Json) : Verdict :=
     | none => ⟨.rejected, "invalid_decode_readiness_ledger", [], none⟩
     | some waits => ⟨.accepted, "decode_readiness_ledger_conforms",
       [("offers", toJson offers.length), ("waitsNs", toJson waits)], some offers.length⟩
+
+def checkReceiveBoundaryArtifacts (workload observations : Json) : Verdict :=
+  let decoded : Except String (List String × List HandoffWake.ReceiveBoundaries) := do
+    header workload "decode-readiness-workload"
+    header observations "nixl-receive-to-schedule-join"
+    let offers : List String ← field workload "offerIds"
+    let samples ← rows observations "samples" fun row => do
+      return ⟨← nonemptyField row "offerId", ← nonemptyField row "engineAttemptId",
+        ← field row "workerPublishNs", ← field row "modelOutputRetrievedNs", ← field row "schedulerUpdateEnteredNs",
+        ← field row "connectorConsumeNs", ← field row "readyNs"⟩
+    return (offers, samples)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (offers, samples) =>
+    match HandoffWake.checkReceiveBoundaries offers samples with
+    | none => ⟨.rejected, "invalid_receive_boundary_ledger", [], none⟩
+    | some phases => ⟨.accepted, "receive_boundary_ledger_conforms",
+      [("offers", toJson offers.length), ("partitionNs", toJson phases)], some offers.length⟩
 
 def checkResourceFloorArtifact (input : Json) : Verdict :=
   let decoded : Except String (Nat × Nat × Nat × Nat) := do

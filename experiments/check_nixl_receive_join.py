@@ -7,7 +7,24 @@ from pathlib import Path
 from dynosim.capture import json_bytes, sha256
 
 
-def join(readiness: Path, scheduler_receipt: Path, receives: Path, receive_receipt: Path) -> dict:
+def core_sample(observed: dict, published: int, ready: int, offer: str) -> dict:
+    wait, retrieved, entered, consumed = (observed.get(name) for name in
+        ("outputWaitStartedNs", "modelOutputRetrievedNs", "schedulerUpdateEnteredNs", "connectorConsumeNs"))
+    path, queued, tokens = (observed.get(name) for name in ("engineStepPath", "queuedBatches", "scheduledTokens"))
+    if (any(type(value) is not int for value in (wait, retrieved, entered, consumed, queued, tokens))
+            or path not in ("direct", "batch-queue") or not 0 < wait <= retrieved or queued < 0 or tokens < 0
+            or (path == "direct" and queued != 0) or not published <= retrieved <= entered <= consumed <= ready):
+        raise ValueError(f"missing or out-of-order execution boundary for {offer}")
+    return {"engineStepPath": path, "queuedBatches": queued, "scheduledTokens": tokens,
+            "workerPublishNs": published, "modelOutputRetrievedNs": retrieved,
+            "schedulerUpdateEnteredNs": entered, "connectorConsumeNs": consumed, "readyNs": ready,
+            "workerPublishToOutputWaitStartNs": max(wait - published, 0),
+            "outputWaitAfterPublicationNs": retrieved - max(wait, published),
+            "workerPublishToModelOutputNs": retrieved - published, "modelOutputToSchedulerUpdateNs": entered - retrieved,
+            "schedulerUpdateToConnectorConsumeNs": consumed - entered, "connectorConsumeToReadyNs": ready - consumed}
+
+
+def join(readiness: Path, scheduler_receipt: Path, receives: Path, receive_receipt: Path, *, require_core: bool = False) -> dict:
     observations = json.loads(readiness.read_bytes())
     engine = json.loads(scheduler_receipt.read_bytes())
     worker = json.loads(receive_receipt.read_bytes())
@@ -25,6 +42,8 @@ def join(readiness: Path, scheduler_receipt: Path, receives: Path, receive_recei
             or worker.get("invalidObservations") != 0 or worker.get("overflow") is not False
             or worker.get("pendingAttempts") != 0 or not observations["samples"]):
         raise ValueError("incomplete or unsealed receive and readiness inputs")
+    if require_core and engine["enginePid"] != worker["workerPid"]:
+        raise ValueError("the EngineCore timing capture must use the same receive and scheduler process")
     indexed = {}
     for row in events:
         identity = row["engineRequestId"]
@@ -51,13 +70,15 @@ def join(readiness: Path, scheduler_receipt: Path, receives: Path, receive_recei
             raise ValueError(f"invalid completion, usability or scheduling order for {offer}")
         offers.add(offer)
         matched.add(identity)
+        core = core_sample(observed, published, ready, offer) if require_core else {}
         samples.append({"offerId": offer, "engineAttemptId": qualified_id, "handlesDone": observed["handlesDone"],
                         "pollIntervalNs": None if pending is None else done - pending,
                         "doneObservedToWorkerPublishNs": published - done,
                         "workerPublishToReadyNs": ready - published,
                         "readyToFirstScheduleNs": scheduled - ready,
                         "transferCompletionToFirstScheduleLowerNs": scheduled - done,
-                        "transferCompletionToFirstScheduleUpperNs": None if pending is None else scheduled - pending})
+                        "transferCompletionToFirstScheduleUpperNs": None if pending is None else scheduled - pending,
+                        **core})
     return {"schemaVersion": 1, "kind": "nixl-receive-to-schedule-join", "clockDomain": domain,
             "offers": len(samples), "boundedOffers": sum(row["pollIntervalNs"] is not None for row in samples),
             "unscoredReceiveRecords": len(events) - len(samples), "samples": samples}

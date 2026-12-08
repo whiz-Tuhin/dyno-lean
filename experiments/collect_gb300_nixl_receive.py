@@ -1,6 +1,7 @@
 """Collect and validate the sealed stock GB300 receive-to-schedule diagnostic."""
 
 import argparse
+from collections import Counter
 import csv
 import fcntl
 import json
@@ -21,6 +22,7 @@ from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 
 
 KIND = "gb300-nixl-receive-diagnostic"
+CORE_KIND = "gb300-nixl-core-receive-diagnostic"
 TRIAL_FILES = {"plan.json", "inputs.sha256", "input-sha256.txt", "gpus.csv", "probe-receipt.json",
                "nixl-probe-receipt.json", "arms/allocation.json", "arms/launch-receipt.json"}
 
@@ -45,6 +47,7 @@ def verify(captures: Path, stage: Path, output: Path, checker: Path, job_id: str
     launch = json.loads((arms / "launch-receipt.json").read_bytes())
     readiness_probe = json.loads((captures / "probe-receipt.json").read_bytes())
     nixl_probe = json.loads((captures / "nixl-probe-receipt.json").read_bytes())
+    core_receive = plan.get("nixlCoreReceive", False)
     imported = allocation["nixlReceiveProbe"]
     baseline = arms / "baseline"
     runtime = json.loads((baseline / "runtime.json").read_bytes())
@@ -52,6 +55,12 @@ def verify(captures: Path, stage: Path, output: Path, checker: Path, job_id: str
     expected_hashes = [plan["runtimeInputSha256"][key] for key in ("image", "frontendWheel", "runtimeWheel")]
     expected_hashes.extend(readiness_probe["instrumentedSha256"][key] for key in ("async_llm.py", "scheduler.py"))
     expected_hashes.append(nixl_probe["instrumentedSha256"])
+    expected_imported = {"receiptSha256": plan["nixlReceiveProbeSha256"], "moduleSha256": nixl_probe["instrumentedSha256"],
+                         "probeSha256": nixl_probe["probeSha256"]}
+    if core_receive:
+        core_hash = nixl_probe["instrumentedCoreSha256"]
+        expected_hashes.append(core_hash)
+        expected_imported["coreModuleSha256"] = core_hash
     with (captures / "gpus.csv").open() as stream:
         cards = list(csv.DictReader(stream, skipinitialspace=True))
     if (allocation["slurmJobId"] != job_id or allocation["planSha256"] != plan_sha
@@ -64,8 +73,7 @@ def verify(captures: Path, stage: Path, output: Path, checker: Path, job_id: str
             or allocation["decodeReadinessProbe"] != {"receiptSha256": plan["probeReceiptSha256"],
                                                        "moduleSha256": readiness_probe["instrumentedSha256"],
                                                        "probeSha256": readiness_probe["probeSha256"]}
-            or imported != {"receiptSha256": plan["nixlReceiveProbeSha256"], "moduleSha256": nixl_probe["instrumentedSha256"],
-                            "probeSha256": nixl_probe["probeSha256"]}
+            or imported != expected_imported
             or launch["planSha256"] != plan_sha or launch["allocationSha256"] != digest(arms / "allocation.json")
             or list(launch["arms"]) != ["baseline"] or runtime["roleBudgets"] != {"prefill": 512, "decode": 512}):
         raise ValueError("the diagnostic did not use the pinned stock split launch and receive probe")
@@ -90,31 +98,46 @@ def verify(captures: Path, stage: Path, output: Path, checker: Path, job_id: str
     readiness, _ = check_arm(baseline, files, offers, runtime, {row["id"]: row for row in rows}, 8,
                              bounds, output, checker, plan["ttftUs"])
     received = join(output / "readiness-observations.json", baseline / "decode-kv-ready-receipt.json",
-                    baseline / "nixl-receive.jsonl", baseline / "nixl-receive.receipt.json")
+                    baseline / "nixl-receive.jsonl", baseline / "nixl-receive.receipt.json", require_core=core_receive)
     worker = json.loads((baseline / "nixl-receive.receipt.json").read_bytes())
     write_json(output / "receive-join.json", received)
     fields = ("pollIntervalNs", "doneObservedToWorkerPublishNs", "workerPublishToReadyNs", "readyToFirstScheduleNs",
               "transferCompletionToFirstScheduleLowerNs", "transferCompletionToFirstScheduleUpperNs")
+    core_details = {}
+    if core_receive:
+        partition = ("workerPublishToModelOutputNs", "modelOutputToSchedulerUpdateNs",
+                     "schedulerUpdateToConnectorConsumeNs", "connectorConsumeToReadyNs")
+        check = subprocess.run([checker, "check-receive-boundaries", output / "readiness-workload.json", output / "receive-join.json"],
+                               capture_output=True, timeout=30)
+        (output / "receive-lean-verdict.json").write_bytes(check.stdout)
+        verdict = json.loads(check.stdout)
+        phases = [[row[field] for field in partition] for row in received["samples"]]
+        if check.returncode or verdict.get("status") != "accepted" or verdict["details"]["partitionNs"] != phases:
+            raise ValueError("Lean rejected the EngineCore boundary ledger or its durations")
+        fields += (*partition, "workerPublishToOutputWaitStartNs", "outputWaitAfterPublicationNs")
+        core_details = {"engineStepPaths": dict(Counter(row["engineStepPath"] for row in received["samples"])),
+                        "receiveBoundaryLeanVerdict": verdict["status"],
+                        "receiveBoundaryLeanVerdictSha256": digest(output / "receive-lean-verdict.json")}
     medians = {}
     for field in fields:
         data = [sample[field] for sample in received["samples"] if sample[field] is not None]
         medians[field] = median(data) if data else None
-    return {"schemaVersion": 1, "kind": KIND, "slurmJobId": job_id, "planSha256": plan_sha,
+    return {"schemaVersion": 1, "kind": CORE_KIND if core_receive else KIND, "slurmJobId": job_id, "planSha256": plan_sha,
             "offers": received["offers"], "boundedOffers": received["boundedOffers"], "readiness": readiness,
             "workerAndSchedulerReportedSamePid": worker["workerPid"] == readiness["enginePid"],
             "medianNs": medians, "joinSha256": digest(output / "receive-join.json"),
-            "scope": "stock instrumented P512/D512 from NIXL completion status through first engine scheduling"}
+            "scope": "stock instrumented P512/D512 from NIXL completion status through first engine scheduling", **core_details}
 
 
-def collect(state: Path) -> None:
-    tracker = state / (KIND + ".json")
+def collect_diagnostic(state: Path, kind: str) -> None:
+    tracker = state / (kind + ".json")
     if not tracker.is_file():
         return
     job = json.loads(tracker.read_bytes())
     identifier = job["jobId"]
     if not re.fullmatch(r"[0-9]+", identifier):
         raise ValueError("invalid GB300 diagnostic job ID")
-    target = state / KIND / identifier
+    target = state / kind / identifier
     target.mkdir(parents=True, exist_ok=True)
     with (target / "collect.lock").open("a") as lock:
         try:
@@ -156,6 +179,8 @@ def collect(state: Path) -> None:
             checked = temp / "checked"
             try:
                 result = verify(captures, stage, checked, ROOT / ".lake/build/bin/dyno-lean", identifier)
+                if result["kind"] != kind:
+                    raise ValueError("the capture does not match the tracked diagnostic mode")
                 write_json(checked / "results.json", result)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 write_json(target / "error.json", {"message": str(error)})
@@ -165,6 +190,11 @@ def collect(state: Path) -> None:
                 receipt = target / "checked/results.json"
                 job.update(collection="checked", result=str(receipt.resolve()), resultSha256=digest(receipt), updatedAt=now())
             write_json(tracker, job)
+
+
+def collect(state: Path) -> None:
+    for kind in (KIND, CORE_KIND):
+        collect_diagnostic(state, kind)
 
 
 if __name__ == "__main__":

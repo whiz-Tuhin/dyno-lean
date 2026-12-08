@@ -54,6 +54,39 @@ theorem completionToScheduleBounds (lastPendingPoll actualDone firstDonePoll sch
     scheduled - actualDone ≤ scheduled - lastPendingPoll := by
   omega
 
+structure ReceiveBoundaries where
+  offerId : String
+  engineAttemptId : String
+  publishedNs : Nat
+  retrievedNs : Nat
+  schedulerEntryNs : Nat
+  consumedNs : Nat
+  readyNs : Nat
+
+def ReceiveBoundaries.valid (row : ReceiveBoundaries) : Bool :=
+  !row.offerId.isEmpty && !row.engineAttemptId.isEmpty &&
+    decide (0 < row.publishedNs ∧ row.publishedNs ≤ row.retrievedNs ∧
+      row.retrievedNs ≤ row.schedulerEntryNs ∧ row.schedulerEntryNs ≤ row.consumedNs ∧ row.consumedNs ≤ row.readyNs)
+
+def ReceiveBoundaries.partitionNs (row : ReceiveBoundaries) : List Nat :=
+  [row.retrievedNs - row.publishedNs, row.schedulerEntryNs - row.retrievedNs,
+   row.consumedNs - row.schedulerEntryNs, row.readyNs - row.consumedNs]
+
+theorem ReceiveBoundaries.partition_preserves_total (row : ReceiveBoundaries) (valid : row.valid = true) :
+    row.partitionNs.sum = row.readyNs - row.publishedNs := by
+  simp [ReceiveBoundaries.valid] at valid
+  simp only [ReceiveBoundaries.partitionNs, List.sum_cons, List.sum_nil]
+  omega
+
+def checkReceiveBoundaries (offers : List String) (samples : List ReceiveBoundaries) : Option (List (List Nat)) :=
+  if !offers.isEmpty && decide (offers.Nodup ∧ (samples.map ReceiveBoundaries.engineAttemptId).Nodup) &&
+      samples.map ReceiveBoundaries.offerId == offers && samples.all ReceiveBoundaries.valid then
+    some (samples.map ReceiveBoundaries.partitionNs)
+  else none
+
+example : checkReceiveBoundaries ["r"] [⟨"r", "retry", 10, 16, 17, 19, 20⟩] = some [[6, 1, 2, 1]] := by decide
+example : checkReceiveBoundaries ["r"] [⟨"r", "retry", 10, 20, 17, 19, 21⟩] = none := by decide
+
 private def retry : List TimedEvent :=
   [⟨1, .reserve 0⟩, ⟨2, .issue 0 0⟩, ⟨3, .cancel 0⟩, ⟨4, .reserve 1⟩,
    ⟨5, .issue 1 0⟩, ⟨5, .issue 1 1⟩, ⟨6, .complete 1 1 true⟩,

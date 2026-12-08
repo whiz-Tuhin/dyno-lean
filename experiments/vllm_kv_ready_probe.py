@@ -166,7 +166,7 @@ def record_scheduled(request, scheduled_timestamp: float) -> None:
     write_attempt_event(request, external_id, "first_scheduled_after_ready", round(scheduled_timestamp * 1e9))
 
 
-def prepare(source: Path, output: Path) -> None:
+def prepare(source: Path, output: Path, core_receive: bool = False) -> None:
     imports = "from experiments import vllm_kv_ready_probe as _dyno_kv_probe\n\n"
     ipc = "        # Add the EngineCoreRequest to EngineCore (separate process).\n        await self.engine_core.add_request_async(request)"
     enqueue = "            self._enqueue_waiting_request(request)\n            self.requests[request.request_id] = request"
@@ -183,6 +183,14 @@ def prepare(source: Path, output: Path) -> None:
                          (ready, "                _dyno_kv_probe.record_ready(req, req_id in self.failed_recving_kv_req_ids)\n" + ready),
                          (schedule, "                _dyno_kv_probe.record_scheduled(request, scheduled_timestamp)\n" + schedule)),
     }
+    if core_receive:
+        entered = "        sampled_token_ids = model_runner_output.sampled_token_ids"
+        consume = "            self._update_from_kv_xfer_finished(kv_connector_output)"
+        patches["scheduler.py"] += (
+            (entered, "        _dyno_kv_probe.record_receive_boundary(model_runner_output.kv_connector_output, "
+                      "'schedulerUpdateEnteredNs')\n" + entered),
+            (consume, "            _dyno_kv_probe.record_receive_boundary(kv_connector_output, 'connectorConsumeNs')\n" + consume),
+        )
     patched = {}
     for name, replacements in patches.items():
         raw = (source / name).read_bytes()
@@ -203,6 +211,15 @@ def prepare(source: Path, output: Path) -> None:
         "instrumentedSha256": {name: sha256(raw) for name, raw in patched.items()},
         "probeSha256": sha256(Path(__file__).read_bytes()),
     }))
+
+
+def record_receive_boundary(connector_output, field: str) -> None:
+    if not TRACE_FILE or _closed or not connector_output or not os.environ.get("DYNO_LEAN_NIXL_CORE_TIMING"):
+        return
+    from .vllm_nixl_receive_probe import trace
+
+    if connector_output.finished_recving:
+        trace.record_scheduler_boundary(connector_output.finished_recving, field, time.monotonic_ns())
 
 
 def main() -> None:

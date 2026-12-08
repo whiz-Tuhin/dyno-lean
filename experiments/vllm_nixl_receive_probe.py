@@ -12,6 +12,7 @@ from dynosim.capture import json_bytes, rows_bytes, sha256
 
 
 SOURCE_SHA256 = "2a7cfaaedae6ef3e3b9fb6b43f3042a57f34de387015e283a2f19c5ae3df5a58"
+CORE_SOURCE_SHA256 = "246bfaa944c6229aa5c75a66a0cfa94152014cfc1cb696a61e4bdbb1f5ac5bae"
 MAX_ATTEMPTS = 1024
 
 
@@ -40,10 +41,35 @@ class ReceiveTrace:
         self.invalid = 0
         self.closed = False
         self.thread: Thread | None = None
+        self.core_timing = os.environ.get("DYNO_LEAN_NIXL_CORE_TIMING") == "1"
 
     @property
     def enabled(self) -> bool:
         return self.path is not None and not self.closed
+
+    @property
+    def core_enabled(self) -> bool:
+        return self.core_timing and self.enabled
+
+    def record_core_output(self, request_ids, path: str, queued_batches: int, scheduled_tokens: int,
+                           wait_started_ns: int, retrieved_ns: int) -> None:
+        for request_id in request_ids:
+            row = self.terminal.get(request_id)
+            if row is None or "modelOutputRetrievedNs" in row:
+                self.invalid += 1
+                continue
+            row.update(engineStepPath=path, queuedBatches=queued_batches, scheduledTokens=scheduled_tokens,
+                       outputWaitStartedNs=wait_started_ns, modelOutputRetrievedNs=retrieved_ns)
+
+    def record_scheduler_boundary(self, request_ids, field: str, time_ns: int) -> None:
+        if not self.core_enabled:
+            return
+        for request_id in request_ids:
+            row = self.terminal.get(request_id)
+            if row is None or field in row:
+                self.invalid += 1
+                continue
+            row[field] = time_ns
 
     def observe_poll(self, request_id: str, state: str, start_ns: int, return_ns: int) -> None:
         if self.closed:
@@ -114,7 +140,56 @@ trace_fifo = os.environ.get("DYNO_LEAN_NIXL_RECEIVE_FLUSH_FIFO")
 trace = ReceiveTrace(Path(trace_path) if trace_path else None, Path(trace_fifo) if trace_fifo else None)
 
 
-def prepare(source: Path, output: Path) -> None:
+def patch_source(code: str, probes: tuple, filename: str) -> bytes:
+    for anchor, replacement in probes:
+        if code.count(anchor) != 1:
+            raise ValueError(f"ambiguous receive timing hook in {filename}")
+        code = code.replace(anchor, replacement, 1)
+    ast.parse(code, filename=filename)
+    return code.encode()
+
+
+def prepare_core(source: Path) -> bytes:
+    raw = source.read_bytes()
+    if sha256(raw) != CORE_SOURCE_SHA256:
+        raise ValueError("EngineCore does not match the sealed GB300 image source")
+    imports = "import vllm.envs as envs"
+    code = raw.decode()
+    if code.count(imports) != 1:
+        raise ValueError("ambiguous EngineCore probe import")
+    code = code.replace(imports, "from experiments.vllm_nixl_receive_probe import monotonic_ns as _receive_clock, trace as _receive_trace\n" + imports)
+    for method, next_method, label, queue_size in (
+        ("step", "_wait_for_output", "direct", "0"),
+        ("step_with_batch_queue", "", "batch-queue", "len(batch_queue)"),
+    ):
+        start = code.index(f"    def {method}(")
+        end = (code.index(f"    def {next_method}(", start + 1) if next_method
+               else code.index("\n    def ", start + 1))
+        wait = "            model_output = self._wait_for_output(future)"
+        aborts = "        self._process_aborts_queue()"
+        update = "        engine_core_outputs = self.scheduler.update_from_output(\n            scheduler_output, model_output\n        )"
+        probes = (
+            (wait, "            receive_clock_active = _receive_trace.core_enabled\n"
+                   "            receive_wait_started = _receive_clock() if receive_clock_active else 0\n" + wait),
+            (aborts, "        receive_retrieved = _receive_clock() if receive_clock_active else 0\n"
+                     "        connector_result = model_output.kv_connector_output if receive_clock_active else None\n" + aborts),
+            (update, "        if connector_result and connector_result.finished_recving:\n"
+                     "            _receive_trace.record_core_output(connector_result.finished_recving, "
+                     f"{label!r}, {queue_size}, scheduler_output.total_num_scheduled_tokens,\n"
+                     "                                              receive_wait_started, receive_retrieved)\n" + update),
+        )
+        # A method fragment is indented inside EngineCore. Validate syntax after restoring it.
+        fragment = code[start:end]
+        for anchor, replacement in probes:
+            if fragment.count(anchor) != 1:
+                raise ValueError(f"ambiguous EngineCore receive timing hook for {method}")
+            fragment = fragment.replace(anchor, replacement, 1)
+        code = code[:start] + fragment + code[end:]
+    ast.parse(code, filename=source.name)
+    return code.encode()
+
+
+def prepare(source: Path, output: Path, core_source: Path | None = None) -> None:
     raw = source.read_bytes()
     if sha256(raw) != SOURCE_SHA256:
         raise ValueError("the NIXL base worker does not match the sealed GB300 image source")
@@ -130,19 +205,18 @@ def prepare(source: Path, output: Path) -> None:
         (publish, "        if _nixl_trace.enabled and done_recving:\n"
                   "            _nixl_trace.publish(done_recving, failed_recv_reqs, _nixl_clock())\n" + publish),
     )
-    code = raw.decode()
-    for anchor, replacement in probes:
-        if code.count(anchor) != 1:
-            raise ValueError("ambiguous NIXL receive hook")
-        code = code.replace(anchor, replacement, 1)
-    ast.parse(code, filename=source.name)
+    instrumented = patch_source(raw.decode(), probes, source.name)
+    instrumented_core = prepare_core(core_source) if core_source is not None else None
     output.mkdir()
-    instrumented = code.encode()
     (output / "base_worker.py").write_bytes(instrumented)
-    (output / "nixl-probe-receipt.json").write_bytes(json_bytes({
+    receipt = {
         "kind": "vllm-nixl-receive-probe-source", "schemaVersion": 1, "sourceSha256": SOURCE_SHA256,
         "instrumentedSha256": sha256(instrumented), "probeSha256": sha256(Path(__file__).read_bytes()),
-    }))
+    }
+    if instrumented_core is not None:
+        (output / "core.py").write_bytes(instrumented_core)
+        receipt.update(coreSourceSha256=CORE_SOURCE_SHA256, instrumentedCoreSha256=sha256(instrumented_core))
+    (output / "nixl-probe-receipt.json").write_bytes(json_bytes(receipt))
 
 
 def main() -> None:

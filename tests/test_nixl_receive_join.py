@@ -5,12 +5,28 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from dynosim.capture import json_bytes
-from experiments.check_nixl_receive_join import join
+from experiments.check_nixl_receive_join import core_sample, join
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.vllm_nixl_receive_probe import ReceiveTrace, clock_domain
 
 
 class ReceiveJoinTests(unittest.TestCase):
+    def test_engine_boundaries_partition_worker_to_ready_without_counting_earlier_wait(self):
+        event = {"engineStepPath": "batch-queue", "queuedBatches": 1, "scheduledTokens": 128,
+                 "outputWaitStartedNs": 29, "modelOutputRetrievedNs": 45,
+                 "schedulerUpdateEnteredNs": 47, "connectorConsumeNs": 55}
+        case = core_sample(event, 31, 57, "a")
+        fields = ("workerPublishToModelOutputNs", "modelOutputToSchedulerUpdateNs",
+                  "schedulerUpdateToConnectorConsumeNs", "connectorConsumeToReadyNs")
+        self.assertEqual([case[field] for field in fields], [14, 2, 8, 2])
+        self.assertEqual(case["outputWaitAfterPublicationNs"], 14)
+        self.assertEqual(case["workerPublishToOutputWaitStartNs"], 0)
+        case = core_sample({**event, "outputWaitStartedNs": 40}, 31, 57, "a")
+        self.assertEqual(case["workerPublishToOutputWaitStartNs"], 9)
+        self.assertEqual(case["outputWaitAfterPublicationNs"], 5)
+        with self.assertRaisesRegex(ValueError, "out-of-order"):
+            core_sample({**event, "schedulerUpdateEnteredNs": 44}, 31, 57, "a")
+
     def test_sealed_flush_and_retry_match(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

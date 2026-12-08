@@ -42,6 +42,8 @@ GB300 job `4086166` preserved all 720 reference outputs and joined every offer t
 
 Both probes reported the same EngineCore PID. In the pinned `vllm/v1/engine/core.py` (`246bfaa9…`), both `step` and `step_with_batch_queue` retrieve a model output and process aborts before calling `scheduler.update_from_output`. The queued path can hold a future across steps. Stamp the path taken, model output retrieval and entry to `update_from_output` for each finished receive. Early retrieval with late scheduler entry points to work between those calls. Late retrieval points to the in-process executor or engine-step loop. Match the request and attempt at all three boundaries and quantify any gain on a separate probe-off run.
 
+The EngineCore diagnostic uses the same 720 offers, exact output references, stock wheels, and P512/D512 settings. Passing `--core-source` to the packet builder mounts the sealed EngineCore and scheduler instrumentation. It records the direct or queued path, queue depth, the start of the output wait, model output retrieval, scheduler-update entry, and connector consumption. Lean checks a distinct attempt for each offer and verifies that the four consecutive intervals account for the full publication-to-readiness duration. The packet leaves the serving policy intact. [Packet builder](prepare_nixl_receive_diagnostic.py) · [Lean boundary check](../DynamoVerification/HandoffWake.lean)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh
