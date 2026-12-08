@@ -314,6 +314,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     priority_trial = plan.get("earlyReceivePriorityTrial", False)
     graph_trial = "earlyReceiveGraphRunnerSha256" in plan
     native_graph_attention = plan.get("earlyReceiveGraphNativeAttention", False)
+    graph_context_cap = plan.get("earlyReceiveGraphContextCap")
     passive_handoff = plan.get("earlyReceiveHandoffWorkerSha256")
     forward_events = plan.get("earlyReceiveForwardRunnerSha256")
     output_events = plan.get("earlyReceiveFirstOutputSha256")
@@ -442,7 +443,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
 
                             engine_env[DECODE_GRAPH_ENV] = "1" if arm in PROBE_ON_ARMS else "0"
                             worker_args = decode_arguments(worker_args, arm in PROBE_ON_ARMS,
-                                                           native_attention=native_graph_attention)
+                                                           native_attention=native_graph_attention, context_cap=graph_context_cap)
                         if (limit := decode_admission_limit(arm, capacity_trial, fixed_decode_limit)) is not None:
                             worker_args[worker_args.index("--max-num-seqs") + 1] = str(DECODE_RUNNER_SLOTS)
                             worker_args.extend(["--max-num-active-seqs", str(limit)])
@@ -489,7 +490,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 runtime["earlyReceiveEnabled"] = early_receive_enabled(arm, capacity_trial, priority_trial=priority_trial,
                                                                       graph_trial=graph_trial)
                 runtime["router"], runtime["engine"] = early_receive_factors(arm, capacity_trial, fixed_decode_limit,
-                    priority_trial=priority_trial, graph_trial=graph_trial, native_graph_attention=native_graph_attention)
+                    priority_trial=priority_trial, graph_trial=graph_trial, native_graph_attention=native_graph_attention,
+                    graph_context_cap=graph_context_cap)
                 if priority_trial:
                     runtime["priorityFirstTokenEnabled"] = arm in PROBE_ON_ARMS
             if topology == "disaggregated":
@@ -590,8 +592,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 metric_names.append(source.name)
     if conditional:
         metric_names.extend(["frontend.log", "frontend-config.json"])
-        if native_graph_attention:
-            metric_names.append("worker-1.log")
+    if native_graph_attention or graph_context_cap is not None:
+        metric_names.append("worker-1.log")
     observed = [sample["pending"] for sample in samples if sample["pending"] is not None]
     preemptions = [row["preemptionDelta"] for row in telemetry]
     trace = output / "frontend-request"
@@ -651,6 +653,7 @@ def main():
     priority_trial = plan.get("earlyReceivePriorityTrial", False)
     graph_runner = plan.get("earlyReceiveGraphRunnerSha256")
     native_graph_attention = plan.get("earlyReceiveGraphNativeAttention", False)
+    graph_context_cap = plan.get("earlyReceiveGraphContextCap")
     if (conditional or early_receive) and (args.base_budget != 512 or args.engine_budget != 512 or args.gpu_devices != "0,1"
             or (args.block_size, args.max_seqs, args.max_model_len, args.gpu_memory_utilization, args.warmup)
             != (16, 16, 4096, 0.35, 8)):
@@ -721,7 +724,8 @@ def main():
             require_factors(plan, arm, *conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan, plan["conditionalRouteTrial"]))
         elif early_receive:
             require_factors(plan, arm, *early_receive_factors(arm, capacity_trial, fixed_decode_limit,
-                priority_trial=priority_trial, graph_trial=graph_runner is not None, native_graph_attention=native_graph_attention))
+                priority_trial=priority_trial, graph_trial=graph_runner is not None, native_graph_attention=native_graph_attention,
+                graph_context_cap=graph_context_cap))
         elif role_budgets is not None:
             probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
             require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))

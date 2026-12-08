@@ -23,33 +23,44 @@ def settings(candidate: bool) -> dict:
             "cudagraph_capture_sizes": CAPTURE_SIZES, "max_cudagraph_capture_size": max(CAPTURE_SIZES)}
 
 
-def decode_arguments(worker: list[str], candidate: bool, *, native_attention: bool = False) -> list[str]:
+def decode_arguments(worker: list[str], candidate: bool, *, native_attention: bool = False,
+                     context_cap: int | None = None) -> list[str]:
     arguments = [*(arg for arg in worker if arg != "--enforce-eager"),
                  "--compilation-config", json.dumps(settings(candidate)),
                  "--kernel-config", json.dumps({"enable_jit_warmup": False}),
                  "--num-gpu-blocks-override", str(DECODE_KV_BLOCKS)]
     if native_attention:
         arguments.extend(["--attention-config", json.dumps({"use_trtllm_attention": False})])
+    if context_cap is not None:
+        arguments[arguments.index("--max-model-len") + 1] = str(context_cap)
     return arguments
 
 
-def check_arguments(workers: dict, candidate: bool, blocks: list[int], *, native_attention: bool = False) -> None:
+def check_arguments(workers: dict, candidate: bool, blocks: list[int], *, native_attention: bool = False,
+                    context_cap: int | None = None) -> None:
     prefill, decode = workers["prefill"], workers["decode"]
     expected = {"--compilation-config": settings(candidate), "--kernel-config": {"enable_jit_warmup": False},
                 "--num-gpu-blocks-override": DECODE_KV_BLOCKS}
     if native_attention:
         expected["--attention-config"] = {"use_trtllm_attention": False}
+    if context_cap is not None:
+        expected["--max-model-len"] = context_cap
     if ("--enforce-eager" not in prefill or "--enforce-eager" in decode or blocks != [DECODE_KV_BLOCKS] * 2
             or any(decode.count(flag) != 1 or json.loads(decode[decode.index(flag) + 1]) != value
                    for flag, value in expected.items())):
         raise ValueError("the measured workers did not use the sealed decode graph and KV settings")
 
 
-def check_native_backend(log: Path) -> str:
-    modes = set(re.findall(r"FlashInfer resolved query dtypes: .*?decode_backend=([\w-]+),", log.read_text()))
-    if modes != {"flashinfer-native"}:
-        raise ValueError(f"expected native FlashInfer decode, observed {sorted(modes)}")
-    return "flashinfer-native"
+def check_decode_backend(log: Path, expected: str, context_cap: int | None = None) -> str:
+    text = log.read_text(errors="replace")
+    modes = set(re.findall(r"FlashInfer resolved query dtypes: .*?decode_backend=([\w-]+),", text))
+    if modes != {expected}:
+        raise ValueError(f"expected {expected} FlashInfer decode, observed {sorted(modes)}")
+    if context_cap is not None:
+        limits = set(re.findall(r"Initializing a V1 LLM engine .*?max_seq_len=(\d+)", text))
+        if limits != {str(context_cap)}:
+            raise ValueError(f"expected decode context limit {context_cap}, observed {sorted(limits)}")
+    return expected
 
 
 def record(mode: str) -> None:

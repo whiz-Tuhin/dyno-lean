@@ -264,6 +264,18 @@ This follow-up keeps the Qwen3-8B prompts, 24 requests/s arrival schedule, refer
 
 The collector checks every arm against the original eager reference and also compares native eager and native graph token-for-token for the same offer. If both native arms change the same outputs, the backend switch accounts for those differences within this matrix. If the native graph arm changes further outputs, the graph-dependent difference persists with that backend. A serving gain still requires the original exact outputs and the predeclared graph replay, latency, and goodput gates.
 
+#### Matched native FlashInfer result on GB300
+
+Jobs `4093221` and `4093220` found **zero token differences across 960 paired native eager and native graph offers**. All native arms also changed the same **60 of 240 outputs** against the frozen TRTLLM-backed reference. The changes covered 12 of the 48 prompts and repeated across both orders. Graph replay kept the native backend's own token sequences on this workload. Raw p95 mean inter-token latency fell **24.56–25.72 ms** across the four comparisons. The original quality reference remained fixed, so Lean withheld a reward.
+
+The runner omitted the decode-log hash from its launch receipts. The token and timing captures passed their original seals, and a separate readback from the completed Slurm directories verified the decoder logs against the retained copies. The archived receipts identify this evidence as a readback and keep it outside the performance qualification gate. The runner now seals the decode log in the launch receipt. [ABBA 4093221](results/gb300-early-receive-qwen8b-native-graph-abba-4093221.json) · [BAAB 4093220](results/gb300-early-receive-qwen8b-native-graph-baab-4093220.json) · [Checked pair and readback status](results/gb300-early-receive-qwen8b-native-graph-pair-4093221-4093220.json)
+
+### Decode graph context-bound experiment
+
+The pinned vLLM model state supplies the configured maximum context length to attention metadata at graph capture. Eager decode supplies the live batch maximum. The original runs therefore captured with a 4,096-token bound on a workload whose longest prompt and output together use 264 tokens. Both arms of this test set the decode limit to **272 tokens**, the next 16-token KV block boundary. The prefill worker keeps its original configuration. The plan covers every offer, and the verified decode log must report both the 272-token limit and the original `trtllm-gen` backend.
+
+The experiment tests whether a smaller capture bound preserves the original eager tokens while retaining graph replay. Both arms carry the smaller limit so that graph mode is the sole changing setting within each comparison. The result applies to this fixed short-context workload. The exact-output reference and the latency and goodput gates stay fixed.
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

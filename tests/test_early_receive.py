@@ -12,7 +12,7 @@ from experiments.check_passive_handoff import compare_pairs, forward_bounds, out
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
 from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches, encode_marker
-from experiments.vllm_decode_graph import DECODE_KV_BLOCKS, check_arguments, check_native_backend, decode_arguments, paired_outputs
+from experiments.vllm_decode_graph import DECODE_KV_BLOCKS, check_arguments, check_decode_backend, decode_arguments, paired_outputs
 from experiments.vllm_passive_handoff import HandoffTrace
 from experiments.vllm_first_output import FirstOutput
 
@@ -40,11 +40,24 @@ class EarlyReceiveTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "decode.log"
             path.write_text("FlashInfer resolved query dtypes: prefill=bf16, decode=bf16, decode_backend=flashinfer-native, arch=sm103\n")
-            self.assertEqual(check_native_backend(path), "flashinfer-native")
+            self.assertEqual(check_decode_backend(path, "flashinfer-native"), "flashinfer-native")
             with path.open("a") as stream:
                 stream.write("FlashInfer resolved query dtypes: prefill=bf16, decode=bf16, decode_backend=trtllm-gen, arch=sm103\n")
-            with self.assertRaisesRegex(ValueError, "expected native FlashInfer"):
-                check_native_backend(path)
+            with self.assertRaisesRegex(ValueError, "expected flashinfer-native FlashInfer"):
+                check_decode_backend(path, "flashinfer-native")
+
+    def test_decode_graph_context_is_changed_only_in_the_decode_process(self):
+        worker = ["python", "--enforce-eager", "--max-model-len", "4096"]
+        decode = decode_arguments(worker, True, context_cap=272)
+        self.assertEqual(worker[-1], "4096")
+        check_arguments({"prefill": worker, "decode": decode}, True, [DECODE_KV_BLOCKS] * 2, context_cap=272)
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / "decode.log"
+            log.write_text("Initializing a V1 LLM engine with config: max_seq_len=272, device=cuda\n"
+                           "FlashInfer resolved query dtypes: prefill=bf16, decode=bf16, decode_backend=trtllm-gen, arch=sm103\n")
+            self.assertEqual(check_decode_backend(log, "trtllm-gen", 272), "trtllm-gen")
+            with self.assertRaisesRegex(ValueError, "expected decode context limit"):
+                check_decode_backend(log, "trtllm-gen", 4096)
 
     def test_graph_quality_comparison_joins_the_same_offer_and_excludes_missing_results(self):
         old = [{"id": "first", "status": "completed", "tokenIds": [9, 7]},
