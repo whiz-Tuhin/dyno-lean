@@ -103,6 +103,13 @@ Job `4081486` retains the same latency limits and factors at 48 requests/s. It s
 
 The 512-token chunk completed all 480 requests with the router queue off, compared with 436 for the 128-token baseline. P95 time to first token among completed requests fell from 1,034 ms to 80 ms. In the larger-chunk arm, 471 requests met the first-token target and only eight met the 30 ms mean inter-token target. Eight met all three latency targets, compared with two at baseline. The router-only and joint arms qualified two and five requests respectively. Each 512-token arm had one completion that differed from the sealed SGLang reference, involving the same prompt. The two 128-token arms matched the reference on every completed response. Reference-validated goodput is unavailable for the larger chunk. [48 requests/s receipts](results/gb300-engine-codesign-4081486.json)
 
+At 72 requests/s, separate GB300 jobs used the same 720-offer workload and the same four settings in opposite orders. Lean checked the matching SGLang reference for all completed responses. With the Dynamo queue off, moving from 128 to 512 tokens raised the count of exact-output requests meeting all three latency targets in both allocations. The joint configuration beat the chunk alone by nine in the first allocation and trailed it by 15 in the reverse allocation. This measures an engine chunk-size improvement at this workload and gives mixed evidence about the additional Dynamo queue.
+
+| Slurm job | Baseline | Dynamo queue only | SGLang chunk only | Both changes |
+| --- | ---: | ---: | ---: | ---: |
+| [4082976 · original order](results/gb300-sglang-loaded-4082976.json) | 0 | 2 | 99 | 108 |
+| [4083177 · reverse order](results/gb300-sglang-loaded-reverse-4083177.json) | 2 | 0 | 110 | 95 |
+
 ## vLLM engine readmission and KV capacity
 
 The 80-token-prompt replay contains engine readmissions after Dynamo has already routed the request. The new `engine-replay-admission-completions` ledger checks that the initial engine admission follows any router queue release and precedes the first token. It then checks event order, ordinals, readmission flags, counters, and that all admissions occur by the recorded terminal time. This distinguishes an engine readmission from a second visit to the Dynamo router queue.

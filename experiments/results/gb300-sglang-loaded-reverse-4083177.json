@@ -1,0 +1,245 @@
+{
+  "allocatedGpuCount": 4,
+  "arms": {
+    "baseline": {
+      "captureElapsedUs": 10607109,
+      "completed": 451,
+      "dispatchDelayMs": {
+        "p95": 0.239,
+        "p99": 0.413
+      },
+      "failed": 269,
+      "latencyQualifiedPerGpuSecond": 0.047619047619047616,
+      "meanItlMs": {
+        "p95": 92.10528571428571,
+        "p99": 102.67585714285715
+      },
+      "qualified": 2,
+      "qualityCompared": 451,
+      "qualityMismatches": 0,
+      "qualityQualified": 2,
+      "qualityValidatedGoodputPerGpuSecond": 0.047619047619047616,
+      "responseMs": {
+        "p95": 3952.954,
+        "p99": 4175.376
+      },
+      "ttftMs": {
+        "p95": 3612.078,
+        "p99": 3669.534
+      }
+    },
+    "engineOnly": {
+      "captureElapsedUs": 10501453,
+      "completed": 720,
+      "dispatchDelayMs": {
+        "p95": 0.202,
+        "p99": 0.385
+      },
+      "failed": 0,
+      "latencyQualifiedPerGpuSecond": 2.619047619047619,
+      "meanItlMs": {
+        "p95": 59.58714285714286,
+        "p99": 67.16057142857143
+      },
+      "qualified": 110,
+      "qualityCompared": 720,
+      "qualityMismatches": 0,
+      "qualityQualified": 110,
+      "qualityValidatedGoodputPerGpuSecond": 2.619047619047619,
+      "responseMs": {
+        "p95": 563.232,
+        "p99": 606.838
+      },
+      "ttftMs": {
+        "p95": 216.219,
+        "p99": 260.619
+      }
+    },
+    "joint": {
+      "captureElapsedUs": 10501777,
+      "completed": 720,
+      "dispatchDelayMs": {
+        "p95": 0.184,
+        "p99": 0.344
+      },
+      "failed": 0,
+      "latencyQualifiedPerGpuSecond": 2.261904761904762,
+      "meanItlMs": {
+        "p95": 54.888,
+        "p99": 61.11271428571428
+      },
+      "qualified": 95,
+      "qualityCompared": 720,
+      "qualityMismatches": 0,
+      "qualityQualified": 95,
+      "qualityValidatedGoodputPerGpuSecond": 2.261904761904762,
+      "responseMs": {
+        "p95": 638.895,
+        "p99": 776.467
+      },
+      "ttftMs": {
+        "p95": 357.829,
+        "p99": 501.657
+      }
+    },
+    "routerOnly": {
+      "captureElapsedUs": 10714593,
+      "completed": 471,
+      "dispatchDelayMs": {
+        "p95": 0.25,
+        "p99": 0.484
+      },
+      "failed": 249,
+      "latencyQualifiedPerGpuSecond": 0.0,
+      "meanItlMs": {
+        "p95": 88.45271428571428,
+        "p99": 95.061
+      },
+      "qualified": 0,
+      "qualityCompared": 471,
+      "qualityMismatches": 0,
+      "qualityQualified": 0,
+      "qualityValidatedGoodputPerGpuSecond": 0.0,
+      "responseMs": {
+        "p95": 4010.397,
+        "p99": 4215.363
+      },
+      "ttftMs": {
+        "p95": 3661.817,
+        "p99": 3731.907
+      }
+    }
+  },
+  "captureSha256": {
+    "baseline": "3dae2c5a98f0eae5dc4b9c6dd0862b6fa8f009109a64213fd9eabe99758ad5e1",
+    "engineOnly": "20cac037b131e7e5b9ce06cfeedf1a514e2550ca31c94db937470fa1ea3942ae",
+    "joint": "5ce4cdd5f91b919a2b697960cbedb1784c0239141b39636cea7b93d82e4cc3a5",
+    "routerOnly": "30529d34f34e5cf1089513f916418f8cda74af312da44b4ebb966f5a64c5fe5f"
+  },
+  "captureTokenIds": true,
+  "checkerSha256": "cc4776e0794c4bcb6c7811bf2581c2541cf4f0deb6bdf6b84c97ebbcd8b3333b",
+  "gb300": {
+    "arms": {
+      "baseline": {
+        "advertisedBatchTokens": 512,
+        "busyAboveTokens": null,
+        "peakSampledPending": 0,
+        "preemptions": null,
+        "queueSamples": 207,
+        "queueSamplesMissing": 0,
+        "ranksPerWorker": 1,
+        "reportedKvBlocks": [
+          55754,
+          55754
+        ]
+      },
+      "engineOnly": {
+        "advertisedBatchTokens": 512,
+        "busyAboveTokens": null,
+        "peakSampledPending": 0,
+        "preemptions": null,
+        "queueSamples": 206,
+        "queueSamplesMissing": 0,
+        "ranksPerWorker": 1,
+        "reportedKvBlocks": [
+          55754,
+          55754
+        ]
+      },
+      "joint": {
+        "advertisedBatchTokens": 512,
+        "busyAboveTokens": 768,
+        "peakSampledPending": 17,
+        "preemptions": null,
+        "queueSamples": 206,
+        "queueSamplesMissing": 0,
+        "ranksPerWorker": 1,
+        "reportedKvBlocks": [
+          55754,
+          55754
+        ]
+      },
+      "routerOnly": {
+        "advertisedBatchTokens": 512,
+        "busyAboveTokens": 768,
+        "peakSampledPending": 253,
+        "preemptions": null,
+        "queueSamples": 209,
+        "queueSamplesMissing": 0,
+        "ranksPerWorker": 1,
+        "reportedKvBlocks": [
+          55754,
+          55754
+        ]
+      }
+    },
+    "backend": "sglang",
+    "coreSha256": "9835dac2886a1caf7f38b74dee1ac125b8a784525b70db9c189c4c012f7799b6",
+    "engineVersion": "0.5.19",
+    "launchSha256": "4179903b31abeaf9b2e62ce16a99b8e013d08b4fbcd521fa2d26d43ee2fb0d01",
+    "order": [
+      "routerOnly",
+      "joint",
+      "engineOnly",
+      "baseline"
+    ],
+    "slurmJobId": "4083177"
+  },
+  "kind": "codesign-live-http",
+  "leanVerdict": {
+    "details": {
+      "arms": {
+        "baseline": {
+          "failed": 269,
+          "qualified": 2,
+          "qualityCompared": 451,
+          "qualityMismatches": 0,
+          "qualityQualified": 2
+        },
+        "engineOnly": {
+          "failed": 0,
+          "qualified": 110,
+          "qualityCompared": 720,
+          "qualityMismatches": 0,
+          "qualityQualified": 110
+        },
+        "joint": {
+          "failed": 0,
+          "qualified": 95,
+          "qualityCompared": 720,
+          "qualityMismatches": 0,
+          "qualityQualified": 95
+        },
+        "routerOnly": {
+          "failed": 249,
+          "qualified": 0,
+          "qualityCompared": 471,
+          "qualityMismatches": 0,
+          "qualityQualified": 0
+        }
+      },
+      "engineEffect": 108,
+      "gpuMicrosecondsPerArm": 42000000,
+      "interaction": -13,
+      "jointEffect": 93,
+      "offeredPerArm": 720,
+      "qualityReferenceComplete": true,
+      "routerEffect": -2
+    },
+    "reason": "codesign_ledgers_conform",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "measurement": {
+    "meanItlUs": 30000,
+    "offers": 720,
+    "responseUs": 400000,
+    "ttftUs": 150000,
+    "windowUs": 10500000
+  },
+  "planSha256": "086afd0223d9955820376cbcd2cad646b387241e5f8dc406ed76be50e3cf95d1",
+  "qualityReferenceComplete": true,
+  "schemaVersion": 1,
+  "usedGpuCount": 2
+}
