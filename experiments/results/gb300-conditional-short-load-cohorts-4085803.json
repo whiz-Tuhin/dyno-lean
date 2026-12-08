@@ -1,0 +1,110 @@
+{
+  "kind": "gb300-guarded-short-load-cohorts",
+  "measurement": "Matched offers grouped by observed route. Descriptive cohort comparisons on one allocation.",
+  "phaseDiagnostics": [
+    {
+      "arms": [
+        "baseline",
+        "engineOnly"
+      ],
+      "block": "calibration",
+      "cohorts": {
+        "longStayedRemote": {
+          "offers": 360,
+          "pairedDispatchMedianDeltaMs": -0.002,
+          "pairedTtftMedianDeltaMs": -2.971,
+          "qualified": [
+            219,
+            274
+          ]
+        },
+        "shortStayedLocal": {
+          "offers": 360,
+          "pairedDispatchMedianDeltaMs": -0.002,
+          "pairedTtftMedianDeltaMs": -4.5,
+          "qualified": [
+            291,
+            360
+          ]
+        }
+      }
+    },
+    {
+      "arms": [
+        "baseline",
+        "routerOnly"
+      ],
+      "block": "comparison",
+      "cohorts": {
+        "longStayedRemote": {
+          "offers": 360,
+          "pairedDispatchMedianDeltaMs": -0.001,
+          "pairedTtftMedianDeltaMs": 2.933,
+          "qualified": [
+            200,
+            177
+          ]
+        },
+        "shortMovedRemote": {
+          "offers": 95,
+          "pairedDispatchMedianDeltaMs": -0.001,
+          "pairedTtftMedianDeltaMs": 74.299,
+          "qualified": [
+            83,
+            62
+          ]
+        },
+        "shortStayedLocal": {
+          "offers": 265,
+          "pairedDispatchMedianDeltaMs": -0.001,
+          "pairedTtftMedianDeltaMs": -1.415,
+          "qualified": [
+            237,
+            265
+          ]
+        }
+      }
+    },
+    {
+      "arms": [
+        "engineOnly",
+        "joint"
+      ],
+      "block": "comparison",
+      "cohorts": {
+        "longStayedRemote": {
+          "offers": 360,
+          "pairedDispatchMedianDeltaMs": 0.001,
+          "pairedTtftMedianDeltaMs": 1.431,
+          "qualified": [
+            238,
+            196
+          ]
+        },
+        "shortMovedRemote": {
+          "offers": 96,
+          "pairedDispatchMedianDeltaMs": 0.0,
+          "pairedTtftMedianDeltaMs": 76.013,
+          "qualified": [
+            96,
+            76
+          ]
+        },
+        "shortStayedLocal": {
+          "offers": 264,
+          "pairedDispatchMedianDeltaMs": 0.002,
+          "pairedTtftMedianDeltaMs": 0.372,
+          "qualified": [
+            264,
+            225
+          ]
+        }
+      }
+    }
+  ],
+  "planSha256": "48786fe1c4c8cd29eccab2d508dc2bb31bb653fd7af27fc0deedeec7bcc27ba1",
+  "schemaVersion": 1,
+  "signedAa": 124,
+  "slurmJobId": "4085803",
+  "sourceResultSha256": "87c98c6668814e105bdf7c17e181822c3c553c4152d30fec15b8b30c79d183c2"
+}

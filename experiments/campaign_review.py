@@ -14,8 +14,8 @@ import subprocess
 
 from . import (
     campaign_loop, collect_conditional_length_holdout, collect_conditional_trial,
-    collect_loaded_decode_readiness, collect_rubin_agentx_prep, collect_rubin_budget, collect_short_load_build,
-    collect_trtllm_prefill_overlap, collect_trtllm_stock_reference,
+    collect_loaded_decode_readiness, collect_rubin_agentx_prep, collect_rubin_agentx_serving,
+    collect_rubin_budget, collect_short_load_build, collect_trtllm_prefill_overlap, collect_trtllm_stock_reference,
 )
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 
@@ -62,7 +62,8 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "experiment", "traceCount", "agentxVersion", "qualityClear", "signedAa", "signedContrasts",
                   "shortLocalToObservedIdlePrefill", "conditionalDecisionLog", "stepEngagementPassed",
                   "visibleOutputsMatched", "reportedKvCapacityMatched", "capturedArms", "expectedArms",
-                  "visibleOutputMatches", "visibleOutputsCompared", "performanceVerdict")
+                  "visibleOutputMatches", "visibleOutputsCompared", "performanceVerdict", "phaseDiagnostics",
+                  "submissionValid", "replay", "qualitySmoke")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs")
 
@@ -71,6 +72,7 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
     return [state / name for name in (*collect_loaded_decode_readiness.EXPERIMENTS,
                                      collect_conditional_trial.EXPERIMENT, collect_trtllm_prefill_overlap.EXPERIMENT,
                                      collect_rubin_budget.EXPERIMENT, collect_rubin_agentx_prep.EXPERIMENT,
+                                     collect_rubin_agentx_serving.EXPERIMENT,
                                      *(prefix + seq for prefix in (collect_conditional_length_holdout.PREFIX,
                                                                    SHORT_LOAD_EXPERIMENT + "-")
                                        for seq in ("abba", "baab")))]
@@ -88,6 +90,7 @@ def review_inputs(state: Path) -> list[Path]:
         "conditional-route-length-census.json",
         "conditional-topology-output-4083517.json",
         "conditional-short-load-replay.json",
+        "gb300-conditional-short-load-cohorts-4085803.json",
         "conditional-length-load-router-replay.json",
         "vllm-kv-readmissions.json",
         "gb300-engine-codesign-4080761.json",
@@ -230,7 +233,7 @@ def run(state: Path) -> int:
                 print(f"Collection of {experiment} deferred ({type(error).__name__}).", flush=True)
         for lane in (collect_conditional_trial, collect_trtllm_prefill_overlap, collect_trtllm_stock_reference,
                      collect_conditional_length_holdout, collect_rubin_budget, collect_short_load_build,
-                     collect_rubin_agentx_prep):
+                     collect_rubin_agentx_prep, collect_rubin_agentx_serving):
             try:
                 lane.collect(state)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:

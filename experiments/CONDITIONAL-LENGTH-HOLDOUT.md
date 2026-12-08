@@ -28,6 +28,10 @@ The Lean model proves that every bypass under the new rule is also allowed by th
 
 On GB300 job 4085803, all six starts completed all 720 offers with exact reference tokens. Every long prompt used remote prefill. In the two comparisons, 95 and 96 matching short offers switched from local prefill under the static policy to remote prefill with an observed idle prefill worker. The comparison counts were **520 to 504** and **598 to 497**, while the same-policy calibration moved from 510 to 634. The guarded candidate cleared the route and output checks and failed the performance screen. The guarded packet enabled targeted frontend decision logging in all six starts. These timings describe this allocation and logging configuration. [Checked GB300 result](results/gb300-conditional-short-load-abba-4085803.json)
 
+The matched offers that switched from local to idle remote prefill had median paired client TTFT changes of **+74.3 ms** and **+76.0 ms**. The matched offers that stayed short and local changed by **−1.4 ms** and **+0.4 ms**. Median client dispatch differences for these groups were within 2 µs. These groups come from the routes observed after the policy change, so they point to a part of the system to instrument. The current traces cannot divide the extra time among transfer, decode readiness, and scheduler wait. [Sealed cohort analysis](results/gb300-conditional-short-load-cohorts-4085803.json)
+
+The next handoff comparison should assign the same short offers to local and remote paths before the run and keep the other offers fixed. Capture remote prefill completion, transport completion, the decode-ready transition, and first decode scheduling with the same request and attempt identity. Use identical-policy starts to measure drift. This tests whether most of the extra first-token delay lies in remote handoff or waiting for an engine step. [Existing handoff contract](../DynamoVerification/HandoffReplay.lean) · [Readiness probe](check_loaded_decode_readiness.py)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

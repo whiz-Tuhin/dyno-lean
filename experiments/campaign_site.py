@@ -16,6 +16,7 @@ from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
+from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
 from .collect_trtllm_prefill_overlap import CHECKED as TRT_OVERLAP_VERDICTS, EXPERIMENT as TRT_OVERLAP
 from .collect_trtllm_stock_reference import EXPERIMENT as TRT_STOCK_REFERENCE
@@ -91,6 +92,11 @@ def conditional_holdout(state: Path, order: str, prefix: str = HOLDOUT_PREFIX) -
     }
     if prefix == SHORT_LOAD_EXPERIMENT + "-":
         job["result"]["shortLocalToObservedIdlePrefill"] = result.get("shortLocalToObservedIdlePrefill")
+        evidence = campaign_dashboard.read_json(campaign_loop.ROOT / "experiments/results" /
+                                                 f"{SHORT_LOAD_EXPERIMENT}-cohorts-{job['jobId']}.json")
+        if (evidence.get("kind") == "gb300-guarded-short-load-cohorts" and evidence.get("slurmJobId") == job["jobId"]
+                and evidence.get("sourceResultSha256") == descriptor.get("resultSha256")):
+            job["result"]["phaseDiagnostics"] = evidence["phaseDiagnostics"]
     return job
 
 
@@ -465,6 +471,25 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": title, **agentx_prep})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": agentx_prep["jobId"],
+        }]}
+    if agentx_serving := cluster_job(state, RUBIN_AGENTX_SERVING_TRACKER):
+        title = "Hecate 60-second AgentX serving qualification"
+        tracker = read(state / RUBIN_AGENTX_SERVING_TRACKER)
+        status = f"Slurm {agentx_serving['state'].lower()} · native replay and natural-output smoke"
+        if tracker.get("collection") in {"checked", "gate_failed"}:
+            path = state / RUBIN_AGENTX_SERVING / agentx_serving["jobId"] / "checked/results.json"
+            raw = path.read_bytes() if path.is_file() else b""
+            if hashlib.sha256(raw).hexdigest() == tracker.get("resultSha256"):
+                receipt = json.loads(raw)
+                if (receipt.get("kind") == "vera-rubin-agentx-serving-qualification"
+                        and receipt.get("slurmJobId") == agentx_serving["jobId"] and receipt.get("submissionValid") is False):
+                    status = "Checked · replay and quality smoke passed" if receipt["verified"] else "Checked · qualification gate failed"
+                    agentx_serving["result"] = {key: receipt[key] for key in ("verified", "submissionValid", "replay", "qualitySmoke")}
+        elif tracker.get("collection") == "check_failed":
+            status = "Completed allocation · AgentX serving evidence failed verification"
+        hardware_checks.append({"title": title, **agentx_serving})
+        rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
+            "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": agentx_serving["jobId"],
         }]}
     if trtllm_smoke:
         hardware_checks.append({"title": "GB300 TensorRT-LLM split-serving qualification", **trtllm_smoke})
