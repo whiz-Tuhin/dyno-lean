@@ -17,7 +17,7 @@ profile=${1:-smoke}
 context_limit=32768
 max_sequences=8
 batch_flags=()
-if [[ "$profile" == long-context ]]; then
+if [[ "$profile" == long-context || "$profile" == agentx-qualification ]]; then
   context_limit=1048576
   max_sequences=16
   batch_flags=(--max-num-batched-tokens 8192)
@@ -120,6 +120,9 @@ python3 "$RUNNER_DIR/probe.py" \
 if [[ "$profile" == long-context ]]; then
   python3 "$RUNNER_DIR/long_context.py" --base-url "$BASE_URL" --model "$MODEL_ID" \
     --model-path "$MODEL_PATH" --output "$OUTPUT_DIR/long-context.json"
+fi
+if [[ "$profile" == agentx-qualification ]]; then
+  bash /qualify/run-client.sh
 fi
 
 echo "smoke_status=PASS"

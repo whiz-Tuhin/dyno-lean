@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "protocol": "rubin-agentx-serving-qualification-v1",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "load": {"contextLimit": 1048576, "baselineBudget": 8192, "tensorParallel": 4, "maxSequences": 16},
+  "agentx": {
+    "version": "1.0.14",
+    "datasetRevision": "23f152f6f0f9399a85901b89a6458def0ef16729",
+    "loader": "semianalysis_cc_traces_weka_062126",
+    "tracePositions": [0, 1],
+    "recordedPeakContextTokens": [396837, 120392],
+    "concurrency": 2,
+    "requestCap": 4,
+    "minimumCompleted": 2,
+    "durationSeconds": 60,
+    "benchmarkGraceSeconds": 120,
+    "warmupRequestsPerLane": 1,
+    "warmupGraceSeconds": 90,
+    "requestTimeoutSeconds": 180,
+    "seed": 42
+  },
+  "quality": {
+    "revision": "740312add88f781978c0658806c59bc2815b9866",
+    "parquetSha256": "ee7b8da9e381df27b9e3f7758a159ab2bdaa4dbaa910546cbbc47e0cb44e4f59",
+    "positions": [28, 36, 73, 184, 276, 353, 438, 482, 517, 641, 762, 830, 941, 1025, 1113, 1248],
+    "parquetRows": 1319,
+    "minimumCorrect": 15,
+    "requestConcurrency": 4,
+    "maxCompletionTokens": 1024,
+    "requestTimeoutSeconds": 75,
+    "natural": [
+      {"id": "lifo", "prompt": "A stack receives A, then B, then C. One item is popped, D is pushed, and then two more items are popped. Reply with only the two popped items from the last two pops, in order, separated by one comma.", "expected": "D,B"},
+      {"id": "records", "prompt": "A shipment has orders M407 for four blue screws and X519 for nine green bolts. The second order is backordered. Return only the backordered order ID.", "expected": "X519"},
+      {"id": "format", "prompt": "Return only a compact JSON object with two fields. Set status to the string ready and retries to the integer 3.", "expected": {"status": "ready", "retries": 3}}
+    ]
+  }
+}
