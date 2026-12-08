@@ -64,7 +64,29 @@ print(json.dumps({
     return {"receiptSha256": receipt_digest, "moduleSha256": module_digests, "probeSha256": probe_digest}
 
 
-def flush_readiness(fifo: Path, trace: Path, workers: tuple) -> None:
+def check_imported_nixl_probe(plan: dict, env: dict) -> dict:
+    receipt = Path(os.environ["DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT"])
+    digest = file_sha256(receipt)
+    if digest != plan["nixlReceiveProbeSha256"]:
+        raise ValueError("the mounted NIXL probe receipt differs from the sealed plan")
+    code = """
+import json
+from vllm.distributed.kv_transfer.kv_connector.v1.nixl import base_worker
+from experiments import vllm_nixl_receive_probe
+print(json.dumps([base_worker.__file__, vllm_nixl_receive_probe.__file__]))
+"""
+    paths = json.loads(subprocess.check_output(
+        [sys.executable, "-B", "-c", code], env=env, text=True, timeout=90,
+    ).splitlines()[-1])
+    module, recorder = (file_sha256(Path(path)) for path in paths)
+    expected = json.loads(receipt.read_bytes())
+    if (expected.get("kind") != "vllm-nixl-receive-probe-source"
+            or module != expected["instrumentedSha256"] or recorder != expected["probeSha256"]):
+        raise RuntimeError("the imported NIXL probe files differ from the sealed overlay")
+    return {"receiptSha256": digest, "moduleSha256": module, "probeSha256": recorder}
+
+
+def flush_readiness(fifo: Path, trace: Path, workers: tuple, *, receipt: Path | None = None) -> None:
     from .vllm_kv_ready_probe import readiness_receipt
 
     stop = time.monotonic() + 10
@@ -80,7 +102,8 @@ def flush_readiness(fifo: Path, trace: Path, workers: tuple) -> None:
             time.sleep(0.02)
     with os.fdopen(descriptor, "wb", buffering=0) as command:
         command.write(b"F")
-    while not readiness_receipt(trace).is_file():
+    receipt = receipt if receipt is not None else readiness_receipt(trace)
+    while not receipt.is_file():
         if time.monotonic() >= stop or any(worker.poll() is not None for worker in workers):
             raise RuntimeError("the decode worker did not acknowledge the readiness drain")
         time.sleep(0.02)
@@ -273,6 +296,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     handoff_readiness = crossover and arm in PROBE_ON_ARMS
     capture_readiness = handoff_readiness or plan.get("captureDecodeReadiness", False) and topology == "disaggregated"
     buffered_readiness = handoff_readiness or capture_readiness and plan.get("bufferDecodeReadiness", False)
+    capture_nixl = "nixlReceiveProbeSha256" in plan
     sglang_capacity = args.sglang_prefill_tokens
     advertised_budget = budget if sglang_capacity is None else sglang_capacity
     threshold, token_limit = queue_settings(args, arm, advertised_budget)
@@ -317,8 +341,13 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
         discovery = Path(temp) / "discovery"
         readiness = Path(temp) / "decode-kv-ready.jsonl"
         readiness_fifo = Path(temp) / "decode-kv-ready.fifo"
+        receive = Path(temp) / "nixl-receive.jsonl"
+        receive_fifo = Path(temp) / "nixl-receive.fifo"
+        receive_receipt = receive.with_suffix(".receipt.json")
         if buffered_readiness:
             os.mkfifo(readiness_fifo, 0o600)
+        if capture_nixl:
+            os.mkfifo(receive_fifo, 0o600)
         discovery.mkdir()
         env = {**common, "DYN_FILE_KV": str(discovery), "DYN_SYSTEM_HOST": LOOPBACK, "DYN_SYSTEM_PORT": "0"}
         frontend_env = env
@@ -353,6 +382,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                             engine_env["DYNO_LEAN_KV_READY_FLUSH_FIFO"] = str(readiness_fifo)
                         if handoff_readiness:
                             engine_env["DYNO_LEAN_KV_READY_HANDOFF"] = "1"
+                    if capture_nixl and role == "decode":
+                        engine_env["DYNO_LEAN_NIXL_RECEIVE_FILE"] = str(receive)
+                        engine_env["DYNO_LEAN_NIXL_RECEIVE_FLUSH_FIFO"] = str(receive_fifo)
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
                         role_commands[role] = worker_args
@@ -410,6 +442,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                     metric_names.append(name)
             if buffered_readiness and not readiness_fifo.with_suffix(".armed").is_file():
                 raise RuntimeError("the decode readiness buffer never armed during setup")
+            if capture_nixl and not receive_fifo.with_suffix(".armed").is_file():
+                raise RuntimeError("the decode NIXL receiver never armed during setup")
             before = [observe_preemptions(worker_port) if sglang_capacity is None else {} for worker_port in ports]
             stop = Event()
             samples = []
@@ -433,6 +467,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                     metric_names.append(name)
             if buffered_readiness:
                 flush_readiness(readiness_fifo, readiness, children)
+            if capture_nixl:
+                flush_readiness(receive_fifo, receive, children, receipt=receive_receipt)
             for rank, (worker_port, initial) in enumerate(zip(ports, before, strict=True)):
                 after = observe_preemptions(worker_port) if sglang_capacity is None else {}
                 telemetry.append({"worker": rank, "before": initial, "after": after,
@@ -448,6 +484,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             receipt = readiness_receipt(readiness)
             (output / receipt.name).write_bytes(receipt.read_bytes())
             metric_names.append(receipt.name)
+        if capture_nixl:
+            for source in (receive, receive_receipt):
+                (output / source.name).write_bytes(source.read_bytes())
+                metric_names.append(source.name)
     if conditional:
         metric_names.extend(["frontend.log", "frontend-config.json"])
     observed = [sample["pending"] for sample in samples if sample["pending"] is not None]
@@ -516,7 +556,13 @@ def main():
             parser.error("the crossover arm subset must match one probe block in the sealed phase")
     elif args.arm_subset is not None:
         parser.error("only a sealed prefill readiness crossover can run a partial phase")
-    launch_order = args.arm_subset or args.order
+    receive_diagnostic = "nixlReceiveProbeSha256" in plan
+    if receive_diagnostic and (args.base_budget != 512 or args.gpu_devices != "0,1"
+            or (args.block_size, args.max_seqs, args.max_model_len, args.gpu_memory_utilization, args.warmup)
+            != (16, 16, 4096, 0.35, 8)
+            or not os.environ.get("DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT")):
+        parser.error("the receive diagnostic requires the sealed stock P512/D512 baseline and both mounted probes")
+    launch_order = ["baseline"] if receive_diagnostic else args.arm_subset or args.order
     block_probe_enabled = args.prefill_readiness_crossover and all(arm in PROBE_ON_ARMS for arm in launch_order)
     args.disaggregation |= args.split_role_budgets
     if plan.get("captureDecodeReadiness") or block_probe_enabled:
@@ -571,7 +617,8 @@ def main():
                             engine_factor(budget, kv_blocks, sglang_capacity))
     common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
     for key in ("DYNO_LEAN_KV_READY_FILE", "DYNO_LEAN_KV_READY_FLUSH_FIFO", "DYNO_LEAN_KV_READY_HANDOFF",
-                "DYNO_LEAN_GB300_PROBE_RECEIPT"):
+                "DYNO_LEAN_GB300_PROBE_RECEIPT", "DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT",
+                "DYNO_LEAN_NIXL_RECEIVE_FILE", "DYNO_LEAN_NIXL_RECEIVE_FLUSH_FIFO"):
         common.pop(key, None)
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,
@@ -615,6 +662,8 @@ def main():
     }
     if plan.get("bufferDecodeReadiness") or block_probe_enabled:
         allocation["decodeReadinessProbe"] = check_imported_readiness_probe(plan, common)
+    if "nixlReceiveProbeSha256" in plan:
+        allocation["nixlReceiveProbe"] = check_imported_nixl_probe(plan, common)
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))
     calibration_seal = {}
@@ -636,9 +685,12 @@ def main():
                             "calibrationStartNs": calibration_start, "calibrationEndNs": time.monotonic_ns(),
                             "comparisonStartNs": time.monotonic_ns()}
     results = {}
+    capture_started = time.monotonic_ns() if receive_diagnostic else None
     for arm in launch_order:
         print(f"launching {arm}", flush=True)
         results[arm] = launch_arm(args, common, plan, digest, arm)
+    if capture_started is not None:
+        calibration_seal["diagnosticWindowNs"] = [capture_started, time.monotonic_ns()]
     (args.output / "launch-receipt.json").write_bytes(json_bytes({
         "schemaVersion": 1, "kind": f"gb300-{backend}-codesign-launch", "planSha256": digest,
         "allocationSha256": file_sha256(allocation_path), "arms": results, **calibration_seal,

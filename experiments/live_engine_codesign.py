@@ -54,6 +54,9 @@ def load_plan(path: Path) -> tuple[dict, str]:
             or not isinstance(plan.get("probeReceiptSha256"), str)
             or not SHA256.fullmatch(plan["probeReceiptSha256"])):
         raise ValueError("buffered readiness requires token capture and a sealed probe")
+    if "nixlReceiveProbeSha256" in plan and (not buffered or not plan.get("splitRoleBudgets")
+            or not isinstance(plan["nixlReceiveProbeSha256"], str) or not SHA256.fullmatch(plan["nixlReceiveProbeSha256"])):
+        raise ValueError("NIXL receive timing requires split workers and sealed buffered probes")
     if type(plan.get("splitRoleBudgets", False)) is not bool:
         raise ValueError("splitRoleBudgets must be a boolean")
     crossover = plan.get("prefillReadinessCrossover", False)

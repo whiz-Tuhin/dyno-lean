@@ -57,6 +57,10 @@ def flush_after_capture() -> None:
                     "eventCount": len(events), "traceSha256": sha256(raw)}
     if HANDOFF:
         receipt_data["invalidAttemptTransitions"] = _invalid_transitions
+    if os.environ.get("DYNO_LEAN_NIXL_RECEIVE_FILE"):
+        from .vllm_nixl_receive_probe import clock_domain
+
+        receipt_data["clockDomain"] = clock_domain()
     temporary.write_bytes(json_bytes(receipt_data))
     temporary.replace(receipt)
 

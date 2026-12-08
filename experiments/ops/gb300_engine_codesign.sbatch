@@ -30,6 +30,10 @@ if [[ -n ${DYNO_LEAN_GB300_PROBE_DIR:-} ]]; then
     vllm=/usr/local/lib/python3.12/dist-packages/vllm
     sha256sum "$probe/async_llm.py" "$probe/scheduler.py" >> "$output/input-sha256.txt"
     mounts+=",$probe/async_llm.py:$vllm/v1/engine/async_llm.py:ro,$probe/scheduler.py:$vllm/v1/core/sched/scheduler.py:ro"
+    if [[ -n ${DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT:-} ]]; then
+        sha256sum "$probe/base_worker.py" >> "$output/input-sha256.txt"
+        mounts+=",$probe:/probe:ro,$probe/base_worker.py:$vllm/distributed/kv_transfer/kv_connector/v1/nixl/base_worker.py:ro"
+    fi
 fi
 nvidia-smi --query-gpu=name,uuid,driver_version --format=csv > "$output/gpus.csv"
 srun --nodes=1 --ntasks=1 --mpi=none --container-image="$image" --no-container-mount-home \

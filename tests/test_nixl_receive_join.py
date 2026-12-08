@@ -1,0 +1,82 @@
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from dynosim.capture import json_bytes
+from experiments.check_nixl_receive_join import join
+from experiments.gb300_engine_codesign import flush_readiness
+from experiments.vllm_nixl_receive_probe import ReceiveTrace, clock_domain
+
+
+class ReceiveJoinTests(unittest.TestCase):
+    def test_sealed_flush_and_retry_match(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            fifo = root / "receive.fifo"
+            path = root / "receive.jsonl"
+            meta = path.with_suffix(".receipt.json")
+            os.mkfifo(fifo, 0o600)
+            probe = ReceiveTrace(path, fifo)
+            probe.observe_poll("aborted-attempt", "PROC", 5, 6)
+            probe.observe_poll("retry", "DONE", 6, 7)
+            probe.observe_poll("retry", "PROC", 9, 11)
+            probe.observe_poll("retry", "DONE", 15, 17)
+            probe.observe_poll("unbounded", "DONE", 13, 14)
+            probe.publish({"retry", "aborted-attempt", "unbounded"}, {"aborted-attempt"}, 19)
+            self.assertFalse(path.exists())
+            self.assertFalse(meta.exists())
+            flush_readiness(fifo, path, (), receipt=meta)
+            probe.thread.join(timeout=5)
+
+            observations = root / "readiness.json"
+            engine = root / "engine.json"
+            ready = [{"offerId": "offer-1", "engineAttemptId": "40:retry", "readyNs": 22, "firstScheduledNs": 27},
+                     {"offerId": "offer-2", "engineAttemptId": "40:unbounded", "readyNs": 21, "firstScheduledNs": 28}]
+            ledger = {"schemaVersion": 1, "kind": "decode-readiness-observations", "samples": ready}
+            observations.write_bytes(json_bytes(ledger))
+            engine_record = {"enginePid": 40, "clockDomain": clock_domain()}
+            engine.write_bytes(json_bytes(engine_record))
+            result = join(observations, engine, path, meta)
+            self.assertEqual(result["unscoredReceiveRecords"], 1)
+            self.assertEqual(result["boundedOffers"], 1)
+            by_offer = {row["offerId"]: row for row in result["samples"]}
+            self.assertEqual([by_offer["offer-1"][key] for key in (
+                "handlesDone", "pollIntervalNs", "transferCompletionToFirstScheduleLowerNs",
+                "transferCompletionToFirstScheduleUpperNs", "workerPublishToReadyNs")], [2, 8, 10, 18, 3])
+            self.assertIsNone(by_offer["offer-2"]["transferCompletionToFirstScheduleUpperNs"])
+
+            ready[0]["engineAttemptId"] = "40:aborted-attempt"
+            observations.write_bytes(json_bytes(ledger))
+            with self.assertRaisesRegex(ValueError, "successful NIXL receive"):
+                join(observations, engine, path, meta)
+            ready[0]["engineAttemptId"] = "40:retry"
+            observations.write_bytes(json_bytes(ledger))
+            engine_record["clockDomain"]["timeNamespace"] = "another-namespace"
+            engine.write_bytes(json_bytes(engine_record))
+            with self.assertRaisesRegex(ValueError, "monotonic clock"):
+                join(observations, engine, path, meta)
+            engine_record["clockDomain"] = clock_domain()
+            engine.write_bytes(json_bytes(engine_record))
+            path.write_bytes(path.read_bytes().replace(b":", b": ", 1))
+            with self.assertRaisesRegex(ValueError, "unsealed"):
+                join(observations, engine, path, meta)
+
+    def test_buffer_limit_is_reported_and_duplicate_is_invalid(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            fifo = root / "receive.fifo"
+            path = root / "receive.jsonl"
+            meta = path.with_suffix(".receipt.json")
+            os.mkfifo(fifo, 0o600)
+            probe = ReceiveTrace(path, fifo, capacity=1)
+            probe.observe_poll("first", "DONE", 2, 3)
+            probe.observe_poll("excess", "DONE", 3, 4)
+            probe.publish({"first"}, set(), 5)
+            probe.publish({"first"}, set(), 6)
+            flush_readiness(fifo, path, (), receipt=meta)
+            probe.thread.join(timeout=5)
+            receipt = json.loads(meta.read_bytes())
+            self.assertEqual(receipt["invalidObservations"], 1)
+            self.assertTrue(receipt["overflow"])

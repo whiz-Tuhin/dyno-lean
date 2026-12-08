@@ -46,6 +46,14 @@ theorem launchAtOrAfterPrefix (prefixReady capacityReady schedulerNotified : Nat
     prefixReady ≤ earliestLaunch prefixReady capacityReady schedulerNotified :=
   Nat.le_max_left _ _
 
+/-- If a completion-status transition lies between two poll observations, the corresponding elapsed time
+    to scheduling lies between the reversed differences. A completed poll alone establishes the lower bound. -/
+theorem completionToScheduleBounds (lastPendingPoll actualDone firstDonePoll scheduled : Nat)
+    (pending : lastPendingPoll ≤ actualDone) (done : actualDone ≤ firstDonePoll) :
+    scheduled - firstDonePoll ≤ scheduled - actualDone ∧
+    scheduled - actualDone ≤ scheduled - lastPendingPoll := by
+  omega
+
 private def retry : List TimedEvent :=
   [⟨1, .reserve 0⟩, ⟨2, .issue 0 0⟩, ⟨3, .cancel 0⟩, ⟨4, .reserve 1⟩,
    ⟨5, .issue 1 0⟩, ⟨5, .issue 1 1⟩, ⟨6, .complete 1 1 true⟩,
