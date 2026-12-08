@@ -118,6 +118,9 @@ def load_plan(path: Path) -> tuple[dict, str]:
     model_ref = plan.get("earlyReceiveModelReferenceSha256")
     capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
     fixed_limit = plan.get("earlyReceiveFixedDecodeLimit")
+    stream_details = plan.get("captureStreamDetails", False)
+    if type(stream_details) is not bool or stream_details and fixed_limit != FIXED_DECODE_LIMIT:
+        raise ValueError("chunk timing requires the fixed-capacity early-receive crossover")
     if type(capacity_trial) is not bool or capacity_trial and (not early or holdout_load != EARLY_RECEIVE_HOLDOUT_LOAD
                                                                or model_ref is not None):
         raise ValueError("the decode admission experiment requires the sealed 96-RPS workload")
@@ -273,7 +276,8 @@ def capture(args, plan: dict, plan_sha: str) -> dict:
             if remaining > 0:
                 time.sleep(remaining / 1e9)
             futures.append(pool.submit(observe, args.port, row, body, origin, stop,
-                                       plan.get("captureTokenIds", False)))
+                                       plan.get("captureTokenIds", False),
+                                       capture_stream_details=plan.get("captureStreamDetails", False)))
         outcomes = [future.result() for future in futures]
         remaining = stop - time.perf_counter_ns()
         if remaining > 0:
@@ -434,6 +438,8 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
     workload.update(schemaVersion=1, kind="codesign-workload", requests=[
         {**offer_fields(row), "expectedTokenSha256": row.get("expectedTokenSha256")} for row in plan["requests"]
     ])
+    if plan.get("captureStreamDetails"):
+        workload["captureStreamDetails"] = True
     conditional = "conditionalRouteTrial" in plan
     early_receive = plan.get("earlyReceiveCoreSha256")
     decode_capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
@@ -519,6 +525,8 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
     for arm, item in captures.items():
         measurement = metrics(item["outcomes"])
         counts = evidence["arms"][arm]
+        if plan.get("captureStreamDetails") and counts.get("streamObservationsChecked") != len(plan["requests"]):
+            raise ValueError("the Lean checker did not validate every client stream")
         quality_count = counts.get("qualityQualified")
         arms[arm] = {"qualityCompared": 0, "qualityMismatches": 0, **measurement, **counts,
                      "captureElapsedUs": capture_times[arm],

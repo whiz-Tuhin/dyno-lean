@@ -348,6 +348,26 @@ class DynoLeanTests(unittest.TestCase):
         self.assertEqual((details["routerEffect"], details["engineEffect"], details["jointEffect"],
                           details["interaction"]), (-1, 1, 1, 1))
 
+        streamed = json.loads(json.dumps(observations))
+        for arm in ("baseline", "routerOnly", "engineOnly", "joint"):
+            for row in streamed[arm]["outcomes"]:
+                row["tokenChunks"] = ([{"atUs": 8, "count": 1}, {"atUs": 12, "count": 1}]
+                                      if row["status"] == "completed" else [])
+        workload_with_chunks = {**workload, "captureStreamDetails": True}
+        code, verdict = self.check("check-codesign", workload_with_chunks, streamed)
+        self.assertEqual(code, 0)
+        self.assertEqual(verdict["details"]["arms"]["baseline"]["streamObservationsChecked"], 2)
+        bad_row = streamed["baseline"]["outcomes"][0]
+        for chunks in ([{"atUs": 8, "count": 1}, {"atUs": 12, "count": 2}],
+                       [{"atUs": 8, "count": 0}, {"atUs": 12, "count": 2}],
+                       [{"atUs": 12, "count": 1}, {"atUs": 8, "count": 1}]):
+            bad_row["tokenChunks"] = chunks
+            code, verdict = self.check("check-codesign", workload_with_chunks, streamed)
+            self.assertEqual((code, verdict["reason"]), (1, "codesign_invalid_stream_chunks"))
+        bad_row.update(tokenChunks=[{"atUs": 8, "count": 2}], lastTokenUs=8)
+        code, verdict = self.check("check-codesign", workload_with_chunks, streamed)
+        self.assertEqual((code, verdict["reason"]), (0, "codesign_ledgers_conform"))
+
         for override, reason in (({"engine": "e1"}, "codesign_arm_mismatch"),
                                  ({"outcomes": [good[0]]}, "codesign_invalid_ledger"),
                                  ({"outcomes": [good[0], good[0]]}, "codesign_invalid_ledger")):

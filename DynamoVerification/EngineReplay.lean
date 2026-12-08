@@ -115,6 +115,24 @@ structure Outcome where
   terminalUs : Nat
   tokenSha256 : Option String := none
 
+structure TokenChunk where
+  atUs : Nat
+  count : Nat
+
+/-- Client chunk observations retain all emitted tokens in arrival order. Multiple
+tokens in one chunk share an observed arrival time. -/
+def validChunks (row : Outcome) (chunks : List TokenChunk) : Bool :=
+  let times := chunks.map TokenChunk.atUs
+  chunks.all (fun chunk => chunk.count > 0) &&
+    (chunks.map TokenChunk.count).sum == row.emittedTokens &&
+    decide (times.Pairwise (· ≤ ·)) &&
+    times.head? == row.firstTokenUs && times.getLast? == row.lastTokenUs
+
+theorem checkedChunkCount (row : Outcome) (chunks : List TokenChunk)
+    (checked : validChunks row chunks = true) : (chunks.map TokenChunk.count).sum = row.emittedTokens := by
+  simp [validChunks] at checked
+  exact checked.1.1.1.2
+
 def valid (work : Workload) (row : Outcome) : Bool :=
   let offer := row.request
   let timestampsValid := match row.firstTokenUs, row.lastTokenUs with

@@ -74,15 +74,15 @@ def qwen8b_planned_load(plan: dict, reference_bytes: bytes) -> dict:
 
 def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: bool = False,
           qwen8b_reference: bool = False, qwen8b_inputs: Path | None = None,
-          decode_capacity: bool = False, fixed_decode_crossover: bool = False) -> None:
+          decode_capacity: bool = False, fixed_decode_crossover: bool = False, stream_timing: bool = False) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
-    fixed_limit = FIXED_DECODE_LIMIT if fixed_decode_crossover else None
+    fixed_limit = FIXED_DECODE_LIMIT if fixed_decode_crossover or stream_timing else None
     with TemporaryDirectory(dir=output.parent) as folder:
         common = Path(folder) / "common"
         common.mkdir()
-        core = compose_core(core_source, capture_capacity=decode_capacity or fixed_decode_crossover)
+        core = compose_core(core_source, capture_capacity=decode_capacity or fixed_limit is not None)
         (common / "core.py").write_bytes(core)
         (common / "runtime-inputs.sha256").write_text("".join(
             f"{source['runtimeInputSha256'][key]}  {name}\n" for key, name in RUNTIME_FILES.items()))
@@ -104,12 +104,14 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
             plan.update(armOrder=order, calibrationOrder=["baseline", "routerOnly"],
                         routerBaseline=router, routerCandidate=router, engineBaseline=engine_baseline,
                         engineCandidate=engine_candidate, earlyReceiveCoreSha256=sha256(core), earlyReceiveSourcePlanSha256=source_sha)
-            if holdout_load or decode_capacity or fixed_decode_crossover:
+            if holdout_load or decode_capacity or fixed_limit is not None:
                 plan.update(earlyReceiveLoadRps=EARLY_RECEIVE_HOLDOUT_LOAD, requests=holdout_requests(plan["requests"]))
             if decode_capacity:
                 plan["earlyReceiveDecodeCapacity"] = True
-            if fixed_decode_crossover:
+            if fixed_limit is not None:
                 plan["earlyReceiveFixedDecodeLimit"] = fixed_limit
+            if stream_timing:
+                plan["captureStreamDetails"] = True
             if qwen8b_reference:
                 plan = reference_plan(plan)
             if qwen8b_inputs is not None:
@@ -139,7 +141,8 @@ if __name__ == "__main__":
     mode.add_argument("--qwen8b-inputs", type=Path)
     mode.add_argument("--decode-capacity", action="store_true")
     mode.add_argument("--fixed-decode-crossover", action="store_true")
+    mode.add_argument("--stream-timing", action="store_true")
     args = parser.parse_args()
     stage(args.source_plan, args.core_source, args.output, holdout_load=args.holdout_load,
           qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs, decode_capacity=args.decode_capacity,
-          fixed_decode_crossover=args.fixed_decode_crossover)
+          fixed_decode_crossover=args.fixed_decode_crossover, stream_timing=args.stream_timing)

@@ -333,6 +333,9 @@ private def checkCoDesign (workload observations : Json) : Except String Verdict
   let work : CoDesign.Workload := ⟨limits, ← field workload "responseUs", ← field workload "windowUs",
     ← field workload "gpuCount", ← rows workload "requests" engineRequest⟩
   let references ← rows workload "requests" (fun row => optionalDigest row "expectedTokenSha256")
+  let requireChunks ← match workload.getObjVal? "captureStreamDetails" with
+    | .ok _ => field (α := Bool) workload "captureStreamDetails"
+    | .error _ => pure false
   let completeReference := references.all Option.isSome
   let hasReference := references.any Option.isSome
   unless work.gpuCount > 0 && work.windowUs > 0 && limits.ttftUs > 0 && limits.meanItlUs > 0 &&
@@ -364,11 +367,21 @@ private def checkCoDesign (workload observations : Json) : Except String Verdict
       let result : CoDesign.Outcome := ⟨← engineRequest row, state != "completed", ← field row "emittedTokens",
         ← field row "firstTokenUs", ← field row "lastTokenUs", ← field row "terminalUs",
         ← optionalDigest row "tokenSha256"⟩
-      pure result
+      let chunksValid ← if requireChunks then do
+        let chunks ← rows row "tokenChunks" fun chunk => do
+          let result : CoDesign.TokenChunk := ⟨← field chunk "atUs", ← field chunk "count"⟩
+          pure result
+        pure (CoDesign.validChunks result chunks)
+      else pure true
+      pure (result, chunksValid)
+    if !(entries.all Prod.snd) then
+      return ⟨.rejected, "codesign_invalid_stream_chunks", [("arm", toJson name)], none⟩
+    let entries := entries.map Prod.fst
     let some score := CoDesign.score work entries
       | return ⟨.rejected, "codesign_invalid_ledger", [("arm", toJson name)], none⟩
     counted := counted ++ [Int.ofNat score]
-    let detail := [("qualified", toJson score), ("failed", toJson (entries.countP (·.failed)))]
+    let detail := [("qualified", toJson score), ("failed", toJson (entries.countP (·.failed)))] ++
+      if requireChunks then [("streamObservationsChecked", toJson entries.length)] else []
     let quality := if hasReference then
       let compared := (entries.zip references).filter fun (row, reference) => !row.failed && reference.isSome
       let mismatches := compared.countP fun (row, reference) => row.tokenSha256 != reference
