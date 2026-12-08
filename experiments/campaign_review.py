@@ -17,7 +17,7 @@ from . import (
     campaign_loop, collect_conditional_length_holdout, collect_conditional_trial, collect_early_receive, collect_gb300_nixl_receive,
     collect_loaded_decode_readiness, collect_qwen8b_reference, collect_rubin_agentx_prep, collect_rubin_agentx_serving,
     collect_rubin_budget, collect_rubin_scheduler_issue, collect_short_load_build, collect_trtllm_prefill_overlap,
-    collect_trtllm_stock_reference,
+    collect_trtllm_stock_reference, collect_sglang_graph_smoke,
 )
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 
@@ -83,6 +83,7 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
                                      collect_rubin_agentx_serving.EXPERIMENT, collect_gb300_nixl_receive.KIND,
                                      collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.QUEUE_KIND,
                                      collect_qwen8b_reference.KIND, collect_qwen8b_reference.MIXED_TRACKER,
+                                     *(collect_sglang_graph_smoke.PREFIX + sequence for sequence in ("abba", "baab")),
                                      *(prefix + sequence for prefix in collect_early_receive.COHORTS for sequence in ("abba", "baab")),
                                      *(prefix + seq for prefix in (collect_conditional_length_holdout.PREFIX,
                                                                    SHORT_LOAD_EXPERIMENT + "-")
@@ -94,6 +95,8 @@ def hardware_in_flight(state: Path) -> dict:
               for prefix in collect_early_receive.COHORTS}
     for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls"):
         groups[name] = [name]
+    sglang = collect_sglang_graph_smoke.PREFIX
+    groups[sglang.removesuffix("-")] = [sglang + sequence for sequence in ("abba", "baab")]
     active = {}
     for experiment, names in groups.items():
         runs = [campaign_loop.campaign_serving.read(state / (name + ".json")) for name in names]
@@ -150,6 +153,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_rubin_scheduler_issue.KIND).glob("*/results.json"))[-3:])
     hardware.extend(sorted((state / collect_short_load_build.TRACKER).glob("*/same-wheel-recipe.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
+    early_pairs.append(state / (collect_sglang_graph_smoke.PREFIX + "pair.json"))
     hardware.extend(path for path in early_pairs if path.is_file())
     return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving + hardware
 
@@ -292,7 +296,7 @@ def run(state: Path) -> int:
         for lane in (collect_conditional_trial, collect_trtllm_prefill_overlap, collect_trtllm_stock_reference,
                      collect_conditional_length_holdout, collect_rubin_budget, collect_short_load_build,
                      collect_rubin_agentx_prep, collect_rubin_agentx_serving, collect_rubin_scheduler_issue,
-                     collect_gb300_nixl_receive, collect_early_receive, collect_qwen8b_reference):
+                     collect_gb300_nixl_receive, collect_early_receive, collect_qwen8b_reference, collect_sglang_graph_smoke):
             try:
                 lane.collect(state)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:

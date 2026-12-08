@@ -122,7 +122,7 @@ The best repeated queue-off setting used 512-token chunks and completed all 720 
 
 The follow-up keeps Dynamo queueing off, the chunk and maximum prefill budgets at 512 tokens, and the SGLang output reference fixed. It compares eager decode with full decode CUDA graphs while holding prefill graphs disabled and verifying matched KV capacity. Fresh eager A/A starts measure drift before opposite-order runs on independent GB300 nodes. The graph arm must show actual replay. The primary endpoint is p95 mean inter-token latency, with the original first-token, full-response, goodput, and exact-token checks. The first comparison retains the two aggregate workers so it can reuse the qualified baseline.
 
-The CPU-checked observer is pinned to the GB300 image source. It counts successful model forwards after replay or eager execution returns and records a snapshot on each side of the scored window. The next hardware packet needs to mount it and seal the two workers' snapshots. [SGLang observer](sglang_decode_graph.py)
+The observer is pinned to the GB300 image source. It counts successful model forwards after replay or eager execution returns and records a snapshot on each side of the scored window. The hardware packet mounts the observer and seals both snapshots from both workers. [SGLang observer](sglang_decode_graph.py) · [Sealed packet builder](prepare_sglang_graph_smoke.py)
 
 ## vLLM engine readmission and KV capacity
 

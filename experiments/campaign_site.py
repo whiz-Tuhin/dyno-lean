@@ -18,10 +18,13 @@ from .collect_conditional_trial import (
 )
 from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, CONTEXT_GRAPH_COHORT,
                                    DEVICE_COHORT, FIXED24_COHORT, GRAPH_COHORT, GUARDED_GRAPH_COHORT, ISOLATED_GRAPH_COHORT, NATIVE_GRAPH_COHORT,
+                                   LENGTH_BATCH_COHORT,
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
                                    QWEN8B_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
+from .collect_sglang_graph_smoke import PREFIX as SGLANG_GRAPH
+from .sglang_graph_smoke import WINDOW_US as SGLANG_GRAPH_WINDOW_US
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
@@ -433,6 +436,8 @@ def snapshot(state: Path) -> dict:
             title = "GB300 early receive disabled for the 272-token decode graph comparison"
         if prefix == GUARDED_GRAPH_COHORT:
             title = "GB300 early receive disabled for guarded CUDA graphs on mixed contexts"
+        if prefix == LENGTH_BATCH_COHORT:
+            title = "GB300 vLLM decode batches grouped by context length"
         if prefix == CAPACITY_COHORT:
             title = "GB300 decode admission at 96 requests/s"
         if prefix == FIXED24_COHORT:
@@ -483,6 +488,36 @@ def snapshot(state: Path) -> dict:
                             timing["pairedMediansMs"][arm] = {**timing["pairedMediansMs"][arm], **metrics}
                         timing["pairedChangeMs"] = clock["pairedChangeMs"]
                         timing["offersWithEarlierDeviceKernel"] = clock["offersWithEarlierDeviceKernel"]
+            hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
+                                    "result": summary, **recorded_receipt(name)})
+    title = "GB300 SGLang decode-only CUDA graphs"
+    sglang_graph_arms = {}
+    for order in ("abba", "baab"):
+        namespace = SGLANG_GRAPH + order
+        if job := cluster_job(state, namespace + ".json"):
+            tracker = read(state / (namespace + ".json"))
+            job["collection"] = tracker.get("collection")
+            if job["collection"] == "checked":
+                checked = linked_result(state, namespace, job, tracker)
+                if checked.get("kind") == "gb300-sglang-decode-graph-order":
+                    arms = checked["comparison"]["arms"]
+                    gpu_seconds = 4 * SGLANG_GRAPH_WINDOW_US / 1_000_000
+                    job["result"] = {"arms": {key: early_receive_arm_summary({**row, "qualityValidatedGoodputPerGpuSecond":
+                        row["qualityQualified"] / gpu_seconds if row["qualityQualified"] is not None else None})
+                                              for key, row in arms.items()}}
+                    job.update(recorded_receipt(f"{namespace}-{job['jobId']}.json"))
+                    sglang_graph_arms[order] = {key: {mode: sum(worker[mode] for worker in row["graphBatchesByWorker"])
+                                                     for mode in ("FULL", "NONE")} | {"PIECEWISE": 0}
+                                                for key, row in arms.items()}
+            hardware_checks.append({"title": title + " " + order.upper(), **job})
+    if pair := read(state / (SGLANG_GRAPH + "pair.json")):
+        if pair.get("kind") == "gb300-sglang-decode-graph-pair" and len(sglang_graph_arms) == 2:
+            name = SGLANG_GRAPH + f"pair-{'-'.join(pair['slurmJobIds'])}.json"
+            controls = pair["p95ChangeMs"]["meanItlMs"]["calibration"]
+            summary = {**pair, "maxAbsAa": max(map(abs, pair["controlGoodputCounts"])), "decodeGraph": {
+                "arms": sglang_graph_arms,
+                "controlP95MeanItlMs": max((abs(value) for value in controls if value is not None), default=None),
+            }}
             hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                     "result": summary, **recorded_receipt(name)})
     for namespace, title in (
