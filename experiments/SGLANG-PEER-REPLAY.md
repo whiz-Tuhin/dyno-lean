@@ -20,6 +20,12 @@ The release logic uses CPU sequence lengths from actual successful decode forwar
 
 Reproducing the known alternate in the original cohort and suppressing it with the substitution across qualified repetitions would implicate that peer in this diagnostic. Reproducing it in both variants would show the original peer is unnecessary under the matching conditions. The readback reports qualified denominators and retains unmatched waves. Exact outputs in a targeted run have limited power to rule out drift under the original continuous traffic, and this diagnostic preserves both failed all-offer serving verdicts.
 
+## The alternate reproduced in both peer variants on GB300
+
+Jobs `4094595` and `4094598` qualified all **64 graph pairs and 64 eager pairs** across two allocations and both position profiles. Both members of every graph pair returned the same known alternate beginning at token five. Both members of every eager pair matched the frozen reference. That is **128 of 128 graph target outputs** with the known alternate and **128 of 128 exact eager target outputs**. The verifier checked the actual order, token positions, the 12-slot graph, and the generated prefixes of all unchanged peers before counting a pair. [ABBA](results/gb300-sglang-peer-replay-abba-4094595.json) · [BAAB](results/gb300-sglang-peer-replay-baab-4094598.json) · [Checked pair](results/gb300-sglang-peer-replay-pair-4094595-4094598.json)
+
+Replacing that one peer did not remove the failure. The captured graph still used 12 slots for nine real requests. The next controlled comparison varies the captured bucket size while preserving the logical batch and token positions. The targeted replay establishes a deterministic reproduction under its conditions. It carries forward the full-load quality verdicts.
+
 ## Build and read the private packet
 
 Stage each sequence from the pinned SGLang source and the checked single-GPU packet. The builder independently rechecks jobs 4094397 and 4094398 from their raw captures before sealing the two source signatures and program.
