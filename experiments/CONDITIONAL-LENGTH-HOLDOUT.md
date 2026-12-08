@@ -221,6 +221,19 @@ The control and candidate both use early receive and the same 24-active, 32-phys
 
 The 96 requests/s workload was close to its goodput ceiling with early receive enabled, so the primary metric is p95 first-token latency. Each of the four comparisons must improve by more than the largest absolute off/off p95 first-token difference. Exact-token goodput cannot fall by more than the largest off/off difference. Both orders must use distinct GPU allocations, complete all offers with exact output, and show actual first-token priority emissions in each candidate arm. The existing p95 guards still apply. The GPU events and per-request trace are disabled in every arm.
 
+#### Matched priority result on GB300
+
+Jobs `4092758` and `4092757` completed all **11,520 offers** with exact token output. The candidate delivered **36 first tokens early across 3,840 candidate offers**. No control priority counters moved. Each candidate arm qualified **960/960** offers under the latency targets. Control arms qualified **958–960** and the maximum off/off goodput shift was one offer.
+
+| Comparison | P95 first token, off → on | Change | Priority emissions |
+| --- | ---: | ---: | ---: |
+| ABBA pair 1 | 131.177 → 132.660 ms | +1.483 ms | 17 |
+| ABBA pair 2 | 130.692 → 128.567 ms | −2.125 ms | 4 |
+| BAAB pair 1 | 129.266 → 126.026 ms | −3.240 ms | 5 |
+| BAAB pair 2 | 127.141 → 125.821 ms | −1.320 ms | 10 |
+
+The largest control first-token change was **2.080 ms**. Two of the four comparisons improved beyond it. P95 of per-request mean inter-token latency fell in all four comparisons and the remaining latency guards stayed within their control ranges. Lean returned **inconclusive** because the primary p95 improvement did not replicate across all four comparisons. The small number of priority emissions also shows how little of this workload the extra branch reached once early receive was already enabled. The counters record successful priority actions and leave the frequency of each skipped condition unresolved. [ABBA 4092758](results/gb300-early-receive-fixed24-priority-abba-4092758.json) · [BAAB 4092757](results/gb300-early-receive-fixed24-priority-baab-4092757.json) · [Checked pair and Lean verdict](results/gb300-early-receive-fixed24-priority-pair-4092758-4092757.json)
+
 The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
 
 Stock reference job `4086713` completed all 48 isolated requests in each of its two starts with identical token sequences. The sealed receipt records the five loaded shards and exact reference tokens for all 48 prompt IDs. [Qualified Qwen3-8B reference](results/gb300-qwen8b-early-receive-reference-4086713.json)

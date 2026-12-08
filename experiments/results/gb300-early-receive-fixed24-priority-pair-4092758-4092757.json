@@ -1,0 +1,178 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "inconclusive",
+  "jobs": [
+    "4092758",
+    "4092757"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "4e48d2459c2ae6d44e9933e72821c7b0685e93f0ad6bde3f9a3f7d027460b3ec",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "earlyReceivePriorityTrial": true
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": true,
+  "distinctGpuSets": true,
+  "maxAbsAa": 1,
+  "signedContrasts": [
+    2,
+    0,
+    0,
+    1
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        -2.0800000000000125,
+        -0.48099999999999454
+      ],
+      "comparison": [
+        1.483000000000004,
+        -2.125,
+        -3.239999999999995,
+        -1.3200000000000074
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        -1.0584285714285713,
+        0.8662857142857163
+      ],
+      "comparison": [
+        -0.5277142857142856,
+        -0.9862857142857173,
+        -0.07842857142857085,
+        -0.12471428571428333
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        -8.54400000000004,
+        4.4319999999999595
+      ],
+      "comparison": [
+        0.21500000000003183,
+        -8.754000000000019,
+        -4.243999999999971,
+        -1.6689999999999827
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        0.04999999999999999,
+        -0.049000000000000016
+      ],
+      "comparison": [
+        0.023999999999999994,
+        0.009000000000000008,
+        0.014000000000000012,
+        -0.033
+      ]
+    }
+  },
+  "p95WithinAa": true,
+  "fixedDecodeCapacityEngaged": true,
+  "readyFirstToken": {
+    "engaged": true,
+    "arms": {
+      "abba": {
+        "baseline": {
+          "batches": 0,
+          "eligibleRequests": 0,
+          "emittedRequests": 0
+        },
+        "engineOnly": {
+          "batches": 6,
+          "eligibleRequests": 17,
+          "emittedRequests": 17
+        },
+        "joint": {
+          "batches": 2,
+          "eligibleRequests": 4,
+          "emittedRequests": 4
+        },
+        "routerOnly": {
+          "batches": 0,
+          "eligibleRequests": 0,
+          "emittedRequests": 0
+        }
+      },
+      "baab": {
+        "baseline": {
+          "batches": 0,
+          "eligibleRequests": 0,
+          "emittedRequests": 0
+        },
+        "engineOnly": {
+          "batches": 3,
+          "eligibleRequests": 5,
+          "emittedRequests": 5
+        },
+        "joint": {
+          "batches": 5,
+          "eligibleRequests": 10,
+          "emittedRequests": 10
+        },
+        "routerOnly": {
+          "batches": 0,
+          "eligibleRequests": 0,
+          "emittedRequests": 0
+        }
+      }
+    },
+    "controlP95TtftMs": 2.08,
+    "p95TtftImprovedBeyondControls": false,
+    "goodputWithinControls": true,
+    "leanInputs": {
+      "schemaVersion": 1,
+      "kind": "ready-first-token-comparison",
+      "tailsClear": true,
+      "runtimeClear": true,
+      "firstTokenControlsUs": [
+        -2080,
+        -481
+      ],
+      "goodputControls": [
+        1,
+        0
+      ],
+      "contrasts": [
+        {
+          "emitted": 17,
+          "firstTokenDeltaUs": 1483,
+          "goodputDelta": 2
+        },
+        {
+          "emitted": 4,
+          "firstTokenDeltaUs": -2125,
+          "goodputDelta": 0
+        },
+        {
+          "emitted": 5,
+          "firstTokenDeltaUs": -3240,
+          "goodputDelta": 0
+        },
+        {
+          "emitted": 10,
+          "firstTokenDeltaUs": -1320,
+          "goodputDelta": 1
+        }
+      ]
+    },
+    "leanVerdict": {
+      "details": {},
+      "reason": "first_token_priority_did_not_clear_gate",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "inconclusive"
+    }
+  },
+  "offeredRate": 96
+}
