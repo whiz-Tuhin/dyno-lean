@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 from statistics import median
+from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import agentx_dashboard, campaign_dashboard, campaign_loop, campaign_portfolio, campaign_serving, live_engine_codesign
@@ -33,6 +34,9 @@ from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 
 
 SITE = "https://dyno-lean-performance-campaign.nvidia.chatgpt.site"
+RECEIPT_ROOT = "https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-vera-rubin/experiments/results"
+EARLY_RECEIVE_ARM_FIELDS = ("completed", "qualityMismatches", "qualified", "qualityQualified", "qualityValidatedGoodputPerGpuSecond")
+EARLY_RECEIVE_TAIL_FIELDS = ("ttftMs", "meanItlMs", "responseMs", "dispatchDelayMs")
 HARDWARE_METRICS = {
     "total_tokens_per_second_per_gpu": "Total tokens/s/GPU",
     "output_tokens_per_second_per_gpu": "Output tokens/s/GPU",
@@ -62,6 +66,20 @@ def linked_result(state: Path, directory: str, job: dict, descriptor: dict) -> d
     except (OSError, ValueError):
         pass
     return {}
+
+
+def early_receive_arm_summary(row: dict) -> dict:
+    summary = {key: row[key] for key in EARLY_RECEIVE_ARM_FIELDS}
+    for key in EARLY_RECEIVE_TAIL_FIELDS:
+        summary[key] = {p: round(value, 3) if value is not None else None for p, value in row[key].items()}
+    goodput = summary["qualityValidatedGoodputPerGpuSecond"]
+    if goodput is not None:
+        summary["qualityValidatedGoodputPerGpuSecond"] = round(goodput, 4)
+    return summary
+
+
+def recorded_receipt(name: str) -> dict:
+    return {"receiptUrl": f"{RECEIPT_ROOT}/{name}"} if (campaign_dashboard.RESULTS / name).is_file() else {}
 
 
 def conditional_holdout(state: Path, order: str, prefix: str = HOLDOUT_PREFIX) -> dict | None:
@@ -415,10 +433,17 @@ def snapshot(state: Path) -> dict:
                         job["result"] = {key: checked[key] for key in ("qualityClear", "engagement", "signedAa", "signedContrasts")}
                         if "decodeCapacity" in checked:
                             job["result"]["decodeCapacity"] = checked["decodeCapacity"]
-                        job["result"]["arms"] = checked["comparison"]["arms"]
+                        job["result"]["arms"] = {arm: early_receive_arm_summary(row)
+                                                  for arm, row in checked["comparison"]["arms"].items()}
+                        job.update(recorded_receipt(f"{kind}-{job['jobId']}.json"))
                 hardware_checks.append({"title": title + " " + order.upper(), **job})
         if pair := read(state / (prefix + "pair.json")):
-            hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked", "result": pair})
+            summary = {key: value for key, value in pair.items() if key != "matchedInputs"}
+            summary["p95ChangeMs"] = {metric: {phase: [round(value, 3) if value is not None else None for value in values]
+                for phase, values in phases.items()} for metric, phases in pair["p95ChangeMs"].items()}
+            name = f"{prefix}pair-{'-'.join(pair['jobs'])}.json"
+            hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
+                                    "result": summary, **recorded_receipt(name)})
     if job := cluster_job(state, QWEN8B_REFERENCE + ".json"):
         tracker = read(state / (QWEN8B_REFERENCE + ".json"))
         job["collection"] = tracker.get("collection")
@@ -858,17 +883,33 @@ class NoRedirects(HTTPRedirectHandler):
         return None
 
 
+def display_precision(value):
+    if isinstance(value, float):
+        return float(format(value, ".7g"))
+    if isinstance(value, list):
+        return [display_precision(item) for item in value]
+    if isinstance(value, dict):
+        return {key: display_precision(item) for key, item in value.items()}
+    return value
+
+
 def publish(data: dict, credential: Path) -> None:
     if credential.stat().st_mode & 0o077:
         raise PermissionError("The Sites service credential requires owner-only access")
     keys = json.loads(credential.read_text())
+    payload = json.dumps(display_precision(data), allow_nan=False, ensure_ascii=False, separators=(",", ":")).encode()
     request = Request(f"{SITE}/snapshot", method="PUT", headers={
         "OAI-Sites-Authorization": f"Bearer {keys['service']}",
         "X-Campaign-Write-Key": keys["writer"], "Content-Type": "application/json",
-    }, data=json.dumps(data, allow_nan=False, separators=(",", ":")).encode())
-    with build_opener(NoRedirects).open(request, timeout=10) as response:
-        if response.status != 204:
-            raise OSError(f"Unexpected Sites response {response.status}")
+    }, data=payload)
+    try:
+        with build_opener(NoRedirects).open(request, timeout=10) as response:
+            if response.status != 204:
+                raise OSError(f"Unexpected Sites response {response.status}")
+    except HTTPError as error:
+        if error.code == 413:
+            raise OSError(f"Sites rejected the {len(payload):,}-byte campaign snapshot as too large") from error
+        raise
 
 
 def main() -> None:
