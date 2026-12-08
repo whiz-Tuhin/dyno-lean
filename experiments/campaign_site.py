@@ -342,13 +342,6 @@ def snapshot(state: Path) -> dict:
         portfolio.append(row)
         if item["status"] == "running":
             phase = f"Running the {item['title']} portfolio check"
-    observation_name = "dynamo-router-local-observation-cpu-mocker.json"
-    observation = read(campaign_dashboard.RESULTS / observation_name).get("leanVerdict", {})
-    if (observation.get("status") == "accepted" and observation.get("details", {}).get("checkedObservationCases") == 4):
-        portfolio.append({"id": "router-local-observation", "title": "Serving router load visibility",
-                          "status": "completed", "scope": "Native CPU fixture",
-                          "summary": "Both routers saw the warmed cache. Only the serving router saw the four active bookings.",
-                          **recorded_receipt(observation_name)})
     components = []
     for directory in rounds[:12]:
         result = read(directory / "result.json")
