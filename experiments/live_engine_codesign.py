@@ -29,6 +29,13 @@ ARMS = {
 FACTORS = ("routerBaseline", "routerCandidate", "engineBaseline", "engineCandidate")
 PROBE_ON_ARMS = {"engineOnly", "joint"}
 SHA256 = re.compile(r"[0-9a-f]{64}")
+EARLY_RECEIVE_ORDERS = {"abba": ["baseline", "engineOnly", "joint", "routerOnly"],
+                        "baab": ["engineOnly", "baseline", "routerOnly", "joint"]}
+
+
+def early_receive_factors(arm: str) -> tuple[str, str]:
+    return "vllm-prefill-token-budget:512", "vllm-decode-token-budget:512/early-receive:" + (
+        "on" if arm in PROBE_ON_ARMS else "off")
 
 
 def load_plan(path: Path) -> tuple[dict, str]:
@@ -89,7 +96,16 @@ def load_plan(path: Path) -> tuple[dict, str]:
         raise ValueError("guarded short-load requires its checked build, calibrated static control and distinct experiment")
     if "conditionalDecisionLog" in plan and (not guarded or plan["conditionalDecisionLog"] != SHORT_LOAD_DECISION_LOG):
         raise ValueError("unexpected frontend logging policy for this experiment")
-    if "conditionalRouteTrial" in plan:
+    early = plan.get("earlyReceiveCoreSha256")
+    if "earlyReceiveCoreSha256" in plan:
+        if (not isinstance(early, str) or not SHA256.fullmatch(early) or plan.get("armOrder") not in EARLY_RECEIVE_ORDERS.values()
+                or plan.get("calibrationOrder") != ["baseline", "routerOnly"]
+                or not plan.get("splitRoleBudgets") or not plan.get("captureTokenIds") or plan["gpuCount"] != 2
+                or crossover or plan.get("captureDecodeReadiness") or "conditionalRouteTrial" in plan
+                or (plan["routerBaseline"], plan["engineBaseline"]) != early_receive_factors("baseline")
+                or (plan["routerCandidate"], plan["engineCandidate"]) != early_receive_factors("engineOnly")):
+            raise ValueError("early receive requires the sealed opposite-order P512/D512 experiment")
+    elif "conditionalRouteTrial" in plan:
         if (plan["conditionalRouteTrial"] not in (CONDITIONAL_POLICY, SHORT_LOAD_POLICY) or plan.get("armOrder") not in CONDITIONAL_ORDERS
                 or (plan["routerBaseline"], plan["engineBaseline"]) != conditional_factors(False, static_control)
                 or (plan["routerCandidate"], plan["engineCandidate"]) != conditional_factors(True, candidate_policy=plan["conditionalRouteTrial"])
@@ -243,7 +259,8 @@ def metrics(rows: list[dict]) -> dict:
 
 
 def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: list[str] | None = None,
-                  *, conditional_trial: bool = False, static_control: bool = False, candidate_policy: dict | None = None) -> dict:
+                  *, conditional_trial: bool = False, static_control: bool = False, candidate_policy: dict | None = None,
+                  early_receive_core: str | None = None) -> dict:
     launch_raw = path.read_bytes()
     launch = json.loads(launch_raw)
     backends = {"gb300-vllm-codesign-launch": "vllm", "gb300-sglang-codesign-launch": "sglang"}
@@ -261,6 +278,8 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         raise ValueError("GB300 launch order differs from the sealed plan")
     if backend == "sglang" and not allocation.get(backend):
         raise ValueError("SGLang launch receipt is missing its runtime version")
+    if early_receive_core and (backend != "vllm" or allocation.get("earlyReceiveCoreSha256") != early_receive_core):
+        raise ValueError("early-receive EngineCore did not match the loaded overlay")
     engagement = {}
     for arm, item in launch["arms"].items():
         digests = item["files"]
@@ -272,6 +291,10 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
             files = (*files, telemetry)
         if "frontend-request" in digests:
             files += ("frontend-request",)
+        if early_receive_core:
+            from .vllm_early_receive import AFTER, BEFORE, observed_delta
+
+            files += (BEFORE, AFTER)
         for name in ("decode-kv-ready.jsonl", "decode-kv-ready-receipt.json"):
             if name in digests:
                 files += (name,)
@@ -305,6 +328,12 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
                     if budgets != {"prefill": 512, "decode": 512} or probe is not False:
                         raise ValueError("conditional comparison requires stock fixed-budget workers")
                     factors = conditional_factors(enabled, static_control, candidate_policy)
+                if early_receive_core:
+                    enabled = arm in PROBE_ON_ARMS
+                    if budgets != {"prefill": 512, "decode": 512} or runtime.get("earlyReceiveEnabled") is not enabled:
+                        raise ValueError("early-receive comparison requires matched split budgets and explicit modes")
+                    factors = early_receive_factors(arm)
+                    engagement[arm]["earlyReceive"] = observed_delta(directory, enabled)
                 if (budgets != runtime["roleBudgets"]
                         or probe is not None and type(probe) is not bool
                         or factors != (runtime["router"], runtime["engine"])):
@@ -357,10 +386,13 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
         {**offer_fields(row), "expectedTokenSha256": row.get("expectedTokenSha256")} for row in plan["requests"]
     ])
     conditional = "conditionalRouteTrial" in plan
-    if calibration_only and not (conditional and "conditionalControlPolicy" in plan):
+    early_receive = plan.get("earlyReceiveCoreSha256")
+    if calibration_only and not (early_receive or conditional and "conditionalControlPolicy" in plan):
         raise ValueError("same-policy calibration requires the predeclared matched static comparator")
     if conditional:
         workload["kind"] = "router-calibration-workload" if calibration_only else "router-replication-workload"
+    if early_receive:
+        workload["kind"] = "engine-calibration-workload" if calibration_only else "engine-replication-workload"
     captures = {}
     digests = {}
     capture_times = {}
@@ -387,7 +419,8 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
         order = plan["calibrationOrder"] if calibration_only else plan.get("armOrder")
         hardware = gb300_receipt(launch_receipt, plan_sha, digests, order,
                                  conditional_trial=conditional, static_control="conditionalControlPolicy" in plan,
-                                 candidate_policy=plan.get("conditionalRouteTrial")) if launch_receipt else None
+                                 candidate_policy=plan.get("conditionalRouteTrial"),
+                                 early_receive_core=early_receive) if launch_receipt else None
     if "nativeCoreSha256" in plan and (hardware is None or hardware["coreSha256"] != plan["nativeCoreSha256"]):
         raise ValueError("the loaded runtime differs from the native build sealed in the plan")
     if plan["routerBaseline"] == "topology:aggregated" and (
@@ -412,6 +445,8 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
                 raise ValueError(f"{arm} lacks its registered split workers")
             factors = (conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan, plan["conditionalRouteTrial"]) if conditional
                        else split_budget_factors(runtime["roleBudgets"], probe_enabled))
+            if early_receive:
+                factors = early_receive_factors(arm)
             if factors != (item["router"], item["engine"]):
                 raise ValueError(f"{arm} must verify the realized prefill and decode budgets")
     args.output.mkdir(parents=True)

@@ -23,7 +23,7 @@ from types import SimpleNamespace
 
 from dynosim.capture import json_bytes
 from .gb300_handoff_metrics import checked_conditional_config, conditional_factors, registered_split_budgets, split_budget_factors
-from .live_engine_codesign import ARMS, PROBE_ON_ARMS, capture, load_plan, request_body, require_factors
+from .live_engine_codesign import ARMS, PROBE_ON_ARMS, capture, early_receive_factors, load_plan, request_body, require_factors
 from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for_model
 
 
@@ -307,6 +307,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     capture_readiness = handoff_readiness or plan.get("captureDecodeReadiness", False) and topology == "disaggregated"
     buffered_readiness = handoff_readiness or capture_readiness and plan.get("bufferDecodeReadiness", False)
     capture_nixl = "nixlReceiveProbeSha256" in plan
+    early_receive = "earlyReceiveCoreSha256" in plan
     sglang_capacity = args.sglang_prefill_tokens
     advertised_budget = budget if sglang_capacity is None else sglang_capacity
     threshold, token_limit = queue_settings(args, arm, advertised_budget)
@@ -354,6 +355,11 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
         receive = Path(temp) / "nixl-receive.jsonl"
         receive_fifo = Path(temp) / "nixl-receive.fifo"
         receive_receipt = receive.with_suffix(".receipt.json")
+        if early_receive:
+            from .vllm_early_receive import AFTER, BEFORE
+
+            early_fifo = Path(temp) / "early-receive.fifo"
+            os.mkfifo(early_fifo, 0o600)
         if buffered_readiness:
             os.mkfifo(readiness_fifo, 0o600)
         if capture_nixl:
@@ -397,6 +403,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         engine_env["DYNO_LEAN_NIXL_RECEIVE_FLUSH_FIFO"] = str(receive_fifo)
                         if plan.get("nixlCoreReceive", False):
                             engine_env["DYNO_LEAN_NIXL_CORE_TIMING"] = "1"
+                    if early_receive and role == "decode":
+                        engine_env.update(DYNO_LEAN_EARLY_RECEIVE="1" if arm in PROBE_ON_ARMS else "0",
+                                          DYNO_LEAN_EARLY_RECEIVE_FIFO=str(early_fifo),
+                                          DYNO_LEAN_EARLY_RECEIVE_OUTPUT=str(output))
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
                         role_commands[role] = worker_args
@@ -423,6 +433,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             if crossover:
                 runtime["readinessProbeEnabled"] = handoff_readiness
                 runtime["router"], runtime["engine"] = split_budget_factors(role_budgets, handoff_readiness)
+            if early_receive:
+                runtime["earlyReceiveEnabled"] = arm in PROBE_ON_ARMS
+                runtime["router"], runtime["engine"] = early_receive_factors(arm)
             if topology == "disaggregated":
                 runtime["verifiedHandoffRoute"] = check_handoff_route(port, plan, runtime)
             if sglang_capacity is not None:
@@ -457,6 +470,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             if capture_nixl and not receive_fifo.with_suffix(".armed").is_file():
                 raise RuntimeError("the decode NIXL receiver never armed during setup")
             before = [observe_preemptions(worker_port) if sglang_capacity is None else {} for worker_port in ports]
+            if early_receive:
+                flush_readiness(early_fifo, output / BEFORE, children, receipt=output / BEFORE)
             stop = Event()
             samples = []
             monitor = Thread(target=sample_queue, args=(port, stop, samples))
@@ -470,6 +485,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 (output / "queue-samples.json").write_bytes(json_bytes(samples))
             if any(child.poll() is not None for child in children):
                 raise RuntimeError("a serving process exited before the fixed observation window ended")
+            if early_receive:
+                flush_readiness(early_fifo, output / AFTER, children, receipt=output / AFTER)
+                metric_names.extend((BEFORE, AFTER))
             if topology is not None:
                 # The capture window stays fixed. This barrier only allows metric export to catch up.
                 time.sleep(1)
@@ -555,10 +573,11 @@ def main():
     if args.split_role_budgets != plan.get("splitRoleBudgets", False):
         parser.error("split-role budget mode differs from the sealed plan")
     conditional = "conditionalRouteTrial" in plan
-    if conditional and (args.base_budget != 512 or args.engine_budget != 512 or args.gpu_devices != "0,1"
+    early_receive = "earlyReceiveCoreSha256" in plan
+    if (conditional or early_receive) and (args.base_budget != 512 or args.engine_budget != 512 or args.gpu_devices != "0,1"
             or (args.block_size, args.max_seqs, args.max_model_len, args.gpu_memory_utilization, args.warmup)
             != (16, 16, 4096, 0.35, 8)):
-        parser.error("the conditional trial requires stock P512/D512 on devices 0,1 and the sealed serving geometry")
+        parser.error("this matched experiment requires stock P512/D512 on devices 0,1 and the sealed serving geometry")
     if args.prefill_readiness_crossover != plan.get("prefillReadinessCrossover", False):
         parser.error("prefill readiness crossover mode differs from the sealed plan")
     if args.prefill_readiness_crossover:
@@ -621,6 +640,8 @@ def main():
         role_budgets = arm_role_budgets(args, arm)
         if conditional:
             require_factors(plan, arm, *conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan, plan["conditionalRouteTrial"]))
+        elif early_receive:
+            require_factors(plan, arm, *early_receive_factors(arm))
         elif role_budgets is not None:
             probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
             require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))
@@ -630,7 +651,8 @@ def main():
     common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
     for key in ("DYNO_LEAN_KV_READY_FILE", "DYNO_LEAN_KV_READY_FLUSH_FIFO", "DYNO_LEAN_KV_READY_HANDOFF",
                 "DYNO_LEAN_GB300_PROBE_RECEIPT", "DYNO_LEAN_GB300_NIXL_PROBE_RECEIPT",
-                "DYNO_LEAN_NIXL_RECEIVE_FILE", "DYNO_LEAN_NIXL_RECEIVE_FLUSH_FIFO", "DYNO_LEAN_NIXL_CORE_TIMING"):
+                "DYNO_LEAN_NIXL_RECEIVE_FILE", "DYNO_LEAN_NIXL_RECEIVE_FLUSH_FIFO", "DYNO_LEAN_NIXL_CORE_TIMING",
+                "DYNO_LEAN_EARLY_RECEIVE", "DYNO_LEAN_EARLY_RECEIVE_FIFO", "DYNO_LEAN_EARLY_RECEIVE_OUTPUT"):
         common.pop(key, None)
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,
@@ -676,10 +698,17 @@ def main():
         allocation["decodeReadinessProbe"] = check_imported_readiness_probe(plan, common)
     if "nixlReceiveProbeSha256" in plan:
         allocation["nixlReceiveProbe"] = check_imported_nixl_probe(plan, common)
+    if early_receive:
+        path = subprocess.check_output([sys.executable, "-B", "-c",
+            "from vllm.v1.engine import core; print(core.__file__)"], env=common, text=True).splitlines()[-1]
+        loaded = file_sha256(Path(path))
+        if loaded != plan["earlyReceiveCoreSha256"]:
+            raise ValueError("the early-receive experiment did not load its sealed EngineCore overlay")
+        allocation["earlyReceiveCoreSha256"] = loaded
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))
     calibration_seal = {}
-    if "conditionalControlPolicy" in plan:
+    if "conditionalControlPolicy" in plan or early_receive:
         calibration = args.output / "calibration"
         calibration.mkdir()
         calibration_args = SimpleNamespace(**{**vars(args), "output": calibration})

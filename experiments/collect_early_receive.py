@@ -1,0 +1,189 @@
+"""Verify and collect the two matched GB300 EngineCore early-receive jobs."""
+
+import argparse
+import csv
+import fcntl
+import json
+from pathlib import Path
+import subprocess
+import tarfile
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+
+from dynosim.capture import json_bytes, sha256
+from .campaign_loop import DEFAULT_STATE, ROOT, now, write_json
+from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
+from .live_engine_codesign import EARLY_RECEIVE_ORDERS, compare, load_plan
+from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
+
+
+PREFIX = "gb300-early-receive-"
+TRIAL = {"plan.json", "inputs.sha256", "input-sha256.txt", "gpus.csv", "arms/allocation.json", "arms/launch-receipt.json"}
+TAILS = ("ttftMs", "meanItlMs", "responseMs", "dispatchDelayMs")
+PAIRS = (("baseline", "engineOnly"), ("routerOnly", "joint"))
+
+
+def digest(path: Path) -> str:
+    return sha256(path.read_bytes())
+
+
+def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, sequence: str) -> dict:
+    plan, plan_sha = load_plan(capture / "plan.json")
+    trial = [line.split(maxsplit=1) for line in (capture / "trial.sha256").read_text().splitlines()]
+    if (plan_sha != digest(stage / "plan.json") or digest(capture / "inputs.sha256") != digest(stage / "inputs.sha256")
+            or plan["armOrder"] != EARLY_RECEIVE_ORDERS[sequence] or plan["earlyReceiveSourcePlanSha256"] != SOURCE_PLAN
+            or len(trial) != len(TRIAL) or {name for _, name in trial} != TRIAL
+            or any(digest(capture / name) != checksum for checksum, name in trial)):
+        raise ValueError("early-receive trial does not match the sealed plan and order")
+    arms = capture / "arms"
+    launch_path = arms / "launch-receipt.json"
+    alloc = json.loads((arms / "allocation.json").read_bytes())
+    launch = json.loads(launch_path.read_bytes())
+    calibration = arms / "calibration/launch-receipt.json"
+    calibration_alloc = json.loads(calibration.with_name("allocation.json").read_bytes())
+    with (capture / "gpus.csv").open() as stream:
+        cards = list(csv.DictReader(stream, skipinitialspace=True))
+    hashes = [line.split()[0] for line in (capture / "input-sha256.txt").read_text().splitlines()]
+    if (alloc["slurmJobId"] != job or alloc["cudaVisibleDevices"] != "0,1" or alloc["vllm"] != "0.34.0"
+            or (alloc["usedGpuCount"], alloc["allocatedGpuCount"]) != (2, 4) or len(cards) != 4
+            or len({card["uuid"] for card in cards if "GB300" in card["name"]}) != 4
+            or alloc["modelConfigSha256"] != plan["modelConfigSha256"]
+            or calibration_alloc != {**alloc, "order": plan["calibrationOrder"]}
+            or launch["calibrationLaunchSha256"] != digest(calibration)
+            or not 0 < launch["calibrationStartNs"] < launch["calibrationEndNs"] <= launch["comparisonStartNs"]
+            or hashes != [*(plan["runtimeInputSha256"][name] for name in ("image", "frontendWheel", "runtimeWheel")),
+                          plan["earlyReceiveCoreSha256"]]
+            or any("Probe" in key for key in alloc)):
+        raise ValueError("early-receive A/A and A/B did not share a pinned probe-off GB300 runtime")
+
+    def checked(path: Path, names: list[str], calibration_only: bool) -> dict:
+        captures = [path.parent / name / "capture.json" for name in names]
+        for file in captures:
+            for row in json.loads(file.read_bytes())["outcomes"]:
+                if row["status"] == "completed" and (len(row["tokenIds"]) != row["emittedTokens"]
+                        or sha256(json_bytes(row["tokenIds"])) != row["tokenSha256"]):
+                    raise ValueError("a captured completion digest is inconsistent with its raw token IDs")
+        args = SimpleNamespace(captures=captures, checker=checker,
+                               output=output / ("calibration" if calibration_only else "comparison"))
+        return compare(args, plan, plan_sha, path, calibration_only=calibration_only)
+
+    aa = checked(calibration, plan["calibrationOrder"], True)
+    ab = checked(launch_path, plan["armOrder"], False)
+    quality = all(score["qualityReferenceComplete"] and all(row["qualityMismatches"] == 0
+                  for row in score["arms"].values()) for score in (aa, ab))
+    engagement = {arm: result["earlyReceive"] for arm, result in ab["gb300"]["arms"].items()}
+    return {"schemaVersion": 1, "kind": PREFIX + "order", "slurmJobId": job, "sequence": sequence, "planSha256": plan_sha,
+            "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
+            "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
+            "signedContrasts": [ab["leanVerdict"]["details"][name] for name in ("firstEngineContrast", "secondEngineContrast")],
+            "calibration": aa, "comparison": ab}
+
+
+def combine(records: list[dict]) -> dict:
+    drift = max(abs(row["signedAa"]) for row in records)
+    engaged = all(row["engagement"][candidate]["earlyDispatchedRequests"] > 0
+                  for row in records for _, candidate in PAIRS)
+    quality = all(row["qualityClear"] for row in records)
+    disjoint = not set(records[0]["gpuUuids"]).intersection(records[1]["gpuUuids"])
+    pairs = [delta for row in records for delta in row["signedContrasts"]]
+    tail_deltas = {}
+    for metric in TAILS:
+        def change(arms: dict, baseline: str, candidate: str) -> float | None:
+            old, new = (arms[name][metric]["p95"] for name in (baseline, candidate))
+            return None if old is None or new is None else new - old
+
+        for row in records:
+            counts = tail_deltas.setdefault(metric, {"calibration": [], "comparison": []})
+            counts["calibration"].append(change(row["calibration"]["arms"], "baseline", "routerOnly"))
+            counts["comparison"].extend(change(row["comparison"]["arms"], *pair) for pair in PAIRS)
+    tails_clear = all(None not in row["comparison"] + row["calibration"]
+                      and max(row["comparison"]) <= max(map(abs, row["calibration"])) for row in tail_deltas.values())
+    if quality and engaged and tails_clear and all(delta > drift for delta in pairs):
+        status = "qualified_gain"
+    elif quality and engaged and all(delta < -drift for delta in pairs):
+        status = "qualified_regression"
+    else:
+        status = "inconclusive"
+    return {"kind": PREFIX + "pair", "status": status, "jobs": [row["slurmJobId"] for row in records],
+            "qualityClear": quality, "allCandidateStartsDispatchedEarly": engaged, "distinctGpuSets": disjoint,
+            "maxAbsAa": drift, "signedContrasts": pairs, "p95ChangeMs": tail_deltas, "p95WithinAa": tails_clear}
+
+
+def collect_order(state: Path, sequence: str) -> dict | None:
+    tracker = state / (PREFIX + sequence + ".json")
+    if not tracker.is_file():
+        return None
+    job = json.loads(tracker.read_bytes())
+    identifier = job["jobId"]
+    if not identifier.isascii() or not identifier.isdecimal() or job["sequence"] != sequence:
+        raise ValueError("invalid early-receive allocation tracker")
+    target = state / (PREFIX + sequence) / identifier
+    target.mkdir(parents=True, exist_ok=True)
+    with (target / "collect.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return None
+        job = json.loads(tracker.read_bytes())
+        if job["jobId"] != identifier or job["collection"] in {"check_failed", "job_failed"}:
+            return None
+        saved = target / "checked/results.json"
+        if job["collection"] == "checked":
+            if digest(saved) != job["resultSha256"]:
+                raise ValueError("retained early-receive result digest changed")
+            return json.loads(saved.read_bytes())
+        stage = Path(job["staging"])
+        if digest(stage / "inputs.sha256") != job["inputsManifestSha256"] or digest(stage / "plan.json") != job["planSha256"]:
+            raise ValueError("the tracked early-receive packet changed")
+        raw = subprocess.run([*SSH, f"sacct -X -j {identifier} -n -P -o JobIDRaw,State,ExitCode,NodeList"],
+                             capture_output=True, check=True, text=True, timeout=90).stdout
+        rows = [line.split("|") for line in raw.splitlines() if line.startswith(identifier + "|")]
+        if len(rows) != 1:
+            return None
+        _, status, code, node = rows[0]
+        status = status.split()[0].rstrip("+")
+        job.update(state=status, node=node, exitCode=code, updatedAt=now())
+        if status in TERMINAL and (status, code) != ("COMPLETED", "0:0"):
+            job["collection"] = "job_failed"
+        write_json(tracker, job)
+        if (status, code) != ("COMPLETED", "0:0"):
+            return None
+        captures = target / "captures"
+        with TemporaryDirectory(dir=target) as folder:
+            temp = Path(folder)
+            if not captures.exists():
+                archive = temp / "capture.tar.gz"
+                with archive.open("wb") as output:
+                    subprocess.run([*SSH, f"cd {RUNTIME}/codesign-{identifier} && sha256sum --strict -c trial.sha256 >/dev/null "
+                                    f"&& tar -czf - trial.sha256 {' '.join(sorted(TRIAL))} arms"],
+                                   stdout=output, stderr=subprocess.PIPE, check=True, timeout=240)
+                with tarfile.open(archive) as bundle:
+                    bundle.extractall(temp / "captures", filter="data")
+                (temp / "captures").rename(captures)
+            checked = temp / "checked"
+            try:
+                result = verify(captures, stage, checked, ROOT / ".lake/build/bin/dyno-lean", identifier, sequence)
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                write_json(target / "error.json", {"message": str(error)})
+                job.update(collection="check_failed", updatedAt=now())
+            else:
+                write_json(checked / "results.json", result)
+                checked.rename(saved.parent)
+                job.update(collection="checked", result=str(saved), resultSha256=digest(saved), updatedAt=now())
+            write_json(tracker, job)
+        return result if job["collection"] == "checked" else None
+
+
+def collect(state: Path) -> None:
+    rows = [collect_order(state, sequence) for sequence in EARLY_RECEIVE_ORDERS]
+    if all(rows):
+        result = combine(rows)
+        pair = state / (PREFIX + "pair.json")
+        if not pair.exists() or json.loads(pair.read_bytes()) != result:
+            write_json(pair, result)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
+    collect(parser.parse_args().state)

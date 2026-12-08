@@ -1,0 +1,135 @@
+"""Bounded experiment overlay for the pinned vLLM EngineCore."""
+
+import json
+import os
+from pathlib import Path
+from threading import Thread
+
+from dynosim.capture import json_bytes, sha256
+from .vllm_nixl_receive_probe import CORE_SOURCE_SHA256, patch_source
+
+
+BEFORE = "early-receive-before.json"
+AFTER = "early-receive-after.json"
+FIELDS = ("receiveBatches", "copyPending", "earlyBatches", "earlyRequests", "earlyDispatchedRequests")
+
+
+class ReceiveGate:
+    def __init__(self, mode: str, fifo: Path, output: Path):
+        self.enabled = mode == "1"
+        self.fifo, self.output = fifo, output
+        self.copy_pending = 0
+        self.early = (0, 0, 0)
+        from vllm.v1.executor.uniproc_executor import AsyncOutputFuture
+        from vllm.v1.request import RequestStatus
+        from vllm.v1.worker.gpu.async_utils import AsyncOutput
+
+        self.future_type = AsyncOutputFuture
+        self.output_type = AsyncOutput
+        self.waiting = RequestStatus.WAITING_FOR_REMOTE_KVS
+        Thread(target=self.snapshot, daemon=True, name="dyno-lean-early-receive").start()
+
+    @classmethod
+    def from_env(cls):
+        mode = os.environ.get("DYNO_LEAN_EARLY_RECEIVE")
+        if mode is None:
+            return None
+        if mode not in {"0", "1"}:
+            raise ValueError("expected early receive setting 0 or 1")
+        return cls(mode, Path(os.environ["DYNO_LEAN_EARLY_RECEIVE_FIFO"]),
+                   Path(os.environ["DYNO_LEAN_EARLY_RECEIVE_OUTPUT"]))
+
+    def snapshot(self) -> None:
+        for name in (BEFORE, AFTER):
+            with self.fifo.open("rb", buffering=0) as command:
+                if command.read(1) != b"F":
+                    return
+            target = self.output / name
+            temp = target.with_suffix(".tmp")
+            batches, requests, dispatched = self.early
+            pending = self.copy_pending
+            counts = {"receiveBatches": pending + batches, "copyPending": pending,
+                      "earlyBatches": batches, "earlyRequests": requests, "earlyDispatchedRequests": dispatched}
+            temp.write_bytes(json_bytes({"schemaVersion": 1, "enginePid": os.getpid(),
+                                         "enabled": self.enabled, "counts": counts}))
+            temp.replace(target)
+
+    def ready_requests(self, engine) -> frozenset[str] | None:
+        if not self.enabled or not engine.batch_queue or len(engine.batch_queue) != 1 or engine.check_for_draft_tokens:
+            return None
+        future = engine.batch_queue[-1][0]
+        if type(future) is not self.future_type:
+            return None
+        output = future.async_output
+        if type(output) is not self.output_type or output.pending_aux_output is not None or output._has_fault is not None:
+            return None
+        kv = output.get_kv_connector_output()
+        if not kv or not kv.finished_recving or kv.finished_sending or kv.failed_recving or kv.invalid_block_ids:
+            return None
+        requests = engine.scheduler.requests
+        if any(req not in requests or requests[req].status != self.waiting for req in kv.finished_recving):
+            return None
+        if not output.copy_event.query():
+            self.copy_pending += 1
+            return None
+        return frozenset(kv.finished_recving)
+
+    def record_drained(self, requests: int) -> None:
+        batches, drained, dispatched = self.early
+        self.early = (batches + 1, drained + requests, dispatched)
+
+    def record_dispatch(self, requests: int) -> None:
+        batches, drained, dispatched = self.early
+        self.early = (batches, drained, dispatched + requests)
+
+
+def compose_core(source: Path) -> bytes:
+    raw = source.read_bytes()
+    if sha256(raw) != CORE_SOURCE_SHA256:
+        raise ValueError("EngineCore does not match the measured GB300 image source")
+    code = raw.decode()
+    imports = "import vllm.envs as envs"
+    init = "        self.async_scheduling = vllm_config.scheduler_config.async_scheduling"
+    start = code.index("    def step_with_batch_queue(")
+    end = code.index("    def _process_aborts_queue(", start)
+    header = "        self,\n    ) -> tuple[dict[int, EngineCoreOutputs] | None, bool]:"
+    has_work = "        if self.scheduler.has_requests():"
+    after_execute = "            if not self.is_mm_encoder_only:"
+    batch = patch_source(code[start:end].replace("    def step_with_batch_queue", "def step_with_batch_queue", 1), (
+        (header, header.replace("self,", "self, *, receive_only: bool = False, early_receives: frozenset[str] = frozenset(),")),
+        (has_work, "        if not receive_only and self.scheduler.has_requests():"),
+        (after_execute, "            if early_receives:\n"
+                        "                self._early_receive.record_dispatch(len(early_receives.intersection(scheduler_output.num_scheduled_tokens)))\n"
+                        + after_execute),
+    ), source.name).decode()
+    code = code[:start] + "    " + batch + code[end:]
+    step = "        outputs, model_executed = self.step_fn()"
+    return patch_source(code, (
+        (imports, "from experiments.vllm_early_receive import ReceiveGate\n" + imports),
+        (init, init + "\n        self._early_receive = ReceiveGate.from_env()"),
+        (step, "        gate = self._early_receive\n"
+               "        if gate is not None and (receives := gate.ready_requests(self)):\n"
+               "            ready_outputs, _ = self.step_with_batch_queue(receive_only=True)\n"
+               "            gate.record_drained(len(receives))\n"
+               "            for ready_output in ready_outputs.items() if ready_outputs else ():\n"
+               "                self.output_queue.put_nowait(ready_output)\n"
+               "            outputs, model_executed = self.step_with_batch_queue(early_receives=receives)\n"
+               "        else:\n    " + step),
+    ), source.name)
+
+
+def observed_delta(directory: Path, expected: bool) -> dict:
+    initial, final = [json.loads((directory / name).read_bytes()) for name in (BEFORE, AFTER)]
+    for row in (initial, final):
+        counts = row["counts"]
+        if (row["schemaVersion"] != 1 or row["enabled"] is not expected or type(row["enginePid"]) is not int
+                or row["enginePid"] <= 0 or counts.keys() != set(FIELDS)
+                or any(type(value) is not int or value < 0 for value in counts.values())):
+            raise ValueError("invalid early-receive counter snapshot")
+    counts = {key: final["counts"][key] - initial["counts"][key] for key in FIELDS}
+    if (initial["enginePid"] != final["enginePid"] or min(counts.values()) < 0 or (not expected and any(counts.values()))
+            or counts["receiveBatches"] != counts["copyPending"] + counts["earlyBatches"]
+            or counts["earlyBatches"] > counts["earlyRequests"]
+            or counts["earlyDispatchedRequests"] > counts["earlyRequests"]):
+        raise ValueError("inconsistent early-receive accounting")
+    return counts

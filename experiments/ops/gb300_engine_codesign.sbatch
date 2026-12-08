@@ -39,6 +39,11 @@ if [[ -n ${DYNO_LEAN_GB300_PROBE_DIR:-} ]]; then
         fi
     fi
 fi
+if [[ -n ${DYNO_LEAN_GB300_EARLY_RECEIVE_CORE:-} ]]; then
+    test -z "${DYNO_LEAN_GB300_PROBE_DIR:-}"
+    sha256sum "$DYNO_LEAN_GB300_EARLY_RECEIVE_CORE" >> "$output/input-sha256.txt"
+    mounts+=",$DYNO_LEAN_GB300_EARLY_RECEIVE_CORE:/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/core.py:ro"
+fi
 nvidia-smi --query-gpu=name,uuid,driver_version --format=csv > "$output/gpus.csv"
 srun --nodes=1 --ntasks=1 --mpi=none --container-image="$image" --no-container-mount-home \
     --container-workdir=/runner \

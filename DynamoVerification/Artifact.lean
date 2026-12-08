@@ -322,8 +322,12 @@ private def optionalDigest (json : Json) (key : String) : Except String (Option 
 private def checkCoDesign (workload observations : Json) : Except String Verdict := do
   let kind := (workload.getObjVal? "kind").toOption
   let replicated := kind == some (toJson "router-replication-workload")
+  let replicatedEngine := kind == some (toJson "engine-replication-workload")
   let calibration := kind == some (toJson "router-calibration-workload")
-  header workload (if calibration then "router-calibration-workload" else if replicated then "router-replication-workload" else "codesign-workload")
+  let calibrationEngine := kind == some (toJson "engine-calibration-workload")
+  header workload (if calibration then "router-calibration-workload" else if replicated then "router-replication-workload"
+    else if replicatedEngine then "engine-replication-workload" else if calibrationEngine then "engine-calibration-workload"
+    else "codesign-workload")
   header observations "codesign-observations"
   let limits : EngineReplay.Limits := ⟨← field workload "ttftUs", ← field workload "meanItlUs"⟩
   let work : CoDesign.Workload := ⟨limits, ← field workload "responseUs", ← field workload "windowUs",
@@ -339,10 +343,12 @@ private def checkCoDesign (workload observations : Json) : Except String Verdict
   let routerChange ← nonemptyField workload "routerCandidate"
   let engineBase ← nonemptyField workload "engineBaseline"
   let engineChange ← nonemptyField workload "engineCandidate"
-  if routerBase == routerChange || (if replicated || calibration then engineBase != engineChange else engineBase == engineChange) then
+  if (routerBase == routerChange) != (replicatedEngine || calibrationEngine) ||
+    (if replicated || calibration then engineBase != engineChange else engineBase == engineChange) then
     throw "invalid router and engine identities for the declared design"
   let arms : List (String × String × String) := if calibration then [
-    ("baseline", routerBase, engineBase), ("engineOnly", routerBase, engineBase)] else [
+    ("baseline", routerBase, engineBase), ("engineOnly", routerBase, engineBase)] else if calibrationEngine then [
+    ("baseline", routerBase, engineBase), ("routerOnly", routerBase, engineBase)] else [
     ("baseline", routerBase, engineBase), ("routerOnly", routerChange, engineBase),
     ("engineOnly", routerBase, engineChange), ("joint", routerChange, engineChange)]
   let mut counted : List Int := []
@@ -370,7 +376,7 @@ private def checkCoDesign (workload observations : Json) : Except String Verdict
         ("qualityQualified", toJson (CoDesign.referenceValidatedCount completeReference mismatches score))]
       else []
     breakdown := breakdown ++ [(name, Json.mkObj (detail ++ quality))]
-  if calibration then
+  if calibration || calibrationEngine then
     let [first, second] := counted | throw "expected two same-policy calibration arms"
     return ⟨.accepted, "same_policy_ledgers_conform", [
       ("offeredPerArm", toJson work.offered.length), ("gpuMicrosecondsPerArm", toJson (work.windowUs * work.gpuCount)),
@@ -383,6 +389,11 @@ private def checkCoDesign (workload observations : Json) : Except String Verdict
       ("offeredPerArm", toJson work.offered.length), ("gpuMicrosecondsPerArm", toJson (work.windowUs * work.gpuCount)),
       ("qualityReferenceComplete", toJson completeReference), ("arms", Json.mkObj breakdown),
       ("firstRouterContrast", toJson (router - base)), ("secondRouterContrast", toJson (both - engine))], none⟩
+  if replicatedEngine then
+    return ⟨.accepted, "replicated_engine_ledgers_conform", [
+      ("offeredPerArm", toJson work.offered.length), ("gpuMicrosecondsPerArm", toJson (work.windowUs * work.gpuCount)),
+      ("qualityReferenceComplete", toJson completeReference), ("arms", Json.mkObj breakdown),
+      ("firstEngineContrast", toJson (engine - base)), ("secondEngineContrast", toJson (both - router))], none⟩
   return ⟨.accepted, "codesign_ledgers_conform", [
     ("offeredPerArm", toJson work.offered.length), ("gpuMicrosecondsPerArm", toJson (work.windowUs * work.gpuCount)),
     ("qualityReferenceComplete", toJson completeReference),

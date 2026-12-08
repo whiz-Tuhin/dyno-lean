@@ -13,7 +13,7 @@ import re
 import subprocess
 
 from . import (
-    campaign_loop, collect_conditional_length_holdout, collect_conditional_trial, collect_gb300_nixl_receive,
+    campaign_loop, collect_conditional_length_holdout, collect_conditional_trial, collect_early_receive, collect_gb300_nixl_receive,
     collect_loaded_decode_readiness, collect_rubin_agentx_prep, collect_rubin_agentx_serving,
     collect_rubin_budget, collect_rubin_scheduler_issue, collect_short_load_build, collect_trtllm_prefill_overlap,
     collect_trtllm_stock_reference,
@@ -52,7 +52,7 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": (collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
+    "kernels": (collect_early_receive.PREFIX, collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": (SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-", "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
@@ -70,7 +70,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "submissionValid", "replay", "qualitySmoke", "completedPhaseReceipts", "bothQualified",
                   "status", "loadedOffersPerPhase", "isolatedChecksExact", "reproducedAlternatives",
                   "boundedOffers", "medianNs", "workerAndSchedulerReportedSamePid", "engineStepPaths", "receiveBoundaryLeanVerdict",
-                  "receivedInLaterStep")
+                  "receivedInLaterStep", "engagement", "maxAbsAa", "p95WithinAa", "allCandidateStartsDispatchedEarly")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 
@@ -81,6 +81,7 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
                                      collect_rubin_budget.EXPERIMENT, collect_rubin_agentx_prep.EXPERIMENT,
                                      collect_rubin_agentx_serving.EXPERIMENT, collect_gb300_nixl_receive.KIND,
                                      collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.QUEUE_KIND,
+                                     *(collect_early_receive.PREFIX + sequence for sequence in ("abba", "baab")),
                                      *(prefix + seq for prefix in (collect_conditional_length_holdout.PREFIX,
                                                                    SHORT_LOAD_EXPERIMENT + "-")
                                        for seq in ("abba", "baab")))]
@@ -130,6 +131,9 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_trtllm_stock_reference.EXPERIMENT).glob("*/results.json"))[-3:])
     hardware.extend(sorted((state / collect_rubin_scheduler_issue.KIND).glob("*/results.json"))[-3:])
     hardware.extend(sorted((state / collect_short_load_build.TRACKER).glob("*/same-wheel-recipe.json"))[-3:])
+    early_pair = state / (collect_early_receive.PREFIX + "pair.json")
+    if early_pair.is_file():
+        hardware.append(early_pair)
     return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving + hardware
 
 
@@ -244,7 +248,7 @@ def run(state: Path) -> int:
         for lane in (collect_conditional_trial, collect_trtllm_prefill_overlap, collect_trtllm_stock_reference,
                      collect_conditional_length_holdout, collect_rubin_budget, collect_short_load_build,
                      collect_rubin_agentx_prep, collect_rubin_agentx_serving, collect_rubin_scheduler_issue,
-                     collect_gb300_nixl_receive):
+                     collect_gb300_nixl_receive, collect_early_receive):
             try:
                 lane.collect(state)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:

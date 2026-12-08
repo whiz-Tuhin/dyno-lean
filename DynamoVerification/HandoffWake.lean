@@ -25,6 +25,17 @@ theorem noWakeAfterReadiness (blocks : Nat) (before after : State) (attempt : Na
     notifyOnCompletion blocks before after attempt = false := by
   simp [notifyOnCompletion, alreadyReady]
 
+/-- A completed copy permits early consumption only for a ready, current reservation. -/
+def canConsumeEarly (blocks : Nat) (state : State) (attempt : Nat) (copyComplete : Bool) : Bool :=
+  copyComplete && attemptReady blocks state attempt
+
+theorem earlyConsumeNeedsCopyAndAttempt (blocks : Nat) (state : State) (attempt : Nat) (copied : Bool)
+    (eligible : canConsumeEarly blocks state attempt copied = true) :
+    copied = true ∧ state.current = some attempt := by
+  have guard : copied = true ∧ attemptReady blocks state attempt = true := by
+    simpa [canConsumeEarly] using eligible
+  exact ⟨guard.1, (Bool.and_eq_true_iff.mp guard.2).1 |> beq_iff_eq.mp⟩
+
 /-- Check the whole trace, then identify verified receives that make the current prefix ready. -/
 def notifications (blocks capacity : Nat) (events : List TimedEvent) : Option (List (Nat × Nat)) := do
   let _ ← (check blocks capacity events).toOption

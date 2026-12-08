@@ -15,6 +15,7 @@ from .collect_conditional_length_holdout import PREFIX as HOLDOUT_PREFIX
 from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
+from .collect_early_receive import PREFIX as EARLY_RECEIVE
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
@@ -396,6 +397,19 @@ def snapshot(state: Path) -> dict:
                               "engineStepPaths", "receiveBoundaryLeanVerdict", "receivedInLaterStep")
                     job["result"] = {key: receipt[key] for key in fields if key in receipt}
             hardware_checks.append({"title": title, **job})
+    for order in ("abba", "baab"):
+        kind = EARLY_RECEIVE + order
+        if job := cluster_job(state, kind + ".json"):
+            tracker = read(state / (kind + ".json"))
+            job["collection"] = tracker.get("collection")
+            if job["collection"] == "checked":
+                checked = linked_result(state, kind, job, tracker)
+                if checked.get("kind") == EARLY_RECEIVE + "order":
+                    job["result"] = {key: checked[key] for key in ("qualityClear", "engagement", "signedAa", "signedContrasts")}
+                    job["result"]["arms"] = checked["comparison"]["arms"]
+            hardware_checks.append({"title": "GB300 early receive " + order.upper(), **job})
+    if pair := read(state / (EARLY_RECEIVE + "pair.json")):
+        hardware_checks.append({"title": "GB300 early receive replication", "state": "COMPLETED", "collection": "checked", "result": pair})
     if job := cluster_job(state, TRT_STOCK_REFERENCE + ".json"):
         tracker = read(state / (TRT_STOCK_REFERENCE + ".json"))
         if tracker.get("collection") == "checked":

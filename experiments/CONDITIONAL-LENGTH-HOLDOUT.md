@@ -54,6 +54,10 @@ On GB300 job `4086377`, all 720 exact-output receives were retrieved in a later 
 
 This points to a candidate that retrieves an already-ready receive-bearing result before scheduling another batch. Qualify engagement without blocking on a pending result. Preserve the full scheduler output and abort ordering, then test in both run orders against the same stock workload with exact output checks and the full client latency limits. One instrumented stock allocation supports the timing diagnosis. The performance effect depends on how early retrieval changes batch composition, GPU overlap, and the tail latency of other requests.
 
+The early-receive comparison uses the pinned EngineCore overlay in both modes. The candidate inspects only a lone, receive-bearing async batch whose output copy event has already completed. Every included receive must still belong to a request waiting for remote KV. Failed receives, invalid blocks, send completions, auxiliary output, and speculative decoding use the regular path. The candidate calls the stock retrieval, abort, and `update_from_output` path before scheduling the next batch. Its counters distinguish early retrieval from dispatching the same request in that next batch. [Overlay and counter contract](vllm_early_receive.py)
+
+The sealed workload runs fresh A/A starts followed by ABBA on one allocation and BAAB on another, always at P512/D512 with the original 720 offers. Lean independently scores all six ledgers per allocation from the exact reference and client limits. The pair qualifies when all four signed goodput differences exceed the larger absolute A/A difference, both candidates in each allocation dispatch receives early, and client p95 regressions stay within the corresponding observed A/A ranges. The counters establish model submission and do not timestamp the first device instruction. [Packet builder](prepare_early_receive.py) · [Collector and verdict](collect_early_receive.py)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh
