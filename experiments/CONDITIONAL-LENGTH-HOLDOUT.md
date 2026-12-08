@@ -308,6 +308,14 @@ The mixed-context crossover uses 48 prompts, six each at **64, 256, 263, 264, 26
 
 The original all-offer gate still governs a gain, including at least half of forwards replaying a full graph in every candidate arm. This experiment additionally checks that the trace accounts for every measured forward, confirms that candidate capture used the bound, and requires an observed eager fallback in each candidate arm. The receipt reports p95 latency separately for requests that fit their entire prompt and requested output within 272 and for larger requests. These cohort measurements diagnose the result. A claim about mixed-length co-batching requires actual batches that contain both kinds of request. [Trace and pair checks](collect_early_receive.py)
 
+#### Matched mixed-context result on GB300
+
+Two isolated eager starts agreed on all 48 prompts at a 4,096-token service limit. The loaded jobs `4093764` and `4093765` then completed all **2,880 offers**. Lean accepted the recorded context guard in every arm. Every graph replay fit the 272-token capture bound, and each oversized batch ran eagerly. The candidate replayed graphs on **320 of 1,825 forwards (17.5%)**. **1,452 of 1,505 eager fallbacks** contained requests on both sides of the bound. [Isolated eager reference](results/gb300-qwen8b-mixed-output-reference-4093646.json) · [Loaded ABBA](results/gb300-early-receive-qwen8b-guarded-graph-abba-4093764.json) · [Loaded BAAB](results/gb300-early-receive-qwen8b-guarded-graph-baab-4093765.json)
+
+The four matched eager-versus-graph comparisons had **zero token differences across 960 paired offers**. All twelve arms, including the fresh eager A/A controls, changed **10 of 240 outputs** against the isolated reference. The same 256-token and 64-token prompts changed at output positions two and four in all five repeats. The inter-token p95 change stayed between **0.33 ms faster and 0.16 ms slower**, inside the **0.40 ms** eager variation. One comparison also exceeded the first-token guard. The performance verdict is **inconclusive**. [Checked mixed-context pair](results/gb300-early-receive-qwen8b-guarded-graph-pair-4093764-4093765.json)
+
+The next scheduler comparison can keep short-lived, graph-eligible requests in separate decode batches while preserving a bounded wait for older long requests. Both arms should keep the mixed arrival schedule and the 4,096-token service limit. Separately, rerunning the two sensitive prompts with controlled co-batch lengths can test whether their token differences track the attention shape or another part of loaded serving. The isolated reference stays fixed for performance qualification.
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

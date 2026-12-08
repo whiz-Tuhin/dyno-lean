@@ -356,6 +356,8 @@ With a 4,096-token limit, each graph arm changed **30 of 240 outputs**. Setting 
 
 A fresh run disabled early receive in both arms and passed. P95 inter-token latency fell from about **25 ms to 3.8 ms** and every output matched. Lean checked that the gain was larger than the variation between fresh eager starts, while graph replay, goodput, and the other latency thresholds held. [Checked graph-only result](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-graph-only-result-on-gb300)
 
+For mixed lengths, imagine a batch with one 64-token request and one 512-token request. The worker can serve both with its 4,096-token limit. The 512-token request exceeds the captured graph's bound, so that particular batch runs eagerly. On GB300 this happened often enough that only **17.5%** of candidate forwards replayed the graph. Lean checked the recorded batch lengths and confirmed that every replay fit. Separately, the output check found that eager and graph decode agreed with each other under load, while both changed the same two prompts against isolated eager. Those checks tell us to study batching before treating the short-only gain as a mixed-workload gain. [Checked mixed-context result](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-mixed-context-result-on-gb300)
+
 ## KV-transfer planning
 
 A worker can sometimes borrow cached prompt state instead of calculating it again. Dynamo builds a short list of places to fetch it from. If two eligible sources already cover more of the missing prompt than a third, the third can sometimes be skipped. Ties matter because the later source might win the deterministic tie-break.
