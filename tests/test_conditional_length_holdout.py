@@ -25,7 +25,7 @@ class ConditionalHoldoutTest(unittest.TestCase):
         from experiments.gb300_handoff_metrics import CONDITIONAL_ORDERS
         cells = [[{"static": "remote", "load": "local"}], [{"static": "local", "load": "remote"}]]
         first = {"order": CONDITIONAL_ORDERS[0], "slurmJobId": "1", "sourceBuildReceiptSha256": "same",
-                 "qualityClear": True, "signedAa": -6, "signedContrasts": [8, 9], "routeCells": cells}
+                 "qualityClear": True, "routeQualificationErrors": {}, "signedAa": -6, "signedContrasts": [8, 9], "routeCells": cells}
         second = {**first, "order": CONDITIONAL_ORDERS[1], "slurmJobId": "2", "signedAa": 7}
         self.assertTrue(combined(first, second)["loadAboveAaInBothOrders"])
         self.assertFalse(combined(first, {**second, "signedContrasts": [7, 22]})["loadAboveAaInBothOrders"])

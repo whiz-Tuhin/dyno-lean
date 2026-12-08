@@ -51,7 +51,7 @@ def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
         raise ValueError("missing precedential same-policy calibration")
     geometry = None
     jobs = set()
-    scores, routes, branches = {}, {}, {}
+    scores, routes, branches, route_errors = {}, {}, {}, {}
     offers = {row["id"]: row for row in plan["requests"]}
     for block, names, folder in (("calibration", plan["calibrationOrder"], cal), ("comparison", plan["armOrder"], arms)):
         alloc = json.loads((folder / "allocation.json").read_bytes())
@@ -77,8 +77,12 @@ def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
                 raise ValueError("worker commands, KV geometry or warmup changed")
             geometry = current
             mode = "conditional" if name in ("routerOnly", "joint") else "static"
-            routes[key] = audit(scope, name, mode, arms_root=folder)
-            traces, _ = frontend_trace(folder / name / "frontend-request", offers)
+            try:
+                routes[key] = audit(scope, name, mode, arms_root=folder)
+                traces, _ = frontend_trace(folder / name / "frontend-request", offers)
+            except (KeyError, ValueError) as error:
+                route_errors[key] = str(error)
+                continue
             branches[key] = {i: "remote" if row["worker"].get("prefill_worker_id") is not None else "local" for i, row in traces.items()}
     if len(jobs) != 1 or not next(iter(jobs)).isdigit():
         raise ValueError("calibration and comparison must share one Slurm allocation")
@@ -88,6 +92,9 @@ def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
     for control, candidate in (("baseline", "routerOnly"), ("engineOnly", "joint")):
         score = scores["comparison"]["arms"]
         diff.append(score[candidate]["qualified"] - score[control]["qualified"])
+        if f"comparison/{control}" not in branches or f"comparison/{candidate}" not in branches:
+            cells.append([])
+            continue
         counts = Counter()
         previous = "first"
         for i, offer in offers.items():
@@ -97,7 +104,7 @@ def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
         cells.append([{"previous": a, "tokens": b, "static": c, "load": d, "offers": n}
                       for (a, b, c, d), n in sorted(counts.items())])
     return {"slurmJobId": jobs.pop(), "planSha256": digest, "order": plan["armOrder"], "sourceBuildReceiptSha256": plan["sourceBuildReceiptSha256"],
-            "qualityClear": quality, "signedAa": aa, "signedContrasts": diff, "routeCells": cells, "serving": scores, "routes": routes}
+            "qualityClear": quality, "routeQualificationErrors": route_errors, "signedAa": aa, "signedContrasts": diff, "routeCells": cells, "serving": scores, "routes": routes}
 
 
 def combined(first: dict, second: dict) -> dict:
@@ -106,7 +113,7 @@ def combined(first: dict, second: dict) -> dict:
         raise ValueError("expected independent ABBA and BAAB allocations using the same private wheel pair")
     drift = max(abs(row["signedAa"]) for row in (first, second))
     divergent = all(any(c["static"] != c["load"] for c in group) for row in (first, second) for group in row["routeCells"])
-    qualifies = divergent and all(row["qualityClear"] and all(delta > drift for delta in row["signedContrasts"])
+    qualifies = divergent and all(not row["routeQualificationErrors"] and row["qualityClear"] and all(delta > drift for delta in row["signedContrasts"])
                                   for row in (first, second))
     return {"maxObservedAbsoluteAa": drift, "routesDivergedEveryComparison": divergent, "loadAboveAaInBothOrders": qualifies,
             "allocations": [first, second]}
