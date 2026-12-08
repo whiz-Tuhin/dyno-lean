@@ -167,7 +167,7 @@ The first GB300 run replayed one request at a time. All 32 split requests joined
 
 ## vLLM prefill budget
 
-Before a model can generate an answer, it has to process the prompt. That stage is called **prefill**. vLLM has a per-step token budget. Think of this as how many pieces of work can fit on one trip. At load, a small budget can force long prompts to wait across several steps while new work keeps arriving.
+Before a model can generate an answer, it has to process the prompt. That stage is called **prefill**. The vLLM scheduler's token budget limits how much work it can schedule in one step. At load, a small budget can force long prompts to wait across several steps while new work keeps arriving.
 
 ```mermaid
 flowchart LR
@@ -373,7 +373,7 @@ The SCALA result uses a Lean certificate. The other rows use the evidence approa
 
 ## Learn Lean by running a small experiment
 
-Open the [runnable tutorial](LEARN-LEAN.md) for types, tactics, and examples from mathematics. The following small example is a bridge from arithmetic to a systems rule. `Nat` is the type of whole numbers starting at zero. A line with `#eval` runs the function on concrete inputs. The word `theorem` introduces a claim, and `:=` separates the claim from the proof Lean must check.
+Open the [runnable tutorial](LEARN-LEAN.md) for types, tactics, and examples from mathematics. This example expresses a queue rule as a comparison between two numbers. `Nat` is the type of whole numbers starting at zero. A line with `#eval` runs the function on concrete inputs. The word `theorem` introduces a claim, and `:=` separates the claim from the proof Lean must check.
 
 ```lean
 import Std
@@ -414,7 +414,7 @@ flowchart LR
 
 An AI agent can write a candidate patch, propose edge cases, or attempt a proof. The controller supplies the inputs, runs the checker, and times the code. If you use these checks as feedback for an agent, reward it for passing fixed correctness rules and improving a held-out measurement. Hold the offered workload and acceptance criteria outside the candidate's control. Otherwise an agent could improve its score by dropping slow requests, weakening the checker, or optimizing only the prompts it has already seen.
 
-The best next experiments build on the gaps the campaign found.
+The next experiments target gaps in the current evidence.
 
 | What to improve next | What to check | What to measure |
 | --- | --- | --- |
@@ -432,6 +432,6 @@ The best next experiments build on the gaps the campaign found.
 | Lean proof and matching native traces | Which rule holds in the model, and whether the real code followed it on the tested inputs. |
 | Paired CPU benchmark | How much faster or slower the touched operation was for a specified input. |
 | Full Dynamo HTTP run with Mocker | What happened to request latency and throughput across real serving and routing code with modeled workers. |
-| Matched GPU serving run | What changed for an actual model, hardware configuration, and workload. For the planned AgentX comparison, that means valid baseline and candidate profiles with the same inputs and verified runtime builds. |
+| Matched GPU serving run | What changed for an actual model, hardware configuration, and workload. For AgentX, compare valid baseline and candidate profiles with the same inputs and verified runtime builds. |
 
 For a first exercise, move the queue deadline from **10 ns** to **11 ns** and leave the slot opening at **10 ns**. Predict whether either callback order will expire the request at 10 ns. Then read `takeExpired` in the Lean model and check which comparison changed. [Lean queue model](DynamoVerification/AdmissionQueue.lean) · [Learn Lean with runnable examples](LEARN-LEAN.md) · [Experiment index](experiments/README.md)
