@@ -1,0 +1,465 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "checked_device_diagnostic",
+  "jobs": [
+    "4094515",
+    "4094519"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "72896b75444683c73d6282f82f6cf315d3d1e3fda1abfcf19930b9f07381d409",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "earlyReceiveModelReferenceSha256": "f48da1b91a4fff3beb1a3dced17b63fd7e8edcdd9c781fea716ced536db78563",
+    "captureStreamDetails": true,
+    "earlyReceiveGraphRunnerSha256": "209f5ebf5234c044ca6217798e04253d99ba463030ea632d040af9be13535caa",
+    "earlyReceiveGraphContextCap": 272,
+    "decodeGraphWithoutEarlyReceive": true,
+    "decodeGraphAttribution": {
+      "kind": "short-graph-attribution-cohort",
+      "offers": 240,
+      "orderedOffersSha256": "b5597d77a3aefa02847a829d44f2c9ff133d6e901a89ccea481b8a14e3374d95",
+      "schemaVersion": 1,
+      "sourceControls": [
+        {
+          "arm": "baseline",
+          "captureSha256": "4535a85ccc1d29d8ac3afea78a9e85291404ccaec7670fe51663b9da8b6560bf",
+          "checkedReceiptSha256": "fe207a8acac0e0c8d6fdfebee33ea2e274ccf59874dd15b6d19eac1bb946cd95",
+          "slurmJobId": "4093529"
+        },
+        {
+          "arm": "routerOnly",
+          "captureSha256": "5768274f16e9700151d58709f73019482302164c719c8fc77eedbe376991f91e",
+          "checkedReceiptSha256": "fe207a8acac0e0c8d6fdfebee33ea2e274ccf59874dd15b6d19eac1bb946cd95",
+          "slurmJobId": "4093529"
+        },
+        {
+          "arm": "baseline",
+          "captureSha256": "ea28b11f5e7d4bf5efcd11fc0de540fe5ea0759cb2ca234110c78c5966653ffe",
+          "checkedReceiptSha256": "5fa73979514b0d6c20cd45363c7365022b7617750b691c5cc67325bb3872f55e",
+          "slurmJobId": "4093531"
+        },
+        {
+          "arm": "routerOnly",
+          "captureSha256": "81b76e4af41aea203722530e1f8d525d40d0d86226ed9ef6abe92ee6a7fa19c2",
+          "checkedReceiptSha256": "5fa73979514b0d6c20cd45363c7365022b7617750b691c5cc67325bb3872f55e",
+          "slurmJobId": "4093531"
+        }
+      ],
+      "tailOffers": [
+        "request-40-r00-load24-repeat1",
+        "request-41-r00-load24-repeat1",
+        "request-01-r00-load24-repeat0",
+        "request-24-r00-load24-repeat2",
+        "request-42-r00-load24-repeat2",
+        "request-36-r00-load24-repeat2",
+        "request-18-r00-load24-repeat2",
+        "request-38-r00-load24-repeat1",
+        "request-43-r00-load24-repeat2",
+        "request-32-r00-load24-repeat3",
+        "request-42-r00-load24-repeat1",
+        "request-24-r00-load24-repeat1"
+      ]
+    },
+    "decodeGraphTokenOutputSha256": "261e2411259dca37334a14e2223ea9c66d899e6e4a00b754da10efa93d7fd526",
+    "decodeGraphNativeCheckpoints": true
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": false,
+  "distinctGpuSets": true,
+  "maxAbsAa": 31,
+  "signedContrasts": [
+    123,
+    30,
+    110,
+    95
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        -7.1580000000000155,
+        3.8329999999999984
+      ],
+      "comparison": [
+        -140.549,
+        -113.71199999999999,
+        -133.28199999999998,
+        -135.365
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        -1.2718571428571437,
+        0.5040000000000013
+      ],
+      "comparison": [
+        -22.100714285714286,
+        -21.237000000000002,
+        -22.65957142857143,
+        -21.27885714285714
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        -14.839999999999975,
+        7.688000000000045
+      ],
+      "comparison": [
+        -291.751,
+        -259.587,
+        -290.737,
+        -282.42199999999997
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        -0.07400000000000001,
+        -0.06499999999999999
+      ],
+      "comparison": [
+        -0.013999999999999999,
+        -0.009999999999999995,
+        -0.07800000000000001,
+        -0.06899999999999999
+      ]
+    }
+  },
+  "p95WithinAa": true,
+  "streamTimingChecked": true,
+  "decodeGraph": {
+    "engaged": true,
+    "arms": {
+      "abba": {
+        "baseline": {
+          "FULL": 0,
+          "NONE": 403,
+          "PIECEWISE": 0
+        },
+        "engineOnly": {
+          "FULL": 1920,
+          "NONE": 0,
+          "PIECEWISE": 0
+        },
+        "joint": {
+          "FULL": 1920,
+          "NONE": 0,
+          "PIECEWISE": 0
+        },
+        "routerOnly": {
+          "FULL": 0,
+          "NONE": 413,
+          "PIECEWISE": 0
+        }
+      },
+      "baab": {
+        "baseline": {
+          "FULL": 0,
+          "NONE": 390,
+          "PIECEWISE": 0
+        },
+        "engineOnly": {
+          "FULL": 1920,
+          "NONE": 0,
+          "PIECEWISE": 0
+        },
+        "joint": {
+          "FULL": 1920,
+          "NONE": 0,
+          "PIECEWISE": 0
+        },
+        "routerOnly": {
+          "FULL": 0,
+          "NONE": 412,
+          "PIECEWISE": 0
+        }
+      }
+    },
+    "graphOutputsStableAcrossOrders": true,
+    "candidateMismatchProfiles": [
+      [],
+      [],
+      [],
+      []
+    ],
+    "controlP95MeanItlMs": 1.271857,
+    "goodputWithinControls": true,
+    "leanInputs": {
+      "schemaVersion": 1,
+      "kind": "decode-graph-comparison",
+      "tailsClear": true,
+      "runtimeClear": true,
+      "meanItlControlsNs": [
+        -1271857,
+        504000
+      ],
+      "goodputControls": [
+        16,
+        -31
+      ],
+      "contrasts": [
+        {
+          "fullGraphBatches": 1920,
+          "meanItlDeltaNs": -22100714,
+          "goodputDelta": 123
+        },
+        {
+          "fullGraphBatches": 1920,
+          "meanItlDeltaNs": -21237000,
+          "goodputDelta": 30
+        },
+        {
+          "fullGraphBatches": 1920,
+          "meanItlDeltaNs": -22659571,
+          "goodputDelta": 110
+        },
+        {
+          "fullGraphBatches": 1920,
+          "meanItlDeltaNs": -21278857,
+          "goodputDelta": 95
+        }
+      ]
+    },
+    "leanVerdict": {
+      "details": {},
+      "reason": "decode_graph_qualifies",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "captureContextCap": 272,
+    "withinCaptureBound": {
+      "abba": {
+        "calibration": [
+          {
+            "baseline": "baseline",
+            "candidate": "routerOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ],
+        "comparison": [
+          {
+            "baseline": "baseline",
+            "candidate": "engineOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          },
+          {
+            "baseline": "routerOnly",
+            "candidate": "joint",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ]
+      },
+      "baab": {
+        "calibration": [
+          {
+            "baseline": "baseline",
+            "candidate": "routerOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ],
+        "comparison": [
+          {
+            "baseline": "baseline",
+            "candidate": "engineOnly",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          },
+          {
+            "baseline": "routerOnly",
+            "candidate": "joint",
+            "comparedOffers": 240,
+            "changedOffers": 0
+          }
+        ]
+      }
+    },
+    "backendLogsSealed": true,
+    "earlyReceiveDisabled": true
+  },
+  "shortGraphAttribution": {
+    "halfShareVerdict": "inconclusive",
+    "orders": {
+      "abba": {
+        "status": "checked",
+        "sources": {
+          "baseline": {
+            "capture.json": "435ed813848fe3dd0fff6ea65048279bd1d489dd6bdfa192f2f9bf61ba7c674e",
+            "decode-native-token-timeline.json": "af7dfdd8837a47ee65d66c4f3fa4d010edfc24cf3c6e49989d75488fec1d8c07",
+            "decode-token-production.json": "a2edbe3c8df7429ea7fdf70ccce4e528073c66d9be64e0fd772d003e73c09ee5",
+            "frontend-request": "8d20ebf27729ace29610a210dee26ddf1588a6cee1e436720676f4818a857260"
+          },
+          "engineOnly": {
+            "capture.json": "99501592245880ffe6caa1cff68902d1c8ad0eded667ef7c794ea360b08bba6d",
+            "decode-native-token-timeline.json": "f1fe64b4dac17c072f2b13cb94319811718fe6c877ed9434b9b34196459063d0",
+            "decode-token-production.json": "4710de7719e50c5d23e6e34863d089d40ac217cf76ad58ee439699a4ff8bafb1",
+            "frontend-request": "8337fcccea649b20212493eec60621f0b20497f35a710c8cb94c6abce692d85e"
+          }
+        },
+        "fixedTailOffers": [
+          "request-40-r00-load24-repeat1",
+          "request-41-r00-load24-repeat1",
+          "request-01-r00-load24-repeat0",
+          "request-24-r00-load24-repeat2",
+          "request-42-r00-load24-repeat2",
+          "request-36-r00-load24-repeat2",
+          "request-18-r00-load24-repeat2",
+          "request-38-r00-load24-repeat1",
+          "request-43-r00-load24-repeat2",
+          "request-32-r00-load24-repeat3",
+          "request-42-r00-load24-repeat1",
+          "request-24-r00-load24-repeat1"
+        ],
+        "checkpoints": {
+          "baseline": {
+            "coveredOffers": 240,
+            "tailOffers": 12,
+            "batches": 403,
+            "meanTailGapsUs": {
+              "client": 25338.22619047619,
+              "modelCall": 25368.484083333333,
+              "deviceForward": 25368.414023809524,
+              "deviceCopy": 25404.076,
+              "engineRetrieved": 25342.84817857143
+            }
+          },
+          "engineOnly": {
+            "coveredOffers": 240,
+            "tailOffers": 12,
+            "batches": 1920,
+            "meanTailGapsUs": {
+              "client": 3820.690476190476,
+              "modelCall": 3400.419726190476,
+              "deviceForward": 3838.4922261904762,
+              "deviceCopy": 3839.1316666666667,
+              "engineRetrieved": 3837.82594047619
+            }
+          }
+        },
+        "meanTailGapReductionUs": {
+          "client": 21517.535714285714,
+          "modelCall": 21968.064357142855,
+          "deviceForward": 21529.92179761905,
+          "deviceCopy": 21564.944333333333,
+          "engineRetrieved": 21505.02223809524
+        }
+      },
+      "baab": {
+        "status": "checked",
+        "sources": {
+          "baseline": {
+            "capture.json": "a19c257d970928b913d007da5d3714fbe762184461c29269ca0e0e7c1151540a",
+            "decode-native-token-timeline.json": "123f023702f02ca62d1724e63f1a56563a5f71cce93286f88a27d8d04d84f2da",
+            "decode-token-production.json": "e648bbad983c58bdedbc9c389b0435d7f8ba0478e295247470d2217a12faafb0",
+            "frontend-request": "9848b7c86a4d372bbf15ad94ca8bad8c3e016981e685f3a932352ecda0c1bca3"
+          },
+          "engineOnly": {
+            "capture.json": "a6bef7fa7f1fc9e317136221ada58ff010cbda3a599bba4b62047bbec90dfac1",
+            "decode-native-token-timeline.json": "a1e46ffc184f3fbea8b6fca3d7d7f52907321389545b6f1b1a41505b9f9b36ac",
+            "decode-token-production.json": "2d2708846d72dfd9760c70af43cd7272f265fcb8dd6423f583a75b1537f94fd2",
+            "frontend-request": "83d33e5b31b9c640a02f6f1738dfc07a6339b5a98e2cf92e88c03b7652528ad4"
+          }
+        },
+        "fixedTailOffers": [
+          "request-40-r00-load24-repeat1",
+          "request-41-r00-load24-repeat1",
+          "request-01-r00-load24-repeat0",
+          "request-24-r00-load24-repeat2",
+          "request-42-r00-load24-repeat2",
+          "request-36-r00-load24-repeat2",
+          "request-18-r00-load24-repeat2",
+          "request-38-r00-load24-repeat1",
+          "request-43-r00-load24-repeat2",
+          "request-32-r00-load24-repeat3",
+          "request-42-r00-load24-repeat1",
+          "request-24-r00-load24-repeat1"
+        ],
+        "checkpoints": {
+          "baseline": {
+            "coveredOffers": 240,
+            "tailOffers": 12,
+            "batches": 390,
+            "meanTailGapsUs": {
+              "client": 26259.85714285714,
+              "modelCall": 26323.973392857144,
+              "deviceForward": 26323.869976190475,
+              "deviceCopy": 26291.306261904763,
+              "engineRetrieved": 26262.92319047619
+            }
+          },
+          "engineOnly": {
+            "coveredOffers": 240,
+            "tailOffers": 12,
+            "batches": 1920,
+            "meanTailGapsUs": {
+              "client": 3813.9285714285716,
+              "modelCall": 3397.048238095238,
+              "deviceForward": 3834.8098095238097,
+              "deviceCopy": 3835.992738095238,
+              "engineRetrieved": 3835.568261904762
+            }
+          }
+        },
+        "meanTailGapReductionUs": {
+          "client": 22445.92857142857,
+          "modelCall": 22926.925154761906,
+          "deviceForward": 22489.060166666666,
+          "deviceCopy": 22455.313523809524,
+          "engineRetrieved": 22427.35492857143
+        }
+      }
+    },
+    "profileVsUnprofiled": {
+      "withinAa": false,
+      "qualityQualified": [
+        -93,
+        0,
+        -15,
+        0
+      ],
+      "qualified": [
+        -93,
+        0,
+        -15,
+        0
+      ],
+      "p95ChangeMs": {
+        "ttftMs": [
+          25.643,
+          -1.1940000000000026,
+          -1.7280000000000086,
+          0.3549999999999969
+        ],
+        "meanItlMs": [
+          0.8709999999999987,
+          0.007285714285714118,
+          1.3871428571428588,
+          0.006428571428571228
+        ],
+        "responseMs": [
+          30.908999999999992,
+          -1.2549999999999955,
+          8.717000000000041,
+          0.402000000000001
+        ],
+        "dispatchDelayMs": [
+          0.006999999999999992,
+          0.002999999999999989,
+          -0.00899999999999998,
+          -0.018000000000000002
+        ]
+      }
+    },
+    "timingProbe": "native_checkpoints",
+    "agreesWithUninstrumentedControls": false
+  },
+  "offeredRate": 24
+}
