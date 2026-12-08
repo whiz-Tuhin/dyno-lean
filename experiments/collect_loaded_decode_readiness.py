@@ -24,9 +24,13 @@ CROSSOVER_RESULTS = "gb300-prefill-probe-crossover"
 CROSSOVER_TRACKER = f"{CROSSOVER_RESULTS}.json"
 SGLANG_RESULTS = "gb300-sglang-loaded"
 SGLANG_TRACKER = f"{SGLANG_RESULTS}.json"
+SGLANG_REVERSE_RESULTS = "gb300-sglang-loaded-reverse"
+SGLANG_REVERSE_TRACKER = f"{SGLANG_REVERSE_RESULTS}.json"
 TRTLLM_RESULTS = "gb300-trtllm-smoke"
 TRTLLM_TRACKER = f"{TRTLLM_RESULTS}.json"
 TRTLLM_IMAGE = "nvcr.io#nvidia/ai-dynamo/tensorrtllm-runtime@sha256:46e8aff664e29cb42d302f557188cba25c2adf69db46671c605424c65bcbeb30"
+RUBIN_RESULTS = "vera-rubin-long-context"
+RUBIN_TRACKER = f"{RUBIN_RESULTS}.json"
 TERMINAL = {"CANCELLED", "COMPLETED", "FAILED", "NODE_FAIL", "OUT_OF_MEMORY", "PREEMPTED", "TIMEOUT"}
 
 
@@ -77,11 +81,53 @@ def check_trtllm(captures: Path, staging: Path, _source: Path, output: Path, _ch
     return result
 
 
+def check_rubin(captures: Path, staging: Path, _source: Path, output: Path, _checker: Path) -> dict:
+    raw = (captures / "long-context.json").read_bytes()
+    context = json.loads(raw)
+    short = json.loads((captures / "probe_results.json").read_bytes())
+    with (captures / "gpus.csv").open() as inventory:
+        devices = list(csv.DictReader(inventory, skipinitialspace=True))
+    lengths = (2048, 8192, 32768, 65536) * 4
+    expected = {"rubin-near-limit": 983040, **{f"rubin-c16-{i:02}": n for i, n in enumerate(lengths)}}
+    concurrent = context["concurrent"]
+    requests = [context["nearLimit"], *concurrent]
+    overlap = min(row["finishNs"] for row in concurrent) - max(row["startNs"] for row in concurrent)
+    startup = set((captures / "serve.log").read_text().splitlines())
+    if (context.get("kind") != RUBIN_RESULTS + "-qualification" or context.get("schemaVersion") != 1
+            or context["model"] != "deepseek-ai/DeepSeek-V4.1-Flash"
+            or (context["contextLimit"], context["batchTokens"], context["concurrency"]) != (1048576, 8192, 16)
+            or len(requests) != len(expected) or {row["id"]: row["promptTokens"] for row in requests} != expected
+            or any(not 0 < row["completionTokens"] <= 8 or row["finishReason"] not in ("stop", "length")
+                   or row["startNs"] >= row["finishNs"] for row in requests)
+            or context["nearLimit"]["finishNs"] > min(row["startNs"] for row in concurrent)
+            or overlap <= 0 or context["sharedWindowMs"] != overlap / 1e6
+            or not {"profile=long-context", "context_limit=1048576", "max_sequences=16"} <= startup
+            or len(devices) != 4 or len({row["uuid"] for row in devices if "VR NVL72" in row["name"]}) != 4
+            or (captures / "profile.txt").read_text().strip() != "long-context"
+            or (captures / "model-check.txt").read_text().splitlines()
+            != ["config.json: OK", "model.safetensors.index.json: OK"]
+            or not (captures / "image-check.txt").read_text().strip().endswith(": OK")
+            or short.get("model") != context["model"]
+            or len(short["requests"]) != 2
+            or any(not 0 < row["completionTokens"] <= 64 for row in short["requests"])):
+        raise ValueError("the run did not establish the intended Rubin serving, context or concurrency checks")
+    output.mkdir(parents=True)
+    result = {"schemaVersion": 1, "kind": RUBIN_RESULTS, "slurmJobId": captures.parent.name, "verified": True,
+              "model": context["model"], "contextLimit": context["contextLimit"], "gpuCount": 4,
+              "nearLimitPromptTokens": context["nearLimit"]["promptTokens"],
+              "completedConcurrentRequests": len(concurrent), "sharedWindowMs": context["sharedWindowMs"],
+              "imageSha256": (staging / "image.sha256").read_text().strip(), "contextReceiptSha256": sha256(raw)}
+    (output / "results.json").write_bytes(json_bytes(result))
+    return result
+
+
 EXPERIMENTS = {
     RESULTS: (TRACKER, "readiness-loaded", check_loaded, RESULTS),
     CROSSOVER_RESULTS: (CROSSOVER_TRACKER, "prefill-probe-crossover", check_crossover, CROSSOVER_RESULTS),
     SGLANG_RESULTS: (SGLANG_TRACKER, "codesign", check_sglang, "codesign-live-http"),
+    SGLANG_REVERSE_RESULTS: (SGLANG_REVERSE_TRACKER, "codesign", check_sglang, "codesign-live-http"),
     TRTLLM_RESULTS: (TRTLLM_TRACKER, "trtllm-smoke", check_trtllm, TRTLLM_RESULTS),
+    RUBIN_RESULTS: (RUBIN_TRACKER, "job", check_rubin, RUBIN_RESULTS),
 }
 
 
@@ -116,6 +162,11 @@ def collect(state: Path, experiment: str = RESULTS) -> None:
                 "checked", "readiness_incomplete", "check_failed", "job_failed"):
             return
         ssh = ["ssh", "-o", "BatchMode=yes", "lyris-campaign"]
+        if experiment == RUBIN_RESULTS:
+            host = job.get("cluster")
+            if host not in {"rhea", "hecate"}:
+                raise ValueError("the Rubin tracker must identify Rhea or Hecate")
+            ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ProxyCommand=/usr/bin/false", host]
         status = subprocess.run(
             [*ssh, f"sacct -X -j {job_id} -n -P -o JobIDRaw,State,ExitCode"],
             capture_output=True, check=True, text=True, timeout=20,
@@ -184,7 +235,9 @@ def main() -> None:
     tracks = parser.add_mutually_exclusive_group()
     tracks.add_argument("--prefill-crossover", dest="experiment", action="store_const", const=CROSSOVER_RESULTS)
     tracks.add_argument("--sglang", dest="experiment", action="store_const", const=SGLANG_RESULTS)
+    tracks.add_argument("--sglang-reverse", dest="experiment", action="store_const", const=SGLANG_REVERSE_RESULTS)
     tracks.add_argument("--trtllm", dest="experiment", action="store_const", const=TRTLLM_RESULTS)
+    tracks.add_argument("--rubin", dest="experiment", action="store_const", const=RUBIN_RESULTS)
     parser.set_defaults(experiment=RESULTS)
     args = parser.parse_args()
     collect(args.state.resolve(), args.experiment)

@@ -9,10 +9,11 @@ from pathlib import Path
 from statistics import median
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import agentx_dashboard, campaign_dashboard, campaign_portfolio, campaign_serving, live_engine_codesign
+from . import agentx_dashboard, campaign_dashboard, campaign_loop, campaign_portfolio, campaign_serving, live_engine_codesign
 from .collect_loaded_decode_readiness import (
     CROSSOVER_RESULTS, CROSSOVER_TRACKER, RESULTS as LOADED_READINESS_RESULTS, TRACKER as LOADED_READINESS_TRACKER,
-    SGLANG_RESULTS, SGLANG_TRACKER, TRTLLM_RESULTS, TRTLLM_TRACKER,
+    RUBIN_RESULTS, RUBIN_TRACKER, SGLANG_RESULTS, SGLANG_REVERSE_RESULTS, SGLANG_REVERSE_TRACKER, SGLANG_TRACKER,
+    TRTLLM_RESULTS, TRTLLM_TRACKER,
 )
 
 
@@ -192,10 +193,14 @@ def snapshot(state: Path) -> dict:
                                "status": result["outcome"], "delta": 100 * (receipt["targetMedianRatio"] - 1),
                                "low": 100 * (low - 1), "high": 100 * (high - 1)})
     if active and phase.startswith("Campaign") and rounds:
-        for role in reversed(campaign_dashboard.ROLES):
-            if (rounds[0] / f"{role}.prompt.txt").is_file():
-                phase = f"{role.capitalize()} working on a component experiment"
-                break
+        recorded_phase = read(rounds[0] / "phase.json").get("phase")
+        if recorded_phase in campaign_loop.COMPONENT_PHASES and not (rounds[0] / "result.json").is_file():
+            phase = campaign_loop.COMPONENT_PHASES[recorded_phase]
+        else:
+            for role in reversed(campaign_dashboard.ROLES):
+                if (rounds[0] / f"{role}.prompt.txt").is_file():
+                    phase = f"{role.capitalize()} working on a component experiment"
+                    break
     gb300 = cluster_job(state, "gb300-codesign.json")
     if gb300:
         if gb300["state"] in ("PENDING", "RUNNING"):
@@ -214,6 +219,7 @@ def snapshot(state: Path) -> dict:
     sglang_scheduling = cluster_job(state, "gb300-codesign-sglang.json")
     sglang_reference = cluster_job(state, "gb300-codesign-sglang-reference.json")
     sglang_loaded = cluster_job(state, SGLANG_TRACKER)
+    sglang_reverse = cluster_job(state, SGLANG_REVERSE_TRACKER)
     trtllm_smoke = cluster_job(state, TRTLLM_TRACKER)
     kvcr = cluster_job(state, "gb300-kvcr-smoke.json")
     kvcr_build = cluster_job(state, "gb300-kvcr-build.json")
@@ -231,13 +237,36 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
-    if sglang_loaded:
-        hardware_checks.append({"title": "GB300 SGLang 72 requests/s", **sglang_loaded})
-        path = state / SGLANG_RESULTS / sglang_loaded["jobId"] / "checked/results.json"
-        if result := checked_scheduling(state, sglang_loaded, path):
+    for job, directory, title in (
+        (sglang_loaded, SGLANG_RESULTS, "GB300 SGLang 72 requests/s"),
+        (sglang_reverse, SGLANG_REVERSE_RESULTS, "GB300 SGLang 72 requests/s, reverse order"),
+    ):
+        if not job:
+            continue
+        hardware_checks.append({"title": title, **job})
+        path = state / directory / job["jobId"] / "checked/results.json"
+        if result := checked_scheduling(state, job, path):
             result["runtime"] = {arm: {key: row[key] for key in ("advertisedBatchTokens", "peakSampledPending")}
                                  for arm, row in result["runtime"].items()}
-            sglang_loaded["result"] = result
+            job["result"] = result
+    rubin_context = cluster_job(state, RUBIN_TRACKER)
+    if rubin_context:
+        rubin_tracker = read(state / RUBIN_TRACKER)
+        cluster = {"rhea": "Rhea", "hecate": "Hecate"}.get(rubin_tracker.get("cluster"), "Rubin")
+        title = f"{cluster} one-tray long-context qualification"
+        status = f"Slurm {rubin_context['state'].lower()} · 983,040-token prompt and a separate c16 window"
+        receipt = read(state / RUBIN_RESULTS / rubin_context["jobId"] / "checked/results.json")
+        if (rubin_context["state"] == "COMPLETED" and receipt.get("kind") == RUBIN_RESULTS
+                and receipt.get("slurmJobId") == rubin_context["jobId"] and receipt.get("verified") is True):
+            rubin_context["result"] = receipt
+            status = (f"Verified · {receipt['nearLimitPromptTokens']:,} prompt tokens "
+                      f"and {receipt['completedConcurrentRequests']} concurrent completions")
+        elif rubin_tracker.get("collection") == "check_failed":
+            status = "Completed allocation · serving evidence check failed"
+        hardware_checks.append({"title": title, **rubin_context})
+        rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
+            "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": rubin_context["jobId"],
+        }]}
     if trtllm_smoke:
         hardware_checks.append({"title": "GB300 TensorRT-LLM split-serving qualification", **trtllm_smoke})
         if trtllm_smoke["state"] == "COMPLETED":
@@ -499,7 +528,8 @@ def snapshot(state: Path) -> dict:
             "gb300CodesignClientControl": client_control, "gb300CodesignMidpoint": midpoint,
             "gb300SglangSmoke": sglang_smoke, "gb300SglangScheduling": sglang_scheduling,
             "gb300SglangReference": sglang_reference,
-            "gb300SglangLoaded": sglang_loaded, "gb300TrtllmSmoke": trtllm_smoke,
+            "gb300SglangLoaded": sglang_loaded, "gb300SglangReverse": sglang_reverse, "gb300TrtllmSmoke": trtllm_smoke,
+            "veraRubinLongContext": rubin_context,
             "parallelEngineReplays": parallel_engine_replays(),
             "gb300NixlSmoke": nixl_smoke, "gb300Topology": topology, "gb300HandoffIsolation": isolation,
             "gb300TtftBuild": ttft_build, "gb300TtftPair": ttft_pair, "gb300LoadedTtft": loaded_ttft,

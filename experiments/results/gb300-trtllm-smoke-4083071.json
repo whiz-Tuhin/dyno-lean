@@ -1,0 +1,17 @@
+{
+  "completionTokens": 8,
+  "image": "nvcr.io#nvidia/ai-dynamo/tensorrtllm-runtime@sha256:46e8aff664e29cb42d302f557188cba25c2adf69db46671c605424c65bcbeb30",
+  "kind": "gb300-trtllm-smoke",
+  "machine": "aarch64",
+  "model": "Qwen3-0.6B",
+  "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+  "nativeSmokeSha256": "84b50202a3aab98ade2900676b73ebeb4cc2751a174ba20e8b801b941c79e461",
+  "roleConfigsSha256": {
+    "decode": "888a6f5b66980894328e7eec1412b5814dc058dc3a1c53ed49ec166511df2334",
+    "prefill": "4e370245cd2299f296d4ce0b50048c38e9b70dccab5480698e6c632e7829b875"
+  },
+  "schemaVersion": 1,
+  "slurmJobId": "4083071",
+  "tensorrtLlmVersion": "1.4.0rc2",
+  "verified": true
+}

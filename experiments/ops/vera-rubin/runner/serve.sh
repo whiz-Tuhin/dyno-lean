@@ -13,6 +13,15 @@ BASE_URL=${BASE_URL:-http://127.0.0.1:8000}
 MODEL_ID=${MODEL_ID:-deepseek-ai/DeepSeek-V4.1-Flash}
 STARTUP_TIMEOUT_SECS=${STARTUP_TIMEOUT_SECS:-1800}
 REQUEST_TIMEOUT_SECS=${REQUEST_TIMEOUT_SECS:-180}
+profile=${1:-smoke}
+context_limit=32768
+max_sequences=8
+batch_flags=()
+if [[ "$profile" == long-context ]]; then
+  context_limit=1048576
+  max_sequences=16
+  batch_flags=(--max-num-batched-tokens 8192)
+fi
 
 mkdir -p "$OUTPUT_DIR"
 exec > >(tee -a "$OUTPUT_DIR/serve.log") 2>&1
@@ -66,6 +75,9 @@ echo "model=$MODEL_ID"
 echo "model_path=$MODEL_PATH"
 echo "base_url=$BASE_URL"
 echo "visible_gpus=$gpu_count"
+echo "profile=$profile"
+echo "context_limit=$context_limit"
+echo "max_sequences=$max_sequences"
 echo "output_dir=$OUTPUT_DIR"
 echo "engine_image=${ENGINE_IMAGE_ID:-unspecified-by-runner}"
 echo "note=qualification-only; no benchmark score or official quality result"
@@ -81,8 +93,9 @@ python3 -m dynamo.vllm \
   --gpu-memory-utilization 0.92 \
   --language-model-only \
   --max-cudagraph-capture-size 32 \
-  --max-model-len 32768 \
-  --max-num-seqs 8 \
+  --max-model-len "$context_limit" \
+  --max-num-seqs "$max_sequences" \
+  "${batch_flags[@]}" \
   --served-model-name "$MODEL_ID" \
   --speculative-config '{"draft_sample_method":"probabilistic","enable_adaptive_verification":false,"method":"dspark","num_speculative_tokens":6,"rejection_sample_method":"block"}' \
   --tensor-parallel-size 4 \
@@ -103,5 +116,10 @@ python3 "$RUNNER_DIR/probe.py" \
   --startup-timeout "$STARTUP_TIMEOUT_SECS" \
   --request-timeout "$REQUEST_TIMEOUT_SECS" \
   --output "$OUTPUT_DIR/probe_results.json"
+
+if [[ "$profile" == long-context ]]; then
+  python3 "$RUNNER_DIR/long_context.py" --base-url "$BASE_URL" --model "$MODEL_ID" \
+    --model-path "$MODEL_PATH" --output "$OUTPUT_DIR/long-context.json"
+fi
 
 echo "smoke_status=PASS"
