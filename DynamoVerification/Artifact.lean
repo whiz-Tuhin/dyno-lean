@@ -16,6 +16,7 @@ import DynamoVerification.Projection
 import DynamoVerification.QualityControls
 import DynamoVerification.ResidencyAudit
 import DynamoVerification.ResourceFloor
+import DynamoVerification.RouteCalibration
 import DynamoVerification.SessionRouting
 import DynamoVerification.TransferChoice
 
@@ -389,6 +390,35 @@ def checkLiveRetainedAffinity (input : Json) : Verdict :=
       ⟨.accepted, "native_affinity_inputs_and_late_eviction_conform", details, none⟩
     else
       ⟨.rejected, "native_affinity_inputs_or_late_eviction_mismatched", details, none⟩
+
+def checkAffinityCalibration (input : Json) : Verdict :=
+  let decoded : Except String RouteCalibration.Plan := do
+    header input "dyno-lean-affinity-calibration"
+    let probe (json : Json) : Except String RouteCalibration.Probe := do
+      let cell : RouteCalibration.Cell := ⟨← field json "promptTokens", ← field json "deviceBlocks",
+        ← field json "activeRequests", ← field json "activePrefillTokens", ← field json "activeDecodeBlocks"⟩
+      return ⟨← field json "slot", ← field json "targetedWorker", ← field json "responseWorker",
+        ← field json "rank", cell, ← field json "snapshotStartedNs", ← field json "snapshotSeenNs",
+        ← field json "offeredNs", ← field json "cacheTokens", ← field json "firstTokenNs",
+        ← field json "nativeOutputSha256"⟩
+    let pair (json : Json) : Except String RouteCalibration.Pair := do
+      return ⟨← field json "promptSha256", ← field json "loaded" >>= probe, ← field json "idle" >>= probe⟩
+    let witnesses ← rows input "slotWitnesses" fun row => do
+      let counter (key : String) := rows row key fun entry =>
+        Prod.mk <$> field entry "port" <*> field entry "completed"
+      return RouteCalibration.SlotWitness.mk (← field row "targetWorkerId") (← field row "responseWorkerId")
+        (← field row "port") (← counter "before") (← counter "after")
+    return ⟨← field input "stackId", ← field input "servedModel", ← field input "blockSize",
+      ← field input "maxAgeNs", ← field input "minSavingsNs", ← field input "paddingNs",
+      ← rows input "training" pair, ← rows input "holdout" pair, witnesses⟩
+  match decoded with
+  | .error message => invalidInput message
+  | .ok plan =>
+    let counts := [("trainingPairs", toJson plan.training.length), ("heldOutPairs", toJson plan.holdout.length)]
+    match plan.build with
+    | .error reason => ⟨.rejected, reason, counts, none⟩
+    | .ok profile =>
+      ⟨.accepted, "held_out_affinity_bounds_conform", ("profile", profile.json plan) :: counts, none⟩
 
 private def decodeQualityReceipt (input : Json) : Except String QualityControls.Receipt := do
   header input "deepseek-same-worker-quality-controls"

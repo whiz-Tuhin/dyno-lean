@@ -787,6 +787,13 @@ def snapshot(state: Path) -> dict:
                                           f"{details['rejectedWrongRank']} wrong-rank send stopped before output · "
                                           f"{details['liveBookings']} bookings left",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(normal_guard_receipt)})
+    calibration_rehearsal_receipt = "deepseek-v41-affinity-calibration-readiness.json"
+    calibration_rehearsal = read(campaign_dashboard.RESULTS / calibration_rehearsal_receipt).get("rehearsal", {})
+    if calibration_rehearsal.get("status") == "accepted":
+        hardware_checks.append({"title": "DeepSeek affinity calibration rehearsal with synthetic inputs",
+                                "status": f"Lean checked {calibration_rehearsal['heldOutPairs']} held-out fixture pairs · "
+                                          f"{calibration_rehearsal['alteredReceiptsRejected']} invalid receipts rejected · GPU calibration awaits quality",
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(calibration_rehearsal_receipt)})
     live_affinity_receipt = "deepseek-v41-live-retained-affinity.json"
     live_affinity = read(campaign_dashboard.RESULTS / live_affinity_receipt).get("leanVerdict", {})
     if live_affinity.get("status") == "accepted":
@@ -821,6 +828,8 @@ def snapshot(state: Path) -> dict:
         ("deepseek-v41-1017-native-pressure.json", "GB300 DeepSeek V4.1 Flash 1017 load calibration", "alternating pinned load and native vLLM counters"),
         ("deepseek-v41-1017-same-worker-quality.json", "GB300 DeepSeek V4.1 Flash 1017 quality controls", "same-worker cold and warm output repeats with default and fixed seeds"),
         ("deepseek-v41-1017-dspark-crossover.json", "GB300 DeepSeek V4.1 Flash 1017 DSpark output crossover", "DSpark on and off across the same two physical TP2 pairs"),
+        ("deepseek-v41-1017-affinity-calibration.json", "GB300 DeepSeek V4.1 Flash 1017 affinity calibration",
+         "independent first-token training and holdout probes on both TP2 pairs"),
     ):
         job = cluster_job(state, tracker_name)
         if not job:
@@ -832,6 +841,7 @@ def snapshot(state: Path) -> dict:
         native_pressure = tracker_name == "deepseek-v41-1017-native-pressure.json"
         native_quality = tracker_name == "deepseek-v41-1017-same-worker-quality.json"
         draft_crossover = tracker_name == "deepseek-v41-1017-dspark-crossover.json"
+        affinity_calibration = tracker_name == "deepseek-v41-1017-affinity-calibration.json"
         status = f"Slurm {job['state'].lower()} · {scope}"
         if job["state"] == "PENDING" and tracker.get("reason") == "Priority":
             status = f"Waiting for Slurm priority · {scope}"
@@ -854,6 +864,9 @@ def snapshot(state: Path) -> dict:
                 status = (f"Lean checked {tracker['matchedDraftPairs']} slot-matched cases · "
                           f"fully repeatable with DSpark in {tracker['dsparkRepeatableCases']} and without in "
                           f"{tracker['noDraftRepeatableCases']}")
+            elif affinity_calibration:
+                status = (f"Lean accepted bounds from {tracker['trainingPairs']} training pairs · "
+                          f"{tracker['heldOutPairs']} held-out pairs matched · no serving A/B yet")
             else:
                 status = (f"Lean checked · {tracker['completedRequests']} requests finished · "
                           f"{tracker['directWorkers']} workers responded · {tracker['retainedSessions']} sessions kept their worker")

@@ -62,7 +62,8 @@ AREA_PRIORITY = {
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": ("deepseek-v41-routing", "deepseek-v41-live-retained-affinity",
-                "deepseek-v41-primary-residency-fence", "deepseek-v41-live-route-pair-observation",
+                "deepseek-v41-affinity-calibration-readiness", "deepseek-v41-primary-residency-fence",
+                "deepseek-v41-live-route-pair-observation",
                 "deepseek-v41-one-turn-affinity-normal-path", "deepseek-v41-ipc-publisher-cpu",
                 "dynamo-router-local-observation-cpu-mocker", "deepseek-v41-one-turn-affinity-guard",
                 "deepseek-v41-one-turn-affinity-native",
@@ -125,7 +126,8 @@ def hardware_in_flight(state: Path) -> dict:
     for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls", "vera-rubin-fixed-seed-issued",
                  "deepseek-v41-routing", "deepseek-v41-1017-crossover", "deepseek-v41-1017-event-residency",
                  "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire", "deepseek-v41-1017-event-ipc",
-                 "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover"):
+                 "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover",
+                 "deepseek-v41-1017-affinity-calibration"):
         groups[name] = [name]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
@@ -171,6 +173,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-v41-live-route-pair-observation.json",
         "deepseek-v41-primary-residency-fence.json",
         "deepseek-v41-live-retained-affinity.json",
+        "deepseek-v41-affinity-calibration-readiness.json",
         "dynamo-router-local-observation-cpu-mocker.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
         "conditional-guard-router-replay.json",

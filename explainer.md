@@ -465,6 +465,10 @@ flowchart LR
 
 The next fixture joined that check to the normal serving route. Both arms saw one active booking at home and none at the peer. Stock affinity still picked home. The candidate used its test costs to make one exception and kept the home binding. An explicit pin stayed home, as did the next turn after the load cleared. When the fixture evicted the peer's cache after the router had booked it, the router stopped before the send and released the booking. Lean recomputed the cost decision from the observations and verified the observed dispatch and binding for each case. [Checked serving-route fixture](experiments/results/deepseek-v41-live-retained-affinity.json)
 
+### How do we decide which measured costs the router can use?
+
+We first pin probes to both workers under the same prompt and cache conditions. Suppose the home worker's first-token times fall between 15 and 18 ms, and the peer's fall between 8 and 12 ms. Measure new prompts under the same observed load as a check on those intervals. If the peer takes 14 ms on a held-out prompt, the original upper bound failed. Lean withholds the profile and the frontend keeps using stock affinity. The calibration code passed this exercise with synthetic data. It still needs the matching GPU samples. [Calibration model](DynamoVerification/RouteCalibration.lean) · [Rehearsal result](experiments/results/deepseek-v41-affinity-calibration-readiness.json)
+
 ## TensorRT-LLM and Vera Rubin
 
 To compare optimizations safely on another engine, first make sure the right runtime serves the model, then record a reference for that engine's own outputs. A deterministic response can be compared by token ID. Practical benchmarks with variable output use their own quality rules.

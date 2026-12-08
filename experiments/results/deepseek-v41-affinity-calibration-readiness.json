@@ -1,0 +1,19 @@
+{
+  "kind": "deepseek-v41-affinity-calibration-readiness",
+  "measurementScope": "synthetic driver rehearsal and native frontend loader checks",
+  "liveProfileProduced": false,
+  "nativeRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "patchSha256": "0ad350af35f9e2b9a7b21f2f47d89577037e2325ea3cf6e6c6bfd92b27fe2146",
+  "priorHardware": {
+    "job": "4096993",
+    "observedPressurePairs": 4,
+    "outputAndCacheMatchedTimingPairs": 2
+  },
+  "rehearsal": {
+    "status": "accepted",
+    "trainingPairs": 4,
+    "heldOutPairs": 4,
+    "alteredReceiptsRejected": 7
+  },
+  "qualificationJob": "4098689"
+}

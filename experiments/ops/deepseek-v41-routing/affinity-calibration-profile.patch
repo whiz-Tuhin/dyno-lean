@@ -1,0 +1,269 @@
+diff --git a/lib/router/host/src/README.md b/lib/router/host/src/README.md
+--- a/lib/router/host/src/README.md
++++ b/lib/router/host/src/README.md
+@@ -190,6 +190,12 @@
+ the booked attempt before sending. A successful peer response commits against the actual
+ dispatched rank and keeps the original binding for the next turn.
+
++The discovery frontend can opt in using `DYN_LEAN_AFFINITY_PROFILE` and
++`DYN_LEAN_AFFINITY_STACK_ID`. The profile uses exact measured load cells and one
++served model. A different model, cache block size, prompt length or scheduler load cell
++gets stock affinity. The benchmark launcher derives the stack identity from its sealed
++wheel, checkpoint and engine inputs.
++
+ The token-only Runtime EPP selection API has no output options and retains its existing cache
+ behavior. Worker sampling options are unaffected by this conservative accounting rule.
+
+diff --git a/lib/router/host/src/routing_host/retained_affinity.rs b/lib/router/host/src/routing_host/retained_affinity.rs
+--- a/lib/router/host/src/routing_host/retained_affinity.rs
++++ b/lib/router/host/src/routing_host/retained_affinity.rs
+@@ -4,6 +4,7 @@
+ use crate::live_route_observation::{
+     RankRouteObservation, RouteObservationRequest, RoutePairObservation,
+ };
++use serde::Deserialize;
+
+ use super::*;
+
+@@ -23,6 +24,51 @@
+     max_age: Duration,
+     min_savings: Duration,
+     estimate: Box<CostEstimator>,
++    served_model: Option<String>,
++}
++
++#[derive(Deserialize)]
++#[serde(rename_all = "camelCase")]
++struct CalibratedProfile {
++    schema_version: u32,
++    kind: String,
++    stack_id: String,
++    served_model: String,
++    block_size: u32,
++    max_age_ns: u64,
++    min_savings_ns: u64,
++    regions: [CalibratedRegion; 2],
++}
++
++#[derive(Deserialize)]
++#[serde(rename_all = "camelCase")]
++struct CalibratedRegion {
++    prompt_tokens: usize,
++    device_blocks: u32,
++    active_requests: usize,
++    active_prefill_tokens: usize,
++    active_decode_blocks: usize,
++    lower_first_token_ns: u64,
++    upper_first_token_ns: u64,
++}
++
++impl CalibratedRegion {
++    fn key(&self) -> (usize, u32, usize, usize, usize) {
++        (
++            self.prompt_tokens,
++            self.device_blocks,
++            self.active_requests,
++            self.active_prefill_tokens,
++            self.active_decode_blocks,
++        )
++    }
++
++    fn bounds(&self) -> FirstTokenBounds {
++        FirstTokenBounds {
++            lower: Duration::from_nanos(self.lower_first_token_ns),
++            upper: Duration::from_nanos(self.upper_first_token_ns),
++        }
++    }
+ }
+
+ impl RetainedAffinityPolicy {
+@@ -38,8 +84,70 @@
+             max_age,
+             min_savings,
+             estimate: Box::new(estimate),
++            served_model: None,
+         }
+     }
++
++    /// Load the operator-supplied artifact emitted by the calibration verifier.
++    /// Neither a different serving stack nor an unseen load cell inherits its bounds.
++    pub fn from_calibration_profile(input: &[u8], expected_stack_id: &str) -> anyhow::Result<Self> {
++        let profile: CalibratedProfile = serde_json::from_slice(input)?;
++        let [busy, idle] = &profile.regions;
++        anyhow::ensure!(
++            profile.schema_version == 1
++                && profile.kind == "dyno-lean-affinity-profile"
++                && profile.stack_id == expected_stack_id
++                && profile.stack_id.len() == 64
++                && profile
++                    .stack_id
++                    .bytes()
++                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
++                && !profile.served_model.is_empty()
++                && profile.block_size > 0
++                && profile.max_age_ns > 0
++                && profile.min_savings_ns > 0,
++            "affinity calibration does not match the configured serving stack"
++        );
++        let min_savings = Duration::from_nanos(profile.min_savings_ns);
++        anyhow::ensure!(
++            busy.prompt_tokens > 0
++                && busy.prompt_tokens == idle.prompt_tokens
++                && busy.device_blocks == idle.device_blocks
++                && busy.active_requests > 0
++                && busy.active_prefill_tokens > 0
++                && idle.active_requests == 0
++                && idle.active_prefill_tokens == 0
++                && idle.active_decode_blocks == 0
++                && u64::from(busy.device_blocks) * u64::from(profile.block_size)
++                    <= busy.prompt_tokens as u64
++                && beats_margin(busy.bounds(), idle.bounds(), min_savings),
++            "affinity calibration has invalid load cells or timing bounds"
++        );
++        let block_size = profile.block_size;
++        let mut policy = Self::new(
++            Duration::from_nanos(profile.max_age_ns),
++            min_savings,
++            move |tokens, block, rank| {
++                if block != block_size {
++                    return None;
++                }
++                let key = (
++                    tokens,
++                    rank.device_blocks,
++                    rank.load.active_requests,
++                    rank.load.active_prefill_tokens,
++                    rank.load.active_decode_blocks,
++                );
++                profile
++                    .regions
++                    .iter()
++                    .find(|region| region.key() == key)
++                    .map(CalibratedRegion::bounds)
++            },
++        );
++        policy.served_model = Some(profile.served_model);
++        Ok(policy)
++    }
+ }
+
+ pub(super) fn beats_margin(
+@@ -77,6 +185,13 @@
+         home: AffinityTarget,
+     ) -> Option<RetainedRouteCheck> {
+         let policy = self.retained_affinity.as_ref()?;
++        if policy
++            .served_model
++            .as_ref()
++            .is_some_and(|model| model != &request.model)
++        {
++            return None;
++        }
+         let chooser = self.kv_router();
+         let rank = home.dp_rank?;
+         let attempt = get_route_trace_context(request).map_or(0, |trace| trace.attempt());
+@@ -139,3 +254,51 @@
+         })
+     }
+ }
++
++#[cfg(test)]
++mod test {
++    use super::*;
++    use crate::live_route_observation::RankRouteObservation;
++
++    #[test]
++    fn calibrated_profile_uses_only_the_observed_load_cells_and_stack() {
++        let stack = "a".repeat(64);
++        let region = |active_requests, active_prefill_tokens, lower, upper| {
++            serde_json::json!({
++                "promptTokens": 8193, "deviceBlocks": 4, "activeRequests": active_requests,
++                "activePrefillTokens": active_prefill_tokens, "activeDecodeBlocks": 0,
++                "lowerFirstTokenNs": lower, "upperFirstTokenNs": upper,
++            })
++        };
++        let artifact = serde_json::json!({
++            "schemaVersion": 1, "kind": "dyno-lean-affinity-profile", "stackId": stack,
++            "servedModel": "checked-model", "blockSize": 128, "maxAgeNs": 200, "minSavingsNs": 2,
++            "regions": [region(4, 100, 17, 24), region(0, 0, 9, 12)],
++        });
++        let input = serde_json::to_vec(&artifact).unwrap();
++        assert!(RetainedAffinityPolicy::from_calibration_profile(&input, &"b".repeat(64)).is_err());
++        let policy = RetainedAffinityPolicy::from_calibration_profile(&input, &stack).unwrap();
++        assert_eq!(policy.served_model.as_deref(), Some("checked-model"));
++        let mut sample = RankRouteObservation {
++            rank: WorkerWithDpRank::new(1, 0),
++            load: Default::default(),
++            device_blocks: 4,
++            last_device_hash: None,
++            residency_version: dynamo_kv_indexer::PrimaryResidencyVersion { rank: 0, worker: 0 },
++        };
++        assert_eq!(
++            (policy.estimate)(8193, 128, &sample).unwrap().upper,
++            Duration::from_nanos(12)
++        );
++        assert!((policy.estimate)(8193, 64, &sample).is_none());
++        assert!((policy.estimate)(16385, 128, &sample).is_none());
++        sample.load.active_requests = 1;
++        assert!((policy.estimate)(8193, 128, &sample).is_none());
++        sample.load.active_prefill_tokens = 100;
++        sample.load.active_requests = 4;
++        assert_eq!(
++            (policy.estimate)(8193, 128, &sample).unwrap().lower,
++            Duration::from_nanos(17)
++        );
++    }
++}
+diff --git a/lib/frontend/discovery/src/pipeline.rs b/lib/frontend/discovery/src/pipeline.rs
+--- a/lib/frontend/discovery/src/pipeline.rs
++++ b/lib/frontend/discovery/src/pipeline.rs
+@@ -24,7 +24,7 @@
+ use dynamo_preprocessor::OpenAIPreprocessor;
+ use dynamo_preprocessor::backend::Backend;
+ use dynamo_router_host::{
+-    EncoderRouter, KvRouter, PrefillRouter, RoutingHost,
++    EncoderRouter, KvRouter, PrefillRouter, RetainedAffinityPolicy, RoutingHost,
+     migration::Migration,
+     session_affinity::{SessionAffinityMode, create_affinity_coordinator},
+ };
+@@ -267,16 +267,30 @@
+             )
+         })
+         .transpose()?;
+-    let routing_host = Arc::new(
+-        RoutingHost::builder(router_client, router_mode)
+-            .kv_router(chooser)
+-            .load_context(load_context)
+-            .affinity_coordinator(affinity)
+-            .lora_policy(lora_policy)
+-            .multimodal_cache(embedding_cache_indexer.zip(cache_key_extractor))
+-            .build()
+-            .await?,
+-    );
++    let mut routing_host_builder = RoutingHost::builder(router_client, router_mode)
++        .kv_router(chooser)
++        .load_context(load_context)
++        .affinity_coordinator(affinity)
++        .lora_policy(lora_policy)
++        .multimodal_cache(embedding_cache_indexer.zip(cache_key_extractor));
++    let affinity_stack_id = if let Some(path) = std::env::var_os("DYN_LEAN_AFFINITY_PROFILE") {
++        let stack_id = std::env::var("DYN_LEAN_AFFINITY_STACK_ID")
++            .context("affinity calibration needs the sealed serving stack ID")?;
++        let input = tokio::fs::read(&path)
++            .await
++            .context("read affinity calibration profile")?;
++        routing_host_builder = routing_host_builder.retained_affinity_policy(
++            RetainedAffinityPolicy::from_calibration_profile(&input, &stack_id)
++                .context("load affinity calibration profile")?,
++        );
++        Some(stack_id)
++    } else {
++        None
++    };
++    let routing_host = Arc::new(routing_host_builder.build().await?);
++    if let Some(stack_id) = affinity_stack_id {
++        tracing::info!(%stack_id, "Dyno-Lean affinity profile loaded");
++    }
+     if router_mode.is_kv_routing() && prefill_router.conditional_disagg_enabled() {
+         prefill_router
+             .set_decode_routing_host(routing_host.clone())

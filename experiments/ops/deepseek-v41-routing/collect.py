@@ -49,6 +49,7 @@ def main():
     modes.add_argument("--frontend-pressure", action="store_true")
     modes.add_argument("--quality-controls", action="store_true")
     modes.add_argument("--dspark-crossover", action="store_true")
+    modes.add_argument("--affinity-calibration", action="store_true")
     args = parser.parse_args()
     job = str(args.job_id)
     if args.tracker.exists():
@@ -83,19 +84,24 @@ def main():
             command, kind = "check-same-worker-quality", "deepseek-v41-same-worker-quality-checked"
         elif args.dspark_crossover:
             command, kind = "check-dspark-crossover", "deepseek-v41-dspark-crossover-checked"
+        elif args.affinity_calibration:
+            command, kind = "check-affinity-calibration", "deepseek-v41-affinity-calibration-checked"
         else:
             command, kind = "check-hard-affinity", "deepseek-v41-hard-affinity-checked"
         verdict = check_receipt(raw_path, command)
         verdict_status = verdict["status"]
         collection = {"accepted": "checked", "inconclusive": "inconclusive"}.get(verdict_status, "rejected")
-        tracker.update(collection=collection, leanVerdict=verdict_status, **verdict["details"])
+        tracker.update(collection=collection, leanVerdict=verdict_status,
+                       **{key: value for key, value in verdict["details"].items() if key != "profile"})
         artifact = {"kind": kind, "slurmJobId": job,
                     "rawReceiptSha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
                     "leanVerdict": verdict, **verdict["details"]}
         decoded = json.loads(raw)
-        if (collection == "checked" or args.frontend_pressure or args.quality_controls or args.dspark_crossover or
+        if (collection == "checked" or args.frontend_pressure or args.quality_controls or args.dspark_crossover or args.affinity_calibration or
                 (args.event_residency and "wireStartup" in decoded)):
             artifact["receipt"] = decoded
+        if args.affinity_calibration and collection == "checked":
+            atomic_write(path.with_suffix(".profile.json"), json.dumps(verdict["details"]["profile"], indent=2) + "\n")
         if args.event_residency and "wireStartup" in decoded:
             from wire_attribution import analyze
 
