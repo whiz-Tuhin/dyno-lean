@@ -6,6 +6,7 @@ import csv
 import fcntl
 import json
 from pathlib import Path
+from statistics import mean
 import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
@@ -35,13 +36,15 @@ NATIVE_GRAPH_COHORT = PREFIX + "qwen8b-native-graph-"
 CONTEXT_GRAPH_COHORT = PREFIX + "qwen8b-context-graph-"
 ISOLATED_GRAPH_COHORT = PREFIX + "qwen8b-isolated-graph-"
 GRAPH_ATTRIBUTION_COHORT = PREFIX + "qwen8b-graph-attribution-"
+NATIVE_CHECKPOINT_COHORT = PREFIX + "qwen8b-native-checkpoints-"
+GRAPH_ATTRIBUTION_COHORTS = {GRAPH_ATTRIBUTION_COHORT, NATIVE_CHECKPOINT_COHORT}
 GUARDED_GRAPH_COHORT = PREFIX + "qwen8b-guarded-graph-"
 LENGTH_BATCH_COHORT = PREFIX + "qwen8b-length-batches-"
 READY_LENGTH_BATCH_COHORT = PREFIX + "qwen8b-ready-length-batches-"
 SHUFFLED_LENGTH_BATCH_COHORT = PREFIX + "qwen8b-shuffled-length-batches-"
 READY_LENGTH_BATCH_COHORTS = {READY_LENGTH_BATCH_COHORT, SHUFFLED_LENGTH_BATCH_COHORT}
 LENGTH_BATCH_COHORTS = {LENGTH_BATCH_COHORT, *READY_LENGTH_BATCH_COHORTS}
-CONTEXT_GRAPH_COHORTS = {CONTEXT_GRAPH_COHORT, ISOLATED_GRAPH_COHORT, GRAPH_ATTRIBUTION_COHORT}
+CONTEXT_GRAPH_COHORTS = {CONTEXT_GRAPH_COHORT, ISOLATED_GRAPH_COHORT, *GRAPH_ATTRIBUTION_COHORTS}
 GUARDED_GRAPH_COHORTS = {GUARDED_GRAPH_COHORT, *LENGTH_BATCH_COHORTS}
 GRAPH_COHORTS = {GRAPH_COHORT, NATIVE_GRAPH_COHORT, *GUARDED_GRAPH_COHORTS, *CONTEXT_GRAPH_COHORTS}
 CAPACITY_COHORT = PREFIX + "capacity96-"
@@ -56,6 +59,7 @@ COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_
            GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD, NATIVE_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CONTEXT_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD, ISOLATED_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            GRAPH_ATTRIBUTION_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
+           NATIVE_CHECKPOINT_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            GUARDED_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD, LENGTH_BATCH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            READY_LENGTH_BATCH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            SHUFFLED_LENGTH_BATCH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
@@ -211,24 +215,61 @@ def first_token_crossings(plan: dict, observations: dict) -> list[dict]:
     return comparisons
 
 
+def native_checkpoint_gaps(timing: dict, receipt: dict, client: list[dict], produced: list[dict],
+                           tail: list[str], mode: str) -> dict:
+    if (timing.get("kind") != "vllm-native-token-timeline" or timing.get("invalid") is not False
+            or any(timing[key] != receipt[key] for key in ("enginePid", "produced", "dynamoRequestIdsByAttempt"))):
+        raise ValueError(f"native checkpoint capture incomplete: {timing.get('error')}")
+    batches = {row["batch"]: row for row in timing["batches"]}
+    if len(batches) != len(timing["batches"]) or any(row["mode"] != mode for row in batches.values()):
+        raise ValueError("duplicate native forward or unexpected decode mode")
+    tokens = {row["id"]: [] for row in client}
+    for row in produced:
+        tokens[row["offerId"]].append(row)
+    gaps = defaultdict(list)
+    for row in client:
+        output = tokens[row["id"]]
+        native = [batches[token["batch"]] for token in output]
+        if ([token["ordinal"] for token in output] != list(range(1, len(row["tokenIds"]) + 1))
+                or len(output) != 8 or [token["tokenId"] for token in output] != row["tokenIds"]
+                or any(a["batch"] >= b["batch"] for a, b in zip(native, native[1:]))):
+            raise ValueError(f"native decode batches do not reproduce client offer {row['id']}")
+        if row["id"] not in tail:
+            continue
+        gaps["client"].append((row["lastTokenUs"] - row["firstTokenUs"]) / 7)
+        for name, key in (("modelCall", "modelCallBeginNs"), ("deviceForward", "deviceForwardBeginOffsetNs"),
+                          ("deviceCopy", "deviceCopyCheckpointOffsetNs"), ("engineRetrieved", "engineRetrievedNs")):
+            if any(a[key] >= b[key] for a, b in zip(native, native[1:])):
+                raise ValueError(f"{name} checkpoints are out of order")
+            gaps[name].append((native[-1][key] - native[0][key]) / 7000)
+    if len(gaps["client"]) != len(tail):
+        raise ValueError("native decode checkpoint coverage is incomplete on the fixed tail")
+    return {"coveredOffers": len(tokens), "tailOffers": len(tail), "batches": len(batches),
+            "meanTailGapsUs": {key: mean(values) for key, values in gaps.items()}}
+
+
 def graph_attribution_receipt(arms: Path, launch: dict, plan: dict) -> dict:
     from .vllm_token_production import FILE, join_offer_ids
+    from .vllm_native_token_timeline import FILE as NATIVE_TIMELINE
 
     offers = {row["id"]: row for row in plan["requests"]}
     tail = plan["decodeGraphAttribution"]["tailOffers"]
+    checkpoints = plan.get("decodeGraphNativeCheckpoints", False)
+    trace_file = NATIVE_TIMELINE if checkpoints else DEVICE_RECEIPT
     native_observations, clock_bounds, sources = [], {}, {}
+    native_results = {}
     for arm in ("baseline", "engineOnly"):
         folder = arms / arm
         expected = launch["arms"][arm]["files"]
-        names = ("capture.json", DEVICE_RECEIPT, FILE, "frontend-request")
+        names = ("capture.json", trace_file, FILE, "frontend-request")
         sources[arm] = {}
         for name in names:
             checksum = digest(folder / name)
             if expected.get(name) != checksum:
                 raise ValueError(f"{arm} attribution input {name} differs from its launch receipt")
             sources[arm][name] = checksum
-        timing = json.loads((folder / DEVICE_RECEIPT).read_bytes())
-        if timing.get("kind") != "vllm-decode-device-trace":
+        timing = json.loads((folder / trace_file).read_bytes())
+        if not checkpoints and timing.get("kind") != "vllm-decode-device-trace":
             raise ValueError(f"{arm} profiler capture incomplete: {timing.get('error')}")
         receipt = json.loads((folder / FILE).read_bytes())
         client = json.loads((folder / "capture.json").read_bytes())["outcomes"]
@@ -241,11 +282,20 @@ def graph_attribution_receipt(arms: Path, launch: dict, plan: dict) -> dict:
         mapped = {row["request_id"]: offer for offer, row in frontend.items()}
         if len(mapped) != len(offers):
             raise ValueError(f"{arm} frontend request-to-offer mapping is incomplete")
+        produced = join_offer_ids(receipt, mapped)
+        if checkpoints:
+            native_results[arm] = native_checkpoint_gaps(timing, receipt, client, produced, tail,
+                                                        "EAGER" if arm == "baseline" else "FULL")
+            continue
         batches = [{**row, "members": [[attempt, mapped.get(request), scheduled]
                                        for attempt, request, scheduled in row["members"]]}
                    for row in timing["batches"]]
         clock_bounds[arm] = measured_host_clock_envelope(timing["hostClockAnchors"], batches)
-        native_observations.append(ArmTrace(client, batches, join_offer_ids(receipt, mapped)))
+        native_observations.append(ArmTrace(client, batches, produced))
+    if checkpoints:
+        eager, graph = (native_results[name]["meanTailGapsUs"] for name in ("baseline", "engineOnly"))
+        return {"status": "checked", "sources": sources, "fixedTailOffers": tail, "checkpoints": native_results,
+                "meanTailGapReductionUs": {key: eager[key] - graph[key] for key in eager}}
     comparison = compare_short_graph_attribution(*native_observations, offer_ids=list(offers), tail_offer_ids=tail,
                                                   profiler_timestamp_error_us=max(clock_bounds.values()),
                                                   duration_rate_error_ppm=0)
@@ -512,6 +562,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                                                         "decodeGraphModelStateSha256", "decodeGraphMixedWorkload",
                                                         "decodeGraphCohortSchedulerSha256", "decodeGraphReadyLengthBatches",
                                                         "decodeGraphAttribution", "decodeGraphTokenOutputSha256",
+                                                        "decodeGraphNativeCheckpoints",
                                                         "decodeGraphShuffledLengthOffers")
                               if key in plan},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
@@ -758,9 +809,15 @@ def combine(records: list[dict]) -> dict:
                                  and max(map(abs, changes)) <= max(map(abs, tail_deltas[metric]["calibration"]))
                                  for metric, changes in profile_tails.items()))
         status = "checked_device_diagnostic" if checked else "inconclusive"
-        attribution = {"halfShareVerdict": verdict, "orders": evidence,
+        attribution = {"halfShareVerdict": verdict or "inconclusive", "orders": evidence,
                        "profileVsUnprofiled": {"withinAa": profile_clear, **profile_counts,
                                                "p95ChangeMs": profile_tails}}
+        if records[0]["matchedInputs"].get("decodeGraphNativeCheckpoints"):
+            unprofiled = tail_deltas["meanItlMs"]["comparison"][1::2]
+            aa = tail_deltas["meanItlMs"]["calibration"]
+            replicated = None not in unprofiled + aa and max(unprofiled) < -max(map(abs, aa))
+            attribution.update(timingProbe="native_checkpoints",
+                               agreesWithUninstrumentedControls=checked and profile_clear and replicated)
     elif device_diagnostic:
         status = ("checked_device_diagnostic" if quality and engaged and capacity_engaged and disjoint
                   and all(row["deviceTiming"]["coverageClear"] for row in records) else "inconclusive")
@@ -796,7 +853,7 @@ def matches_cohort(receipt: dict, prefix: str) -> bool:
             and ("decodeCapacity" in receipt) == (prefix == CAPACITY_COHORT)
             and ("fixedDecodeCapacity" in receipt) == (prefix in {FIXED24_COHORT, STREAM_COHORT, DEVICE_COHORT,
                                                                    PASSIVE_COHORT, FORWARD_COHORT, OUTPUT_COHORT, PRIORITY_COHORT})
-            and ("streamTiming" in receipt) == (prefix in {STREAM_COHORT, GRAPH_ATTRIBUTION_COHORT})
+            and ("streamTiming" in receipt) == (prefix in {STREAM_COHORT, *GRAPH_ATTRIBUTION_COHORTS})
             and ("deviceTiming" in receipt) == (prefix == DEVICE_COHORT)
             and ("passiveTiming" in receipt) == (prefix in {PASSIVE_COHORT, FORWARD_COHORT, OUTPUT_COHORT})
             and ("earlyReceiveForwardRunnerSha256" in receipt["matchedInputs"]) == (prefix in {FORWARD_COHORT, OUTPUT_COHORT})
@@ -805,12 +862,13 @@ def matches_cohort(receipt: dict, prefix: str) -> bool:
             and bool(receipt["matchedInputs"].get("earlyReceiveGraphRunnerSha256")) == (prefix in GRAPH_COHORTS)
             and bool(receipt["matchedInputs"].get("earlyReceiveGraphNativeAttention")) == (prefix == NATIVE_GRAPH_COHORT)
             and bool(receipt["matchedInputs"].get("earlyReceiveGraphContextCap")) == (prefix in CONTEXT_GRAPH_COHORTS)
-            and bool(receipt["matchedInputs"].get("decodeGraphWithoutEarlyReceive")) == (prefix in {ISOLATED_GRAPH_COHORT, GRAPH_ATTRIBUTION_COHORT, *GUARDED_GRAPH_COHORTS})
+            and bool(receipt["matchedInputs"].get("decodeGraphWithoutEarlyReceive")) == (prefix in {ISOLATED_GRAPH_COHORT, *GRAPH_ATTRIBUTION_COHORTS, *GUARDED_GRAPH_COHORTS})
             and bool(receipt["matchedInputs"].get("decodeGraphCaptureBound")) == (prefix in GUARDED_GRAPH_COHORTS)
             and bool(receipt["matchedInputs"].get("decodeGraphCohortSchedulerSha256")) == (prefix in LENGTH_BATCH_COHORTS)
             and bool(receipt["matchedInputs"].get("decodeGraphReadyLengthBatches")) == (prefix in READY_LENGTH_BATCH_COHORTS)
             and ("decodeGraphShuffledLengthOffers" in receipt["matchedInputs"]) == (prefix == SHUFFLED_LENGTH_BATCH_COHORT)
-            and ("shortGraphAttribution" in receipt) == (prefix == GRAPH_ATTRIBUTION_COHORT))
+            and ("shortGraphAttribution" in receipt) == (prefix in GRAPH_ATTRIBUTION_COHORTS)
+            and ("decodeGraphNativeCheckpoints" in receipt["matchedInputs"]) == (prefix == NATIVE_CHECKPOINT_COHORT))
 
 
 def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | None:

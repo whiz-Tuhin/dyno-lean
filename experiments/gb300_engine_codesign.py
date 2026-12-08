@@ -326,6 +326,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     forward_events = plan.get("earlyReceiveForwardRunnerSha256")
     output_events = plan.get("earlyReceiveFirstOutputSha256")
     graph_attribution = "decodeGraphAttribution" in plan
+    native_checkpoints = plan.get("decodeGraphNativeCheckpoints", False)
     profile_decode = ((plan.get("earlyReceiveDeviceTrace") or graph_attribution) and args.output.name != "calibration"
                       and arm in ("baseline", "engineOnly"))
     sglang_capacity = args.sglang_prefill_tokens
@@ -337,7 +338,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
         from .vllm_decode_gpu_trace import MODEL_FORWARD_ENV, PROFILE_ITERATIONS, RECEIPT, export_trace, profile_control
     if graph_attribution:
         from .vllm_token_production import ENV as TOKEN_PRODUCTION_ENV, FILE as TOKEN_PRODUCTION_FILE
-    if profile_decode:
+    if native_checkpoints:
+        from .vllm_native_token_timeline import ENV as TIMELINE_ENV, FILE as TIMELINE_FILE
+    if profile_decode and not native_checkpoints:
         profile_dir = args.output.parent / "device-profiles" / arm
         profile_dir.mkdir(parents=True)
     port = free_port()
@@ -426,6 +429,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 engine_env.pop("DYNO_LEAN_FIRST_OUTPUT", None)
                 engine_env.pop("DYNO_LEAN_TRACE_MODEL_FORWARD", None)
                 engine_env.pop("DYNO_LEAN_TOKEN_PRODUCTION_FILE", None)
+                engine_env.pop("DYNO_LEAN_NATIVE_TOKEN_TIMELINE_FILE", None)
                 if device is not None:
                     engine_env["CUDA_VISIBLE_DEVICES"] = device
                 worker_args = worker
@@ -474,15 +478,19 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         if output_events:
                             engine_env[OUTPUT_ENV] = "1"
                         if profile_decode:
-                            engine_env["DYNO_LEAN_DECODE_DEVICE_TRACE"] = "1"
                             if graph_attribution:
-                                engine_env[MODEL_FORWARD_ENV] = "1"
                                 engine_env[TOKEN_PRODUCTION_ENV] = str(output / TOKEN_PRODUCTION_FILE)
-                            worker_args.extend(["--profiler-config", json.dumps({
-                                "profiler": "torch", "torch_profiler_dir": str(profile_dir),
-                                "torch_profiler_with_stack": False, "torch_profiler_dump_cuda_time_total": False,
-                                **({} if graph_attribution else {"max_iterations": PROFILE_ITERATIONS}),
-                            })])
+                            if native_checkpoints:
+                                engine_env[TIMELINE_ENV] = str(output / TIMELINE_FILE)
+                            else:
+                                engine_env["DYNO_LEAN_DECODE_DEVICE_TRACE"] = "1"
+                                if graph_attribution:
+                                    engine_env[MODEL_FORWARD_ENV] = "1"
+                                worker_args.extend(["--profiler-config", json.dumps({
+                                    "profiler": "torch", "torch_profiler_dir": str(profile_dir),
+                                    "torch_profiler_with_stack": False, "torch_profiler_dump_cuda_time_total": False,
+                                    **({} if graph_attribution else {"max_iterations": PROFILE_ITERATIONS}),
+                                })])
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
                         role_commands[role] = worker_args
@@ -605,7 +613,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                                   "preemptionDelta": preemption_delta(initial, after)})
             (output / "engine-telemetry.json").write_bytes(json_bytes(telemetry))
             (output / "capture.json").write_bytes(json_bytes(captured))
-        if profile_decode:
+        if profile_decode and not native_checkpoints:
             try:
                 export_trace(profile_dir, output / RECEIPT, require_model_marker=graph_attribution)
             except (OSError, ValueError, KeyError) as error:
@@ -613,8 +621,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                     raise
                 (output / RECEIPT).write_bytes(json_bytes({"kind": "incomplete-short-graph-trace", "error": str(error)}))
             metric_names.append(RECEIPT)
-            if graph_attribution and (output / TOKEN_PRODUCTION_FILE).is_file():
-                metric_names.append(TOKEN_PRODUCTION_FILE)
+        if profile_decode and graph_attribution and (output / TOKEN_PRODUCTION_FILE).is_file():
+            metric_names.append(TOKEN_PRODUCTION_FILE)
+        if profile_decode and native_checkpoints and (output / TIMELINE_FILE).is_file():
+            metric_names.append(TIMELINE_FILE)
         if capture_readiness:
             (output / readiness.name).write_bytes(readiness.read_bytes())
             metric_names.append(readiness.name)

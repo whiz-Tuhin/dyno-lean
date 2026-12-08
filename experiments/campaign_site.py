@@ -19,6 +19,7 @@ from .collect_conditional_trial import (
 from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, CONTEXT_GRAPH_COHORT,
                                    DEVICE_COHORT, FIXED24_COHORT, GRAPH_ATTRIBUTION_COHORT, GRAPH_COHORT,
                                    GUARDED_GRAPH_COHORT, ISOLATED_GRAPH_COHORT, NATIVE_GRAPH_COHORT,
+                                   NATIVE_CHECKPOINT_COHORT,
                                    LENGTH_BATCH_COHORT, READY_LENGTH_BATCH_COHORT,
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
                                    QWEN8B_COHORT, SHUFFLED_LENGTH_BATCH_COHORT, STREAM_COHORT)
@@ -439,6 +440,8 @@ def snapshot(state: Path) -> dict:
             title = "GB300 early receive disabled for the 272-token decode graph comparison"
         if prefix == GRAPH_ATTRIBUTION_COHORT:
             title = "GB300 vLLM decode graph submission timing"
+        if prefix == NATIVE_CHECKPOINT_COHORT:
+            title = "GB300 vLLM decode graph native checkpoints"
         if prefix == GUARDED_GRAPH_COHORT:
             title = "GB300 early receive disabled for guarded CUDA graphs on mixed contexts"
         if prefix == LENGTH_BATCH_COHORT:

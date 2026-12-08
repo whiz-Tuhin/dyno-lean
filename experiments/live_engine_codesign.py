@@ -190,6 +190,9 @@ def load_plan(path: Path) -> tuple[dict, str]:
                 or len(set(tail)) != len(tail) or not set(tail) <= set(offer_ids)
                 or graph_attribution["orderedOffersSha256"] != sha256(json_bytes(offer_ids))):
             raise ValueError("graph attribution tail cohort differs from the sealed ordered offers")
+    if "decodeGraphNativeCheckpoints" in plan and (graph_attribution is None
+            or plan["decodeGraphNativeCheckpoints"] is not True):
+        raise ValueError("the native timing probe requires the sealed graph-attribution workload")
     if type(native_graph_attention) is not bool or native_graph_attention and not graph_trial:
         raise ValueError("native FlashInfer attention requires a sealed graph comparison")
     if graph_context_cap is not None and (not graph_trial or native_graph_attention or type(graph_context_cap) is not int
