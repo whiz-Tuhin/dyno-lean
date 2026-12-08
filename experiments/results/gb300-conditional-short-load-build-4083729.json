@@ -1,0 +1,41 @@
+{
+  "armOrder": [
+    "static",
+    "load",
+    "load",
+    "static"
+  ],
+  "basePatchSha256": "29cbe0d9b555b310687b8b7ea905899ad6afdd964a012ceed505dcefc7d5374b",
+  "buildPacketSha256": "709db5d1fd56f05c7946206c62c496020db16c5059232aa7ce37bfcf9450c737",
+  "cpuReplaySha256": "5ff87e8ef0deed084644dcb11bf4c22fd13959e68f7bc6f3478d67a73cf57df9",
+  "defaultConditionalEnabled": false,
+  "defaultPolicy": "isl_bounding",
+  "frontendWheelSha256": "ebf02845223dbe62f35ab519e1565f4a2bb43e9d3e166b9bf9d68b9bf74a8f22",
+  "kind": "conditional-short-load-arm64-build-and-recipe",
+  "leanOracleOutputSha256": "eb19ae8cc6bb6a6860fd996015d4d34525fede5e938e881de58cedbdb28f9111",
+  "leanWorkloadSha256": "ffbd97f73a1564a3a033f6e1314d47bcfdf37bc72145a083f88e901d1fbc10ba",
+  "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+  "nativeCoreSha256": "c01b0a695523d612d034fc9c1801a6f05e6c3b89e4da288271194710660426f5",
+  "newServingJobSubmitted": false,
+  "policyReadbacks": {
+    "load": {
+      "decode_busy_threshold": 0.25,
+      "policy": "experimental_short_prefill_load",
+      "prefill_busy_threshold": 0.05
+    },
+    "static": {
+      "decode_busy_threshold": 0.25,
+      "policy": "experimental_short_prompt"
+    }
+  },
+  "requestsSha256": "5b07147c96e76840b1bcabb94ca3a7fe0022fb1e19736a2c22474cb2aa20dec7",
+  "runtimeWheelSha256": "4197f1d22ca01f403ab4764787cfe7694783b8c0f4a2ba759349bb95dafc2e0b",
+  "servingImageSha256": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+  "slurmJobId": "4083729",
+  "sourcePatchSha256": "1231f2dee1b4eb8a300c2611c5e93c7b662f72de27ffaa2a7f71827d77f5716d",
+  "sourceTreeSha256": "080d59671e3f289861e9393e6fa655fad8b98e5729989f49db383d0d8de22ca7",
+  "workerRoleBudgets": {
+    "decode": 512,
+    "prefill": 512
+  }
+}
