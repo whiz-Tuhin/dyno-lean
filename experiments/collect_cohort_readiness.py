@@ -15,6 +15,7 @@ from dynosim.capture import sha256
 from .campaign_loop import DEFAULT_STATE, now, write_json
 from .check_cohort_readiness import check_allocation, check_pair, p95, read
 from .collect_conditional_length_holdout import RUNTIME, TERMINAL
+from .vllm_cohort_readiness_lite import FORMAT as LITE_FORMAT
 
 
 NAME = "gb300-cohort-readiness-observe"
@@ -152,13 +153,16 @@ def compact_pair(pair):
     arms = [result["issueTrace"] for allocation in pair["allocations"]
             for result in allocation["comparison"].values() if result["probeOn"]]
     evidence = [row for arm in arms for row in arm["observations"].values()]
-    fields = ("receiptToPromotionUs", "promotionToEligibilityUs", "eligibilityToFirstIssueUs", "receiptToFirstIssueUs")
+    lite = pair.get("traceFormat") == LITE_FORMAT
+    fields = (("eligibilityToFirstIssueUs",) if lite else
+              ("receiptToPromotionUs", "promotionToEligibilityUs", "eligibilityToFirstIssueUs", "receiptToFirstIssueUs"))
     populations = {"all": evidence, "short": [row for row in evidence if row["promptTokens"] + 8 <= 272],
                    "long": [row for row in evidence if row["promptTokens"] + 8 > 272]}
     timing = {name: {"offers": len(rows), "p95Us": {key: p95([row[key] for row in rows]) for key in fields}}
               for name, rows in populations.items()}
     return {key: pair[key] for key in ("status", "gainScored", "sameSettingDeltas", "probeOnMinusOff")} | {
-        "instrumentedArms": len(arms), "coveredOfferAttempts": len(evidence), "timing": timing}
+        "instrumentedArms": len(arms), "coveredOfferAttempts": len(evidence), "timing": timing,
+        **({"traceFormat": LITE_FORMAT, "clientCohorts": pair["clientCohorts"]} if lite else {})}
 
 
 def collect(path):

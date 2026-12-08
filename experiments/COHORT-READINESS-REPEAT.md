@@ -30,7 +30,25 @@ The repeat can support an ordinary serving diagnosis only if both orders preserv
 
 If the observer passes those controls, check whether one-step delay counts and the full-graph/eager split persist in both orders. That would support a separate bounded first-token urgency experiment. An off/off-only replay can estimate whether the original contrast magnitudes are common at this allocation and load. It cannot establish what happened inside its uninstrumented scheduler.
 
-Reproduce the step and graph audit locally.
+## Reproduction
+
+Stage the lite repeat from the sealed shuffled packet and the measured observation packet. The command writes a new directory and retains both sources. The output stages share the same probe-off calibration and opposite comparison orders. Their checker applies the perturbation gate to all offers together and separately to the short and long cohorts.
+
+```bash
+python3 -B -m experiments.prepare_cohort_readiness_lite \
+  .lake/gb300-qwen8b-shuffled-length-batches-v1 \
+  .lake/gb300-cohort-readiness-observe-v2 \
+  .lake/gb300-cohort-readiness-lite-v1
+```
+
+Use the [observation tracker format](COHORT-READINESS-OBSERVATION.md) with a separate tracker path and the lite stage directory. The watcher preserves the earlier experiment's tracker and receipts when invoked with the lite tracker.
+
+```bash
+python3 -B -m experiments.collect_cohort_readiness \
+  --tracker .lake/agent-campaign/gb300-cohort-readiness-lite.json --watch
+```
+
+Reproduce the original step and graph audit locally.
 
 ```bash
 python3 -B -m experiments.analyze_cohort_readiness_steps \

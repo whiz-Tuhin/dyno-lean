@@ -7,6 +7,7 @@ from pathlib import Path
 from statistics import median
 
 from .check_cohort_readiness import check_allocation, check_pair, p95, read
+from .vllm_cohort_readiness_lite import FORMAT as LITE_FORMAT
 
 
 def measured_steps(folder):
@@ -56,9 +57,13 @@ def analyze(allocations, roots):
                          "selectedOffers": len(selected), "shortWaitedBeyondEligibleStep": delayed["short"],
                          "longWaitedBeyondEligibleStep": delayed["long"]})
             minimum["registeredAttempts"] += len(attempts)
-            minimum["observedFirstEligibleWaiting"] += sum(row.get("eligibleQueue") == "waiting" for row in attempts.values())
-            minimum["scheduledItemsVisitedByFinalizer"] += sum(row[2] for row in steps.values())
-            minimum["schedulerStepFinalizerCalls"] += max(steps) - min(steps) + 1
+            if allocation.get("traceFormat") == LITE_FORMAT:
+                minimum["observedFirstEligibleWaiting"] += sum(row["waitingEligible"] is not None for row in attempts.values())
+                minimum["newlyAdmittedIssuesRecorded"] += sum(row["firstIssue"] is not None for row in attempts.values())
+            else:
+                minimum["observedFirstEligibleWaiting"] += sum(row.get("eligibleQueue") == "waiting" for row in attempts.values())
+                minimum["scheduledItemsVisitedByFinalizer"] += sum(row[2] for row in steps.values())
+                minimum["schedulerStepFinalizerCalls"] += max(steps) - min(steps) + 1
     groups = [{"cohort": cohort, "stepsUntilIssue": gap, "eligibleStepCohort": relationship,
                "eligibleStepGraphMode": mode, "offers": len(values), "medianUs": median(values), "p95Us": p95(values)}
               for (cohort, gap, relationship, mode), values in sorted(samples.items())]
@@ -75,7 +80,8 @@ def main():
     allocations = [check_allocation(root, args.stage / sequence) for root, sequence in zip(roots, ("abba", "baab"), strict=True)]
     pair = check_pair(*allocations)
     result = {"schemaVersion": 1, "kind": "gb300-cohort-readiness-step-audit", "probeStatus": pair["status"],
-              "gainScored": False, **analyze(allocations, roots)}
+              "gainScored": False, **analyze(allocations, roots),
+              **({"traceFormat": pair["traceFormat"]} if "traceFormat" in pair else {})}
     print(json.dumps(result, indent=2, sort_keys=True))
 
 

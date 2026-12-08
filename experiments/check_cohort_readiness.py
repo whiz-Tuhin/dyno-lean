@@ -9,11 +9,13 @@ import subprocess
 from dynosim.capture import json_bytes, sha256
 from .check_handoff_isolation import frontend_trace
 from .live_engine_codesign import request_body
+from .vllm_cohort_readiness_lite import FORMAT as LITE_FORMAT, check_lite_trace
 
 
 ATTEMPT_STAMPS = ("kvReceived", "kvPromoted", "nativeEligible", "firstIssue")
 ARMS = ("baseline", "engineOnly", "routerOnly", "joint")
 CONTROL = ("baseline", "routerOnly")
+LATENCY_KEYS = ("p95TtftUs", "p95MeanItlUs", "p95ResponseUs")
 
 
 def read(path: Path):
@@ -114,6 +116,7 @@ def check_arm(directory, arm, plan, plan_hash, launch, enabled):
     nested = [snapshot["lengthBatching"].get("readinessObservation") for snapshot in snapshots]
     if any((row is not None) is not enabled for row in nested) or (snapshots[0]["enginePid"] != snapshots[1]["enginePid"]):
         raise ValueError(f"{arm} uses either the wrong observation setting or multiple engines")
+    lite = plan["cohortReadinessDiagnostic"].get("traceFormat") == LITE_FORMAT
     detail = None
     if enabled:
         pid = snapshots[0]["enginePid"]
@@ -129,16 +132,24 @@ def check_arm(directory, arm, plan, plan_hash, launch, enabled):
                 or any(row["worker"] != runtime["verifiedHandoffRoute"] for row in joined.values())
                 or nested[1]["visited"] is not plan["cohortReadinessDiagnostic"]["eligibleVisits"]):
             raise ValueError(f"{arm} lacks one native attempt on the verified physical decode route for every offer")
-        detail = check_trace(*nested, selected, joined)
+        detail = (check_lite_trace if lite else check_trace)(*nested, selected, joined)
 
-    values = [(row["firstTokenUs"] - row["arrivalUs"],
-               (row["lastTokenUs"] - row["firstTokenUs"]) / (row["emittedTokens"] - 1),
-               row["terminalUs"] - row["arrivalUs"]) for row in outcomes.values()]
-    goodput = sum(ttft <= plan["ttftUs"] and itl <= plan["meanItlUs"] and response <= plan["responseUs"]
-                  for ttft, itl, response in values)
-    return {"probeOn": enabled, "exactOffers": len(values), "goodput": goodput,
-            **dict(zip(("p95TtftUs", "p95MeanItlUs", "p95ResponseUs"), map(p95, zip(*values)), strict=True)),
-            "issueTrace": detail}
+    def metrics(rows):
+        values = [(row["firstTokenUs"] - row["arrivalUs"],
+                   (row["lastTokenUs"] - row["firstTokenUs"]) / (row["emittedTokens"] - 1),
+                   row["terminalUs"] - row["arrivalUs"]) for row in rows]
+        goodput = sum(ttft <= plan["ttftUs"] and itl <= plan["meanItlUs"] and response <= plan["responseUs"]
+                      for ttft, itl, response in values)
+        return {"exactOffers": len(values), "goodput": goodput,
+                **dict(zip(LATENCY_KEYS, map(p95, zip(*values)), strict=True))}
+
+    result = {"probeOn": enabled, **metrics(outcomes.values()), "issueTrace": detail}
+    if lite:
+        result["clientCohorts"] = {
+            label: metrics([row for row in outcomes.values()
+                            if (row["inputTokens"] + row["emittedTokens"] <= 272) == (label == "short")])
+            for label in ("short", "long")}
+    return result
 
 
 def check_allocation(root, stage):
@@ -160,6 +171,9 @@ def check_allocation(root, stage):
               "calibration/launch-receipt.json": launch["calibrationLaunchSha256"]})
     seal_check(calibration, plan_hash, control, {"allocation.json": control["allocationSha256"]})
     source = plan["cohortReadinessDiagnostic"]
+    trace_format = source.get("traceFormat")
+    if trace_format not in {None, LITE_FORMAT} or (trace_format == LITE_FORMAT and source["eligibleVisits"] is not False):
+        raise ValueError("unknown or inconsistent readiness observation format")
     pins = ("modelConfigSha256", "earlyReceiveCoreSha256", "earlyReceiveGraphRunnerSha256",
             "decodeGraphModelStateSha256", "decodeGraphCohortSchedulerSha256")
     if (allocation["order"] != plan["armOrder"] or calibration_allocation != {**allocation, "order": list(CONTROL)}
@@ -176,25 +190,41 @@ def check_allocation(root, stage):
     results = {arm: check_arm(directory, arm, plan, plan_hash, launch, arm in {"engineOnly", "joint"}) for arm in ARMS}
     calibrations = {arm: check_arm(calibration, arm, plan, plan_hash, control, False) for arm in CONTROL}
     return {"planSha256": plan_hash, "workloadSha256": source["sourceRequestsSha256"], "gpuUuids": uuids,
-            "allocation": allocation, "calibration": calibrations, "comparison": results}
+            "allocation": allocation, "calibration": calibrations, "comparison": results,
+            **({"traceFormat": trace_format} if trace_format else {})}
 
 
 def check_pair(abba, baab):
     orders = [allocation["allocation"]["order"] for allocation in (abba, baab)]
     if (orders != [["baseline", "engineOnly", "joint", "routerOnly"], ["engineOnly", "baseline", "routerOnly", "joint"]]
             or abba["workloadSha256"] != baab["workloadSha256"] or set(abba["gpuUuids"]) & set(baab["gpuUuids"])
-            or abba["allocation"]["slurmJobId"] == baab["allocation"]["slurmJobId"]):
+            or abba["allocation"]["slurmJobId"] == baab["allocation"]["slurmJobId"]
+            or abba.get("traceFormat") != baab.get("traceFormat")):
         raise ValueError("the observation pair is not the sealed opposite-order crossover")
-    keys = ("goodput", "p95TtftUs", "p95MeanItlUs", "p95ResponseUs")
+    keys = ("goodput", *LATENCY_KEYS)
     pairs = (("baseline", "engineOnly"), ("routerOnly", "joint"))
     controls = {key: [entry["calibration"]["routerOnly"][key] - entry["calibration"]["baseline"][key]
                       for entry in (abba, baab)] for key in keys}
     contrasts = {key: [entry["comparison"][b][key] - entry["comparison"][a][key]
                        for entry in (abba, baab) for a, b in pairs] for key in keys}
     clear = all(max(map(abs, contrasts[key])) <= max(map(abs, controls[key])) for key in keys)
+    extra = {}
+    if abba.get("traceFormat") == LITE_FORMAT:
+        cohort_results = {}
+        for cohort in ("short", "long"):
+            aa = {key: [entry["calibration"]["routerOnly"]["clientCohorts"][cohort][key]
+                        - entry["calibration"]["baseline"]["clientCohorts"][cohort][key]
+                        for entry in (abba, baab)] for key in keys}
+            delta = {key: [entry["comparison"][b]["clientCohorts"][cohort][key]
+                           - entry["comparison"][a]["clientCohorts"][cohort][key]
+                           for entry in (abba, baab) for a, b in pairs] for key in keys}
+            cohort_clear = all(max(map(abs, delta[key])) <= max(map(abs, aa[key])) for key in keys)
+            clear = clear and cohort_clear
+            cohort_results[cohort] = {"sameSettingDeltas": aa, "probeOnMinusOff": delta, "withinControls": cohort_clear}
+        extra = {"traceFormat": LITE_FORMAT, "clientCohorts": cohort_results}
     return {"kind": "gb300-cohort-readiness-observation-pair", "schemaVersion": 1,
             "status": "checked_observation" if clear else "probe_perturbed_workload", "gainScored": False,
-            "sameSettingDeltas": controls, "probeOnMinusOff": contrasts, "allocations": [abba, baab]}
+            "sameSettingDeltas": controls, "probeOnMinusOff": contrasts, "allocations": [abba, baab], **extra}
 
 
 def main():
