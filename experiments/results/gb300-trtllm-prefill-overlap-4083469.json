@@ -1,0 +1,167 @@
+{
+  "allocatedGpuCount": 4,
+  "baselineExactSloSpread": 17,
+  "pairs": [
+    {
+      "dispatchP95AbsoluteChangeUs": 32,
+      "exactSloGain": 0,
+      "matchedMeanItlP95ChangeUs": 4.285714285714448,
+      "off": "A1",
+      "on": "B1"
+    },
+    {
+      "dispatchP95AbsoluteChangeUs": 36,
+      "exactSloGain": -10,
+      "matchedMeanItlP95ChangeUs": 631.7142857142862,
+      "off": "A2",
+      "on": "B2"
+    }
+  ],
+  "phases": {
+    "A1": {
+      "completed": 720,
+      "completionTokenMismatches": 0,
+      "dispatchP95Us": 75,
+      "engagement": {
+        "clockBridgePassed": true,
+        "engaged": true,
+        "modeMatched": true,
+        "prefillIterations": 372,
+        "queuedPrefillIterations": 372,
+        "rowsWithUnknownSchema": 0,
+        "seenModes": [
+          "non_overlap"
+        ]
+      },
+      "exactSloQualified": 720,
+      "leanVerdict": {
+        "details": {
+          "completed": 720,
+          "offered": 720,
+          "qualifying": 720
+        },
+        "reason": "completion_ledger_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "matchedMeanItlP95Us": 1261.4285714285713,
+      "matchedTtftP95Us": 76307
+    },
+    "A2": {
+      "completed": 720,
+      "completionTokenMismatches": 8,
+      "dispatchP95Us": 112,
+      "engagement": {
+        "clockBridgePassed": true,
+        "engaged": true,
+        "modeMatched": true,
+        "prefillIterations": 374,
+        "queuedPrefillIterations": 373,
+        "rowsWithUnknownSchema": 0,
+        "seenModes": [
+          "non_overlap"
+        ]
+      },
+      "exactSloQualified": 703,
+      "leanVerdict": {
+        "details": {
+          "completed": 720,
+          "offered": 720,
+          "qualifying": 711
+        },
+        "reason": "completion_ledger_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "matchedMeanItlP95Us": 28846.428571428572,
+      "matchedTtftP95Us": 91164
+    },
+    "B1": {
+      "completed": 720,
+      "completionTokenMismatches": 0,
+      "dispatchP95Us": 107,
+      "engagement": {
+        "clockBridgePassed": true,
+        "engaged": true,
+        "modeMatched": true,
+        "prefillIterations": 374,
+        "queuedPrefillIterations": 372,
+        "rowsWithUnknownSchema": 0,
+        "seenModes": [
+          "overlap"
+        ]
+      },
+      "exactSloQualified": 720,
+      "leanVerdict": {
+        "details": {
+          "completed": 720,
+          "offered": 720,
+          "qualifying": 720
+        },
+        "reason": "completion_ledger_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "matchedMeanItlP95Us": 1265.7142857142858,
+      "matchedTtftP95Us": 101873
+    },
+    "B2": {
+      "completed": 720,
+      "completionTokenMismatches": 16,
+      "dispatchP95Us": 148,
+      "engagement": {
+        "clockBridgePassed": true,
+        "engaged": true,
+        "modeMatched": true,
+        "prefillIterations": 356,
+        "queuedPrefillIterations": 354,
+        "rowsWithUnknownSchema": 0,
+        "seenModes": [
+          "overlap"
+        ]
+      },
+      "exactSloQualified": 693,
+      "leanVerdict": {
+        "details": {
+          "completed": 720,
+          "offered": 720,
+          "qualifying": 709
+        },
+        "reason": "completion_ledger_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "matchedMeanItlP95Us": 29478.14285714286,
+      "matchedTtftP95Us": 124611
+    }
+  },
+  "planSha256": "9b5189cffa5d996d42440151b9df6e9d0d29e189a4620d2c6df30ce0087011e2",
+  "sameRequestExactCompletions": 704,
+  "slurmJobId": "4083469",
+  "status": "quality-regression",
+  "usedGpuCount": 2,
+  "windowUs": 10500000,
+  "schemaVersion": 1,
+  "kind": "gb300-trtllm-prefill-overlap",
+  "collection": "checked",
+  "node": "theia0009",
+  "runtimeHostname": "theia0009.lyris.clusters.nvidia.com",
+  "completedArms": 4,
+  "nativeLaunchSha256": "034a62ba0ece35a5ad937d7406ece09dca7d267540e855208d5a7b6f6fdcaf73",
+  "nativeCheckedSha256": "87ddb1aa9ad2c977f05b4951876374c26d2be114001c5c9f00b03ec279cc3bd7",
+  "stageManifestSha256": "e0158476d0a9307cb65de999e8d98a87f2b2030786e8d5e1bcb25dc0d764b703",
+  "sourcePlanSha256": "c781907e0bbf7d78178216375ef1a60fdbc5a31639d49391e1774a14bcd9181a",
+  "referenceSlurmJobId": "4083234",
+  "referenceReceiptSha256": "65d6a2ddbf6b56e80819436e3b0cd7027f469d5fee887b70ef19acdb77f0f2fe",
+  "referenceObservationsSha256": "880c878e4540deabe114eff4e2074e11edbc807914d03369c1da2c8c1a56c7d8",
+  "nativeEvidenceSha256": {
+    "A1": "4e797efdb565d3c240b4ea467f9420adcc7614901b7766f8e20c363f9d748877",
+    "B1": "c13739913a98e653375ec1979932d6f7ec3686a04f256b0362321c0118a63ab1",
+    "B2": "789f0a883b9e0f0cb1ff89d4bf3a2bc1faede495ce2296c3978b77709f7a912d",
+    "A2": "bcf182346daa2456dd740116b5b73bc5f9931a7ad7c887e5689eb2d98121a536"
+  }
+}
