@@ -1,0 +1,52 @@
+{
+  "arms": {
+    "baseline": {
+      "batchTokenBudget": 512,
+      "completed": 16,
+      "sameLayoutReferenceMatches": 16
+    },
+    "engineOnly": {
+      "batchTokenBudget": 1024,
+      "completed": 16,
+      "sameLayoutReferenceMatches": 16
+    },
+    "joint": {
+      "batchTokenBudget": 1024,
+      "completed": 16,
+      "joinedReadyToSchedule": 16,
+      "rawReadinessSha256": "8ad46e9ab5500b88b5494301cbb841f66b153358608e5a6a83bae3d3c424175b",
+      "readinessLeanVerdict": "accepted",
+      "readinessSha256": "8fe3757790d34831344817a4eda6f6f40d63fba7a8f42e548a32954ca2968a5e",
+      "readyToScheduleMedianMs": 1.161763,
+      "readyToScheduleP95Ms": 1.177764,
+      "routerHandoffMedianMs": 43.664446999999996,
+      "sameLayoutReferenceMatches": 16,
+      "unscoredEngineContexts": 9
+    },
+    "routerOnly": {
+      "batchTokenBudget": 512,
+      "completed": 16,
+      "joinedReadyToSchedule": 16,
+      "rawReadinessSha256": "d5d62ba651bf43d88ac61a6827e2c84cc77aec8d911089037a5237753f20c8fa",
+      "readinessLeanVerdict": "accepted",
+      "readinessSha256": "9d4ee4742f3002822d24b8bcabd6517a7408f8c9d07be07bd7fbd4dc52ee5621",
+      "readyToScheduleMedianMs": 1.1597795,
+      "readyToScheduleP95Ms": 1.168676,
+      "routerHandoffMedianMs": 43.939424,
+      "sameLayoutReferenceMatches": 16,
+      "unscoredEngineContexts": 9
+    }
+  },
+  "checkerSha256": "d58867708071ee835970817e4b163dd02fafc33d14d621a7151506385c83fdbf",
+  "kind": "gb300-decode-readiness-qualification",
+  "launchSha256": "685f3b488fb99dc21b91f2075a3186717d84dfb5986b165dd10796009e97ec58",
+  "mountedProbeSha256": {
+    "async_llm.py": "4e58e1079b9682c4927c8b8f3909f5e0ddacc8fc469d73bb3e065fe1d3beb150",
+    "scheduler.py": "54e182da3fcf4f522184098f52c550ff34849fbb4fe5cb565cacdaa41b7bf9e6"
+  },
+  "planSha256": "d33a38c376a4d5d18434d869ba8d25680b21b59a48c8d847f52b6de8bc5d4ea3",
+  "probeReceiptSha256": "bff8b52f06237e2ace9d7337544edef359c6dc04fac69df026bd992fa01bf153",
+  "schemaVersion": 1,
+  "servingLeanVerdict": "accepted",
+  "slurmJobId": "4082565"
+}

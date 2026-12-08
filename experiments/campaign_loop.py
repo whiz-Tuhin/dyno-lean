@@ -357,6 +357,26 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             f"[Checked role-budget results](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-vera-rubin/experiments/results/{path.name})",
         ])
         break
+    for path in sorted((ROOT / "experiments" / "results").glob("gb300-decode-readiness-*.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        if (receipt.get("kind") != "gb300-decode-readiness-qualification"
+                or receipt.get("servingLeanVerdict") != "accepted"):
+            continue
+        arms = receipt["arms"]
+        split = [arms[key] for key in ("routerOnly", "joint")]
+        if any(arm.get("readinessLeanVerdict") != "accepted" for arm in split):
+            continue
+        measurements = [f"{arm['readyToScheduleMedianMs']:.2f} ms at {arm['batchTokenBudget']:,} tokens"
+                        for arm in split]
+        showcase.extend([
+            "", "## GB300 decode readiness", "",
+            f"Job {receipt['slurmJobId']} joined {sum(arm['joinedReadyToSchedule'] for arm in split)} split requests "
+            f"to their vLLM engine attempts. Median KV-ready-to-first-scheduled time was {' and '.join(measurements)} "
+            f"with one request in flight. All {sum(arm['sameLayoutReferenceMatches'] for arm in arms.values())} "
+            f"outputs matched their configuration references. "
+            f"[Checked qualification](https://github.com/whiz-Tuhin/dyno-lean/blob/campaign/dynamo-vera-rubin/experiments/results/{path.name})",
+        ])
+        break
     showcase.extend(["", "## New reviewed benchmark rounds", ""])
     serving = []
     for job in campaign_serving.read(state / "serving.json").get("jobs", []):

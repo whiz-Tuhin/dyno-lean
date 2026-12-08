@@ -290,6 +290,20 @@ def snapshot(state: Path) -> dict:
                                                 for direction, run in receipt["runs"].items()}
             if not active:
                 phase = "GB300 independent prefill and decode budgets · both runs checked"
+    decode_readiness = cluster_job(state, "gb300-decode-readiness.json")
+    if decode_readiness:
+        hardware_checks.append({"title": "GB300 decode readiness", **decode_readiness})
+        if decode_readiness["state"] == "COMPLETED":
+            receipt = read(campaign_dashboard.RESULTS / f"gb300-decode-readiness-{decode_readiness['jobId']}.json")
+            if (receipt.get("kind") == "gb300-decode-readiness-qualification"
+                    and receipt.get("slurmJobId") == decode_readiness["jobId"]
+                    and receipt.get("servingLeanVerdict") == "accepted"
+                    and receipt.get("arms", {}).keys() == live_engine_codesign.ARMS.keys()
+                    and all(receipt["arms"][arm].get("readinessLeanVerdict") == "accepted"
+                            for arm in ("routerOnly", "joint"))):
+                decode_readiness["result"] = receipt
+                if not active:
+                    phase = f"GB300 decode readiness · job {decode_readiness['jobId']} checked"
     for title, job in (("GB300 KVCR smoke", kvcr), ("GB300 KVCR distinct-build smoke", kvcr_distinct)):
         if job:
             hardware_checks.append({"title": title, **job})
@@ -385,6 +399,7 @@ def snapshot(state: Path) -> dict:
             "gb300NixlSmoke": nixl_smoke, "gb300Topology": topology, "gb300HandoffIsolation": isolation,
             "gb300TtftBuild": ttft_build, "gb300TtftPair": ttft_pair, "gb300LoadedTtft": loaded_ttft,
             "gb300ItlBuild": itl_build, "gb300LoadedItl": loaded_itl, "gb300SplitBudgets": split_budgets,
+            "gb300DecodeReadiness": decode_readiness,
             "veraRubin": {key: rubin.get(key) for key in ("status", "workloads", "updatedAt")} if rubin else None,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}

@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import DynamoVerification.DecodeReadiness
 import DynamoVerification.EngineReplay
 import DynamoVerification.Envelope
 import DynamoVerification.Expiry
@@ -68,6 +69,23 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+def checkDecodeReadinessArtifacts (workload observations : Json) : Verdict :=
+  let decoded : Except String (List String × List DecodeReadiness.Observation) := do
+    header workload "decode-readiness-workload"
+    header observations "decode-readiness-observations"
+    let offers : List String ← field workload "offerIds"
+    let samples ← rows observations "samples" fun row => do
+      return ⟨← nonemptyField row "offerId", ← nonemptyField row "engineAttemptId",
+        ← field row "readyNs", ← field row "firstScheduledNs"⟩
+    return (offers, samples)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (offers, samples) =>
+    match DecodeReadiness.check offers samples with
+    | none => ⟨.rejected, "invalid_decode_readiness_ledger", [], none⟩
+    | some waits => ⟨.accepted, "decode_readiness_ledger_conforms",
+      [("offers", toJson offers.length), ("waitsNs", toJson waits)], some offers.length⟩
 
 def checkResourceFloorArtifact (input : Json) : Verdict :=
   let decoded : Except String (Nat × Nat × Nat × Nat) := do
