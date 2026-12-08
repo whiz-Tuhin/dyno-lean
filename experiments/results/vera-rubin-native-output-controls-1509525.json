@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "kind": "rubin-native-output-control-result",
+  "job": "job-1509525",
+  "checkedOffers": 8,
+  "performanceVerdict": "unscored",
+  "inputManifestSha256": "f8a0cb7625a52cd085f89cda50e52f9efae822b718316d891bce942ef0552870",
+  "planSha256": "f3a4e75458fe83deb99f7970ccd0438e83aa6fb458aae215b52ce05a446d3be5",
+  "captureSha256": {
+    "start-1/trials.jsonl": "5688de6148897a08c6496b4c095b71d09c75f4b10ab217070210d5b537bd73a5",
+    "start-1/native.jsonl": "47989ab56ed43c1b856c2d027bbec03f676766157abc089bd48e125973e27a85",
+    "start-1/worker.log": "46e048fe181f29fce03b763bb89c6e9f615fe127bdebb97c6d65ff3c341975f1",
+    "start-1/frontend.log": "e9bf331ca0176e7b516716a286e38f72d1fd83d3ddf4126b3085a36b0034d3c7",
+    "start-1/probe_results.json": "fac6d7e8b4d953fd902f62ae9f6c7d1921fc6f6d40a536774f074f7a3a1d1213",
+    "start-1/gpu-uuids.txt": "9a5cea2cb767a5d335afa901a1fb2b8ff9de56bb3357bd8d9c306f3baefe488a",
+    "start-2/trials.jsonl": "bb688e4ee6ea78c725f258eb9232b8bc598adbb5617808d67685c97b50d325af",
+    "start-2/native.jsonl": "58decf9e5e377a3fa696a16a7d8851e581d518b5db69ca90261ae5cc5d319649",
+    "start-2/worker.log": "8fcb9465dedbc3447c1c8792cb441a6cc933753f42334d2a50e26c20800c280c",
+    "start-2/frontend.log": "27ae8d9986c819f636ffe04a03856c623c1ab0e34e2f515c28a2765bf529114d",
+    "start-2/probe_results.json": "bb25c96438ac5e37695190143e0b6f536fc1e5f8a889bb8efce21f9fe7e85fc3",
+    "start-2/gpu-uuids.txt": "9a5cea2cb767a5d335afa901a1fb2b8ff9de56bb3357bd8d9c306f3baefe488a"
+  },
+  "lean": {
+    "details": {
+      "offered": 8,
+      "qualified": 8
+    },
+    "reason": "fixed_offer_ledger_conforms",
+    "reward": 8,
+    "schemaVersion": 1,
+    "status": "accepted",
+    "checkerSha256": "f7eb346fb25c9da97cbc1fb598db3a72f74394b38e88e38f43ca1016a361d660"
+  },
+  "bySamplingSeed": {
+    "default": {
+      "uniqueNativeVectors": 1,
+      "uniqueVisibleHashes": 1,
+      "firstNativeMismatchPosition": {
+        "withinStart": [
+          null,
+          null
+        ],
+        "acrossStarts": [
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    },
+    "seed42": {
+      "uniqueNativeVectors": 1,
+      "uniqueVisibleHashes": 1,
+      "firstNativeMismatchPosition": {
+        "withinStart": [
+          null,
+          null
+        ],
+        "acrossStarts": [
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    }
+  },
+  "sameNativeDifferentVisible": false,
+  "sameNativeAcrossSeeds": false,
+  "firstCrossSeedDifference": 2,
+  "slurmState": "PREEMPTED",
+  "slurmExitCode": "0:0"
+}

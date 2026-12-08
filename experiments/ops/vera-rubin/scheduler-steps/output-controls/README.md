@@ -21,4 +21,4 @@ python3 -B experiments/ops/vera-rubin/scheduler-steps/output-controls/check.py \
   --lean .lake/build/bin/dyno-lean
 ```
 
-The desk collector reads the verified submission from `.lake/agent-campaign/vera-rubin-native-output-controls.json`. With `--watch`, it checks Slurm every 45 seconds and archives the checked terminal receipt alongside the original submission. It uses the existing cluster SSH connection and stops after collection or terminal failure.
+The desk collector reads the verified submission from `.lake/agent-campaign/vera-rubin-native-output-controls.json`. With `--watch`, it checks Slurm every 45 seconds and archives the checked terminal receipt alongside the original submission. A preempted allocation with all four client trials in each start is eligible for the same full native verification. Its receipt keeps the Slurm terminal state. Job 1509525 passed that recovery check with all eight offers. The seed modes each repeated exactly on the same tray and changed the native sequence at position two when compared with each other. [Checked Hecate receipt](../../../../results/vera-rubin-native-output-controls-1509525.json)

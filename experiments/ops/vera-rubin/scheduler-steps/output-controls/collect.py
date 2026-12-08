@@ -49,7 +49,8 @@ def refresh(tracker, checker):
     if (prefix is None or not re.fullmatch(r"[0-9]+", job)
             or not re.fullmatch(fr"/lustre/fsw/coreai_comparch_aarwlt/tkhare/{re.escape(prefix)}[0-9a-f]{{12}}", remote_stage)):
         raise ValueError("unexpected Rubin diagnostic identity")
-    if state["collection"] in {"checked", "check_failed", "job_failed"}:
+    can_retry_evidence = state.get("state") == "PREEMPTED" and state.get("completedArms") == 2
+    if state["collection"] in {"checked", "check_failed"} or (state["collection"] == "job_failed" and not can_retry_evidence):
         return state
     fields = "JobIDRaw,State%40,ExitCode,ElapsedRaw,Account,Partition,NodeList"
     lines = remote(cluster, f"sacct -X -j {job} -n -P -o {fields}").splitlines()
@@ -69,10 +70,11 @@ def refresh(tracker, checker):
                        "fi\ndone")
     state.update(state=status, exitCode=code, node=node, elapsedSeconds=int(elapsed), completedArms=len(arm_count.splitlines()),
                  updatedAt=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    recoverable = status == "PREEMPTED" and state["completedArms"] == 2
     if status in TERMINAL and (status, code) != ("COMPLETED", "0:0"):
         state.update(collection="job_failed", reason=f"Slurm ended {status} with exit code {code}")
     atomic_json(tracker, state)
-    if (status, code) != ("COMPLETED", "0:0"):
+    if (status, code) != ("COMPLETED", "0:0") and not recoverable:
         return state
     stage = Path(state["staging"])
     if sha256((stage / "inputs.sha256").read_bytes()).hexdigest() != state["inputsManifestSha256"]:
@@ -97,6 +99,9 @@ def refresh(tracker, checker):
         state.update(collection="check_failed", reason=str(error))
     else:
         evidence["job"] = f"job-{job}"
+        if recoverable:
+            evidence["slurmState"] = status
+            evidence["slurmExitCode"] = code
         receipt = directory / "result.json"
         atomic_json(receipt, evidence)
         state.update(collection="checked", result=evidence, resultSha256=sha256(receipt.read_bytes()).hexdigest())

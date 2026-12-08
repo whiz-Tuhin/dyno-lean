@@ -64,6 +64,7 @@ def check_start(root, gpus, plan, start):
 
 def describe(captures):
     by_native = defaultdict(set)
+    by_seed = {}
     output = {}
     for seed in (None, 42):
         selected = [(start, trial, tokens) for start, rows in enumerate(captures, 1)
@@ -74,12 +75,21 @@ def describe(captures):
             differences["withinStart" if left == right else "acrossStarts"].append(position)
         for _, trial, tokens in selected:
             by_native[tuple(tokens)].add(trial["visibleSha256"])
+        by_seed[seed] = {tuple(tokens) for _, _, tokens in selected}
         output["default" if seed is None else "seed42"] = {
-            "uniqueNativeVectors": len({tuple(tokens) for _, _, tokens in selected}),
+            "uniqueNativeVectors": len(by_seed[seed]),
             "uniqueVisibleHashes": len({trial["visibleSha256"] for _, trial, _ in selected}),
             "firstNativeMismatchPosition": differences,
         }
-    return {"bySamplingSeed": output, "sameNativeDifferentVisible": any(len(values) != 1 for values in by_native.values())}
+    same_across_seeds = None
+    first_cross_seed_difference = None
+    if all(len(vectors) == 1 for vectors in by_seed.values()):
+        default, seeded = (next(iter(by_seed[seed])) for seed in (None, 42))
+        same_across_seeds = default == seeded
+        first_cross_seed_difference = next((index for index, (left, right) in
+                                            enumerate(zip(default, seeded, strict=True), 1) if left != right), None)
+    return {"bySamplingSeed": output, "sameNativeDifferentVisible": any(len(values) != 1 for values in by_native.values()),
+            "sameNativeAcrossSeeds": same_across_seeds, "firstCrossSeedDifference": first_cross_seed_difference}
 
 
 def check_lean(captures, checker):
