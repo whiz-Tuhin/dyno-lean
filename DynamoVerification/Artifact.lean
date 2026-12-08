@@ -12,6 +12,7 @@ import DynamoVerification.Pipeline
 import DynamoVerification.Picker
 import DynamoVerification.PressureAudit
 import DynamoVerification.Projection
+import DynamoVerification.QualityControls
 import DynamoVerification.ResidencyAudit
 import DynamoVerification.ResourceFloor
 import DynamoVerification.SessionRouting
@@ -232,6 +233,35 @@ def checkFrontendPressure (input : Json) : Verdict :=
         ⟨.accepted, "frontend_pressure_and_matched_timing_observed", details, none⟩
       else
         ⟨.inconclusive, "frontend_pressure_timing_pairs_not_comparable", details, none⟩
+
+def checkSameWorkerQuality (input : Json) : Verdict :=
+  let decoded : Except String QualityControls.Receipt := do
+    header input "deepseek-same-worker-quality-controls"
+    let trials ← rows input "cases" fun trial => do
+      let samples ← rows trial "samples" fun sample => do
+        return QualityControls.Sample.mk (← field sample "expectedCache") (← field sample "salt")
+          (← field sample "workerId") (← field sample "cachedPromptTokens") (← field sample "nativeTokens")
+      return QualityControls.Case.mk (← field trial "targetWorkerId") (← field trial "promptTokens") (← field trial "seed") samples
+    return ⟨← field input "workerIds", trials⟩
+  match decoded with
+  | .error message => invalidInput message
+  | .ok receipt =>
+    if !receipt.controlled then
+      ⟨.rejected, "same_worker_quality_controls_mismatched", [], none⟩
+    else
+      let checked := receipt.cases.filterMap fun trial => (trial.comparison.map fun result => (trial, result))
+      let outcomes := checked.map fun (trial, result) => Json.mkObj [
+        ("workerId", toJson trial.worker), ("promptTokens", toJson trial.promptTokens), ("seed", toJson trial.seed),
+        ("coldRepeatable", toJson result.coldRepeatable), ("warmRepeatable", toJson result.warmRepeatable),
+        ("coldWarmEqual", toJson result.coldWarmEqual)]
+      let details := [("offeredQualityCases", toJson receipt.cases.length), ("checkedQualityCases", toJson checked.length),
+        ("coldRepeatableCases", toJson (checked.filter (·.2.coldRepeatable)).length),
+        ("warmRepeatableCases", toJson (checked.filter (·.2.warmRepeatable)).length),
+        ("coldWarmEqualCases", toJson (checked.filter (·.2.coldWarmEqual)).length), ("qualityCases", toJson outcomes)]
+      if checked.length == receipt.cases.length then
+        ⟨.accepted, "same_worker_quality_cases_checked", details, none⟩
+      else
+        ⟨.inconclusive, "same_worker_quality_missing_cache_or_native_tokens", details, none⟩
 
 def checkDecodeReadinessArtifacts (workload observations : Json) : Verdict :=
   let decoded : Except String (List String × List DecodeReadiness.Observation) := do

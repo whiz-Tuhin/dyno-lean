@@ -25,8 +25,15 @@ def engine_stats(port):
     seen = monotonic_ns()
     observed = {}
     for name, metric in METRICS.items():
-        samples = [sample.value for sample in series if sample.name == metric]
-        observed[name] = int(sum(samples)) if samples and all(isfinite(v) and v >= 0 and v == int(v) for v in samples) else None
+        samples = {}
+        for sample in series:
+            if sample.name == metric:
+                samples.setdefault(tuple(sorted(sample.labels.items())), set()).add(sample.value)
+        if not samples or any(len(values) != 1 for values in samples.values()):
+            observed[name] = None
+            continue
+        values = [next(iter(value)) for value in samples.values()]
+        observed[name] = int(sum(values)) if all(isfinite(v) and v >= 0 and v == int(v) for v in values) else None
     return {"port": port, "startedNs": started, "seenNs": seen, **observed}
 
 
@@ -36,15 +43,18 @@ def identify_workers(workers, send_request):
         send_request([20] * 129, target=worker)
     witnesses = []
     for worker in workers:
-        before = [engine_stats(port) for port in WORKER_PORTS]
-        route = send_request([21] * 129, target=worker).worker_id
-        after = [engine_stats(port) for port in WORKER_PORTS]
-        deltas = [b["completed"] - a["completed"] if None not in (a["completed"], b["completed"]) else None
-                  for a, b in zip(before, after)]
-        witnesses.append({"targetWorkerId": worker, "responseWorkerId": route, "before": before, "after": after})
-        if route != worker or sorted(delta for delta in deltas if delta is not None) != [0, 1]:
+        for _ in range(2):
+            before = [engine_stats(port) for port in WORKER_PORTS]
+            route = send_request([21] * 129, target=worker).worker_id
+            after = [engine_stats(port) for port in WORKER_PORTS]
+            deltas = [b["completed"] - a["completed"] if None not in (a["completed"], b["completed"]) else None
+                      for a, b in zip(before, after)]
+            witnesses.append({"targetWorkerId": worker, "responseWorkerId": route, "before": before, "after": after})
+            if route != worker or None in deltas or min(deltas) != 0 or max(deltas) <= 0:
+                return {}, witnesses
+            witnesses[-1]["port"] = WORKER_PORTS[deltas.index(max(deltas))]
+        if witnesses[-2]["port"] != witnesses[-1]["port"]:
             return {}, witnesses
-        witnesses[-1]["port"] = WORKER_PORTS[deltas.index(1)]
     ports = {row["targetWorkerId"]: row["port"] for row in witnesses}
     return (ports if set(ports.values()) == set(WORKER_PORTS) else {}), witnesses
 

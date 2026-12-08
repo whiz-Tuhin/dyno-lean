@@ -52,6 +52,8 @@ if [[ -f /bench/residency.enabled ]]; then
     driver=/bench/residency.py
 elif [[ -f /bench/pressure.enabled ]]; then
     driver=/bench/calibrate_pressure.py
+elif [[ -f /bench/quality.enabled ]]; then
+    driver=/bench/quality_controls.py
 fi
 python3 -m dynamo.frontend --http-host 127.0.0.1 --http-port 8000 --router-mode kv \
     "${frontend_kv[@]}" --router-session-affinity-ttl-secs 14400 \

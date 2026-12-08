@@ -136,6 +136,27 @@ class DynoLeanTests(unittest.TestCase):
         code, verdict = self.check("check-hard-affinity", receipt)
         self.assertEqual((code, verdict["reason"]), (1, "hard_affinity_moved_a_session"))
 
+    def test_same_worker_quality_distinguishes_repeatability_from_cache_state(self):
+        cases = []
+        for worker in (1, 2):
+            for length in (513, 8193):
+                for seed in (None, 7):
+                    prefix = f"{worker}-{length}-{seed}"
+                    phases = [("cold", "a"), ("warm", "a"), ("cold", "b"), ("warm", "a"), ("cold", "c")]
+                    samples = [{"workerId": worker, "expectedCache": cache, "salt": f"{prefix}-{salt}",
+                                "cachedPromptTokens": 0 if cache == "cold" else 512,
+                                "nativeTokens": [5, 6] if cache == "cold" or seed is not None else [7, 8]}
+                               for cache, salt in phases]
+                    cases.append({"targetWorkerId": worker, "promptTokens": length, "seed": seed, "samples": samples})
+        receipt = {"schemaVersion": 1, "kind": "deepseek-same-worker-quality-controls", "workerIds": [1, 2], "cases": cases}
+        code, verdict = self.check("check-same-worker-quality", receipt)
+        details = verdict["details"]
+        self.assertEqual((code, details["checkedQualityCases"], details["coldRepeatableCases"],
+                          details["warmRepeatableCases"], details["coldWarmEqualCases"]), (0, 8, 8, 8, 4))
+        cases[0]["samples"][2]["cachedPromptTokens"] = 512
+        code, verdict = self.check("check-same-worker-quality", receipt)
+        self.assertEqual((code, verdict["details"]["checkedQualityCases"]), (3, 7))
+
     def test_affinity_cost_filters_different_outputs_and_missing_cache_contrasts(self):
         digest = "a" * 64
         same = {"unboundFirstTokenNs": 12, "returnFirstTokenNs": 20, "unboundCachedPromptTokens": 50,

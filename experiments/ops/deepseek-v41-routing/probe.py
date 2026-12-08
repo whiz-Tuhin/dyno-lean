@@ -60,9 +60,10 @@ class CompletedResponse:
     first_token_ns: int | None
     cached_prompt_tokens: int | None
     native_output_sha256: str | None
+    native_token_ids: tuple[int, ...] | None = None
 
 
-def send(content, session=None, target=None, *, model, base=BASE, annotations=()):
+def send(content, session=None, target=None, *, model, base=BASE, annotations=(), cache_salt=None, seed=None):
     headers = {"Content-Type": "application/json"}
     if session is not None:
         headers["x-dynamo-session-id"] = session
@@ -79,6 +80,10 @@ def send(content, session=None, target=None, *, model, base=BASE, annotations=()
     }
     if annotations:
         payload["nvext"]["annotations"] = list(annotations)
+    if cache_salt is not None:
+        payload["nvext"]["cache_salt"] = cache_salt
+    if seed is not None:
+        payload["seed"] = seed
     if isinstance(content, list):
         payload["prompt"] = content
         path = "/v1/completions"
@@ -123,9 +128,11 @@ def send(content, session=None, target=None, *, model, base=BASE, annotations=()
     if not stream_done or finish not in {"length", "stop"} or len(worker_ids) != 1:
         raise ValueError(f"Incomplete stream or ambiguous route: {finish=}, workers={sorted(worker_ids)}")
     digest = None
+    native_tokens = None
     if token_ids and len(token_ids) == completion_tokens:
         digest = hashlib.sha256(json.dumps(token_ids).encode()).hexdigest()
-    return CompletedResponse(worker_ids.pop(), first_token_ns, cached_prompt_tokens, digest)
+        native_tokens = tuple(token_ids)
+    return CompletedResponse(worker_ids.pop(), first_token_ns, cached_prompt_tokens, digest, native_tokens)
 
 
 def crossover(members, send_request):

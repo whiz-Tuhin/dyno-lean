@@ -786,6 +786,7 @@ def snapshot(state: Path) -> dict:
         ("deepseek-v41-1017-event-residency.json", "GB300 DeepSeek V4.1 Flash 1017 KV event audit", "event index versus pinned worker cache reuse"),
         ("deepseek-v41-1017-event-wire.json", "GB300 DeepSeek V4.1 Flash 1017 KV wire capture", "raw vLLM frames, Dynamo relay counters and router overlap"),
         ("deepseek-v41-1017-native-pressure.json", "GB300 DeepSeek V4.1 Flash 1017 load calibration", "alternating pinned load and native vLLM counters"),
+        ("deepseek-v41-1017-same-worker-quality.json", "GB300 DeepSeek V4.1 Flash 1017 quality controls", "same-worker cold and warm output repeats with default and fixed seeds"),
     ):
         job = cluster_job(state, tracker_name)
         if not job:
@@ -794,6 +795,7 @@ def snapshot(state: Path) -> dict:
         wire_capture = tracker_name == "deepseek-v41-1017-event-wire.json"
         residency = tracker_name == "deepseek-v41-1017-event-residency.json" or wire_capture
         native_pressure = tracker_name == "deepseek-v41-1017-native-pressure.json"
+        native_quality = tracker_name == "deepseek-v41-1017-same-worker-quality.json"
         status = f"Slurm {job['state'].lower()} · {scope}"
         if job["state"] == "PENDING" and tracker.get("reason") == "Priority":
             status = f"Waiting for Slurm priority · {scope}"
@@ -804,6 +806,10 @@ def snapshot(state: Path) -> dict:
             elif native_pressure:
                 status = (f"Lean checked · {tracker['checkedPressureContrasts']} isolated load contrasts · "
                           f"{tracker['matchedTimingPairs']} output- and cache-matched timing pairs")
+            elif native_quality:
+                status = (f"Lean checked · {tracker['checkedQualityCases']} same-worker controls · "
+                          f"cold repeatable in {tracker['coldRepeatableCases']} · warm repeatable in {tracker['warmRepeatableCases']} · "
+                          f"cold and warm matched in {tracker['coldWarmEqualCases']}")
             else:
                 status = (f"Lean checked · {tracker['completedRequests']} requests finished · "
                           f"{tracker['directWorkers']} workers responded · {tracker['retainedSessions']} sessions kept their worker")
@@ -833,6 +839,11 @@ def snapshot(state: Path) -> dict:
                 status = "Slurm completed · incomplete cache residency evidence"
             elif native_pressure:
                 status = "Slurm completed · incomplete matched load or timing evidence"
+                if contrasts := tracker.get("checkedPressureContrasts", 0):
+                    status += f" · {tracker['matchedTimingPairs']}/{contrasts} load pairs matched native output and reuse"
+            elif native_quality:
+                status = (f"Slurm completed · {tracker.get('checkedQualityCases', 0)}/"
+                          f"{tracker.get('offeredQualityCases', 8)} quality controls had cache and native token evidence")
             else:
                 status = "Slurm completed · unbound routing did not exercise the affinity contrast"
         if tracker.get("collection") == "failed":
