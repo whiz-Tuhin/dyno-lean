@@ -34,21 +34,25 @@ EARLY_RECEIVE_ORDERS = {"abba": ["baseline", "engineOnly", "joint", "routerOnly"
 EARLY_RECEIVE_HOLDOUT_LOAD = 96
 EARLY_RECEIVE_QWEN8B_LOAD = 24
 DECODE_RUNNER_SLOTS = 32
+FIXED_DECODE_LIMIT = 24
 
 
-def decode_admission_limit(arm: str) -> int:
-    return 24 if arm in PROBE_ON_ARMS else 16
+def decode_admission_limit(arm: str, capacity_trial: bool, fixed_limit: int | None = None) -> int | None:
+    if capacity_trial:
+        return FIXED_DECODE_LIMIT if arm in PROBE_ON_ARMS else 16
+    return fixed_limit
 
 
 def early_receive_enabled(arm: str, capacity_trial: bool = False) -> bool:
     return capacity_trial or arm in PROBE_ON_ARMS
 
 
-def early_receive_factors(arm: str, capacity_trial: bool = False) -> tuple[str, str]:
-    if capacity_trial:
-        return "vllm-prefill-token-budget:512", f"vllm-decode-token-budget:512/early-receive:on/active:{decode_admission_limit(arm)}"
-    return "vllm-prefill-token-budget:512", "vllm-decode-token-budget:512/early-receive:" + (
-        "on" if arm in PROBE_ON_ARMS else "off")
+def early_receive_factors(arm: str, capacity_trial: bool = False, fixed_limit: int | None = None) -> tuple[str, str]:
+    mode = "on" if early_receive_enabled(arm, capacity_trial) else "off"
+    engine = f"vllm-decode-token-budget:512/early-receive:{mode}"
+    if (limit := decode_admission_limit(arm, capacity_trial, fixed_limit)) is not None:
+        engine += f"/active:{limit}"
+    return "vllm-prefill-token-budget:512", engine
 
 
 def load_plan(path: Path) -> tuple[dict, str]:
@@ -113,9 +117,13 @@ def load_plan(path: Path) -> tuple[dict, str]:
     holdout_load = plan.get("earlyReceiveLoadRps")
     model_ref = plan.get("earlyReceiveModelReferenceSha256")
     capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
+    fixed_limit = plan.get("earlyReceiveFixedDecodeLimit")
     if type(capacity_trial) is not bool or capacity_trial and (not early or holdout_load != EARLY_RECEIVE_HOLDOUT_LOAD
                                                                or model_ref is not None):
         raise ValueError("the decode admission experiment requires the sealed 96-RPS workload")
+    if "earlyReceiveFixedDecodeLimit" in plan and (type(fixed_limit) is not int or fixed_limit != FIXED_DECODE_LIMIT
+            or capacity_trial or not early or holdout_load != EARLY_RECEIVE_HOLDOUT_LOAD or model_ref is not None):
+        raise ValueError("the fixed-capacity crossover requires the sealed 96-RPS workload and a 24-request active limit")
     if "earlyReceiveModelReferenceSha256" in plan and (not isinstance(model_ref, str) or not SHA256.fullmatch(model_ref)
             or holdout_load != EARLY_RECEIVE_QWEN8B_LOAD or not early):
         raise ValueError("large-model serving comparison requires the sealed Qwen3-8B output reference")
@@ -131,8 +139,8 @@ def load_plan(path: Path) -> tuple[dict, str]:
                 or plan.get("calibrationOrder") != ["baseline", "routerOnly"]
                 or not plan.get("splitRoleBudgets") or not plan.get("captureTokenIds") or plan["gpuCount"] != 2
                 or crossover or plan.get("captureDecodeReadiness") or "conditionalRouteTrial" in plan
-                or (plan["routerBaseline"], plan["engineBaseline"]) != early_receive_factors("baseline", capacity_trial)
-                or (plan["routerCandidate"], plan["engineCandidate"]) != early_receive_factors("engineOnly", capacity_trial)):
+                or (plan["routerBaseline"], plan["engineBaseline"]) != early_receive_factors("baseline", capacity_trial, fixed_limit)
+                or (plan["routerCandidate"], plan["engineCandidate"]) != early_receive_factors("engineOnly", capacity_trial, fixed_limit)):
             raise ValueError("early receive requires the sealed opposite-order P512/D512 experiment")
     elif "conditionalRouteTrial" in plan:
         if (plan["conditionalRouteTrial"] not in (CONDITIONAL_POLICY, SHORT_LOAD_POLICY) or plan.get("armOrder") not in CONDITIONAL_ORDERS
@@ -294,7 +302,8 @@ def metrics(rows: list[dict]) -> dict:
 
 def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: list[str] | None = None,
                   *, conditional_trial: bool = False, static_control: bool = False, candidate_policy: dict | None = None,
-                  early_receive_core: str | None = None, decode_capacity_trial: bool = False) -> dict:
+                  early_receive_core: str | None = None, decode_capacity_trial: bool = False,
+                  fixed_decode_limit: int | None = None) -> dict:
     launch_raw = path.read_bytes()
     launch = json.loads(launch_raw)
     backends = {"gb300-vllm-codesign-launch": "vllm", "gb300-sglang-codesign-launch": "sglang"}
@@ -366,10 +375,10 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
                     enabled = early_receive_enabled(arm, decode_capacity_trial)
                     if budgets != {"prefill": 512, "decode": 512} or runtime.get("earlyReceiveEnabled") is not enabled:
                         raise ValueError("early-receive comparison requires matched split budgets and explicit modes")
-                    factors = early_receive_factors(arm, decode_capacity_trial)
+                    factors = early_receive_factors(arm, decode_capacity_trial, fixed_decode_limit)
                     capacity = None
-                    if decode_capacity_trial:
-                        capacity = (DECODE_RUNNER_SLOTS, decode_admission_limit(arm))
+                    if (limit := decode_admission_limit(arm, decode_capacity_trial, fixed_decode_limit)) is not None:
+                        capacity = (DECODE_RUNNER_SLOTS, limit)
                         decode = runtime["workerArgvByRole"]["decode"]
                         if (decode[decode.index("--max-num-seqs") + 1], decode[decode.index("--max-num-active-seqs") + 1]) != tuple(map(str, capacity)):
                             raise ValueError("decode capacity differs from the sealed worker arguments")
@@ -428,6 +437,7 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
     conditional = "conditionalRouteTrial" in plan
     early_receive = plan.get("earlyReceiveCoreSha256")
     decode_capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
+    fixed_decode_limit = plan.get("earlyReceiveFixedDecodeLimit")
     if calibration_only and not (early_receive or conditional and "conditionalControlPolicy" in plan):
         raise ValueError("same-policy calibration requires the predeclared matched static comparator")
     if conditional:
@@ -461,7 +471,8 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
         hardware = gb300_receipt(launch_receipt, plan_sha, digests, order,
                                  conditional_trial=conditional, static_control="conditionalControlPolicy" in plan,
                                  candidate_policy=plan.get("conditionalRouteTrial"),
-                                 early_receive_core=early_receive, decode_capacity_trial=decode_capacity_trial) if launch_receipt else None
+                                 early_receive_core=early_receive, decode_capacity_trial=decode_capacity_trial,
+                                 fixed_decode_limit=fixed_decode_limit) if launch_receipt else None
     if "nativeCoreSha256" in plan and (hardware is None or hardware["coreSha256"] != plan["nativeCoreSha256"]):
         raise ValueError("the loaded runtime differs from the native build sealed in the plan")
     if plan["routerBaseline"] == "topology:aggregated" and (
@@ -487,7 +498,7 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
             factors = (conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan, plan["conditionalRouteTrial"]) if conditional
                        else split_budget_factors(runtime["roleBudgets"], probe_enabled))
             if early_receive:
-                factors = early_receive_factors(arm, decode_capacity_trial)
+                factors = early_receive_factors(arm, decode_capacity_trial, fixed_decode_limit)
             if factors != (item["router"], item["engine"]):
                 raise ValueError(f"{arm} must verify the realized prefill and decode budgets")
     args.output.mkdir(parents=True)

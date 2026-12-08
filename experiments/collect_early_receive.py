@@ -13,15 +13,17 @@ from types import SimpleNamespace
 from dynosim.capture import json_bytes, sha256
 from .campaign_loop import DEFAULT_STATE, ROOT, now, write_json
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
-from .live_engine_codesign import EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS, EARLY_RECEIVE_QWEN8B_LOAD, compare, load_plan
+from .live_engine_codesign import (DECODE_RUNNER_SLOTS, EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS,
+                                  EARLY_RECEIVE_QWEN8B_LOAD, compare, load_plan)
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 
 
 PREFIX = "gb300-early-receive-"
 QWEN8B_COHORT = PREFIX + "qwen8b-"
 CAPACITY_COHORT = PREFIX + "capacity96-"
+FIXED24_COHORT = PREFIX + "fixed24-"
 COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
-           CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD}
+           CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FIXED24_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD}
 TRIAL = {"plan.json", "inputs.sha256", "input-sha256.txt", "gpus.csv", "arms/allocation.json", "arms/launch-receipt.json"}
 TAILS = ("ttftMs", "meanItlMs", "responseMs", "dispatchDelayMs")
 PAIRS = (("baseline", "engineOnly"), ("routerOnly", "joint"))
@@ -87,7 +89,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                   for row in score["arms"].values()) for score in (aa, ab))
     engagement = {arm: result["earlyReceive"] for arm, result in ab["gb300"]["arms"].items()}
     capacity_evidence = {}
-    if plan.get("earlyReceiveDecodeCapacity"):
+    fixed_limit = plan.get("earlyReceiveFixedDecodeLimit")
+    if plan.get("earlyReceiveDecodeCapacity") or fixed_limit:
         def over_16_tokens(arm: dict) -> int:
             decode = next(worker for worker in arm["handoffCounters"] if worker["role"] == "decode")
             return decode["engineIterations"] - decode["iterationsLe16"]
@@ -95,9 +98,17 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
         comparison_steps = {arm: over_16_tokens(result) for arm, result in ab["gb300"]["arms"].items()}
         calibration_steps = {arm: over_16_tokens(result) for arm, result in aa["gb300"]["arms"].items()}
         cache_layouts = {tuple(arm["reportedKvBlocks"]) for trial in (aa, ab) for arm in trial["gb300"]["arms"].values()}
-        deployed = all(comparison_steps[baseline] == 0 < comparison_steps[candidate] for baseline, candidate in PAIRS)
+        if fixed_limit:
+            deployed = all(value > 0 for value in (*comparison_steps.values(), *calibration_steps.values()))
+            evidence_key = "fixedDecodeCapacity"
+        else:
+            deployed = all(comparison_steps[baseline] == 0 < comparison_steps[candidate] for baseline, candidate in PAIRS)
+            deployed = deployed and not any(calibration_steps.values())
+            evidence_key = "decodeCapacity"
         capacity_evidence = {"comparisonStepsAbove16Tokens": comparison_steps, "calibrationStepsAbove16Tokens": calibration_steps,
-                             "engaged": deployed and not any(calibration_steps.values()), "matchedKvBlocks": len(cache_layouts) == 1}
+                             "engaged": deployed, "matchedKvBlocks": len(cache_layouts) == 1}
+        if fixed_limit:
+            capacity_evidence.update(activeLimit=fixed_limit, runnerSlots=DECODE_RUNNER_SLOTS)
     return {"schemaVersion": 1, "kind": PREFIX + "order", "slurmJobId": job, "sequence": sequence, "planSha256": plan_sha,
             "matchedInputs": {key: plan[key] for key in ("earlyReceiveCoreSha256", "earlyReceiveSourcePlanSha256",
                                                         "nativeCoreSha256", "modelConfigSha256", "runtimeInputSha256",
@@ -106,7 +117,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
             "signedContrasts": [ab["leanVerdict"]["details"][name] for name in ("firstEngineContrast", "secondEngineContrast")],
             "calibration": aa, "comparison": ab,
-            **({"decodeCapacity": capacity_evidence} if capacity_evidence else {}),
+            **({evidence_key: capacity_evidence} if capacity_evidence else {}),
             **({"offeredRate": plan["earlyReceiveLoadRps"]} if "earlyReceiveLoadRps" in plan else {})}
 
 
@@ -115,6 +126,7 @@ def combine(records: list[dict]) -> dict:
             or len({row["slurmJobId"] for row in records}) != len(EARLY_RECEIVE_ORDERS)
             or records[0]["matchedInputs"] != records[1]["matchedInputs"]
             or ("decodeCapacity" in records[0]) != ("decodeCapacity" in records[1])
+            or ("fixedDecodeCapacity" in records[0]) != ("fixedDecodeCapacity" in records[1])
             or records[0].get("offeredRate") != records[1].get("offeredRate")
             or records[0]["comparison"]["measurement"] != records[1]["comparison"]["measurement"]):
         raise ValueError("paired evidence must use both allocations and one sealed runtime and workload")
@@ -122,8 +134,10 @@ def combine(records: list[dict]) -> dict:
     engaged = all(row["engagement"][candidate]["earlyDispatchedRequests"] > 0
                   for row in records for _, candidate in PAIRS)
     capacity_trial = "decodeCapacity" in records[0]
-    capacity_engaged = not capacity_trial or all(row["decodeCapacity"]["engaged"] and row["decodeCapacity"]["matchedKvBlocks"]
-                                                 for row in records)
+    fixed_capacity = "fixedDecodeCapacity" in records[0]
+    capacity_label = "decodeCapacity" if capacity_trial else "fixedDecodeCapacity"
+    capacity_engaged = not (capacity_trial or fixed_capacity) or all(
+        row[capacity_label]["engaged"] and row[capacity_label]["matchedKvBlocks"] for row in records)
     quality = all(row["qualityClear"] for row in records)
     disjoint = not set(records[0]["gpuUuids"]).intersection(records[1]["gpuUuids"])
     pairs = [delta for row in records for delta in row["signedContrasts"]]
@@ -150,6 +164,7 @@ def combine(records: list[dict]) -> dict:
             "qualityClear": quality, "allCandidateStartsDispatchedEarly": engaged, "distinctGpuSets": disjoint,
             "maxAbsAa": drift, "signedContrasts": pairs, "p95ChangeMs": tail_deltas, "p95WithinAa": tails_clear,
             **({"decodeCapacityEngaged": capacity_engaged} if capacity_trial else {}),
+            **({"fixedDecodeCapacityEngaged": capacity_engaged} if fixed_capacity else {}),
             **({"offeredRate": records[0]["offeredRate"]} if "offeredRate" in records[0] else {})}
 
 
@@ -177,7 +192,8 @@ def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | No
             if digest(saved) != job["resultSha256"]:
                 raise ValueError("retained early-receive result digest changed")
             checked = json.loads(saved.read_bytes())
-            if checked.get("offeredRate") != rate or ("decodeCapacity" in checked) != (prefix == CAPACITY_COHORT):
+            if (checked.get("offeredRate") != rate or ("decodeCapacity" in checked) != (prefix == CAPACITY_COHORT)
+                    or ("fixedDecodeCapacity" in checked) != (prefix == FIXED24_COHORT)):
                 raise ValueError("retained receipt belongs to a different offered load")
             return checked
         stage = Path(job["staging"])
@@ -212,7 +228,8 @@ def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | No
             checked = temp / "checked"
             try:
                 result = verify(captures, stage, checked, ROOT / ".lake/build/bin/dyno-lean", identifier, sequence)
-                if result.get("offeredRate") != rate or ("decodeCapacity" in result) != (prefix == CAPACITY_COHORT):
+                if (result.get("offeredRate") != rate or ("decodeCapacity" in result) != (prefix == CAPACITY_COHORT)
+                        or ("fixedDecodeCapacity" in result) != (prefix == FIXED24_COHORT)):
                     raise ValueError("collected early-receive receipt belongs to a different offered load")
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 write_json(target / "error.json", {"message": str(error)})

@@ -310,6 +310,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     capture_nixl = "nixlReceiveProbeSha256" in plan
     early_receive = "earlyReceiveCoreSha256" in plan
     capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
+    fixed_decode_limit = plan.get("earlyReceiveFixedDecodeLimit")
     sglang_capacity = args.sglang_prefill_tokens
     advertised_budget = budget if sglang_capacity is None else sglang_capacity
     threshold, token_limit = queue_settings(args, arm, advertised_budget)
@@ -409,9 +410,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                         engine_env.update(DYNO_LEAN_EARLY_RECEIVE="1" if early_receive_enabled(arm, capacity_trial) else "0",
                                           DYNO_LEAN_EARLY_RECEIVE_FIFO=str(early_fifo),
                                           DYNO_LEAN_EARLY_RECEIVE_OUTPUT=str(output))
-                        if capacity_trial:
+                        if (limit := decode_admission_limit(arm, capacity_trial, fixed_decode_limit)) is not None:
                             worker_args[worker_args.index("--max-num-seqs") + 1] = str(DECODE_RUNNER_SLOTS)
-                            worker_args.extend(["--max-num-active-seqs", str(decode_admission_limit(arm))])
+                            worker_args.extend(["--max-num-active-seqs", str(limit)])
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
                         role_commands[role] = worker_args
@@ -440,7 +441,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 runtime["router"], runtime["engine"] = split_budget_factors(role_budgets, handoff_readiness)
             if early_receive:
                 runtime["earlyReceiveEnabled"] = early_receive_enabled(arm, capacity_trial)
-                runtime["router"], runtime["engine"] = early_receive_factors(arm, capacity_trial)
+                runtime["router"], runtime["engine"] = early_receive_factors(arm, capacity_trial, fixed_decode_limit)
             if topology == "disaggregated":
                 runtime["verifiedHandoffRoute"] = check_handoff_route(port, plan, runtime)
             if sglang_capacity is not None:
@@ -580,6 +581,7 @@ def main():
     conditional = "conditionalRouteTrial" in plan
     early_receive = "earlyReceiveCoreSha256" in plan
     capacity_trial = plan.get("earlyReceiveDecodeCapacity", False)
+    fixed_decode_limit = plan.get("earlyReceiveFixedDecodeLimit")
     if (conditional or early_receive) and (args.base_budget != 512 or args.engine_budget != 512 or args.gpu_devices != "0,1"
             or (args.block_size, args.max_seqs, args.max_model_len, args.gpu_memory_utilization, args.warmup)
             != (16, 16, 4096, 0.35, 8)):
@@ -649,7 +651,7 @@ def main():
         if conditional:
             require_factors(plan, arm, *conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan, plan["conditionalRouteTrial"]))
         elif early_receive:
-            require_factors(plan, arm, *early_receive_factors(arm, capacity_trial))
+            require_factors(plan, arm, *early_receive_factors(arm, capacity_trial, fixed_decode_limit))
         elif role_budgets is not None:
             probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
             require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))

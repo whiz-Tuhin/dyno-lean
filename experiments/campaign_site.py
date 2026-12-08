@@ -16,7 +16,7 @@ from .collect_conditional_length_holdout import PREFIX as HOLDOUT_PREFIX
 from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
-from .collect_early_receive import CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, PREFIX as EARLY_RECEIVE, QWEN8B_COHORT
+from .collect_early_receive import CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, FIXED24_COHORT, PREFIX as EARLY_RECEIVE, QWEN8B_COHORT
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
@@ -422,6 +422,8 @@ def snapshot(state: Path) -> dict:
             title += " on Qwen3-8B"
         if prefix == CAPACITY_COHORT:
             title = "GB300 decode admission at 96 requests/s"
+        if prefix == FIXED24_COHORT:
+            title = "GB300 early receive at 24 active decode requests"
         for order in ("abba", "baab"):
             kind = prefix + order
             if job := cluster_job(state, kind + ".json"):
@@ -431,8 +433,9 @@ def snapshot(state: Path) -> dict:
                     checked = linked_result(state, kind, job, tracker)
                     if checked.get("kind") == EARLY_RECEIVE + "order":
                         job["result"] = {key: checked[key] for key in ("qualityClear", "engagement", "signedAa", "signedContrasts")}
-                        if "decodeCapacity" in checked:
-                            job["result"]["decodeCapacity"] = checked["decodeCapacity"]
+                        for key in ("decodeCapacity", "fixedDecodeCapacity"):
+                            if key in checked:
+                                job["result"][key] = checked[key]
                         job["result"]["arms"] = {arm: early_receive_arm_summary(row)
                                                   for arm, row in checked["comparison"]["arms"].items()}
                         job.update(recorded_receipt(f"{kind}-{job['jobId']}.json"))
