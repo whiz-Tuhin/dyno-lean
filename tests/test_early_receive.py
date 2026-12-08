@@ -12,7 +12,7 @@ from experiments.check_passive_handoff import compare_pairs, forward_bounds, out
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.live_engine_codesign import EARLY_RECEIVE_ORDERS, early_receive_enabled, early_receive_factors
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
-from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches, encode_marker
+from experiments.vllm_decode_gpu_trace import BATCH, MODEL_FORWARD, READY, decode_batches, encode_marker
 from experiments.vllm_decode_graph import DECODE_KV_BLOCKS, check_arguments, check_decode_backend, decode_arguments, paired_outputs
 from experiments.vllm_passive_handoff import HandoffTrace
 from experiments.vllm_first_output import FirstOutput
@@ -204,6 +204,32 @@ class EarlyReceiveTests(unittest.TestCase):
         self.assertEqual((batches[0]["batch"], batches[0]["deviceStartUs"], batches[0]["deviceEndUs"]), (3, 25, 29))
         self.assertEqual(batches[0]["launchMode"], "graph")
         self.assertNotIn("deviceStartUs", batches[1])
+
+    def test_model_marker_excludes_preparation_and_keeps_all_replayed_kernels(self):
+        def event(name, category, start, duration, **args):
+            return {"ph": "X", "name": name, "cat": category, "ts": start, "dur": duration,
+                    "pid": 7, "tid": 8, "args": args}
+
+        parent = event(BATCH + encode_marker([1, 1, [["attempt", "offer", 1]]]), "user_annotation", 100, 45)
+        prep = [event("cudaLaunchKernel", "cuda_runtime", 105, 1, correlation=3),
+                event("workspace preparation", "kernel", 109, 1, correlation=3)]
+        for kind, api in (("graph", "cudaGraphLaunch"), ("kernel", "cudaLaunchKernel")):
+            marker = event(MODEL_FORWARD + kind, "user_annotation", 118, 10)
+            model = [event(api, "cuda_runtime", 120, 1, correlation=4),
+                     event("first model kernel", "kernel", 123, 4, correlation=4),
+                     event("second model kernel", "kernel", 132, 8, correlation=4)]
+            for preparations in ([], prep):
+                with self.subTest(kind=kind, prep=bool(preparations)):
+                    events = [parent, marker, *preparations, *model]
+                    batches, _ = decode_batches(events, require_model_marker=True)
+                    self.assertEqual((batches[0]["launchMode"], batches[0]["launchUs"], batches[0]["deviceStartUs"],
+                                      batches[0]["deviceEndUs"]), (kind, 120, 123, 140))
+                    self.assertEqual(decode_batches(events, require_model_marker=True)[0], batches)
+        repeated_launch = event("cudaLaunchKernel", "cuda_runtime", 125, 1, correlation=4)
+        with self.assertRaisesRegex(ValueError, "ambiguous CUDA launch correlation"):
+            decode_batches([parent, marker, *model, repeated_launch], require_model_marker=True)
+        batches, _ = decode_batches([parent, *model], require_model_marker=True)
+        self.assertNotIn("deviceStartUs", batches[0])
 
     def test_inspects_copy_readiness_only_for_current_successful_receives(self):
         gate = object.__new__(ReceiveGate)
