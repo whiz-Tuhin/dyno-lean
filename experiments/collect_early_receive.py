@@ -63,7 +63,7 @@ def stream_timing(rows: list[dict]) -> dict:
 
 
 def device_timing(arms: Path, plan: dict, launch: dict, output: Path, checker: Path) -> dict:
-    offers = {row["id"]: row for row in plan["requests"]}
+    offers = {row["id"]: row for row in plan["requests"][:plan["earlyReceiveDeviceTrace"]]}
     arm_samples = {}
     diagnostics = {}
     for arm in ("baseline", "engineOnly"):
@@ -75,7 +75,8 @@ def device_timing(arms: Path, plan: dict, launch: dict, output: Path, checker: P
         if observed["kind"] != "vllm-decode-device-trace" or observed["schemaVersion"] != 1:
             raise ValueError("unrecognized device profiler receipt")
         completed = {row["id"] for row in json.loads((arms / arm / "capture.json").read_bytes())["outcomes"]
-                     if row["status"] == "completed" and row["tokenSha256"] == offers[row["id"]]["expectedTokenSha256"]}
+                     if row["id"] in offers and row["status"] == "completed"
+                     and row["tokenSha256"] == offers[row["id"]]["expectedTokenSha256"]}
         traces, _ = frontend_trace(arms / arm / "frontend-request", {offer: offers[offer] for offer in completed})
         context_to_offer = {trace["request_id"]: offer for offer, trace in traces.items()}
         if len(context_to_offer) != len(traces):

@@ -11,6 +11,7 @@ from .live_engine_codesign import (EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORD
                                   FIXED_DECODE_LIMIT, SHA256, early_receive_factors, load_plan)
 from .prepare_nixl_receive_diagnostic import ROOT, RUNNER_FILES, RUNTIME_FILES, SOURCE_PLAN
 from .vllm_early_receive import compose_core
+from .vllm_decode_gpu_trace import PROFILE_OFFERS
 
 
 QWEN8B_MODEL = "qwen3-8b-codesign"
@@ -114,7 +115,7 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
             if stream_timing:
                 plan["captureStreamDetails"] = True
             if device_trace:
-                plan["earlyReceiveDeviceTrace"] = True
+                plan["earlyReceiveDeviceTrace"] = PROFILE_OFFERS
             if qwen8b_reference:
                 plan = reference_plan(plan)
             if qwen8b_inputs is not None:

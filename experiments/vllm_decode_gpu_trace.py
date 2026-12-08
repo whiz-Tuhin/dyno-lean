@@ -1,6 +1,7 @@
 """Mark decode work in the pinned EngineCore and reduce a CUDA profiler trace."""
 
 from collections import defaultdict
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 import gzip
 import http.client
 import json
@@ -13,6 +14,16 @@ from dynosim.capture import json_bytes, sha256
 BATCH = "dynolean.decode:"
 READY = "dynolean.kv:"
 RECEIPT = "decode-device-trace.json"
+PROFILE_ITERATIONS = 96
+PROFILE_OFFERS = 96
+
+
+def encode_marker(value) -> str:
+    return urlsafe_b64encode(json_bytes(value)).decode("ascii")
+
+
+def decode_marker(value: str):
+    return json.loads(urlsafe_b64decode(value))
 
 
 class DecodeMarkers:
@@ -32,7 +43,7 @@ class DecodeMarkers:
         if kv is not None and kv.finished_recving:
             attempts = sorted(set(kv.finished_recving) - set(kv.failed_recving or ()))
             if attempts:
-                with self.annotate(READY + json.dumps(attempts, separators=(",", ":"))):
+                with self.annotate(READY + encode_marker(attempts)):
                     pass
 
     def execute(self, executor, scheduled):
@@ -41,7 +52,7 @@ class DecodeMarkers:
         self.batch += 1
         members = [(attempt, self.external.get(attempt), tokens)
                    for attempt, tokens in scheduled.num_scheduled_tokens.items()]
-        payload = json.dumps([self.batch, scheduled.total_num_scheduled_tokens, members], separators=(",", ":"))
+        payload = encode_marker([self.batch, scheduled.total_num_scheduled_tokens, members])
         with self.annotate(BATCH + payload):
             return executor.execute_model(scheduled, non_block=True)
 
@@ -72,11 +83,11 @@ def decode_batches(events: list[dict]) -> tuple[list[dict], dict]:
         name = event.get("name", "")
         category = event.get("cat")
         correlation = event.get("args", {}).get("correlation")
-        if name.startswith(BATCH):
-            batch, tokens, members = json.loads(name[len(BATCH):])
+        if category == "user_annotation" and name.startswith(BATCH):
+            batch, tokens, members = decode_marker(name[len(BATCH):])
             marks.append((event, batch, tokens, members))
-        elif name.startswith(READY):
-            for attempt in json.loads(name[len(READY):]):
+        elif category == "user_annotation" and name.startswith(READY):
+            for attempt in decode_marker(name[len(READY):]):
                 ready[attempt] = min(ready.get(attempt, event["ts"]), event["ts"])
         elif type(correlation) is int and correlation > 0:
             if category in {"cuda_runtime", "cuda_driver"} and "launch" in name.lower():

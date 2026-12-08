@@ -319,7 +319,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     output = args.output / arm
     output.mkdir()
     if profile_decode:
-        from .vllm_decode_gpu_trace import RECEIPT, export_trace, profile_control
+        from .vllm_decode_gpu_trace import PROFILE_ITERATIONS, RECEIPT, export_trace, profile_control
 
         profile_dir = args.output.parent / "device-profiles" / arm
         profile_dir.mkdir(parents=True)
@@ -426,6 +426,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                             worker_args.extend(["--profiler-config", json.dumps({
                                 "profiler": "torch", "torch_profiler_dir": str(profile_dir),
                                 "torch_profiler_with_stack": False, "torch_profiler_dump_cuda_time_total": False,
+                                "max_iterations": PROFILE_ITERATIONS,
                             })])
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])

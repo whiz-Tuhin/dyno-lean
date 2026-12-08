@@ -1,5 +1,4 @@
 from collections import deque
-import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,7 +9,7 @@ from unittest.mock import Mock
 
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
-from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches
+from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches, encode_marker
 
 
 class EarlyReceiveTests(unittest.TestCase):
@@ -20,9 +19,9 @@ class EarlyReceiveTests(unittest.TestCase):
                     "pid":pid, "tid":tid, "args":args}
 
         events = [
-            event(READY + json.dumps(["retry"]), "user_annotation", 10, 1),
-            event(BATCH + json.dumps([3, 1, [["retry", "dynamo-id", 1]]]), "user_annotation", 20, 3),
-            event(BATCH + json.dumps([4, 1, [["other", "other-id", 1]]]), "user_annotation", 30, 3),
+            event(READY + encode_marker(["retry"]), "user_annotation", 10, 1),
+            event(BATCH + encode_marker([3, 1, [["retry", "dynamo-id", 1]]]), "user_annotation", 20, 3),
+            event(BATCH + encode_marker([4, 1, [["other", "other-id", 1]]]), "user_annotation", 30, 3),
             event("cudaGraphLaunch", "cuda_runtime", 21, 1, correlation=15),
             event("cudaLaunchKernel", "cuda_runtime", 31, 1, tid=9, correlation=16),
             event("actual_graph_kernel", "kernel", 25, 4, pid=0, correlation=15),
