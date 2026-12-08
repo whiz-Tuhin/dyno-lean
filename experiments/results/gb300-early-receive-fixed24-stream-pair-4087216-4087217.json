@@ -1,0 +1,84 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "qualified_gain",
+  "jobs": [
+    "4087216",
+    "4087217"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "177643eff7a371853bb6c576663e271896fafbfb808a9b549a113bac526ac43a",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "captureStreamDetails": true
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": true,
+  "distinctGpuSets": true,
+  "maxAbsAa": 117,
+  "signedContrasts": [
+    775,
+    743,
+    775,
+    633
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        4.631999999999977,
+        0.546999999999997
+      ],
+      "comparison": [
+        -45.537000000000006,
+        -42.86,
+        -50.55,
+        -44.07799999999999
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        0.9878571428571412,
+        -0.28000000000000114
+      ],
+      "comparison": [
+        -0.5944285714285691,
+        0.24385714285714144,
+        -0.873428571428569,
+        -0.14542857142857102
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        10.435000000000002,
+        -1.0039999999999623
+      ],
+      "comparison": [
+        -50.89799999999997,
+        -42.11900000000003,
+        -56.55000000000001,
+        -46.716999999999985
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        0.015000000000000013,
+        -0.027000000000000024
+      ],
+      "comparison": [
+        -0.016999999999999987,
+        -0.0010000000000000009,
+        -0.01999999999999999,
+        0.0069999999999999785
+      ]
+    }
+  },
+  "p95WithinAa": true,
+  "fixedDecodeCapacityEngaged": true,
+  "streamTimingChecked": true,
+  "offeredRate": 96
+}

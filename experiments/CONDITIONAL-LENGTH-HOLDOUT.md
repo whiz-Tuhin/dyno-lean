@@ -104,6 +104,23 @@ An exploratory join on offer ID found that the slower ABBA candidate increased p
 
 The `--stream-timing` packet adds the same client observation to all six starts per allocation. It records the timestamp and token count of every token-bearing response chunk. Lean checks that the counts sum to emitted tokens, that timestamps are ordered, and that the first and last chunks match the scored endpoints. The analysis reports p50 and p95 gaps by the first token position of the following chunk, for both the full capture and the fixed `[1 s, 9 s)` offer slice. A chunk can carry multiple tokens. The summary shows how often that happens and leaves the gaps within one chunk unobserved. These are client arrivals. The GPU launch diagnostic uses a separate clock and trace. The whole-window goodput and A/A gates are the same as in the fixed-capacity crossover. [Packet builder](prepare_early_receive.py) · [Lean chunk check](../DynamoVerification/EngineReplay.lean) · [Collector](collect_early_receive.py)
 
+The worker's counters give a second clue for the tail regression. In that ABBA pair both arms scheduled 7,680 decode tokens. Early receive moved the average batch from **17.30 to 17.82 tokens** and the worker-reported decode time from **161.08 to 165.39 ms per request**. Other comparisons did not show the same combination. A device diagnostic can test whether batch shape or the selected CUDA graph accounts for the slower iterations. Use the decode worker's profiling route after warmup and correlate a marked, nonempty scheduler batch with CUDA runtime and device events. Require the graph or kernel event on the same decode worker and retain unmapped batches as missing evidence. Report the profiled timings separately from the probe-off goodput comparison. [ABBA counters](results/gb300-early-receive-fixed24-abba-4086996.json) · [Dynamo profiling guide](../vendor/dynamo/docs/fern/pages/developer-guide/knowledge-base/modular-components/profiler/profiler-guide.md#runtime-profiling) · [Nsight analysis guide](https://docs.nvidia.com/nsight-systems/AnalysisGuide/)
+
+### Fixed-capacity chunk-timing result on GB300
+
+Jobs `4087216` and `4087217` completed all **11,520** offers across both allocations, including controls. Every output matched the reference and every token-bearing chunk carried one token. Lean checked all 92,160 chunk observations through the offer ledgers. [ABBA receipt](results/gb300-early-receive-fixed24-stream-abba-4087216.json) · [BAAB receipt](results/gb300-early-receive-fixed24-stream-baab-4087217.json)
+
+| Run order | Early receive off → on within SLO | Client p95 first-token latency |
+| --- | ---: | ---: |
+| ABBA, first pair | 184 → 959 | 173.42 → 127.88 ms |
+| ABBA, second pair | 217 → 960 | 170.83 → 127.97 ms |
+| BAAB, first pair | 185 → 960 | 174.07 → 123.52 ms |
+| BAAB, second pair | 326 → 959 | 167.89 → 123.81 ms |
+
+The instrumented pair passed its declared gate. Every goodput difference (**+633 to +775**) exceeded the largest off/off change of **117**. The largest positive p95 mean inter-token change was **0.244 ms**, within the instrumented off/off variation of **0.988 ms**. The probe-off pair retains its inconclusive verdict. [Checked instrumented pair](results/gb300-early-receive-fixed24-stream-pair-4087216-4087217.json)
+
+The position-by-position view found no isolated slow token. In the second ABBA pair, p95 client gaps rose at all seven positions (**0.35–0.60 ms** across the full window and **0.39–0.63 ms** in the steady offer slice). The other three comparisons fell at every position, and the increases at each position stayed within the corresponding instrumented off/off differences. Profiling each decode batch is the next way to test whether GPU execution explains the shift.
+
 The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
 
 Stock reference job `4086713` completed all 48 isolated requests in each of its two starts with identical token sequences. The sealed receipt records the five loaded shards and exact reference tokens for all 48 prompt IDs. [Qualified Qwen3-8B reference](results/gb300-qwen8b-early-receive-reference-4086713.json)
