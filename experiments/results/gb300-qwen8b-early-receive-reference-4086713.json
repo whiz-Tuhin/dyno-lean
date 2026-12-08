@@ -1,0 +1,783 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-qwen8b-early-receive-reference",
+  "slurmJobId": "4086713",
+  "planSha256": "49c82ef32561c2c8a755291c4be39887645a4da780f5fbda217de2fb78d5968d",
+  "model": "qwen3-8b-codesign",
+  "status": "qualified",
+  "referenceOffers": 48,
+  "completedByArm": [
+    48,
+    48
+  ],
+  "isolatedByArm": [
+    48,
+    48
+  ],
+  "mismatchedOfferIds": [],
+  "captureSha256": {
+    "baseline": "943f374e531252923b3bd9a741617ff065acccd7f46b3fe7b28ace1ce6a55403",
+    "routerOnly": "0d157cfc83a913445a5be4c8834f0660e7dd4ac110fef8cab380a83a328136dc"
+  },
+  "modelInputsSha256": "6c710d206bec29bf32ff2df02722cdc22985c3e7c9db1058a7ee97b1c801a9ea",
+  "modelFileDigests": {
+    "config.json": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "model.safetensors.index.json": "f9fdbcb91c23971c13ec5d5f2573d2349e8f61f2f049371ec699281748fdb1bc",
+    "model-00001-of-00005.safetensors": "31d6a825ae35f11fb85b195b4c42c146c051e446433125a215336abdf95cbf5f",
+    "model-00002-of-00005.safetensors": "5991236cea6fe21f3d43cab0f0e84448734fbbe0789816202989f2ddc9d18282",
+    "model-00003-of-00005.safetensors": "c5185c4794be2d8a9784d5753c9922db38df478ce11f9ed0b415b7304d896836",
+    "model-00004-of-00005.safetensors": "b5ee7de71fbf17db3d5704e0c8f2bc7d005ca9e1d7ca2aeb19827b0cfcaa917a",
+    "model-00005-of-00005.safetensors": "20c2d6366ab85c90786ccdd829cd2b9e7d30ef3b2ebbb998280e7e4014b542ff"
+  },
+  "lean": {
+    "details": {
+      "arms": {
+        "baseline": {
+          "failed": 0,
+          "qualified": 48,
+          "qualityCompared": 48,
+          "qualityMismatches": 0,
+          "qualityQualified": 48
+        },
+        "routerOnly": {
+          "failed": 0,
+          "qualified": 48,
+          "qualityCompared": 48,
+          "qualityMismatches": 0,
+          "qualityQualified": 48
+        }
+      },
+      "gpuMicrosecondsPerArm": 98000000,
+      "offeredPerArm": 48,
+      "qualityReferenceComplete": true,
+      "secondMinusFirst": 0
+    },
+    "reason": "same_policy_ledgers_conform",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "references": [
+    {
+      "offerId": "request-00-r00",
+      "promptSha256": "e1fab2e0fe30b90d34eaac10fc4cfc2e15a419bd0ba4c13a9c789e7ff6f21a1b",
+      "expectedTokenSha256": "f7c2fde6c217323614428efa447119bf779de9dad0f62f1333f8b0faa73eb465",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        3,
+        280,
+        197,
+        197,
+        3
+      ]
+    },
+    {
+      "offerId": "request-01-r00",
+      "promptSha256": "5d7681a2ab4389674360f788e9b037c6c78b5acdb01f9727b618d3ece983f449",
+      "expectedTokenSha256": "f7451e62420441a5f1b41d40623e45e6e59bca933b47ea88cecabc59ae8a5be6",
+      "tokenIds": [
+        198,
+        2132,
+        4977,
+        1075,
+        498,
+        3003,
+        3267,
+        291
+      ]
+    },
+    {
+      "offerId": "request-02-r00",
+      "promptSha256": "e99cda23918c929784cdd79a50d97d642015d42b3f07e1828eea6487c1909656",
+      "expectedTokenSha256": "f8a7d17de77a4bbfadeb0eca25340b74df367ed4380a2a73ff49f9e617f08f25",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        322,
+        197,
+        197,
+        322,
+        197
+      ]
+    },
+    {
+      "offerId": "request-03-r00",
+      "promptSha256": "589016039028b191da988ae4486aef981d0afe93f00358c85e1229b8b653b4b2",
+      "expectedTokenSha256": "471b1755aa21dac3ca24bea5016c456c500ee5f6f2a47974792b8ed90cd5668d",
+      "tokenIds": [
+        220,
+        17,
+        15,
+        16,
+        24,
+        12,
+        15,
+        18
+      ]
+    },
+    {
+      "offerId": "request-04-r00",
+      "promptSha256": "157b063b28e3bddfebbfa2795b67dbae72e7e50bf55b00871e707f2094b1fd85",
+      "expectedTokenSha256": "c0c8cc5f61442d3e29e761075fbefc87a6235f8f59671d2e74666cc0c7850933",
+      "tokenIds": [
+        198,
+        220,
+        220,
+        16,
+        17,
+        18,
+        19,
+        20
+      ]
+    },
+    {
+      "offerId": "request-05-r00",
+      "promptSha256": "c16c3884b02d77737ce4805a838ceeb7f8080336c3decb3d9d2f8f56a994d656",
+      "expectedTokenSha256": "6ac8eb915306e624f98f2788fd551d920f18edb4c1b24e49d6e7a4904443754b",
+      "tokenIds": [
+        8,
+        197,
+        197,
+        7,
+        16,
+        8,
+        197,
+        197
+      ]
+    },
+    {
+      "offerId": "request-06-r00",
+      "promptSha256": "61a2b8d00aa38e5b147b3658e0eeaae173dc61b968a74a55428c012d9cbc3d7c",
+      "expectedTokenSha256": "6ca96034d8886ee64ad86edafbde002c10a76948c289d7c418701732f62120c8",
+      "tokenIds": [
+        68,
+        198,
+        2132,
+        4977,
+        1075,
+        498,
+        3003,
+        3267
+      ]
+    },
+    {
+      "offerId": "request-07-r00",
+      "promptSha256": "2e923c82be3031873bca4df4a597420a2b3c52e211763789663cb24373a7fa37",
+      "expectedTokenSha256": "f1c91f67841c40ee794dd3c31ea03b7f8409ae07477bef4b2bac49b1992bc431",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        594,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-08-r00",
+      "promptSha256": "124ad7164319abf3d59079d6f9c8d269fc07b91c68b896e6644711970c0951b2",
+      "expectedTokenSha256": "0522b525ed203550ce10901fbbb9e1854883fe1b550e0e1add731af263341455",
+      "tokenIds": [
+        271,
+        2132,
+        4977,
+        1075,
+        498,
+        3003,
+        3267,
+        291
+      ]
+    },
+    {
+      "offerId": "request-09-r00",
+      "promptSha256": "a8d461b63fd6e2eadda5f09d0680d0e050eb4bf768f25b1157e94aa0e26aba99",
+      "expectedTokenSha256": "8d52edcd171aeb2a3adda10882fe3da34747b0dc6799fa77871d9065a5e58652",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        16,
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "offerId": "request-10-r00",
+      "promptSha256": "db587ae767c28314c028f14f7aa71a10d3ece0dc1fd4878e6b989b6a9928fbfc",
+      "expectedTokenSha256": "96ad7bb94ebb32df67db1192fe86a115a1ff527348880934f87f32c7a5de9769",
+      "tokenIds": [
+        13,
+        82,
+        198,
+        2132,
+        4977,
+        1075,
+        498,
+        3003
+      ]
+    },
+    {
+      "offerId": "request-11-r00",
+      "promptSha256": "77ffd2d3953a10f2d3aabd184b20b03238f0d818a901387cb39f2c5e0d6a2c57",
+      "expectedTokenSha256": "f1c91f67841c40ee794dd3c31ea03b7f8409ae07477bef4b2bac49b1992bc431",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        594,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-12-r00",
+      "promptSha256": "4e49f80fa59e7ac537e397a445c05237aac91631355ba6356b8c2d6874d6a20e",
+      "expectedTokenSha256": "00128833515f833c1d6c0de88492e27a644b24e72e156b088464439ead77e694",
+      "tokenIds": [
+        198,
+        220,
+        220,
+        16,
+        13,
+        220,
+        17,
+        13
+      ]
+    },
+    {
+      "offerId": "request-13-r00",
+      "promptSha256": "49f8efff41be4c88e2a8fa396dcabf3a29e83f43bc36337604b31787da0028d6",
+      "expectedTokenSha256": "0522b525ed203550ce10901fbbb9e1854883fe1b550e0e1add731af263341455",
+      "tokenIds": [
+        271,
+        2132,
+        4977,
+        1075,
+        498,
+        3003,
+        3267,
+        291
+      ]
+    },
+    {
+      "offerId": "request-14-r00",
+      "promptSha256": "c6a93b4ae357acc2d9b79059f16615e0d5299ad11f324dcb66286b41d202d195",
+      "expectedTokenSha256": "f1c91f67841c40ee794dd3c31ea03b7f8409ae07477bef4b2bac49b1992bc431",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        594,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-15-r00",
+      "promptSha256": "c76325430fb54ec10e840f8782057607e9f50defa61d107e19397952f13bf288",
+      "expectedTokenSha256": "6e4a3cf45c56dfe8eac7f11f7fa63366dfb6c331ffec2e1497ee8d21bb3ad3ab",
+      "tokenIds": [
+        11,
+        220,
+        16,
+        15,
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "offerId": "request-16-r00",
+      "promptSha256": "85d70db495f1e0dafe066fd0d793a604a64372eda6274f056258db53c89732dc",
+      "expectedTokenSha256": "cd8b32a914bc8684b9ed42d34356e6446a017da891bfbfcfa510188dbb775ca6",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        1,
+        197,
+        197,
+        1,
+        197
+      ]
+    },
+    {
+      "offerId": "request-17-r00",
+      "promptSha256": "739978573331b962d3f8a6041fa4b3f5336f39d0a64aa5b15c0e19302dcb2307",
+      "expectedTokenSha256": "f1c91f67841c40ee794dd3c31ea03b7f8409ae07477bef4b2bac49b1992bc431",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        594,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-18-r00",
+      "promptSha256": "db0ad497fd0b66b4b7364380ce99770e619f96511bfcf567b2b0a6926789bed6",
+      "expectedTokenSha256": "3c2e5c564baeef6d08b9c33d9434f346106242f98664efdf26169f0851f4292f",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        13,
+        197,
+        197,
+        13,
+        197
+      ]
+    },
+    {
+      "offerId": "request-19-r00",
+      "promptSha256": "4d418ad164f86b2097d55875e404b4205f3bebdfc0a4b21b3fe96574bb2cdc9f",
+      "expectedTokenSha256": "53c24239f68982886eac1e93d1639c6905ddc3a58180f4801a5aa9a4cbace92f",
+      "tokenIds": [
+        31324,
+        220,
+        16,
+        15,
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "offerId": "request-20-r00",
+      "promptSha256": "56c48a08e74ebb42959a2e84f1351d89cfc0686b88f68f272f3bd4b24aa4710b",
+      "expectedTokenSha256": "216ac65fab952c04c2696030ae82a3c2235469c48556ab9d6ed8658e3ece4147",
+      "tokenIds": [
+        198,
+        220,
+        16,
+        15,
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "offerId": "request-21-r00",
+      "promptSha256": "15d95a506ddc147b47b71448e4a286426e3468cc639edea449708e1d4ce77585",
+      "expectedTokenSha256": "865864823ac7b830b635a7cd6c5eabe73e369ed0af0f76b0e8dc603534c31a5a",
+      "tokenIds": [
+        290,
+        198,
+        2132,
+        4977,
+        1075,
+        498,
+        3003,
+        3267
+      ]
+    },
+    {
+      "offerId": "request-22-r00",
+      "promptSha256": "255c9e7f95bd6bcbb9aa751bab6dc25e8d120740848f2444796b3f4591475f67",
+      "expectedTokenSha256": "e071aafac6b04ce76c06f11f247f278359cf791db645495c99f7c6bfa13b7782",
+      "tokenIds": [
+        198,
+        2791,
+        322,
+        1096,
+        374,
+        264,
+        5878,
+        369
+      ]
+    },
+    {
+      "offerId": "request-23-r00",
+      "promptSha256": "a0e24d164c4a60f3c0108444e9e158bdbc439fe4a11e66b2d45b3709b876a461",
+      "expectedTokenSha256": "f42a1e032fd336d980b274c4abfda0a22cea9f4a31f3702cecefa565dbf75930",
+      "tokenIds": [
+        287,
+        311,
+        279,
+        1790,
+        2150,
+        13,
+        576,
+        1196
+      ]
+    },
+    {
+      "offerId": "request-24-r00",
+      "promptSha256": "44e9ed3f7cf69dbf6150e34a95f7212d3658f3796f7b32d3f6419d9b03628fce",
+      "expectedTokenSha256": "f1c91f67841c40ee794dd3c31ea03b7f8409ae07477bef4b2bac49b1992bc431",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        594,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-25-r00",
+      "promptSha256": "083c3144e01fca3af80d0239ffe6e386a86060a7791fad51ab8cfdcfa3312903",
+      "expectedTokenSha256": "216ac65fab952c04c2696030ae82a3c2235469c48556ab9d6ed8658e3ece4147",
+      "tokenIds": [
+        198,
+        220,
+        16,
+        15,
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "offerId": "request-26-r00",
+      "promptSha256": "3b195d1b4d90e435d0ed5f9c528769440693c8cacef7382c7694f5629ccbf671",
+      "expectedTokenSha256": "cd8b32a914bc8684b9ed42d34356e6446a017da891bfbfcfa510188dbb775ca6",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        1,
+        197,
+        197,
+        1,
+        197
+      ]
+    },
+    {
+      "offerId": "request-27-r00",
+      "promptSha256": "6b8144fd2b2f137c937f63d27a0e5da21a0fff4db673ae48c801de6242e8ce66",
+      "expectedTokenSha256": "04b9390af81e9e591a4607dd8597634b5358b87b67ddaed76bd49e873adae009",
+      "tokenIds": [
+        82,
+        13,
+        220,
+        17,
+        15,
+        17,
+        16,
+        13
+      ]
+    },
+    {
+      "offerId": "request-28-r00",
+      "promptSha256": "fb0721c673bf1da10abf2fff9bdb84ddef957a1ee99163fe12b06bd917b475f7",
+      "expectedTokenSha256": "f1c91f67841c40ee794dd3c31ea03b7f8409ae07477bef4b2bac49b1992bc431",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        594,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-29-r00",
+      "promptSha256": "0bafa7730f6fb4b6cd186c4d0fcc0e590dae9f22b96dfacd33882b433e514587",
+      "expectedTokenSha256": "dde8dcbacd83adc7eb99e96afabb9a9aea9ebe8eef633f174a5a829721d87502",
+      "tokenIds": [
+        449,
+        198,
+        197,
+        197,
+        13,
+        197,
+        197,
+        13
+      ]
+    },
+    {
+      "offerId": "request-30-r00",
+      "promptSha256": "f0fa30e8323cb94b1d35d0592bc47142fc4980f9056bbd39d0ae1c022306bb0f",
+      "expectedTokenSha256": "0c71fa80ec630b465b96900a7bb2290560ed53bd00d8b1d8767fc4348bb92088",
+      "tokenIds": [
+        198,
+        785,
+        1467,
+        498,
+        3003,
+        3897,
+        7952,
+        311
+      ]
+    },
+    {
+      "offerId": "request-31-r00",
+      "promptSha256": "45462ed21346ab5a2954d5571382789c7c5c59f66415163fccf40cf25078f41a",
+      "expectedTokenSha256": "8c2af43af229b76ca7580ba37b144d90cd8b76b9ff0685965737969f48c56567",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        532,
+        197,
+        197,
+        322,
+        220
+      ]
+    },
+    {
+      "offerId": "request-32-r00",
+      "promptSha256": "e88bbcdc94c131fc267d4d52c40a123c191f5ca6a9c29c89a825338067aec77c",
+      "expectedTokenSha256": "1b37d666f09565646a3b972963a4036ea8e52fde028d47ab646fbddabf326e26",
+      "tokenIds": [
+        198,
+        3824,
+        2274,
+        198,
+        3824,
+        2274,
+        198,
+        3824
+      ]
+    },
+    {
+      "offerId": "request-33-r00",
+      "promptSha256": "7b1f47288fc35ac50cef8424595b8b184069b490383ccd9a3927991e4efa46a9",
+      "expectedTokenSha256": "4ad0a94466c2eb46664072f1bb05484e2cfbbcbdacac57473717a63cee0894ed",
+      "tokenIds": [
+        594,
+        279,
+        1616,
+        432,
+        374,
+        13,
+        220,
+        16
+      ]
+    },
+    {
+      "offerId": "request-34-r00",
+      "promptSha256": "2d7f0327b16a80ffe68a1d039185fd87825653ba589296a75d348cc7fd9f60be",
+      "expectedTokenSha256": "0c71fa80ec630b465b96900a7bb2290560ed53bd00d8b1d8767fc4348bb92088",
+      "tokenIds": [
+        198,
+        785,
+        1467,
+        498,
+        3003,
+        3897,
+        7952,
+        311
+      ]
+    },
+    {
+      "offerId": "request-35-r00",
+      "promptSha256": "6686da055fff2ce1534a9195f4d3339ff0a4c7fc954b22df0355cd3430e8d3ed",
+      "expectedTokenSha256": "3ba0e5feefa419c80af65c332ba9002ff2124193c2eef01f34255e1b63b7d99a",
+      "tokenIds": [
+        72,
+        370,
+        198,
+        6374,
+        198,
+        6374,
+        198,
+        6374
+      ]
+    },
+    {
+      "offerId": "request-36-r00",
+      "promptSha256": "5b61d528942fde096f2ae3dea0e54b2a4734222afc7d8359812f6c0854cc2668",
+      "expectedTokenSha256": "0a2e7d6a1a68bc8574135717faa6b21e808c38a25d55e2bf4aa1ece1f711a4dd",
+      "tokenIds": [
+        198,
+        639,
+        198,
+        198,
+        198,
+        198,
+        198,
+        198
+      ]
+    },
+    {
+      "offerId": "request-37-r00",
+      "promptSha256": "67b73a7d724bf3727bd782e3d86abf97a6a4e13b8afbcd02d120d5ff450707e2",
+      "expectedTokenSha256": "216ac65fab952c04c2696030ae82a3c2235469c48556ab9d6ed8658e3ece4147",
+      "tokenIds": [
+        198,
+        220,
+        16,
+        15,
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "offerId": "request-38-r00",
+      "promptSha256": "f11edf452903227ef0909b6b21ac09682ecfae00ed84b3e8d4d55399cd3a4f5e",
+      "expectedTokenSha256": "8079805af99e994b2817e9b0e449c0c0d34509cd0714f04fffb38ee2d9c42aa8",
+      "tokenIds": [
+        23,
+        528,
+        198,
+        197,
+        197,
+        3,
+        16,
+        15
+      ]
+    },
+    {
+      "offerId": "request-39-r00",
+      "promptSha256": "f9f1fa163388bad6237614494d1ea127daba29e13d8abe917704fe6a78ea9365",
+      "expectedTokenSha256": "1608464fcf3cd48e4158a4c1e1916d2e18104499ecf702f282367ae20baf4832",
+      "tokenIds": [
+        785,
+        1467,
+        498,
+        3003,
+        3897,
+        4977,
+        311,
+        387
+      ]
+    },
+    {
+      "offerId": "request-40-r00",
+      "promptSha256": "53dc54743f97e0b26dabdd210b2e14be203be2775d79132060cceb9a1f341a09",
+      "expectedTokenSha256": "f1c91f67841c40ee794dd3c31ea03b7f8409ae07477bef4b2bac49b1992bc431",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        594,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-41-r00",
+      "promptSha256": "9cab778896861067d0a47bd3e5e8805330e4c5435132bc62f298de7ccda7b479",
+      "expectedTokenSha256": "140e4dd9072030b61e25d87f8fde6cba3f04ff15560b7633c5ed63a40c6e30fc",
+      "tokenIds": [
+        198,
+        7004,
+        198,
+        7004,
+        198,
+        7004,
+        198,
+        7004
+      ]
+    },
+    {
+      "offerId": "request-42-r00",
+      "promptSha256": "bd68ec88a3451b6d304908bc8445501e2f271c86fdd9cc28516cc42302fd3b1c",
+      "expectedTokenSha256": "78468ff2b9775d35cf71dabcb15b7f8d83377a667f984040616eb27341555ac9",
+      "tokenIds": [
+        220,
+        16,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "offerId": "request-43-r00",
+      "promptSha256": "325a64443fa1a7f67ece4d1b61a04093e1006db5595ddb7819bd951e39ae9d11",
+      "expectedTokenSha256": "b00716c591991f377ef8e693a0204eddde59a11b518fb3ea0800ede26e2942a8",
+      "tokenIds": [
+        11,
+        220,
+        16,
+        15,
+        15,
+        46556,
+        197,
+        197
+      ]
+    },
+    {
+      "offerId": "request-44-r00",
+      "promptSha256": "1806eea11750adf116ad6335c21dc59b8cd54dcfdefbe6ef9ea5728ea6a96529",
+      "expectedTokenSha256": "ad9628f344086259969e1994f07ce2193d85df66d103c376e8106d5f523d71a2",
+      "tokenIds": [
+        2529,
+        2529,
+        2529,
+        2529,
+        2529,
+        2529,
+        2529,
+        2529
+      ]
+    },
+    {
+      "offerId": "request-45-r00",
+      "promptSha256": "491e1a51c069353418a9900cd7c9adcf3653a35300e003c75edf429a046e7cba",
+      "expectedTokenSha256": "06171c14a360298d92430a7e59f755e9f4b8c058b8cc7ae1d18d62474d34bec7",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        752,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-46-r00",
+      "promptSha256": "c9b9c48be00673ad498818a5ecab7009c2c3fbf1191dc7bf01cfbd518c1d906b",
+      "expectedTokenSha256": "3c2e5c564baeef6d08b9c33d9434f346106242f98664efdf26169f0851f4292f",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        13,
+        197,
+        197,
+        13,
+        197
+      ]
+    },
+    {
+      "offerId": "request-47-r00",
+      "promptSha256": "afb8b1ed3baf55ecaef7f4a4d3c12230e4ddb2bf5a99a9da9b4019293fa29006",
+      "expectedTokenSha256": "7f73fa00dd1d646542663339bb327adab3a5dad9aadc52065e65b1005e9d91ea",
+      "tokenIds": [
+        304,
+        279,
+        2038,
+        11,
+        714,
+        432,
+        594,
+        537
+      ]
+    }
+  ]
+}
