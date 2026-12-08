@@ -1,0 +1,388 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "inconclusive",
+  "jobs": [
+    "4092473",
+    "4092472"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "654ec7d44cb738eefaadeab5d248752a8f146e7a67a86a89d84d09940889c88c",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    },
+    "earlyReceiveHandoffWorkerSha256": "0a4c56180bb6aa52b5137c73f4689632c2b7d59e344788ce651565dc4fda033d",
+    "earlyReceiveForwardRunnerSha256": "9725ebdd0d2d6f3cf8aa924567f78e150128deba533f15041188eb9f62592213"
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": true,
+  "distinctGpuSets": true,
+  "maxAbsAa": 123,
+  "signedContrasts": [
+    887,
+    835,
+    702,
+    705
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        6.884999999999991,
+        -1.7849999999999966
+      ],
+      "comparison": [
+        -48.667,
+        -44.48400000000001,
+        -45.44800000000001,
+        -42.969999999999985
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        1.1387142857142862,
+        -0.15785714285714292
+      ],
+      "comparison": [
+        -0.08728571428571286,
+        0.6768571428571413,
+        -0.13242857142856934,
+        0.12142857142857011
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        14.573000000000036,
+        -2.3029999999999973
+      ],
+      "comparison": [
+        -50.74300000000005,
+        -40.485000000000014,
+        -48.398000000000025,
+        -43.22399999999999
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        -0.0030000000000000027,
+        -0.02099999999999999
+      ],
+      "comparison": [
+        -0.004999999999999977,
+        0.0050000000000000044,
+        0.018000000000000016,
+        0.028999999999999998
+      ]
+    }
+  },
+  "p95WithinAa": false,
+  "fixedDecodeCapacityEngaged": true,
+  "passiveTiming": {
+    "abba": {
+      "offered": 960,
+      "calibration": [
+        {
+          "baseline": "baseline",
+          "candidate": "routerOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": 2.8599,
+              "median": 3.2224
+            },
+            "publishToConsumeMs": {
+              "mean": 0.9964,
+              "median": 0.9594
+            },
+            "consumeToSubmitMs": {
+              "mean": 0.0242,
+              "median": 0.0232
+            },
+            "submitToFirstTokenMs": {
+              "mean": 2.0706,
+              "median": 1.9701
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": 5.951,
+              "median": 5.9355
+            }
+          },
+          "offersWithFewerPasses": 0,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                0.0233,
+                0.0827
+              ],
+              "gpuForwardMs": [
+                0.747,
+                0.8659
+              ],
+              "forwardEndToFirstTokenMs": [
+                1.1814,
+                1.2409
+              ]
+            }
+          }
+        }
+      ],
+      "comparison": [
+        {
+          "baseline": "baseline",
+          "candidate": "engineOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -0.8865,
+              "median": -0.7345
+            },
+            "publishToConsumeMs": {
+              "mean": -24.0284,
+              "median": -23.8642
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0375,
+              "median": -0.0356
+            },
+            "submitToFirstTokenMs": {
+              "mean": -24.0416,
+              "median": -24.1366
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -48.9941,
+              "median": -49.1575
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                -0.0423,
+                0.0174
+              ],
+              "gpuForwardMs": [
+                -0.1284,
+                -0.009
+              ],
+              "forwardEndToFirstTokenMs": [
+                -23.9903,
+                -23.9306
+              ]
+            }
+          }
+        },
+        {
+          "baseline": "routerOnly",
+          "candidate": "joint",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": 0.7254,
+              "median": 0.8936
+            },
+            "publishToConsumeMs": {
+              "mean": -23.2925,
+              "median": -23.1851
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0233,
+              "median": -0.0223
+            },
+            "submitToFirstTokenMs": {
+              "mean": -22.5001,
+              "median": -22.5938
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -45.0905,
+              "median": -45.1565
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                0.0076,
+                0.0678
+              ],
+              "gpuForwardMs": [
+                0.4233,
+                0.5436
+              ],
+              "forwardEndToFirstTokenMs": [
+                -23.0513,
+                -22.9911
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "baab": {
+      "offered": 960,
+      "calibration": [
+        {
+          "baseline": "baseline",
+          "candidate": "routerOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": -0.1716,
+              "median": 0.168
+            },
+            "publishToConsumeMs": {
+              "mean": -0.1414,
+              "median": -0.1515
+            },
+            "consumeToSubmitMs": {
+              "mean": 0.0014,
+              "median": 0.0042
+            },
+            "submitToFirstTokenMs": {
+              "mean": -0.2439,
+              "median": -0.3315
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -0.5555,
+              "median": 0.0375
+            }
+          },
+          "offersWithFewerPasses": 0,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                -0.0341,
+                0.0259
+              ],
+              "gpuForwardMs": [
+                -0.1384,
+                -0.0185
+              ],
+              "forwardEndToFirstTokenMs": [
+                -0.1913,
+                -0.1314
+              ]
+            }
+          }
+        }
+      ],
+      "comparison": [
+        {
+          "baseline": "baseline",
+          "candidate": "engineOnly",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": 0.7856,
+              "median": -2.4201
+            },
+            "publishToConsumeMs": {
+              "mean": -22.7133,
+              "median": -22.6432
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0394,
+              "median": -0.036
+            },
+            "submitToFirstTokenMs": {
+              "mean": -22.5831,
+              "median": -22.587
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -44.5501,
+              "median": -48.5865
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                -0.0296,
+                0.0299
+              ],
+              "gpuForwardMs": [
+                -0.183,
+                -0.064
+              ],
+              "forwardEndToFirstTokenMs": [
+                -22.4895,
+                -22.4299
+              ]
+            }
+          }
+        },
+        {
+          "baseline": "routerOnly",
+          "candidate": "joint",
+          "commonOffers": 960,
+          "coverageClear": true,
+          "pairedChangeMs": {
+            "arrivalToPublishMs": {
+              "mean": 0.8475,
+              "median": 1.6249
+            },
+            "publishToConsumeMs": {
+              "mean": -22.4974,
+              "median": -22.4092
+            },
+            "consumeToSubmitMs": {
+              "mean": -0.0462,
+              "median": -0.0469
+            },
+            "submitToFirstTokenMs": {
+              "mean": -22.3397,
+              "median": -22.4716
+            },
+            "arrivalToFirstTokenMs": {
+              "mean": -44.0359,
+              "median": -43.1045
+            }
+          },
+          "offersWithFewerPasses": 959,
+          "offersWithMorePasses": 0,
+          "forwardEvents": {
+            "commonOffers": 960,
+            "coverageClear": true,
+            "meanPairedBoundsMs": {
+              "submitToForwardStartMs": [
+                -0.0303,
+                0.0292
+              ],
+              "gpuForwardMs": [
+                0.0147,
+                0.1337
+              ],
+              "forwardEndToFirstTokenMs": [
+                -22.4431,
+                -22.3836
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "offeredRate": 96
+}

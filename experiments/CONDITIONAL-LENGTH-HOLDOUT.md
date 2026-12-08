@@ -175,6 +175,20 @@ Two idle-stream clock samples align CUDA event offsets with the host timeline un
 
 The checker joins the batch to the exact live attempt and submit pass, requires matching output tokens, and checks the timestamp order and partition in Lean. Each off/on comparison and off/off control needs at least 90% paired coverage. The original first-token and inter-token latency gates still determine whether the experiment qualifies as a serving gain.
 
+#### Matched GPU forward result on GB300
+
+Jobs `4092473` and `4092472` joined all **960 exact-output offers per arm** across both off/off controls and all four off/on comparisons. The early-receive arm qualified **960/960** offers in every comparison, up from **73, 125, 258, and 255** in the paired baselines. P95 time to first token fell **42.97–48.67 ms**. The candidate moved scheduler consumption **22.50–24.03 ms** closer to NIXL publication, accounting for about half the first-token gain.
+
+| Mean candidate minus baseline | ABBA pair 1 | ABBA pair 2 | BAAB pair 1 | BAAB pair 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Submission to first GPU forward, ms | −0.042 to +0.017 | +0.008 to +0.068 | −0.030 to +0.030 | −0.030 to +0.029 |
+| First GPU forward, ms | −0.128 to −0.009 | +0.423 to +0.544 | −0.183 to −0.064 | +0.015 to +0.134 |
+| Forward end to first client token, ms | −23.990 to −23.931 | −23.051 to −22.991 | −22.490 to −22.430 | −22.443 to −22.384 |
+
+The forward-end to first-token interval accounted for nearly all of the improvement after submission. It shortened **22.38–23.99 ms**, compared with at most **1.24 ms** of off/off movement. The recorded batches used eager execution. The interval can contain subsequent forwards, sampling, EngineCore output processing, or delivery to the client. The next trace should join the exact pass that produced the first token to the sampler result, EngineCore output queue, and client receipt.
+
+The pair is **inconclusive** under the original gate. P95 of per-request mean inter-token latency stayed within same-setting variation in this pair. P95 client dispatch delay in one comparison rose **0.029 ms**, above the **0.021 ms** off/off range. Every goodput gain of **702–887** offers cleared the off/off variation of **123** offers. [ABBA 4092473](results/gb300-early-receive-fixed24-forward-abba-4092473.json) · [BAAB 4092472](results/gb300-early-receive-fixed24-forward-baab-4092472.json) · [Checked pair](results/gb300-early-receive-fixed24-forward-pair-4092473-4092472.json)
+
 The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
 
 Stock reference job `4086713` completed all 48 isolated requests in each of its two starts with identical token sequences. The sealed receipt records the five loaded shards and exact reference tokens for all 48 prompt IDs. [Qualified Qwen3-8B reference](results/gb300-qwen8b-early-receive-reference-4086713.json)
