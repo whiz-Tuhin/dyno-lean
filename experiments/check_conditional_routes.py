@@ -8,7 +8,7 @@ import re
 
 from dynosim.capture import json_bytes, sha256
 from .check_handoff_isolation import frontend_trace
-from .gb300_handoff_metrics import CONDITIONAL_POLICY, STATIC_SHORT_POLICY, checked_conditional_config, counter_delta, read_worker, registered_split_budgets
+from .gb300_handoff_metrics import CONDITIONAL_POLICY, SHORT_LOAD_POLICY, STATIC_SHORT_POLICY, checked_conditional_config, counter_delta, read_worker, registered_split_budgets
 from .live_engine_codesign import load_plan, offer_fields
 
 
@@ -16,10 +16,41 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 BYPASS = "Conditional disagg routing to decode worker"
 
 
+FIELD_PATTERN = re.compile(r' (?P<key>[\w.]+)=(?:"(?P<quoted>[^"]*)"|(?P<value>[^\s,]+))')
+
+def event_fields(line: str, event: str) -> dict:
+    fields = {}
+    for match in FIELD_PATTERN.finditer(ANSI.sub("", line).split(event, 1)[1]):
+        key = match["key"]
+        value = match["quoted"] if match["quoted"] is not None else match["value"]
+        if key in fields and fields[key] != value:
+            raise ValueError(f"conflicting {key} in frontend span")
+        fields[key] = value
+    return fields
+
+
+def guarded_branch(tokens: int, branch: str, load: bool, fields: dict | None) -> None:
+    """Check physical invariants; compare selected-worker inputs only when the native event exists."""
+    local = branch == "bypass"
+    if local and tokens >= 128:
+        raise ValueError("guarded policy sent a long prompt to local prefill")
+    if fields is None:
+        return
+    prefill, decode = fields["prefill_chosen_worker_busy"], fields["decode_chosen_worker_busy"]
+    options = {"None", "Some(true)", "Some(false)"}
+    if prefill not in options or decode not in options or int(fields["prompt_tokens"]) != tokens:
+        raise ValueError("invalid selected-worker occupancy or prompt length in native decision")
+    policy_allows = tokens < 128 and (not load or prefill == "Some(true)")
+    expected = policy_allows and decode == "Some(false)"
+    if local != expected or fields["bypass"] != str(expected).lower():
+        raise ValueError("actual dispatch disagrees with observed prefill/decode veto")
+    if fields["decode_busy_threshold"] != "Some(0.25)":
+        raise ValueError("native decode guard threshold changed")
+
+
 def frontend_dispatches(path: Path) -> tuple[dict, dict]:
     """Use the default INFO KV dispatch-completion spans, excluding preview selections."""
     decisions, dispatches = {}, defaultdict(list)
-    field_pattern = re.compile(r' (?P<key>[\w.]+)=(?:"(?P<quoted>[^"]*)"|(?P<value>[^\s,]+))')
     for line in path.read_text().splitlines():
         terminal = next((event for event in ("route request completed", "route request failed", "route request cancelled")
                          if event in line), None)
@@ -28,13 +59,7 @@ def frontend_dispatches(path: Path) -> tuple[dict, dict]:
         line = ANSI.sub("", line)
         # The subscriber appends parent span fields after the event fields. Require
         # agreement if the same ID appears in the event and in its enclosing span.
-        fields = {}
-        for match in field_pattern.finditer(line.split(terminal or BYPASS, 1)[1]):
-            key = match["key"]
-            value = match["quoted"] if match["quoted"] is not None else match["value"]
-            if key in fields and fields[key] != value:
-                raise ValueError(f"conflicting {key} in frontend span")
-            fields[key] = value
+        fields = event_fields(line, terminal or BYPASS)
         request = fields["request_id"]
         target = (int(fields["worker_id"]), int(fields["dp_rank"]))
         if terminal:
@@ -110,8 +135,11 @@ def audit(phase: Path, arm: str, mode: str, *, arms_root: Path | None = None) ->
     roles = {c["card_json"]["worker_type"]: c["instance_id"] for c in cards}
     if len(set(roles.values())) != 2:
         raise ValueError("prefill and decode registrations must be distinct")
-    enabled = mode in ("conditional", "static")
-    policy = STATIC_SHORT_POLICY if mode == "static" else CONDITIONAL_POLICY
+    guarded = plan.get("conditionalRouteTrial") == SHORT_LOAD_POLICY
+    if (mode == "short-load") != (guarded and arm in ("routerOnly", "joint")):
+        raise ValueError("requested audit mode differs from sealed short-load arm")
+    enabled = mode in ("conditional", "static", "short-load")
+    policy = STATIC_SHORT_POLICY if mode == "static" else plan.get("conditionalRouteTrial", CONDITIONAL_POLICY)
     argv = runtime["frontendArgv"]
     if ("--router-conditional-disagg" in argv) != enabled or ("--router-conditional-disagg-config" in argv) != enabled:
         raise ValueError("unexpected policy in frontend launch arguments")
@@ -131,6 +159,16 @@ def audit(phase: Path, arm: str, mode: str, *, arms_root: Path | None = None) ->
     counts, tokens = Counter(), Counter()
     joined, native_ids = [], set()
     quality = Counter()
+    copied = Counter()
+    decision_events = {}
+    if guarded:
+        for line in (directory / "frontend.log").read_text().splitlines():
+            if "Conditional disagg decision " in line:
+                fields = event_fields(line, "Conditional disagg decision")
+                native = fields["request_id"]
+                if native in decision_events:
+                    raise ValueError("multiple conditional decision snapshots for one request")
+                decision_events[native] = fields
     for name, offer in offers.items():
         result, trace = outcomes[name], traces[name]
         native = trace["request_id"]
@@ -147,7 +185,19 @@ def audit(phase: Path, arm: str, mode: str, *, arms_root: Path | None = None) ->
             raise ValueError(f"missing, retried or misattributed completed dispatch for {name}")
         if not enabled and branch != "remote":
             raise ValueError("unexpected bypass in the fixed split control")
-        if mode == "static" and (branch == "bypass") != (len(offer["prompt"]) < 128):
+        if guarded:
+            snapshot = decision_events.get(native)
+            if snapshot and (int(snapshot["worker_id"]) != roles["decode"] or snapshot["dp_rank"] != "0"
+                             or snapshot.get("x_request_id") != name):
+                raise ValueError("native decision worker or offer differs from physical dispatch")
+            length = len(offer["prompt"])
+            guarded_branch(length, branch, mode == "short-load", snapshot)
+            copied["longRemote" if length >= 128 else "shortLocal" if branch == "bypass" else "shortRemote"] += 1
+            if snapshot is not None:
+                copied["decisionSnapshots"] += 1
+                if mode == "short-load" and snapshot["prefill_chosen_worker_busy"] == "None":
+                    copied["explicitlyUnknownPrefill"] += 1
+        elif mode == "static" and (branch == "bypass") != (len(offer["prompt"]) < 128):
             raise ValueError(f"static route disagrees with raw length for {name}; guard-denial attribution required")
         counts[branch] += 1
         tokens[branch] += len(offer["prompt"])
@@ -165,6 +215,9 @@ def audit(phase: Path, arm: str, mode: str, *, arms_root: Path | None = None) ->
     return {"schemaVersion": 1, "kind": "conditional-route-census", "mode": mode, "arm": arm,
             "slurmJobId": allocation["slurmJobId"], "planSha256": plan_sha, "launchSha256": sha256(launch_raw),
             "nativeCoreSha256": allocation["coreSha256"], "joinedOfferSha256": sha256(json_bytes(joined)),
+            **({"guardedRoutes": {k: copied[k] for k in ("longRemote", "shortLocal", "shortRemote",
+                                                         "decisionSnapshots", "explicitlyUnknownPrefill")},
+                "missingDecisionSnapshots": len(offers) - copied["decisionSnapshots"]} if guarded else {}),
             "offers": len(offers), "registeredWorkers": roles, "roleCounters": census,
             "routes": {r: {"offers": counts[r], "inputTokens": tokens[r], "exactReferenceMatches": quality[r]}
                        for r in ("remote", "bypass")},
@@ -178,7 +231,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", type=Path, help="phase containing plan.json and arms/")
     parser.add_argument("arm")
-    parser.add_argument("mode", choices=("archived-control", "control", "conditional", "static"))
+    parser.add_argument("mode", choices=("archived-control", "control", "conditional", "static", "short-load"))
     args = parser.parse_args()
     print(json.dumps(audit(args.phase, args.arm, args.mode), indent=2, sort_keys=True))
 

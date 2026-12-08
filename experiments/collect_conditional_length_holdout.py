@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 
 from dynosim.capture import sha256
 from .campaign_loop import ROOT, now, write_json
-from .check_conditional_length_holdout import check_job, combined
+from .check_conditional_length_holdout import check_job, combined, routes_diverged
+from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 
 PREFIX = "gb300-conditional-length-"
 RUNTIME = "/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-transfer-e78fed08-6019ef"
@@ -18,15 +19,15 @@ TERMINAL = {"COMPLETED", "CANCELLED", "FAILED", "TIMEOUT", "PREEMPTED", "OUT_OF_
 SSH = ["ssh", "-o", "BatchMode=yes", "lyris-campaign"]
 
 
-def collect_order(state: Path, sequence: str) -> dict | None:
-    tracker = state / f"{PREFIX}{sequence}.json"
+def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | None:
+    tracker = state / f"{prefix}{sequence}.json"
     if not tracker.is_file():
         return None
     job = json.loads(tracker.read_bytes())
     identifier = job["jobId"]
     if not isinstance(identifier, str) or not identifier.isascii() or not identifier.isdecimal() or job["sequence"] != sequence:
         raise ValueError("invalid tracked holdout allocation or sequence")
-    target = state / (PREFIX + sequence) / identifier
+    target = state / (prefix + sequence) / identifier
     target.mkdir(parents=True, exist_ok=True)
     with (target / "monitor.lock").open("a") as lock:
         try:
@@ -82,10 +83,11 @@ def collect_order(state: Path, sequence: str) -> dict | None:
                 (temp / "checked").rename(saved.parent)
         raw = saved.read_bytes()
         row = json.loads(raw)
-        if row["slurmJobId"] != identifier or row["planSha256"] != job["planSha256"]:
+        if (row["slurmJobId"] != identifier or row["planSha256"] != job["planSha256"]
+                or (row.get("experiment") == SHORT_LOAD_EXPERIMENT) != (prefix == SHORT_LOAD_EXPERIMENT + "-")):
             raise ValueError("retained holdout result belongs to another submission")
         if job["collection"] != "checked":
-            divergent = all(any(c["static"] != c["load"] for c in group) for group in row["routeCells"])
+            divergent = routes_diverged(row)
             qualified = row["qualityClear"] and not row["routeQualificationErrors"]
             job.update(state="COMPLETED", collection="checked", completedArms=6, result=str(saved), resultSha256=sha256(raw),
                        signedAa=row["signedAa"], signedContrasts=row["signedContrasts"], qualityClear=row["qualityClear"],
@@ -96,12 +98,13 @@ def collect_order(state: Path, sequence: str) -> dict | None:
 
 
 def collect(state: Path) -> None:
-    abba, baab = (collect_order(state, seq) for seq in ("abba", "baab"))
-    if abba and baab:
-        result = combined(abba, baab)
-        path = state / (PREFIX + "paired.json")
-        if not path.exists() or json.loads(path.read_bytes()) != result:
-            write_json(path, result)
+    for prefix in (PREFIX, SHORT_LOAD_EXPERIMENT + "-"):
+        abba, baab = (collect_order(state, seq, prefix) for seq in ("abba", "baab"))
+        if abba and baab:
+            result = combined(abba, baab)
+            path = state / (prefix + "paired.json")
+            if not path.exists() or json.loads(path.read_bytes()) != result:
+                write_json(path, result)
 
 
 if __name__ == "__main__":

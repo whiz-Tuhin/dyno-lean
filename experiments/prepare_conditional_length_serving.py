@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 
 from dynosim.capture import json_bytes, sha256
-from .gb300_handoff_metrics import CONDITIONAL_ORDERS, CONDITIONAL_POLICY, STATIC_SHORT_POLICY, conditional_factors
+from .gb300_handoff_metrics import CONDITIONAL_ORDERS, CONDITIONAL_POLICY, SHORT_LOAD_BUILD_RECEIPT, SHORT_LOAD_EXPERIMENT, SHORT_LOAD_POLICY, STATIC_SHORT_POLICY, conditional_factors
 from .live_engine_codesign import SHA256, load_plan
 from .prepare_conditional_length_holdout import ROOT
 
@@ -16,12 +16,17 @@ def stage(original_plan: Path, design_dir: Path, build_receipt: Path, output: Pa
     design = json.loads((design_dir / "design.json").read_bytes())
     if design != json.loads((ROOT / "experiments/results/conditional-length-holdout-design.json").read_bytes()):
         raise ValueError("holdout design differs from the pre-registered fixture")
-    receipt = json.loads(build_receipt.read_bytes())
+    raw = build_receipt.read_bytes()
+    receipt = json.loads(raw)
+    guarded = receipt["kind"] == "conditional-short-load-arm64-build-and-recipe"
+    if guarded and sha256(raw) != SHORT_LOAD_BUILD_RECEIPT:
+        raise ValueError("guarded short-load requires the exact ARM64 build 4083729 readback")
+    candidate = SHORT_LOAD_POLICY if guarded else CONDITIONAL_POLICY
     build = receipt["slurmJobId"]
-    if (receipt["kind"] != "conditional-length-arm64-build-and-recipe" or not isinstance(build, str) or not build.isdecimal()
-            or source_digest != design["sourcePlanSha256"] or receipt["policyReadbacks"] != {"static": STATIC_SHORT_POLICY, "load": CONDITIONAL_POLICY}
+    if (not guarded and receipt["kind"] != "conditional-length-arm64-build-and-recipe" or not isinstance(build, str) or not build.isdecimal()
+            or source_digest != design["sourcePlanSha256"] or receipt["policyReadbacks"] != {"static": STATIC_SHORT_POLICY, "load": candidate}
             or receipt["defaultConditionalEnabled"] is not False or receipt["defaultPolicy"] != "isl_bounding"
-            or (receipt["sourcePatchSha256"], receipt["requestsSha256"], receipt["leanWorkloadSha256"])
+            or (receipt["basePatchSha256"] if guarded else receipt["sourcePatchSha256"], receipt["requestsSha256"], receipt["leanWorkloadSha256"])
             != (design["patchSha256"], design["artifacts"]["offers.json"], design["artifacts"]["lean-workload.json"])
             or any(sha256((design_dir / name).read_bytes()) != digest for name, digest in design["artifacts"].items())
             or receipt["modelConfigSha256"] != previous["modelConfigSha256"]
@@ -35,8 +40,10 @@ def stage(original_plan: Path, design_dir: Path, build_receipt: Path, output: Pa
                                   "runtimeWheel": receipt["runtimeWheelSha256"]},
             "conditionalControlPolicy": STATIC_SHORT_POLICY, "armOrder": order, "calibrationOrder": ["baseline", "engineOnly"],
             "sourceBuildReceiptSha256": sha256(build_receipt.read_bytes()), "requests": json.loads((design_dir / "offers.json").read_bytes())}
+    if guarded:
+        plan.update(conditionalExperiment=SHORT_LOAD_EXPERIMENT, conditionalRouteTrial=candidate)
     plan["routerBaseline"], plan["engineBaseline"] = conditional_factors(False, True)
-    plan["routerCandidate"], plan["engineCandidate"] = conditional_factors(True, True)
+    plan["routerCandidate"], plan["engineCandidate"] = conditional_factors(True, True, candidate)
     output.mkdir()
     (output / "plan.json").write_bytes(json_bytes(plan))
     load_plan(output / "plan.json")

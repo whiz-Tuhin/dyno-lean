@@ -22,7 +22,7 @@ import time
 from types import SimpleNamespace
 
 from dynosim.capture import json_bytes
-from .gb300_handoff_metrics import CONDITIONAL_POLICY, checked_conditional_config, conditional_factors, registered_split_budgets, split_budget_factors
+from .gb300_handoff_metrics import checked_conditional_config, conditional_factors, registered_split_budgets, split_budget_factors
 from .live_engine_codesign import ARMS, PROBE_ON_ARMS, capture, load_plan, request_body, require_factors
 from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for_model
 
@@ -286,7 +286,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     ]
     conditional = "conditionalRouteTrial" in plan
     bypass_enabled = conditional and arm in ("routerOnly", "joint")
-    policy = CONDITIONAL_POLICY if bypass_enabled else plan.get("conditionalControlPolicy")
+    policy = plan["conditionalRouteTrial"] if bypass_enabled else plan.get("conditionalControlPolicy")
     if policy is not None:
         frontend.extend(["--router-conditional-disagg", "--router-conditional-disagg-config", json.dumps(policy)])
     if threshold is not None:
@@ -372,7 +372,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             if conditional:
                 checked_conditional_config(json.loads(dump.read_bytes())["config"], policy is not None, policy)
                 runtime["readinessProbeEnabled"] = False
-                runtime["router"], runtime["engine"] = conditional_factors(bypass_enabled, "conditionalControlPolicy" in plan)
+                runtime["router"], runtime["engine"] = conditional_factors(bypass_enabled, "conditionalControlPolicy" in plan, plan["conditionalRouteTrial"])
             if crossover:
                 runtime["readinessProbeEnabled"] = handoff_readiness
                 runtime["router"], runtime["engine"] = split_budget_factors(role_budgets, handoff_readiness)
@@ -557,7 +557,7 @@ def main():
             parser.error(f"the ratio for budget {advertised_budget} does not realize the requested token cutoff exactly")
         role_budgets = arm_role_budgets(args, arm)
         if conditional:
-            require_factors(plan, arm, *conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan))
+            require_factors(plan, arm, *conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan, plan["conditionalRouteTrial"]))
         elif role_budgets is not None:
             probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
             require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))

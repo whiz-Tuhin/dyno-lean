@@ -127,12 +127,17 @@ def checked_workers(directory: Path, runtime: dict, *, require_transfer: bool = 
 
 CONDITIONAL_POLICY = {"policy": "prefill_load", "prefill_busy_threshold": 0.05, "decode_busy_threshold": 0.25}
 STATIC_SHORT_POLICY = {"policy": "experimental_short_prompt", "decode_busy_threshold": 0.25}
+SHORT_LOAD_POLICY = {**CONDITIONAL_POLICY, "policy": "experimental_short_prefill_load"}
+SHORT_LOAD_EXPERIMENT = "gb300-conditional-short-load"
+SHORT_LOAD_BUILD_RECEIPT = "04fb2060e393ba4474b449f486854b351ba66bb1fd1ac20a03e8bf1de2a593b0"
 CONDITIONAL_ORDERS = (["baseline", "routerOnly", "joint", "engineOnly"], ["routerOnly", "baseline", "engineOnly", "joint"])
 
 
-def conditional_factors(enabled: bool, static_control: bool = False) -> tuple[str, str]:
+def conditional_factors(enabled: bool, static_control: bool = False, candidate_policy: dict | None = None) -> tuple[str, str]:
     if static_control and not enabled:
         return "experimental_short_prompt:raw<128/decode_guard:0.25", "vllm:P512/D512"
+    if enabled and candidate_policy == SHORT_LOAD_POLICY:
+        return "experimental_short_prefill_load:raw<128/prefill:0.05/decode_guard:0.25", "vllm:P512/D512"
     return ("conditional:prefill_load:0.05:0.25" if enabled else "conditional:off", "vllm:P512/D512")
 
 

@@ -12,11 +12,12 @@ from .check_conditional_routes import audit
 from .check_handoff_isolation import frontend_trace
 from .live_engine_codesign import compare, load_plan
 from .prepare_conditional_length_holdout import ROOT
-from .gb300_handoff_metrics import CONDITIONAL_ORDERS
+from .gb300_handoff_metrics import CONDITIONAL_ORDERS, SHORT_LOAD_EXPERIMENT
 
 
 def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
     plan, digest = load_plan(scope / "plan.json")
+    guarded = plan.get("conditionalExperiment") == SHORT_LOAD_EXPERIMENT
     design = json.loads((ROOT / "experiments/results/conditional-length-holdout-design.json").read_bytes())
     if sha256(json_bytes(plan["requests"])) != design["artifacts"]["offers.json"]:
         raise ValueError("capture is not the prespecified 720-offer shuffle")
@@ -76,7 +77,7 @@ def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
             if geometry is not None and current != geometry:
                 raise ValueError("worker commands, KV geometry or warmup changed")
             geometry = current
-            mode = "conditional" if name in ("routerOnly", "joint") else "static"
+            mode = ("short-load" if guarded else "conditional") if name in ("routerOnly", "joint") else "static"
             try:
                 routes[key] = audit(scope, name, mode, arms_root=folder)
                 traces, _ = frontend_trace(folder / name / "frontend-request", offers)
@@ -103,16 +104,33 @@ def check_job(scope: Path, stage: Path, output: Path, checker: Path) -> dict:
             previous = length
         cells.append([{"previous": a, "tokens": b, "static": c, "load": d, "offers": n}
                       for (a, b, c, d), n in sorted(counts.items())])
-    return {"slurmJobId": jobs.pop(), "planSha256": digest, "order": plan["armOrder"], "sourceBuildReceiptSha256": plan["sourceBuildReceiptSha256"],
+    extra = {"experiment": SHORT_LOAD_EXPERIMENT, "allocatedGpuUuids": sorted(r["uuid"] for r in devices)} if guarded else {}
+    return {**extra, "slurmJobId": jobs.pop(), "planSha256": digest, "order": plan["armOrder"], "sourceBuildReceiptSha256": plan["sourceBuildReceiptSha256"],
             "qualityClear": quality, "routeQualificationErrors": route_errors, "signedAa": aa, "signedContrasts": diff, "routeCells": cells, "serving": scores, "routes": routes}
+
+
+def routes_diverged(row: dict) -> bool:
+    if row.get("experiment") == SHORT_LOAD_EXPERIMENT:
+        # Require both actual actions under the new policy and the specific within-short contrast.
+        for group, arm in zip(row["routeCells"], ("routerOnly", "joint"), strict=True):
+            census = row["routes"].get(f"comparison/{arm}", {}).get("guardedRoutes", {})
+            if (not census.get("shortLocal") or not census.get("shortRemote") or census.get("longRemote") != 360
+                    or not any(cell["tokens"] == "64" and cell["static"] == "local" and cell["load"] == "remote"
+                               and cell["offers"] > 0 for cell in group)):
+                return False
+        return True
+    return all(any(c["static"] != c["load"] for c in group) for group in row["routeCells"])
 
 
 def combined(first: dict, second: dict) -> dict:
     if ([first["order"], second["order"]] != list(CONDITIONAL_ORDERS) or first["slurmJobId"] == second["slurmJobId"]
-            or first["sourceBuildReceiptSha256"] != second["sourceBuildReceiptSha256"]):
+            or first["sourceBuildReceiptSha256"] != second["sourceBuildReceiptSha256"]
+            or first.get("experiment") != second.get("experiment")
+            or first.get("experiment") == SHORT_LOAD_EXPERIMENT and
+            set(first["allocatedGpuUuids"]).intersection(second["allocatedGpuUuids"])):
         raise ValueError("expected independent ABBA and BAAB allocations using the same private wheel pair")
     drift = max(abs(row["signedAa"]) for row in (first, second))
-    divergent = all(any(c["static"] != c["load"] for c in group) for row in (first, second) for group in row["routeCells"])
+    divergent = all(routes_diverged(row) for row in (first, second))
     qualifies = divergent and all(not row["routeQualificationErrors"] and row["qualityClear"] and all(delta > drift for delta in row["signedContrasts"])
                                   for row in (first, second))
     return {"maxObservedAbsoluteAa": drift, "routesDivergedEveryComparison": divergent, "loadAboveAaInBothOrders": qualifies,

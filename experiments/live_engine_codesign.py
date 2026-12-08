@@ -12,7 +12,7 @@ import subprocess
 import time
 
 from dynosim.capture import json_bytes, sha256
-from .gb300_handoff_metrics import (CONDITIONAL_ORDERS, CONDITIONAL_POLICY, STATIC_SHORT_POLICY, checked_workers, conditional_factors,
+from .gb300_handoff_metrics import (CONDITIONAL_ORDERS, CONDITIONAL_POLICY, SHORT_LOAD_POLICY, SHORT_LOAD_EXPERIMENT, SHORT_LOAD_BUILD_RECEIPT, STATIC_SHORT_POLICY, checked_workers, conditional_factors,
                                     registered_split_budgets, split_budget_factors)
 from .live_http_ab import LOOPBACK, percentile, request
 
@@ -70,10 +70,15 @@ def load_plan(path: Path) -> tuple[dict, str]:
     if static_control and (plan["conditionalControlPolicy"] != STATIC_SHORT_POLICY or "conditionalRouteTrial" not in plan
                            or plan.get("calibrationOrder") != ["baseline", "engineOnly"]):
         raise ValueError("unrecognized conditional control policy")
+    guarded = plan.get("conditionalRouteTrial") == SHORT_LOAD_POLICY
+    if ((guarded or "conditionalExperiment" in plan) and
+            (not guarded or not static_control or plan.get("conditionalExperiment") != SHORT_LOAD_EXPERIMENT
+             or plan.get("sourceBuildReceiptSha256") != SHORT_LOAD_BUILD_RECEIPT)):
+        raise ValueError("guarded short-load requires its checked build, calibrated static control and distinct experiment")
     if "conditionalRouteTrial" in plan:
-        if (plan["conditionalRouteTrial"] != CONDITIONAL_POLICY or plan.get("armOrder") not in CONDITIONAL_ORDERS
+        if (plan["conditionalRouteTrial"] not in (CONDITIONAL_POLICY, SHORT_LOAD_POLICY) or plan.get("armOrder") not in CONDITIONAL_ORDERS
                 or (plan["routerBaseline"], plan["engineBaseline"]) != conditional_factors(False, static_control)
-                or (plan["routerCandidate"], plan["engineCandidate"]) != conditional_factors(True)
+                or (plan["routerCandidate"], plan["engineCandidate"]) != conditional_factors(True, candidate_policy=plan["conditionalRouteTrial"])
                 or not plan.get("splitRoleBudgets") or not plan.get("captureTokenIds")
                 or crossover or plan.get("captureDecodeReadiness") or plan["gpuCount"] != 2):
             raise ValueError("expected an opposed-order conditional route trial at fixed P512/D512")
@@ -224,7 +229,7 @@ def metrics(rows: list[dict]) -> dict:
 
 
 def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: list[str] | None = None,
-                  *, conditional_trial: bool = False, static_control: bool = False) -> dict:
+                  *, conditional_trial: bool = False, static_control: bool = False, candidate_policy: dict | None = None) -> dict:
     launch_raw = path.read_bytes()
     launch = json.loads(launch_raw)
     backends = {"gb300-vllm-codesign-launch": "vllm", "gb300-sglang-codesign-launch": "sglang"}
@@ -285,7 +290,7 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
                     enabled = arm in ("routerOnly", "joint")
                     if budgets != {"prefill": 512, "decode": 512} or probe is not False:
                         raise ValueError("conditional comparison requires stock fixed-budget workers")
-                    factors = conditional_factors(enabled, static_control)
+                    factors = conditional_factors(enabled, static_control, candidate_policy)
                 if (budgets != runtime["roleBudgets"]
                         or probe is not None and type(probe) is not bool
                         or factors != (runtime["router"], runtime["engine"])):
@@ -367,7 +372,8 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
             raise ValueError("a plan that seals arm order requires the GB300 launch receipt")
         order = plan["calibrationOrder"] if calibration_only else plan.get("armOrder")
         hardware = gb300_receipt(launch_receipt, plan_sha, digests, order,
-                                 conditional_trial=conditional, static_control="conditionalControlPolicy" in plan) if launch_receipt else None
+                                 conditional_trial=conditional, static_control="conditionalControlPolicy" in plan,
+                                 candidate_policy=plan.get("conditionalRouteTrial")) if launch_receipt else None
     if "nativeCoreSha256" in plan and (hardware is None or hardware["coreSha256"] != plan["nativeCoreSha256"]):
         raise ValueError("the loaded runtime differs from the native build sealed in the plan")
     if plan["routerBaseline"] == "topology:aggregated" and (
@@ -390,7 +396,7 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
             probe_enabled = arm in PROBE_ON_ARMS if plan.get("prefillReadinessCrossover") else None
             if runtime.get("topology") != "topology:disaggregated" or "roleBudgets" not in runtime:
                 raise ValueError(f"{arm} lacks its registered split workers")
-            factors = (conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan) if conditional
+            factors = (conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan, plan["conditionalRouteTrial"]) if conditional
                        else split_budget_factors(runtime["roleBudgets"], probe_enabled))
             if factors != (item["router"], item["engine"]):
                 raise ValueError(f"{arm} must verify the realized prefill and decode budgets")

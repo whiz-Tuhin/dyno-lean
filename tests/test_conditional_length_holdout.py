@@ -30,3 +30,39 @@ class ConditionalHoldoutTest(unittest.TestCase):
         self.assertTrue(combined(first, second)["loadAboveAaInBothOrders"])
         self.assertFalse(combined(first, {**second, "signedContrasts": [7, 22]})["loadAboveAaInBothOrders"])
         self.assertFalse(combined({**first, "qualityClear": False}, second)["loadAboveAaInBothOrders"])
+
+    def test_short_load_physical_route_and_observed_vetoes(self):
+        from experiments.check_conditional_routes import guarded_branch
+        from itertools import product
+
+        for length, candidate, prefill, decode in product(
+            (64, 127, 128, 256), (False, True), ("None", "Some(false)", "Some(true)"),
+            ("None", "Some(false)", "Some(true)"),
+        ):
+            local = length < 128 and (not candidate or prefill == "Some(true)") and decode == "Some(false)"
+            snapshot = {"prompt_tokens": str(length), "prefill_chosen_worker_busy": prefill,
+                        "decode_chosen_worker_busy": decode, "decode_busy_threshold": "Some(0.25)",
+                        "bypass": str(local).lower()}
+            guarded_branch(length, "bypass" if local else "remote", candidate, snapshot)
+            with self.assertRaises(ValueError):
+                guarded_branch(length, "remote" if local else "bypass", candidate, snapshot)
+        guarded_branch(64, "remote", False, None)
+        with self.assertRaises(ValueError):
+            guarded_branch(128, "bypass", True, None)
+
+    def test_guarded_holdout_requires_short_specific_separation_and_an_independent_tray(self):
+        from experiments.check_conditional_length_holdout import combined, routes_diverged
+        from experiments.gb300_handoff_metrics import CONDITIONAL_ORDERS, SHORT_LOAD_EXPERIMENT
+        cells = [[{"tokens": "64", "offers": 4, "static": "local", "load": "remote"}]] * 2
+        census = {"guardedRoutes": {"shortLocal": 356, "shortRemote": 4, "longRemote": 360}}
+        row = {"order": CONDITIONAL_ORDERS[0], "experiment": SHORT_LOAD_EXPERIMENT, "slurmJobId": "1",
+               "sourceBuildReceiptSha256": "checked", "allocatedGpuUuids": ["a","b","c","d"], "qualityClear": True,
+               "routeQualificationErrors": {}, "signedAa": 1, "signedContrasts": [2,3], "routeCells": cells,
+               "routes": {f"comparison/{arm}": census for arm in ("routerOnly", "joint")}}
+        self.assertTrue(routes_diverged(row))
+        self.assertFalse(routes_diverged({**row, "routes": {}}))
+        self.assertFalse(routes_diverged({**row, "routeCells": [[{**cells[0][0], "tokens": "256"}]] * 2}))
+        reverse = {**row, "order": CONDITIONAL_ORDERS[1], "slurmJobId": "2"}
+        with self.assertRaises(ValueError):
+            combined(row, reverse)
+        self.assertTrue(combined(row, {**reverse, "allocatedGpuUuids": ["e","f","g","h"]})["loadAboveAaInBothOrders"])
