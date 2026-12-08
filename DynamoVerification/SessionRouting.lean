@@ -38,7 +38,8 @@ structure Decision where
   alternative : Target
 
 def Decision.permits (route : Decision) (preferred alternative : Observation) : Prop :=
-  route.explicitlyPinned = false ∧ route.preferred ≠ route.alternative ∧
+  route.explicitlyPinned = false ∧
+    (route.preferred.worker ≠ route.alternative.worker ∨ route.preferred.rank ≠ route.alternative.rank) ∧
     preferred.usable route.preferred route.requestKey route.nowNs route.maxAgeNs ∧
     alternative.usable route.alternative route.requestKey route.nowNs route.maxAgeNs ∧
     alternative.upperNs + route.minSavingsNs < preferred.lowerNs
@@ -57,6 +58,12 @@ theorem noOverrideWithoutAlternativeObservation (route : Decision) (preferred : 
     route.shouldOverride preferred none = false := by
   cases preferred <;> rfl
 
+theorem noOverrideToSamePlacement (route : Decision) (preferred alternative : Option Observation)
+    (worker : route.preferred.worker = route.alternative.worker)
+    (rank : route.preferred.rank = route.alternative.rank) :
+    route.shouldOverride preferred alternative = false := by
+  cases preferred <;> cases alternative <;> simp [Decision.shouldOverride, Decision.permits, worker, rank]
+
 theorem overrideRequiresCurrentObservations (route : Decision) (preferred alternative : Observation)
     (accepted : route.shouldOverride (some preferred) (some alternative) = true) :
     route.explicitlyPinned = false ∧
@@ -74,6 +81,41 @@ theorem overrideBeatsMargin (route : Decision) (preferred alternative : Observat
   have permit : route.permits preferred alternative := of_decide_eq_true accepted
   exact Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt (Nat.add_le_add_right alternativeBound _) permit.2.2.2.2)
     preferredBound
+
+/-- A normalized route and response recorded by the in-process native router fixture. -/
+structure GuardReplayTurn where
+  label : String
+  decision : Decision
+  homeCost : Option Observation
+  peerCost : Option Observation
+  selectedWorker : Nat
+  selectedRank : Nat
+  tokens : List Nat
+  bindingWorkerAfter : Nat
+  bindingRankAfter : Nat
+
+def GuardReplayTurn.moves (turn : GuardReplayTurn) : Bool :=
+  turn.decision.shouldOverride turn.homeCost turn.peerCost
+
+def GuardReplayTurn.conforms (turn : GuardReplayTurn) : Bool :=
+  let target := if turn.moves then turn.decision.alternative else turn.decision.preferred
+  decide (turn.selectedWorker = target.worker ∧ turn.selectedRank = target.rank ∧
+    turn.bindingWorkerAfter = turn.decision.preferred.worker ∧ turn.bindingRankAfter = turn.decision.preferred.rank ∧
+    turn.tokens = [5, 6])
+
+structure GuardReplay where
+  cases : List GuardReplayTurn
+  unauthorizedWorker : Nat
+  unauthorizedResponseRejected : Bool
+  unauthorizedWorkerStopped : Bool
+  liveBookings : Nat
+
+def GuardReplay.controlled (replay : GuardReplay) : Bool :=
+  decide (replay.cases.map (·.label) = ["stock", "eligible", "margin_equality", "stale", "missing",
+    "unverified", "generation", "explicit_pin", "same_placement", "overflow", "ordinary_after_override"]) &&
+  decide ((replay.cases.filter (·.moves)).map (·.label) = ["eligible"]) &&
+  decide (replay.unauthorizedWorker = 2 ∧ replay.liveBookings = 0) &&
+  replay.unauthorizedResponseRejected && replay.unauthorizedWorkerStopped
 
 structure TurnPair where
   firstWorkerId : Nat

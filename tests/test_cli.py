@@ -157,6 +157,19 @@ class DynoLeanTests(unittest.TestCase):
         code, verdict = self.check("check-same-worker-quality", receipt)
         self.assertEqual((code, verdict["details"]["checkedQualityCases"]), (3, 7))
 
+    def test_one_turn_guard_rechecks_native_routes_and_rejects_a_wrong_rank(self):
+        path = ROOT / "experiments/results/deepseek-v41-one-turn-affinity-guard.json"
+        receipt = json.loads(path.read_text())["nativeReplay"]
+        code, verdict = self.check("check-one-turn-guard-replay", receipt)
+        self.assertEqual((code, verdict["details"]["checkedReplayCases"], verdict["details"]["authorizedMoves"]),
+                         (0, 11, 1))
+
+        cases = receipt["cases"]
+        eligible = next(index for index, row in enumerate(cases) if row["label"] == "eligible")
+        cases[eligible] = {**cases[eligible], "selectedRank": 1}
+        code, verdict = self.check("check-one-turn-guard-replay", receipt)
+        self.assertEqual((code, verdict["reason"]), (1, "one_turn_guard_replay_diverged_from_verified_decision"))
+
     def test_affinity_cost_filters_different_outputs_and_missing_cache_contrasts(self):
         digest = "a" * 64
         same = {"unboundFirstTokenNs": 12, "returnFirstTokenNs": 20, "unboundCachedPromptTokens": 50,

@@ -1,0 +1,712 @@
+diff --git a/lib/router/session-affinity/src/lib.rs b/lib/router/session-affinity/src/lib.rs
+--- a/lib/router/session-affinity/src/lib.rs
++++ b/lib/router/session-affinity/src/lib.rs
+@@ -231,6 +231,14 @@
+         target: AffinityTarget,
+         lease: AffinityLease,
+     },
++}
++
++/// One ranked dispatch authorized by the host's current routing decision.
++/// It owns the original hold and cannot be reused or retargeted.
++pub struct RetainedAffinityDispatch {
++    bound: AffinityTarget,
++    alternate: AffinityTarget,
++    lease: AffinityLease,
+ }
+ 
+ impl Hold {
+@@ -608,6 +616,61 @@
+         }
+     }
+ 
++    /// Seal a one-turn dispatch after the host has verified placement and
++    /// freshness. The ranked original binding remains held by this request.
++    pub fn authorize_retained_dispatch(
++        &self,
++        hold: Hold,
++        alternate: AffinityTarget,
++    ) -> Result<RetainedAffinityDispatch, AffinityError> {
++        let Hold::Bound {
++            target: bound,
++            lease,
++        } = hold
++        else {
++            return Err(AffinityError::InvalidArgument(
++                "a one-turn affinity exception requires an existing binding".into(),
++            ));
++        };
++        if self.inner.mode != SessionAffinityMode::Hard
++            || bound.dp_rank.is_none()
++            || alternate.dp_rank.is_none()
++            || bound == alternate
++            || !lease.still_holds(&self.inner, bound)
++        {
++            return Err(AffinityError::InvalidArgument(
++                "a one-turn affinity exception requires current, distinct ranked targets".into(),
++            ));
++        }
++        Ok(RetainedAffinityDispatch {
++            bound,
++            alternate,
++            lease,
++        })
++    }
++
++    /// Commit the authorized alternate after dispatch and before exposing the
++    /// response. Keep the original binding and reject a changed binding or rank.
++    pub fn commit_retained_dispatch(
++        &self,
++        authorization: RetainedAffinityDispatch,
++        dispatched: AffinityTarget,
++    ) -> Result<AffinityLease, AffinityError> {
++        let RetainedAffinityDispatch {
++            bound,
++            alternate,
++            lease,
++        } = authorization;
++        validate_dispatch_target(lease.session_id(), alternate, dispatched)?;
++        if !lease.still_holds(&self.inner, bound) {
++            return Err(AffinityError::InvalidArgument(
++                "session binding changed before the one-turn dispatch committed".into(),
++            ));
++        }
++        lease.publish(bound);
++        Ok(lease)
++    }
++
+     /// The bound target, without taking a lease. Read-only.
+     pub fn query_target(
+         &self,
+@@ -970,6 +1033,15 @@
+         &self.session_id
+     }
+ 
++    fn still_holds(&self, table: &Arc<Inner>, expected: AffinityTarget) -> bool {
++        self.active
++            && self.coordinator.ptr_eq(&Arc::downgrade(table))
++            && table.entries.get(&self.session_id).is_some_and(|entry| {
++                matches!(entry.value(), AffinityEntry::Bound { target, revision, version, .. }
++                    if *target == expected && *revision == self.revision && *version == self.version)
++            })
++    }
++
+     fn publish(&self, target: AffinityTarget) {
+         if let Some(inner) = self.coordinator.upgrade() {
+             inner.publish_replica_update(&self.session_id, target, self.version);
+@@ -1177,6 +1249,81 @@
+         }
+     }
+ 
++    #[tokio::test(start_paused = true)]
++    async fn retained_dispatch_preserves_the_original_rank_through_release() {
++        let table = table();
++        let home = AffinityTarget::new(7, Some(0));
++        let peer = AffinityTarget::new(9, Some(2));
++        drop(initialize(&table).commit(home).unwrap());
++        let hold = table.acquire("s", None).await.unwrap();
++        let authorization = table.authorize_retained_dispatch(hold, peer).unwrap();
++        let lease = table.commit_retained_dispatch(authorization, peer).unwrap();
++        assert_eq!(table.lease_count("s"), Some(1));
++        tokio::time::advance(TTL + Duration::from_secs(1)).await;
++        assert_eq!(table.query_target("s", None).unwrap(), Some(home));
++        drop(lease);
++        let next = table.acquire("s", None).await.unwrap();
++        assert_eq!(next.target(), Some(home));
++        drop(table.commit(next, home).unwrap());
++        assert_eq!(table.lease_count("s"), Some(0));
++    }
++
++    #[tokio::test]
++    async fn retained_dispatch_rejects_wrong_rank_and_stock_rejects_a_peer() {
++        let table = table();
++        let home = AffinityTarget::new(7, Some(0));
++        let peer = AffinityTarget::new(9, Some(2));
++        drop(initialize(&table).commit(home).unwrap());
++        let authorization = table
++            .authorize_retained_dispatch(table.acquire("s", None).await.unwrap(), peer)
++            .unwrap();
++        assert!(
++            table
++                .commit_retained_dispatch(authorization, AffinityTarget::new(9, Some(1)))
++                .is_err()
++        );
++        assert_eq!(table.query_target("s", None).unwrap(), Some(home));
++        assert_eq!(table.lease_count("s"), Some(0));
++        assert!(
++            table
++                .commit(table.acquire("s", None).await.unwrap(), peer)
++                .is_err()
++        );
++        assert_eq!(table.query_target("s", None).unwrap(), None);
++    }
++
++    #[tokio::test]
++    async fn retained_dispatch_rejects_replaced_binding_and_other_table() {
++        let table = table();
++        let other_table = SessionAffinity::with_config(SessionAffinityConfig::new(TTL)).unwrap();
++        let home = AffinityTarget::new(7, Some(0));
++        let peer = AffinityTarget::new(9, Some(2));
++        let replica_target = AffinityTarget::new(11, Some(4));
++        drop(initialize(&table).commit(home).unwrap());
++        let authorization = table
++            .authorize_retained_dispatch(table.acquire("s", None).await.unwrap(), peer)
++            .unwrap();
++        assert!(
++            other_table
++                .commit_retained_dispatch(authorization, peer)
++                .is_err()
++        );
++        let authorization = table
++            .authorize_retained_dispatch(table.acquire("s", None).await.unwrap(), peer)
++            .unwrap();
++        let newer = AffinityVersion {
++            sequence: u64::MAX - 1,
++            writer_id: 7,
++        };
++        assert_eq!(
++            table.apply_replica_update("s".into(), replica_target, newer),
++            ReplicaApplyOutcome::ReplacedNewer
++        );
++        assert!(table.commit_retained_dispatch(authorization, peer).is_err());
++        assert_eq!(table.query_target("s", None).unwrap(), Some(replica_target));
++        assert_eq!(table.lease_count("s"), Some(0));
++    }
++
+     /// A synchronous host owns TTL time; active work survives expiry and idle time starts at release.
+     #[test]
+     fn manual_clock_preserves_active_leases_and_expires_idle_bindings() {
+diff --git a/lib/router/session-affinity/src/host.rs b/lib/router/session-affinity/src/host.rs
+--- a/lib/router/session-affinity/src/host.rs
++++ b/lib/router/session-affinity/src/host.rs
+@@ -9,6 +9,7 @@
+ pub use crate::{
+     AcquireStep, AffinityError, AffinityLease, AffinityReplicaSink, AffinityTarget,
+     AffinityVersion, Hold, MAX_SESSION_AFFINITY_ENTRIES, MAX_SESSION_AFFINITY_ID_BYTES,
+-    MAX_SESSION_AFFINITY_TTL_SECS, ReplicaApplyOutcome, SessionAffinity, SessionAffinityConfig,
+-    SessionAffinityMode, WeakSessionAffinity, WorkerAffinityTarget, subagent_group_affinity_id,
++    MAX_SESSION_AFFINITY_TTL_SECS, ReplicaApplyOutcome, RetainedAffinityDispatch, SessionAffinity,
++    SessionAffinityConfig, SessionAffinityMode, WeakSessionAffinity, WorkerAffinityTarget,
++    subagent_group_affinity_id,
+ };
+diff --git a/lib/router/host/src/session_affinity/coordinator.rs b/lib/router/host/src/session_affinity/coordinator.rs
+--- a/lib/router/host/src/session_affinity/coordinator.rs
++++ b/lib/router/host/src/session_affinity/coordinator.rs
+@@ -23,6 +23,8 @@
+     error::{DynamoError, ErrorType},
+     pipeline::Error,
+ };
++#[cfg(test)]
++use dynamo_session_affinity::host::RetainedAffinityDispatch;
+ use dynamo_session_affinity::host::{
+     AcquireStep, AffinityError, AffinityLease, Hold, SessionAffinity,
+ };
+@@ -172,6 +174,30 @@
+     }
+ 
+     #[cfg(test)]
++    pub(crate) fn authorize_retained_dispatch(
++        &self,
++        hold: Hold,
++        alternate: AffinityTarget,
++    ) -> Result<RetainedAffinityDispatch, Error> {
++        self.inner
++            .table
++            .authorize_retained_dispatch(hold, to_table(alternate))
++            .map_err(affinity_error)
++    }
++
++    #[cfg(test)]
++    pub(crate) fn commit_retained_dispatch(
++        &self,
++        authorization: RetainedAffinityDispatch,
++        dispatched: AffinityTarget,
++    ) -> Result<AffinityLease, Error> {
++        self.inner
++            .table
++            .commit_retained_dispatch(authorization, to_table(dispatched))
++            .map_err(affinity_error)
++    }
++
++    #[cfg(test)]
+     pub(super) fn entry_count(&self) -> usize {
+         self.inner.table.entry_count()
+     }
+diff --git a/lib/router/host/src/routing_host.rs b/lib/router/host/src/routing_host.rs
+--- a/lib/router/host/src/routing_host.rs
++++ b/lib/router/host/src/routing_host.rs
+@@ -322,10 +322,16 @@
+     phase: RequestPhase,
+     selection: WorkerSelection,
+     cleanup: KvRequestCleanup,
+-    affinity: Option<Hold>,
++    affinity: Option<DispatchAffinity>,
+     /// Carried forward from the [`RoutePreview`] this plan was admitted from, so
+     /// preview, admission and dispatch draw on one budget instead of three.
+     budget: CleanupBudget,
++}
++
++pub(super) enum DispatchAffinity {
++    Stock(Hold),
++    #[cfg(test)]
++    Retained(dynamo_session_affinity::host::RetainedAffinityDispatch),
+ }
+ 
+ /// A KV route selected without scheduler admission.
+@@ -489,7 +495,7 @@
+     async fn accept_dispatch(
+         &self,
+         guard: &mut RequestGuard,
+-        hold: Option<Hold>,
++        hold: Option<DispatchAffinity>,
+         dispatched_target: AffinityTarget,
+         stream_context: &Arc<dyn AsyncEngineContext>,
+     ) -> Result<(), Error> {
+@@ -497,7 +503,14 @@
+         let (Some(hold), Some(affinity)) = (hold, self.affinity.as_ref()) else {
+             return Ok(());
+         };
+-        match affinity.commit(hold, dispatched_target) {
++        let committed = match hold {
++            DispatchAffinity::Stock(hold) => affinity.commit(hold, dispatched_target),
++            #[cfg(test)]
++            DispatchAffinity::Retained(authorization) => {
++                affinity.commit_retained_dispatch(authorization, dispatched_target)
++            }
++        };
++        match committed {
+             Ok(lease) => {
+                 guard.hold_affinity_lease(lease);
+                 Ok(())
+@@ -833,4 +846,6 @@
+ }
+ 
+ #[cfg(test)]
++mod retained_affinity_guard;
++#[cfg(test)]
+ mod tests;
+diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routing_host/kv.rs
+--- a/lib/router/host/src/routing_host/kv.rs
++++ b/lib/router/host/src/routing_host/kv.rs
+@@ -296,7 +296,7 @@
+                 selection.booking.take(),
+             ),
+             selection,
+-            affinity,
++            affinity: affinity.map(DispatchAffinity::Stock),
+             budget,
+         })
+     }
+@@ -534,7 +534,7 @@
+         phase: RequestPhase,
+         mut guard: RequestGuard,
+         budget: &CleanupBudget,
+-        affinity: Option<Hold>,
++        affinity: Option<DispatchAffinity>,
+     ) -> Result<ManyOut<Annotated<LLMEngineOutput>>, Error> {
+         let context_id = request.context().id().to_string();
+         let request_context = request.context().clone();
+@@ -605,7 +605,7 @@
+                 record_route_error(&route_span, error.as_ref());
+                 if self.session_affinity_mode == SessionAffinityMode::Hard
+                     && !self.affinity_target_is_valid(route_target(worker))
+-                    && let Some(hold) = affinity
++                    && let Some(DispatchAffinity::Stock(hold)) = affinity
+                 {
+                     hold.invalidate();
+                 }
+diff --git a/lib/router/host/src/routing_host/hosted.rs b/lib/router/host/src/routing_host/hosted.rs
+--- a/lib/router/host/src/routing_host/hosted.rs
++++ b/lib/router/host/src/routing_host/hosted.rs
+@@ -405,7 +405,7 @@
+         }
+         self.accept_dispatch(
+             &mut guard,
+-            operation.take(),
++            operation.take().map(DispatchAffinity::Stock),
+             target,
+             &response_stream.context(),
+         )
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -2540,8 +2540,10 @@
+ #[derive(Default)]
+ struct PendingThenCompletedDispatch {
+     worker_ids: Mutex<Vec<u64>>,
++    ranks: Mutex<Vec<Option<u32>>>,
+     elapsed_since_arrival_ms: Mutex<Vec<Option<f64>>>,
+     priorities: Mutex<Vec<Option<i32>>>,
++    token_ids: Vec<u32>,
+ }
+ 
+ #[async_trait]
+@@ -2563,6 +2565,10 @@
+             .lock()
+             .unwrap()
+             .push(instance.expect("selected worker instance").id());
++        self.ranks
++            .lock()
++            .unwrap()
++            .push(content.routing.as_ref().and_then(|routing| routing.dp_rank));
+         self.priorities.lock().unwrap().push(
+             content
+                 .routing
+@@ -2570,6 +2576,7 @@
+                 .and_then(|routing| routing.priority),
+         );
+         let output = Annotated::from_data(LLMEngineOutput {
++            token_ids: self.token_ids.clone(),
+             finish_reason: Some(FinishReason::Stop),
+             ..Default::default()
+         });
+@@ -3552,7 +3559,7 @@
+                 RequestPhase::Aggregated,
+                 guard,
+                 &budget,
+-                affinity
++                affinity.map(DispatchAffinity::Stock)
+             )
+             .await
+             .is_err()
+@@ -6395,7 +6402,7 @@
+         .await
+         .unwrap();
+     assert_eq!(plan.worker().dp_rank, 0);
+-    plan.affinity = Some(hold);
++    plan.affinity = Some(DispatchAffinity::Stock(hold));
+ 
+     assert!(
+         router.dispatch_kv_plan(request, plan).await.is_err(),
+@@ -6418,6 +6425,259 @@
+     ));
+     drop(router);
+     runtime.shutdown();
++}
++
++#[tokio::test]
++#[serial_test::serial]
++async fn retained_affinity_dispatch_serves_one_turn_without_rebinding() {
++    use super::retained_affinity_guard::{Decision, Observation, Target};
++    let dispatch = Arc::new(PendingThenCompletedDispatch {
++        token_ids: vec![5, 6],
++        ..Default::default()
++    });
++    let harness = two_worker_migration_harness("one-turn-affinity", dispatch.clone(), None).await;
++    let mut workers: Vec<_> = harness.registered_ids.iter().copied().collect();
++    workers.sort_unstable();
++    let home = workers[0];
++    let peer = workers[1];
++    let client = harness.chooser.client().clone();
++    let router = RoutingHost::builder(client.clone(), RouterMode::KV)
++        .kv_router(harness.chooser.clone())
++        .load_context(test_load_context(&client).await)
++        .affinity_coordinator(Some(
++            AffinityCoordinator::new(Duration::from_secs(60), SessionAffinityMode::Hard).unwrap(),
++        ))
++        .dispatch(dispatch.clone() as LlmDispatch)
++        .build()
++        .await
++        .unwrap();
++    let session = SessionAffinityId::new("one-turn");
++    let home_target = AffinityTarget::new(home, Some(0));
++    bind_affinity_target(&router, &session, home_target).await;
++    let coordinator = router.affinity.as_ref().unwrap();
++
++    let preferred = Target {
++        worker: 1,
++        rank: 0,
++        generation: 9,
++    };
++    let alternative = Target {
++        worker: 2,
++        rank: 0,
++        generation: 3,
++    };
++    let decision = Decision {
++        request_key: 7,
++        now_ns: 1_000_000,
++        max_age_ns: 100_000,
++        min_savings_ns: 2_000_000,
++        explicitly_pinned: false,
++        preferred,
++        alternative,
++    };
++    let home_cost = Observation {
++        target: preferred,
++        request_key: 7,
++        sampled_ns: 950_000,
++        lower_ns: 15_000_000,
++        upper_ns: 18_000_000,
++        residency_verified: true,
++    };
++    let peer_cost = Observation {
++        target: alternative,
++        request_key: 7,
++        sampled_ns: 960_000,
++        lower_ns: 8_000_000,
++        upper_ns: 12_000_000,
++        residency_verified: true,
++    };
++    let alias = Target {
++        generation: 11,
++        ..preferred
++    };
++    let cases = [
++        ("stock", decision, None, false),
++        ("eligible", decision, Some(peer_cost), true),
++        (
++            "margin_equality",
++            decision,
++            Some(Observation {
++                upper_ns: 13_000_000,
++                ..peer_cost
++            }),
++            false,
++        ),
++        (
++            "stale",
++            decision,
++            Some(Observation {
++                sampled_ns: 899_999,
++                ..peer_cost
++            }),
++            false,
++        ),
++        ("missing", decision, None, false),
++        (
++            "unverified",
++            decision,
++            Some(Observation {
++                residency_verified: false,
++                ..peer_cost
++            }),
++            false,
++        ),
++        (
++            "generation",
++            decision,
++            Some(Observation {
++                target: Target {
++                    generation: 2,
++                    ..alternative
++                },
++                ..peer_cost
++            }),
++            false,
++        ),
++        (
++            "explicit_pin",
++            Decision {
++                explicitly_pinned: true,
++                ..decision
++            },
++            Some(peer_cost),
++            false,
++        ),
++        (
++            "same_placement",
++            Decision {
++                alternative: alias,
++                ..decision
++            },
++            Some(Observation {
++                target: alias,
++                ..peer_cost
++            }),
++            false,
++        ),
++        (
++            "overflow",
++            decision,
++            Some(Observation {
++                upper_ns: u64::MAX,
++                ..peer_cost
++            }),
++            false,
++        ),
++        ("ordinary_after_override", decision, None, false),
++    ];
++    let mut records = Vec::new();
++    let mut expected_dispatches = Vec::new();
++    for (label, decision, alternative_cost, expected) in cases {
++        let plan_target = decision.override_target(Some(home_cost), alternative_cost);
++        assert_eq!(plan_target.is_some(), expected, "{label}");
++        let output: Vec<_> = if let Some(target) = plan_target {
++            let selected =
++                WorkerWithDpRank::new(workers[(target.worker - 1) as usize], target.rank);
++            let mut request = Context::new(request());
++            let mut plan = router
++                .plan_kv_route(
++                    &request,
++                    RequestPhase::Aggregated,
++                    Some(selected),
++                    CleanupBudget::default(),
++                )
++                .await
++                .unwrap();
++            assert_eq!(plan.worker(), selected);
++            request.insert(
++                SESSION_AFFINITY_CONTEXT_KEY,
++                SessionAffinityId::new("one-turn"),
++            );
++            let held = coordinator.acquire(&session, None).await.unwrap();
++            let authorization = coordinator
++                .authorize_retained_dispatch(
++                    held,
++                    AffinityTarget::new(selected.worker_id, Some(selected.dp_rank)),
++                )
++                .unwrap();
++            plan.affinity = Some(DispatchAffinity::Retained(authorization));
++            router
++                .dispatch_kv_plan(request, plan)
++                .await
++                .unwrap()
++                .collect()
++                .await
++        } else {
++            router
++                .generate(affinity_request(
++                    "one-turn",
++                    decision.explicitly_pinned.then_some(home),
++                ))
++                .await
++                .unwrap()
++                .collect()
++                .await
++        };
++        let tokens: Vec<_> = output
++            .into_iter()
++            .flat_map(|chunk| chunk.data.into_iter().flat_map(|data| data.token_ids))
++            .collect();
++        assert_eq!(tokens, vec![5, 6]);
++        let binding = coordinator.query_target(&session, None).unwrap().unwrap();
++        assert_eq!(binding, home_target);
++        let actual_worker = *dispatch.worker_ids.lock().unwrap().last().unwrap();
++        let actual_rank = dispatch
++            .ranks
++            .lock()
++            .unwrap()
++            .last()
++            .copied()
++            .flatten()
++            .unwrap();
++        assert_eq!(actual_worker, if expected { peer } else { home });
++        expected_dispatches.push(actual_worker);
++        records.push(serde_json::json!({"label": label, "decision": decision, "homeCost": home_cost,
++            "peerCost": alternative_cost, "selectedWorker": if actual_worker == home { 1 } else { 2 },
++            "selectedRank": actual_rank, "tokens": tokens,
++            "bindingWorkerAfter": if binding.worker_id == home { 1 } else { 2 }, "bindingRankAfter": binding.dp_rank}));
++    }
++    assert_eq!(*dispatch.worker_ids.lock().unwrap(), expected_dispatches);
++
++    // Force the same send using the stock hold and verify the response never escapes.
++    let request = Context::new(request());
++    let context = request.context().clone();
++    let mut plan = router
++        .plan_kv_route(
++            &request,
++            RequestPhase::Aggregated,
++            Some(WorkerWithDpRank::new(peer, 0)),
++            CleanupBudget::default(),
++        )
++        .await
++        .unwrap();
++    plan.affinity = Some(DispatchAffinity::Stock(
++        coordinator.acquire(&session, None).await.unwrap(),
++    ));
++    let response_rejected = router.dispatch_kv_plan(request, plan).await.is_err();
++    let worker_stopped = context.is_stopped();
++    assert!(response_rejected && worker_stopped);
++    expected_dispatches.push(peer);
++    assert_eq!(*dispatch.worker_ids.lock().unwrap(), expected_dispatches);
++    let loads = potential_loads(&router).await;
++    let live_bookings: usize = workers
++        .iter()
++        .map(|worker| active_requests_for(&loads, *worker, 0))
++        .sum();
++    assert_eq!(live_bookings, 0);
++    println!(
++        "retained-affinity guard receipt: {}",
++        serde_json::json!({"schemaVersion": 1,
++        "kind": "native-one-turn-affinity-guard-replay", "cases": records,
++        "unauthorizedWorker": 2, "unauthorizedResponseRejected": response_rejected,
++        "unauthorizedWorkerStopped": worker_stopped, "liveBookings": live_bookings})
++    );
++    drop(router);
++    harness.runtime.shutdown();
+ }
+ 
+ /// The committed session lease lives in the request guard: held while the
+diff --git a/lib/router/host/src/routing_host/retained_affinity_guard.rs b/lib/router/host/src/routing_host/retained_affinity_guard.rs
+new file mode 100644
+--- /dev/null
++++ b/lib/router/host/src/routing_host/retained_affinity_guard.rs
+@@ -0,0 +1,67 @@
++// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++// SPDX-License-Identifier: Apache-2.0
++
++use serde::Serialize;
++
++#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
++#[serde(rename_all = "camelCase")]
++pub(super) struct Target {
++    pub worker: u64,
++    pub rank: u32,
++    pub generation: u64,
++}
++
++#[derive(Clone, Copy, Serialize)]
++#[serde(rename_all = "camelCase")]
++pub(super) struct Observation {
++    pub target: Target,
++    pub request_key: u64,
++    pub sampled_ns: u64,
++    pub lower_ns: u64,
++    pub upper_ns: u64,
++    pub residency_verified: bool,
++}
++
++#[derive(Clone, Copy, Serialize)]
++#[serde(rename_all = "camelCase")]
++pub(super) struct Decision {
++    pub request_key: u64,
++    pub now_ns: u64,
++    pub max_age_ns: u64,
++    pub min_savings_ns: u64,
++    pub explicitly_pinned: bool,
++    pub preferred: Target,
++    pub alternative: Target,
++}
++
++impl Decision {
++    fn usable(self, sample: Observation, target: Target) -> bool {
++        sample.target == target
++            && sample.request_key == self.request_key
++            && self
++                .now_ns
++                .checked_sub(sample.sampled_ns)
++                .is_some_and(|age| age <= self.max_age_ns)
++            && sample.lower_ns <= sample.upper_ns
++            && sample.residency_verified
++    }
++
++    pub(super) fn override_target(
++        self,
++        preferred: Option<Observation>,
++        alternative: Option<Observation>,
++    ) -> Option<Target> {
++        let (preferred, alternative) = (preferred?, alternative?);
++        let different_placement = (self.preferred.worker, self.preferred.rank)
++            != (self.alternative.worker, self.alternative.rank);
++        (!self.explicitly_pinned
++            && different_placement
++            && self.usable(preferred, self.preferred)
++            && self.usable(alternative, self.alternative)
++            && alternative
++                .upper_ns
++                .checked_add(self.min_savings_ns)
++                .is_some_and(|limit| limit < preferred.lower_ns))
++        .then_some(self.alternative)
++    }
++}

@@ -144,6 +144,42 @@ def checkHardAffinityReceipt (input : Json) : Verdict :=
   | .ok (_ : String) => invalidInput "expected a DeepSeek hard-affinity receipt"
   | .error message => invalidInput message
 
+private def decodeGuardTarget (json : Json) : Except String SessionRouting.Target := do
+  return ⟨← field json "worker", ← field json "rank", ← field json "generation"⟩
+
+private def decodeGuardObservation (json : Json) : Except String SessionRouting.Observation := do
+  return ⟨← field json "target" >>= decodeGuardTarget, ← field json "requestKey", ← field json "sampledNs",
+    ← field json "lowerNs", ← field json "upperNs", ← field json "residencyVerified"⟩
+
+private def decodeGuardDecision (json : Json) : Except String SessionRouting.Decision := do
+  return ⟨← field json "requestKey", ← field json "nowNs", ← field json "maxAgeNs", ← field json "minSavingsNs",
+    ← field json "explicitlyPinned", ← field json "preferred" >>= decodeGuardTarget,
+    ← field json "alternative" >>= decodeGuardTarget⟩
+
+def checkOneTurnGuardReplay (input : Json) : Verdict :=
+  let decoded : Except String SessionRouting.GuardReplay := do
+    header input "native-one-turn-affinity-guard-replay"
+    let cases ← rows input "cases" fun row => do
+      let rawHome : Option Json ← field row "homeCost"
+      let rawPeer : Option Json ← field row "peerCost"
+      return SessionRouting.GuardReplayTurn.mk (← field row "label") (← field row "decision" >>= decodeGuardDecision)
+        (← rawHome.mapM decodeGuardObservation) (← rawPeer.mapM decodeGuardObservation)
+        (← field row "selectedWorker") (← field row "selectedRank") (← field row "tokens")
+        (← field row "bindingWorkerAfter") (← field row "bindingRankAfter")
+    return ⟨cases, ← field input "unauthorizedWorker", ← field input "unauthorizedResponseRejected",
+      ← field input "unauthorizedWorkerStopped", ← field input "liveBookings"⟩
+  match decoded with
+  | .error message => invalidInput message
+  | .ok replay =>
+    if !replay.controlled then
+      ⟨.rejected, "one_turn_guard_replay_controls_missing_or_failed", [], none⟩
+    else if !replay.cases.all SessionRouting.GuardReplayTurn.conforms then
+      ⟨.rejected, "one_turn_guard_replay_diverged_from_verified_decision", [], none⟩
+    else
+      ⟨.accepted, "one_turn_guard_replay_matches_verified_decisions", [("checkedReplayCases", toJson replay.cases.length),
+        ("authorizedMoves", toJson ((replay.cases.filter (·.moves)).length)),
+        ("liveBookings", toJson replay.liveBookings)], none⟩
+
 private def decodeResidencySnapshot (json : Json) : Except String ResidencyAudit.Snapshot := do
   let workers ← rows json "workers" fun row => do
     return ResidencyAudit.RankPrefix.mk (← field row "workerId") (← field row "rank") (← field row "deviceBlocks")

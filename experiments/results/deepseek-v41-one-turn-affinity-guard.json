@@ -1,0 +1,582 @@
+{
+  "kind": "dynamo-native-host-retained-affinity-guard",
+  "status": "passed",
+  "scope": "Native two-worker test with scripted observation inputs and scripted output tokens on pinned Dynamo source.",
+  "dynamoCommit": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "patchSha256": "9426cc76c9902edc99ef282d3a8a1d54e26dc9333b25bb137e3b0560829ec786",
+  "identicalFreshReplay": true,
+  "nativeTests": [
+    {
+      "run": "one-turn-affinity-guard-first",
+      "passed": 1,
+      "failed": 0,
+      "logSha256": "e07208635df8719c8d179f53cba62cd045c838bef73b2402b15c66372294226c"
+    },
+    {
+      "run": "one-turn-affinity-guard-repeat",
+      "passed": 62,
+      "failed": 0,
+      "logSha256": "5e9dd27e1158037c6be806d87807b5a1a89e7dddc6473e338b26a54b91c804d3"
+    }
+  ],
+  "leanVerdict": {
+    "details": {
+      "authorizedMoves": 1,
+      "checkedReplayCases": 11,
+      "liveBookings": 0
+    },
+    "reason": "one_turn_guard_replay_matches_verified_decisions",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "nativeReplay": {
+    "schemaVersion": 1,
+    "kind": "native-one-turn-affinity-guard-replay",
+    "cases": [
+      {
+        "label": "stock",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": null,
+        "selectedWorker": 1,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      },
+      {
+        "label": "eligible",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          },
+          "requestKey": 7,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 12000000,
+          "residencyVerified": true
+        },
+        "selectedWorker": 2,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      },
+      {
+        "label": "margin_equality",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          },
+          "requestKey": 7,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 13000000,
+          "residencyVerified": true
+        },
+        "selectedWorker": 1,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      },
+      {
+        "label": "stale",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          },
+          "requestKey": 7,
+          "sampledNs": 899999,
+          "lowerNs": 8000000,
+          "upperNs": 12000000,
+          "residencyVerified": true
+        },
+        "selectedWorker": 1,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      },
+      {
+        "label": "missing",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": null,
+        "selectedWorker": 1,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      },
+      {
+        "label": "unverified",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          },
+          "requestKey": 7,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 12000000,
+          "residencyVerified": false
+        },
+        "selectedWorker": 1,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      },
+      {
+        "label": "generation",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 2
+          },
+          "requestKey": 7,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 12000000,
+          "residencyVerified": true
+        },
+        "selectedWorker": 1,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      },
+      {
+        "label": "explicit_pin",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": true,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          },
+          "requestKey": 7,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 12000000,
+          "residencyVerified": true
+        },
+        "selectedWorker": 1,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      },
+      {
+        "label": "same_placement",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 11
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 11
+          },
+          "requestKey": 7,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 12000000,
+          "residencyVerified": true
+        },
+        "selectedWorker": 1,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      },
+      {
+        "label": "overflow",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          },
+          "requestKey": 7,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 18446744073709551615,
+          "residencyVerified": true
+        },
+        "selectedWorker": 1,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      },
+      {
+        "label": "ordinary_after_override",
+        "decision": {
+          "requestKey": 7,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 7,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": null,
+        "selectedWorker": 1,
+        "selectedRank": 0,
+        "tokens": [
+          5,
+          6
+        ],
+        "bindingWorkerAfter": 1,
+        "bindingRankAfter": 0
+      }
+    ],
+    "unauthorizedWorker": 2,
+    "unauthorizedResponseRejected": true,
+    "unauthorizedWorkerStopped": true,
+    "liveBookings": 0
+  }
+}

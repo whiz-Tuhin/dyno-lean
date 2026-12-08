@@ -46,6 +46,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | Decode readiness gave us a way to locate one part of a wait | [Where a request waits after prefill](#example-5-where-does-a-request-wait-after-prefill) |
 | Earlier cache notification and more active decode slots addressed two separate waits | [Early receive and decode slots](#early-receive-and-decode-slots) |
 | CUDA graphs accelerated decode and exposed a context-sensitive token difference | [CUDA graphs and exact output](#cuda-graphs-and-exact-output) |
+| A returning turn used a less busy peer in the native replay while keeping its original session binding | [One-turn session routing](#one-turn-session-routing) |
 | The split budgets had different effects between runs | [Split budgets and run-order effects](#split-budgets-and-run-order-effects) |
 | Some CPU code became cheaper with little change at the service boundary | [KV-transfer planning](#kv-transfer-planning) · [Slot tracker](#slot-tracker) · [Worker picker](#example-2-why-a-quicker-worker-pick-may-leave-serving-speed-unchanged) |
 | The hash change had different effects on AgentX throughput and latency | [Request hashing and AgentX](#example-3-does-cheaper-request-hashing-help-on-gb300) |
@@ -428,6 +429,24 @@ flowchart TD
 **What we found.** The NIXL smoke recorded two transfers and **768 externally supplied prompt tokens**. The decode worker recorded zero locally computed prompt tokens. In the separate KVCR smoke, each distinct native build fetched **28 blocks** and reused **1,792 prompt tokens**. These are live checks that the mechanisms ran. A speed claim would need a matched workload that changes whether those transfers occur.
 
 **What Lean contributed.** The qualification numbers come from native request, worker-role and counter checks. Lean's request and attempt rules are used in the comparative runs that build on these paths. The smoke answers whether real data moved, which is a prerequisite for testing how much time or recomputation it saves. [NIXL receipt](experiments/results/gb300-nixl-smoke-4081466.json) · [KVCR receipt](experiments/results/gb300-kvcr-smoke-4081304.json)
+
+## One-turn session routing
+
+When a conversation returns to the same worker, that worker may still have its prompt cache. A busy worker can make the request wait long enough that a peer would reach the first token sooner. Keep the conversation’s home worker recorded throughout the request. If an exception qualifies, send this turn to the peer and return the following turn to the home worker.
+
+```mermaid
+flowchart LR
+    A[Returning turn] --> B{Fresh observations for both workers?}
+    B -->|No| H[Send to the home worker]
+    B -->|Yes| C{Slowest peer estimate plus margin beats fastest home estimate?}
+    C -->|No| H
+    C -->|Yes| P[Send one turn to the peer and retain the home binding]
+    P --> N[Next ordinary turn goes home]
+```
+
+The replay uses a home estimate of 15–18 ms, a peer estimate of 8–12 ms and a 2 ms margin. The slowest peer estimate plus the margin is 14 ms, which beats the fastest home estimate of 15 ms. For the exercise, change the peer’s upper estimate to 13 ms. The total reaches 15 ms, so the decision keeps the home worker. A missing observation, a stale worker generation or an explicit placement request also keeps the home worker in the tested route.
+
+**What Lean contributed.** Lean checks the route using the recorded inputs independently of the Rust implementation. It accepted all 11 turns in the native replay. One turn moved, the binding stayed home, and a forced unauthorized dispatch stopped before the client received output. The replay uses fixed test measurements and output tokens. Real GB300 runs separately exposed missing KV residency information and native token differences, so a serving gain still needs a matched GPU comparison. [Decision and proof](DynamoVerification/SessionRouting.lean) · [Native replay](experiments/results/deepseek-v41-one-turn-affinity-guard.json)
 
 ## TensorRT-LLM and Vera Rubin
 
