@@ -615,10 +615,21 @@ def snapshot(state: Path) -> dict:
         title = "Hecate AgentX baseline qualification with a 4,096-token quality cap"
         tracker = read(state / "vera-rubin-agentx-qualification-v2.json")
         status = f"Slurm {job['state'].lower()} · fixed GSM8K and authored prompts"
-        if tracker.get("collection") == "checked":
-            status = "Checked · replay and quality smoke passed"
-        elif tracker.get("collection") == "gate_failed":
-            status = "Checked · qualification gate failed"
+        if tracker.get("collection") in {"checked", "gate_failed"}:
+            name = f"vera-rubin-agentx-qualification-v2-{job['jobId']}.json"
+            path = campaign_dashboard.RESULTS / name
+            if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == tracker.get("resultSha256"):
+                receipt = read(path)
+                if (receipt.get("kind") == "vera-rubin-agentx-serving-qualification"
+                        and receipt.get("slurmJobId") == job["jobId"]
+                        and receipt.get("protocolSha256") == tracker.get("protocolSha256")
+                        and receipt.get("submissionValid") is False):
+                    quality, replay = receipt["qualitySmoke"], receipt["replay"]
+                    outcome = "qualification passed" if receipt["verified"] else "qualification gate failed"
+                    status = (f"Checked · GSM8K {quality['gsm8kCorrect']}/{quality['gsm8kTotal']} · "
+                              f"{replay['requests']} measured requests · {outcome}")
+                    job.update(result={"qualitySmoke": quality, "replay": replay, "verified": receipt["verified"]},
+                               **recorded_receipt(name))
         hardware_checks.append({"title": title, "collection": tracker.get("collection"), **job})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
