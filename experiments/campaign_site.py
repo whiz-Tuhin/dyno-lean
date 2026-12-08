@@ -28,7 +28,7 @@ HARDWARE_METRICS = {
     "ttft_ms_p90": "TTFT p90 (ms)",
     "full_response_itl_ms_p90": "ITL p90 (ms)",
 }
-CLUSTER_STATES = {"PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "TIMEOUT",
+CLUSTER_STATES = {"SUBMITTED", "PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "TIMEOUT",
                   "NODE_FAIL", "OUT_OF_MEMORY", "PREEMPTED", "COMPLETING"}
 
 
@@ -287,6 +287,12 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "GB300 conditional prefill/decode A/B", **conditional})
     if conditional_repeat:
         hardware_checks.append({"title": "Independent GB300 conditional routing repeat", **conditional_repeat})
+    for tracker, title in (
+        ("gb300-conditional-length-build.json", "GB300 prompt-length comparator ARM64 build"),
+        ("gb300-trtllm-prefill-overlap.json", "GB300 TensorRT-LLM prefill overlap"),
+    ):
+        if job := cluster_job(state, tracker):
+            hardware_checks.append({"title": title, **job})
     for job, directory, title in (
         (sglang_loaded, SGLANG_RESULTS, "GB300 SGLang 72 requests/s"),
         (sglang_reverse, SGLANG_REVERSE_RESULTS, "GB300 SGLang 72 requests/s, reverse order"),
@@ -512,7 +518,7 @@ def snapshot(state: Path) -> dict:
                     "sglang", "completionTokens", "advertisedPrefillTokens", "schedulerSettings",
                 )}
     live_checks = [f"{job['title']} {job['jobId']} {job['state'].lower()}"
-                   for job in hardware_checks if job["state"] in ("PENDING", "RUNNING")]
+                   for job in hardware_checks if job["state"] in ("SUBMITTED", "PENDING", "RUNNING")]
     if live_checks:
         current = [phase] if active or (review and review["state"] == "reviewing") else []
         phase = " · ".join(current + live_checks)
