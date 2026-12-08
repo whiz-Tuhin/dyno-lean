@@ -235,6 +235,22 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
                           f"[Four-arm evidence]({path.relative_to(state)})")
     if scheduling:
         showcase.extend(["", "## GB300 Dynamo and engine scheduling", "", *scheduling])
+    for path in sorted((state / "gb300-sglang-loaded").glob("*/checked/results.json"), reverse=True):
+        receipt = campaign_serving.read(path)
+        if (receipt.get("gb300", {}).get("backend") != "sglang"
+                or receipt.get("leanVerdict", {}).get("status") != "accepted"
+                or not receipt.get("qualityReferenceComplete")):
+            continue
+        arms = receipt["arms"]
+        fits = ", ".join(f"{arms[arm]['qualityQualified']:,}" for arm in ("baseline", "routerOnly", "engineOnly", "joint"))
+        showcase.extend([
+            "", "## GB300 SGLang at 72 offers per second", "",
+            f"Job {receipt['gb300']['slurmJobId']} used two aggregate SGLang workers. The baseline, queue-only, "
+            f"chunk-only and joint settings scored {fits} exact-output completions within SLO, respectively. "
+            f"Each setting replayed {receipt['measurement']['offers']} offers. "
+            f"[Lean-checked SGLang run]({path.relative_to(state)})",
+        ])
+        break
     for path in sorted((ROOT / "experiments" / "results").glob("gb300-kvcr-smoke-*.json"), reverse=True):
         receipt = campaign_serving.read(path)
         if receipt.get("verified") is True and receipt.get("distinctNativeBuilds") is True:

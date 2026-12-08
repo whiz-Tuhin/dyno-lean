@@ -2,29 +2,67 @@
 
 import argparse
 import fcntl
+import json
 from pathlib import Path, PurePosixPath
 import shlex
 import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
+from dynosim.capture import json_bytes
 from . import campaign_loop
 from .check_loaded_decode_readiness import check_loaded
 from .check_prefill_probe_crossover import check_crossover
+from .live_engine_codesign import ARMS, compare, load_plan
 
 
 TRACKER = "gb300-loaded-decode-readiness.json"
 RESULTS = "gb300-loaded-decode-readiness"
 CROSSOVER_RESULTS = "gb300-prefill-probe-crossover"
 CROSSOVER_TRACKER = f"{CROSSOVER_RESULTS}.json"
+SGLANG_RESULTS = "gb300-sglang-loaded"
+SGLANG_TRACKER = f"{SGLANG_RESULTS}.json"
 TERMINAL = {"CANCELLED", "COMPLETED", "FAILED", "NODE_FAIL", "OUT_OF_MEMORY", "PREEMPTED", "TIMEOUT"}
 
 
-def collect(state: Path, *, crossover: bool = False) -> None:
-    tracker = state / (CROSSOVER_TRACKER if crossover else TRACKER)
-    kind = CROSSOVER_RESULTS if crossover else RESULTS
-    remote_prefix = "prefill-probe-crossover" if crossover else "readiness-loaded"
-    verify = check_crossover if crossover else check_loaded
+def check_sglang(captures: Path, staging: Path, _source: Path, output: Path, checker: Path) -> dict:
+    plan, digest = load_plan(staging / "plan.json")
+    if ((captures / "input-sha256.txt").read_bytes() != (staging / "runtime-inputs.sha256").read_bytes()
+            or plan["referenceSlurmJobId"] != "4081486" or len(plan["requests"]) != 720):
+        raise ValueError("the SGLang run differs from the sealed wheels, image, or reference plan")
+    scope = captures / "arms"
+    args = SimpleNamespace(captures=[scope / arm / "capture.json" for arm in ARMS], output=output, checker=checker)
+    result = compare(args, plan, digest, scope / "launch-receipt.json")
+    hardware = result["gb300"]
+    allocation = json.loads((scope / "allocation.json").read_bytes())
+    if (hardware["backend"] != "sglang" or hardware["engineVersion"] != plan["referenceEngineVersion"]
+            or allocation["modelConfigSha256"] != plan["modelConfigSha256"] or not result["qualityReferenceComplete"]):
+        raise ValueError("the loaded SGLang backend, checkpoint, or token reference differs")
+    (output / "results.json").write_bytes(json_bytes(result))
+    return result
+
+
+EXPERIMENTS = {
+    RESULTS: (TRACKER, "readiness-loaded", check_loaded, RESULTS),
+    CROSSOVER_RESULTS: (CROSSOVER_TRACKER, "prefill-probe-crossover", check_crossover, CROSSOVER_RESULTS),
+    SGLANG_RESULTS: (SGLANG_TRACKER, "codesign", check_sglang, "codesign-live-http"),
+}
+
+
+def finish(job: dict, result: dict, expected_kind: str) -> None:
+    checked_job = result.get("slurmJobId") or result.get("gb300", {}).get("slurmJobId")
+    if checked_job != job["jobId"] or result.get("kind") != expected_kind:
+        raise ValueError("the checked receipt differs from the tracked GB300 job")
+    arms = (sum(len(phase["arms"]) for phase in result["phases"].values())
+            if "phases" in result else len(result["arms"]))
+    job.update(collection="checked" if result.get("readinessQualified", True) else "readiness_incomplete",
+               completedArms=arms, updatedAt=campaign_loop.now())
+
+
+def collect(state: Path, experiment: str = RESULTS) -> None:
+    tracker_name, remote_prefix, verify, expected_kind = EXPERIMENTS[experiment]
+    tracker = state / tracker_name
     job = campaign_loop.campaign_serving.read(tracker)
     if not job or job.get("collection") in ("checked", "readiness_incomplete", "check_failed", "job_failed"):
         return
@@ -34,7 +72,7 @@ def collect(state: Path, *, crossover: bool = False) -> None:
     remote = PurePosixPath(job["runtimeRoot"])
     if not remote.is_relative_to("/lustre/fsw") or ".." in remote.parts:
         raise ValueError("the capture root must use an absolute Lustre path")
-    output = state / kind / job_id
+    output = state / experiment / job_id
     output.mkdir(parents=True, exist_ok=True)
     with (output / "collect.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -65,10 +103,7 @@ def collect(state: Path, *, crossover: bool = False) -> None:
         checked = output / "checked"
         retained = campaign_loop.campaign_serving.read(checked / "results.json")
         if retained:
-            if retained.get("slurmJobId") != job_id or retained.get("kind") != kind:
-                raise ValueError("the retained receipt differs from the tracked GB300 job")
-            job.update(collection="checked" if retained["readinessQualified"] else "readiness_incomplete",
-                       completedArms=sum(len(phase["arms"]) for phase in retained["phases"].values()))
+            finish(job, retained, expected_kind)
             campaign_loop.write_json(tracker, job)
             campaign_loop.write_showcase(state)
             return
@@ -103,9 +138,7 @@ def collect(state: Path, *, crossover: bool = False) -> None:
                 campaign_loop.write_json(tracker, job)
                 return
             (temp / "checked").rename(checked)
-        job.update(collection="checked" if result["readinessQualified"] else "readiness_incomplete",
-                   completedArms=sum(len(phase["arms"]) for phase in result["phases"].values()),
-                   updatedAt=campaign_loop.now())
+        finish(job, result, expected_kind)
         campaign_loop.write_json(tracker, job)
         campaign_loop.write_showcase(state)
 
@@ -113,9 +146,12 @@ def collect(state: Path, *, crossover: bool = False) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=campaign_loop.DEFAULT_STATE)
-    parser.add_argument("--prefill-crossover", action="store_true", help="collect the stock versus buffered probe comparison")
+    tracks = parser.add_mutually_exclusive_group()
+    tracks.add_argument("--prefill-crossover", dest="experiment", action="store_const", const=CROSSOVER_RESULTS)
+    tracks.add_argument("--sglang", dest="experiment", action="store_const", const=SGLANG_RESULTS)
+    parser.set_defaults(experiment=RESULTS)
     args = parser.parse_args()
-    collect(args.state.resolve(), crossover=args.prefill_crossover)
+    collect(args.state.resolve(), args.experiment)
 
 
 if __name__ == "__main__":

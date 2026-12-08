@@ -18,6 +18,8 @@ def review_inputs(state: Path) -> list[Path]:
                                          "LIVE-SERVING.md", "VERA-RUBIN.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
+        "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
+        "conditional-guard-router-replay.json",
         "vllm-kv-readmissions.json",
         "gb300-engine-codesign-4080761.json",
         "gb300-engine-codesign-4080917.json",
@@ -43,7 +45,7 @@ def review_inputs(state: Path) -> list[Path]:
     rounds = sorted((state / "runs").glob("*/result.json"))[-4:]
     serving = sorted((state / "serving").glob("*/results.json"),
                      key=lambda path: path.stat().st_mtime_ns)[-4:]
-    hardware = [path for kind in (collect_loaded_decode_readiness.RESULTS, collect_loaded_decode_readiness.CROSSOVER_RESULTS)
+    hardware = [path for kind in collect_loaded_decode_readiness.EXPERIMENTS
                 for path in sorted((state / kind).glob("*/checked/results.json"))[-3:]]
     return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving + hardware
 
@@ -53,12 +55,11 @@ def run(state: Path) -> int:
     reviews.mkdir(parents=True, exist_ok=True)
     with (reviews / "review.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        for crossover in (False, True):
+        for experiment in collect_loaded_decode_readiness.EXPERIMENTS:
             try:
-                collect_loaded_decode_readiness.collect(state, crossover=crossover)
+                collect_loaded_decode_readiness.collect(state, experiment)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-                name = "prefill crossover" if crossover else "decode readiness"
-                print(f"GB300 {name} collection deferred ({type(error).__name__}).", flush=True)
+                print(f"Collection of {experiment} deferred ({type(error).__name__}).", flush=True)
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
                   for path in review_inputs(state)}
         latest_path = reviews / "latest.json"

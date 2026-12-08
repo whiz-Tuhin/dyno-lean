@@ -1,0 +1,129 @@
+{
+  "cargoLockSha256": "59294ea421829f13d427ffbcc1a5b4bc0d84f2cf0d13fa2ab079ec7c2a0bf3fe",
+  "decodeBusyThreshold": 0.25,
+  "decodeWorker": 7072566820974189813,
+  "dynamoCommit": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "fixtureSha256": "93e5e7c10d260b39947997e00d494c89ffd81ac34463f3c74d8c4090f97c8911",
+  "kind": "pinned-router-host-conditional-guard-replay",
+  "observations": [
+    {
+      "decodeCapacityBlocks": 64,
+      "dispatches": [
+        {
+          "offer": "below-guard",
+          "receivedHandoff": null,
+          "role": "prefill",
+          "routerBypassMarker": false,
+          "worker": 4541619418348466119
+        },
+        {
+          "offer": "below-guard",
+          "receivedHandoff": {
+            "offer": "below-guard",
+            "producer": 4541619418348466119
+          },
+          "role": "decode",
+          "routerBypassMarker": false,
+          "worker": 7072566820974189813
+        }
+      ],
+      "expectedRoute": "remote",
+      "offer": "below-guard",
+      "policyEnabled": false,
+      "prefillBusy": true,
+      "selectedDecodeBlocks": 5,
+      "swappedWorkerAttributionRejected": true,
+      "tokens": [
+        7
+      ]
+    },
+    {
+      "decodeCapacityBlocks": 64,
+      "dispatches": [
+        {
+          "offer": "above-guard",
+          "receivedHandoff": null,
+          "role": "prefill",
+          "routerBypassMarker": false,
+          "worker": 4541619418348466119
+        },
+        {
+          "offer": "above-guard",
+          "receivedHandoff": {
+            "offer": "above-guard",
+            "producer": 4541619418348466119
+          },
+          "role": "decode",
+          "routerBypassMarker": false,
+          "worker": 7072566820974189813
+        }
+      ],
+      "expectedRoute": "remote",
+      "offer": "above-guard",
+      "policyEnabled": false,
+      "prefillBusy": true,
+      "selectedDecodeBlocks": 25,
+      "swappedWorkerAttributionRejected": true,
+      "tokens": [
+        7
+      ]
+    },
+    {
+      "decodeCapacityBlocks": 64,
+      "dispatches": [
+        {
+          "offer": "below-guard",
+          "receivedHandoff": null,
+          "role": "decode",
+          "routerBypassMarker": true,
+          "worker": 7072566820974189813
+        }
+      ],
+      "expectedRoute": "local",
+      "offer": "below-guard",
+      "policyEnabled": true,
+      "prefillBusy": true,
+      "selectedDecodeBlocks": 5,
+      "swappedWorkerAttributionRejected": true,
+      "tokens": [
+        7
+      ]
+    },
+    {
+      "decodeCapacityBlocks": 64,
+      "dispatches": [
+        {
+          "offer": "above-guard",
+          "receivedHandoff": null,
+          "role": "prefill",
+          "routerBypassMarker": false,
+          "worker": 4541619418348466119
+        },
+        {
+          "offer": "above-guard",
+          "receivedHandoff": {
+            "offer": "above-guard",
+            "producer": 4541619418348466119
+          },
+          "role": "decode",
+          "routerBypassMarker": false,
+          "worker": 7072566820974189813
+        }
+      ],
+      "expectedRoute": "remote",
+      "offer": "above-guard",
+      "policyEnabled": true,
+      "prefillBusy": true,
+      "selectedDecodeBlocks": 25,
+      "swappedWorkerAttributionRejected": true,
+      "tokens": [
+        7
+      ]
+    }
+  ],
+  "prefillBusyThreshold": 0.05,
+  "prefillHeldTokens": 64,
+  "prefillTokenCapacity": 512,
+  "prefillWorker": 4541619418348466119,
+  "schemaVersion": 1
+}

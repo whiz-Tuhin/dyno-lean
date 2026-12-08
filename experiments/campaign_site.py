@@ -12,6 +12,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from . import agentx_dashboard, campaign_dashboard, campaign_portfolio, campaign_serving, live_engine_codesign
 from .collect_loaded_decode_readiness import (
     CROSSOVER_RESULTS, CROSSOVER_TRACKER, RESULTS as LOADED_READINESS_RESULTS, TRACKER as LOADED_READINESS_TRACKER,
+    SGLANG_RESULTS, SGLANG_TRACKER,
 )
 
 
@@ -33,10 +34,10 @@ def cluster_job(state: Path, filename: str) -> dict | None:
     return None
 
 
-def checked_scheduling(state: Path, job: dict) -> dict | None:
+def checked_scheduling(state: Path, job: dict, path: Path | None = None) -> dict | None:
     if job["state"] != "COMPLETED":
         return None
-    result = campaign_dashboard.read_json(state / "gb300-codesign" / str(job["jobId"]) / "results.json")
+    result = campaign_dashboard.read_json(path or state / "gb300-codesign" / str(job["jobId"]) / "results.json")
     if (result.get("kind") != "codesign-live-http"
             or str(result.get("gb300", {}).get("slurmJobId")) != str(job["jobId"])
             or result.get("leanVerdict", {}).get("status") != "accepted"
@@ -55,6 +56,32 @@ def checked_scheduling(state: Path, job: dict) -> dict | None:
         "engineVersion": result["gb300"].get("engineVersion"),
         "measurement": result.get("measurement"),
     }
+
+
+def parallel_engine_replays() -> dict | None:
+    summaries = {}
+    workload_sha = None
+    for backend in ("sglang", "trtllm"):
+        receipt = campaign_dashboard.read_json(campaign_dashboard.RESULTS / f"engine-replay-{backend}-192.json")
+        if (receipt.get("kind") != "dynamo-native-cpu-engine-queue-replay"
+                or receipt.get("workload", {}).get("request_count") != 48
+                or workload_sha is not None and workload_sha != receipt["workloadSha256"]):
+            return None
+        workload_sha = receipt["workloadSha256"]
+        selection = (("smallQueueOff", 32, None), ("largeQueueOff", 96, None),
+                     ("largeTightFraction", 96, .35), ("largeCutoff192", 96, 192))
+        values = {}
+        for key, budget, threshold in selection:
+            samples = next((case["samples"] for case in receipt["cases"]
+                            if case["backendModel"] == backend and case["tokenBudget"] == budget
+                            and (case["nominalQueueThresholdTokens"] == threshold if threshold == 192
+                                 else case["routerConfig"]["router_queue_threshold"] == threshold)), [])
+            if len(samples) != 5 or any(sample["leanVerdict"]["status"] != "accepted" for sample in samples):
+                return None
+            qualified = [sample["nativeSloQualified"] for sample in samples]
+            values[key] = [min(qualified), max(qualified)]
+        summaries[backend] = values
+    return {"offersPerReplay": 48, "workloadSha256": workload_sha, "engines": summaries}
 
 
 def checked_kvcr(job: dict) -> dict | None:
@@ -186,6 +213,8 @@ def snapshot(state: Path) -> dict:
     midpoint = cluster_job(state, "gb300-codesign-midpoint.json")
     sglang_scheduling = cluster_job(state, "gb300-codesign-sglang.json")
     sglang_reference = cluster_job(state, "gb300-codesign-sglang-reference.json")
+    sglang_loaded = cluster_job(state, SGLANG_TRACKER)
+    trtllm_smoke = cluster_job(state, "gb300-trtllm-smoke.json")
     kvcr = cluster_job(state, "gb300-kvcr-smoke.json")
     kvcr_build = cluster_job(state, "gb300-kvcr-build.json")
     kvcr_distinct = cluster_job(state, "gb300-kvcr-distinct-smoke.json")
@@ -202,6 +231,13 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    if sglang_loaded:
+        hardware_checks.append({"title": "GB300 SGLang 72 requests/s", **sglang_loaded})
+        path = state / SGLANG_RESULTS / sglang_loaded["jobId"] / "checked/results.json"
+        if result := checked_scheduling(state, sglang_loaded, path):
+            sglang_loaded["result"] = result
+    if trtllm_smoke:
+        hardware_checks.append({"title": "GB300 TensorRT-LLM split-serving qualification", **trtllm_smoke})
     for title, job in (("GB300 scheduling repeat", repeat), ("GB300 sustained load", sustained),
                        ("GB300 higher-load holdout", holdout), ("GB300 client concurrency repeat", client_control),
                        ("GB300 96 requests/s scheduling", midpoint), ("GB300 SGLang scheduling", sglang_scheduling),
@@ -456,6 +492,8 @@ def snapshot(state: Path) -> dict:
             "gb300CodesignClientControl": client_control, "gb300CodesignMidpoint": midpoint,
             "gb300SglangSmoke": sglang_smoke, "gb300SglangScheduling": sglang_scheduling,
             "gb300SglangReference": sglang_reference,
+            "gb300SglangLoaded": sglang_loaded, "gb300TrtllmSmoke": trtllm_smoke,
+            "parallelEngineReplays": parallel_engine_replays(),
             "gb300NixlSmoke": nixl_smoke, "gb300Topology": topology, "gb300HandoffIsolation": isolation,
             "gb300TtftBuild": ttft_build, "gb300TtftPair": ttft_pair, "gb300LoadedTtft": loaded_ttft,
             "gb300ItlBuild": itl_build, "gb300LoadedItl": loaded_itl, "gb300SplitBudgets": split_budgets,

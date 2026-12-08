@@ -1,0 +1,1406 @@
+{
+  "absoluteQueueThresholdTokens": [
+    "192",
+    "384",
+    "768"
+  ],
+  "cases": [
+    {
+      "backendModel": "sglang",
+      "engineArgs": {
+        "block_size": 4,
+        "dp_size": 1,
+        "enable_chunked_prefill": true,
+        "enable_prefix_caching": false,
+        "engine_type": "sglang",
+        "max_num_seqs": 16,
+        "num_gpu_blocks": 512,
+        "sglang": {
+          "chunked_prefill_size": 32
+        },
+        "timing_model": {
+          "decode_ms": 1.0,
+          "prefill_ms": 1.0,
+          "type": "fixed"
+        },
+        "worker_type": "aggregated"
+      },
+      "nominalQueueThresholdTokens": null,
+      "replayRouterPrefillBudget": 10000000,
+      "routerConfig": {
+        "router_queue_threshold": null,
+        "router_temperature": 0.0
+      },
+      "samples": [
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "a1d8eda83817d3e3c496c6e1303eb5373781623385c5397476102cf1bcf14e62",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "e4857d4f2173b19cb1b50fbd75b6e7ed3d876b1621747668bff9d3de0366f4db",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "378b709608e508b169e06a50a9714e5579648f4612f0ddfb3848edac11baa8dd",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "6102cbcd0dbfd0a09ea9f1a1883bb7d5defb1d8bbb1111686b0a30c717f0c9c4",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "d44f69b26485a299e3a4d4bd98a6ec118faad82599f61b9ce12f7f9cd6937f2a",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 0
+        }
+      ],
+      "tokenBudget": 32,
+      "tokenKnob": "sglang.chunked_prefill_size"
+    },
+    {
+      "backendModel": "sglang",
+      "engineArgs": {
+        "block_size": 4,
+        "dp_size": 1,
+        "enable_chunked_prefill": true,
+        "enable_prefix_caching": false,
+        "engine_type": "sglang",
+        "max_num_seqs": 16,
+        "num_gpu_blocks": 512,
+        "sglang": {
+          "chunked_prefill_size": 32
+        },
+        "timing_model": {
+          "decode_ms": 1.0,
+          "prefill_ms": 1.0,
+          "type": "fixed"
+        },
+        "worker_type": "aggregated"
+      },
+      "nominalQueueThresholdTokens": 3500000.0,
+      "replayRouterPrefillBudget": 10000000,
+      "routerConfig": {
+        "router_queue_threshold": 0.35,
+        "router_temperature": 0.0
+      },
+      "samples": [
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 224000,
+              "queued": 14,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "c76320489f505c740941dd46fda8ce71e3520146b16a135963ea5538026f1442",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 14
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 224000,
+              "queued": 14,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "fc1e691f1f36fbbf0c97416292be6548ef993dede24e084ad4d78cd2558ef5a1",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 14
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 224000,
+              "queued": 14,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "81dc34275a35cc703119a0b25782da7e3107bbd680ad1b50cc963d8fb37d1f72",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 14
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 224000,
+              "queued": 14,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "31d326cb83ae53a6e4353f180e154ad50605080bdcb54ce49f22b14c127039d7",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 14
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 224000,
+              "queued": 14,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3d63d20f22608794d2a05a14694ebb588469dfebfc21db11c8513eb7d144664d",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 14
+        }
+      ],
+      "tokenBudget": 32,
+      "tokenKnob": "sglang.chunked_prefill_size"
+    },
+    {
+      "backendModel": "sglang",
+      "engineArgs": {
+        "block_size": 4,
+        "dp_size": 1,
+        "enable_chunked_prefill": true,
+        "enable_prefix_caching": false,
+        "engine_type": "sglang",
+        "max_num_seqs": 16,
+        "num_gpu_blocks": 512,
+        "sglang": {
+          "chunked_prefill_size": 32
+        },
+        "timing_model": {
+          "decode_ms": 1.0,
+          "prefill_ms": 1.0,
+          "type": "fixed"
+        },
+        "worker_type": "aggregated"
+      },
+      "nominalQueueThresholdTokens": 192.0,
+      "replayRouterPrefillBudget": 10000000,
+      "routerConfig": {
+        "router_queue_threshold": 1.92e-05,
+        "router_temperature": 0.0
+      },
+      "samples": [
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "13d5737e2b02018b61104949051aa85189feb66a5323deb28f407c46bbe03392",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "8cb44ef14186c656d47350d1be869d43790c6546802b5db835d03aeaf50aed0e",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "8cb44ef14186c656d47350d1be869d43790c6546802b5db835d03aeaf50aed0e",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "13d5737e2b02018b61104949051aa85189feb66a5323deb28f407c46bbe03392",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "13d5737e2b02018b61104949051aa85189feb66a5323deb28f407c46bbe03392",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        }
+      ],
+      "tokenBudget": 32,
+      "tokenKnob": "sglang.chunked_prefill_size"
+    },
+    {
+      "backendModel": "sglang",
+      "engineArgs": {
+        "block_size": 4,
+        "dp_size": 1,
+        "enable_chunked_prefill": true,
+        "enable_prefix_caching": false,
+        "engine_type": "sglang",
+        "max_num_seqs": 16,
+        "num_gpu_blocks": 512,
+        "sglang": {
+          "chunked_prefill_size": 32
+        },
+        "timing_model": {
+          "decode_ms": 1.0,
+          "prefill_ms": 1.0,
+          "type": "fixed"
+        },
+        "worker_type": "aggregated"
+      },
+      "nominalQueueThresholdTokens": 384.0,
+      "replayRouterPrefillBudget": 10000000,
+      "routerConfig": {
+        "router_queue_threshold": 3.84e-05,
+        "router_temperature": 0.0
+      },
+      "samples": [
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "8cb44ef14186c656d47350d1be869d43790c6546802b5db835d03aeaf50aed0e",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "13d5737e2b02018b61104949051aa85189feb66a5323deb28f407c46bbe03392",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "8cb44ef14186c656d47350d1be869d43790c6546802b5db835d03aeaf50aed0e",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "8cb44ef14186c656d47350d1be869d43790c6546802b5db835d03aeaf50aed0e",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "8cb44ef14186c656d47350d1be869d43790c6546802b5db835d03aeaf50aed0e",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        }
+      ],
+      "tokenBudget": 32,
+      "tokenKnob": "sglang.chunked_prefill_size"
+    },
+    {
+      "backendModel": "sglang",
+      "engineArgs": {
+        "block_size": 4,
+        "dp_size": 1,
+        "enable_chunked_prefill": true,
+        "enable_prefix_caching": false,
+        "engine_type": "sglang",
+        "max_num_seqs": 16,
+        "num_gpu_blocks": 512,
+        "sglang": {
+          "chunked_prefill_size": 32
+        },
+        "timing_model": {
+          "decode_ms": 1.0,
+          "prefill_ms": 1.0,
+          "type": "fixed"
+        },
+        "worker_type": "aggregated"
+      },
+      "nominalQueueThresholdTokens": 768.0,
+      "replayRouterPrefillBudget": 10000000,
+      "routerConfig": {
+        "router_queue_threshold": 7.68e-05,
+        "router_temperature": 0.0
+      },
+      "samples": [
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "13d5737e2b02018b61104949051aa85189feb66a5323deb28f407c46bbe03392",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "8cb44ef14186c656d47350d1be869d43790c6546802b5db835d03aeaf50aed0e",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "13d5737e2b02018b61104949051aa85189feb66a5323deb28f407c46bbe03392",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "8cb44ef14186c656d47350d1be869d43790c6546802b5db835d03aeaf50aed0e",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 0,
+              "queueWaitUs": 2984000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "13d5737e2b02018b61104949051aa85189feb66a5323deb28f407c46bbe03392",
+          "nativeSloQualified": 0,
+          "routedViaQueue": 46
+        }
+      ],
+      "tokenBudget": 32,
+      "tokenKnob": "sglang.chunked_prefill_size"
+    },
+    {
+      "backendModel": "sglang",
+      "engineArgs": {
+        "block_size": 4,
+        "dp_size": 1,
+        "enable_chunked_prefill": true,
+        "enable_prefix_caching": false,
+        "engine_type": "sglang",
+        "max_num_seqs": 16,
+        "num_gpu_blocks": 512,
+        "sglang": {
+          "chunked_prefill_size": 96
+        },
+        "timing_model": {
+          "decode_ms": 1.0,
+          "prefill_ms": 1.0,
+          "type": "fixed"
+        },
+        "worker_type": "aggregated"
+      },
+      "nominalQueueThresholdTokens": null,
+      "replayRouterPrefillBudget": 10000000,
+      "routerConfig": {
+        "router_queue_threshold": null,
+        "router_temperature": 0.0
+      },
+      "samples": [
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "88dea30f996611610ab8b10c4686b282d6b961c4d9387b0a612b3f919386336e",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "fdc1daaa6a27a0f9eaa7714a127ae5a11c59adb81e3cf619b16052882ed73210",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "04b198ee315601251aec5dae3cd47dfc9102ab688718cdffc81aba5b9acb2b6d",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "a0cfeabbc9c61329c06d8ea7a8ceade5c75684c90dfc7d9cf19707f2ad39816a",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "c88742c977d0bd5a1881242caa8b1c2cef4ed19d26314c6df0504e4eebf5cc01",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 0
+        }
+      ],
+      "tokenBudget": 96,
+      "tokenKnob": "sglang.chunked_prefill_size"
+    },
+    {
+      "backendModel": "sglang",
+      "engineArgs": {
+        "block_size": 4,
+        "dp_size": 1,
+        "enable_chunked_prefill": true,
+        "enable_prefix_caching": false,
+        "engine_type": "sglang",
+        "max_num_seqs": 16,
+        "num_gpu_blocks": 512,
+        "sglang": {
+          "chunked_prefill_size": 96
+        },
+        "timing_model": {
+          "decode_ms": 1.0,
+          "prefill_ms": 1.0,
+          "type": "fixed"
+        },
+        "worker_type": "aggregated"
+      },
+      "nominalQueueThresholdTokens": 3500000.0,
+      "replayRouterPrefillBudget": 10000000,
+      "routerConfig": {
+        "router_queue_threshold": 0.35,
+        "router_temperature": 0.0
+      },
+      "samples": [
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "77d921badba02efa7528c874246215ec44d49c113ffa7f4fb99db367438f8658",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "fc48f9de0eeaae1725e839a1674cf046efaa3983c077f21784cccb2de0022e0a",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "a8009d0ea1c2b66b542e73dc1ceb3eb244334606cca9bf2681894490700dce39",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "e4ba373bdc565316cf8e1584f4db4410f98e5e3f37c4e8d6cff8b2c87e53defd",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 0
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 0,
+              "queued": 0,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "7bad2e3d22a3dd3d9d0a88d3e9a69d3ceecfe348b273867c659908f2321b71a1",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 0
+        }
+      ],
+      "tokenBudget": 96,
+      "tokenKnob": "sglang.chunked_prefill_size"
+    },
+    {
+      "backendModel": "sglang",
+      "engineArgs": {
+        "block_size": 4,
+        "dp_size": 1,
+        "enable_chunked_prefill": true,
+        "enable_prefix_caching": false,
+        "engine_type": "sglang",
+        "max_num_seqs": 16,
+        "num_gpu_blocks": 512,
+        "sglang": {
+          "chunked_prefill_size": 96
+        },
+        "timing_model": {
+          "decode_ms": 1.0,
+          "prefill_ms": 1.0,
+          "type": "fixed"
+        },
+        "worker_type": "aggregated"
+      },
+      "nominalQueueThresholdTokens": 192.0,
+      "replayRouterPrefillBudget": 10000000,
+      "routerConfig": {
+        "router_queue_threshold": 1.92e-05,
+        "router_temperature": 0.0
+      },
+      "samples": [
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        }
+      ],
+      "tokenBudget": 96,
+      "tokenKnob": "sglang.chunked_prefill_size"
+    },
+    {
+      "backendModel": "sglang",
+      "engineArgs": {
+        "block_size": 4,
+        "dp_size": 1,
+        "enable_chunked_prefill": true,
+        "enable_prefix_caching": false,
+        "engine_type": "sglang",
+        "max_num_seqs": 16,
+        "num_gpu_blocks": 512,
+        "sglang": {
+          "chunked_prefill_size": 96
+        },
+        "timing_model": {
+          "decode_ms": 1.0,
+          "prefill_ms": 1.0,
+          "type": "fixed"
+        },
+        "worker_type": "aggregated"
+      },
+      "nominalQueueThresholdTokens": 384.0,
+      "replayRouterPrefillBudget": 10000000,
+      "routerConfig": {
+        "router_queue_threshold": 3.84e-05,
+        "router_temperature": 0.0
+      },
+      "samples": [
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "0d5161cc95219bc465fe1c335b40c68d1ca6c41c8507f9a96824f7c573e98ae8",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        }
+      ],
+      "tokenBudget": 96,
+      "tokenKnob": "sglang.chunked_prefill_size"
+    },
+    {
+      "backendModel": "sglang",
+      "engineArgs": {
+        "block_size": 4,
+        "dp_size": 1,
+        "enable_chunked_prefill": true,
+        "enable_prefix_caching": false,
+        "engine_type": "sglang",
+        "max_num_seqs": 16,
+        "num_gpu_blocks": 512,
+        "sglang": {
+          "chunked_prefill_size": 96
+        },
+        "timing_model": {
+          "decode_ms": 1.0,
+          "prefill_ms": 1.0,
+          "type": "fixed"
+        },
+        "worker_type": "aggregated"
+      },
+      "nominalQueueThresholdTokens": 768.0,
+      "replayRouterPrefillBudget": 10000000,
+      "routerConfig": {
+        "router_queue_threshold": 7.68e-05,
+        "router_temperature": 0.0
+      },
+      "samples": [
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "3ca36468a5c70a303ce7170a4d6f45644dd8f5a4fe011d2c49f8ffab5d4a939c",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "0d5161cc95219bc465fe1c335b40c68d1ca6c41c8507f9a96824f7c573e98ae8",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        },
+        {
+          "leanVerdict": {
+            "details": {
+              "completed": 48,
+              "offered": 48,
+              "qualifying": 32,
+              "queueWaitUs": 776000,
+              "queued": 46,
+              "readmissions": 0,
+              "readmittedRequests": 0
+            },
+            "reason": "completion_queue_and_admissions_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "nativeCompleted": 48,
+          "nativeRowsSha256": "0d5161cc95219bc465fe1c335b40c68d1ca6c41c8507f9a96824f7c573e98ae8",
+          "nativeSloQualified": 32,
+          "routedViaQueue": 46
+        }
+      ],
+      "tokenBudget": 96,
+      "tokenKnob": "sglang.chunked_prefill_size"
+    }
+  ],
+  "checkerSha256": "d58867708071ee835970817e4b163dd02fafc33d14d621a7151506385c83fdbf",
+  "kind": "dynamo-native-cpu-engine-queue-replay",
+  "maxMeanItlMs": 3,
+  "maxTtftMs": 30,
+  "numAggregatedWorkers": 2,
+  "producer": {
+    "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "dynamoTrackedOrUntrackedChanges": false,
+    "implementationSha256": {
+      "aisim/_runtime": "9d141aae8190788c43b9f675b95036f11067557e67870dd3d779930313678255",
+      "dynamo/_core": "ee34dfc32e75de27c4c8d988a030e0d84b4dfc51a03958f1e55fcfe37b30ad5b",
+      "dynamo/replay/simulation.py": "e7b51b2b6ca45e3ae5b7e0788ce28f45c571dc4e22bb3f7351659d0d0a5b0f1d"
+    },
+    "outputRequirements": {
+      "capture_per_request": true
+    },
+    "packages": {
+      "ai-dynamo": "1.8.0.dev20261204",
+      "ai-dynamo-runtime": "1.8.0.dev20261204",
+      "aisim": "0.15.0.dev202611230000000114"
+    },
+    "pythonVersion": "3.12.16",
+    "runner": "dynamo.replay.simulation.DynamoReplayRunnerFactory"
+  },
+  "runnerSha256": "f8b92b08b46d30ce1993fd6db6d755cf315047e148f21c568bbb44e347fb8161",
+  "schemaVersion": 1,
+  "workload": {
+    "arrival_interval_ms": 0.5,
+    "arrival_seed": 42,
+    "isl": 192,
+    "load_type": "constant_rate",
+    "osl": 8,
+    "request_count": 48,
+    "shared_prefix_ratio": 0,
+    "turns_per_session": 1
+  },
+  "workloadSha256": "f89c8fdce7d1208617d0b5cdc7ba866f5023d3f5f8fd6369ebbd76da9fdb8dae"
+}

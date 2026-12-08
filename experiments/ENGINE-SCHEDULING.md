@@ -45,6 +45,19 @@ Each cell repeats the same 48 offered requests five times. Values below are SLO-
 
 With a 96-token budget at the higher offered rate, the vLLM settings with threshold 0.35 queued 44 requests and qualified 20. The corresponding TensorRT-LLM setting also queued 44 requests and qualified 48. None of the SGLang settings entered the router queue, even when the smaller prefill chunk reduced qualification. Equal-cost worker choices can vary with the same arrival seed, so compare the distribution across repeats and record the selected workers. The replay ranks configurations under fixed modeled service times. Identical work submitted at a larger batch size can take more time per step on hardware. [Replay reproducibility](https://github.com/ai-dynamo/dynamo/blob/2ca07f6057ab3ad1a38023952a69be1ed47991c9/lib/mocker/src/replay/offline/README.md)
 
+## Parallel SGLang and TensorRT-LLM replays at 192 tokens
+
+Both scheduler models replayed the same 48 offers per window, with 192 input tokens, eight output tokens, and 0.5 ms between offers. Each engine had ten settings with five repetitions. Lean checked all 4,800 request records and confirmed the native SLO counts.
+
+| Model and change | Within-SLO offers out of 48 |
+| --- | ---: |
+| SGLang, chunk size 32 to 96 with router queue off | 0 to 32 in every repeat |
+| TensorRT-LLM, batch token budget 32 to 96 with router queue off | 5–6 to 18 |
+| TensorRT-LLM, budget 96 with fractional cutoff 0.35 | 12 in every repeat |
+| TensorRT-LLM, budget 96 with nominal absolute cutoff 192 | 18 in every repeat |
+
+The 192-token SGLang cutoff queued 46 offers at either budget while leaving the SLO counts unchanged. The corresponding TensorRT-LLM cutoff queued 42 offers with the 96-token budget, compared with 46 under the fractional cutoff. These are modeled engine timings. The SGLang GPU follow-up uses the hardware trace's mixed prompt lengths and its own same-engine outputs. [SGLang replay](results/engine-replay-sglang-192.json) · [TensorRT-LLM replay](results/engine-replay-trtllm-192.json)
+
 ## Match the queue threshold across engine budgets
 
 Dynamo considers a worker rank full when its active prefill tokens strictly exceed the configured fraction times its advertised batch budget. At fraction 0.35, budgets of 32 and 96 tokens imply thresholds of 11.2 and 33.6 tokens. The follow-up set both engine budgets to each of those effective thresholds. In both workload profiles, the qualified counts remained the same as with fraction 0.35. Under both thresholds, a single 64-token prompt can put a worker over the limit. [Pinned fullness rule](https://github.com/ai-dynamo/dynamo/blob/e78fed08a42ecde86725f316bb15991086b98f75/lib/router/slot-tracker/src/busy.rs) · [Exact-rational Lean argument](../DynamoVerification/EngineReplay.lean)
