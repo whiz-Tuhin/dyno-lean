@@ -73,6 +73,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                   for row in score["arms"].values()) for score in (aa, ab))
     engagement = {arm: result["earlyReceive"] for arm, result in ab["gb300"]["arms"].items()}
     return {"schemaVersion": 1, "kind": PREFIX + "order", "slurmJobId": job, "sequence": sequence, "planSha256": plan_sha,
+            "matchedInputs": {key: plan[key] for key in ("earlyReceiveCoreSha256", "earlyReceiveSourcePlanSha256",
+                                                        "nativeCoreSha256", "modelConfigSha256", "runtimeInputSha256")},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
             "signedContrasts": [ab["leanVerdict"]["details"][name] for name in ("firstEngineContrast", "secondEngineContrast")],
@@ -80,6 +82,11 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
 
 
 def combine(records: list[dict]) -> dict:
+    if ([row["sequence"] for row in records] != list(EARLY_RECEIVE_ORDERS)
+            or len({row["slurmJobId"] for row in records}) != len(EARLY_RECEIVE_ORDERS)
+            or records[0]["matchedInputs"] != records[1]["matchedInputs"]
+            or records[0]["comparison"]["measurement"] != records[1]["comparison"]["measurement"]):
+        raise ValueError("paired evidence must use both allocations and one sealed runtime and workload")
     drift = max(abs(row["signedAa"]) for row in records)
     engaged = all(row["engagement"][candidate]["earlyDispatchedRequests"] > 0
                   for row in records for _, candidate in PAIRS)
@@ -105,6 +112,7 @@ def combine(records: list[dict]) -> dict:
     else:
         status = "inconclusive"
     return {"kind": PREFIX + "pair", "status": status, "jobs": [row["slurmJobId"] for row in records],
+            "matchedInputs": records[0]["matchedInputs"],
             "qualityClear": quality, "allCandidateStartsDispatchedEarly": engaged, "distinctGpuSets": disjoint,
             "maxAbsAa": drift, "signedContrasts": pairs, "p95ChangeMs": tail_deltas, "p95WithinAa": tails_clear}
 
