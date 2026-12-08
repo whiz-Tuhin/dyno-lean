@@ -404,16 +404,21 @@ private structure AffinityDispatchLoadCase where
   deriving BEq, FromJson
 
 def checkAffinityDispatchLoad (input : Json) : Verdict :=
-  let decoded : Except String (List (List AffinityDispatchLoadCase × Status) ×
+  let decoded : Except String (Bool × List (List AffinityDispatchLoadCase × Status) ×
       List (List AffinityDispatchLoadCase × Status)) := do
     header input "native-affinity-dispatch-load"
+    let arch : String ← field input "architecture"
+    let revision : String ← field input "dynamoCommit"
+    let patchSha : String ← field input "loadFencePatchSha256"
+    let stackMatches := arch == "x86_64" && revision == "e78fed08a42ecde86725f316bb15991086b98f75" &&
+      RouteCalibration.isDigest patchSha
     let read (key : String) := rows input key fun run => do
       let controls : Json ← field run "controls"
       return (← field run "cases", (checkLiveRetainedAffinity controls).status)
-    return (← read "unfenced", ← read "fenced")
+    return (stackMatches, ← read "unfenced", ← read "fenced")
   match decoded with
   | .error message => invalidInput message
-  | .ok ([(old, .accepted), (oldRepeat, .accepted)], [(new, .accepted), (newRepeat, .accepted)]) =>
+  | .ok (true, [(old, .accepted), (oldRepeat, .accepted)], [(new, .accepted), (newRepeat, .accepted)]) =>
     let expected (stale : Bool) (label : String) (after : List Nat) : AffinityDispatchLoadCase :=
       ⟨label, [1, 1], after, true, (if stale then [] else [[2, 0]]),
         (if stale then [] else [5, 6]), stale, [0, 0], true⟩
@@ -424,7 +429,7 @@ def checkAffinityDispatchLoad (input : Json) : Verdict :=
         ("freshStartsPerBuild", toJson (2 : Nat)), ("candidatePeerSends", toJson (0 : Nat))], none⟩
     else
       ⟨.rejected, "dispatch_load_race_or_repeat_mismatched", [], none⟩
-  | .ok _ => ⟨.rejected, "dispatch_load_controls_or_start_count_mismatched", [], none⟩
+  | .ok _ => ⟨.rejected, "dispatch_load_build_controls_or_start_count_mismatched", [], none⟩
 
 def checkAffinityCalibration (input : Json) : Verdict :=
   let decoded : Except String RouteCalibration.Plan := do

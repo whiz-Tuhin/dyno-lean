@@ -793,14 +793,18 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "DeepSeek wheel readback on x86 CPU Mocker",
                                 "status": "Stock and profile modes served · mismatched stack rejected · ARM64 build staged",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(wheel_rehearsal_receipt)})
-    http_affinity_receipt = "deepseek-v41-affinity-http-cpu.json"
+    fenced_http_receipt = "deepseek-v41-affinity-http-fenced-cpu.json"
+    http_affinity_receipt = (fenced_http_receipt if (campaign_dashboard.RESULTS / fenced_http_receipt).is_file()
+                             else "deepseek-v41-affinity-http-cpu.json")
     http_affinity = read(campaign_dashboard.RESULTS / http_affinity_receipt)
     http_verdict = http_affinity.get("leanVerdict", {})
     if http_verdict.get("status") == "accepted" and http_verdict.get("details", {}).get("positiveInBothOrders"):
         arms = [arm for order in http_affinity["receipt"]["orders"] for arm in order[2:]]
         stock_ms, profiled_ms = (median(arm["firstTokenNs"] for arm in arms if arm["mode"] == mode) / 1e6
                                  for mode in ("A", "B"))
-        hardware_checks.append({"title": "DeepSeek routing candidate over HTTP on x86 CPU Mocker",
+        title = ("DeepSeek queue-checked routing over HTTP on x86 CPU Mocker" if http_affinity_receipt == fenced_http_receipt
+                 else "DeepSeek routing candidate over HTTP on x86 CPU Mocker")
+        hardware_checks.append({"title": title,
                                 "status": (f"Synthetic returning turn · median first token {stock_ms:,.1f} → "
                                            f"{profiled_ms:,.1f} ms · 4 matched pairs · session binding preserved"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(http_affinity_receipt)})

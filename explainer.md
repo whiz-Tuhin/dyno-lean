@@ -479,6 +479,8 @@ We ran Dynamo's HTTP frontend with two CPU Mocker workers. Four scripted request
 
 A worker can finish its last queued request between the router's decision and the send. Another conversation can also take the slot on the peer. In the native test, the first version kept the peer in both cases even though the cache contents stayed the same. The updated router checks the home load again and checks that the returning turn has the only booking on the peer. In two independent starts per build, the original sent four turns on stale information. The candidate sent zero, released its bookings and kept each session's original home. Lean checked both queue transitions and the stable routing controls against the native receipts. The stale path currently ends that request before any tokens reach the client. [Native comparison and checker verdict](experiments/results/deepseek-v41-affinity-dispatch-load.json)
 
+The HTTP test then repeated with the new wheels and stable queues. Median first-token time stayed at **about 4.65 seconds with hard affinity and 23.3 milliseconds with the override** in the CPU Mocker setup. All four paired improvements cleared the **19.2 ms** largest difference between stock repeats. This checks that the new guard still allows the intended move when the peer remains idle until the returning turn books it. [Checked HTTP rerun](experiments/results/deepseek-v41-affinity-http-fenced-cpu.json)
+
 ## TensorRT-LLM and Vera Rubin
 
 To compare optimizations safely on another engine, first make sure the right runtime serves the model, then record a reference for that engine's own outputs. A deterministic response can be compared by token ID. Practical benchmarks with variable output use their own quality rules.
