@@ -179,6 +179,12 @@ flowchart LR
 
 **Try it.** In a scratch copy of the GB300 receipt, find `wireAttribution` and `leanVerdict`. Explain how the wire capture can be incomplete while Lean still rejects the residency claim. The Lean check compares the pinned worker's actual reuse and the router's view. The connection observations narrow down where those views diverge.
 
+### Why check the request that was sent?
+
+A session can stay associated with one worker even when a single turn runs on a less busy worker. The router first holds the original session binding, then authorizes a specific worker and rank for that turn. The outgoing payload tells the engine which rank actually gets the work. If the router checked only its plan when committing the send, a changed payload could pass. The native replay changed only the outgoing rank, watched the real router stop the request before returning tokens, then checked that the next turn still used the original worker. [Lean-checked native replay](experiments/results/deepseek-v41-one-turn-affinity-normal-path.json)
+
+**Try it.** Extract the receipt object and run `dyno-lean check-normal-guard-replay` on it. In the `wrong_rank` case, change only `commitTarget.rank` from `1` to `0`, leaving `sent.rank` at `1`. Lean rejects the ledger because the commit checked a different rank from the one recorded at the transport boundary. Restore it, then add one token to that row. The checker also rejects this attempted response leak.
+
 ### What can go wrong when the router acts on load?
 
 ```mermaid

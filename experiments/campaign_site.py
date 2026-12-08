@@ -777,6 +777,16 @@ def snapshot(state: Path) -> dict:
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
         }]}
+    normal_guard_receipt = "deepseek-v41-one-turn-affinity-normal-path.json"
+    normal_guard = read(campaign_dashboard.RESULTS / normal_guard_receipt).get("leanVerdict", {})
+    if normal_guard.get("status") == "accepted":
+        details = normal_guard["details"]
+        hardware_checks.append({"title": "DeepSeek one-turn affinity dispatch on native CPU router",
+                                "status": f"Lean checked {details['checkedReplayCases']} requests · "
+                                          f"{details['committedMoves']} authorized move completed · "
+                                          f"{details['rejectedWrongRank']} wrong-rank send stopped before output · "
+                                          f"{details['liveBookings']} bookings left",
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(normal_guard_receipt)})
     pressure_audit = read(campaign_dashboard.RESULTS / "deepseek-v41-frontend-pressure-cpu-mocker.json")
     pressure_verdict = pressure_audit.get("leanVerdict", {})
     wire_control = read(campaign_dashboard.RESULTS / "deepseek-v41-event-wire-cpu-mocker.json")

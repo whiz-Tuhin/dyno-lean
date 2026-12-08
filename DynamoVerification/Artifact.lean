@@ -180,6 +180,34 @@ def checkOneTurnGuardReplay (input : Json) : Verdict :=
         ("authorizedMoves", toJson ((replay.cases.filter (·.moves)).length)),
         ("liveBookings", toJson replay.liveBookings)], none⟩
 
+def checkNormalGuardReplay (input : Json) : Verdict :=
+  let decoded : Except String (List SessionRouting.NormalGuardTurn) := do
+    header input "native-one-turn-affinity-normal-replay"
+    rows input "cases" fun row => do
+      let optionalTarget (key : String) := do
+        let raw : Option Json ← field row key
+        raw.mapM decodeGuardTarget
+      let peerCost : Option Json ← field row "peerCost"
+      return ⟨← field row "label", ← field row "requestId", ← field row "attempt", ← field row "observedAttempt",
+        ← field row "sentAttempt", ← field row "commitAttempt", ← field row "decision" >>= decodeGuardDecision,
+        ← field row "homeCost" >>= decodeGuardObservation, ← peerCost.mapM decodeGuardObservation,
+        ← optionalTarget "held", ← optionalTarget "authorized", ← field row "sent" >>= decodeGuardTarget,
+        ← field row "commitTarget" >>= decodeGuardTarget, ← field row "committed",
+        ← field row "bindingAfter" >>= decodeGuardTarget, ← field row "tokens", ← field row "stopped", ← field row "bookings"⟩
+  match decoded with
+  | .error message => invalidInput message
+  | .ok cases =>
+    if !SessionRouting.normalGuardReplayControls cases then
+      ⟨.rejected, "normal_affinity_replay_controls_missing_or_failed", [], none⟩
+    else if !cases.all (·.conforms) then
+      ⟨.rejected, "normal_affinity_replay_dispatch_or_commit_mismatch", [], none⟩
+    else
+      ⟨.accepted, "normal_affinity_replay_matches_verified_decisions",
+        [("checkedReplayCases", toJson cases.length),
+         ("committedMoves", toJson (cases.filter fun turn => turn.wouldMove && turn.committed).length),
+         ("rejectedWrongRank", toJson (cases.filter fun turn => turn.label == "wrong_rank" && !turn.committed).length),
+         ("liveBookings", toJson (cases.map (·.bookings)).sum)], none⟩
+
 private def decodeResidencySnapshot (json : Json) : Except String ResidencyAudit.Snapshot := do
   let workers ← rows json "workers" fun row => do
     return ResidencyAudit.RankPrefix.mk (← field row "workerId") (← field row "rank") (← field row "deviceBlocks")

@@ -1,0 +1,463 @@
+{
+  "kind": "deepseek-v41-one-turn-affinity-normal-replay-checked",
+  "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "patchSha256": {
+    "one-turn-affinity-guard.patch": "9426cc76c9902edc99ef282d3a8a1d54e26dc9333b25bb137e3b0560829ec786",
+    "one-turn-affinity-normal-path.patch": "979a186e40260b6bcd1f6e292e333a32dd9972bdb69acb0bdddefefeae104621"
+  },
+  "byteIdenticalReplayCount": 2,
+  "receiptSha256": "6b9a670524e0fb11f76cd44964ca1469eeef9a61a840b913cf590528e4c5578a",
+  "faultsRejected": [
+    "commit-used-planned-rank",
+    "attempt-mismatch-at-send",
+    "binding-changed",
+    "wrong-rank-exposed-token"
+  ],
+  "receipt": {
+    "schemaVersion": 1,
+    "kind": "native-one-turn-affinity-normal-replay",
+    "cases": [
+      {
+        "label": "initial",
+        "requestId": "retained-1",
+        "attempt": 0,
+        "observedAttempt": 0,
+        "sentAttempt": 0,
+        "commitAttempt": 0,
+        "decision": {
+          "requestKey": 1,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": true,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 1,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": null,
+        "held": null,
+        "authorized": null,
+        "sent": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "commitTarget": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "committed": true,
+        "bindingAfter": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "tokens": [
+          5,
+          6
+        ],
+        "stopped": false,
+        "bookings": 0
+      },
+      {
+        "label": "eligible",
+        "requestId": "retained-2",
+        "attempt": 0,
+        "observedAttempt": 0,
+        "sentAttempt": 0,
+        "commitAttempt": 0,
+        "decision": {
+          "requestKey": 2,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 2,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          },
+          "requestKey": 2,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 12000000,
+          "residencyVerified": true
+        },
+        "held": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "authorized": {
+          "worker": 2,
+          "rank": 0,
+          "generation": 3
+        },
+        "sent": {
+          "worker": 2,
+          "rank": 0,
+          "generation": 3
+        },
+        "commitTarget": {
+          "worker": 2,
+          "rank": 0,
+          "generation": 3
+        },
+        "committed": true,
+        "bindingAfter": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "tokens": [
+          5,
+          6
+        ],
+        "stopped": false,
+        "bookings": 0
+      },
+      {
+        "label": "margin_equality",
+        "requestId": "retained-3",
+        "attempt": 0,
+        "observedAttempt": 0,
+        "sentAttempt": 0,
+        "commitAttempt": 0,
+        "decision": {
+          "requestKey": 3,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 3,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          },
+          "requestKey": 3,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 13000000,
+          "residencyVerified": true
+        },
+        "held": null,
+        "authorized": null,
+        "sent": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "commitTarget": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "committed": true,
+        "bindingAfter": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "tokens": [
+          5,
+          6
+        ],
+        "stopped": false,
+        "bookings": 0
+      },
+      {
+        "label": "wrong_attempt",
+        "requestId": "retained-4",
+        "attempt": 1,
+        "observedAttempt": 0,
+        "sentAttempt": 1,
+        "commitAttempt": 1,
+        "decision": {
+          "requestKey": 4,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 4,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          },
+          "requestKey": 4,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 12000000,
+          "residencyVerified": true
+        },
+        "held": null,
+        "authorized": null,
+        "sent": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "commitTarget": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "committed": true,
+        "bindingAfter": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "tokens": [
+          5,
+          6
+        ],
+        "stopped": false,
+        "bookings": 0
+      },
+      {
+        "label": "wrong_rank",
+        "requestId": "retained-5",
+        "attempt": 0,
+        "observedAttempt": 0,
+        "sentAttempt": 0,
+        "commitAttempt": 0,
+        "decision": {
+          "requestKey": 5,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 5,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": {
+          "target": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          },
+          "requestKey": 5,
+          "sampledNs": 960000,
+          "lowerNs": 8000000,
+          "upperNs": 12000000,
+          "residencyVerified": true
+        },
+        "held": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "authorized": {
+          "worker": 2,
+          "rank": 0,
+          "generation": 3
+        },
+        "sent": {
+          "worker": 2,
+          "rank": 1,
+          "generation": 3
+        },
+        "commitTarget": {
+          "worker": 2,
+          "rank": 1,
+          "generation": 3
+        },
+        "committed": false,
+        "bindingAfter": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "tokens": [],
+        "stopped": true,
+        "bookings": 0
+      },
+      {
+        "label": "next_turn",
+        "requestId": "retained-6",
+        "attempt": 0,
+        "observedAttempt": 0,
+        "sentAttempt": 0,
+        "commitAttempt": 0,
+        "decision": {
+          "requestKey": 6,
+          "nowNs": 1000000,
+          "maxAgeNs": 100000,
+          "minSavingsNs": 2000000,
+          "explicitlyPinned": false,
+          "preferred": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "alternative": {
+            "worker": 2,
+            "rank": 0,
+            "generation": 3
+          }
+        },
+        "homeCost": {
+          "target": {
+            "worker": 1,
+            "rank": 0,
+            "generation": 9
+          },
+          "requestKey": 6,
+          "sampledNs": 950000,
+          "lowerNs": 15000000,
+          "upperNs": 18000000,
+          "residencyVerified": true
+        },
+        "peerCost": null,
+        "held": null,
+        "authorized": null,
+        "sent": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "commitTarget": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "committed": true,
+        "bindingAfter": {
+          "worker": 1,
+          "rank": 0,
+          "generation": 9
+        },
+        "tokens": [
+          5,
+          6
+        ],
+        "stopped": false,
+        "bookings": 0
+      }
+    ]
+  },
+  "leanVerdict": {
+    "details": {
+      "checkedReplayCases": 6,
+      "committedMoves": 1,
+      "liveBookings": 0,
+      "rejectedWrongRank": 1
+    },
+    "reason": "normal_affinity_replay_matches_verified_decisions",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

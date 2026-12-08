@@ -117,6 +117,65 @@ def GuardReplay.controlled (replay : GuardReplay) : Bool :=
   decide (replay.unauthorizedWorker = 2 ∧ replay.liveBookings = 0) &&
   replay.unauthorizedResponseRejected && replay.unauthorizedWorkerStopped
 
+structure NormalGuardTurn where
+  label : String
+  requestId : String
+  attempt : Nat
+  observedAttempt : Nat
+  sentAttempt : Nat
+  commitAttempt : Nat
+  decision : Decision
+  homeCost : Observation
+  peerCost : Option Observation
+  held : Option Target
+  authorized : Option Target
+  sent : Target
+  commitTarget : Target
+  committed : Bool
+  bindingAfter : Target
+  tokens : List Nat
+  stopped : Bool
+  bookings : Nat
+
+def NormalGuardTurn.wouldMove (turn : NormalGuardTurn) : Bool :=
+  turn.attempt == turn.observedAttempt && turn.decision.shouldOverride (some turn.homeCost) turn.peerCost
+
+def NormalGuardTurn.conforms (turn : NormalGuardTurn) : Bool :=
+  let home := turn.decision.preferred
+  let peer := turn.decision.alternative
+  let moves := turn.wouldMove
+  let expected := if moves then peer else home
+  let sameDispatch := decide (turn.commitTarget = turn.sent ∧
+    turn.sentAttempt = turn.attempt ∧ turn.commitAttempt = turn.attempt)
+  sameDispatch &&
+  decide (turn.requestId = s!"retained-{turn.decision.requestKey}" ∧
+    turn.held = (if moves then some home else none) ∧
+    turn.authorized = (if moves then some peer else none) ∧
+    turn.bindingAfter = home ∧ turn.bookings = 0) &&
+  if turn.label == "wrong_rank" then
+    decide (turn.sent.worker = expected.worker ∧ turn.sent.generation = expected.generation ∧
+      turn.sent.rank ≠ expected.rank ∧ turn.committed = false ∧ turn.stopped = true ∧ turn.tokens = [])
+  else
+    decide (turn.sent = expected ∧ turn.committed = true ∧ turn.tokens = [5, 6])
+
+theorem normalGuardCommitChecksActualDispatch (turn : NormalGuardTurn) (checked : turn.conforms = true) :
+    turn.commitTarget = turn.sent ∧ turn.sentAttempt = turn.attempt ∧ turn.commitAttempt = turn.attempt := by
+  unfold NormalGuardTurn.conforms at checked
+  exact of_decide_eq_true (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checked).1).1
+
+def normalGuardReplayControls (cases : List NormalGuardTurn) : Bool :=
+  decide (cases.map (·.label) = ["initial", "eligible", "margin_equality", "wrong_attempt", "wrong_rank", "next_turn"] ∧
+    cases.map (·.decision.requestKey) = [1, 2, 3, 4, 5, 6] ∧
+    cases.map (·.attempt) = [0, 0, 0, 1, 0, 0] ∧
+    cases.map (·.decision.explicitlyPinned) = [true, false, false, false, false, false] ∧
+    cases.map (fun turn => turn.peerCost.map (·.upperNs)) =
+      [none, some 12000000, some 13000000, some 12000000, some 12000000, none] ∧
+    (cases.filter (·.wouldMove)).map (·.label) = ["eligible", "wrong_rank"]) &&
+  cases.all fun turn =>
+    decide (turn.observedAttempt = 0 ∧ turn.decision.preferred = ⟨1, 0, 9⟩ ∧
+      turn.decision.alternative = ⟨2, 0, 3⟩ ∧ turn.homeCost.lowerNs = 15000000 ∧
+      turn.decision.minSavingsNs = 2000000)
+
 structure TurnPair where
   firstWorkerId : Nat
   returnWorkerId : Nat

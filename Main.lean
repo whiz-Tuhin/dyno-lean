@@ -9,7 +9,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-decode-length-batches <observations.json> | dyno-lean check-hard-affinity <receipt.json>" ++
   " | dyno-lean check-event-residency <receipt.json> | dyno-lean check-frontend-pressure <receipt.json>" ++
   " | dyno-lean check-same-worker-quality <receipt.json> | dyno-lean check-one-turn-guard-replay <receipt.json>" ++
-  " | dyno-lean check-router-local-observation <receipt.json>"
+  " | dyno-lean check-router-local-observation <receipt.json> | dyno-lean check-normal-guard-replay <receipt.json>"
 
 private def readFile (path : String) : IO (Except String String) := do
   try
@@ -73,6 +73,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-decode-length-batches", path] => return (← readArtifact path).map checkDecodeLengthBatchArtifacts
   | ["check-hard-affinity", path] => return (← readArtifact path).map checkHardAffinityReceipt
   | ["check-one-turn-guard-replay", path] => return (← readArtifact path).map checkOneTurnGuardReplay
+  | ["check-normal-guard-replay", path] => return (← readArtifact path).map checkNormalGuardReplay
   | ["check-event-residency", path] => return (← readArtifact path).map checkEventResidency
   | ["check-frontend-pressure", path] => return (← readArtifact path).map checkFrontendPressure
   | ["check-router-local-observation", path] => return (← readArtifact path).map checkRouterLocalObservation

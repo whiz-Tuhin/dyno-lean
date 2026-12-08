@@ -1,0 +1,443 @@
+diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routing_host/kv.rs
+--- a/lib/router/host/src/routing_host/kv.rs
++++ b/lib/router/host/src/routing_host/kv.rs
+@@ -265,8 +265,36 @@
+
+         let phase_label = phase.to_string();
+         let route_guard = StageGuard::new(STAGE_ROUTE, &phase_label);
++        #[cfg(test)]
++        let fixture = if phase == RequestPhase::Aggregated
++            && planned_worker.is_none()
++            && self.session_affinity_mode == SessionAffinityMode::Hard
++            && explicit_target(request.content(), phase)?.is_none()
++        {
++            request
++                .get_optional::<retained_affinity_guard::FixtureInput>(
++                    retained_affinity_guard::INPUT_KEY,
++                )
++                .ok()
++                .flatten()
++        } else {
++            None
++        };
++        #[cfg(test)]
++        let retained_target = std::sync::Mutex::new(None);
+         let select = || {
+             self.select_with_session_affinity(request, phase, false, &budget, |target| {
++                #[cfg(test)]
++                let target = {
++                    let alternate = target.and_then(|held| {
++                        let alternate = fixture.as_ref()?.read_target(request, held)?;
++                        (self.affinity_target_is_valid(held)
++                            && self.affinity_target_is_valid(alternate))
++                        .then_some((held, alternate))
++                    });
++                    *retained_target.lock().unwrap() = alternate;
++                    alternate.map(|(_, other)| other).or(target)
++                };
+                 let budget = &budget;
+                 async move {
+                     self.select_request_outcome(
+@@ -287,7 +315,8 @@
+             .select_with_request_lifecycle(request, phase, select)
+             .await?;
+         drop(route_guard);
+-        Ok(RoutePlan {
++        #[allow(unused_mut)]
++        let mut plan = RoutePlan {
+             phase,
+             cleanup: KvRequestCleanup::new(
+                 Arc::clone(self.kv_router()),
+@@ -298,7 +327,41 @@
+             selection,
+             affinity: affinity.map(DispatchAffinity::Stock),
+             budget,
+-        })
++        };
++        #[cfg(test)]
++        if let (Some(fixture), Some((home, alternate))) =
++            (fixture, retained_target.into_inner().unwrap())
++        {
++            let mut seal = || {
++                let Some(DispatchAffinity::Stock(hold)) = plan.affinity.take() else {
++                    return Err(anyhow::anyhow!(
++                        "a retained route has no acquired session hold"
++                    ));
++                };
++                if hold.target().map(from_table) != Some(home)
++                    || route_target(plan.worker()) != alternate
++                {
++                    return Err(anyhow::anyhow!(
++                        "retained route differs from the hold or booked worker"
++                    ));
++                }
++                self.affinity
++                    .as_ref()
++                    .unwrap()
++                    .authorize_retained_dispatch(hold, alternate)
++            };
++            match seal() {
++                Ok(authorization) => {
++                    fixture.trace.lock().unwrap().authorized = Some((home, alternate));
++                    plan.affinity = Some(DispatchAffinity::Retained(authorization));
++                }
++                Err(error) => {
++                    plan.abort(Some(&error)).await;
++                    return Err(error);
++                }
++            }
++        }
++        Ok(plan)
+     }
+
+     pub(crate) async fn plan_kv_route_from_preview(
+@@ -548,8 +611,26 @@
+         }
+         self.warn_if_output_replay_annotation_ignored(&request, &selection);
+
++        #[cfg(test)]
++        let fixture = request
++            .get_optional::<retained_affinity_guard::FixtureInput>(
++                retained_affinity_guard::INPUT_KEY,
++            )
++            .ok()
++            .flatten();
+         let (mut backend_input, context) = request.into_parts();
+         backend_input.routing_mut().dp_rank = Some(selection.worker.dp_rank);
++        #[cfg(test)]
++        if let Some(rank) = fixture.as_ref().and_then(|input| input.corrupt_rank) {
++            backend_input.routing_mut().dp_rank = Some(rank);
++        }
++        let dispatched_target = AffinityTarget::new(
++            worker.worker_id,
++            backend_input
++                .routing
++                .as_ref()
++                .and_then(|routing| routing.dp_rank),
++        );
+         // The router owns the KV hint: the selection's hint policies composed it for this attempt
+         // and worker, so it replaces any hint the request carried, and a retry replaces it again.
+         backend_input.kv_hint = selection.kv_hint;
+@@ -622,15 +703,23 @@
+             }
+         };
+
+-        if let Err(error) = self
++        let accepted = self
+             .accept_dispatch(
+                 &mut guard,
+                 affinity,
+-                route_target(worker),
++                dispatched_target,
+                 &response_stream.context(),
+             )
+-            .await
+-        {
++            .await;
++        #[cfg(test)]
++        if let Some(fixture) = fixture {
++            fixture.trace.lock().unwrap().committed = Some((
++                dispatched_target,
++                route_trace_context.as_ref().map(|trace| trace.attempt()),
++                accepted.is_ok(),
++            ));
++        }
++        if let Err(error) = accepted {
+             record_route_error(&route_span, error.as_ref());
+             return Err(error);
+         }
+diff --git a/lib/router/host/src/routing_host/retained_affinity_guard.rs b/lib/router/host/src/routing_host/retained_affinity_guard.rs
+--- a/lib/router/host/src/routing_host/retained_affinity_guard.rs
++++ b/lib/router/host/src/routing_host/retained_affinity_guard.rs
+@@ -2,6 +2,11 @@
+ // SPDX-License-Identifier: Apache-2.0
+
+ use serde::Serialize;
++use std::sync::Mutex;
++
++use super::{AffinityTarget, PreprocessedRequest, SingleIn, get_route_trace_context};
++
++pub(super) const INPUT_KEY: &str = "dyno-lean.retained-affinity-fixture";
+
+ #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+ #[serde(rename_all = "camelCase")]
+@@ -65,3 +70,46 @@
+         .then_some(self.alternative)
+     }
+ }
++
++/// Supplies measured-input stand-ins to the real request path. The route
++/// must still acquire a normal hold and seal it against the booked worker.
++pub(super) struct FixtureInput {
++    pub decision: Decision,
++    pub preferred_cost: Observation,
++    pub alternative_cost: Option<Observation>,
++    pub attempt: u32,
++    pub corrupt_rank: Option<u32>,
++    pub trace: Mutex<FixtureTrace>,
++}
++
++#[derive(Default)]
++pub(super) struct FixtureTrace {
++    pub authorized: Option<(AffinityTarget, AffinityTarget)>,
++    pub committed: Option<(AffinityTarget, Option<u32>, bool)>,
++}
++
++impl FixtureInput {
++    pub(super) fn read_target(
++        &self,
++        request: &SingleIn<PreprocessedRequest>,
++        held: AffinityTarget,
++    ) -> Option<AffinityTarget> {
++        let request_key: u64 = request.id().strip_prefix("retained-")?.parse().ok()?;
++        let attempt = get_route_trace_context(request)?.attempt();
++        if self.decision.request_key != request_key
++            || self.attempt != attempt
++            || held != self.decision.preferred.placement()
++        {
++            return None;
++        }
++        self.decision
++            .override_target(Some(self.preferred_cost), self.alternative_cost)
++            .map(Target::placement)
++    }
++}
++
++impl Target {
++    fn placement(self) -> AffinityTarget {
++        AffinityTarget::new(self.worker, Some(self.rank))
++    }
++}
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -2541,6 +2541,8 @@
+ struct PendingThenCompletedDispatch {
+     worker_ids: Mutex<Vec<u64>>,
+     ranks: Mutex<Vec<Option<u32>>>,
++    request_ids: Mutex<Vec<String>>,
++    attempts: Mutex<Vec<Option<u32>>>,
+     elapsed_since_arrival_ms: Mutex<Vec<Option<f64>>>,
+     priorities: Mutex<Vec<Option<i32>>>,
+     token_ids: Vec<u32>,
+@@ -2555,6 +2557,14 @@
+         request: SingleIn<AddressedRequest<PreprocessedRequest>>,
+     ) -> Result<ManyOut<Annotated<LLMEngineOutput>>, Error> {
+         tokio::task::yield_now().await;
++        self.request_ids
++            .lock()
++            .unwrap()
++            .push(request.id().to_owned());
++        self.attempts
++            .lock()
++            .unwrap()
++            .push(get_route_trace_context(&request).map(|trace| trace.attempt()));
+         let (addressed, context) = request.transfer(());
+         let (content, _, instance) = addressed.into_parts();
+         self.elapsed_since_arrival_ms
+@@ -6678,6 +6688,205 @@
+     );
+     drop(router);
+     harness.runtime.shutdown();
++}
++
++#[tokio::test]
++#[serial_test::serial]
++async fn retained_affinity_normal_path_checks_the_dispatched_rank() {
++    use super::retained_affinity_guard::{Decision, FixtureInput, INPUT_KEY, Observation, Target};
++    use dynamo_runtime::pipeline::network::egress::route_span::{
++        RouteTraceContext, attach_route_trace_context,
++    };
++
++    let dispatch = Arc::new(PendingThenCompletedDispatch {
++        token_ids: vec![5, 6],
++        ..Default::default()
++    });
++    let harness = two_worker_migration_harness("retained-normal", dispatch.clone(), None).await;
++    let mut workers: Vec<_> = harness.registered_ids.iter().copied().collect();
++    workers.sort_unstable();
++    let [home, peer]: [u64; 2] = workers.try_into().unwrap();
++    let client = harness.chooser.client().clone();
++    let router = RoutingHost::builder(client.clone(), RouterMode::KV)
++        .kv_router(harness.chooser.clone())
++        .load_context(test_load_context(&client).await)
++        .affinity_coordinator(Some(
++            AffinityCoordinator::new(Duration::from_secs(60), SessionAffinityMode::Hard).unwrap(),
++        ))
++        .dispatch(dispatch.clone() as LlmDispatch)
++        .build()
++        .await
++        .unwrap();
++    let session = SessionAffinityId::new("retained-normal");
++    let coordinator = router.affinity.as_ref().unwrap();
++    let home_target = AffinityTarget::new(home, Some(0));
++    let peer_target = AffinityTarget::new(peer, Some(0));
++    let target_record = |target: AffinityTarget| {
++        let (worker, generation) = if target.worker_id == home {
++            (1, 9)
++        } else {
++            assert_eq!(target.worker_id, peer);
++            (2, 3)
++        };
++        serde_json::json!({"worker": worker, "rank": target.dp_rank, "generation": generation})
++    };
++    let preferred = Target {
++        worker: home,
++        rank: 0,
++        generation: 9,
++    };
++    let alternative = Target {
++        worker: peer,
++        rank: 0,
++        generation: 3,
++    };
++    let cases = [
++        ("initial", None, false, None, 0),
++        ("eligible", Some(12_000_000), true, None, 0),
++        ("margin_equality", Some(13_000_000), false, None, 0),
++        ("wrong_attempt", Some(12_000_000), false, None, 1),
++        ("wrong_rank", Some(12_000_000), true, Some(1), 0),
++        ("next_turn", None, false, None, 0),
++    ];
++    let mut records = Vec::new();
++    for (index, (label, upper, moves, corrupt_rank, attempt)) in cases.into_iter().enumerate() {
++        let key = index as u64 + 1;
++        let request_id = format!("retained-{key}");
++        let mut content = request();
++        if label == "initial" {
++            content.routing_mut().backend_instance_id = Some(home);
++            content.routing_mut().dp_rank = Some(0);
++        }
++        let mut request =
++            Context::with_id_and_metadata(content, request_id.clone(), Default::default());
++        request.insert(
++            SESSION_AFFINITY_CONTEXT_KEY,
++            SessionAffinityId::new("retained-normal"),
++        );
++        let route_trace = attach_route_trace_context(
++            &mut request,
++            RouteTraceContext::new(attempt, None, None, 0),
++        );
++        let decision = Decision {
++            request_key: key,
++            now_ns: 1_000_000,
++            max_age_ns: 100_000,
++            min_savings_ns: 2_000_000,
++            explicitly_pinned: label == "initial",
++            preferred,
++            alternative,
++        };
++        let preferred_cost = Observation {
++            target: preferred,
++            request_key: key,
++            sampled_ns: 950_000,
++            lower_ns: 15_000_000,
++            upper_ns: 18_000_000,
++            residency_verified: true,
++        };
++        let alternative_cost = upper.map(|upper_ns| Observation {
++            target: alternative,
++            request_key: key,
++            sampled_ns: 960_000,
++            lower_ns: 8_000_000,
++            upper_ns,
++            residency_verified: true,
++        });
++        request.insert(
++            INPUT_KEY,
++            FixtureInput {
++                decision,
++                preferred_cost,
++                alternative_cost,
++                attempt: 0,
++                corrupt_rank,
++                trace: Mutex::default(),
++            },
++        );
++        let fixture = request.get::<FixtureInput>(INPUT_KEY).unwrap();
++        let context = request.context().clone();
++        let result = router.generate(request).await;
++        let tokens: Vec<_> = match result {
++            Ok(response) => {
++                response
++                    .flat_map(|chunk| {
++                        stream::iter(chunk.data.into_iter().flat_map(|data| data.token_ids))
++                    })
++                    .collect()
++                    .await
++            }
++            Err(error) => {
++                assert!(corrupt_rank.is_some(), "{label}: {error}");
++                Vec::new()
++            }
++        };
++        if corrupt_rank.is_some() {
++            assert!(tokens.is_empty() && context.is_stopped());
++        } else {
++            assert_eq!(tokens, [5, 6]);
++        }
++        assert_eq!(
++            dispatch.request_ids.lock().unwrap().last().unwrap(),
++            &request_id
++        );
++        let sent = AffinityTarget::new(
++            *dispatch.worker_ids.lock().unwrap().last().unwrap(),
++            *dispatch.ranks.lock().unwrap().last().unwrap(),
++        );
++        let expected = if moves { peer_target } else { home_target };
++        assert_eq!(
++            sent,
++            AffinityTarget::new(expected.worker_id, corrupt_rank.or(expected.dp_rank))
++        );
++        assert_eq!(route_trace.selected_worker_id(), Some(expected.worker_id));
++        let live_loads = potential_loads(&router).await;
++        let bookings = [home, peer]
++            .into_iter()
++            .map(|worker| active_requests_for(&live_loads, worker, 0))
++            .sum::<usize>();
++        assert_eq!(bookings, 0);
++        let binding = coordinator.query_target(&session, None).unwrap().unwrap();
++        assert_eq!(binding, home_target);
++        let observed = fixture.trace.lock().unwrap();
++        let actual_attempt = *dispatch.attempts.lock().unwrap().last().unwrap();
++        assert_eq!(actual_attempt, Some(attempt));
++        assert_eq!(
++            observed.authorized,
++            moves.then_some((home_target, peer_target))
++        );
++        assert_eq!(
++            observed.committed,
++            Some((sent, Some(attempt), corrupt_rank.is_none()))
++        );
++        let normalize = |target: Target| Target {
++            worker: if target.worker == home { 1 } else { 2 },
++            ..target
++        };
++        let normalize_cost = |cost: Observation| Observation {
++            target: normalize(cost.target),
++            ..cost
++        };
++        let recorded = Decision {
++            preferred: normalize(fixture.decision.preferred),
++            alternative: normalize(fixture.decision.alternative),
++            ..fixture.decision
++        };
++        let (commit_target, commit_attempt, committed) = observed.committed.unwrap();
++        records.push(serde_json::json!({"label": label, "requestId": request_id, "attempt": route_trace.attempt(),
++            "observedAttempt": fixture.attempt, "sentAttempt": actual_attempt, "commitAttempt": commit_attempt,
++            "decision": recorded, "homeCost": normalize_cost(fixture.preferred_cost),
++            "peerCost": fixture.alternative_cost.map(normalize_cost), "held": observed.authorized.map(|(held, _)| target_record(held)),
++            "authorized": observed.authorized.map(|(_, target)| target_record(target)), "sent": target_record(sent),
++            "commitTarget": target_record(commit_target), "committed": committed,
++            "bindingAfter": target_record(binding), "tokens": tokens, "stopped": context.is_stopped(), "bookings": bookings}));
++    }
++    println!(
++        "retained-affinity normal receipt: {}",
++        serde_json::json!({"schemaVersion": 1,
++        "kind": "native-one-turn-affinity-normal-replay", "cases": records})
++    );
++    drop(router);
++    harness.runtime.shutdown();
+ }
+
+ /// The committed session lease lives in the request guard: held while the
