@@ -829,6 +829,14 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "DeepSeek affinity dispatch after a queue change on native CPU router",
                                 "status": "Home cleared or peer took another booking · stale peer sends 4 → 0 · binding preserved",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(load_fence_receipt)})
+    home_recovery_receipt = "deepseek-v41-affinity-home-recovery.json"
+    home_recovery = read(campaign_dashboard.RESULTS / home_recovery_receipt).get("leanVerdict", {})
+    if home_recovery.get("reason") == "stale_affinity_turn_recovers_at_home_once" and home_recovery.get("status") == "accepted":
+        recovery = home_recovery["details"]
+        hardware_checks.append({"title": "DeepSeek stale affinity recovery on native CPU router",
+                                "status": (f"{recovery['recoveredRequests']} turns served once at home · "
+                                           f"{recovery['cancelledWithoutDispatch']} cancelled without a send · no retained bookings"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(home_recovery_receipt)})
     residency_fence_receipt = "deepseek-v41-primary-residency-fence.json"
     residency_fence = read(campaign_dashboard.RESULTS / residency_fence_receipt).get("leanVerdict", {})
     if residency_fence.get("status") == "accepted":

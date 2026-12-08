@@ -1,0 +1,612 @@
+diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routing_host/kv.rs
+--- a/lib/router/host/src/routing_host/kv.rs
++++ b/lib/router/host/src/routing_host/kv.rs
+@@ -6,6 +6,8 @@
+     FindBestMatchAdmission,
+     routing_host::{kv_selection::SelectionOutcome, request_guard::RouteObservation},
+ };
++use dynamo_scheduler::host::RequestLifecycle;
++use dynamo_session_affinity::host::RetainedAffinityDispatch;
+
+ impl RoutingHost {
+     #[allow(clippy::too_many_arguments)]
+@@ -147,37 +149,37 @@
+
+         let (mut selection, affinity) = match select().await {
+             Ok(selection) => selection,
+-            Err(error) => {
+-                if let Some(mut lifecycle) = lifecycle.take() {
+-                    if let Some(classifier_error) = classification_failure(&error) {
+-                        lifecycle.abort(Some(classifier_abort_error(classifier_error)));
+-                        return Err(classifier_failure_response(
+-                            request.context().id(),
+-                            classifier_error,
+-                        ));
+-                    }
+-                    if crate::migration::is_migratable(error.as_ref())
+-                        && crate::lora_routing::allows_replay(request)
+-                        && let Some(state) = request.migration_state.as_ref()
+-                    {
+-                        lifecycle.prepare_retry();
+-                        state.store_request_lifecycle(lifecycle);
+-                    } else {
+-                        lifecycle.abort(Some(
+-                            dynamo_frontend_protocols::request_state::migration::owned_abort_error(
+-                                error.as_ref(),
+-                            ),
+-                        ));
+-                    }
+-                }
+-                return Err(error);
+-            }
++            Err(error) => return Err(Self::finish_failed_selection(request, lifecycle, error)),
+         };
+         if let Some(lifecycle) = lifecycle.as_mut() {
+             lifecycle.selected(selection.worker);
+         }
+         selection.request_lifecycle = lifecycle;
+         Ok((selection, affinity))
++    }
++
++    fn finish_failed_selection(
++        request: &SingleIn<PreprocessedRequest>,
++        lifecycle: Option<Box<RequestLifecycle>>,
++        error: Error,
++    ) -> Error {
++        let Some(mut lifecycle) = lifecycle else {
++            return error;
++        };
++        if let Some(classifier_error) = classification_failure(&error) {
++            lifecycle.abort(Some(classifier_abort_error(classifier_error)));
++            return classifier_failure_response(request.context().id(), classifier_error);
++        }
++        if crate::migration::is_migratable(error.as_ref())
++            && crate::lora_routing::allows_replay(request)
++            && let Some(state) = request.migration_state.as_ref()
++        {
++            lifecycle.prepare_retry();
++            state.store_request_lifecycle(lifecycle);
++        } else {
++            lifecycle.abort(Some(owned_abort_error(error.as_ref())));
++        }
++        error
+     }
+
+     fn route_signals(&self, selection: &WorkerSelection) -> RoutePlanSignals {
+@@ -465,12 +467,98 @@
+                 .active_booking()
+                 .is_some_and(|booking| check.still_current(self.kv_router(), booking))
+         }) {
+-            let error = anyhow::anyhow!("retained affinity observation changed before dispatch");
++            let Some(DispatchAffinity::Retained(authorization)) = affinity else {
++                let error = anyhow::anyhow!("retained affinity dispatch has no ranked hold");
++                guard.abort(Some(error.as_ref())).await;
++                return Err(error);
++            };
++            return Box::pin(self.dispatch_retained_home(
++                request,
++                phase,
++                guard,
++                authorization,
++                &budget,
++            ))
++            .await;
++        }
++        self.dispatch_selection(request, selection, phase, guard, &budget, affinity)
++            .await
++    }
++
++    /// Re-admit the same logical request once at its home before any send.
++    async fn dispatch_retained_home(
++        &self,
++        request: SingleIn<PreprocessedRequest>,
++        phase: RequestPhase,
++        guard: RequestGuard,
++        authorization: RetainedAffinityDispatch,
++        budget: &CleanupBudget,
++    ) -> Result<ManyOut<Annotated<LLMEngineOutput>>, Error> {
++        let home = from_table(authorization.home());
++        let mut lifecycle = guard.release_before_send().await?;
++        if request.context().is_stopped() {
++            return Err(Self::finish_failed_selection(
++                &request,
++                lifecycle,
++                cancelled_error(request.context().id()),
++            ));
++        }
++        let mut selection = match self
++            .select_request(&request, phase, false, Some(home), budget)
++            .await
++        {
++            Ok(selection) => selection,
++            Err(error) => return Err(Self::finish_failed_selection(&request, lifecycle, error)),
++        };
++        if home != route_target(selection.worker) || selection.booking.is_none() {
++            return Err(Self::finish_failed_selection(
++                &request,
++                lifecycle,
++                anyhow::anyhow!("affinity re-admission did not book the ranked home"),
++            ));
++        }
++        if let Some(lifecycle) = lifecycle.as_mut() {
++            lifecycle.selected(selection.worker);
++        }
++        selection.request_lifecycle = lifecycle;
++        let cleanup = KvRequestCleanup::new(
++            Arc::clone(self.kv_router()),
++            request.context().id().to_string(),
++            selection.worker,
++            selection.booking.take(),
++        );
++        let mut guard = self
++            .track_planned_selection(&request, &mut selection, phase, cleanup, budget)
++            .await?;
++        if request.context().is_stopped() {
++            let error = cancelled_error(request.context().id());
+             guard.abort(Some(error.as_ref())).await;
+             return Err(error);
+         }
+-        self.dispatch_selection(request, selection, phase, guard, &budget, affinity)
+-            .await
++        if !guard
++            .active_booking()
++            .is_some_and(|booking| self.kv_router().selection.scheduler().has_booking(booking))
++        {
++            let error = anyhow::anyhow!("the affinity home booking was lost before dispatch");
++            guard.abort(Some(error.as_ref())).await;
++            return Err(error);
++        }
++        let authorization = match authorization.restore_home() {
++            Ok(authorization) => authorization,
++            Err(error) => {
++                guard.abort(Some(&error)).await;
++                return Err(error.into());
++            }
++        };
++        self.dispatch_selection(
++            request,
++            selection,
++            phase,
++            guard,
++            budget,
++            Some(DispatchAffinity::Retained(authorization)),
++        )
++        .await
+     }
+
+     pub(crate) async fn prefill_worker_busy(
+diff --git a/lib/router/host/src/routing_host/request_guard.rs b/lib/router/host/src/routing_host/request_guard.rs
+--- a/lib/router/host/src/routing_host/request_guard.rs
++++ b/lib/router/host/src/routing_host/request_guard.rs
+@@ -16,7 +16,7 @@
+ use dynamo_frontend_protocols::worker::preprocessor::PreprocessedRequest;
+ use dynamo_frontend_protocols::{
+     request_state::{
+-        migration::MigrationState,
++        migration::{MigrationState, PrefillBookingRelease},
+         tracker::{RequestPhase, RequestTracker},
+     },
+     worker::llm_backend::LLMEngineOutput,
+@@ -466,7 +466,7 @@
+         }
+     }
+
+-    fn lifecycle(&self) -> Option<&RequestAttemptLease> {
++    pub(super) fn lifecycle(&self) -> Option<&RequestAttemptLease> {
+         self.lifecycle.as_ref()
+     }
+
+@@ -661,6 +661,28 @@
+             .lifecycle()
+             .filter(|lease| lease.is_active())
+             .map(RequestAttemptLease::booking)
++    }
++
++    /// Retire the exact attempt before reusing its request ID for a fresh booking.
++    pub(super) async fn release_before_send(
++        mut self,
++    ) -> Result<Option<Box<RequestLifecycle>>, super::Error> {
++        if let RequestCleanup::Kv(cleanup) = &self.cleanup
++            && let Some(lease) = cleanup.lifecycle()
++        {
++            lease.release_handle().release().await;
++            if cleanup
++                .chooser
++                .selection
++                .scheduler()
++                .has_booking(lease.booking())
++            {
++                let error = anyhow::anyhow!("unable to release the unused affinity booking");
++                self.abort(Some(error.as_ref())).await;
++                return Err(error);
++            }
++        }
++        Ok(self.cleanup.take_request_lifecycle())
+     }
+
+     pub(super) fn new_kv_with_cleanup(
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -6923,7 +6923,22 @@
+         token_ids: vec![5, 6],
+         ..Default::default()
+     });
+-    let harness = two_worker_harness("live-retained", dispatch.clone(), None, true).await;
++    let calls = Arc::new(AtomicUsize::new(0));
++    let (observations, mut terminal_events) = mpsc::unbounded_channel();
++    let classifier = RecordingClassifier {
++        calls: calls.clone(),
++        observations,
++    };
++    let harness =
++        two_worker_harness("live-retained", dispatch.clone(), Some(classifier), true).await;
++    async fn next_terminal(
++        events: &mut mpsc::UnboundedReceiver<ClassifierObservation>,
++    ) -> ClassifierObservation {
++        tokio::time::timeout(Duration::from_secs(1), events.recv())
++            .await
++            .unwrap()
++            .unwrap()
++    }
+     let chooser = &harness.chooser;
+     let mut workers: Vec<_> = harness.registered_ids.iter().copied().collect();
+     workers.sort_unstable();
+@@ -7099,6 +7114,10 @@
+             .collect()
+             .await;
+         assert_eq!(output, [5, 6]);
++        assert!(matches!(
++            next_terminal(&mut terminal_events).await,
++            ClassifierObservation::Completed(_)
++        ));
+         let sent = WorkerWithDpRank::new(
+             *dispatch.worker_ids.lock().unwrap().last().unwrap(),
+             dispatch.ranks.lock().unwrap().last().unwrap().unwrap(),
+@@ -7122,14 +7141,19 @@
+             "tokens": output, "nativeBookings": native_bookings, "inputs": measured}),
+         );
+     }
+-    let mut load_races = Vec::new();
++    let mut recoveries = Vec::new();
+     let active_counts = || {
+         scheduler
+             .observe_rank_load_pair([home, peer], tokio::time::Instant::now())
+             .unwrap()
+             .map(|rank| rank.active_requests)
+     };
+-    for label in ["home_drained", "peer_became_busy"] {
++    for label in [
++        "home_drained",
++        "peer_became_busy",
++        "cancelled",
++        "eviction_after_booking",
++    ] {
+         let add_load = |id: &str, worker| {
+             scheduler.add_request_admitted(SequenceRequest {
+                 request_id: id.to_string(),
+@@ -7142,6 +7166,8 @@
+         };
+         add_load("load-race-home", home).await.unwrap();
+         let request = offer(label, false);
++        let context = request.context().clone();
++        let classified_before = calls.load(Ordering::Relaxed);
+         let plan = candidate
+             .plan_kv_route(
+                 &request,
+@@ -7153,6 +7179,8 @@
+             .unwrap();
+         assert_eq!(plan.worker(), peer);
+         assert!(plan.retained_check.is_some());
++        let old_booking = plan.cleanup.lifecycle().unwrap().booking().clone();
++        assert!(scheduler.has_booking(&old_booking));
+         let before = active_counts();
+         let send_count = dispatch.worker_ids.lock().unwrap().len();
+         let cache_versions =
+@@ -7161,42 +7189,73 @@
+         let after = Mutex::new(None);
+         let result = candidate
+             .dispatch_kv_plan_with_validation(request, plan, || async {
+-                if label == "home_drained" {
+-                    scheduler.free("load-race-home").await.unwrap();
+-                } else {
+-                    add_load("load-race-peer", peer).await.unwrap();
++                match label {
++                    "peer_became_busy" => {
++                        add_load("load-race-peer", peer).await.unwrap();
++                    }
++                    "eviction_after_booking" => publish(peer, 2, KvCacheEventData::Cleared).await,
++                    _ => scheduler.free("load-race-home").await.unwrap(),
++                }
++                if label == "cancelled" {
++                    context.stop();
+                 }
+                 *after.lock().unwrap() = Some(active_counts());
+                 Ok(())
+             })
+             .await;
+-        let mut tokens = Vec::new();
+-        let mut stale_error = false;
+-        match result {
+-            Ok(stream) => {
+-                tokens = stream
+-                    .flat_map(|chunk| {
+-                        stream::iter(chunk.data.into_iter().flat_map(|data| data.token_ids))
+-                    })
+-                    .collect()
+-                    .await;
+-            }
+-            Err(error) => {
+-                stale_error = error
+-                    .to_string()
+-                    .contains("observation changed before dispatch")
+-            }
+-        }
++
+         let after = after.into_inner().unwrap().unwrap();
+         assert_eq!(before, [1, 1]);
+         assert_eq!(
+             after,
+-            if label == "home_drained" {
+-                [0, 1]
+-            } else {
+-                [1, 2]
++            match label {
++                "peer_became_busy" => [1, 2],
++                "eviction_after_booking" => [1, 1],
++                _ => [0, 1],
+             }
+         );
++        assert!(!scheduler.has_booking(&old_booking));
++        let live_at_response = active_counts();
++        let (tokens, cancelled) = if label == "cancelled" {
++            assert!(is_cancelled(
++                &result
++                    .err()
++                    .expect("cancelled turn returned a response stream")
++            ));
++            assert!(!scheduler.has_request(label));
++            assert_eq!(live_at_response, [0, 0]);
++            assert_eq!(
++                next_terminal(&mut terminal_events).await,
++                ClassifierObservation::Aborted {
++                    cause: Some(ErrorType::Cancelled)
++                }
++            );
++            (vec![], true)
++        } else {
++            assert!(scheduler.has_request(label));
++            assert_eq!(
++                live_at_response,
++                match label {
++                    "peer_became_busy" => [2, 1],
++                    "eviction_after_booking" => [2, 0],
++                    _ => [1, 0],
++                }
++            );
++            let stream = result.unwrap();
++            let messages = stream.collect::<Vec<_>>().await;
++            assert_eq!(messages.len(), 1);
++            assert!(messages[0].error.is_none());
++            let tokens = messages[0].data.as_ref().unwrap().token_ids.clone();
++            assert_eq!(tokens, [5, 6]);
++            assert!(matches!(
++                next_terminal(&mut terminal_events).await,
++                ClassifierObservation::Completed(_)
++            ));
++            (tokens, false)
++        };
++        assert!(terminal_events.try_recv().is_err());
++        let classifications = calls.load(Ordering::Relaxed) - classified_before;
++        assert_eq!(classifications, 1);
+         let sent = {
+             let ids = dispatch.worker_ids.lock().unwrap();
+             let ranks = dispatch.ranks.lock().unwrap();
+@@ -7211,11 +7270,20 @@
+                 })
+                 .collect::<Vec<_>>()
+         };
++        let request_ids = dispatch.request_ids.lock().unwrap()[send_count..].to_vec();
++        if cancelled {
++            assert!(sent.is_empty() && request_ids.is_empty());
++        } else {
++            assert_eq!(sent, [[1, 0]]);
++            assert_eq!(request_ids, [label]);
++        }
+         let versions_unchanged = cache_versions
+             == [home, peer].map(|rank| chooser.indexer().primary_residency_version(rank));
+-        assert!(versions_unchanged);
+-        if label != "home_drained" {
++        assert_eq!(versions_unchanged, label != "eviction_after_booking");
++        if matches!(label, "peer_became_busy" | "eviction_after_booking") {
+             scheduler.free("load-race-home").await.unwrap();
++        }
++        if label == "peer_became_busy" {
+             scheduler.free("load-race-peer").await.unwrap();
+         }
+         let remaining = active_counts();
+@@ -7227,79 +7295,40 @@
+             .query_target(&session, None)
+             .unwrap();
+         assert_eq!(binding, Some(route_target(home)));
+-        load_races.push(
+-            serde_json::json!({"label": label, "before": before, "after": after,
++        recoveries.push(serde_json::json!({"label": label, "before": before, "after": after,
+             "unchangedResidency": versions_unchanged, "sent": sent, "tokens": tokens,
+-            "staleError": stale_error, "remaining": remaining, "boundHome": true}),
+-        );
++            "sendRequestIds": request_ids, "oldBookingReleased": true, "liveAtResponse": live_at_response,
++            "clientCancelled": cancelled, "terminalEvents": 1, "classifications": classifications,
++            "remaining": remaining, "boundHome": true}));
+     }
++    let next = candidate
++        .generate(offer("after_recovery", false))
++        .await
++        .unwrap();
++    let tokens: Vec<_> = next
++        .flat_map(|chunk| stream::iter(chunk.data.into_iter().flat_map(|data| data.token_ids)))
++        .collect()
++        .await;
++    assert_eq!(tokens, [5, 6]);
++    assert!(matches!(
++        next_terminal(&mut terminal_events).await,
++        ClassifierObservation::Completed(_)
++    ));
++    let next_worker = *dispatch.worker_ids.lock().unwrap().last().unwrap();
++    let next_rank = dispatch
++        .ranks
++        .lock()
++        .unwrap()
++        .last()
++        .copied()
++        .flatten()
++        .unwrap();
++    assert_eq!(WorkerWithDpRank::new(next_worker, next_rank), home);
++    assert_eq!(active_counts(), [0, 0]);
+     println!(
+-        "retained affinity load race receipt: {}",
+-        serde_json::json!({"cases": load_races})
+-    );
+-    assert!(load_races.iter().all(|row| row["staleError"] == true
+-        && row["sent"] == serde_json::json!([])
+-        && row["tokens"] == serde_json::json!([])));
+-    scheduler
+-        .add_request_admitted(SequenceRequest {
+-            request_id: "live-retained-load".into(),
+-            token_sequence: None,
+-            track_prefill_tokens: false,
+-            expected_output_tokens: None,
+-            prefill_load_hint: None,
+-            worker: home,
+-        })
+-        .await
+-        .unwrap();
+-    let request = offer("eviction_after_booking", false);
+-    let plan = candidate
+-        .plan_kv_route(
+-            &request,
+-            RequestPhase::Aggregated,
+-            None,
+-            CleanupBudget::default(),
+-        )
+-        .await
+-        .unwrap();
+-    let stale_planned_worker = plan.worker();
+-    assert_eq!(stale_planned_worker, peer);
+-    assert!(plan.retained_check.is_some());
+-    let sends_before = dispatch.worker_ids.lock().unwrap().len();
+-    publish(peer, 2, KvCacheEventData::Cleared).await;
+-    let error = candidate
+-        .dispatch_kv_plan(request, plan)
+-        .await
+-        .err()
+-        .expect("stale route must fail before dispatch");
+-    assert!(
+-        error
+-            .to_string()
+-            .contains("observation changed before dispatch")
+-    );
+-    let sends_after = dispatch.worker_ids.lock().unwrap().len();
+-    assert_eq!(sends_before, sends_after);
+-    scheduler.free("live-retained-load").await.unwrap();
+-    let loads = potential_loads(&candidate).await;
+-    let bookings: usize = [home, peer]
+-        .into_iter()
+-        .map(|worker| active_requests_for(&loads, worker.worker_id, worker.dp_rank))
+-        .sum();
+-    assert_eq!(bookings, 0);
+-    let stale_binding = candidate
+-        .affinity
+-        .as_ref()
+-        .unwrap()
+-        .query_target(&session, None)
+-        .unwrap()
+-        .unwrap();
+-    assert_eq!(stale_binding, route_target(home));
+-    println!(
+-        "live retained affinity receipt: {}",
+-        serde_json::json!({
+-        "schemaVersion": 1, "kind": "live-retained-affinity", "cases": records, "marginMs": margin_ms,
+-        "stalePlannedWorker": normalize(stale_planned_worker), "staleObservedWorkerSends": sends_after - sends_before,
+-        "remainingBookings": bookings, "bindingAfterStale": normalize(WorkerWithDpRank::new(stale_binding.worker_id, stale_binding.dp_rank.unwrap())),
+-        })
++        "retained affinity home recovery receipt: {}",
++        serde_json::json!({"recoveries": recoveries, "stableRoutes": records,
++            "nextTurn": {"sent": [normalize(home), next_rank], "tokens": tokens, "remaining": active_counts()}})
+     );
+     drop(candidate);
+     drop(baseline);
+diff --git a/lib/router/session-affinity/src/lib.rs b/lib/router/session-affinity/src/lib.rs
+--- a/lib/router/session-affinity/src/lib.rs
++++ b/lib/router/session-affinity/src/lib.rs
+@@ -234,11 +234,33 @@
+ }
+
+ /// One ranked dispatch authorized by the host's current routing decision.
+-/// It owns the original hold and cannot be reused or retargeted.
++/// It owns the original hold and can give up its alternate for that home.
+ pub struct RetainedAffinityDispatch {
+     bound: AffinityTarget,
+     alternate: AffinityTarget,
+     lease: AffinityLease,
++}
++
++impl RetainedAffinityDispatch {
++    pub fn home(&self) -> AffinityTarget {
++        self.bound
++    }
++
++    /// Give up the alternate before any send while keeping the original ranked hold.
++    pub fn restore_home(mut self) -> Result<Self, AffinityError> {
++        if !self
++            .lease
++            .coordinator
++            .upgrade()
++            .is_some_and(|table| self.lease.still_holds(&table, self.bound))
++        {
++            return Err(AffinityError::InvalidArgument(
++                "session binding changed before returning the dispatch home".into(),
++            ));
++        }
++        self.alternate = self.bound;
++        Ok(self)
++    }
+ }
+
+ impl Hold {
+@@ -1269,6 +1291,35 @@
+     }
+
+     #[tokio::test]
++    async fn retained_dispatch_restores_only_a_current_home() {
++        let table = table();
++        let home = AffinityTarget::new(7, Some(0));
++        let peer = AffinityTarget::new(9, Some(2));
++        drop(initialize(&table).commit(home).unwrap());
++        let acquire = async || {
++            table
++                .authorize_retained_dispatch(table.acquire("s", None).await.unwrap(), peer)
++                .unwrap()
++        };
++        let restored = acquire().await.restore_home().unwrap();
++        drop(table.commit_retained_dispatch(restored, home).unwrap());
++        assert_eq!(table.lease_count("s"), Some(0));
++
++        let stale = acquire().await;
++        let newer = AffinityVersion {
++            sequence: u64::MAX - 1,
++            writer_id: 7,
++        };
++        assert_eq!(
++            table.apply_replica_update("s".into(), peer, newer),
++            ReplicaApplyOutcome::ReplacedNewer
++        );
++        assert!(stale.restore_home().is_err());
++        assert_eq!(table.query_target("s", None).unwrap(), Some(peer));
++        assert_eq!(table.lease_count("s"), Some(0));
++    }
++
++    #[tokio::test]
+     async fn retained_dispatch_rejects_wrong_rank_and_stock_rejects_a_peer() {
+         let table = table();
+         let home = AffinityTarget::new(7, Some(0));

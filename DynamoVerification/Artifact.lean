@@ -366,15 +366,23 @@ def checkPrimaryRouteResidency (input : Json) : Verdict :=
       [("indexers", toJson (indexers.map fun (threads, passed) =>
         Json.mkObj [("threads", toJson threads), ("passed", toJson passed)]))], none⟩
 
+private def liveAffinityTurns (input : Json) (key : String) : Except String (List SessionRouting.LivePolicyTurn) :=
+  rows input key fun row => do
+    let inputs ← rows row "inputs" fun item => do
+      return SessionRouting.LivePolicySample.mk (← field item "worker") (← field item "active")
+        (← field item "cachedBlocks") (← field item "lowerMs") (← field item "upperMs")
+    return SessionRouting.LivePolicyTurn.mk (← field row "label") (← field row "sent")
+      (← field row "rank") (← field row "bound") (← field row "tokens") (← field row "nativeBookings") inputs
+
+private def liveAffinityControlsPass (cases : List SessionRouting.LivePolicyTurn) : Bool :=
+  cases.map (·.label) == ["baseline_busy", "candidate_busy", "explicit_pin", "next_turn"] &&
+    cases.map (·.sent) == [1, 2, 1, 1] && cases.map (·.inputs.length) == [0, 2, 0, 2] &&
+    cases.all (·.conforms 2)
+
 def checkLiveRetainedAffinity (input : Json) : Verdict :=
   let decoded : Except String (List SessionRouting.LivePolicyTurn × Nat × List Nat) := do
     header input "live-retained-affinity"
-    let cases ← rows input "cases" fun row => do
-      let inputs ← rows row "inputs" fun item => do
-        return SessionRouting.LivePolicySample.mk (← field item "worker") (← field item "active")
-          (← field item "cachedBlocks") (← field item "lowerMs") (← field item "upperMs")
-      return SessionRouting.LivePolicyTurn.mk (← field row "label") (← field row "sent")
-        (← field row "rank") (← field row "bound") (← field row "tokens") (← field row "nativeBookings") inputs
+    let cases ← liveAffinityTurns input "cases"
     let late ← ["stalePlannedWorker", "staleObservedWorkerSends", "remainingBookings", "bindingAfterStale"].mapM
       (field input ·)
     return (cases, ← field input "marginMs", late)
@@ -384,9 +392,7 @@ def checkLiveRetainedAffinity (input : Json) : Verdict :=
     let details := [("checkedTurns", toJson cases.length),
       ("peerTurns", toJson (cases.filter (·.sent == 2)).length),
       ("lateEviction", toJson late)]
-    if margin == 2 && late == [2, 0, 0, 1] &&
-        cases.map (·.label) == ["baseline_busy", "candidate_busy", "explicit_pin", "next_turn"] &&
-        cases.map (·.inputs.length) == [0, 2, 0, 2] && cases.all (·.conforms margin) then
+    if margin == 2 && late == [2, 0, 0, 1] && liveAffinityControlsPass cases then
       ⟨.accepted, "native_affinity_inputs_and_late_eviction_conform", details, none⟩
     else
       ⟨.rejected, "native_affinity_inputs_or_late_eviction_mismatched", details, none⟩
@@ -430,6 +436,58 @@ def checkAffinityDispatchLoad (input : Json) : Verdict :=
     else
       ⟨.rejected, "dispatch_load_race_or_repeat_mismatched", [], none⟩
   | .ok _ => ⟨.rejected, "dispatch_load_build_controls_or_start_count_mismatched", [], none⟩
+
+private structure AffinityHomeRecoveryCase where
+  label : String
+  before : List Nat
+  after : List Nat
+  unchangedResidency : Bool
+  sent : List (List Nat)
+  tokens : List Nat
+  sendRequestIds : List String
+  oldBookingReleased : Bool
+  liveAtResponse : List Nat
+  clientCancelled : Bool
+  terminalEvents : Nat
+  classifications : Nat
+  remaining : List Nat
+  boundHome : Bool
+  deriving BEq, FromJson
+
+private def expectedHomeRecovery (label : String) (after live : List Nat)
+    (unchanged cancelled : Bool) : AffinityHomeRecoveryCase :=
+  ⟨label, [1, 1], after, unchanged, (if cancelled then [] else [[1, 0]]),
+    (if cancelled then [] else [5, 6]), (if cancelled then [] else [label]), true, live,
+    cancelled, 1, 1, [0, 0], true⟩
+
+def checkAffinityHomeRecovery (input : Json) : Verdict :=
+  let decoded : Except String (Bool × List AffinityDispatchLoadCase ×
+      List (List AffinityHomeRecoveryCase × Bool)) := do
+    header input "native-affinity-home-recovery"
+    let arch : String ← field input "architecture"
+    let patchSha : String ← field input "homeRecoveryPatchSha256"
+    let runs ← rows input "runs" fun run => do
+      let stable := liveAffinityControlsPass (← liveAffinityTurns run "stableRoutes")
+      let next : Json ← field run "nextTurn"
+      let nextFields : List (List Nat) ← ["sent", "tokens", "remaining"].mapM (field next)
+      return (← field run "recoveries", stable && nextFields == [[1, 0], [5, 6], [0, 0]])
+    return (arch == "x86_64" && RouteCalibration.isDigest patchSha, ← field input "rejectionControl", runs)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (true, control, [(first, true), (second, true)]) =>
+    let rejected (label : String) (after : List Nat) : AffinityDispatchLoadCase :=
+      ⟨label, [1, 1], after, true, [], [], true, [0, 0], true⟩
+    let expected := [expectedHomeRecovery "home_drained" [0, 1] [1, 0] true false,
+      expectedHomeRecovery "peer_became_busy" [1, 2] [2, 1] true false,
+      expectedHomeRecovery "cancelled" [0, 1] [0, 0] true true,
+      expectedHomeRecovery "eviction_after_booking" [1, 1] [2, 0] false false]
+    if control == [rejected "home_drained" [0, 1], rejected "peer_became_busy" [1, 2]] &&
+        first == expected && second == expected then
+      ⟨.accepted, "stale_affinity_turn_recovers_at_home_once", [("freshStarts", toJson (2 : Nat)),
+        ("recoveredRequests", toJson (6 : Nat)), ("cancelledWithoutDispatch", toJson (2 : Nat))], none⟩
+    else
+      ⟨.rejected, "home_recovery_does_not_match_the_observed_queue_or_request", [], none⟩
+  | .ok _ => ⟨.rejected, "home_recovery_build_controls_or_start_count_mismatched", [], none⟩
 
 def checkAffinityCalibration (input : Json) : Verdict :=
   let decoded : Except String RouteCalibration.Plan := do

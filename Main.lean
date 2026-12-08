@@ -13,7 +13,8 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-dspark-crossover <receipt.json> | dyno-lean check-live-route-pair-observation <receipt.json>" ++
   " | dyno-lean check-primary-route-residency <receipt.json> | dyno-lean check-live-retained-affinity <receipt.json>" ++
   " | dyno-lean check-affinity-calibration <receipt.json> | dyno-lean check-affinity-wheel-readback <architecture> <receipt.json>" ++
-  " | dyno-lean check-affinity-http-crossover <receipt.json> | dyno-lean check-affinity-dispatch-load <receipt.json>"
+  " | dyno-lean check-affinity-http-crossover <receipt.json> | dyno-lean check-affinity-dispatch-load <receipt.json>" ++
+  " | dyno-lean check-affinity-home-recovery <receipt.json>"
 
 private def readFile (path : String) : IO (Except String String) := do
   try
@@ -86,6 +87,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-primary-route-residency", path] => return (← readArtifact path).map checkPrimaryRouteResidency
   | ["check-live-retained-affinity", path] => return (← readArtifact path).map checkLiveRetainedAffinity
   | ["check-affinity-dispatch-load", path] => return (← readArtifact path).map checkAffinityDispatchLoad
+  | ["check-affinity-home-recovery", path] => return (← readArtifact path).map checkAffinityHomeRecovery
   | ["check-affinity-calibration", path] => return (← readArtifact path).map checkAffinityCalibration
   | ["check-affinity-http-crossover", path] => return (← readArtifact path).map checkAffinityHttpCrossover
   | ["check-affinity-wheel-readback", architecture, path] =>
