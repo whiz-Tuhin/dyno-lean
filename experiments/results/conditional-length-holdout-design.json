@@ -1,0 +1,50 @@
+{
+  "allocatedGpus": 4,
+  "arm64PatchedRuntimeSha256": null,
+  "armsInOrder": [
+    "baseline",
+    "routerOnly",
+    "joint",
+    "engineOnly"
+  ],
+  "artifacts": {
+    "lean-workload.json": "ffbd97f73a1564a3a033f6e1314d47bcfdf37bc72145a083f88e901d1fbc10ba",
+    "offers.json": "5b07147c96e76840b1bcabb94ca3a7fe0022fb1e19736a2c22474cb2aa20dec7"
+  },
+  "candidateFrontendConfig": {
+    "decode_busy_threshold": 0.25,
+    "policy": "prefill_load",
+    "prefill_busy_threshold": 0.05
+  },
+  "concurrency": 768,
+  "kind": "gb300-conditional-length-holdout-design",
+  "lengthTransitions": {
+    "256->256": 170,
+    "256->64": 190,
+    "64->256": 190,
+    "64->64": 169
+  },
+  "offers": 720,
+  "offersByLength": {
+    "256": 360,
+    "64": 360
+  },
+  "patchSha256": "29cbe0d9b555b310687b8b7ea905899ad6afdd964a012ceed505dcefc7d5374b",
+  "referenceCaptureSha256": "9d6c6850e00f3df96a520240c4d980d917641988dd52f50ce166f5f4a06b97f1",
+  "schemaVersion": 1,
+  "shuffleSeed": "gb300-conditional-length-holdout-v1",
+  "sourceModelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+  "sourcePlanSha256": "fa6c0378cc20b717b43cbbeee5daf938778c71508d886cafd4b2544b712dd154",
+  "sourceReceiptSha256": "742d25db35cd518412ddb775368ede91f2ae9d020e52705c8a9da6595940ecfc",
+  "sourceRuntimeInputSha256": {
+    "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+    "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+    "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+  },
+  "staticFrontendConfig": {
+    "decode_busy_threshold": 0.25,
+    "policy": "experimental_short_prompt"
+  },
+  "usedGpus": 2,
+  "windowUs": 10500000
+}

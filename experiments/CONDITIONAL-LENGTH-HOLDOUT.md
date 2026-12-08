@@ -1,0 +1,35 @@
+# Does busy-prefill routing beat a short-prompt rule?
+
+On GB300 job 4083256 every 64-token prompt bypassed the prefill worker, and every 256-token prompt used it. The input schedule alternated lengths throughout. The load policy improved exact-output SLO attainment in both orders, but its realized decisions were identical to a rule that placed short prompts on the decoder. All 2,880 completed request-end records reported zero cached tokens. [Measured ABBA receipt](results/gb300-conditional-routes-4083256.json)
+
+## Two policies on the same build
+
+A is an experimental rule that proposes local prefill when the raw prompt has fewer than 128 tokens. B is the measured stock `prefill_load` rule with a 0.05 prefill threshold. Both pass through the stock 0.25 projected decode-occupancy guard. Unknown or excessive decoder load denies a proposed bypass. Each arm uses the same patched frontend and native wheel, the same prefill and decode workers at 512 tokens, and the same stock vLLM image with prefix caching disabled. The patch adds one policy choice and leaves the existing policy implementations intact. [Experimental source patch](patches/conditional-static-short-holdout.patch)
+
+The pinned frontend offers `isl_bounding`, which tests effective input length and a strict cache-relative ratio. Cold prompts have ratio 1.0, and 1.0 is the largest allowed frontend setting. An absolute threshold of 128 with that ratio would send both lengths remotely. The stock configuration therefore cannot realize this cold static control. [Pinned policy](../vendor/dynamo/lib/router/worker-selection/src/conditional_disagg.rs) · [Frontend validation](../vendor/dynamo/components/src/dynamo/frontend/frontend_args.py)
+
+## Workload and score
+
+For each consecutive group of eight original offers, the staged workload sorts offer identities by a seeded SHA-256 digest and reassigns them to the original arrival slots. Every group retains four short and four long prompts. Every original request ID carries its original prompt, generation limit, and reference token digest. Warm both policies with the same first eight shuffled requests. The schedule has 169 short→short, 190 short→long, 190 long→short, and 170 long→long transitions. Its 720 offers, 72 requests/s, 10.5-second observation window, and SLOs match the previous allocation. [Workload digests](results/conditional-length-holdout-design.json)
+
+Run four fresh starts on the same exclusive GB300 node in static, load, load, static order. Use two serving GPUs and divide goodput by all four allocated GPUs. Freeze the Python package and native binary hash for **both** policies before hardware measurement. The fixture currently has no patched ARM64 wheel digest and cannot yet qualify a GPU result. The staged Lean workload uses the same engine identity for all four starts. Primary endpoint is the candidate-minus-static change in exact-output qualifying offers in each order. SLO budgets are 150 ms TTFT from scheduled arrival, 30 ms mean ITL, and 400 ms completion. Report p95 TTFT and mean ITL, dispatch delay, failures, and global reference mismatches for every offered arm.
+
+## Separating the explanations
+
+- Verify each offer's actual route using its native request ID, registered workers, and successful INFO dispatch spans. Reconcile NIXL transfers and local/external prompt token totals for each worker. The static arm must never send a long prompt locally. A short static prompt sent remotely needs a separately attributed guard denial before interpreting it as a departure from the length rule. Default INFO records do not distinguish guard veto from other declines. Keep any additional decision-level diagnostic in an untimed calibration.
+- Tabulate short and long offers by previous length and by both policies' routes for the same ID, separately for each comparison. If the routes diverge within a length and the load policy improves exact qualification in both orders with intact quality, the length-only explanation loses support on this trace. Agreement across policies leaves routing attribution unresolved, even if the two runs have different timings.
+- If routes diverge and the static rule scores at least as well in both orders, the experiment supplies no evidence that adapting to prefill load improves this workload. Reversed effects across orders are inconclusive. Treat matched-dispatch subsets as descriptive because other requests affect each request's latency. An independent allocation and seed are needed before generalizing a positive result.
+
+## Reproduction
+
+From the repository root, create a fresh local directory for each command.
+
+```bash
+python3 -m experiments.prepare_conditional_length_holdout \
+  .lake/agent-campaign/gb300-conditional-routes/4083256/captures/plan.json \
+  .lake/conditional-length-design-replay
+bash experiments/ops/conditional_length_replay.sh \
+  .lake/conditional-length-router-replay .lake/conditional-length-router-replay.json
+```
+
+The process-local Rust fixture passed all 24 cases. Below the decoder guard, the static and load policies disagreed on idle-prefill short prompts and busy-prefill long prompts. Above the guard, both routed remotely. The stock `isl_bounding` policy routed all eight of its cold cases remotely. Each case identified the destination workers, verified the handoff and rejected swapped worker IDs. The mock decoder returned one synthetic token. [Physical dispatch receipt](results/conditional-length-load-router-replay.json) · [Native fixture](conditional_length_replay.rs)

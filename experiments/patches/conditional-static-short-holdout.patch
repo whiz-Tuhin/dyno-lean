@@ -1,0 +1,65 @@
+--- a/lib/router/worker-selection/src/conditional_disagg.rs
++++ b/lib/router/worker-selection/src/conditional_disagg.rs
+@@ -29,6 +29,8 @@
+     /// Bypass when effective ISL is below both the absolute and ratio thresholds.
+     #[default]
+     IslBounding,
++    /// Experimental raw input length control for the fixed 64/256-token holdout.
++    ExperimentalShortPrompt,
+     /// Bypass when the chosen prefill worker is over the prefill-busy line.
+     PrefillLoad,
+     /// Bypass when either `isl_bounding` or `prefill_load` would bypass.
+@@ -39,6 +41,7 @@
+     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+         match self {
+             Self::IslBounding => f.write_str("isl_bounding"),
++            Self::ExperimentalShortPrompt => f.write_str("experimental_short_prompt"),
+             Self::PrefillLoad => f.write_str("prefill_load"),
+             Self::IslOrLoad => f.write_str("isl_or_load"),
+         }
+@@ -51,6 +54,7 @@
+     fn from_str(s: &str) -> Result<Self, Self::Err> {
+         match s {
+             "isl_bounding" => Ok(Self::IslBounding),
++            "experimental_short_prompt" => Ok(Self::ExperimentalShortPrompt),
+             "prefill_load" => Ok(Self::PrefillLoad),
+             "isl_or_load" => Ok(Self::IslOrLoad),
+             _ => Err(format!(
+@@ -171,6 +175,7 @@
+         return Box::new(IslBoundingPolicy::disabled());
+     };
+     match config.policy {
++        ConditionalDisaggPolicyKind::ExperimentalShortPrompt => Box::new(ExperimentalShortPrompt(config.enabled)),
+         ConditionalDisaggPolicyKind::IslBounding => {
+             Box::new(IslBoundingPolicy::from_config(config))
+         }
+@@ -178,6 +183,19 @@
+             Box::new(PrefillLoadPolicy::from_config(config))
+         }
+         ConditionalDisaggPolicyKind::IslOrLoad => Box::new(IslOrLoadPolicy::from_config(config)),
++    }
++}
++
++struct ExperimentalShortPrompt(bool);
++
++#[async_trait]
++impl ConditionalDisaggPolicy for ExperimentalShortPrompt {
++    fn is_enabled(&self) -> bool {
++        self.0
++    }
++
++    async fn should_bypass_remote_prefill(&self, input: ConditionalDisaggDecisionInput) -> bool {
++        self.0 && input.prompt_tokens < 128
+     }
+ }
+ 
+--- a/components/src/dynamo/common/configuration/groups/kv_router_args.py
++++ b/components/src/dynamo/common/configuration/groups/kv_router_args.py
+@@ -82,6 +82,7 @@
+ 
+ CONDITIONAL_DISAGG_POLICY_CHOICES: tuple[str, ...] = (
+     "isl_bounding",
++    "experimental_short_prompt",
+     "prefill_load",
+     "isl_or_load",
+ )
