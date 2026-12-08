@@ -2,6 +2,8 @@
 
 This track measures Dynamo on Vera Rubin with production-scale models. AgentX and AgentPerf v2 have their own workload rules and metrics. General serving candidates must also transfer to a workload held out from tuning. Keep the GPU allocation, model revision, precision, engine build, inputs, and quality policy fixed within each pair.
 
+The [priority model experiments](PRIORITY-MODELS.md) track the current Kimi K3.1 Pro, MiniMax M4, GLM-5 and DeepSeek V4.1 Flash work, including the staged Kimi decode placement comparison.
+
 | Track | First comparison | Evidence required |
 | --- | --- | --- |
 | DeepSeek V4.1 Flash bring-up | One Rubin tray, one TP4 vLLM worker behind Dynamo. Confirm the sealed image, model, GPU placement and natural generation on a bounded request set. | Completed HTTP requests, loaded versions and GPU inventory. This qualifies the runtime for a matched serving pair. |

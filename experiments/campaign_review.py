@@ -28,7 +28,7 @@ AREA_CONCURRENCY = 2
 SOLIS_CORE = "compute/solis/solis-auto-core@056347cb3f542370b8bcd24a182e2e9d160993f9"
 AREAS = {
     "modelling": (
-        {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md", "VERA-RUBIN.md"},
+        {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md", "VERA-RUBIN.md", "PRIORITY-MODELS.md"},
         """From the supplied traces or comparisons, name the workload, the measured floor at its operating
 point, and a quantitative ceiling or gap with explicit assumptions and units. Keep simulation and
 component evidence at their own scope. Reassess one parked avenue using its own best configuration
@@ -36,7 +36,7 @@ and identify a calibration or held-out comparison that would change the ranking.
     ),
     "kernels": (
         {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "VERA-RUBIN.md", "SGLANG-GRAPH-PADDING.md",
-         "SGLANG-COMPACT-SERVING.md"},
+         "SGLANG-COMPACT-SERVING.md", "PRIORITY-MODELS.md"},
         """Identify one observable kernel, GPU scheduling, or host-to-device bottleneck at a recorded
 shape. Separate instrumented observations from hypotheses about occupancy, launch, memory or
 communication costs. Cite the runtime configuration and the evidence that the mechanism engaged.
@@ -45,7 +45,8 @@ A/B that would distinguish the causes and what signal it must collect.""",
     ),
     "serving": (
         {"DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md",
-         "CONDITIONAL-LENGTH-HOLDOUT.md", "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md"},
+         "CONDITIONAL-LENGTH-HOLDOUT.md", "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md",
+         "PRIORITY-MODELS.md"},
         """Choose one measurable prefill/decode, admission, routing, or KV transfer question. Tie it
 to the verified request and attempt events and name where coverage is missing. Propose the smallest
 matched baseline/candidate comparison with fixed offers, same runtime and allocation, engagement,
@@ -130,7 +131,8 @@ def review_inputs(state: Path) -> list[Path]:
                                          "LIVE-SERVING.md", "VERA-RUBIN.md", "CONDITIONAL-LENGTH-HOLDOUT.md",
                                          "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md",
                                          "SGLANG-GRAPH-PADDING.md", "SGLANG-COMPACT-SERVING.md",
-                                         "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md")]
+                                         "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md",
+                                         "PRIORITY-MODELS.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
@@ -391,6 +393,9 @@ the exception in the independent repeat and distinguish path engagement from a s
 Audit which avenues were parked or closed, what current evidence supports their bounds, and whether
 a fixable software overhead was priced as a limit. Identify which area's highest-upside question
 needs an owner or stronger evidence. Select one falsifiable next experiment across the areas.
+Use the archived PRIORITY-MODELS.md lane evidence. Prefer an unblocked Kimi K3.1 Pro, MiniMax M4,
+GLM-5.3, or DeepSeek V4.1 Flash experiment over a new Qwen hardware holdout. Where a frontier model
+requires capability or quality evidence, name its smallest qualifying check and keep proxy measurements scoped.
 Prefer measurable prefill/decode handoff, GPU scheduling, and SLO goodput. Name the smallest proof
 or replay check, the engagement signal for the changed path, the matched baseline/candidate, the
 metric, and the GPU escalation gate. Name an A/A or reversed crossover where drift could explain

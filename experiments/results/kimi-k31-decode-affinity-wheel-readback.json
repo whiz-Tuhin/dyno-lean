@@ -1,0 +1,21 @@
+{
+  "kind": "kimi-k31-pinned-wheel-flag-readback",
+  "schemaVersion": 1,
+  "historicalBaselineJobId": "163489",
+  "wheelFilename": "ai_dynamo-1.8.0.dev20261123-py3-none-any.whl",
+  "wheelSha256": "df9da1592595b50677df8eafc0578afbe5e86c2c9c9aa44f792eeab22268f820",
+  "parserSha256": "a2d87b8df8a5d9cb3736b50631002801d4e8dbe403c9fbbaaed47284a3bfdfe2",
+  "utilitySha256": "a543242e9362c88493ea7aafc3470e7e86081490e0330a5ac460db2da11a4e11",
+  "arms": {
+    "baseline": {
+      "conversation_affinity": false,
+      "conversation_affinity_dp_rank_source": "engine"
+    },
+    "candidate": {
+      "conversation_affinity": true,
+      "conversation_affinity_dp_rank_source": "engine"
+    }
+  },
+  "scope": "isolated argparse calls from the pinned wheel",
+  "engineExecution": false
+}

@@ -11,5 +11,6 @@ import DynamoVerification.Picker
 import DynamoVerification.Projection
 import DynamoVerification.ProjectionFusion
 import DynamoVerification.Trace
+import DynamoVerification.TierQueueRouting
 import DynamoVerification.TransferChoice
 import DynamoVerification.TransferOrder
