@@ -26,6 +26,7 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_sglang_graph_smoke import PREFIX as SGLANG_GRAPH
+from .collect_sglang_graph_smoke import GRAPH_PADDING_PREFIX as SGLANG_GRAPH_PADDING
 from .collect_sglang_graph_smoke import LOADED_STEP_TRACE_PREFIX as SGLANG_LOADED_STEP_TRACE
 from .collect_sglang_graph_smoke import PEER_REPLAY_PREFIX as SGLANG_PEER_REPLAY
 from .collect_sglang_graph_smoke import STEP_TRACE_PREFIX as SGLANG_STEP_TRACE
@@ -539,6 +540,7 @@ def snapshot(state: Path) -> dict:
         (SGLANG_STEP_TRACE, "GB300 SGLang token differences by graph replay bucket"),
         (SGLANG_LOADED_STEP_TRACE, "GB300 SGLang token differences under continuous arrivals"),
         (SGLANG_PEER_REPLAY, "GB300 SGLang token differences with a controlled peer swap"),
+        (SGLANG_GRAPH_PADDING, "GB300 SGLang token differences with nine vs twelve graph slots"),
     ):
         for order in ("abba", "baab"):
             namespace = prefix + order

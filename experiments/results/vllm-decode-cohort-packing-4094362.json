@@ -1,0 +1,1549 @@
+{
+  "kind": "decode-cohort-packing-replay",
+  "schemaVersion": 1,
+  "sensitivity": [
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 17371.428571428572,
+            "p95ReadyToFirstUs": 27405,
+            "p95TtftUs": 69373
+          },
+          "decisionReasons": {
+            "alternation": 794,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 386,
+            "packing": 0
+          },
+          "forwards": 1180,
+          "long": {
+            "p95MeanItlUs": 17371.428571428572,
+            "p95ReadyToFirstUs": 29266,
+            "p95TtftUs": 71106
+          },
+          "maxReadyOffers": 4,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 17371.428571428572,
+            "p95ReadyToFirstUs": 22283,
+            "p95TtftUs": 58507
+          },
+          "singletonForwards": 574
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 19085.714285714286,
+            "p95ReadyToFirstUs": 23514,
+            "p95TtftUs": 66190
+          },
+          "decisionReasons": {
+            "alternation": 486,
+            "bounded-wait": 153,
+            "first-ready": 172,
+            "one-ready": 375,
+            "packing": 0
+          },
+          "forwards": 1186,
+          "long": {
+            "p95MeanItlUs": 18057.14285714286,
+            "p95ReadyToFirstUs": 24734,
+            "p95TtftUs": 70326
+          },
+          "maxReadyOffers": 4,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 20857.14285714286,
+            "p95ReadyToFirstUs": 16848,
+            "p95TtftUs": 52573
+          },
+          "singletonForwards": 583
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 20857.14285714286,
+            "p95ReadyToFirstUs": 24882,
+            "p95TtftUs": 69373
+          },
+          "decisionReasons": {
+            "alternation": 114,
+            "bounded-wait": 277,
+            "first-ready": 157,
+            "one-ready": 323,
+            "packing": 305
+          },
+          "forwards": 1176,
+          "long": {
+            "p95MeanItlUs": 19200.0,
+            "p95ReadyToFirstUs": 25605,
+            "p95TtftUs": 72922
+          },
+          "maxReadyOffers": 4,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 167,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 22685.714285714286,
+            "p95ReadyToFirstUs": 17699,
+            "p95TtftUs": 53389
+          },
+          "singletonForwards": 510
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 12000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 0,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 4000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 17428.571428571428,
+            "p95ReadyToFirstUs": 27732,
+            "p95TtftUs": 74601
+          },
+          "decisionReasons": {
+            "alternation": 788,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 375,
+            "packing": 0
+          },
+          "forwards": 1163,
+          "long": {
+            "p95MeanItlUs": 17428.571428571428,
+            "p95ReadyToFirstUs": 28298,
+            "p95TtftUs": 75878
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 17428.571428571428,
+            "p95ReadyToFirstUs": 26493,
+            "p95TtftUs": 62482
+          },
+          "singletonForwards": 551
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 19028.571428571428,
+            "p95ReadyToFirstUs": 23379,
+            "p95TtftUs": 70459
+          },
+          "decisionReasons": {
+            "alternation": 504,
+            "bounded-wait": 128,
+            "first-ready": 170,
+            "one-ready": 373,
+            "packing": 0
+          },
+          "forwards": 1175,
+          "long": {
+            "p95MeanItlUs": 18057.14285714286,
+            "p95ReadyToFirstUs": 23912,
+            "p95TtftUs": 72334
+          },
+          "maxReadyOffers": 4,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 19200.0,
+            "p95ReadyToFirstUs": 16993,
+            "p95TtftUs": 56748
+          },
+          "singletonForwards": 566
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 20742.85714285714,
+            "p95ReadyToFirstUs": 24194,
+            "p95TtftUs": 71478
+          },
+          "decisionReasons": {
+            "alternation": 132,
+            "bounded-wait": 263,
+            "first-ready": 156,
+            "one-ready": 320,
+            "packing": 302
+          },
+          "forwards": 1173,
+          "long": {
+            "p95MeanItlUs": 19542.85714285714,
+            "p95ReadyToFirstUs": 27692,
+            "p95TtftUs": 74082
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 164,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 21085.714285714286,
+            "p95ReadyToFirstUs": 16509,
+            "p95TtftUs": 57215
+          },
+          "singletonForwards": 516
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 12000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 12000,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 4000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 21771.428571428572,
+            "p95ReadyToFirstUs": 33590,
+            "p95TtftUs": 76563
+          },
+          "decisionReasons": {
+            "alternation": 734,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 221,
+            "packing": 0
+          },
+          "forwards": 955,
+          "long": {
+            "p95MeanItlUs": 21771.428571428572,
+            "p95ReadyToFirstUs": 35256,
+            "p95TtftUs": 79163
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 21771.428571428572,
+            "p95ReadyToFirstUs": 25622,
+            "p95TtftUs": 61630
+          },
+          "singletonForwards": 307
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 23314.285714285714,
+            "p95ReadyToFirstUs": 30056,
+            "p95TtftUs": 72830
+          },
+          "decisionReasons": {
+            "alternation": 383,
+            "bounded-wait": 180,
+            "first-ready": 193,
+            "one-ready": 200,
+            "packing": 0
+          },
+          "forwards": 956,
+          "long": {
+            "p95MeanItlUs": 23257.14285714286,
+            "p95ReadyToFirstUs": 30712,
+            "p95TtftUs": 76763
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 23971.428571428572,
+            "p95ReadyToFirstUs": 22139,
+            "p95TtftUs": 58096
+          },
+          "singletonForwards": 304
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 25828.571428571428,
+            "p95ReadyToFirstUs": 30304,
+            "p95TtftUs": 75230
+          },
+          "decisionReasons": {
+            "alternation": 142,
+            "bounded-wait": 229,
+            "first-ready": 177,
+            "one-ready": 179,
+            "packing": 228
+          },
+          "forwards": 955,
+          "long": {
+            "p95MeanItlUs": 24200.0,
+            "p95ReadyToFirstUs": 31723,
+            "p95TtftUs": 78496
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 124,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 26342.85714285714,
+            "p95ReadyToFirstUs": 21400,
+            "p95TtftUs": 57163
+          },
+          "singletonForwards": 250
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 15000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 0,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 5000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 21771.428571428572,
+            "p95ReadyToFirstUs": 34682,
+            "p95TtftUs": 78534
+          },
+          "decisionReasons": {
+            "alternation": 726,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 221,
+            "packing": 0
+          },
+          "forwards": 947,
+          "long": {
+            "p95MeanItlUs": 21714.285714285714,
+            "p95ReadyToFirstUs": 36355,
+            "p95TtftUs": 81534
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 21771.428571428572,
+            "p95ReadyToFirstUs": 26585,
+            "p95TtftUs": 68078
+          },
+          "singletonForwards": 298
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 24085.714285714286,
+            "p95ReadyToFirstUs": 29544,
+            "p95TtftUs": 74668
+          },
+          "decisionReasons": {
+            "alternation": 408,
+            "bounded-wait": 146,
+            "first-ready": 183,
+            "one-ready": 209,
+            "packing": 0
+          },
+          "forwards": 946,
+          "long": {
+            "p95MeanItlUs": 22542.85714285714,
+            "p95ReadyToFirstUs": 31428,
+            "p95TtftUs": 78068
+          },
+          "maxReadyOffers": 6,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 26285.714285714286,
+            "p95ReadyToFirstUs": 21598,
+            "p95TtftUs": 60001
+          },
+          "singletonForwards": 296
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 26171.428571428572,
+            "p95ReadyToFirstUs": 30992,
+            "p95TtftUs": 79201
+          },
+          "decisionReasons": {
+            "alternation": 133,
+            "bounded-wait": 246,
+            "first-ready": 176,
+            "one-ready": 167,
+            "packing": 233
+          },
+          "forwards": 955,
+          "long": {
+            "p95MeanItlUs": 25085.714285714286,
+            "p95ReadyToFirstUs": 33532,
+            "p95TtftUs": 83068
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 126,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 26342.85714285714,
+            "p95ReadyToFirstUs": 23679,
+            "p95TtftUs": 62601
+          },
+          "singletonForwards": 248
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 15000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 12000,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 5000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 21771.428571428572,
+            "p95ReadyToFirstUs": 33440,
+            "p95TtftUs": 75696
+          },
+          "decisionReasons": {
+            "alternation": 745,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 201,
+            "packing": 0
+          },
+          "forwards": 946,
+          "long": {
+            "p95MeanItlUs": 21771.428571428572,
+            "p95ReadyToFirstUs": 35190,
+            "p95TtftUs": 79163
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 21714.285714285714,
+            "p95ReadyToFirstUs": 27355,
+            "p95TtftUs": 63030
+          },
+          "singletonForwards": 280
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 23657.14285714286,
+            "p95ReadyToFirstUs": 27856,
+            "p95TtftUs": 70563
+          },
+          "decisionReasons": {
+            "alternation": 407,
+            "bounded-wait": 167,
+            "first-ready": 192,
+            "one-ready": 182,
+            "packing": 0
+          },
+          "forwards": 948,
+          "long": {
+            "p95MeanItlUs": 23542.85714285714,
+            "p95ReadyToFirstUs": 28790,
+            "p95TtftUs": 73630
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 23771.428571428572,
+            "p95ReadyToFirstUs": 22539,
+            "p95TtftUs": 58296
+          },
+          "singletonForwards": 288
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 25885.714285714286,
+            "p95ReadyToFirstUs": 28379,
+            "p95TtftUs": 71563
+          },
+          "decisionReasons": {
+            "alternation": 154,
+            "bounded-wait": 227,
+            "first-ready": 184,
+            "one-ready": 160,
+            "packing": 224
+          },
+          "forwards": 949,
+          "long": {
+            "p95MeanItlUs": 24571.428571428572,
+            "p95ReadyToFirstUs": 29504,
+            "p95TtftUs": 75830
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 121,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 26000.0,
+            "p95ReadyToFirstUs": 21734,
+            "p95TtftUs": 57830
+          },
+          "singletonForwards": 228
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 14000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 0,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 6000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 21771.428571428572,
+            "p95ReadyToFirstUs": 32821,
+            "p95TtftUs": 77393
+          },
+          "decisionReasons": {
+            "alternation": 735,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 208,
+            "packing": 0
+          },
+          "forwards": 943,
+          "long": {
+            "p95MeanItlUs": 21771.428571428572,
+            "p95ReadyToFirstUs": 34254,
+            "p95TtftUs": 81345
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 21771.428571428572,
+            "p95ReadyToFirstUs": 25870,
+            "p95TtftUs": 66678
+          },
+          "singletonForwards": 283
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 23828.571428571428,
+            "p95ReadyToFirstUs": 26985,
+            "p95TtftUs": 74145
+          },
+          "decisionReasons": {
+            "alternation": 417,
+            "bounded-wait": 152,
+            "first-ready": 183,
+            "one-ready": 194,
+            "packing": 0
+          },
+          "forwards": 946,
+          "long": {
+            "p95MeanItlUs": 22742.85714285714,
+            "p95ReadyToFirstUs": 28004,
+            "p95TtftUs": 77612
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 25885.714285714286,
+            "p95ReadyToFirstUs": 21635,
+            "p95TtftUs": 59745
+          },
+          "singletonForwards": 284
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 26000.0,
+            "p95ReadyToFirstUs": 29032,
+            "p95TtftUs": 73545
+          },
+          "decisionReasons": {
+            "alternation": 143,
+            "bounded-wait": 233,
+            "first-ready": 175,
+            "one-ready": 148,
+            "packing": 244
+          },
+          "forwards": 943,
+          "long": {
+            "p95MeanItlUs": 24742.85714285714,
+            "p95ReadyToFirstUs": 30142,
+            "p95TtftUs": 76755
+          },
+          "maxReadyOffers": 6,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 130,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 28057.14285714286,
+            "p95ReadyToFirstUs": 24417,
+            "p95TtftUs": 63478
+          },
+          "singletonForwards": 227
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 14000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 12000,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 6000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 23942.85714285714,
+            "p95ReadyToFirstUs": 38456,
+            "p95TtftUs": 79696
+          },
+          "decisionReasons": {
+            "alternation": 715,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 142,
+            "packing": 0
+          },
+          "forwards": 857,
+          "long": {
+            "p95MeanItlUs": 23885.714285714286,
+            "p95ReadyToFirstUs": 39374,
+            "p95TtftUs": 85630
+          },
+          "maxReadyOffers": 5,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 23942.85714285714,
+            "p95ReadyToFirstUs": 29667,
+            "p95TtftUs": 65096
+          },
+          "singletonForwards": 212
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 26285.714285714286,
+            "p95ReadyToFirstUs": 31923,
+            "p95TtftUs": 75563
+          },
+          "decisionReasons": {
+            "alternation": 374,
+            "bounded-wait": 159,
+            "first-ready": 194,
+            "one-ready": 132,
+            "packing": 0
+          },
+          "forwards": 859,
+          "long": {
+            "p95MeanItlUs": 24857.14285714286,
+            "p95ReadyToFirstUs": 33246,
+            "p95TtftUs": 79963
+          },
+          "maxReadyOffers": 6,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 28571.428571428572,
+            "p95ReadyToFirstUs": 25739,
+            "p95TtftUs": 61763
+          },
+          "singletonForwards": 209
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 28742.85714285714,
+            "p95ReadyToFirstUs": 31907,
+            "p95TtftUs": 76830
+          },
+          "decisionReasons": {
+            "alternation": 137,
+            "bounded-wait": 234,
+            "first-ready": 187,
+            "one-ready": 108,
+            "packing": 197
+          },
+          "forwards": 863,
+          "long": {
+            "p95MeanItlUs": 26114.285714285714,
+            "p95ReadyToFirstUs": 33579,
+            "p95TtftUs": 79496
+          },
+          "maxReadyOffers": 7,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 109,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 31257.14285714286,
+            "p95ReadyToFirstUs": 24139,
+            "p95TtftUs": 59896
+          },
+          "singletonForwards": 169
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 16000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 0,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 6000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 23942.85714285714,
+            "p95ReadyToFirstUs": 37723,
+            "p95TtftUs": 82545
+          },
+          "decisionReasons": {
+            "alternation": 695,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 163,
+            "packing": 0
+          },
+          "forwards": 858,
+          "long": {
+            "p95MeanItlUs": 23942.85714285714,
+            "p95ReadyToFirstUs": 38701,
+            "p95TtftUs": 87545
+          },
+          "maxReadyOffers": 6,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 23942.85714285714,
+            "p95ReadyToFirstUs": 30511,
+            "p95TtftUs": 68345
+          },
+          "singletonForwards": 206
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 26171.428571428572,
+            "p95ReadyToFirstUs": 31743,
+            "p95TtftUs": 78145
+          },
+          "decisionReasons": {
+            "alternation": 372,
+            "bounded-wait": 148,
+            "first-ready": 192,
+            "one-ready": 148,
+            "packing": 0
+          },
+          "forwards": 860,
+          "long": {
+            "p95MeanItlUs": 24914.285714285714,
+            "p95ReadyToFirstUs": 32802,
+            "p95TtftUs": 80345
+          },
+          "maxReadyOffers": 6,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 26457.14285714286,
+            "p95ReadyToFirstUs": 23565,
+            "p95TtftUs": 63878
+          },
+          "singletonForwards": 205
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 28857.14285714286,
+            "p95ReadyToFirstUs": 32899,
+            "p95TtftUs": 77412
+          },
+          "decisionReasons": {
+            "alternation": 117,
+            "bounded-wait": 239,
+            "first-ready": 178,
+            "one-ready": 111,
+            "packing": 216
+          },
+          "forwards": 861,
+          "long": {
+            "p95MeanItlUs": 27028.571428571428,
+            "p95ReadyToFirstUs": 35849,
+            "p95TtftUs": 84878
+          },
+          "maxReadyOffers": 7,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 128,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 31200.0,
+            "p95ReadyToFirstUs": 23489,
+            "p95TtftUs": 60945
+          },
+          "singletonForwards": 166
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 16000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 12000,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 6000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 30400.0,
+            "p95ReadyToFirstUs": 45590,
+            "p95TtftUs": 87296
+          },
+          "decisionReasons": {
+            "alternation": 614,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 60,
+            "packing": 0
+          },
+          "forwards": 674,
+          "long": {
+            "p95MeanItlUs": 30400.0,
+            "p95ReadyToFirstUs": 48307,
+            "p95TtftUs": 91496
+          },
+          "maxReadyOffers": 6,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 30457.14285714286,
+            "p95ReadyToFirstUs": 37888,
+            "p95TtftUs": 72763
+          },
+          "singletonForwards": 80
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 36457.142857142855,
+            "p95ReadyToFirstUs": 40190,
+            "p95TtftUs": 82563
+          },
+          "decisionReasons": {
+            "alternation": 276,
+            "bounded-wait": 145,
+            "first-ready": 193,
+            "one-ready": 54,
+            "packing": 0
+          },
+          "forwards": 668,
+          "long": {
+            "p95MeanItlUs": 31714.285714285714,
+            "p95ReadyToFirstUs": 42374,
+            "p95TtftUs": 84096
+          },
+          "maxReadyOffers": 7,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 36514.28571428572,
+            "p95ReadyToFirstUs": 31334,
+            "p95TtftUs": 66096
+          },
+          "singletonForwards": 83
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 39371.42857142857,
+            "p95ReadyToFirstUs": 42512,
+            "p95TtftUs": 85430
+          },
+          "decisionReasons": {
+            "alternation": 72,
+            "bounded-wait": 207,
+            "first-ready": 197,
+            "one-ready": 33,
+            "packing": 166
+          },
+          "forwards": 675,
+          "long": {
+            "p95MeanItlUs": 35714.28571428572,
+            "p95ReadyToFirstUs": 45179,
+            "p95TtftUs": 87630
+          },
+          "maxReadyOffers": 7,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 90,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 42685.71428571428,
+            "p95ReadyToFirstUs": 34472,
+            "p95TtftUs": 70230
+          },
+          "singletonForwards": 50
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 20000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 0,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 8000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 30457.14285714286,
+            "p95ReadyToFirstUs": 47061,
+            "p95TtftUs": 91006
+          },
+          "decisionReasons": {
+            "alternation": 614,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 61,
+            "packing": 0
+          },
+          "forwards": 675,
+          "long": {
+            "p95MeanItlUs": 30400.0,
+            "p95ReadyToFirstUs": 48442,
+            "p95TtftUs": 93606
+          },
+          "maxReadyOffers": 7,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 30457.14285714286,
+            "p95ReadyToFirstUs": 37797,
+            "p95TtftUs": 77739
+          },
+          "singletonForwards": 84
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 36228.57142857143,
+            "p95ReadyToFirstUs": 41004,
+            "p95TtftUs": 87606
+          },
+          "decisionReasons": {
+            "alternation": 284,
+            "bounded-wait": 137,
+            "first-ready": 193,
+            "one-ready": 55,
+            "packing": 0
+          },
+          "forwards": 669,
+          "long": {
+            "p95MeanItlUs": 32857.142857142855,
+            "p95ReadyToFirstUs": 42020,
+            "p95TtftUs": 91272
+          },
+          "maxReadyOffers": 7,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 36457.142857142855,
+            "p95ReadyToFirstUs": 33159,
+            "p95TtftUs": 68406
+          },
+          "singletonForwards": 80
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 36571.42857142857,
+            "p95ReadyToFirstUs": 40581,
+            "p95TtftUs": 84472
+          },
+          "decisionReasons": {
+            "alternation": 61,
+            "bounded-wait": 199,
+            "first-ready": 190,
+            "one-ready": 38,
+            "packing": 189
+          },
+          "forwards": 677,
+          "long": {
+            "p95MeanItlUs": 35428.57142857143,
+            "p95ReadyToFirstUs": 47015,
+            "p95TtftUs": 88406
+          },
+          "maxReadyOffers": 7,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 93,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 39314.28571428572,
+            "p95ReadyToFirstUs": 33573,
+            "p95TtftUs": 71339
+          },
+          "singletonForwards": 57
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 20000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 12000,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 8000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 39142.857142857145,
+            "p95ReadyToFirstUs": 60504,
+            "p95TtftUs": 100696
+          },
+          "decisionReasons": {
+            "alternation": 499,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 29,
+            "packing": 0
+          },
+          "forwards": 528,
+          "long": {
+            "p95MeanItlUs": 39142.857142857145,
+            "p95ReadyToFirstUs": 61646,
+            "p95TtftUs": 105963
+          },
+          "maxReadyOffers": 8,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 39200.0,
+            "p95ReadyToFirstUs": 50400,
+            "p95TtftUs": 86230
+          },
+          "singletonForwards": 34
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 46628.57142857143,
+            "p95ReadyToFirstUs": 50355,
+            "p95TtftUs": 91963
+          },
+          "decisionReasons": {
+            "alternation": 158,
+            "bounded-wait": 137,
+            "first-ready": 207,
+            "one-ready": 22,
+            "packing": 0
+          },
+          "forwards": 524,
+          "long": {
+            "p95MeanItlUs": 44285.71428571428,
+            "p95ReadyToFirstUs": 56504,
+            "p95TtftUs": 97896
+          },
+          "maxReadyOffers": 9,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 50228.57142857143,
+            "p95ReadyToFirstUs": 38272,
+            "p95TtftUs": 73963
+          },
+          "singletonForwards": 30
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 49885.71428571428,
+            "p95ReadyToFirstUs": 55246,
+            "p95TtftUs": 96496
+          },
+          "decisionReasons": {
+            "alternation": 38,
+            "bounded-wait": 170,
+            "first-ready": 193,
+            "one-ready": 16,
+            "packing": 113
+          },
+          "forwards": 530,
+          "long": {
+            "p95MeanItlUs": 45085.71428571428,
+            "p95ReadyToFirstUs": 60912,
+            "p95TtftUs": 108163
+          },
+          "maxReadyOffers": 9,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 60,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 50342.857142857145,
+            "p95ReadyToFirstUs": 44222,
+            "p95TtftUs": 80430
+          },
+          "singletonForwards": 21
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 24000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 0,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 12000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 39142.857142857145,
+            "p95ReadyToFirstUs": 60770,
+            "p95TtftUs": 101806
+          },
+          "decisionReasons": {
+            "alternation": 499,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 29,
+            "packing": 0
+          },
+          "forwards": 528,
+          "long": {
+            "p95MeanItlUs": 39142.857142857145,
+            "p95ReadyToFirstUs": 61578,
+            "p95TtftUs": 106539
+          },
+          "maxReadyOffers": 8,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 39200.0,
+            "p95ReadyToFirstUs": 50459,
+            "p95TtftUs": 89072
+          },
+          "singletonForwards": 34
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 46228.57142857143,
+            "p95ReadyToFirstUs": 49880,
+            "p95TtftUs": 93739
+          },
+          "decisionReasons": {
+            "alternation": 168,
+            "bounded-wait": 133,
+            "first-ready": 206,
+            "one-ready": 21,
+            "packing": 0
+          },
+          "forwards": 528,
+          "long": {
+            "p95MeanItlUs": 42857.142857142855,
+            "p95ReadyToFirstUs": 54433,
+            "p95TtftUs": 99739
+          },
+          "maxReadyOffers": 10,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 46514.28571428572,
+            "p95ReadyToFirstUs": 40210,
+            "p95TtftUs": 79539
+          },
+          "singletonForwards": 29
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 49942.857142857145,
+            "p95ReadyToFirstUs": 52948,
+            "p95TtftUs": 95939
+          },
+          "decisionReasons": {
+            "alternation": 30,
+            "bounded-wait": 160,
+            "first-ready": 187,
+            "one-ready": 17,
+            "packing": 134
+          },
+          "forwards": 528,
+          "long": {
+            "p95MeanItlUs": 44857.142857142855,
+            "p95ReadyToFirstUs": 60476,
+            "p95TtftUs": 105539
+          },
+          "maxReadyOffers": 9,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 55,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 50171.42857142857,
+            "p95ReadyToFirstUs": 46417,
+            "p95TtftUs": 82472
+          },
+          "singletonForwards": 19
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 24000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 12000,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 12000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 47771.42857142857,
+            "p95ReadyToFirstUs": 71846,
+            "p95TtftUs": 112696
+          },
+          "decisionReasons": {
+            "alternation": 418,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 17,
+            "packing": 0
+          },
+          "forwards": 435,
+          "long": {
+            "p95MeanItlUs": 47771.42857142857,
+            "p95ReadyToFirstUs": 74774,
+            "p95TtftUs": 113696
+          },
+          "maxReadyOffers": 10,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 47771.42857142857,
+            "p95ReadyToFirstUs": 63206,
+            "p95TtftUs": 98830
+          },
+          "singletonForwards": 17
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 56285.71428571428,
+            "p95ReadyToFirstUs": 57304,
+            "p95TtftUs": 97496
+          },
+          "decisionReasons": {
+            "alternation": 102,
+            "bounded-wait": 119,
+            "first-ready": 200,
+            "one-ready": 12,
+            "packing": 0
+          },
+          "forwards": 433,
+          "long": {
+            "p95MeanItlUs": 53085.71428571428,
+            "p95ReadyToFirstUs": 58771,
+            "p95TtftUs": 103563
+          },
+          "maxReadyOffers": 11,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 60514.28571428572,
+            "p95ReadyToFirstUs": 50400,
+            "p95TtftUs": 85763
+          },
+          "singletonForwards": 10
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 60171.42857142857,
+            "p95ReadyToFirstUs": 63504,
+            "p95TtftUs": 103696
+          },
+          "decisionReasons": {
+            "alternation": 23,
+            "bounded-wait": 129,
+            "first-ready": 199,
+            "one-ready": 11,
+            "packing": 73
+          },
+          "forwards": 435,
+          "long": {
+            "p95MeanItlUs": 55314.28571428572,
+            "p95ReadyToFirstUs": 65523,
+            "p95TtftUs": 108030
+          },
+          "maxReadyOffers": 10,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 38,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 64571.42857142857,
+            "p95ReadyToFirstUs": 58806,
+            "p95TtftUs": 93696
+          },
+          "singletonForwards": 8
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 28000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 0,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 16000
+      }
+    },
+    {
+      "policies": [
+        {
+          "all": {
+            "p95MeanItlUs": 47828.57142857143,
+            "p95ReadyToFirstUs": 73109,
+            "p95TtftUs": 112672
+          },
+          "decisionReasons": {
+            "alternation": 416,
+            "bounded-wait": 0,
+            "first-ready": 0,
+            "one-ready": 19,
+            "packing": 0
+          },
+          "forwards": 435,
+          "long": {
+            "p95MeanItlUs": 47771.42857142857,
+            "p95ReadyToFirstUs": 74996,
+            "p95TtftUs": 118806
+          },
+          "maxReadyOffers": 10,
+          "maxSkippedTurns": 1,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "ready-alternation",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 47828.57142857143,
+            "p95ReadyToFirstUs": 61474,
+            "p95TtftUs": 98872
+          },
+          "singletonForwards": 19
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 60571.42857142857,
+            "p95ReadyToFirstUs": 63154,
+            "p95TtftUs": 102472
+          },
+          "decisionReasons": {
+            "alternation": 107,
+            "bounded-wait": 116,
+            "first-ready": 199,
+            "one-ready": 12,
+            "packing": 0
+          },
+          "forwards": 434,
+          "long": {
+            "p95MeanItlUs": 52914.28571428572,
+            "p95ReadyToFirstUs": 67650,
+            "p95TtftUs": 107406
+          },
+          "maxReadyOffers": 11,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 0,
+          "policy": "first-ready",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 64628.57142857143,
+            "p95ReadyToFirstUs": 59303,
+            "p95TtftUs": 93606
+          },
+          "singletonForwards": 12
+        },
+        {
+          "all": {
+            "p95MeanItlUs": 56342.857142857145,
+            "p95ReadyToFirstUs": 60287,
+            "p95TtftUs": 104406
+          },
+          "decisionReasons": {
+            "alternation": 29,
+            "bounded-wait": 139,
+            "first-ready": 188,
+            "one-ready": 12,
+            "packing": 70
+          },
+          "forwards": 438,
+          "long": {
+            "p95MeanItlUs": 55485.71428571428,
+            "p95ReadyToFirstUs": 67011,
+            "p95TtftUs": 109872
+          },
+          "maxReadyOffers": 10,
+          "maxSkippedTurns": 2,
+          "offered": 240,
+          "packingOverrides": 36,
+          "policy": "bounded-packing",
+          "producedTokens": 1920,
+          "short": {
+            "p95MeanItlUs": 56342.857142857145,
+            "p95ReadyToFirstUs": 54412,
+            "p95TtftUs": 89939
+          },
+          "singletonForwards": 14
+        }
+      ],
+      "timing": {
+        "added_per_request_us": 400,
+        "long_forward_us": 28000,
+        "ready_base_us": 32000,
+        "ready_jitter_us": 12000,
+        "ready_us_per_prompt_token": 16,
+        "short_forward_us": 16000
+      }
+    }
+  ],
+  "trace": {
+    "baseline": {
+      "bothObservedReady": 687,
+      "forwards": 919,
+      "opposingActiveAtLeastTwoMoreThanIssued": 124,
+      "opposingActiveGreaterThanIssued": 255,
+      "singletonForwards": 350
+    },
+    "engineOnly": {
+      "bothObservedReady": 613,
+      "forwards": 932,
+      "opposingActiveAtLeastTwoMoreThanIssued": 123,
+      "opposingActiveGreaterThanIssued": 225,
+      "singletonForwards": 394
+    },
+    "joint": {
+      "bothObservedReady": 611,
+      "forwards": 957,
+      "opposingActiveAtLeastTwoMoreThanIssued": 127,
+      "opposingActiveGreaterThanIssued": 225,
+      "singletonForwards": 419
+    },
+    "routerOnly": {
+      "bothObservedReady": 658,
+      "forwards": 867,
+      "opposingActiveAtLeastTwoMoreThanIssued": 118,
+      "opposingActiveGreaterThanIssued": 232,
+      "singletonForwards": 296
+    }
+  },
+  "workloadSha256": "92008d9e74e8f73f4854763ed91ffe797d7fa67ca24ff618832f658e95d83d45"
+}

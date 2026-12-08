@@ -75,7 +75,8 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
-                   collect_sglang_graph_smoke.LOADED_STEP_TRACE_PREFIX, collect_sglang_graph_smoke.PEER_REPLAY_PREFIX)
+                   collect_sglang_graph_smoke.LOADED_STEP_TRACE_PREFIX, collect_sglang_graph_smoke.PEER_REPLAY_PREFIX,
+                   collect_sglang_graph_smoke.GRAPH_PADDING_PREFIX)
 
 
 def hardware_evidence_dirs(state: Path) -> list[Path]:
@@ -114,7 +115,8 @@ def review_inputs(state: Path) -> list[Path]:
     tracked = campaign_loop.ROOT / "experiments"
     plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md",
                                          "LIVE-SERVING.md", "VERA-RUBIN.md", "CONDITIONAL-LENGTH-HOLDOUT.md",
-                                         "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md")]
+                                         "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md",
+                                         "SGLANG-GRAPH-PADDING.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
@@ -125,6 +127,8 @@ def review_inputs(state: Path) -> list[Path]:
         "conditional-short-load-replay.json",
         "gb300-conditional-short-load-cohorts-4085803.json",
         "conditional-length-load-router-replay.json",
+        "vllm-decode-cohort-packing-4094342.json",
+        "vllm-decode-cohort-packing-4094362.json",
         "vllm-kv-readmissions.json",
         "gb300-engine-codesign-4080761.json",
         "gb300-engine-codesign-4080917.json",

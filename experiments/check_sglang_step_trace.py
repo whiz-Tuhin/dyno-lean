@@ -56,7 +56,7 @@ def members_by_offer(frontend_log: bytes, worker_log: bytes, ids: set[str], work
     return offers
 
 
-def measured_steps(trace: dict, counters: dict) -> dict:
+def measured_steps(trace: dict, counters: dict, capture_sizes: tuple[int, ...] = CAPTURE_SIZES) -> dict:
     if (trace["schemaVersion"] != 1 or trace["kind"] != "sglang-decode-step-trace"
             or not GPU_UUID.fullmatch(trace["gpuUuid"])):
         raise ValueError("invalid SGLang step trace")
@@ -66,11 +66,11 @@ def measured_steps(trace: dict, counters: dict) -> dict:
     for row in trace["steps"]:
         width, bucket, mode = row["logicalBatchSize"], row["actualGraphBucket"], row["replayMode"]
         if (row["modelForwardId"] <= previous_forward or row["scheduleForwardIter"] <= previous_iter
-                or not 1 <= width <= max(CAPTURE_SIZES) or len(row["members"]) != width
+                or not 1 <= width <= max(capture_sizes) or len(row["members"]) != width
                 or len({member["sglangRequestId"] for member in row["members"]}) != width
                 or mode not in ("NONE", "FULL")
                 or (mode == "NONE" and bucket is not None)
-                or (mode == "FULL" and (bucket not in CAPTURE_SIZES or bucket < width))):
+                or (mode == "FULL" and (bucket not in capture_sizes or bucket < width))):
             raise ValueError("SGLang step order, logical membership, or actual graph bucket is invalid")
         previous_forward, previous_iter = row["modelForwardId"], row["scheduleForwardIter"]
         modes[mode] += 1

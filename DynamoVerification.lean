@@ -1,4 +1,5 @@
 import DynamoVerification.Artifact
+import DynamoVerification.DecodeCohortPacking
 import DynamoVerification.Envelope
 import DynamoVerification.Expiry
 import DynamoVerification.HandoffReplay

@@ -370,6 +370,14 @@ Jobs `4094342` and `4094362` matched the frozen tokens on all **2,880 offers**. 
 
 Across all four comparisons after excluding the first eight offers, the original two adjacency patterns accounted for **75 misses in 232 opportunities** in the periodic workload and **seven in 40** in the shuffled workload. Elsewhere the new misses went from **one in 696** to **54 in 888**. The 1,024-token class still accounted for **24 of 61** new misses in the shuffled workload. Reordering moved the misses across predecessor classes and left the first-token cost intact. A later scheduler candidate should measure whether packing more same-length requests per forward improves goodput while checking first-token waits for both length groups.
 
+#### Larger-cohort packing screen
+
+The two checked GB300 captures show 225–232 forwards per ready-policy start where both groups were observed ready and the opposing group's active count exceeded the batch issued. Active requests can be blocked or in flight, and the capture omits waiting requests the scheduler did not visit. Those counts identify places to look for more work per forward.
+
+We replayed the 240 sealed arrivals with 14 combinations of modeled KV readiness and per-forward cost. Each policy prioritizes the cohort with the oldest executable first-token request within the same fairness rule. The packing variant additionally chooses the larger executable group when neither group has a first-token request or is due a turn. It changed total nonempty forwards by **−10 to +9**, or **−0.84% to +1.20%**, and worsened p95 inter-token latency in **13 of 14** scenarios. In the one scenario that reduced both forward count and p95 first-token latency, it saved **3 of 946** forwards and added **2.17 ms** to p95 inter-token latency. These are modeled effects. The rule stays off the hardware candidate list for now. Lean proves that the selector chooses executable work and honors an owed turn under the stated readiness assumptions. [Lean rules](../DynamoVerification/DecodeCohortPacking.lean) · [ABBA replay](results/vllm-decode-cohort-packing-4094342.json) · [BAAB replay](results/vllm-decode-cohort-packing-4094362.json)
+
+The next hardware diagnostic follows the same request through successful KV receipt, first eligibility at the native pre-allocation gate, and first positive issue. Count visits to both groups before the existing parity choice and record budget cutoffs and allocation failures. A visited request can still fail to allocate, and the scheduler may never visit waiting entries. First run the unchanged policy with the recorder on and off, using exact outputs and matched goodput and latency controls to check whether the recorder perturbs serving.
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh
