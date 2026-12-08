@@ -342,13 +342,6 @@ def snapshot(state: Path) -> dict:
         portfolio.append(row)
         if item["status"] == "running":
             phase = f"Running the {item['title']} portfolio check"
-    kimi_affinity = read(campaign_dashboard.RESULTS / "kimi-k31-decode-affinity-executor-call.json")
-    hinted = kimi_affinity.get("cases", {}).get("no-session-with-rank", {})
-    if (kimi_affinity.get("executorRun") is False and hinted.get("sessionScoped") == hinted.get("baseline")
-            and hinted.get("baseline", {}).get("forcedRank") is not None
-            and hinted.get("candidate", {}).get("forcedRank") is None):
-        portfolio.append({"id": "kimi-k31-affinity", "title": "Kimi K3.1 Pro sessionless rank hint preserved",
-                          "status": "checked", "scope": "CPU fixture"})
     components = []
     for directory in rounds[:12]:
         result = read(directory / "result.json")
