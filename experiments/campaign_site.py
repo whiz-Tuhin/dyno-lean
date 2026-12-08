@@ -389,7 +389,8 @@ def snapshot(state: Path) -> dict:
         if job["collection"] == "checked":
             receipt = linked_result(state, NIXL_RECEIVE, job, descriptor)
             if receipt.get("kind") == NIXL_RECEIVE:
-                job["result"] = {key: receipt[key] for key in ("offers", "boundedOffers", "medianNs", "scope")}
+                job["result"] = {key: receipt.get(key) for key in ("offers", "boundedOffers", "medianNs", "scope",
+                                                                  "workerAndSchedulerReportedSamePid")}
         hardware_checks.append({"title": "GB300 stock NIXL receive-to-schedule diagnostic", **job})
     if job := cluster_job(state, TRT_STOCK_REFERENCE + ".json"):
         tracker = read(state / (TRT_STOCK_REFERENCE + ".json"))

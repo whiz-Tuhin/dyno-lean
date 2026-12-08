@@ -68,7 +68,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "visibleOutputMatches", "visibleOutputsCompared", "performanceVerdict", "phaseDiagnostics",
                   "submissionValid", "replay", "qualitySmoke", "completedPhaseReceipts", "bothQualified",
                   "status", "loadedOffersPerPhase", "isolatedChecksExact", "reproducedAlternatives",
-                  "boundedOffers", "medianNs")
+                  "boundedOffers", "medianNs", "workerAndSchedulerReportedSamePid")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 

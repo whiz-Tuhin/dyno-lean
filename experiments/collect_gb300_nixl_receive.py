@@ -91,6 +91,7 @@ def verify(captures: Path, stage: Path, output: Path, checker: Path, job_id: str
                              bounds, output, checker, plan["ttftUs"])
     received = join(output / "readiness-observations.json", baseline / "decode-kv-ready-receipt.json",
                     baseline / "nixl-receive.jsonl", baseline / "nixl-receive.receipt.json")
+    worker = json.loads((baseline / "nixl-receive.receipt.json").read_bytes())
     write_json(output / "receive-join.json", received)
     fields = ("pollIntervalNs", "doneObservedToWorkerPublishNs", "workerPublishToReadyNs", "readyToFirstScheduleNs",
               "transferCompletionToFirstScheduleLowerNs", "transferCompletionToFirstScheduleUpperNs")
@@ -100,6 +101,7 @@ def verify(captures: Path, stage: Path, output: Path, checker: Path, job_id: str
         medians[field] = median(data) if data else None
     return {"schemaVersion": 1, "kind": KIND, "slurmJobId": job_id, "planSha256": plan_sha,
             "offers": received["offers"], "boundedOffers": received["boundedOffers"], "readiness": readiness,
+            "workerAndSchedulerReportedSamePid": worker["workerPid"] == readiness["enginePid"],
             "medianNs": medians, "joinSha256": digest(output / "receive-join.json"),
             "scope": "stock instrumented P512/D512 from NIXL completion status through first engine scheduling"}
 

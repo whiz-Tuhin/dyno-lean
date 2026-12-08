@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-nixl-receive-diagnostic",
+  "slurmJobId": "4086166",
+  "planSha256": "83c277a07aa430ac326a44e1ee29452152fe6bea367454f1e08ba7df7b59522f",
+  "offers": 720,
+  "boundedOffers": 1,
+  "readiness": {
+    "readinessLeanVerdict": "accepted",
+    "readinessSha256": "baff21c0cc71b1f4c7102539f04edfd70d8e792a33674c3bcc6b0bbf65371c25",
+    "rawReadinessSha256": "a9256df4603bbabe8d0564fa43c0f31e0ca0accc097c9a44ed479ec1be582d66",
+    "flushReceiptSha256": "074eb84f784d52c15e9d75c5ec5e6ae62f4b5ad5c7ae827af0bdc4ad991535ca",
+    "enginePid": 3696443,
+    "joinedReadyToSchedule": 720,
+    "setupFrontendContexts": 9,
+    "setupContextsWithEvents": 9,
+    "setupFailedEvents": 0,
+    "firstEventNs": 616610573911756,
+    "lastEventNs": 616623332658430,
+    "readyToScheduleMedianMs": 0.098945,
+    "readyToScheduleP95Ms": 40.567345,
+    "routerHandoffMedianMs": 127.456432,
+    "dispatchToFirstTokenP95Ms": 226.964,
+    "ttftMisses": 651,
+    "ttftMissesExceedingObservedReadyWait": 617
+  },
+  "workerAndSchedulerReportedSamePid": true,
+  "medianNs": {
+    "pollIntervalNs": 20225386,
+    "doneObservedToWorkerPublishNs": 34960.0,
+    "workerPublishToReadyNs": 22645147.5,
+    "readyToFirstScheduleNs": 98945.0,
+    "transferCompletionToFirstScheduleLowerNs": 23176013.0,
+    "transferCompletionToFirstScheduleUpperNs": 42737920
+  },
+  "joinSha256": "8111d71d67413ef7711547cf623e0d2bc72c0360ab47b4e668d09e8bd3a53eb9",
+  "scope": "stock instrumented P512/D512 from NIXL completion status through first engine scheduling"
+}
