@@ -278,7 +278,8 @@ private def optionalDigest (json : Json) (key : String) : Except String (Option 
     return some digest
 
 private def checkCoDesign (workload observations : Json) : Except String Verdict := do
-  header workload "codesign-workload"
+  let replicated := (workload.getObjVal? "kind").toOption == some (toJson "router-replication-workload")
+  header workload (if replicated then "router-replication-workload" else "codesign-workload")
   header observations "codesign-observations"
   let limits : EngineReplay.Limits := ⟨← field workload "ttftUs", ← field workload "meanItlUs"⟩
   let work : CoDesign.Workload := ⟨limits, ← field workload "responseUs", ← field workload "windowUs",
@@ -294,8 +295,8 @@ private def checkCoDesign (workload observations : Json) : Except String Verdict
   let routerChange ← nonemptyField workload "routerCandidate"
   let engineBase ← nonemptyField workload "engineBaseline"
   let engineChange ← nonemptyField workload "engineCandidate"
-  if routerBase == routerChange || engineBase == engineChange then
-    throw "each factor requires two distinct configurations"
+  if routerBase == routerChange || (if replicated then engineBase != engineChange else engineBase == engineChange) then
+    throw "invalid router and engine identities for the declared design"
   let arms : List (String × String × String) := [
     ("baseline", routerBase, engineBase), ("routerOnly", routerChange, engineBase),
     ("engineOnly", routerBase, engineChange), ("joint", routerChange, engineChange)]
@@ -326,6 +327,11 @@ private def checkCoDesign (workload observations : Json) : Except String Verdict
     breakdown := breakdown ++ [(name, Json.mkObj (detail ++ quality))]
   let [base, router, engine, both] := counted
     | throw "expected four arms"
+  if replicated then
+    return ⟨.accepted, "replicated_router_ledgers_conform", [
+      ("offeredPerArm", toJson work.offered.length), ("gpuMicrosecondsPerArm", toJson (work.windowUs * work.gpuCount)),
+      ("qualityReferenceComplete", toJson completeReference), ("arms", Json.mkObj breakdown),
+      ("firstRouterContrast", toJson (router - base)), ("secondRouterContrast", toJson (both - engine))], none⟩
   return ⟨.accepted, "codesign_ledgers_conform", [
     ("offeredPerArm", toJson work.offered.length), ("gpuMicrosecondsPerArm", toJson (work.windowUs * work.gpuCount)),
     ("qualityReferenceComplete", toJson completeReference),

@@ -1,0 +1,184 @@
+"""Audit fixed-budget GB300 conditional routing against sealed per-offer traces and worker counters."""
+
+import argparse
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import re
+
+from dynosim.capture import json_bytes, sha256
+from .check_handoff_isolation import frontend_trace
+from .gb300_handoff_metrics import CONDITIONAL_POLICY, checked_conditional_config, counter_delta, read_worker, registered_split_budgets
+from .live_engine_codesign import load_plan, offer_fields
+
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+BYPASS = "Conditional disagg routing to decode worker"
+
+
+def frontend_dispatches(path: Path) -> tuple[dict, dict]:
+    """Use the default INFO KV dispatch-completion spans, excluding preview selections."""
+    decisions, dispatches = {}, defaultdict(list)
+    field_pattern = re.compile(r' (?P<key>[\w.]+)=(?:"(?P<quoted>[^"]*)"|(?P<value>[^\s,]+))')
+    for line in path.read_text().splitlines():
+        terminal = next((event for event in ("route request completed", "route request failed", "route request cancelled")
+                         if event in line), None)
+        if not terminal and BYPASS not in line:
+            continue
+        line = ANSI.sub("", line)
+        # The subscriber appends parent span fields after the event fields. Require
+        # agreement if the same ID appears in the event and in its enclosing span.
+        fields = {}
+        for match in field_pattern.finditer(line.split(terminal or BYPASS, 1)[1]):
+            key = match["key"]
+            value = match["quoted"] if match["quoted"] is not None else match["value"]
+            if key in fields and fields[key] != value:
+                raise ValueError(f"conflicting {key} in frontend span")
+            fields[key] = value
+        request = fields["request_id"]
+        target = (int(fields["worker_id"]), int(fields["dp_rank"]))
+        if terminal:
+            dispatches[request].append((fields.get("phase"), target, fields.get("request.outcome"),
+                                        fields.get("request.attempt"), fields.get("migration.is_retry"),
+                                        fields.get("x_request_id")))
+        elif request in decisions:
+            raise ValueError(f"multiple bypass attempts for {request}")
+        else:
+            decisions[request] = target
+    return decisions, dispatches
+
+
+def attribution(worker: dict, roles: dict, decision: tuple | None) -> str:
+    prefill = (worker.get("prefill_worker_id"), worker.get("prefill_dp_rank"))
+    decode = (worker.get("decode_worker_id"), worker.get("decode_dp_rank"))
+    if decode != (roles["decode"], 0):
+        raise ValueError("request_end does not identify the registered decoder")
+    if prefill == (roles["prefill"], 0) and decision is None:
+        return "remote"
+    if prefill == (None, None) and decision == decode:
+        return "bypass"
+    raise ValueError("request_end prefill/decode attribution disagrees with the bypass decision")
+
+
+def verify_meter(directory: Path, roles: dict, route_counts: Counter, prompt_tokens: Counter) -> dict:
+    measured = {}
+    for idx in range(2):
+        before, after = (directory / f"worker-{idx}-{when}.prom" for when in ("before", "after"))
+        owners = [role for role, worker in roles.items() if read_worker(before, worker) or read_worker(after, worker)]
+        if len(owners) != 1 or owners[0] in measured:
+            raise ValueError("worker scrape cannot be uniquely assigned to a registered role")
+        role = owners[0]
+        measured[role] = counter_delta(before, after, roles[role])
+    expected = {"prefill": {"computedPromptTokens": prompt_tokens["remote"]},
+                "decode": {"computedPromptTokens": prompt_tokens["bypass"],
+                           "externalPromptTokens": prompt_tokens["remote"], "transfers": route_counts["remote"],
+                           "failedTransfers": 0}}
+    for role, fields in expected.items():
+        for field, count in fields.items():
+            if measured[role].get(field) != count:
+                raise ValueError(f"{role} {field} disagrees with this workload's route census: "
+                                 f"observed {measured[role].get(field)}, expected {count}")
+    return {role: {k: measured[role][k] for k in fields} for role, fields in expected.items()}
+
+
+def audit(phase: Path, arm: str, mode: str) -> dict:
+    plan, plan_sha = load_plan(phase / "plan.json")
+    root = phase / "arms"
+    launch_raw = (root / "launch-receipt.json").read_bytes()
+    launch = json.loads(launch_raw)
+    allocation_raw = (root / "allocation.json").read_bytes()
+    allocation = json.loads(allocation_raw)
+    if (launch["planSha256"] != plan_sha or allocation["planSha256"] != plan_sha
+            or sha256(allocation_raw) != launch["allocationSha256"]
+            or allocation["coreSha256"] != plan["nativeCoreSha256"]):
+        raise ValueError("plan, allocation or native runtime identity mismatch")
+    directory = root / arm
+    files = launch["arms"][arm]["files"]
+    names = ["capture.json", "runtime.json", "frontend-request",
+             *(f"worker-{idx}-{when}.prom" for idx in range(2) for when in ("before", "after"))]
+    if mode != "archived-control":
+        names += ["frontend.log", "frontend-config.json"]
+    for name in names:
+        if sha256((directory / name).read_bytes()) != files.get(name):
+            raise ValueError(f"missing or changed launch receipt for {name}")
+    runtime = json.loads((directory / "runtime.json").read_bytes())
+    cards = runtime["modelDeploymentCards"]
+    if (registered_split_budgets(cards) != dict.fromkeys(("decode", "prefill"), 512)
+            or runtime.get("readinessProbeEnabled") is not False
+            or any("--no-enable-prefix-caching" not in argv for argv in runtime["workerArgvByRole"].values())):
+        raise ValueError("expected probe-off P512/D512 stock workers with prefix caching disabled")
+    roles = {c["card_json"]["worker_type"]: c["instance_id"] for c in cards}
+    if len(set(roles.values())) != 2:
+        raise ValueError("prefill and decode registrations must be distinct")
+    enabled = mode == "conditional"
+    argv = runtime["frontendArgv"]
+    if ("--router-conditional-disagg" in argv) != enabled or ("--router-conditional-disagg-config" in argv) != enabled:
+        raise ValueError("unexpected policy in frontend launch arguments")
+    if enabled and json.loads(argv[argv.index("--router-conditional-disagg-config") + 1]) != CONDITIONAL_POLICY:
+        raise ValueError("unexpected conditional policy or thresholds")
+    decisions, dispatches = frontend_dispatches(directory / "frontend.log")
+    if mode != "archived-control":
+        config = json.loads((directory / "frontend-config.json").read_bytes())["config"]
+        checked_conditional_config(config, enabled)
+    capture = json.loads((directory / "capture.json").read_bytes())
+    offers = {r["id"]: r for r in plan["requests"]}
+    outcomes = {r["id"]: r for r in capture["outcomes"]}
+    traces, _ = frontend_trace(directory / "frontend-request", offers)
+    if (capture["arm"] != arm or capture["planSha256"] != plan_sha or len(capture["outcomes"]) != len(outcomes)
+            or offers.keys() != outcomes.keys() or offers.keys() != traces.keys()):
+        raise ValueError("expected a complete offer, outcome and frontend trace join")
+    counts, tokens = Counter(), Counter()
+    joined, native_ids = [], set()
+    quality = Counter()
+    for name, offer in offers.items():
+        result, trace = outcomes[name], traces[name]
+        native = trace["request_id"]
+        if (not native or native in native_ids or result["status"] != "completed"
+                or any(result[k] != v for k, v in offer_fields(offer).items())
+                or len(result["tokenIds"]) != offer["outputTokens"]
+                or sha256(json_bytes(result["tokenIds"])) != result["tokenSha256"]):
+            raise ValueError(f"invalid completed offer or duplicate native ID for {name}")
+        native_ids.add(native)
+        branch = attribution(trace["worker"], roles, decisions.get(native))
+        phases = ["Prefill", "Decode"] if branch == "remote" else ["Decode"]
+        expected = [(p, (roles[p.lower()], 0), "success", "0", "false", name) for p in phases]
+        if dispatches.get(native) != expected:
+            raise ValueError(f"missing, retried or misattributed completed dispatch for {name}")
+        if not enabled and branch != "remote":
+            raise ValueError("unexpected bypass in the fixed split control")
+        counts[branch] += 1
+        tokens[branch] += len(offer["prompt"])
+        quality[branch] += offer["expectedTokenSha256"] == result["tokenSha256"]
+        joined.append([name, native, branch, result["tokenSha256"]])
+    all_native = set()
+    if decisions:
+        for line in (directory / "frontend-request").read_bytes().splitlines():
+            event = json.loads(line)["event"]
+            if event["event_type"] == "request_end":
+                all_native.add(event["request"]["request_id"])
+        if decisions.keys() - all_native:
+            raise ValueError("bypass decisions lack final frontend request records")
+    census = verify_meter(directory, roles, counts, tokens)
+    return {"schemaVersion": 1, "kind": "conditional-route-census", "mode": mode, "arm": arm,
+            "slurmJobId": allocation["slurmJobId"], "planSha256": plan_sha, "launchSha256": sha256(launch_raw),
+            "nativeCoreSha256": allocation["coreSha256"], "joinedOfferSha256": sha256(json_bytes(joined)),
+            "offers": len(offers), "registeredWorkers": roles, "roleCounters": census,
+            "routes": {r: {"offers": counts[r], "inputTokens": tokens[r], "exactReferenceMatches": quality[r]}
+                       for r in ("remote", "bypass")},
+            "frontendLogSha256": sha256((directory / "frontend.log").read_bytes()),
+            "frontendLogLaunchSealed": "frontend.log" in names,
+            "scoredBypassDecisions": len(decisions.keys() & native_ids),
+            "observedBothBranches": counts["remote"] > 0 and counts["bypass"] > 0}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("phase", type=Path, help="phase containing plan.json and arms/")
+    parser.add_argument("arm")
+    parser.add_argument("mode", choices=("archived-control", "control", "conditional"))
+    args = parser.parse_args()
+    print(json.dumps(audit(args.phase, args.arm, args.mode), indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

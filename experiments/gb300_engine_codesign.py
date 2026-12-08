@@ -22,7 +22,7 @@ import time
 from types import SimpleNamespace
 
 from dynosim.capture import json_bytes
-from .gb300_handoff_metrics import registered_split_budgets, split_budget_factors
+from .gb300_handoff_metrics import CONDITIONAL_POLICY, checked_conditional_config, conditional_factors, registered_split_budgets, split_budget_factors
 from .live_engine_codesign import ARMS, PROBE_ON_ARMS, capture, load_plan, request_body, require_factors
 from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for_model
 
@@ -281,6 +281,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
         sys.executable, "-m", "dynamo.frontend", "--router-mode", "kv", "--http-host", LOOPBACK,
         "--http-port", str(port), "--kv-cache-block-size", str(args.block_size), "--dump-config-to", str(dump),
     ]
+    conditional = "conditionalRouteTrial" in plan
+    bypass_enabled = conditional and arm in ("routerOnly", "joint")
+    if bypass_enabled:
+        frontend.extend(["--router-conditional-disagg", "--router-conditional-disagg-config", json.dumps(CONDITIONAL_POLICY)])
     if threshold is not None:
         frontend.extend(["--router-queue-threshold", str(threshold)])
     if sglang_capacity is None:
@@ -361,6 +365,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 time.sleep(0.1)
             runtime = read_runtime(dump, discovery, plan, threshold, budget, token_limit, kv_blocks,
                                    sglang_prefill_tokens=sglang_capacity, topology=topology, role_budgets=role_budgets)
+            if conditional:
+                checked_conditional_config(json.loads(dump.read_bytes())["config"], bypass_enabled)
+                runtime["readinessProbeEnabled"] = False
+                runtime["router"], runtime["engine"] = conditional_factors(bypass_enabled)
             if crossover:
                 runtime["readinessProbeEnabled"] = handoff_readiness
                 runtime["router"], runtime["engine"] = split_budget_factors(role_budgets, handoff_readiness)
@@ -431,6 +439,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             receipt = readiness_receipt(readiness)
             (output / receipt.name).write_bytes(receipt.read_bytes())
             metric_names.append(receipt.name)
+    if conditional:
+        metric_names.extend(["frontend.log", "frontend-config.json"])
     observed = [sample["pending"] for sample in samples if sample["pending"] is not None]
     preemptions = [row["preemptionDelta"] for row in telemetry]
     trace = output / "frontend-request"
@@ -483,6 +493,11 @@ def main():
     plan, digest = load_plan(args.plan)
     if args.split_role_budgets != plan.get("splitRoleBudgets", False):
         parser.error("split-role budget mode differs from the sealed plan")
+    conditional = "conditionalRouteTrial" in plan
+    if conditional and (args.base_budget != 512 or args.engine_budget != 512 or args.gpu_devices != "0,1"
+            or (args.block_size, args.max_seqs, args.max_model_len, args.gpu_memory_utilization, args.warmup)
+            != (16, 16, 4096, 0.35, 8)):
+        parser.error("the conditional trial requires stock P512/D512 on devices 0,1 and the sealed serving geometry")
     if args.prefill_readiness_crossover != plan.get("prefillReadinessCrossover", False):
         parser.error("prefill readiness crossover mode differs from the sealed plan")
     if args.prefill_readiness_crossover:
@@ -537,7 +552,9 @@ def main():
         if token_limit is not None and threshold * advertised_budget != token_limit:
             parser.error(f"the ratio for budget {advertised_budget} does not realize the requested token cutoff exactly")
         role_budgets = arm_role_budgets(args, arm)
-        if role_budgets is not None:
+        if conditional:
+            require_factors(plan, arm, *conditional_factors(arm in ("routerOnly", "joint")))
+        elif role_budgets is not None:
             probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
             require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))
         else:

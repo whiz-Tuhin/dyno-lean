@@ -12,7 +12,8 @@ import subprocess
 import time
 
 from dynosim.capture import json_bytes, sha256
-from .gb300_handoff_metrics import checked_workers, registered_split_budgets, split_budget_factors
+from .gb300_handoff_metrics import (CONDITIONAL_ORDERS, CONDITIONAL_POLICY, checked_workers, conditional_factors,
+                                    registered_split_budgets, split_budget_factors)
 from .live_http_ab import LOOPBACK, percentile, request
 
 
@@ -65,7 +66,14 @@ def load_plan(path: Path) -> tuple[dict, str]:
     for key in ("model", *FACTORS):
         if not isinstance(plan[key], str) or not plan[key].strip():
             raise ValueError(f"{key} must be a nonempty string")
-    if plan["routerBaseline"] == plan["routerCandidate"] or plan["engineBaseline"] == plan["engineCandidate"]:
+    if "conditionalRouteTrial" in plan:
+        if (plan["conditionalRouteTrial"] != CONDITIONAL_POLICY or plan.get("armOrder") not in CONDITIONAL_ORDERS
+                or (plan["routerBaseline"], plan["engineBaseline"]) != conditional_factors(False)
+                or (plan["routerCandidate"], plan["engineCandidate"]) != conditional_factors(True)
+                or not plan.get("splitRoleBudgets") or not plan.get("captureTokenIds")
+                or crossover or plan.get("captureDecodeReadiness") or plan["gpuCount"] != 2):
+            raise ValueError("expected an opposed-order conditional route trial at fixed P512/D512")
+    elif plan["routerBaseline"] == plan["routerCandidate"] or plan["engineBaseline"] == plan["engineCandidate"]:
         raise ValueError("both factors must change in their candidate conditions")
     if "armOrder" in plan:
         order = plan["armOrder"]
@@ -198,7 +206,8 @@ def metrics(rows: list[dict]) -> dict:
     }
 
 
-def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: list[str] | None = None) -> dict:
+def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: list[str] | None = None,
+                  *, conditional_trial: bool = False) -> dict:
     launch_raw = path.read_bytes()
     launch = json.loads(launch_raw)
     backends = {"gb300-vllm-codesign-launch": "vllm", "gb300-sglang-codesign-launch": "sglang"}
@@ -221,6 +230,8 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         digests = item["files"]
         telemetry = "engine-telemetry.json"
         files = ("runtime.json", "queue-samples.json")
+        if conditional_trial:
+            files += ("frontend.log", "frontend-config.json")
         if telemetry in digests:
             files = (*files, telemetry)
         if "frontend-request" in digests:
@@ -248,13 +259,19 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         if topology:
             runtime = json.loads((directory / "runtime.json").read_bytes())
             engagement[arm]["topology"] = runtime.get("topology", runtime["router"])
-            engagement[arm]["handoffCounters"] = checked_workers(directory, runtime)
+            engagement[arm]["handoffCounters"] = checked_workers(directory, runtime, require_transfer=not conditional_trial)
             if "roleBudgets" in runtime:
                 budgets = registered_split_budgets(runtime["modelDeploymentCards"])
                 probe = runtime.get("readinessProbeEnabled")
+                factors = split_budget_factors(budgets, probe)
+                if conditional_trial:
+                    enabled = arm in ("routerOnly", "joint")
+                    if budgets != {"prefill": 512, "decode": 512} or probe is not False:
+                        raise ValueError("conditional comparison requires stock fixed-budget workers")
+                    factors = conditional_factors(enabled)
                 if (budgets != runtime["roleBudgets"]
                         or probe is not None and type(probe) is not bool
-                        or split_budget_factors(budgets, probe) != (runtime["router"], runtime["engine"])):
+                        or factors != (runtime["router"], runtime["engine"])):
                     raise ValueError(f"{arm} recorded different budgets than the workers advertised")
                 engagement[arm]["roleBudgets"] = budgets
                 if probe is not None:
@@ -303,6 +320,9 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
     workload.update(schemaVersion=1, kind="codesign-workload", requests=[
         {**offer_fields(row), "expectedTokenSha256": row.get("expectedTokenSha256")} for row in plan["requests"]
     ])
+    conditional = "conditionalRouteTrial" in plan
+    if conditional:
+        workload["kind"] = "router-replication-workload"
     captures = {}
     digests = {}
     capture_times = {}
@@ -326,7 +346,8 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
     else:
         if crossover_blocks is not None or "armOrder" in plan and launch_receipt is None:
             raise ValueError("a plan that seals arm order requires the GB300 launch receipt")
-        hardware = gb300_receipt(launch_receipt, plan_sha, digests, plan.get("armOrder")) if launch_receipt else None
+        hardware = gb300_receipt(launch_receipt, plan_sha, digests, plan.get("armOrder"),
+                                 conditional_trial=conditional) if launch_receipt else None
     if "nativeCoreSha256" in plan and (hardware is None or hardware["coreSha256"] != plan["nativeCoreSha256"]):
         raise ValueError("the loaded runtime differs from the native build sealed in the plan")
     if plan["routerBaseline"] == "topology:aggregated" and (
@@ -347,8 +368,11 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
         for arm, item in captures.items():
             runtime = hardware["arms"][arm] if hardware else {}
             probe_enabled = arm in PROBE_ON_ARMS if plan.get("prefillReadinessCrossover") else None
-            if (runtime.get("topology") != "topology:disaggregated" or "roleBudgets" not in runtime
-                    or split_budget_factors(runtime["roleBudgets"], probe_enabled) != (item["router"], item["engine"])):
+            if runtime.get("topology") != "topology:disaggregated" or "roleBudgets" not in runtime:
+                raise ValueError(f"{arm} lacks its registered split workers")
+            factors = (conditional_factors(arm in ("routerOnly", "joint")) if conditional
+                       else split_budget_factors(runtime["roleBudgets"], probe_enabled))
+            if factors != (item["router"], item["engine"]):
                 raise ValueError(f"{arm} must verify the realized prefill and decode budgets")
     args.output.mkdir(parents=True)
     expected = args.output / "workload.json"

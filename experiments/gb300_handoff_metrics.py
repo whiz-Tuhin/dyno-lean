@@ -98,7 +98,7 @@ def counter_delta(before: Path, after: Path, worker_id: int) -> dict[str, int | 
     return result
 
 
-def checked_workers(directory: Path, runtime: dict) -> list[dict]:
+def checked_workers(directory: Path, runtime: dict, *, require_transfer: bool = True) -> list[dict]:
     cards = {card["instance_id"]: card["card_json"]["worker_type"] for card in runtime["modelDeploymentCards"]}
     workers = []
     remaining = set(cards)
@@ -118,8 +118,23 @@ def checked_workers(directory: Path, runtime: dict) -> list[dict]:
                 or cards.get(route.get("decode_worker_id")) != "decode"):
             raise ValueError("the handoff sentinel does not use the registered worker roles")
         decode = next(worker for worker in workers if worker["role"] == "decode")
-        if not (decode.get("transfers", 0) > 0 and decode.get("externalPromptTokens", 0) > 0):
+        if require_transfer and not (decode.get("transfers", 0) > 0 and decode.get("externalPromptTokens", 0) > 0):
             raise ValueError("the decode worker did not record live NIXL transfers")
     elif topology != "topology:aggregated" or any(worker["role"] != "aggregated" for worker in workers):
         raise ValueError("unexpected worker layout for the aggregate control")
     return workers
+
+
+CONDITIONAL_POLICY = {"policy": "prefill_load", "prefill_busy_threshold": 0.05, "decode_busy_threshold": 0.25}
+CONDITIONAL_ORDERS = (["baseline", "routerOnly", "joint", "engineOnly"], ["routerOnly", "baseline", "engineOnly", "joint"])
+
+
+def conditional_factors(enabled: bool) -> tuple[str, str]:
+    return ("conditional:prefill_load:0.05:0.25" if enabled else "conditional:off", "vllm:P512/D512")
+
+
+def checked_conditional_config(config: dict, enabled: bool) -> None:
+    if (config["conditional_disagg_enabled"] is not enabled or config["router_mode"] != "kv"
+            or any(config[k] is not True for k in ("use_kv_events", "router_track_active_blocks", "router_track_prefill_tokens"))
+            or enabled and any(config[f"conditional_disagg_{k}"] != v for k, v in CONDITIONAL_POLICY.items())):
+        raise ValueError("effective conditional router settings do not match the qualification")

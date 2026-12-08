@@ -1,0 +1,92 @@
+{
+  "kind": "gb300-conditional-route-archived-controls",
+  "phases": {
+    "forward": {
+      "arm": "baseline",
+      "frontendLogLaunchSealed": false,
+      "frontendLogSha256": "bd08e23ff592ed8dd90725be8183868164865eeb4e8e8939c181d04771b4a52f",
+      "joinedOfferSha256": "b52998bff8b4388a3896a239a01597d9315b734d6422d74f80c76ae135288186",
+      "kind": "conditional-route-census",
+      "launchSha256": "84b34d641089d767fd84fbe782aafcda24eb0ad6825d49408aa0d9a4ba171189",
+      "mode": "archived-control",
+      "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+      "observedBothBranches": false,
+      "offers": 720,
+      "planSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+      "registeredWorkers": {
+        "decode": 5624853878146681466,
+        "prefill": 820174674292271232
+      },
+      "roleCounters": {
+        "decode": {
+          "computedPromptTokens": 0,
+          "externalPromptTokens": 115200,
+          "failedTransfers": 0,
+          "transfers": 720
+        },
+        "prefill": {
+          "computedPromptTokens": 115200
+        }
+      },
+      "routes": {
+        "bypass": {
+          "exactReferenceMatches": 0,
+          "inputTokens": 0,
+          "offers": 0
+        },
+        "remote": {
+          "exactReferenceMatches": 720,
+          "inputTokens": 115200,
+          "offers": 720
+        }
+      },
+      "schemaVersion": 1,
+      "scoredBypassDecisions": 0,
+      "slurmJobId": "4082922"
+    },
+    "reverse": {
+      "arm": "baseline",
+      "frontendLogLaunchSealed": false,
+      "frontendLogSha256": "60cbbac1ca7581bebb3494186ceb5e14c1e4b227798297599366bd795c10ef29",
+      "joinedOfferSha256": "fa562e6510398740b958098fcd961d2eab31ac683993cf26764c0b3f65f0368f",
+      "kind": "conditional-route-census",
+      "launchSha256": "d92c632d2cae1bb7cc38fb9a2359ad526f053740eef03c71ec113e94ea55653d",
+      "mode": "archived-control",
+      "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+      "observedBothBranches": false,
+      "offers": 720,
+      "planSha256": "0413fd845b1a980d42dae6d8271fedfbb6022fd6b1c6feac0dca4e699665194a",
+      "registeredWorkers": {
+        "decode": 17470085881119745272,
+        "prefill": 2485718229065865827
+      },
+      "roleCounters": {
+        "decode": {
+          "computedPromptTokens": 0,
+          "externalPromptTokens": 115200,
+          "failedTransfers": 0,
+          "transfers": 720
+        },
+        "prefill": {
+          "computedPromptTokens": 115200
+        }
+      },
+      "routes": {
+        "bypass": {
+          "exactReferenceMatches": 0,
+          "inputTokens": 0,
+          "offers": 0
+        },
+        "remote": {
+          "exactReferenceMatches": 720,
+          "inputTokens": 115200,
+          "offers": 720
+        }
+      },
+      "schemaVersion": 1,
+      "scoredBypassDecisions": 0,
+      "slurmJobId": "4082922"
+    }
+  },
+  "schemaVersion": 1
+}
