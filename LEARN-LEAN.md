@@ -2,6 +2,8 @@
 
 Start with a serving question. If we change how Dynamo queues requests or how an engine batches tokens, can we get more requests within their latency targets while preserving the behavior we rely on? Lean helps us say exactly what must hold. Replays and benchmarks show what happened under a particular workload.
 
+Work through the [math exercises](#2-lean-in-mathematics), then run the [routing lab](#4-follow-a-real-dynamo-experiment) and the [capacity lab](#5-estimate-the-room-for-improvement). Each uses the same research habit. Predict what should happen, run the check, and explain what would make your prediction fail.
+
 ## 1. What a proof assistant does
 
 A **type** says what kind of value you have. `Nat` is the type of natural numbers, including zero. `Bool` contains `true` and `false`. `Prop` is the type of propositions, which are statements you can try to prove. Writing a theorem means supplying evidence of its proposition. Lean's kernel checks that the evidence fits the statement. [Propositions and proofs](https://leanprover.github.io/theorem_proving_in_lean4/Propositions-and-Proofs/)
@@ -104,7 +106,7 @@ example (used budget : Nat) (h : used ≤ budget) : used + 1 ≤ budget + 1 := b
   exact Nat.add_le_add_right h 1
 ```
 
-The same debugging habit applies to Dynamo. A strict boundary can drop a valid request. A theorem may need an extra premise about the workload. And a proof about one quantity must be connected to the quantity we actually measure.
+The same debugging habit applies to Dynamo. A strict boundary can drop a valid request. A theorem may need an extra premise about the workload. A proof about one quantity must be connected to the quantity we actually measure.
 
 ## 3. Turn a serving question into a check
 
@@ -139,32 +141,134 @@ example : check limits [requestA, requestB] [finishedA, finishedB] = some 1 := b
 #check accepted_count_le_offered
 ```
 
-`some 1` means the ledger passed validation and one request qualified. `none` means the ledger failed validation. An accepted ledger could also return `some 0` if every completion missed a target. The repo's general theorem says that whenever `check` returns a count, that count is at most the length of the offered workload. Read its proof in three moves. Acceptance gives us a matching list of requests, matching lists have the same length, and counting qualifying rows cannot exceed that length. [Theorem and proof](DynamoVerification/EngineReplay.lean#L41-L51)
+`some 1` means the ledger passed validation and one request qualified. `none` means the ledger failed validation. An accepted ledger could also return `some 0` if every completion missed a target. The repo's general theorem says that whenever `check` returns a count, that count is at most the length of the offered workload. Read its proof in three moves. Acceptance gives us a matching list of requests, matching lists have the same length, and counting qualifying rows cannot exceed that length. [Theorem and proof](DynamoVerification/EngineReplay.lean#L86)
 
 **Try it.** Change B's last-token and terminal times from 10 to 9, then predict the result before running it. Keeping the original first example's assertion gives you a proof failure to read. Update the assertion to `some 2` after you have explained why. Next, try removing B's completion or making A arrive after its first token. Predict which errors invalidate the entire ledger.
 
-## 4. What has happened so far
+## 4. Follow a real Dynamo experiment
 
-| Evidence | Result | Scope |
+An inference request has two stages. **Prefill** reads the prompt and builds the model state needed for generation. **Decode** uses that state to generate the response. Dynamo can run prefill on a separate worker and transfer the state, or let the decode worker handle prefill locally. Local prefill saves a transfer and uses time on the worker that is also generating responses for other requests.
+
+```mermaid
+flowchart LR
+    offer[Request arrives] --> choose{Router chooses a path}
+    choose -->|Remote| prefill[Prefill worker builds model state]
+    prefill --> transfer[Transfer model state]
+    transfer --> generate[Decode worker generates output]
+    choose -->|Local| local[Decode worker also does prefill]
+    local --> generate
+```
+
+In one GB300 experiment, a load-aware policy took more requests through the latency targets than a fixed short-prompt policy. Two 720-offer comparisons moved from **641 to 720** and **659 to 720** on timing. Each load-aware arm also produced **15 outputs** that differed from the frozen token reference. The static arms had zero such differences. The collector and output diagnosis assigned every mismatch to a long prompt handled locally. The arm-level quality gate withheld both candidate scores. That result suggests a sharper hypothesis. Let idle prefill workers take short prompts when they can, and preserve the existing remote path for long prompts. [GB300 run 4083517](experiments/results/gb300-conditional-length-abba-4083517.json) · [Output diagnosis](experiments/results/conditional-topology-output-4083517.json) · [Guarded follow-up](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#guarded-short-load-follow-up)
+
+This is how the Lean score gate treats those inputs. Save the block as another scratch file after `lake build`. `true` means the reference covers the offered workload. The second input is the mismatch count, and the third is the timing count.
+
+```lean
+import DynamoVerification.EngineReplay
+
+open DynamoVerification.CoDesign
+
+#eval referenceValidatedCount true 0 641    -- some 641
+#eval referenceValidatedCount true 15 720   -- none
+#eval referenceValidatedCount false 0 720  -- none
+```
+
+The last line represents an incomplete reference. If the evidence is incomplete, a reported zero mismatches cannot establish agreement. [Quality gate and proof](DynamoVerification/EngineReplay.lean#L154)
+
+### Run the routing lab
+
+The static rule allows local prefill when the prompt has fewer than 128 tokens and the decode guard is open. The candidate adds one requirement. We must have observed that the selected prefill worker is busy. In Lean, `some true` means it was observed busy, `some false` means it was observed idle, and `none` means its state was unavailable. [Executable policy and four proofs](experiments/conditional_short_load_oracle.lean)
+
+From the repository root, create a scratch copy of the real model and check it.
+
+```bash
+mkdir -p .lake/learning
+cp experiments/conditional_short_load_oracle.lean .lake/learning/RouteContract.lean
+lake env lean .lake/learning/RouteContract.lean
+```
+
+Append this Lean block to the scratch file. Predict each result before running the command again. The second argument is whether the decode guard is busy.
+
+```lean
+open ConditionalShortLoad
+
+#eval loadBypass 127 false (some true)   -- true
+#eval loadBypass 128 false (some true)   -- false
+#eval loadBypass 127 true (some true)    -- false
+#eval loadBypass 127 false none         -- false
+
+example (tokens : Nat) (busy : Option Bool)
+    (long : 128 ≤ tokens) : loadBypass tokens false busy = false := by
+  exact loadBypass_rejects_long tokens false busy long
+```
+
+**Break the contract.** Change `< 128` to `≤ 128` in the scratch definition of `staticBypass`. Rerun Lean. The 128-token case now returns `true`, and the proof that all prompts at least 128 tokens stay remote fails. Restore the original comparison. Then replace `(prefillBusy == some true)` with `(prefillBusy != some false)` in `loadBypass`. The unknown-state case now returns `true`. Which proof flags it? Restore the comparison and check that the file passes again.
+
+<details>
+<summary>Check your reasoning</summary>
+
+`loadBypass_rejects_long` covers every natural number at or above 128. The first edit makes the boundary case a counterexample. `loadBypass_requires_observed_busy_prefill` checks what happens without a prefill observation. The second edit treats an unknown state as permission. In both cases, start with the concrete counterexample before inspecting the failed proof tactic.
+
+</details>
+
+| Evidence | What this experiment learned |
+| --- | --- |
+| Lean theorem | Every bypass the guarded policy allows is also allowed by the static policy. Long prompts, a busy decoder, and missing prefill observations prevent bypass in the model. [Proofs](experiments/conditional_short_load_oracle.lean) |
+| Native differential test | Dynamo agreed with the executable model on 64 observed dispatches across both policy orders. The fixture included 127 and 128 tokens, idle and busy prefill, and both decode-guard states. The fixture served synthetic tokens. [Replay receipt](experiments/results/conditional-short-load-replay.json) |
+| Matched GPU measurement | Job 4083517 measured the earlier policy's timing and found output differences. A serving comparison for the guarded policy must measure its own token quality, goodput, and actual routes. [Holdout design and guarded follow-up](experiments/CONDITIONAL-LENGTH-HOLDOUT.md) |
+
+## 5. Estimate the room for improvement
+
+Suppose there are eight time slots. Prefill and decode each occupy one slot per request. A shared handoff occupies two slots per request, so a handoff can use only the six slots left between the earliest possible prefill and the latest possible decode. At most three requests can finish. A schedule that finishes three is a **witness** that this upper bound is achievable under those rules. The actual `Envelope` model makes these stages and capacity rules explicit. [Bound and optimality theorem](DynamoVerification/Envelope.lean)
+
+Run `lake build` and save this as `.lake/learning/Capacity.lean`. Check it with `lake env lean .lake/learning/Capacity.lean`.
+
+```lean
+import DynamoVerification.Envelope
+
+open DynamoVerification.Envelope
+
+def offers : List (Nat × Nat) := [(0, 0), (1, 1), (2, 2), (3, 3)]
+def profile : Profile := ⟨8, 2, 1, 1⟩
+def schedule : List Job :=
+  [⟨0, 0, 0, 1, 3, 0⟩, ⟨1, 1, 1, 3, 5, 0⟩, ⟨2, 2, 2, 5, 7, 0⟩]
+
+#eval upperBound offers profile  -- 3
+example : Feasible offers profile schedule := by decide
+example : schedule.length = upperBound offers profile := by decide
+
+example (candidate : List Job) (valid : Feasible offers profile candidate) :
+    candidate.length ≤ schedule.length := by
+  have optimal := tightWitnessIsOptimal offers profile schedule (by decide) (by decide) (by decide)
+  exact optimal.2 candidate valid
+```
+
+**Try it.** Change the second field of `profile` from `2` to `1`. The old schedule still fits. Predict the new upper bound and construct a schedule that reaches it. Hint. Give request `i` prefill slot `i`, handoff slot `i + 1`, and decode slot `i + 2`. Then think of one real constraint that could make this schedule unrealistic, such as a link shared by several worker pairs.
+
+This is one use of a **performance model**. It tells you which resource caps throughput under explicit assumptions. For real GPUs, start with measured bytes moved, independently measured usable link bandwidth, and observed engine phases. A transfer of `B` bytes over a link with peak usable rate `R` takes at least `B / R` seconds. Work on another resource may overlap. Measure the critical path before interpreting the gap between the real run and the model as room for a speedup. [Shared-link model](DynamoVerification/ResourceFloor.lean)
+
+## 6. Use agents to explore, and keep the experiment fixed
+
+Two examples show where the method transfers. Cedar's team wrote an executable Lean model and checked that the production implementation agreed with it on generated cases. AlphaProof used Lean's proof states and proof checking as feedback during proof search. In Dyno-Lean, an agent can search over policy changes, schedule witnesses, tests, and proofs. We keep the workload, claims, and score under independent control, then run the same checks for every candidate. A passed check is feedback for the search. An actual training loop would need a separate decision about how to collect and use that feedback. [Cedar verification-guided development](https://www.amazon.science/publications/how-we-built-cedar-a-verification-guided-approach) · [AlphaProof paper](https://www.nature.com/articles/s41586-025-09833-y) · [Fixed scheduling reward](reward/fixed_schedule.py)
+
+```mermaid
+flowchart LR
+    hypothesis[Pick one bottleneck and a prediction] --> contract[Freeze the rule, workload, and score]
+    contract --> propose[Agent proposes a change and a counterexample]
+    propose --> check[Lean checks the claim and native code replays the cases]
+    check --> measure[Matched benchmark checks quality and performance]
+    measure --> review[Reviewer checks the evidence and records the next question]
+    review --> hypothesis
+```
+
+The reviewed claim matters as much as the proof. An agent could accurately prove that counting a list never exceeds its length while forgetting to check that the list includes every request. Test the checker by deliberately removing a slow offer, duplicating another, and changing one output token. A trustworthy score requires those cases to be rejected by the appropriate evidence gate. Keep the candidate patch separate from the held-out workload, the output reference, and the scorer. [Ledger checks](DynamoVerification/EngineReplay.lean#L128) · [Campaign roles and review](experiments/CAMPAIGN-LOOP.md)
+
+| Next experiment | Lean's contribution | What the system must show |
 | --- | --- | --- |
-| Lean models and checks | We check selected behaviors in Dynamo's lifecycle traces, cache-prefix projections, request hashing, worker picker, and KV transfer. We also check candidate schedules and prove capacity bounds for explicit service models. | Each property applies to its stated inputs and assumptions. [Framework](README.md) |
-| Component benchmarks | KV transfer summary construction was 7–9% faster on the tested mixed-source inputs. Short text hashing improved by up to 10% in isolation. One projection patch lowered projection p99 by 26% and raised add p99 by 12%. The follow-up patch passed 139 native tests. | The revised projection patch still needs concurrent timing. [Component results](experiments/README.md) · [Projection campaign](experiments/PROJECTION-CAMPAIGN.md) |
-| Live serving | Dynamo's real frontend handled 115,200 requests with zero errors across two CPU Mocker rounds. The latest picker repeat showed +0.16% throughput, with four of eight pairs faster. | Mocker supplies model work. This workload used about 31% of one frontend core in the picker repeat. [Live serving results](experiments/LIVE-SERVING.md) |
-| Cross-layer CPU replay | Lean independently scored 5,760 completions from 120 runs. At the higher arrival rate and a fixed 96-token setting, the vLLM model qualified 46/48 requests with router queuing disabled and 20/48 with the 0.35 threshold. The TensorRT-LLM model qualified 48/48 in both settings. | Dynamo's native router was paired with modeled engines and fixed forward-pass times. [Replay and Astra review](experiments/ENGINE-SCHEDULING.md) |
-| GB300 | The two-model AgentX plan passed local dry runs. | A broker-enabled connection and matched ARM64 builds are still pending. [GPU benchmark approach](experiments/LIVE-SERVING.md#gpu-showcase) |
+| Guarded routing on GB300 | Specify exactly which offers may change path, and use the complete ledger and output-reference gates to score the run. | Verify the routes on the same shuffled offers, measure latency and goodput at fixed output quality, and repeat on a second allocation if the first clears the control. |
+| Prefill-to-decode handoff | Check that decode starts only after the right attempt has the whole prefix, even when cancel, completion, and retry events arrive out of order. | Join real attempt IDs across workers and verify that the adapter captures the relevant events. Measure transport wait, engine scheduling wait, and the cost of tracing. [Handoff proofs](DynamoVerification/HandoffReplay.lean) |
+| Engine scheduling on GB300 and Vera Rubin | Model admitted work, per-step token budgets, and resource ownership. Prove a capacity bound only when the model has a clear resource constraint. | Measure whether the candidate actually uses the added budget, then compare output quality, goodput, latency tails, and repeated work with the matched baseline. Extend a result to another engine or workload with a separate run. [Scheduling study](experiments/ENGINE-SCHEDULING.md) |
 
-The latest experiment used the same idea as the two-request example. Produce the offered workload independently, capture each completion, and check the count from the rows. We also read the actual scheduler source. vLLM allocates work within a per-step token budget, SGLang has its own prefill and cache rules, and TensorRT-LLM separates capacity and microbatch decisions. We need to record those engine-specific decisions before claiming that a property holds inside the engine. [Engine scheduler sources](experiments/ENGINE-SCHEDULING.md#source-review)
-
-**Can Lean help us find a speedup?** It can prove that a cheaper algorithm preserves an output under stated conditions, or show how much headroom a scheduling model leaves. The benchmark measures the effect. Our projection work shows why both matter. The earlier patch lowered p99 projection time by 26% and raised p99 add time by 12% in the same replay. The revised model proves that copying a terminal rank snapshot and filling the result after releasing the read guard preserves overlap depths for the same observed trie path. The next replay needs to measure both operation types to show whether releasing the guard earlier helps writers. [Projection theorem](DynamoVerification/ProjectionFusion.lean) · [Measured tradeoff](experiments/PROJECTION-CAMPAIGN.md)
-
-## 5. What we're focusing on now
-
-**The active focus is Dynamo admission plus engine scheduling.** Dynamo decides which worker receives the request and when it leaves the router queue. The engine decides which requests get tokens in each iteration. Their interaction affects how long a request waits for its first token and how often it gets subsequent tokens.
-
-1. **Model one real queue transition.** Start with one request occupying capacity and a waiting request with an explicit deadline. Advance the clock, release capacity, and check whether the waiting request dispatches or expires. Run the same event sequence through the actual Dynamo queue and the Lean model, then compare decisions.
-2. **Add the engine side.** Join the router's decision to vLLM's iteration records by request and attempt. Account for reserved capacity, scheduled work, emitted tokens, and cleanup after cancellation or preemption. Add SGLang and TensorRT-LLM once their adapters can provide equivalent observations.
-3. **Measure the performance question.** Run matched configurations under a fixed offered load. Compare requests meeting the latency targets per second, p99 time to first token, and work repeated after preemption. The CPU replay helps select configurations. The real-engine run supplies the hardware measurements. [Experiment design](experiments/ENGINE-SCHEDULING.md#where-to-extend-dyno-lean)
-
-The **speed-of-light** question starts by naming the constraint. If a model says there are at most 10 steps and each can issue at most 16 tokens, then at most 160 tokens can be issued in that model. A valid schedule reaching 160 makes the bound tight. Connecting that claim to GB300 means checking how long representative steps take and what resources the real engine can use together. We already have this pattern in a simple prefill, handoff, and decode model. [Capacity-bound proof](DynamoVerification/Envelope.lean)
+Use Lean when you can name a precise rule or an auditable score. Reach first for a profiler or a matched benchmark when the question is which real GPU operation dominates. The [experiment explainer](explainer.md) traces both kinds of evidence through the campaign's findings.
 
 This is worth exploring because the same checker can catch inconsistent observations and score a candidate that an optimizer proposes. An AI agent could search over schedules, while Lean verifies the resulting schedule against a pinned workload and constraints. Hardware measurements can then tell us which checked candidates actually improve serving. [Fixed scheduling reward](reward/fixed_schedule.py)

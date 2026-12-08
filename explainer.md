@@ -41,6 +41,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | --- | --- |
 | A larger engine setting raised goodput in the tested vLLM and SGLang workloads | [vLLM prefill budget](#vllm-prefill-budget) · [SGLang chunk size](#sglang-chunk-size) |
 | Splitting prefill and decode had a cost in one layout, and conditional routing helped on one tray | [Serving on one worker or splitting the work](#serving-on-one-worker-or-splitting-the-work) · [Conditional prefill and decode](#conditional-prefill-and-decode) |
+| The shuffled GB300 run exposed output differences, and the follow-up proves which requests may change route | [Guarded routing walkthrough and exercise](LEARN-LEAN.md#4-follow-a-real-dynamo-experiment) |
 | Two latency counters measured too short or too long an interval | [First-token reporting](#first-token-reporting) · [Inter-token reporting](#inter-token-reporting) |
 | Decode readiness gave us a way to locate one part of a wait | [Where a request waits after prefill](#example-5-where-does-a-request-wait-after-prefill) |
 | The split budgets had different effects between runs | [Split budgets and run-order effects](#split-budgets-and-run-order-effects) |
@@ -49,7 +50,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | We checked the queue's behavior at a deadline and learned why controls matter | [Deadline and dispatch](#example-1-what-happens-when-a-slot-opens-at-a-deadline) · [Testing two changes together](#example-4-do-two-individually-measured-changes-work-well-together) |
 | Several hardware paths now have receipts for real work | [KV handoff and peer reuse](#kv-handoff-and-peer-reuse) · [TensorRT-LLM and Vera Rubin](#tensorrt-llm-and-vera-rubin) |
 | The portfolio checked shared-link limits, cache ownership and tool retries | [Related system checks](#related-system-checks) |
-| You want to learn Lean and apply it with AI agents | [Hands-on learning path](#learn-lean-by-running-a-small-experiment) · [Using Lean in an agent experiment loop](#using-lean-in-an-agent-experiment-loop) |
+| You want to learn Lean and apply it with AI agents | [Math exercises](LEARN-LEAN.md#2-lean-in-mathematics) · [Capacity lab](LEARN-LEAN.md#5-estimate-the-room-for-improvement) · [Agent experiment loop](LEARN-LEAN.md#6-use-agents-to-explore-and-keep-the-experiment-fixed) |
 
 ## Example 1. What happens when a slot opens at a deadline?
 
@@ -290,6 +291,8 @@ flowchart LR
 The follow-up uses original prompt length for the short-prompt control and keeps the same decode-load guard in both policies. The independent GPU repeat already showed one 64-token request going remote and one 256-token request going local in the same candidate arm. In 24 CPU router cases, the policies made different choices when a short prompt saw idle prefill and when a long prompt saw busy prefill. The held-out workload shuffles the same number of short and long offers and preserves their timing slots. [Holdout design and checks](experiments/CONDITIONAL-LENGTH-HOLDOUT.md)
 
 On that shuffled workload, the two static calibration runs met the latency targets on 651 and 660 of 720 requests. In the comparisons, load-aware routing moved the timing count from **641 to 720** and **659 to 720**. Each load-aware arm also returned **15 outputs that differed from the fixed token reference**, compared with zero under the static policy. The routing receipts put every mismatch on a request handled locally by decode. The same two prompt sequences had produced the same path-specific token differences in an earlier concurrency-one test. The quality gate held the candidate before replication. [Checked shuffled holdout](experiments/results/gb300-conditional-length-abba-4083517.json) · [Per-prompt diagnosis](experiments/results/conditional-topology-output-4083517.json)
+
+A guarded follow-up tests a smaller change. Only short prompts with spare decode capacity and a confirmed busy prefill worker may take the local path. Lean proves that this policy cannot add local routes beyond those allowed by the static policy, and the native dispatches agreed on all 64 tested cases. Exact-token quality and goodput for the guarded follow-up require their own serving evidence. The routing lab walks through the real Lean file and lets you deliberately break two rules to see which proofs catch them. [Routing lab](LEARN-LEAN.md#run-the-routing-lab) · [Native replay](experiments/results/conditional-short-load-replay.json)
 
 A separate native fixture held prefill load at 64 of 512 tokens, or 12.5%, then changed its threshold from 5% to 15%. With spare decode capacity, the request switched from local decode to remote prefill. With decode above its own 25% threshold, the request stayed remote. The result held in both arm orders across eight cases, and the fixture checked which worker handled each request. This isolates a routing decision in the native runtime with controlled inputs. [Native threshold check](experiments/results/conditional-guard-threshold-native.json)
 
