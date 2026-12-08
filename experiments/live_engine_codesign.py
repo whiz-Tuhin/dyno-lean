@@ -217,6 +217,12 @@ def load_plan(path: Path) -> tuple[dict, str]:
         raise ValueError("length batching requires the sealed guarded graph scheduler overlay")
     if "decodeGraphReadyLengthBatches" in plan and (graph_ready_batches is not True or graph_length_scheduler is None):
         raise ValueError("ready-aware batching requires the sealed length scheduler")
+    if "decodeGraphShuffledLengthOffers" in plan:
+        from .guarded_graph_workload import verify_shuffled_mixed_graph
+
+        if not graph_ready_batches:
+            raise ValueError("shuffled mixed lengths require the matched strict and ready scheduler experiment")
+        verify_shuffled_mixed_graph(plan["requests"], plan["decodeGraphShuffledLengthOffers"])
     if device_trace is not None and (type(device_trace) is not int or not 1 <= device_trace <= EARLY_RECEIVE_HOLDOUT_LOAD
                                      or fixed_limit != FIXED_DECODE_LIMIT or stream_details):
         raise ValueError("device tracing requires its separate fixed-capacity diagnostic")
@@ -432,7 +438,7 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
                   graph_context_cap: int | None = None, graph_without_early_receive: bool = False,
                   graph_capture_bound: int | None = None, graph_model_state: str | None = None,
                   graph_length_scheduler: str | None = None,
-                  graph_ready_batches: bool = False,
+                  graph_ready_batches: bool = False, graph_token_output: str | None = None,
                   backend_log_readback: dict[str, str] | None = None) -> dict:
     launch_raw = path.read_bytes()
     launch = json.loads(launch_raw)
@@ -459,6 +465,8 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         raise ValueError("CUDA graph capture used a different model state")
     if allocation.get("decodeGraphCohortSchedulerSha256") != graph_length_scheduler:
         raise ValueError("decode batching used a different scheduler overlay")
+    if allocation.get("decodeGraphTokenOutputSha256") != graph_token_output:
+        raise ValueError("graph attribution used a different native token ledger overlay")
     engagement = {}
     for arm, item in launch["arms"].items():
         digests = item["files"]
@@ -536,7 +544,7 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
                                                     graph_capture_bound=graph_capture_bound,
                                                     graph_length_batches=graph_length_scheduler is not None,
                                                     graph_ready_batches=graph_ready_batches)
-                    capacity = None
+                    capacity = (16, 16) if graph_token_output is not None else None
                     if (limit := decode_admission_limit(arm, decode_capacity_trial, fixed_decode_limit)) is not None:
                         capacity = (DECODE_RUNNER_SLOTS, limit)
                         decode = runtime["workerArgvByRole"]["decode"]
@@ -665,6 +673,7 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None,
                                  graph_context_cap=graph_context_cap, graph_without_early_receive=graph_without_early_receive,
                                  graph_capture_bound=graph_capture_bound, graph_model_state=plan.get("decodeGraphModelStateSha256"),
                                  graph_length_scheduler=graph_length_scheduler, graph_ready_batches=graph_ready_batches,
+                                 graph_token_output=plan.get("decodeGraphTokenOutputSha256"),
                                  backend_log_readback=backend_log_readback) if launch_receipt else None
     if "nativeCoreSha256" in plan and (hardware is None or hardware["coreSha256"] != plan["nativeCoreSha256"]):
         raise ValueError("the loaded runtime differs from the native build sealed in the plan")

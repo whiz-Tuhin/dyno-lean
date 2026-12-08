@@ -10,7 +10,7 @@ from dynosim.capture import json_bytes, sha256
 from . import vllm_decode_graph, vllm_token_production
 from .campaign_loop import DEFAULT_STATE
 from .graph_attribution import freeze_tail_offers
-from .guarded_graph_workload import mixed_graph_prompts
+from .guarded_graph_workload import mixed_graph_prompts, shuffled_mixed_graph_offers
 from .live_engine_codesign import (EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS, EARLY_RECEIVE_QWEN8B_LOAD,
                                   FIXED_DECODE_LIMIT, SHA256, early_receive_factors, load_plan)
 from .prepare_nixl_receive_diagnostic import ROOT, RUNNER_FILES, RUNTIME_FILES, SOURCE_PLAN
@@ -95,7 +95,7 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
           graph_without_early_receive: bool = False, mixed_graph_workload: bool = False,
           graph_capture_bound: int | None = None, graph_model_state: Path | None = None,
           graph_batch_scheduler: Path | None = None, graph_ready_batches: bool = False,
-          graph_attribution: Path | None = None) -> None:
+          graph_attribution: Path | None = None, shuffled_length_offers: bool = False) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
@@ -118,6 +118,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
         raise ValueError("length batching requires the guarded graph comparison")
     if graph_ready_batches and graph_batch_scheduler is None:
         raise ValueError("ready-aware batching requires the pinned length scheduler source")
+    if shuffled_length_offers and not graph_ready_batches:
+        raise ValueError("the shuffled holdout compares the same strict and ready schedulers")
     if graph_attribution is not None and (graph_context_cap != 272 or not graph_without_early_receive or qwen8b_reference
             or any((device_trace, passive_handoff, forward_events, first_output, priority_output, decode_capacity,
                     fixed_decode_crossover, stream_timing, mixed_graph_workload, holdout_load))):
@@ -179,6 +181,9 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
             shutil.copyfile(ROOT / name, common / "runner" / name)
         if graph_attribution is not None:
             name = "experiments/vllm_token_production.py"
+            shutil.copyfile(ROOT / name, common / "runner" / name)
+        if shuffled_length_offers:
+            name = "experiments/guarded_graph_workload.py"
             shutil.copyfile(ROOT / name, common / "runner" / name)
         packet = Path(folder) / "packet"
         packet.mkdir()
@@ -248,6 +253,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
                                             [row["id"] for row in plan["requests"]])
                 plan.update(captureStreamDetails=True, decodeGraphAttribution=cohort,
                             decodeGraphTokenOutputSha256=sha256(token_output))
+            if shuffled_length_offers:
+                plan["requests"], plan["decodeGraphShuffledLengthOffers"] = shuffled_mixed_graph_offers(plan["requests"])
             if qwen8b_reference or qwen8b_inputs is not None:
                 (phase / "model-metadata.sha256").write_text("".join(
                     f"{digest}  {name}\n" for name, digest in QWEN8B_METADATA.items()))
@@ -285,6 +292,7 @@ if __name__ == "__main__":
     parser.add_argument("--graph-model-state", type=Path, metavar="PINNED_DEFAULT_MODEL_STATE")
     parser.add_argument("--graph-batch-scheduler", type=Path, metavar="PINNED_SCHEDULER")
     parser.add_argument("--graph-ready-length-batches", action="store_true")
+    parser.add_argument("--shuffle-length-offers", action="store_true")
     args = parser.parse_args()
     stage(args.source_plan, args.core_source, args.output, holdout_load=args.holdout_load,
           qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs, decode_capacity=args.decode_capacity,
@@ -295,4 +303,4 @@ if __name__ == "__main__":
           graph_without_early_receive=args.graph_without_early_receive, mixed_graph_workload=args.mixed_graph_workload,
           graph_capture_bound=args.graph_capture_bound, graph_model_state=args.graph_model_state,
           graph_batch_scheduler=args.graph_batch_scheduler, graph_ready_batches=args.graph_ready_length_batches,
-          graph_attribution=args.graph_attribution)
+          graph_attribution=args.graph_attribution, shuffled_length_offers=args.shuffle_length_offers)

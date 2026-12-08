@@ -38,7 +38,9 @@ GRAPH_ATTRIBUTION_COHORT = PREFIX + "qwen8b-graph-attribution-"
 GUARDED_GRAPH_COHORT = PREFIX + "qwen8b-guarded-graph-"
 LENGTH_BATCH_COHORT = PREFIX + "qwen8b-length-batches-"
 READY_LENGTH_BATCH_COHORT = PREFIX + "qwen8b-ready-length-batches-"
-LENGTH_BATCH_COHORTS = {LENGTH_BATCH_COHORT, READY_LENGTH_BATCH_COHORT}
+SHUFFLED_LENGTH_BATCH_COHORT = PREFIX + "qwen8b-shuffled-length-batches-"
+READY_LENGTH_BATCH_COHORTS = {READY_LENGTH_BATCH_COHORT, SHUFFLED_LENGTH_BATCH_COHORT}
+LENGTH_BATCH_COHORTS = {LENGTH_BATCH_COHORT, *READY_LENGTH_BATCH_COHORTS}
 CONTEXT_GRAPH_COHORTS = {CONTEXT_GRAPH_COHORT, ISOLATED_GRAPH_COHORT, GRAPH_ATTRIBUTION_COHORT}
 GUARDED_GRAPH_COHORTS = {GUARDED_GRAPH_COHORT, *LENGTH_BATCH_COHORTS}
 GRAPH_COHORTS = {GRAPH_COHORT, NATIVE_GRAPH_COHORT, *GUARDED_GRAPH_COHORTS, *CONTEXT_GRAPH_COHORTS}
@@ -56,6 +58,7 @@ COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_
            GRAPH_ATTRIBUTION_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            GUARDED_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD, LENGTH_BATCH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            READY_LENGTH_BATCH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
+           SHUFFLED_LENGTH_BATCH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FIXED24_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            STREAM_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, DEVICE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            PASSIVE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FORWARD_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
@@ -177,6 +180,35 @@ def stream_timing(rows: list[dict]) -> dict:
 
     return {"fullWindow": summarize(completed),
             "steadyOffers": summarize([row for row in completed if 1_000_000 <= row["arrivalUs"] < 9_000_000])}
+
+
+def first_token_crossings(plan: dict, observations: dict) -> list[dict]:
+    offers = plan["requests"]
+    prefix = plan["decodeGraphShuffledLengthOffers"]["fixedPrefixOffers"]
+    threshold = plan["ttftUs"]
+    comparisons = []
+    for baseline, candidate in PAIRS:
+        old, new = ({row["id"]: row for row in observations[name]} for name in (baseline, candidate))
+        groups = defaultdict(Counter)
+        for predecessor, offer in zip(offers[prefix - 1:-1], offers[prefix:], strict=True):
+            key = len(predecessor["prompt"]), len(offer["prompt"])
+            counts = groups[key]
+            counts["offers"] += 1
+            before, after = (row[offer["id"]]["firstTokenUs"] for row in (old, new))
+            if before is None or after is None:
+                counts["withoutPairedFirstToken"] += 1
+                continue
+            limit = offer["arrivalUs"] + threshold
+            if before <= limit < after:
+                counts["newMisses"] += 1
+            if after <= limit < before:
+                counts["recovered"] += 1
+        comparisons.append({"baseline": baseline, "candidate": candidate, "ttftLimitUs": threshold,
+                            "predecessorCells": [{"predecessorTokens": predecessor, "promptTokens": prompt,
+                                                  **{field: counts[field] for field in
+                                                     ("offers", "newMisses", "recovered", "withoutPairedFirstToken")}}
+                                                 for (predecessor, prompt), counts in sorted(groups.items())]})
+    return comparisons
 
 
 def graph_attribution_receipt(arms: Path, launch: dict, plan: dict) -> dict:
@@ -368,6 +400,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     graph_quality = {}
     attention_matches = {}
     graph_guard = {}
+    arrival_crossings = []
     if graph_capture_bound is not None:
         fits_entire_offer = {row["id"] for row in plan["requests"]
                              if len(row["prompt"]) + row["outputTokens"] <= graph_capture_bound}
@@ -388,6 +421,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                            for name in names} if backend_log_readback is not None else None)
         checked_result = compare(args, plan, plan_sha, path, calibration_only=calibration_only,
                                  backend_log_readback=backend_hashes)
+        if "decodeGraphShuffledLengthOffers" in plan and not calibration_only:
+            arrival_crossings.extend(first_token_crossings(plan, observations))
         if has_stream:
             streams[phase] = {name: stream_timing(rows) for name, rows in observations.items()}
         if graph_runner:
@@ -476,7 +511,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                                                         "decodeGraphWithoutEarlyReceive", "decodeGraphCaptureBound",
                                                         "decodeGraphModelStateSha256", "decodeGraphMixedWorkload",
                                                         "decodeGraphCohortSchedulerSha256", "decodeGraphReadyLengthBatches",
-                                                        "decodeGraphAttribution", "decodeGraphTokenOutputSha256")
+                                                        "decodeGraphAttribution", "decodeGraphTokenOutputSha256",
+                                                        "decodeGraphShuffledLengthOffers")
                               if key in plan},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
@@ -488,6 +524,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             **({"graphBackendLogsSealed": graph_logs_sealed} if native_graph_attention or graph_context_cap is not None
                 or graph_capture_bound is not None else {}),
             **({"graphContextGuard": graph_guard} if graph_guard else {}),
+            **({"shuffledArrivalTtftCrossings": arrival_crossings} if arrival_crossings else {}),
             **({"shortGraphAttribution": attribution} if attribution is not None else {}),
             **({"backendLogReadback": {"source": "completed Lyris Slurm job directory", "sha256": backend_log_readback}}
                if backend_log_readback is not None else {}),
@@ -706,16 +743,23 @@ def combine(records: list[dict]) -> dict:
         profile_pairs = (("routerOnly", "baseline"), ("joint", "engineOnly"))
         profile_tails = {metric: [change(row["comparison"]["arms"], metric, *pair) for row in records for pair in profile_pairs]
                          for metric in TAILS}
-        profile_goodput = [row["comparison"]["arms"][profiled]["qualityQualified"]
-                           - row["comparison"]["arms"][unprofiled]["qualityQualified"]
-                           for row in records for unprofiled, profiled in profile_pairs]
-        profile_clear = (max(map(abs, profile_goodput)) <= drift
+        profile_counts = {}
+        for metric in ("qualityQualified", "qualified"):
+            values = []
+            for row in records:
+                arms = row["comparison"]["arms"]
+                for unprofiled, profiled in profile_pairs:
+                    before, after = arms[unprofiled][metric], arms[profiled][metric]
+                    values.append(None if before is None or after is None else after - before)
+            profile_counts[metric] = values
+        profile_goodput = profile_counts["qualityQualified"]
+        profile_clear = (None not in profile_goodput and max(map(abs, profile_goodput)) <= drift
                          and all(None not in changes + tail_deltas[metric]["calibration"]
                                  and max(map(abs, changes)) <= max(map(abs, tail_deltas[metric]["calibration"]))
                                  for metric, changes in profile_tails.items()))
         status = "checked_device_diagnostic" if checked else "inconclusive"
         attribution = {"halfShareVerdict": verdict, "orders": evidence,
-                       "profileVsUnprofiled": {"withinAa": profile_clear, "goodputChanges": profile_goodput,
+                       "profileVsUnprofiled": {"withinAa": profile_clear, **profile_counts,
                                                "p95ChangeMs": profile_tails}}
     elif device_diagnostic:
         status = ("checked_device_diagnostic" if quality and engaged and capacity_engaged and disjoint
@@ -742,6 +786,8 @@ def combine(records: list[dict]) -> dict:
             **({"readyFirstToken": ready_first} if ready_first is not None else {}),
             **({"decodeGraph": decode_graph} if decode_graph is not None else {}),
             **({"shortGraphAttribution": attribution} if attribution is not None else {}),
+            **({"shuffledArrivalTtftCrossings": {row["sequence"]: row["shuffledArrivalTtftCrossings"] for row in records}}
+               if "decodeGraphShuffledLengthOffers" in records[0]["matchedInputs"] else {}),
             **({"offeredRate": records[0]["offeredRate"]} if "offeredRate" in records[0] else {})}
 
 
@@ -762,7 +808,8 @@ def matches_cohort(receipt: dict, prefix: str) -> bool:
             and bool(receipt["matchedInputs"].get("decodeGraphWithoutEarlyReceive")) == (prefix in {ISOLATED_GRAPH_COHORT, GRAPH_ATTRIBUTION_COHORT, *GUARDED_GRAPH_COHORTS})
             and bool(receipt["matchedInputs"].get("decodeGraphCaptureBound")) == (prefix in GUARDED_GRAPH_COHORTS)
             and bool(receipt["matchedInputs"].get("decodeGraphCohortSchedulerSha256")) == (prefix in LENGTH_BATCH_COHORTS)
-            and bool(receipt["matchedInputs"].get("decodeGraphReadyLengthBatches")) == (prefix == READY_LENGTH_BATCH_COHORT)
+            and bool(receipt["matchedInputs"].get("decodeGraphReadyLengthBatches")) == (prefix in READY_LENGTH_BATCH_COHORTS)
+            and ("decodeGraphShuffledLengthOffers" in receipt["matchedInputs"]) == (prefix == SHUFFLED_LENGTH_BATCH_COHORT)
             and ("shortGraphAttribution" in receipt) == (prefix == GRAPH_ATTRIBUTION_COHORT))
 
 

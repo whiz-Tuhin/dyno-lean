@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from dynosim.capture import json_bytes, sha256
 from experiments.collect_early_receive import guarded_graph_receipt
+from experiments.guarded_graph_workload import shuffled_mixed_graph_offers
 from experiments.prepare_early_receive import (
     QWEN8B_METADATA, QWEN8B_MODEL, QWEN8B_REFERENCE_KIND, QWEN8B_WEIGHTS,
     qwen8b_planned_load, reference_plan,
@@ -63,6 +64,41 @@ class GuardedGraphWorkloadTests(unittest.TestCase):
         self.assertEqual([row["arrivalUs"] for row in loaded["requests"]], [i * 1_000_000 // 24 for i in range(240)])
         self.assertEqual(collections.Counter(len(row["prompt"]) for row in loaded["requests"]),
                          dict.fromkeys((64, 256, 263, 264, 265, 266, 512, 1024), 30))
+
+    def test_shuffled_load_preserves_offers_and_diversifies_predecessors(self):
+        source = qwen8b_planned_load(self.mixed, reference_receipt(self.mixed))["requests"]
+        shuffled, summary = shuffled_mixed_graph_offers(source)
+        original = {row["id"]: row for row in source}
+        self.assertEqual(len(shuffled), len(original))
+        self.assertEqual(shuffled[:8], source[:8])
+        self.assertNotEqual(shuffled[8:], source[8:])
+        self.assertEqual([row["arrivalUs"] for row in shuffled], [row["arrivalUs"] for row in source])
+        self.assertEqual({row["id"]: {**row, "arrivalUs": original[row["id"]]["arrivalUs"]} for row in shuffled}, original)
+        self.assertEqual(shuffled_mixed_graph_offers(source), (shuffled, summary))
+
+        observed = collections.defaultdict(collections.Counter)
+        for previous, following in zip(shuffled[7:-1], shuffled[8:], strict=True):
+            observed[str(len(following["prompt"]))][str(len(previous["prompt"]))] += 1
+        lengths = {"64", "256", "263", "264", "265", "266", "512", "1024"}
+        self.assertEqual(set(observed), lengths)
+        self.assertTrue(all(set(counts) == lengths for counts in observed.values()))
+        self.assertTrue(all(min(observed[length].values()) >= 2 for length in ("256", "1024")))
+        self.assertEqual(summary["predecessorCounts"], observed)
+        self.assertEqual(summary["sourceRequestsSha256"], sha256(json_bytes(source)))
+        self.assertEqual(summary["shuffledRequestsSha256"], sha256(json_bytes(shuffled)))
+        self.assertEqual(summary["summarySha256"],
+                         sha256(json_bytes({key: value for key, value in summary.items() if key != "summarySha256"})))
+
+    def test_shuffled_load_detects_malformed_offers_and_binds_valid_shape_changes(self):
+        source = qwen8b_planned_load(self.mixed, reference_receipt(self.mixed))["requests"]
+        for change in ({"arrivalUs": 1}, {"id": source[1]["id"]}, {"expectedTokenSha256": "unsealed"}):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "expected 240 sealed"):
+                shuffled_mixed_graph_offers([{**source[0], **change}, *source[1:]])
+
+        _, original_summary = shuffled_mixed_graph_offers(source)
+        _, changed_summary = shuffled_mixed_graph_offers([{**source[0], "expectedTokenSha256": "f" * 64}, *source[1:]])
+        for seal in ("sourceRequestsSha256", "shuffledRequestsSha256", "summarySha256"):
+            self.assertNotEqual(original_summary[seal], changed_summary[seal])
 
     def test_guard_receipt_removes_warmup_and_accounts_for_every_forward(self):
         before = [["NONE", [8], [1]]]
