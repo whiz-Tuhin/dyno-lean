@@ -1,0 +1,156 @@
+import hashlib
+import json
+from pathlib import Path
+from subprocess import TimeoutExpired
+import tempfile
+from threading import Barrier, Lock
+import unittest
+from unittest.mock import patch
+
+from experiments import campaign_review
+
+
+class CampaignReviewRolesTest(unittest.TestCase):
+    def setUp(self):
+        scratch = self.enterContext(tempfile.TemporaryDirectory())
+        self.root = Path(scratch) / "repo"
+        self.state = Path(scratch) / "state"
+        self.checkout = self.state / "review-checkout"
+        tracked = self.root / "experiments"
+        self.notes = self.write(tracked / "ROUTER-CAMPAIGN.md")
+        self.measured = self.write(tracked / "results" / "engine-codesign-replay.json", "{}")
+        self.scout = self.write(self.state / "scouting" / self.notes.name)
+        self.agent = self.write(self.state / "runs" / "old-round" / "result.json", "{}")
+        self.inputs = {
+            str(path): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in (self.notes, self.measured, self.scout, self.agent)
+        }
+        loop = campaign_review.campaign_loop
+        self.enterContext(patch.object(loop, "ROOT", self.root))
+        self.enterContext(patch.object(campaign_review, "review_inputs", return_value=[Path(p) for p in self.inputs]))
+        self.enterContext(patch.object(campaign_review.collect_loaded_decode_readiness, "collect"))
+        self.checkout_for = self.enterContext(patch.object(loop, "checkout_for", return_value=self.checkout))
+        self.enterContext(patch.object(loop, "refresh_checkout"))
+        self.git = self.enterContext(patch.object(loop, "git", side_effect=self.git_result))
+        self.specification = {
+            "summary": "one matched comparison",
+            "measurementScope": "none",
+            "outcome": "inconclusive",
+            "evidence": [str(self.measured)],
+            "nextExperiment": "record a reversed crossover with fixed offers",
+            "optimization": None,
+        }
+
+    def write(self, path, value="test"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(value)
+        return path
+
+    def git_result(self, directory, *args):
+        if args[0] == "status":
+            return ""
+        if directory == self.checkout / "vendor/dynamo" or args[-1] == "HEAD:vendor/dynamo":
+            return "dynamo-pin\n"
+        return "framework-pin\n"
+
+    def latest(self):
+        return json.loads((self.state / "reviews" / "latest.json").read_text())
+
+    def test_two_areas_can_run_concurrently_and_one_failure_keeps_a_receipt(self):
+        both_active = Barrier(2, timeout=5)
+        lock = Lock()
+        active = set()
+        seen = []
+        peak = 0
+
+        def run_role(role, checkout, directory, instruction):
+            nonlocal peak
+            self.assertEqual(checkout, self.checkout)
+            with lock:
+                seen.append(role)
+                active.add(role)
+                peak = max(peak, len(active))
+            try:
+                raw = json.loads((directory / "input.json").read_text())
+                if role == "reviewer":
+                    self.assertEqual(active, {"reviewer"})
+                    self.assertEqual(raw, self.inputs)
+                    areas = json.loads((directory / "areas.json").read_text())
+                    for entry in areas.values():
+                        self.assertTrue((directory / entry["receipt"]).is_file())
+                    self.assertIn(str(directory / "areas.json"), instruction)
+                else:
+                    expected = [self.measured, self.notes] if role == "serving" else [self.measured]
+                    self.assertEqual(raw, {str(path): self.inputs[str(path)] for path in expected})
+                    self.assertIn(f"prompts/playbooks/{role}.md", instruction)
+                    if role in {"modelling", "kernels"}:
+                        both_active.wait()
+                    if role == "kernels":
+                        raise TimeoutExpired("codex", 1)
+                return self.specification.copy()
+            finally:
+                with lock:
+                    active.remove(role)
+
+        with patch.object(campaign_review.campaign_loop, "run_role", side_effect=run_role):
+            self.assertEqual(campaign_review.run(self.state), 0)
+        self.checkout_for.assert_called_once_with(self.state, "review-checkout")
+        self.assertCountEqual(seen, ["modelling", "kernels", "serving", "reviewer"])
+        self.assertEqual(seen[-1], "reviewer")
+        self.assertEqual(peak, 2)
+
+        latest = self.latest()
+        self.assertEqual(latest["inputs"], self.inputs)
+        self.assertEqual(latest["revision"], {"frameworkRevision": "framework-pin", "dynamoRevision": "dynamo-pin"})
+        self.assertEqual(latest["areas"]["kernels"], {"status": "failed", "receipt": "areas/kernels/error.json"})
+        for role in ("modelling", "serving"):
+            self.assertEqual(latest["areas"][role], {"status": "completed", "receipt": f"areas/{role}/result.json"})
+        directory = self.state / "reviews" / latest["round"]
+        error = json.loads((directory / latest["areas"]["kernels"]["receipt"]).read_text())
+        self.assertEqual(error["type"], "TimeoutExpired")
+        for key, value in self.specification.items():
+            self.assertEqual(latest[key], value)
+
+    def test_rechecks_a_legacy_receipt_once_then_deduplicates_unchanged_evidence(self):
+        self.write(self.state / "reviews" / "latest.json", json.dumps({"inputs": self.inputs}))
+        with patch.object(campaign_review.campaign_loop, "run_role", return_value=self.specification.copy()) as call:
+            self.assertEqual(campaign_review.run(self.state), 0)
+            first = self.latest()
+            self.assertEqual(call.call_count, 4)
+            self.assertEqual(campaign_review.run(self.state), 0)
+            self.assertEqual(call.call_count, 4)
+            self.assertEqual(self.latest(), first)
+            self.measured.write_text('{"updated":true}')
+            self.assertEqual(campaign_review.run(self.state), 0)
+            self.assertEqual(call.call_count, 8)
+            self.assertNotEqual(self.latest()["inputs"], first["inputs"])
+
+    def test_out_of_scope_citations_are_retained_as_a_failed_area(self):
+        def run_role(role, _checkout, _directory, _instruction):
+            if role == "modelling":
+                return {**self.specification, "evidence": [str(self.scout)]}
+            return self.specification.copy()
+
+        with patch.object(campaign_review.campaign_loop, "run_role", side_effect=run_role):
+            self.assertEqual(campaign_review.run(self.state), 0)
+        latest = self.latest()
+        result = latest["areas"]["modelling"]
+        self.assertEqual(result["status"], "failed")
+        error = json.loads((self.state / "reviews" / latest["round"] / result["receipt"]).read_text())
+        self.assertIn("outside its input manifest", error["message"])
+        self.assertEqual(latest["areas"]["serving"]["status"], "completed")
+
+    def test_rejects_unpinned_checkout_before_dispatch(self):
+        self.git.side_effect = lambda directory, *args: (
+            "wrong-parent-pin\n" if args[-1] == "HEAD:vendor/dynamo" else self.git_result(directory, *args)
+        )
+        with patch.object(campaign_review.campaign_loop, "run_role") as call:
+            self.assertEqual(campaign_review.run(self.state), 1)
+            call.assert_not_called()
+        status = json.loads((self.state / "reviews" / "status.json").read_text())
+        self.assertEqual(status["state"], "failed")
+        self.assertFalse((self.state / "reviews" / "latest.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
