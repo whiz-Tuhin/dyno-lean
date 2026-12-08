@@ -44,6 +44,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | The shuffled GB300 run exposed output differences, and the follow-up proves which requests may change route | [Guarded routing walkthrough and exercise](LEARN-LEAN.md#4-follow-a-real-dynamo-experiment) |
 | Two latency counters measured too short or too long an interval | [First-token reporting](#first-token-reporting) · [Inter-token reporting](#inter-token-reporting) |
 | Decode readiness gave us a way to locate one part of a wait | [Where a request waits after prefill](#example-5-where-does-a-request-wait-after-prefill) |
+| A larger active decode limit let more cache-ready requests start on time | [Why a ready request can still wait](#why-a-ready-request-can-still-wait) |
 | The split budgets had different effects between runs | [Split budgets and run-order effects](#split-budgets-and-run-order-effects) |
 | Some CPU code became cheaper with little change at the service boundary | [KV-transfer planning](#kv-transfer-planning) · [Slot tracker](#slot-tracker) · [Worker picker](#example-2-why-a-quicker-worker-pick-may-leave-serving-speed-unchanged) |
 | The hash change had different effects on AgentX throughput and latency | [Request hashing and AgentX](#example-3-does-cheaper-request-hashing-help-on-gb300) |
@@ -165,6 +166,22 @@ The hard part is making sure the two timestamps describe **the same attempt**. T
 The first GB300 run replayed one request at a time. All 32 split requests joined successfully, and their median ready-to-scheduled wait was about **1.16 ms** at both budgets. The loaded experiment sends 72 requests per second. It writes the probe's buffer after it finishes timing each group and repeats the settings in reverse order on the same node. This lets us compare budget settings while keeping the hardware and workload fixed. [Isolated run](experiments/results/gb300-decode-readiness-4082565.json) · [Loaded experiment](experiments/DYNAMO-FRONTIER.md#dynamo--engine-experiment)
 
 **Exercise.** A request's cache becomes ready at 10 ms and the scheduler selects it at 14 ms. The first-token deadline is 150 ms and the client measures 162 ms. How much does this one wait contribute? Eliminating the entire 4 ms still leaves 158 ms if everything else stays fixed. If the two timestamps came from different engine attempts, the checker would reject the subtraction.
+
+### Why a ready request can still wait
+
+The decode worker has a limit on how many requests can generate tokens at once. Imagine 16 requests are already active and eight more have their cache ready. A limit of 16 leaves zero openings. A limit of 24 leaves eight openings if the other resources can fit them. In the experiment, both settings used the same two GPUs and reserved space for 32 decode requests. We changed how many the scheduler could admit at once.
+
+```mermaid
+flowchart LR
+    A[16 active requests and eight with cache ready] --> B[Active limit 16]
+    A --> C[Active limit 24]
+    B --> D[Zero openings for new requests]
+    C --> E[Up to eight openings for new requests]
+```
+
+Lean proves the admission bound for any counts in this small model. It also checks that every promised request appears in the benchmark's score, including failures and timeouts. On GB300, raising the limit gave **958–960** exact, on-time completions out of 960 offers in all four comparisons, up from **18–22**. The worker counters confirmed that the candidate actually scheduled larger batches. [Lean admission bound](DynamoVerification/HandoffWake.lean) · [Matched measurements](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-decode-admission-result-on-gb300)
+
+**Exercise.** There are 18 active requests, nine ready requests, and a limit of 24. What is the largest number the scheduler could admit before considering other resources? If the token budget could fit only three more requests, how many could enter this batch?
 
 ## vLLM prefill budget
 

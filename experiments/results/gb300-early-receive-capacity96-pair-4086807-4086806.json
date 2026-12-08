@@ -1,0 +1,82 @@
+{
+  "kind": "gb300-early-receive-pair",
+  "status": "qualified_gain",
+  "jobs": [
+    "4086807",
+    "4086806"
+  ],
+  "matchedInputs": {
+    "earlyReceiveCoreSha256": "177643eff7a371853bb6c576663e271896fafbfb808a9b549a113bac526ac43a",
+    "earlyReceiveSourcePlanSha256": "f2461225768b39d16e7e7a39671e06997d2dcef3e8ffd683ae2d71d1e54e2cfe",
+    "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+    "modelConfigSha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "runtimeInputSha256": {
+      "frontendWheel": "b70d96337e650977aa365c191d5c95067e980bcb422b4508ffb1a359926a535f",
+      "image": "95fbd8d2e10688fc0c0bf528aec8d4d3dd4555f08b21d850c35ab3c301931d89",
+      "runtimeWheel": "bcb98fb17c0a1f138e36175a919018f27bd1186e07e5b665cd20e359bd2e7972"
+    }
+  },
+  "qualityClear": true,
+  "allCandidateStartsDispatchedEarly": true,
+  "distinctGpuSets": true,
+  "maxAbsAa": 3,
+  "signedContrasts": [
+    938,
+    936,
+    942,
+    940
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        -239.82899999999995,
+        -40.587999999999965
+      ],
+      "comparison": [
+        -1302.886,
+        -1348.7069999999999,
+        -1543.449,
+        -1368.07
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        -4.5112857142857195,
+        -0.9720000000000013
+      ],
+      "comparison": [
+        -9.475857142857144,
+        -12.197714285714284,
+        -11.074857142857145,
+        -7.009714285714281
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        -243.1210000000001,
+        -37.394000000000005
+      ],
+      "comparison": [
+        -1295.1060000000002,
+        -1330.119,
+        -1516.128,
+        -1338.067
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        -0.003999999999999976,
+        -0.007000000000000006
+      ],
+      "comparison": [
+        -0.07599999999999998,
+        -0.022999999999999993,
+        -0.032,
+        -0.032
+      ]
+    }
+  },
+  "p95WithinAa": true,
+  "decodeCapacityEngaged": true,
+  "offeredRate": 96
+}
