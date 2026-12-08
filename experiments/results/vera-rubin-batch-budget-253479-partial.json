@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "kind": "vera-rubin-batch-budget-preemption",
+  "slurmJobId": "253479",
+  "slurmState": "PREEMPTED",
+  "capturedArms": 2,
+  "expectedArms": 4,
+  "nearLimitPromptTokens": 983040,
+  "workloadSha256": "11351ef32c3b6588e31826b062d17cdaa88145dcd87bc1940a4dec5698fc24b3",
+  "visibleOutputMatches": 9,
+  "visibleOutputsCompared": 17,
+  "performanceVerdict": "inconclusive",
+  "measurement": "Aggregate iteration-token samples cannot certify the configured scheduler budget in either completed arm. A scheduler-step trace must establish the relationship.",
+  "arms": [
+    {
+      "configuredBudget": 8192,
+      "isolated": {
+        "steps": 5,
+        "stepsAbove8192": 1,
+        "stepsAbove16384": 1,
+        "tokenSum": 983048,
+        "maximumIfSamplesWereCappedSteps": 40960
+      },
+      "concurrent": {
+        "steps": 49,
+        "stepsAbove8192": 12,
+        "stepsAbove16384": 8
+      },
+      "captures": {
+        "before.prom": "2a0d5c965801971603d8411d2825f27cca118e68c7167ce7f8a9fd33e13cdf7c",
+        "after-near-limit.prom": "761181cab8b2628ef8dd726731b1b3da7137252ed652d330b46dac9a462a3e60",
+        "after-concurrency.prom": "f90e2401b87179be2a985f3b2a97a2779181f72f21778b195cc311843f247321",
+        "long-context.json": "6ba45bf006e701c274587316015dcdd9c1ffa9a2037e45a248845cbea7d8f3c6",
+        "probe_results.json": "e445d9ec66fc4390adfe8a2e12ba8224b56c4f4c0ad3810137771db44c6a5711",
+        "worker.log": "3c11a7b8521c301bca82bdf968cf36122cb3f5c42ee5660cc2d64dabde3b4416"
+      }
+    },
+    {
+      "configuredBudget": 16384,
+      "isolated": {
+        "steps": 5,
+        "stepsAbove8192": 1,
+        "stepsAbove16384": 1,
+        "tokenSum": 983048,
+        "maximumIfSamplesWereCappedSteps": 81920
+      },
+      "concurrent": {
+        "steps": 32,
+        "stepsAbove8192": 10,
+        "stepsAbove16384": 9
+      },
+      "captures": {
+        "before.prom": "18c2d85bcf0f002f76ccbfced250036d9f27ebaab17cc0221ea757519f3d4156",
+        "after-near-limit.prom": "3f851eef7c86bb3cd1ee55d552a5d72ea8c95b5d114010b8fa774172606c85b9",
+        "after-concurrency.prom": "0e5bdab5ab9f5652d5ff84a0d18705642a152083ef276f3580b98d4c2ca04baa",
+        "long-context.json": "dd90da427a2a4028bfcbbcaeb358c979302979a81e45c4f88cf604b56998f43d",
+        "probe_results.json": "f42fa2339ac39b439a424a35860c6176e69f1440b43d003b3d9e6664c956b668",
+        "worker.log": "b42579d7f497b7498119d46fe516756b3d889ad8721c3e1d177460b2767b6be4"
+      }
+    }
+  ]
+}

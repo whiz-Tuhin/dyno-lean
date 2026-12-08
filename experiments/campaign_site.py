@@ -412,6 +412,14 @@ def snapshot(state: Path) -> dict:
         title = "Rhea fixed-workload batch budget comparison"
         tracker = read(state / RUBIN_BUDGET_TRACKER)
         status = f"Slurm {rubin_budget['state'].lower()} · 8,192 vs. 16,384 batched tokens"
+        if rubin_budget["state"] == "PREEMPTED" and rubin_budget["jobId"] == "253479":
+            partial = read(campaign_loop.ROOT / "experiments/results/vera-rubin-batch-budget-253479-partial.json")
+            if partial.get("kind") == "vera-rubin-batch-budget-preemption" and partial.get("slurmJobId") == rubin_budget["jobId"]:
+                keys = ("capturedArms", "expectedArms", "visibleOutputMatches", "visibleOutputsCompared", "performanceVerdict")
+                rubin_budget["partial"] = {key: partial[key] for key in keys}
+                status = (f"Preempted after {partial['capturedArms']} of {partial['expectedArms']} arms · "
+                          f"{partial['visibleOutputMatches']} of {partial['visibleOutputsCompared']} visible outputs matched · "
+                          "scheduler-counter check inconclusive")
         path = state / RUBIN_BUDGET_RESULTS / rubin_budget["jobId"] / "checked/results.json"
         if tracker.get("collection") in {"checked", "checked_not_engaged"} and path.is_file():
             raw = path.read_bytes()
