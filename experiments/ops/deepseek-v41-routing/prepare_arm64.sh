@@ -8,7 +8,7 @@ anchor=e78fed08a42ecde86725f316bb15991086b98f75
 ops="$repo/experiments/ops/deepseek-v41-routing"
 patches=(one-turn-affinity-guard one-turn-affinity-normal-path live-route-pair-observation
          primary-residency-fence live-retained-affinity-policy affinity-calibration-profile
-         affinity-dispatch-load-fence affinity-home-recovery)
+         affinity-dispatch-load-fence affinity-home-recovery affinity-home-tracker)
 
 mkdir "$out"
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/deepseek-affinity-source.XXXXXX")

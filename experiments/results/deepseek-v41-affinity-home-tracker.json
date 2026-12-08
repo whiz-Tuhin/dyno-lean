@@ -1,0 +1,607 @@
+{
+  "kind": "deepseek-v41-affinity-home-tracker-checked",
+  "receipt": {
+    "kind": "native-affinity-home-tracking",
+    "schemaVersion": 1,
+    "trackerPatchSha256": "10af05a6aeaf746aac3936b0cf0a68eb1918cf4158875a5214b4028cbe7c26ab",
+    "previousSend": [
+      1,
+      0
+    ],
+    "previousTracker": [
+      2,
+      0
+    ],
+    "recovery": {
+      "kind": "native-affinity-home-recovery",
+      "schemaVersion": 1,
+      "architecture": "x86_64",
+      "homeRecoveryPatchSha256": "ba1d6cf801b038d364e645db2de7767f297cd4a14ccb1e70b317e89a6b61c042",
+      "rejectionControlReceiptSha256": "062f7530eb1f39f9addca959c7f274bc4cbd59aba3c22bf2544efe3c8de26f0d",
+      "rejectionControl": [
+        {
+          "label": "home_drained",
+          "before": [
+            1,
+            1
+          ],
+          "after": [
+            0,
+            1
+          ],
+          "unchangedResidency": true,
+          "sent": [],
+          "tokens": [],
+          "staleError": true,
+          "remaining": [
+            0,
+            0
+          ],
+          "boundHome": true
+        },
+        {
+          "label": "peer_became_busy",
+          "before": [
+            1,
+            1
+          ],
+          "after": [
+            1,
+            2
+          ],
+          "unchangedResidency": true,
+          "sent": [],
+          "tokens": [],
+          "staleError": true,
+          "remaining": [
+            0,
+            0
+          ],
+          "boundHome": true
+        }
+      ],
+      "runs": [
+        {
+          "recoveries": [
+            {
+              "label": "home_drained",
+              "before": [
+                1,
+                1
+              ],
+              "after": [
+                0,
+                1
+              ],
+              "unchangedResidency": true,
+              "sent": [
+                [
+                  1,
+                  0
+                ]
+              ],
+              "tokens": [
+                5,
+                6
+              ],
+              "sendRequestIds": [
+                "home_drained"
+              ],
+              "tracked": [
+                1,
+                0
+              ],
+              "oldBookingReleased": true,
+              "liveAtResponse": [
+                1,
+                0
+              ],
+              "clientCancelled": false,
+              "terminalEvents": 1,
+              "classifications": 1,
+              "remaining": [
+                0,
+                0
+              ],
+              "boundHome": true
+            },
+            {
+              "label": "peer_became_busy",
+              "before": [
+                1,
+                1
+              ],
+              "after": [
+                1,
+                2
+              ],
+              "unchangedResidency": true,
+              "sent": [
+                [
+                  1,
+                  0
+                ]
+              ],
+              "tokens": [
+                5,
+                6
+              ],
+              "sendRequestIds": [
+                "peer_became_busy"
+              ],
+              "tracked": [
+                1,
+                0
+              ],
+              "oldBookingReleased": true,
+              "liveAtResponse": [
+                2,
+                1
+              ],
+              "clientCancelled": false,
+              "terminalEvents": 1,
+              "classifications": 1,
+              "remaining": [
+                0,
+                0
+              ],
+              "boundHome": true
+            },
+            {
+              "label": "cancelled",
+              "before": [
+                1,
+                1
+              ],
+              "after": [
+                0,
+                1
+              ],
+              "unchangedResidency": true,
+              "sent": [],
+              "tokens": [],
+              "sendRequestIds": [],
+              "tracked": null,
+              "oldBookingReleased": true,
+              "liveAtResponse": [
+                0,
+                0
+              ],
+              "clientCancelled": true,
+              "terminalEvents": 1,
+              "classifications": 1,
+              "remaining": [
+                0,
+                0
+              ],
+              "boundHome": true
+            },
+            {
+              "label": "eviction_after_booking",
+              "before": [
+                1,
+                1
+              ],
+              "after": [
+                1,
+                1
+              ],
+              "unchangedResidency": false,
+              "sent": [
+                [
+                  1,
+                  0
+                ]
+              ],
+              "tokens": [
+                5,
+                6
+              ],
+              "sendRequestIds": [
+                "eviction_after_booking"
+              ],
+              "tracked": [
+                1,
+                0
+              ],
+              "oldBookingReleased": true,
+              "liveAtResponse": [
+                2,
+                0
+              ],
+              "clientCancelled": false,
+              "terminalEvents": 1,
+              "classifications": 1,
+              "remaining": [
+                0,
+                0
+              ],
+              "boundHome": true
+            }
+          ],
+          "stableRoutes": [
+            {
+              "label": "baseline_busy",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "candidate_busy",
+              "sent": 2,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 1,
+                  "cachedBlocks": 2,
+                  "lowerMs": 15,
+                  "upperMs": 18
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            },
+            {
+              "label": "explicit_pin",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "next_turn",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                0,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            }
+          ],
+          "nextTurn": {
+            "sent": [
+              1,
+              0
+            ],
+            "tokens": [
+              5,
+              6
+            ],
+            "remaining": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "recoveries": [
+            {
+              "label": "home_drained",
+              "before": [
+                1,
+                1
+              ],
+              "after": [
+                0,
+                1
+              ],
+              "unchangedResidency": true,
+              "sent": [
+                [
+                  1,
+                  0
+                ]
+              ],
+              "tokens": [
+                5,
+                6
+              ],
+              "sendRequestIds": [
+                "home_drained"
+              ],
+              "tracked": [
+                1,
+                0
+              ],
+              "oldBookingReleased": true,
+              "liveAtResponse": [
+                1,
+                0
+              ],
+              "clientCancelled": false,
+              "terminalEvents": 1,
+              "classifications": 1,
+              "remaining": [
+                0,
+                0
+              ],
+              "boundHome": true
+            },
+            {
+              "label": "peer_became_busy",
+              "before": [
+                1,
+                1
+              ],
+              "after": [
+                1,
+                2
+              ],
+              "unchangedResidency": true,
+              "sent": [
+                [
+                  1,
+                  0
+                ]
+              ],
+              "tokens": [
+                5,
+                6
+              ],
+              "sendRequestIds": [
+                "peer_became_busy"
+              ],
+              "tracked": [
+                1,
+                0
+              ],
+              "oldBookingReleased": true,
+              "liveAtResponse": [
+                2,
+                1
+              ],
+              "clientCancelled": false,
+              "terminalEvents": 1,
+              "classifications": 1,
+              "remaining": [
+                0,
+                0
+              ],
+              "boundHome": true
+            },
+            {
+              "label": "cancelled",
+              "before": [
+                1,
+                1
+              ],
+              "after": [
+                0,
+                1
+              ],
+              "unchangedResidency": true,
+              "sent": [],
+              "tokens": [],
+              "sendRequestIds": [],
+              "tracked": null,
+              "oldBookingReleased": true,
+              "liveAtResponse": [
+                0,
+                0
+              ],
+              "clientCancelled": true,
+              "terminalEvents": 1,
+              "classifications": 1,
+              "remaining": [
+                0,
+                0
+              ],
+              "boundHome": true
+            },
+            {
+              "label": "eviction_after_booking",
+              "before": [
+                1,
+                1
+              ],
+              "after": [
+                1,
+                1
+              ],
+              "unchangedResidency": false,
+              "sent": [
+                [
+                  1,
+                  0
+                ]
+              ],
+              "tokens": [
+                5,
+                6
+              ],
+              "sendRequestIds": [
+                "eviction_after_booking"
+              ],
+              "tracked": [
+                1,
+                0
+              ],
+              "oldBookingReleased": true,
+              "liveAtResponse": [
+                2,
+                0
+              ],
+              "clientCancelled": false,
+              "terminalEvents": 1,
+              "classifications": 1,
+              "remaining": [
+                0,
+                0
+              ],
+              "boundHome": true
+            }
+          ],
+          "stableRoutes": [
+            {
+              "label": "baseline_busy",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "candidate_busy",
+              "sent": 2,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 1,
+                  "cachedBlocks": 2,
+                  "lowerMs": 15,
+                  "upperMs": 18
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            },
+            {
+              "label": "explicit_pin",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "next_turn",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                0,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            }
+          ],
+          "nextTurn": {
+            "sent": [
+              1,
+              0
+            ],
+            "tokens": [
+              5,
+              6
+            ],
+            "remaining": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "leanVerdict": {
+    "details": {
+      "cancelledWithoutWorkerReport": 2,
+      "correctedWorkerReports": 6
+    },
+    "reason": "home_recovery_reports_the_worker_that_served",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

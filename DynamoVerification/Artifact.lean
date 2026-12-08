@@ -489,6 +489,29 @@ def checkAffinityHomeRecovery (input : Json) : Verdict :=
       ⟨.rejected, "home_recovery_does_not_match_the_observed_queue_or_request", [], none⟩
   | .ok _ => ⟨.rejected, "home_recovery_build_controls_or_start_count_mismatched", [], none⟩
 
+def checkAffinityHomeTracking (input : Json) : Verdict :=
+  let decoded : Except String (Bool × List (List (Option (List Nat)))) := do
+    header input "native-affinity-home-tracking"
+    let patchSha : String ← field input "trackerPatchSha256"
+    let previousSend : List Nat ← field input "previousSend"
+    let previousTracker : List Nat ← field input "previousTracker"
+    let recovery : Json ← field input "recovery"
+    let workers ← rows recovery "runs" (rows · "recoveries" (field · "tracked"))
+    let accepted := match (checkAffinityHomeRecovery recovery).status with
+      | .accepted => true
+      | _ => false
+    return (accepted && RouteCalibration.isDigest patchSha && previousSend == [1, 0] &&
+      previousTracker == [2, 0], workers)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (accepted, workers) =>
+    let expected : List (Option (List Nat)) := [some [1, 0], some [1, 0], none, some [1, 0]]
+    if accepted && workers == [expected, expected] then
+      ⟨.accepted, "home_recovery_reports_the_worker_that_served", [("correctedWorkerReports", toJson (6 : Nat)),
+        ("cancelledWithoutWorkerReport", toJson (2 : Nat))], none⟩
+    else
+      ⟨.rejected, "home_recovery_worker_report_or_controls_mismatched", [], none⟩
+
 def checkAffinityCalibration (input : Json) : Verdict :=
   let decoded : Except String RouteCalibration.Plan := do
     header input "dyno-lean-affinity-calibration"

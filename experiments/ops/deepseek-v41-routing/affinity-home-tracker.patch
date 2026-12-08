@@ -1,0 +1,189 @@
+diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routing_host/kv.rs
+--- a/lib/router/host/src/routing_host/kv.rs
++++ b/lib/router/host/src/routing_host/kv.rs
+@@ -456,13 +456,16 @@
+             ..
+         } = plan;
+         let mut guard = self
+-            .track_planned_selection(&request, &mut selection, phase, cleanup, &budget)
++            .prepare_planned_selection(&request, &mut selection, phase, cleanup, &budget)
+             .await?;
++        if retained_check.is_none() {
++            self.record_planned_selection(&request, &selection, phase, &guard);
++        }
+         if let Err(error) = validate().await {
+             guard.abort(Some(error.as_ref())).await;
+             return Err(error);
+         }
+-        if retained_check.is_some_and(|check| {
++        if retained_check.as_ref().is_some_and(|check| {
+             !guard
+                 .active_booking()
+                 .is_some_and(|booking| check.still_current(self.kv_router(), booking))
+@@ -481,6 +484,9 @@
+             ))
+             .await;
+         }
++        if retained_check.is_some() {
++            self.record_planned_selection(&request, &selection, phase, &guard);
++        }
+         self.dispatch_selection(request, selection, phase, guard, &budget, affinity)
+             .await
+     }
+@@ -528,7 +534,7 @@
+             selection.booking.take(),
+         );
+         let mut guard = self
+-            .track_planned_selection(&request, &mut selection, phase, cleanup, budget)
++            .prepare_planned_selection(&request, &mut selection, phase, cleanup, budget)
+             .await?;
+         if request.context().is_stopped() {
+             let error = cancelled_error(request.context().id());
+@@ -550,6 +556,7 @@
+                 return Err(error.into());
+             }
+         };
++        self.record_planned_selection(&request, &selection, phase, &guard);
+         self.dispatch_selection(
+             request,
+             selection,
+@@ -606,12 +613,26 @@
+         cleanup: KvRequestCleanup,
+         budget: &CleanupBudget,
+     ) -> Result<RequestGuard, Error> {
++        let guard = self
++            .prepare_planned_selection(request, selection, phase, cleanup, budget)
++            .await?;
++        self.record_planned_selection(request, selection, phase, &guard);
++        Ok(guard)
++    }
++
++    async fn prepare_planned_selection(
++        &self,
++        request: &SingleIn<PreprocessedRequest>,
++        selection: &mut WorkerSelection,
++        phase: RequestPhase,
++        cleanup: KvRequestCleanup,
++        budget: &CleanupBudget,
++    ) -> Result<RequestGuard, Error> {
+         let context_id = request.context().id().to_string();
+         let staged_kv = StagedKv::for_request(request.content());
+         let request_context = request.context().clone();
+         let routing_parts = RoutingRequestParts::new(request);
+         let chooser = self.kv_router();
+-        let block_size = chooser.block_size() as usize;
+         let selected_worker = selection.worker;
+         let kv_route = selection
+             .max_raw_cached_tokens
+@@ -693,25 +714,6 @@
+                 }
+             }
+
+-            if let Some(ref tracker) = request.tracker {
+-                let isl_blocks = routing_parts.token_ids.len().div_ceil(block_size);
+-                tracker.record_kv_hit(selection.effective_overlap_blocks, isl_blocks);
+-                tracker.record_isl(routing_parts.token_ids.len(), Some(selection.cached_tokens));
+-                tracker.record_worker(
+-                    selection.worker.worker_id,
+-                    Some(selection.worker.dp_rank),
+-                    chooser.worker_type(),
+-                );
+-                tracker.record_router_queue_depth(chooser.pending_count());
+-                if let Some(hit_rate) = tracker.kv_hit_rate() {
+-                    guard.request_metrics().kv_hit_rate.observe(hit_rate);
+-                }
+-            }
+-            guard
+-                .request_metrics()
+-                .input_sequence_tokens
+-                .with_label_values(&[phase.as_str(), &request.model])
+-                .observe(request.token_ids.len() as f64);
+             Ok(())
+         }
+         .await;
+@@ -721,6 +723,37 @@
+             return Err(error);
+         }
+         Ok(guard)
++    }
++
++    /// Attribute request metrics only after the dispatch target is final.
++    fn record_planned_selection(
++        &self,
++        request: &SingleIn<PreprocessedRequest>,
++        selection: &WorkerSelection,
++        phase: RequestPhase,
++        guard: &RequestGuard,
++    ) {
++        if let Some(tracker) = &request.tracker {
++            let chooser = self.kv_router();
++            let prompt_tokens = RoutingRequestParts::new(request).token_ids.len();
++            let isl_blocks = prompt_tokens.div_ceil(chooser.block_size() as usize);
++            tracker.record_kv_hit(selection.effective_overlap_blocks, isl_blocks);
++            tracker.record_isl(prompt_tokens, Some(selection.cached_tokens));
++            tracker.record_worker(
++                selection.worker.worker_id,
++                Some(selection.worker.dp_rank),
++                chooser.worker_type(),
++            );
++            tracker.record_router_queue_depth(chooser.pending_count());
++            if let Some(hit_rate) = tracker.kv_hit_rate() {
++                guard.request_metrics().kv_hit_rate.observe(hit_rate);
++            }
++        }
++        guard
++            .request_metrics()
++            .input_sequence_tokens
++            .with_label_values(&[phase.as_str(), &request.model])
++            .observe(request.token_ids.len() as f64);
+     }
+
+     /// Send a tracked selection in `phase` and hand the response stream to its
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -7061,6 +7061,7 @@
+     let offer = |id: &str, explicit: bool| {
+         let mut content = request();
+         content.token_ids = Arc::new(tokens.clone());
++        content.tracker = Some(Arc::new(RequestTracker::new()));
+         if explicit {
+             content.routing_mut().backend_instance_id = Some(home.worker_id);
+             content.routing_mut().dp_rank = Some(home.dp_rank);
+@@ -7166,6 +7167,7 @@
+         };
+         add_load("load-race-home", home).await.unwrap();
+         let request = offer(label, false);
++        let tracker = Arc::clone(request.tracker.as_ref().unwrap());
+         let context = request.context().clone();
+         let classified_before = calls.load(Ordering::Relaxed);
+         let plan = candidate
+@@ -7271,11 +7273,19 @@
+                 .collect::<Vec<_>>()
+         };
+         let request_ids = dispatch.request_ids.lock().unwrap()[send_count..].to_vec();
++        let tracked = tracker
++            .decode_worker_id()
++            .zip(tracker.decode_dp_rank())
++            .map(|(id, rank)| [normalize(WorkerWithDpRank::new(id, rank)), rank]);
++        println!("recovery tracker for {label}: backend {sent:?}, tracker {tracked:?}");
+         if cancelled {
+             assert!(sent.is_empty() && request_ids.is_empty());
++            assert!(tracked.is_none());
+         } else {
+             assert_eq!(sent, [[1, 0]]);
+             assert_eq!(request_ids, [label]);
++            assert_eq!(tracked, Some([1, 0]));
++            assert_eq!(tracker.prefill_worker_id(), Some(home.worker_id));
+         }
+         let versions_unchanged = cache_versions
+             == [home, peer].map(|rank| chooser.indexer().primary_residency_version(rank));
+@@ -7297,7 +7307,7 @@
+         assert_eq!(binding, Some(route_target(home)));
+         recoveries.push(serde_json::json!({"label": label, "before": before, "after": after,
+             "unchangedResidency": versions_unchanged, "sent": sent, "tokens": tokens,
+-            "sendRequestIds": request_ids, "oldBookingReleased": true, "liveAtResponse": live_at_response,
++            "sendRequestIds": request_ids, "tracked": tracked, "oldBookingReleased": true, "liveAtResponse": live_at_response,
+             "clientCancelled": cancelled, "terminalEvents": 1, "classifications": classifications,
+             "remaining": remaining, "boundHome": true}));
+     }

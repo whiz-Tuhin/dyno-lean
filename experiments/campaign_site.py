@@ -793,16 +793,18 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "DeepSeek wheel readback on x86 CPU Mocker",
                                 "status": "Stock and profile modes served · mismatched stack rejected · ARM64 build staged",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(wheel_rehearsal_receipt)})
-    fenced_http_receipt = "deepseek-v41-affinity-http-fenced-cpu.json"
-    http_affinity_receipt = (fenced_http_receipt if (campaign_dashboard.RESULTS / fenced_http_receipt).is_file()
-                             else "deepseek-v41-affinity-http-cpu.json")
+    http_affinity_receipts = ("deepseek-v41-affinity-home-recovery-http-cpu.json",
+                              "deepseek-v41-affinity-http-fenced-cpu.json",
+                              "deepseek-v41-affinity-http-cpu.json")
+    http_affinity_receipt = next((name for name in http_affinity_receipts
+                                  if (campaign_dashboard.RESULTS / name).is_file()), http_affinity_receipts[-1])
     http_affinity = read(campaign_dashboard.RESULTS / http_affinity_receipt)
     http_verdict = http_affinity.get("leanVerdict", {})
     if http_verdict.get("status") == "accepted" and http_verdict.get("details", {}).get("positiveInBothOrders"):
         arms = [arm for order in http_affinity["receipt"]["orders"] for arm in order[2:]]
         stock_ms, profiled_ms = (median(arm["firstTokenNs"] for arm in arms if arm["mode"] == mode) / 1e6
                                  for mode in ("A", "B"))
-        title = ("DeepSeek queue-checked routing over HTTP on x86 CPU Mocker" if http_affinity_receipt == fenced_http_receipt
+        title = ("DeepSeek queue-checked routing over HTTP on x86 CPU Mocker" if http_affinity_receipt != http_affinity_receipts[-1]
                  else "DeepSeek routing candidate over HTTP on x86 CPU Mocker")
         hardware_checks.append({"title": title,
                                 "status": (f"Synthetic returning turn · median first token {stock_ms:,.1f} → "
@@ -837,6 +839,14 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{recovery['recoveredRequests']} turns served once at home · "
                                            f"{recovery['cancelledWithoutDispatch']} cancelled without a send · no retained bookings"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(home_recovery_receipt)})
+    home_tracking_receipt = "deepseek-v41-affinity-home-tracker.json"
+    home_tracking = read(campaign_dashboard.RESULTS / home_tracking_receipt).get("leanVerdict", {})
+    if home_tracking.get("reason") == "home_recovery_reports_the_worker_that_served" and home_tracking.get("status") == "accepted":
+        tracking = home_tracking["details"]
+        hardware_checks.append({"title": "DeepSeek recovered worker attribution on native CPU router",
+                                "status": (f"{tracking['correctedWorkerReports']} worker reports match the backend · "
+                                           f"{tracking['cancelledWithoutWorkerReport']} cancelled without a worker report"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(home_tracking_receipt)})
     residency_fence_receipt = "deepseek-v41-primary-residency-fence.json"
     residency_fence = read(campaign_dashboard.RESULTS / residency_fence_receipt).get("leanVerdict", {})
     if residency_fence.get("status") == "accepted":
