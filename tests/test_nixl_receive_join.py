@@ -5,12 +5,30 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from dynosim.capture import json_bytes
-from experiments.check_nixl_receive_join import core_sample, join
+from experiments.check_nixl_receive_join import QUEUE_INTERVALS, core_sample, join, queue_sample
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.vllm_nixl_receive_probe import ReceiveTrace, clock_domain
 
 
 class ReceiveJoinTests(unittest.TestCase):
+    def test_queue_partition_attributes_next_step_work_without_counting_same_step_twice(self):
+        probe = ReceiveTrace(None, None)
+        batch = object()
+        probe.enqueue(batch, 10, 14, 16)
+        later = probe.dequeue(batch, 20, 21, 35, 37)
+        event = {"engineStepPath": "batch-queue", "queuePhases": later}
+        checked = queue_sample(event, 12, 38, "later")
+        self.assertEqual([checked[field] for field in QUEUE_INTERVALS], [2, 2, 4, 1, 14, 2, 1])
+
+        probe.enqueue(batch, 10, 14, 16)
+        same = probe.dequeue(batch, 10, 11, 14, 17)
+        checked = queue_sample({**event, "queuePhases": same}, 15, 19, "same")
+        self.assertEqual([checked[field] for field in QUEUE_INTERVALS], [0, 1, 0, 0, 0, 1, 2])
+        with self.assertRaisesRegex(ValueError, "inconsistent batch-queue"):
+            queue_sample({**event, "queuePhases": {**later, "consumeStepNs": 15}}, 12, 38, "overlap")
+        self.assertIsNone(probe.dequeue(batch, 20, 21, 35, 37))
+        self.assertEqual(probe.invalid, 1)
+
     def test_engine_boundaries_partition_worker_to_ready_without_counting_earlier_wait(self):
         event = {"engineStepPath": "batch-queue", "queuedBatches": 1, "scheduledTokens": 128,
                  "outputWaitStartedNs": 29, "modelOutputRetrievedNs": 45,

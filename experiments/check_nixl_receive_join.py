@@ -7,6 +7,29 @@ from pathlib import Path
 from dynosim.capture import json_bytes, sha256
 
 
+QUEUE_INTERVALS = ("workerPublishToSubmitExecuteReturnNs", "submitExecuteReturnToEnqueueNs", "enqueueToConsumeStepNs",
+                   "consumeStepToScheduleReturnNs", "consumeScheduleToExecuteReturnNs", "consumeExecuteToDequeueNs",
+                   "dequeueToWaitNs")
+
+
+def queue_sample(observed: dict, published: int, wait: int, offer: str) -> dict:
+    phases = observed.get("queuePhases")
+    if not isinstance(phases, dict) or observed["engineStepPath"] != "batch-queue":
+        raise ValueError(f"missing batch-queue timing for {offer}")
+    submitted, returned, enqueued, step, scheduled, executed, dequeued = (phases.get(name) for name in
+        ("submitStepNs", "submitExecuteReturnedNs", "futureEnqueuedNs", "consumeStepNs", "consumeScheduleReturnedNs",
+         "consumeExecuteReturnedNs", "futureDequeuedNs"))
+    if (any(type(value) is not int for value in (submitted, returned, enqueued, step, scheduled, executed, dequeued))
+            or not 0 < submitted <= published <= enqueued or not submitted <= returned <= enqueued <= dequeued <= wait
+            or not submitted <= step <= scheduled <= executed <= dequeued
+            or (step == submitted and executed != returned) or (step != submitted and enqueued > step)):
+        raise ValueError(f"inconsistent batch-queue timing for {offer}")
+    edges = (published, max(published, returned), enqueued, max(enqueued, step), max(enqueued, scheduled),
+             max(enqueued, executed), dequeued, wait)
+    return {"queuePhases": {**phases, "outputWaitStartedNs": wait},
+            **dict(zip(QUEUE_INTERVALS, [later - earlier for earlier, later in zip(edges, edges[1:])], strict=True))}
+
+
 def core_sample(observed: dict, published: int, ready: int, offer: str) -> dict:
     wait, retrieved, entered, consumed = (observed.get(name) for name in
         ("outputWaitStartedNs", "modelOutputRetrievedNs", "schedulerUpdateEnteredNs", "connectorConsumeNs"))
@@ -24,7 +47,10 @@ def core_sample(observed: dict, published: int, ready: int, offer: str) -> dict:
             "schedulerUpdateToConnectorConsumeNs": consumed - entered, "connectorConsumeToReadyNs": ready - consumed}
 
 
-def join(readiness: Path, scheduler_receipt: Path, receives: Path, receive_receipt: Path, *, require_core: bool = False) -> dict:
+def join(readiness: Path, scheduler_receipt: Path, receives: Path, receive_receipt: Path, *, require_core: bool = False,
+         require_queue: bool = False) -> dict:
+    if require_queue and not require_core:
+        raise ValueError("batch-queue timing requires EngineCore boundaries")
     observations = json.loads(readiness.read_bytes())
     engine = json.loads(scheduler_receipt.read_bytes())
     worker = json.loads(receive_receipt.read_bytes())
@@ -71,6 +97,7 @@ def join(readiness: Path, scheduler_receipt: Path, receives: Path, receive_recei
         offers.add(offer)
         matched.add(identity)
         core = core_sample(observed, published, ready, offer) if require_core else {}
+        queue = queue_sample(observed, published, observed["outputWaitStartedNs"], offer) if require_queue else {}
         samples.append({"offerId": offer, "engineAttemptId": qualified_id, "handlesDone": observed["handlesDone"],
                         "pollIntervalNs": None if pending is None else done - pending,
                         "doneObservedToWorkerPublishNs": published - done,
@@ -78,10 +105,11 @@ def join(readiness: Path, scheduler_receipt: Path, receives: Path, receive_recei
                         "readyToFirstScheduleNs": scheduled - ready,
                         "transferCompletionToFirstScheduleLowerNs": scheduled - done,
                         "transferCompletionToFirstScheduleUpperNs": None if pending is None else scheduled - pending,
-                        **core})
+                        **core, **queue})
     return {"schemaVersion": 1, "kind": "nixl-receive-to-schedule-join", "clockDomain": domain,
             "offers": len(samples), "boundedOffers": sum(row["pollIntervalNs"] is not None for row in samples),
-            "unscoredReceiveRecords": len(events) - len(samples), "samples": samples}
+            "unscoredReceiveRecords": len(events) - len(samples), "samples": samples,
+            **({"queuePhases": True} if require_queue else {})}
 
 
 def main() -> None:

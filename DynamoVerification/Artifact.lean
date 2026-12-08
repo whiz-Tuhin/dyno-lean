@@ -89,7 +89,7 @@ def checkDecodeReadinessArtifacts (workload observations : Json) : Verdict :=
       [("offers", toJson offers.length), ("waitsNs", toJson waits)], some offers.length⟩
 
 def checkReceiveBoundaryArtifacts (workload observations : Json) : Verdict :=
-  let decoded : Except String (List String × List HandoffWake.ReceiveBoundaries) := do
+  let decoded : Except String (List String × List HandoffWake.ReceiveBoundaries × Option (List HandoffWake.QueueBoundaries)) := do
     header workload "decode-readiness-workload"
     header observations "nixl-receive-to-schedule-join"
     let offers : List String ← field workload "offerIds"
@@ -97,14 +97,37 @@ def checkReceiveBoundaryArtifacts (workload observations : Json) : Verdict :=
       return ⟨← nonemptyField row "offerId", ← nonemptyField row "engineAttemptId",
         ← field row "workerPublishNs", ← field row "modelOutputRetrievedNs", ← field row "schedulerUpdateEnteredNs",
         ← field row "connectorConsumeNs", ← field row "readyNs"⟩
-    return (offers, samples)
+    let queuePhases ← match observations.getObjVal? "queuePhases" with
+      | .error _ => pure none
+      | .ok value => do
+        let enabled : Bool ← fromJson? value
+        unless enabled do
+          throw "expected queuePhases to be true when present"
+        let queued ← rows observations "samples" fun row => do
+          let path : String ← field row "engineStepPath"
+          unless path == "batch-queue" do
+            throw "expected a batch-queue sample"
+          let queue : Json ← field row "queuePhases"
+          return HandoffWake.QueueBoundaries.mk (← field row "workerPublishNs") (← field queue "submitStepNs")
+            (← field queue "submitExecuteReturnedNs") (← field queue "futureEnqueuedNs") (← field queue "consumeStepNs")
+            (← field queue "consumeScheduleReturnedNs") (← field queue "consumeExecuteReturnedNs")
+            (← field queue "futureDequeuedNs") (← field queue "outputWaitStartedNs") (← field row "modelOutputRetrievedNs")
+        pure (some queued)
+    return (offers, samples, queuePhases)
   match decoded with
   | .error message => invalidInput message
-  | .ok (offers, samples) =>
+  | .ok (offers, samples, queuePhases) =>
     match HandoffWake.checkReceiveBoundaries offers samples with
     | none => ⟨.rejected, "invalid_receive_boundary_ledger", [], none⟩
-    | some phases => ⟨.accepted, "receive_boundary_ledger_conforms",
-      [("offers", toJson offers.length), ("partitionNs", toJson phases)], some offers.length⟩
+    | some phases =>
+      let details := [("offers", toJson offers.length), ("partitionNs", toJson phases)]
+      match queuePhases with
+      | none => ⟨.accepted, "receive_boundary_ledger_conforms", details, some offers.length⟩
+      | some queued =>
+        if queued.all HandoffWake.QueueBoundaries.valid then
+          ⟨.accepted, "receive_boundary_ledger_conforms",
+            details ++ [("queuePartitionNs", toJson (queued.map HandoffWake.QueueBoundaries.partitionNs))], some offers.length⟩
+        else ⟨.rejected, "invalid_batch_queue_ledger", [], none⟩
 
 def checkResourceFloorArtifact (input : Json) : Verdict :=
   let decoded : Except String (Nat × Nat × Nat × Nat) := do

@@ -15,7 +15,7 @@ from .collect_conditional_length_holdout import PREFIX as HOLDOUT_PREFIX
 from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
-from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE
+from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
@@ -384,7 +384,8 @@ def snapshot(state: Path) -> dict:
     if job := cluster_job(state, "gb300-conditional-short-load-build.json"):
         hardware_checks.append({"title": "GB300 guarded short-load ARM64 build", **job})
     for kind, title in ((NIXL_RECEIVE, "GB300 stock NIXL receive-to-schedule diagnostic"),
-                        (NIXL_CORE_RECEIVE, "GB300 EngineCore receive boundary diagnostic")):
+                        (NIXL_CORE_RECEIVE, "GB300 EngineCore receive boundary diagnostic"),
+                        (NIXL_QUEUE_RECEIVE, "GB300 EngineCore receive queue timing")):
         if job := cluster_job(state, kind + ".json"):
             descriptor = read(state / (kind + ".json"))
             job["collection"] = descriptor.get("collection")
@@ -392,7 +393,7 @@ def snapshot(state: Path) -> dict:
                 receipt = linked_result(state, kind, job, descriptor)
                 if receipt.get("kind") == kind:
                     fields = ("offers", "boundedOffers", "medianNs", "scope", "workerAndSchedulerReportedSamePid",
-                              "engineStepPaths", "receiveBoundaryLeanVerdict")
+                              "engineStepPaths", "receiveBoundaryLeanVerdict", "receivedInLaterStep")
                     job["result"] = {key: receipt[key] for key in fields if key in receipt}
             hardware_checks.append({"title": title, **job})
     if job := cluster_job(state, TRT_STOCK_REFERENCE + ".json"):

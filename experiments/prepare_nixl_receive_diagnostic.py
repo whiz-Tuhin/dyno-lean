@@ -25,7 +25,7 @@ RUNNER_FILES = (
 
 
 def stage(source_plan: Path, scheduler_source: Path, worker_source: Path, output: Path,
-          core_source: Path | None = None) -> dict:
+          core_source: Path | None = None, *, queue_phases: bool = False) -> dict:
     previous, source = load_plan(source_plan)
     if source != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 plan and a fresh output directory")
@@ -33,7 +33,7 @@ def stage(source_plan: Path, scheduler_source: Path, worker_source: Path, output
         packet = Path(directory) / "packet"
         packet.mkdir()
         vllm_kv_ready_probe.prepare(scheduler_source, packet / "probe", core_receive=core_source is not None)
-        vllm_nixl_receive_probe.prepare(worker_source, packet / "nixl", core_source)
+        vllm_nixl_receive_probe.prepare(worker_source, packet / "nixl", core_source, queue_phases=queue_phases)
         for path in (packet / "nixl").iterdir():
             path.rename(packet / "probe" / path.name)
         (packet / "nixl").rmdir()
@@ -44,6 +44,8 @@ def stage(source_plan: Path, scheduler_source: Path, worker_source: Path, output
                 "nixlReceiveProbeSha256": sha256((packet / "probe/nixl-probe-receipt.json").read_bytes())}
         if core_source is not None:
             plan["nixlCoreReceive"] = True
+        if queue_phases:
+            plan["nixlQueuePhases"] = True
         (packet / "plan.json").write_bytes(json_bytes(plan))
         load_plan(packet / "plan.json")
         (packet / "runtime-inputs.sha256").write_text("".join(
@@ -66,5 +68,7 @@ if __name__ == "__main__":
     for field in ("source_plan", "scheduler_source", "worker_source", "output"):
         parser.add_argument(field, type=Path)
     parser.add_argument("--core-source", type=Path)
+    parser.add_argument("--queue-phases", action="store_true")
     args = parser.parse_args()
-    stage(args.source_plan, args.scheduler_source, args.worker_source, args.output, args.core_source)
+    stage(args.source_plan, args.scheduler_source, args.worker_source, args.output, args.core_source,
+          queue_phases=args.queue_phases)

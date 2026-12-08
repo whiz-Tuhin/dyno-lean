@@ -15,7 +15,7 @@ from tempfile import TemporaryDirectory
 from dynosim.capture import json_bytes, sha256
 from .campaign_loop import DEFAULT_STATE, ROOT, now, write_json
 from .check_loaded_decode_readiness import check_arm
-from .check_nixl_receive_join import join
+from .check_nixl_receive_join import QUEUE_INTERVALS, join
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
 from .live_engine_codesign import load_plan, offer_fields
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
@@ -23,6 +23,7 @@ from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 
 KIND = "gb300-nixl-receive-diagnostic"
 CORE_KIND = "gb300-nixl-core-receive-diagnostic"
+QUEUE_KIND = "gb300-nixl-queue-receive-diagnostic"
 TRIAL_FILES = {"plan.json", "inputs.sha256", "input-sha256.txt", "gpus.csv", "probe-receipt.json",
                "nixl-probe-receipt.json", "arms/allocation.json", "arms/launch-receipt.json"}
 
@@ -48,6 +49,7 @@ def verify(captures: Path, stage: Path, output: Path, checker: Path, job_id: str
     readiness_probe = json.loads((captures / "probe-receipt.json").read_bytes())
     nixl_probe = json.loads((captures / "nixl-probe-receipt.json").read_bytes())
     core_receive = plan.get("nixlCoreReceive", False)
+    queue_phases = plan.get("nixlQueuePhases", False)
     imported = allocation["nixlReceiveProbe"]
     baseline = arms / "baseline"
     runtime = json.loads((baseline / "runtime.json").read_bytes())
@@ -70,6 +72,7 @@ def verify(captures: Path, stage: Path, output: Path, checker: Path, job_id: str
             or len(cards) != 4 or len({card["uuid"] for card in cards if "GB300" in card["name"]}) != 4
             or hashes != expected_hashes
             or allocation["modelConfigSha256"] != plan["modelConfigSha256"]
+            or nixl_probe.get("queuePhases", False) is not queue_phases
             or allocation["decodeReadinessProbe"] != {"receiptSha256": plan["probeReceiptSha256"],
                                                        "moduleSha256": readiness_probe["instrumentedSha256"],
                                                        "probeSha256": readiness_probe["probeSha256"]}
@@ -98,7 +101,8 @@ def verify(captures: Path, stage: Path, output: Path, checker: Path, job_id: str
     readiness, _ = check_arm(baseline, files, offers, runtime, {row["id"]: row for row in rows}, 8,
                              bounds, output, checker, plan["ttftUs"])
     received = join(output / "readiness-observations.json", baseline / "decode-kv-ready-receipt.json",
-                    baseline / "nixl-receive.jsonl", baseline / "nixl-receive.receipt.json", require_core=core_receive)
+                    baseline / "nixl-receive.jsonl", baseline / "nixl-receive.receipt.json",
+                    require_core=core_receive, require_queue=queue_phases)
     worker = json.loads((baseline / "nixl-receive.receipt.json").read_bytes())
     write_json(output / "receive-join.json", received)
     fields = ("pollIntervalNs", "doneObservedToWorkerPublishNs", "workerPublishToReadyNs", "readyToFirstScheduleNs",
@@ -118,11 +122,18 @@ def verify(captures: Path, stage: Path, output: Path, checker: Path, job_id: str
         core_details = {"engineStepPaths": dict(Counter(row["engineStepPath"] for row in received["samples"])),
                         "receiveBoundaryLeanVerdict": verdict["status"],
                         "receiveBoundaryLeanVerdictSha256": digest(output / "receive-lean-verdict.json")}
+        if queue_phases:
+            if verdict["details"]["queuePartitionNs"] != [[row[field] for field in QUEUE_INTERVALS] for row in received["samples"]]:
+                raise ValueError("Lean and Python disagree on queue interval accounting")
+            fields += QUEUE_INTERVALS
+            core_details["receivedInLaterStep"] = sum(row["queuePhases"]["submitStepNs"] != row["queuePhases"]["consumeStepNs"]
+                                                     for row in received["samples"])
     medians = {}
     for field in fields:
         data = [sample[field] for sample in received["samples"] if sample[field] is not None]
         medians[field] = median(data) if data else None
-    return {"schemaVersion": 1, "kind": CORE_KIND if core_receive else KIND, "slurmJobId": job_id, "planSha256": plan_sha,
+    kind = QUEUE_KIND if queue_phases else CORE_KIND if core_receive else KIND
+    return {"schemaVersion": 1, "kind": kind, "slurmJobId": job_id, "planSha256": plan_sha,
             "offers": received["offers"], "boundedOffers": received["boundedOffers"], "readiness": readiness,
             "workerAndSchedulerReportedSamePid": worker["workerPid"] == readiness["enginePid"],
             "medianNs": medians, "joinSha256": digest(output / "receive-join.json"),
@@ -193,7 +204,7 @@ def collect_diagnostic(state: Path, kind: str) -> None:
 
 
 def collect(state: Path) -> None:
-    for kind in (KIND, CORE_KIND):
+    for kind in (KIND, CORE_KIND, QUEUE_KIND):
         collect_diagnostic(state, kind)
 
 

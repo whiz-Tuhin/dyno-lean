@@ -87,6 +87,46 @@ def checkReceiveBoundaries (offers : List String) (samples : List ReceiveBoundar
 example : checkReceiveBoundaries ["r"] [⟨"r", "retry", 10, 16, 17, 19, 20⟩] = some [[6, 1, 2, 1]] := by decide
 example : checkReceiveBoundaries ["r"] [⟨"r", "retry", 10, 20, 17, 19, 21⟩] = none := by decide
 
+structure QueueBoundaries where
+  publishedNs : Nat
+  submittedNs : Nat
+  submitExecutedNs : Nat
+  enqueuedNs : Nat
+  consumeStepNs : Nat
+  consumeScheduledNs : Nat
+  consumeExecutedNs : Nat
+  dequeuedNs : Nat
+  waitStartedNs : Nat
+  retrievedNs : Nat
+
+def QueueBoundaries.valid (row : QueueBoundaries) : Bool :=
+  decide (0 < row.submittedNs ∧ row.submittedNs ≤ row.publishedNs ∧ row.publishedNs ≤ row.enqueuedNs ∧
+    row.submittedNs ≤ row.submitExecutedNs ∧ row.submitExecutedNs ≤ row.enqueuedNs ∧
+    row.submittedNs ≤ row.consumeStepNs ∧ row.consumeStepNs ≤ row.consumeScheduledNs ∧
+    row.consumeScheduledNs ≤ row.consumeExecutedNs ∧ row.consumeExecutedNs ≤ row.dequeuedNs ∧
+    row.enqueuedNs ≤ row.dequeuedNs ∧ row.dequeuedNs ≤ row.waitStartedNs ∧ row.waitStartedNs ≤ row.retrievedNs ∧
+    (if row.submittedNs = row.consumeStepNs then row.submitExecutedNs = row.consumeExecutedNs
+      else row.enqueuedNs ≤ row.consumeStepNs))
+
+/-- Consume-step work can precede enqueue when both happen in one engine step. Count each interval only once. -/
+def QueueBoundaries.partitionNs (row : QueueBoundaries) : List Nat :=
+  let submittedResult := max row.publishedNs row.submitExecutedNs
+  let consumeStart := max row.enqueuedNs row.consumeStepNs
+  let consumeScheduled := max row.enqueuedNs row.consumeScheduledNs
+  let consumeExecuted := max row.enqueuedNs row.consumeExecutedNs
+  [submittedResult - row.publishedNs, row.enqueuedNs - submittedResult, consumeStart - row.enqueuedNs,
+   consumeScheduled - consumeStart, consumeExecuted - consumeScheduled, row.dequeuedNs - consumeExecuted,
+   row.waitStartedNs - row.dequeuedNs]
+
+theorem QueueBoundaries.partition_preserves_total (row : QueueBoundaries) (valid : row.valid = true) :
+    row.partitionNs.sum = row.waitStartedNs - row.publishedNs := by
+  simp [QueueBoundaries.valid] at valid
+  simp only [QueueBoundaries.partitionNs, List.sum_cons, List.sum_nil]
+  omega
+
+example : (QueueBoundaries.mk 12 10 14 16 20 21 35 37 38 40).partitionNs = [2, 2, 4, 1, 14, 2, 1] := by decide
+example : (QueueBoundaries.mk 12 10 14 16 10 11 14 17 19 21).partitionNs = [2, 2, 0, 0, 0, 1, 2] := by decide
+
 private def retry : List TimedEvent :=
   [⟨1, .reserve 0⟩, ⟨2, .issue 0 0⟩, ⟨3, .cancel 0⟩, ⟨4, .reserve 1⟩,
    ⟨5, .issue 1 0⟩, ⟨5, .issue 1 1⟩, ⟨6, .complete 1 1 true⟩,

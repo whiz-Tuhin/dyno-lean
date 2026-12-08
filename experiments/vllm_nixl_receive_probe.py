@@ -42,6 +42,7 @@ class ReceiveTrace:
         self.closed = False
         self.thread: Thread | None = None
         self.core_timing = os.environ.get("DYNO_LEAN_NIXL_CORE_TIMING") == "1"
+        self.enqueued: dict[int, tuple[int, int, int]] = {}
 
     @property
     def enabled(self) -> bool:
@@ -51,8 +52,24 @@ class ReceiveTrace:
     def core_enabled(self) -> bool:
         return self.core_timing and self.enabled
 
+    def enqueue(self, batch, step_ns: int, executed_ns: int, enqueued_ns: int) -> None:
+        identity = id(batch)
+        if identity in self.enqueued:
+            self.invalid += 1
+        self.enqueued[identity] = (step_ns, executed_ns, enqueued_ns)
+
+    def dequeue(self, batch, step_ns: int, scheduled_ns: int, executed_ns: int, dequeued_ns: int) -> dict | None:
+        submission = self.enqueued.pop(id(batch), None)
+        if submission is None:
+            self.invalid += 1
+            return None
+        submitted, returned, enqueued = submission
+        return {"submitStepNs": submitted, "submitExecuteReturnedNs": returned, "futureEnqueuedNs": enqueued,
+                "consumeStepNs": step_ns, "consumeScheduleReturnedNs": scheduled_ns,
+                "consumeExecuteReturnedNs": executed_ns, "futureDequeuedNs": dequeued_ns}
+
     def record_core_output(self, request_ids, path: str, queued_batches: int, scheduled_tokens: int,
-                           wait_started_ns: int, retrieved_ns: int) -> None:
+                           wait_started_ns: int, retrieved_ns: int, queue_phases: dict | None = None) -> None:
         for request_id in request_ids:
             row = self.terminal.get(request_id)
             if row is None or "modelOutputRetrievedNs" in row:
@@ -60,6 +77,8 @@ class ReceiveTrace:
                 continue
             row.update(engineStepPath=path, queuedBatches=queued_batches, scheduledTokens=scheduled_tokens,
                        outputWaitStartedNs=wait_started_ns, modelOutputRetrievedNs=retrieved_ns)
+            if queue_phases is not None:
+                row["queuePhases"] = queue_phases
 
     def record_scheduler_boundary(self, request_ids, field: str, time_ns: int) -> None:
         if not self.core_enabled:
@@ -149,7 +168,29 @@ def patch_source(code: str, probes: tuple, filename: str) -> bytes:
     return code.encode()
 
 
-def prepare_core(source: Path) -> bytes:
+def queue_timing_hooks() -> tuple[tuple[str, str], ...]:
+    queue = "        batch_queue = self.batch_queue"
+    schedule = "            scheduler_output = self.scheduler.schedule(self._should_throttle_prefills())"
+    execute = "            if not self.is_mm_encoder_only:"
+    pop = "        future, scheduler_output, exec_model_fut = batch_queue.pop()"
+    enqueue_hooks = []
+    for indent, batch in (("                ", "scheduler_output"), ("            ", "deferred_scheduler_output")):
+        append = f"{indent}batch_queue.appendleft((future, {batch}, exec_future))"
+        enqueue_hooks.append((append, f"{append}\n{indent}if receive_queue_active:\n"
+                                    f"{indent}    _receive_trace.enqueue({batch}, receive_step, receive_execute, _receive_clock())"))
+    return (
+        (queue, "        receive_queue_active = _receive_trace.core_enabled\n"
+                "        receive_step = _receive_clock() if receive_queue_active else 0\n"
+                "        receive_schedule = receive_execute = receive_step\n" + queue),
+        (schedule, schedule + "\n            if receive_queue_active:\n                receive_schedule = _receive_clock()"),
+        (execute, "            if receive_queue_active:\n                receive_execute = _receive_clock()\n" + execute),
+        (pop, pop + "\n        receive_queue = (_receive_trace.dequeue(scheduler_output, receive_step, receive_schedule,\n"
+                    "                                                receive_execute, _receive_clock()) if receive_queue_active else None)"),
+        *enqueue_hooks,
+    )
+
+
+def prepare_core(source: Path, *, queue_phases: bool = False) -> bytes:
     raw = source.read_bytes()
     if sha256(raw) != CORE_SOURCE_SHA256:
         raise ValueError("EngineCore does not match the sealed GB300 image source")
@@ -168,6 +209,7 @@ def prepare_core(source: Path) -> bytes:
         wait = "            model_output = self._wait_for_output(future)"
         aborts = "        self._process_aborts_queue()"
         update = "        engine_core_outputs = self.scheduler.update_from_output(\n            scheduler_output, model_output\n        )"
+        queue_argument = ", receive_queue" if queue_phases and label == "batch-queue" else ""
         probes = (
             (wait, "            receive_clock_active = _receive_trace.core_enabled\n"
                    "            receive_wait_started = _receive_clock() if receive_clock_active else 0\n" + wait),
@@ -176,8 +218,10 @@ def prepare_core(source: Path) -> bytes:
             (update, "        if connector_result and connector_result.finished_recving:\n"
                      "            _receive_trace.record_core_output(connector_result.finished_recving, "
                      f"{label!r}, {queue_size}, scheduler_output.total_num_scheduled_tokens,\n"
-                     "                                              receive_wait_started, receive_retrieved)\n" + update),
+                     f"                                              receive_wait_started, receive_retrieved{queue_argument})\n" + update),
         )
+        if queue_argument:
+            probes += queue_timing_hooks()
         # A method fragment is indented inside EngineCore. Validate syntax after restoring it.
         fragment = code[start:end]
         for anchor, replacement in probes:
@@ -189,7 +233,9 @@ def prepare_core(source: Path) -> bytes:
     return code.encode()
 
 
-def prepare(source: Path, output: Path, core_source: Path | None = None) -> None:
+def prepare(source: Path, output: Path, core_source: Path | None = None, *, queue_phases: bool = False) -> None:
+    if queue_phases and core_source is None:
+        raise ValueError("queue phases require the sealed EngineCore source")
     raw = source.read_bytes()
     if sha256(raw) != SOURCE_SHA256:
         raise ValueError("the NIXL base worker does not match the sealed GB300 image source")
@@ -206,7 +252,7 @@ def prepare(source: Path, output: Path, core_source: Path | None = None) -> None
                   "            _nixl_trace.publish(done_recving, failed_recv_reqs, _nixl_clock())\n" + publish),
     )
     instrumented = patch_source(raw.decode(), probes, source.name)
-    instrumented_core = prepare_core(core_source) if core_source is not None else None
+    instrumented_core = prepare_core(core_source, queue_phases=queue_phases) if core_source is not None else None
     output.mkdir()
     (output / "base_worker.py").write_bytes(instrumented)
     receipt = {
@@ -216,6 +262,8 @@ def prepare(source: Path, output: Path, core_source: Path | None = None) -> None
     if instrumented_core is not None:
         (output / "core.py").write_bytes(instrumented_core)
         receipt.update(coreSourceSha256=CORE_SOURCE_SHA256, instrumentedCoreSha256=sha256(instrumented_core))
+    if queue_phases:
+        receipt["queuePhases"] = True
     (output / "nixl-probe-receipt.json").write_bytes(json_bytes(receipt))
 
 

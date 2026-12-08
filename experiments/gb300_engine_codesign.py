@@ -86,6 +86,7 @@ print(json.dumps(paths))
     module, recorder, *core = (file_sha256(Path(path)) for path in paths)
     expected = json.loads(receipt.read_bytes())
     if (expected.get("kind") != "vllm-nixl-receive-probe-source"
+            or expected.get("queuePhases", False) is not plan.get("nixlQueuePhases", False)
             or module != expected["instrumentedSha256"] or recorder != expected["probeSha256"]
             or core_receive and core != [expected["instrumentedCoreSha256"]]):
         raise RuntimeError("the imported NIXL probe files differ from the sealed overlay")

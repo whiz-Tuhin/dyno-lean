@@ -48,6 +48,8 @@ GB300 job `4086291` matched all 720 reference outputs, and Lean accepted the bou
 
 The next diagnostic can timestamp future enqueue, the next EngineCore step, and branch decisions before calling `result()` to explain why the completed receive stays queued. The observed delay comes from this instrumented stock run. Any proposal to consume completions earlier still needs an exact-output, probe-off comparison with the same offered workload and client latency limits.
 
+Pass `--queue-phases` with `--core-source` for that follow-up. The stock batch-queue step can schedule and execute a new batch before retrieving the previous result. The probe carries the producing step's execute return and enqueue times with its scheduler output. It records the consuming step's entry, schedule return, execute return, dequeue, and wait start. Lean and the collector independently partition each receive's publication-to-wait interval. In a same-step retrieval, the partition assigns no second charge to work that happened before enqueue. The same sealed stock configuration, reference outputs, and 720 offers apply. [Pinned source instrumentation](vllm_nixl_receive_probe.py) · [Lean queue boundaries](../DynamoVerification/HandoffWake.lean)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

@@ -60,6 +60,9 @@ def load_plan(path: Path) -> tuple[dict, str]:
     core_receive = plan.get("nixlCoreReceive", False)
     if type(core_receive) is not bool or core_receive and "nixlReceiveProbeSha256" not in plan:
         raise ValueError("EngineCore receive timing requires the sealed NIXL probe")
+    queue_phases = plan.get("nixlQueuePhases", False)
+    if type(queue_phases) is not bool or queue_phases and not core_receive:
+        raise ValueError("queue phases require the sealed EngineCore receive probe")
     if type(plan.get("splitRoleBudgets", False)) is not bool:
         raise ValueError("splitRoleBudgets must be a boolean")
     crossover = plan.get("prefillReadinessCrossover", False)

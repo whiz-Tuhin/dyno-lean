@@ -52,7 +52,7 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": (collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
+    "kernels": (collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": (SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-", "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
@@ -69,7 +69,8 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "visibleOutputMatches", "visibleOutputsCompared", "performanceVerdict", "phaseDiagnostics",
                   "submissionValid", "replay", "qualitySmoke", "completedPhaseReceipts", "bothQualified",
                   "status", "loadedOffersPerPhase", "isolatedChecksExact", "reproducedAlternatives",
-                  "boundedOffers", "medianNs", "workerAndSchedulerReportedSamePid", "engineStepPaths", "receiveBoundaryLeanVerdict")
+                  "boundedOffers", "medianNs", "workerAndSchedulerReportedSamePid", "engineStepPaths", "receiveBoundaryLeanVerdict",
+                  "receivedInLaterStep")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 
@@ -79,7 +80,7 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
                                      collect_conditional_trial.EXPERIMENT, collect_trtllm_prefill_overlap.EXPERIMENT,
                                      collect_rubin_budget.EXPERIMENT, collect_rubin_agentx_prep.EXPERIMENT,
                                      collect_rubin_agentx_serving.EXPERIMENT, collect_gb300_nixl_receive.KIND,
-                                     collect_gb300_nixl_receive.CORE_KIND,
+                                     collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.QUEUE_KIND,
                                      *(prefix + seq for prefix in (collect_conditional_length_holdout.PREFIX,
                                                                    SHORT_LOAD_EXPERIMENT + "-")
                                        for seq in ("abba", "baab")))]
