@@ -779,6 +779,7 @@ def snapshot(state: Path) -> dict:
         }]}
     pressure_audit = read(campaign_dashboard.RESULTS / "deepseek-v41-frontend-pressure-cpu-mocker.json")
     pressure_verdict = pressure_audit.get("leanVerdict", {})
+    wire_control = read(campaign_dashboard.RESULTS / "deepseek-v41-event-wire-cpu-mocker.json")
     for tracker_name, title, scope in (
         ("deepseek-v41-routing.json", "GB300 DeepSeek V4.1 Flash routing qualification", "two TP2 workers and hard-affinity checks"),
         ("deepseek-v41-1017-crossover.json", "GB300 DeepSeek V4.1 Flash 1017 affinity crossover", "two TP2 workers with bound and unbound turns"),
@@ -790,7 +791,8 @@ def snapshot(state: Path) -> dict:
         if not job:
             continue
         tracker = read(state / tracker_name)
-        residency = tracker_name in {"deepseek-v41-1017-event-residency.json", "deepseek-v41-1017-event-wire.json"}
+        wire_capture = tracker_name == "deepseek-v41-1017-event-wire.json"
+        residency = tracker_name == "deepseek-v41-1017-event-residency.json" or wire_capture
         native_pressure = tracker_name == "deepseek-v41-1017-native-pressure.json"
         status = f"Slurm {job['state'].lower()} · {scope}"
         if job["state"] == "PENDING" and tracker.get("reason") == "Priority":
@@ -835,9 +837,12 @@ def snapshot(state: Path) -> dict:
                 status = "Slurm completed · unbound routing did not exercise the affinity contrast"
         if tracker.get("collection") == "failed":
             status = f"Slurm {job['state'].lower()} · routing qualification incomplete"
-        if (residency and job["state"] in {"PENDING", "RUNNING"} and pressure_verdict.get("status") == "accepted" and
-                pressure_verdict.get("details", {}).get("matchedTimingPairs") == 4):
-            status += " · CPU Mocker frontend pressure matched in 4/4 controls"
+        if job["state"] in {"PENDING", "RUNNING"}:
+            if wire_capture and wire_control.get("status") == "passed" and wire_control.get("checkedSeeds") == 4:
+                status += " · CPU Mocker wire capture matched in 4/4 controls"
+            elif (residency and not wire_capture and pressure_verdict.get("status") == "accepted" and
+                    pressure_verdict.get("details", {}).get("matchedTimingPairs") == 4):
+                status += " · CPU Mocker frontend pressure matched in 4/4 controls"
         hardware_checks.append({"title": title, "status": status, **job})
     if job := cluster_job(state, "vera-rubin-native-output-controls.json"):
         tracker = read(state / "vera-rubin-native-output-controls.json")
