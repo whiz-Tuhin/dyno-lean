@@ -252,6 +252,12 @@ The earlier Qwen3-8B runs forced eager execution. This comparison enables early 
 
 The primary endpoint is p95 of per-request mean inter-token latency. All four candidate comparisons must improve beyond the largest off/off change. Each candidate must replay a full graph in at least half of measured model forwards. The comparison also requires distinct allocations, exact output for every offer, goodput within the off/off range, and the original p95 guards for first-token, total response, and dispatch latency.
 
+#### Matched decode graph result on GB300
+
+Jobs `4092983` and `4092984` completed all **2,880 offers**, including the controls. Each candidate arm recorded **1,920 of 1,920 forwards** as full CUDA graph replays. P95 of per-request mean inter-token latency went from **27.75–29.84 ms to 3.82–3.85 ms**, a reduction of **23.90–26.02 ms** per comparison. The largest off/off movement was **0.255 ms**. P95 first-token latency fell **91.94–115.71 ms**. These are serving latency measurements at 24 requests/s, including requests that changed output.
+
+The exact-output gate failed. Each graph arm changed **30 of 240 outputs**, and every eager output matched the frozen reference. The same six of 48 prompts changed on all five repeats in all four graph arms. Their first differing token was at positions **2–6**. For each prompt, the graph-generated sequence was identical across repeats and both orders. Both modes selected FlashInfer with the `trtllm-gen` decode backend. The experiment isolates the graph policy at the serving boundary and leaves the kernel-level source of those token differences open. Lean returned **inconclusive** and issued no reward. [ABBA 4092983](results/gb300-early-receive-qwen8b-graph-abba-4092983.json) · [BAAB 4092984](results/gb300-early-receive-qwen8b-graph-baab-4092984.json) · [Checked pair and prompt-level diagnosis](results/gb300-early-receive-qwen8b-graph-pair-4092983-4092984.json)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

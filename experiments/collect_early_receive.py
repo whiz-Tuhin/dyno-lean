@@ -19,6 +19,7 @@ from .live_engine_codesign import (DECODE_RUNNER_SLOTS, EARLY_RECEIVE_HOLDOUT_LO
 from .live_http_ab import percentile
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 from .vllm_decode_gpu_trace import RECEIPT as DEVICE_RECEIPT, summarize as summarize_device
+from .vllm_decode_graph import output_profile
 from .check_handoff_isolation import frontend_trace
 from .check_passive_handoff import check_phase as check_handoff_phase, compare_pairs as compare_handoff_pairs
 
@@ -153,9 +154,10 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
         raise ValueError("early-receive trial does not match the sealed plan and order")
     if model_reference:
         reference = stage / "stock-output-reference.json"
+        reference_document = json.loads(reference.read_bytes())
         model_files = {name: checksum for checksum, name in (
             line.split(maxsplit=1) for line in (capture / weight_receipt).read_text().splitlines())}
-        if (digest(reference) != model_reference or model_files != json.loads(reference.read_bytes())["modelFileDigests"]
+        if (digest(reference) != model_reference or model_files != reference_document["modelFileDigests"]
                 or digest(capture / weight_receipt) != digest(stage / "model-inputs-expected.sha256")):
             raise ValueError("loaded Qwen3-8B weights do not match the qualified stock reference")
     arms = capture / "arms"
@@ -197,6 +199,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
 
     has_stream = plan.get("captureStreamDetails", False)
     streams = {}
+    graph_quality = {}
 
     def checked(path: Path, names: list[str], calibration_only: bool) -> dict:
         captures = [path.parent / name / "capture.json" for name in names]
@@ -213,6 +216,10 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
         if has_stream:
             phase = "calibration" if calibration_only else "comparison"
             streams[phase] = {name: stream_timing(rows) for name, rows in observations.items()}
+        if graph_runner:
+            phase = "calibration" if calibration_only else "comparison"
+            graph_quality[phase] = {name: output_profile(reference_document["references"], rows)
+                                    for name, rows in observations.items()}
         return checked_result
 
     aa = checked(calibration, plan["calibrationOrder"], True)
@@ -269,6 +276,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             "signedContrasts": [ab["leanVerdict"]["details"][name] for name in ("firstEngineContrast", "secondEngineContrast")],
             "calibration": aa, "comparison": ab,
             **({"streamTiming": streams} if has_stream else {}),
+            **({"decodeGraphQuality": graph_quality} if graph_runner else {}),
             **({"deviceTiming": device} if device is not None else {}),
             **({"passiveTiming": handoff} if handoff is not None else {}),
             **({evidence_key: capacity_evidence} if capacity_evidence else {}),
@@ -355,6 +363,7 @@ def combine(records: list[dict]) -> dict:
                     for row in records}
         replays = [arms[candidate] for arms in counters.values() for _, candidate in PAIRS]
         replay_engaged = all(mode["FULL"] > 0 and mode["FULL"] >= mode["NONE"] for mode in replays)
+        profiles = [row["decodeGraphQuality"]["comparison"][arm] for row in records for _, arm in PAIRS]
         itl = {phase: [round(delta * 1_000_000) for delta in values] if None not in values else []
                for phase, values in tail_deltas["meanItlMs"].items()}
         controls, deltas = itl["calibration"], itl["comparison"]
@@ -364,6 +373,9 @@ def combine(records: list[dict]) -> dict:
                  "contrasts": [{"fullGraphBatches": mode["FULL"], "meanItlDeltaNs": delta, "goodputDelta": goodput}
                                for mode, delta, goodput in zip(replays, deltas, pairs)]}
         decode_graph = {"engaged": replay_engaged, "arms": counters,
+                        "graphOutputsStableAcrossOrders": all(profile["stableAcrossRepeats"] for profile in profiles)
+                            and len({profile["profileSha256"] for profile in profiles}) == 1,
+                        "candidateMismatchProfiles": [profile["changedPrompts"] for profile in profiles],
                         "controlP95MeanItlMs": max(map(abs, controls)) / 1_000_000 if len(controls) == 2 else None,
                         "goodputWithinControls": min(pairs) >= -drift, "leanInputs": trial,
                         "leanVerdict": check_latency_gate(trial, "check-decode-graph")}

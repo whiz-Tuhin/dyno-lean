@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from dynosim.capture import sha256
+from dynosim.capture import json_bytes, sha256
 from .vllm_forward_events import SOURCE_SHA256
 from .vllm_nixl_receive_probe import patch_source
 
@@ -41,6 +41,34 @@ def check_arguments(workers: dict, candidate: bool, blocks: list[int]) -> None:
 
 def record(mode: str) -> None:
     dispatches[mode] += 1
+
+
+def output_profile(reference: list[dict], outcomes: list[dict]) -> dict:
+    """Summarize prompt-level agreement without retaining token IDs in the receipt."""
+    prompts = {row["offerId"]: (ordinal, row["tokenIds"]) for ordinal, row in enumerate(reference, 1)}
+    variants = {ordinal: set() for ordinal, _ in prompts.values()}
+    differences = {}
+    completed = 0
+    for row in outcomes:
+        if row["status"] != "completed":
+            continue
+        stimulus, marker, repeat = row["id"].rpartition("-repeat")
+        prompt, load_marker, rate = stimulus.rpartition("-load")
+        if not marker or not load_marker or not rate.isdecimal() or not repeat.isdecimal() or prompt not in prompts:
+            raise ValueError("decode graph output does not match the frozen repeated prompt set")
+        ordinal, expected = prompts[prompt]
+        tokens = row["tokenIds"]
+        completed += 1
+        variants[ordinal].add(sha256(json_bytes(tokens)))
+        if tokens != expected:
+            position = next((index for index, (old, new) in enumerate(zip(expected, tokens), 1) if old != new),
+                            min(len(expected), len(tokens)) + 1)
+            differences.setdefault(ordinal, []).append(position)
+    return {"stableAcrossRepeats": completed == len(outcomes) and all(len(digests) == 1 for digests in variants.values()),
+            "profileSha256": sha256(json_bytes([sorted(digests) for digests in variants.values()])),
+            "changedPrompts": [{"promptOrdinal": ordinal, "changedOffers": len(positions),
+                                 "firstDifferingTokenPositions": sorted(set(positions))}
+                                for ordinal, positions in sorted(differences.items())]}
 
 
 def instrument_runner(source: Path) -> bytes:
