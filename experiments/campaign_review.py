@@ -61,7 +61,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("gb300-cohort-readiness-step-audit-", SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-", "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
+    "serving": ("kimi-k31-decode-affinity-executor-call", "gb300-cohort-readiness-step-audit-",
+                SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-", "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
                 "conditional-length-", "gb300-prefill-probe-crossover"),
 }
 SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothOrders",
@@ -136,6 +137,7 @@ def review_inputs(state: Path) -> list[Path]:
                                          "PRIORITY-MODELS.md", "SGLANG-FLASH-ASSET-READINESS.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
+        "kimi-k31-decode-affinity-executor-call.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
         "conditional-guard-router-replay.json",
         "conditional-guard-threshold-native.json",
@@ -180,6 +182,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_short_load_build.TRACKER).glob("*/same-wheel-recipe.json"))[-3:])
     hardware.extend(sorted((state / "vera-rubin-native-output-controls").glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "vera-rubin-fixed-seed-issued").glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / "deepseek-v41-routing").glob("*.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
     hardware.extend(path for path in early_pairs if path.is_file())

@@ -47,6 +47,10 @@ def main():
     tracker = {"jobId": job, "state": state, "exitCode": entry[2], "reason": entry[3],
                "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                "finished": state in TERMINAL, "collection": "pending", "cluster": "Lyris"}
+    if state == "PENDING":
+        reason = remote("squeue", "-h", "-j", job, "-o", "%r").strip()
+        if reason:
+            tracker["reason"] = reason
     if state == "COMPLETED":
         receipt = json.loads(remote("cat", str(args.stage / f"job-{job}" / "checked.json")))
         check_receipt(receipt)

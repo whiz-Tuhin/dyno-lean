@@ -1,0 +1,129 @@
+{
+  "kind": "kimi-k31-pinned-wheel-executor-call-fixture",
+  "wheelSha256": "df9da1592595b50677df8eafc0578afbe5e86c2c9c9aa44f792eeab22268f820",
+  "sourceSha256": {
+    "dynamo/trtllm/request_handlers/handler_base.py": "ab502f06a141157ab2fbe73008370e910573363a868f7be6ed3916285f95852d",
+    "dynamo/common/backend/agent_context.py": "8c2f4826b1b1eba1ddbbc9c66a10dbc715935bfc1ab1fbd370a9defdff3e86fd",
+    "dynamo/trtllm/conversation_affinity.py": "90509ce77abc4b85bbdfecab90e2ee620613121ff4779849f79c47ccb80e7920"
+  },
+  "scopedHandlerSha256": "fa43dc777ef3cb5028f6859a547b47f8af6b073b18a47d738a325f11273a7767",
+  "executorRun": false,
+  "cases": {
+    "first-turn": {
+      "baseline": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": 3,
+        "conversationArgumentPassed": false,
+        "conversation": null
+      },
+      "candidate": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": null,
+        "conversationArgumentPassed": true,
+        "conversation": "sample"
+      },
+      "sessionScoped": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": null,
+        "conversationArgumentPassed": true,
+        "conversation": "sample"
+      }
+    },
+    "return-turn": {
+      "baseline": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": 6,
+        "conversationArgumentPassed": false,
+        "conversation": null
+      },
+      "candidate": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": null,
+        "conversationArgumentPassed": true,
+        "conversation": "sample"
+      },
+      "sessionScoped": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": null,
+        "conversationArgumentPassed": true,
+        "conversation": "sample"
+      }
+    },
+    "no-session-with-rank": {
+      "baseline": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": 4,
+        "conversationArgumentPassed": false,
+        "conversation": null
+      },
+      "candidate": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": null,
+        "conversationArgumentPassed": true,
+        "conversation": null
+      },
+      "sessionScoped": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": 4,
+        "conversationArgumentPassed": false,
+        "conversation": null
+      }
+    },
+    "no-session-unhinted": {
+      "baseline": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": null,
+        "conversationArgumentPassed": false,
+        "conversation": null
+      },
+      "candidate": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": null,
+        "conversationArgumentPassed": true,
+        "conversation": null
+      },
+      "sessionScoped": {
+        "inputs": [
+          7,
+          18
+        ],
+        "forcedRank": null,
+        "conversationArgumentPassed": false,
+        "conversation": null
+      }
+    }
+  }
+}

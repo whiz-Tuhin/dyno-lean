@@ -26,12 +26,17 @@ unset DYN_ROUTER_QUEUE_THRESHOLD
 
 python3 - <<'PY' > /output/versions.txt
 from importlib.metadata import version
+from importlib.util import find_spec
+from pathlib import Path
+from runpy import run_path
 
+for package in ('ai-dynamo', 'ai-dynamo-runtime', 'vllm'):
+    print(package, version(package), flush=True)
 assert version('ai-dynamo') == '1.7.0.dev20261112'
 assert version('ai-dynamo-runtime') == '1.7.0.dev20261112'
-assert version('vllm') == '0.34.0rc1.dev206+gf5d93296c.d20261111'
-for package in ('ai-dynamo', 'ai-dynamo-runtime', 'vllm'):
-    print(package, version(package))
+engine_version = run_path(str(Path(find_spec('vllm').origin).with_name('_version.py')))['__version__']
+print('vllm source', engine_version, flush=True)
+assert engine_version == '0.34.0rc1.dev206+gf5d93296c.d20261111'
 PY
 
 visible=${CUDA_VISIBLE_DEVICES:-0,1,2,3}

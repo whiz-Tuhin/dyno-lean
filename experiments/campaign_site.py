@@ -342,6 +342,13 @@ def snapshot(state: Path) -> dict:
         portfolio.append(row)
         if item["status"] == "running":
             phase = f"Running the {item['title']} portfolio check"
+    kimi_affinity = read(campaign_dashboard.RESULTS / "kimi-k31-decode-affinity-executor-call.json")
+    hinted = kimi_affinity.get("cases", {}).get("no-session-with-rank", {})
+    if (kimi_affinity.get("executorRun") is False and hinted.get("sessionScoped") == hinted.get("baseline")
+            and hinted.get("baseline", {}).get("forcedRank") is not None
+            and hinted.get("candidate", {}).get("forcedRank") is None):
+        portfolio.append({"id": "kimi-k31-affinity", "title": "Kimi K3.1 Pro sessionless rank hint preserved",
+                          "status": "checked", "scope": "CPU fixture"})
     components = []
     for directory in rounds[:12]:
         result = read(directory / "result.json")
@@ -780,6 +787,8 @@ def snapshot(state: Path) -> dict:
     if job := cluster_job(state, "deepseek-v41-routing.json"):
         tracker = read(state / "deepseek-v41-routing.json")
         status = f"Slurm {job['state'].lower()} · two TP2 workers and hard-affinity checks"
+        if job["state"] == "PENDING" and tracker.get("reason") == "Priority":
+            status = "Waiting for Slurm priority · two TP2 workers and hard-affinity checks"
         if tracker.get("collection") == "checked":
             status = "Checked · 10 requests finished, both workers responded and all 4 sessions kept their worker"
         if tracker.get("collection") == "failed":
@@ -1092,6 +1101,8 @@ def snapshot(state: Path) -> dict:
     } for profile in readmissions.get("kvSweep", []) for cell in profile["cells"]
         if cell["effectivePrefillThreshold"] == 240]
     timer, next_run = campaign_dashboard.timer_status()
+    if (deepseek := cluster_job(state, "deepseek-v41-routing.json")) and deepseek["state"] == "RUNNING":
+        phase = f"GB300 DeepSeek V4.1 Flash routing qualification · job {deepseek['jobId']} running"
     return {"schema": 1, "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
             "serving": serving, "component": components, "hardware": hardware,
