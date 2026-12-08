@@ -1,0 +1,121 @@
+{
+  "decodeBusyThreshold": 0.25,
+  "decodeCapacityBlocks": 64,
+  "dynamoCommit": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "inputDigests": {
+    "config.json": "dfecf9b52c84e0dc4e60fd638ff9056d8db64649cc282d75b2293dd56a24a66f",
+    "dynamo_router_host-70831dcaa35bb7a9": "2c1a779ae5b47bad973879669bbacf11d1357758c49e4596b18ad53ade2fedd7"
+  },
+  "kind": "pinned-router-host-conditional-threshold-retry",
+  "latencyMeasured": false,
+  "leanChecked": false,
+  "observations": [
+    {
+      "armOrderIndex": 0,
+      "dispatchRoles": [
+        "decode"
+      ],
+      "offer": "below-guard",
+      "prefillBusyThreshold": 0.05,
+      "projectedDecodeBlocks": 5,
+      "route": "local"
+    },
+    {
+      "armOrderIndex": 0,
+      "dispatchRoles": [
+        "prefill",
+        "decode"
+      ],
+      "offer": "above-guard",
+      "prefillBusyThreshold": 0.05,
+      "projectedDecodeBlocks": 25,
+      "route": "remote"
+    },
+    {
+      "armOrderIndex": 0,
+      "dispatchRoles": [
+        "prefill",
+        "decode"
+      ],
+      "offer": "below-guard",
+      "prefillBusyThreshold": 0.15,
+      "projectedDecodeBlocks": 5,
+      "route": "remote"
+    },
+    {
+      "armOrderIndex": 0,
+      "dispatchRoles": [
+        "prefill",
+        "decode"
+      ],
+      "offer": "above-guard",
+      "prefillBusyThreshold": 0.15,
+      "projectedDecodeBlocks": 25,
+      "route": "remote"
+    },
+    {
+      "armOrderIndex": 1,
+      "dispatchRoles": [
+        "prefill",
+        "decode"
+      ],
+      "offer": "below-guard",
+      "prefillBusyThreshold": 0.15,
+      "projectedDecodeBlocks": 5,
+      "route": "remote"
+    },
+    {
+      "armOrderIndex": 1,
+      "dispatchRoles": [
+        "prefill",
+        "decode"
+      ],
+      "offer": "above-guard",
+      "prefillBusyThreshold": 0.15,
+      "projectedDecodeBlocks": 25,
+      "route": "remote"
+    },
+    {
+      "armOrderIndex": 1,
+      "dispatchRoles": [
+        "decode"
+      ],
+      "offer": "below-guard",
+      "prefillBusyThreshold": 0.05,
+      "projectedDecodeBlocks": 5,
+      "route": "local"
+    },
+    {
+      "armOrderIndex": 1,
+      "dispatchRoles": [
+        "prefill",
+        "decode"
+      ],
+      "offer": "above-guard",
+      "prefillBusyThreshold": 0.05,
+      "projectedDecodeBlocks": 25,
+      "route": "remote"
+    }
+  ],
+  "prefillOccupancy": {
+    "capacity": 512,
+    "held": 64
+  },
+  "productionPythonConfigValidated": false,
+  "rawReceiptSha256": "07ee072576cdce4fb4b1dc6c3c01ee4162ba0eb37b491c2454f9e2741b991cd1",
+  "schemaVersion": 1,
+  "scope": "process-local native Rust routing fixture",
+  "sourceRound": "20261208T011119475350Z",
+  "testSourceSha256": "b9b047c4fe15c1257664721937e6ab0bf82fc8e0dc56984ec5f16df434d2aee1",
+  "thresholds": [
+    [
+      0.05,
+      0.15
+    ],
+    [
+      0.15,
+      0.05
+    ]
+  ],
+  "verified": true
+}

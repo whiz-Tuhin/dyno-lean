@@ -30,9 +30,9 @@ ROLES = {
     "skeptic": ("gpt-6.2-sol", "xhigh", "read-only", 180),
     "executor": ("gpt-6-luna", "max", "workspace-write", 1080),
     "fixer": ("gpt-6.2-sol", "high", "read-only", 180),
-    "modelling": ("gpt-6-luna", "max", "read-only", 240),
-    "kernels": ("gpt-6-luna", "max", "read-only", 240),
-    "serving": ("gpt-6-luna", "max", "read-only", 240),
+    "modelling": ("gpt-6-luna", "high", "read-only", 240),
+    "kernels": ("gpt-6-luna", "high", "read-only", 240),
+    "serving": ("gpt-6-luna", "high", "read-only", 240),
     "reviewer": ("gpt-6.2-astra", "high", "read-only", 300),
 }
 SCOPES = ("proof", "simulation", "component CPU", "live CPU", "none")

@@ -140,6 +140,12 @@ class CampaignReviewRolesTest(unittest.TestCase):
         self.assertIn("outside its input manifest", error["message"])
         self.assertEqual(latest["areas"]["serving"]["status"], "completed")
 
+    def test_manifest_citation_with_markdown_is_normalized(self):
+        citation = f"The checked comparison qualified. [Receipt]({self.measured}:12)"
+        self.assertEqual(campaign_review.area_citations([citation], self.inputs), [str(self.measured)])
+        with self.assertRaisesRegex(ValueError, "outside its input manifest"):
+            campaign_review.area_citations([f"{citation} [Other](/tmp/unassigned.json)"], self.inputs)
+
     def test_changed_evidence_leaves_the_previous_review_in_place(self):
         previous = {"summary": "previous completed review"}
         self.write(self.state / "reviews" / "latest.json", json.dumps(previous))

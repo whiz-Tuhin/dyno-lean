@@ -289,6 +289,8 @@ flowchart LR
 
 The follow-up uses original prompt length for the short-prompt control and keeps the same decode-load guard in both policies. The independent GPU repeat already showed one 64-token request going remote and one 256-token request going local in the same candidate arm. In 24 CPU router cases, the policies made different choices when a short prompt saw idle prefill and when a long prompt saw busy prefill. The held-out workload shuffles the same number of short and long offers and preserves their timing slots. These checks establish that the two policies can disagree. The first loaded comparison will measure what the choices cost. [Holdout design and checks](experiments/CONDITIONAL-LENGTH-HOLDOUT.md)
 
+A separate native fixture held prefill load at 64 of 512 tokens, or 12.5%, then changed its threshold from 5% to 15%. With spare decode capacity, the request switched from local decode to remote prefill. With decode above its own 25% threshold, the request stayed remote. The result held in both arm orders across eight cases, and the fixture checked which worker handled each request. This isolates a routing decision in the native runtime with controlled inputs. [Native threshold check](experiments/results/conditional-guard-threshold-native.json)
+
 ## KV-transfer planning
 
 A worker can sometimes borrow cached prompt state instead of calculating it again. Dynamo builds a short list of places to fetch it from. If two eligible sources already cover more of the missing prompt than a third, the third can sometimes be skipped. Ties matter because the later source might win the deterministic tie-break.
