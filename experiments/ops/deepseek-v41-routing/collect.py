@@ -87,8 +87,18 @@ def main():
                     "rawReceiptSha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
                     "leanVerdict": verdict, **verdict["details"]}
         decoded = json.loads(raw)
-        if collection == "checked" or (args.event_residency and "wireStartup" in decoded):
+        if collection == "checked" or args.frontend_pressure or (args.event_residency and "wireStartup" in decoded):
             artifact["receipt"] = decoded
+        if args.event_residency and "wireStartup" in decoded:
+            from wire_attribution import analyze
+
+            try:
+                attribution = analyze(decoded)
+            except (KeyError, TypeError, ValueError) as error:
+                artifact["wireAttribution"] = {"error": str(error)}
+            else:
+                artifact["wireAttribution"] = attribution
+                tracker["wireStageCounts"] = attribution["stages"]
         atomic_write(path, json.dumps(artifact, indent=2) + "\n")
     elif state in TERMINAL:
         tracker["collection"] = "failed"

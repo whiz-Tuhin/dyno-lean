@@ -84,7 +84,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "nativeNineUsed", "fullNineByWorker", "graphEngaged", "controlGoodputCounts",
                   "completedRequests", "directWorkers", "retainedSessions", "engagedControls", "leanVerdict",
                   "matchedCacheCostPairs", "coldMinusWarmFirstTokenNs",
-                  "checkedPrefixes", "checkedPinnedReplays", "warmCachedTokens", "residencyRecheck",
+                  "checkedPrefixes", "checkedPinnedReplays", "warmCachedTokens", "residencyRecheck", "wireAttribution",
                   "checkedPressureContrasts", "matchedTimingPairs", "loadedMinusIdleFirstTokenNs",
                   "sameWorkerMatchedCachePairs", "sameWorkerColdMinusWarmFirstTokenNs",
                   "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue")

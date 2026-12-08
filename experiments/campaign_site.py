@@ -837,6 +837,21 @@ def snapshot(state: Path) -> dict:
                 status = "Slurm completed · unbound routing did not exercise the affinity contrast"
         if tracker.get("collection") == "failed":
             status = f"Slurm {job['state'].lower()} · routing qualification incomplete"
+        if native_pressure and (controls := tracker.get("sameWorkerCacheControls", 0)):
+            matches = tracker["sameWorkerMatchedCachePairs"]
+            status += f" · {matches}/{controls} same-worker cold/warm pairs matched"
+            if deltas := tracker.get("sameWorkerColdMinusWarmFirstTokenNs"):
+                low, high = min(deltas) / 1e6, max(deltas) / 1e6
+                status += f" · cold minus warm TTFT {low:+.2f} to {high:+.2f} ms"
+            job.update(recorded_receipt(f"deepseek-v41-routing-{job['jobId']}.json"))
+        if wire_capture:
+            wire_stages = tracker.get("wireStageCounts", {})
+            if wire_stages.get("relay_filtered_all_stores") == 4:
+                status += " · relay filtered all observed stores in 4/4 seed windows"
+            if wire_stages.get("relay_accepted_stores_but_index_stayed_empty") == 4:
+                status += " · relay accepted stores in all 4 windows with zero indexed blocks"
+            if wire_stages.get("store_seen_on_wire_without_relay_count") == 4:
+                status += " · stores captured in 4/4 windows without a matching relay count"
         if job["state"] in {"PENDING", "RUNNING"}:
             if wire_capture and wire_control.get("status") == "passed" and wire_control.get("checkedSeeds") == 4:
                 status += " · CPU Mocker wire capture matched in 4/4 controls"
