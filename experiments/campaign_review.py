@@ -14,7 +14,7 @@ import subprocess
 
 from . import (
     campaign_loop, collect_conditional_length_holdout, collect_conditional_trial,
-    collect_loaded_decode_readiness, collect_rubin_budget, collect_trtllm_prefill_overlap,
+    collect_loaded_decode_readiness, collect_rubin_budget, collect_short_load_build, collect_trtllm_prefill_overlap,
     collect_trtllm_stock_reference,
 )
 
@@ -110,6 +110,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware = [path for directory in hardware_evidence_dirs(state)
                 for path in sorted(directory.glob("*/checked/results.json"))[-3:]]
     hardware.extend(sorted((state / collect_trtllm_stock_reference.EXPERIMENT).glob("*/results.json"))[-3:])
+    hardware.extend(sorted((state / collect_short_load_build.TRACKER).glob("*/same-wheel-recipe.json"))[-3:])
     return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving + hardware
 
 
@@ -165,6 +166,7 @@ def review_area(role: str, state: Path, checkout: Path, directory: Path, inputs:
     tracked = campaign_loop.ROOT / "experiments"
     context = {tracked / name for name in plans}
     receipts = [tracked / "results", state / "serving", state / collect_trtllm_stock_reference.EXPERIMENT,
+                state / collect_short_load_build.TRACKER,
                 *hardware_evidence_dirs(state)]
     candidates = [Path(name) for name in inputs if Path(name).suffix == ".json"
                   and any(Path(name).is_relative_to(root) for root in receipts)]
@@ -218,7 +220,7 @@ def run(state: Path) -> int:
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 print(f"Collection of {experiment} deferred ({type(error).__name__}).", flush=True)
         for lane in (collect_conditional_trial, collect_trtllm_prefill_overlap, collect_trtllm_stock_reference,
-                     collect_conditional_length_holdout, collect_rubin_budget):
+                     collect_conditional_length_holdout, collect_rubin_budget, collect_short_load_build):
             try:
                 lane.collect(state)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
