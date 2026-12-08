@@ -1,0 +1,47 @@
+--- a/wheels.py
++++ b/wheels.py
+@@ -13,7 +13,7 @@
+ MEMBER = "dynamo/common/configuration/groups/kv_router_args.py"
+ STOCK_PY = "20bc28b01e19bf9e21b47c9cc316ef8a9ebb3b4c2f1f62a116fbc577676a6c1d"
+ STATIC = {"policy": "experimental_short_prompt", "decode_busy_threshold": 0.25}
+-LOAD = {"policy": "prefill_load", "prefill_busy_threshold": 0.05, "decode_busy_threshold": 0.25}
++LOAD = {"policy": "experimental_short_prefill_load", "prefill_busy_threshold": 0.05, "decode_busy_threshold": 0.25}
+ 
+ 
+ def digest(path: Path) -> str:
+@@ -83,6 +83,18 @@
+                "modelConfigSha256": design["sourceModelConfigSha256"], "servingImageSha256": design["sourceRuntimeInputSha256"]["image"],
+                "armOrder": ["static", "load", "load", "static"], "workerRoleBudgets": {"prefill": 512, "decode": 512},
+                "defaultConditionalEnabled": False, "defaultPolicy": "isl_bounding", "newServingJobSubmitted": False}
++    prior = json.loads((packet / "prior-build.json").read_bytes())
++    checked = json.loads((packet / "short-load-replay.json").read_bytes())
++    if (digest(native) == prior["nativeCoreSha256"] or digest(frontend) == prior["frontendWheelSha256"]
++            or digest(runtime) == prior["runtimeWheelSha256"]):
++        raise ValueError("short-load ARM64 code or parser still matches an older build")
++    recipes.update(kind="conditional-short-load-arm64-build-and-recipe",
++                   basePatchSha256=recipes["sourcePatchSha256"],
++                   sourcePatchSha256=checked["sha256"]["conditional-short-prefill-load.patch"],
++                   sourceTreeSha256=digest(packet / "source.tar.gz"),
++                   cpuReplaySha256=digest(packet / "short-load-replay.json"),
++                   leanOracleOutputSha256=checked["lean"]["outputSha256"],
++                   buildPacketSha256=digest(packet / "inputs.sha256"))
+     (output / "same-wheel-recipe.json").write_text(json.dumps(recipes, indent=2, sort_keys=True) + "\n")
+ 
+ 
+--- a/launch.sbatch
++++ b/launch.sbatch
+@@ -43,12 +43,12 @@
+ sha256sum --strict -c /packet/source.sha256
+ m=lib/bindings/python/Cargo.toml
+ # Drop changed crates before and after to prevent stale patched artifacts in the shared target.
+-clean() { cargo clean --manifest-path "$m" -p dynamo-worker-selection -p dynamo-frontend-protocols -p dynamo-telemetry -p dynamo-kv-hints --release; }
++clean() { cargo clean --manifest-path "$m" -p dynamo-worker-selection -p dynamo-kv-router -p dynamo-frontend-protocols -p dynamo-telemetry -p dynamo-kv-hints --release; }
+ trap clean EXIT
+ clean
+ CARGO_NET_OFFLINE=true maturin build --manifest-path "$m" --locked --release --interpreter python3 \
+     --compatibility linux --features kv-indexer,slot-tracker,select-service,mm-routing --out "$o" 2>&1 | tee "$o/build.log"
+-for crate in dynamo-worker-selection dynamo-frontend-protocols dynamo-telemetry dynamo-kv-hints; do grep -F "Compiling $crate " "$o/build.log"; done
++for crate in dynamo-worker-selection dynamo-kv-router dynamo-frontend-protocols dynamo-telemetry dynamo-kv-hints; do grep -F "Compiling $crate " "$o/build.log"; done
+ BUILD
+ srun --nodes=1 --ntasks=1 --mpi=none --container-image="$serve" --no-container-mount-home \
+     --container-mounts="$packet:/packet:ro,$old:/stock.whl:ro,$job/artifacts:/work/build-$SLURM_JOB_ID/artifacts:rw" bash -se <<'CHECK'
