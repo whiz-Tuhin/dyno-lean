@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-sglang-decode-graph-pair",
+  "slurmJobIds": [
+    "4093902",
+    "4093905"
+  ],
+  "status": "inconclusive",
+  "qualityClear": false,
+  "distinctGpuSets": true,
+  "graphEngaged": true,
+  "controlGoodputCounts": [
+    -5,
+    21
+  ],
+  "comparisonGoodputCounts": [
+    566,
+    576,
+    527,
+    443
+  ],
+  "p95ChangeMs": {
+    "ttftMs": {
+      "calibration": [
+        -312.00100000000003,
+        -297.22799999999995
+      ],
+      "comparison": [
+        -147.196,
+        -129.932,
+        -126.128,
+        -141.88899999999998
+      ]
+    },
+    "meanItlMs": {
+      "calibration": [
+        -2.4350000000000023,
+        -0.12442857142857378
+      ],
+      "comparison": [
+        -32.57414285714286,
+        -31.659285714285712,
+        -23.455142857142853,
+        -16.104
+      ]
+    },
+    "responseMs": {
+      "calibration": [
+        -234.10400000000004,
+        -209.28500000000008
+      ],
+      "comparison": [
+        -290.793,
+        -295.609,
+        -232.08999999999997,
+        -210.25099999999998
+      ]
+    },
+    "dispatchDelayMs": {
+      "calibration": [
+        -0.013999999999999985,
+        -0.04100000000000001
+      ],
+      "comparison": [
+        -0.04300000000000001,
+        0.007000000000000006,
+        0.0020000000000000018,
+        -0.017999999999999988
+      ]
+    }
+  },
+  "leanInputs": {
+    "schemaVersion": 1,
+    "kind": "decode-graph-comparison",
+    "runtimeClear": false,
+    "tailsClear": true,
+    "meanItlControlsNs": [
+      -2435000,
+      -124429
+    ],
+    "goodputControls": [
+      -5,
+      21
+    ],
+    "contrasts": [
+      {
+        "fullGraphBatches": 926,
+        "meanItlDeltaNs": -32574143,
+        "goodputDelta": 566
+      },
+      {
+        "fullGraphBatches": 905,
+        "meanItlDeltaNs": -31659286,
+        "goodputDelta": 576
+      },
+      {
+        "fullGraphBatches": 1038,
+        "meanItlDeltaNs": -23455143,
+        "goodputDelta": 527
+      },
+      {
+        "fullGraphBatches": 981,
+        "meanItlDeltaNs": -16104000,
+        "goodputDelta": 443
+      }
+    ]
+  },
+  "leanVerdict": {
+    "details": {},
+    "reason": "decode_graph_did_not_clear_gate",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "inconclusive"
+  }
+}

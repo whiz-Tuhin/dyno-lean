@@ -1,0 +1,308 @@
+{
+  "calibration": {
+    "arms": {
+      "baseline": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.217,
+          "p99": 0.306
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 0,
+            "NONE": 215
+          },
+          {
+            "FULL": 0,
+            "NONE": 201
+          }
+        ],
+        "meanItlMs": {
+          "p95": 57.611428571428576,
+          "p99": 61.62428571428572
+        },
+        "qualified": 85,
+        "qualityCompared": 720,
+        "qualityMismatches": 0,
+        "qualityQualified": 85,
+        "responseMs": {
+          "p95": 783.23,
+          "p99": 915.992
+        },
+        "ttftMs": {
+          "p95": 506.814,
+          "p99": 619.705
+        }
+      },
+      "routerOnly": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.203,
+          "p99": 0.333
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 0,
+            "NONE": 206
+          },
+          {
+            "FULL": 0,
+            "NONE": 212
+          }
+        ],
+        "meanItlMs": {
+          "p95": 55.17642857142857,
+          "p99": 59.565571428571424
+        },
+        "qualified": 80,
+        "qualityCompared": 720,
+        "qualityMismatches": 0,
+        "qualityQualified": 80,
+        "responseMs": {
+          "p95": 549.126,
+          "p99": 592.952
+        },
+        "ttftMs": {
+          "p95": 194.813,
+          "p99": 256.172
+        }
+      }
+    },
+    "captureSha256": {
+      "baseline": "fc79a5b5933f5ca4ede40a378486da181c6da9e49e255e9e88a844d542afe3a3",
+      "routerOnly": "c781e1aaf112e34a8d81e5701bf8e8325873e0a538f319b22ff6e236197a96f4"
+    },
+    "leanVerdict": {
+      "details": {
+        "arms": {
+          "baseline": {
+            "failed": 0,
+            "qualified": 85,
+            "qualityCompared": 720,
+            "qualityMismatches": 0,
+            "qualityQualified": 85
+          },
+          "routerOnly": {
+            "failed": 0,
+            "qualified": 80,
+            "qualityCompared": 720,
+            "qualityMismatches": 0,
+            "qualityQualified": 80
+          }
+        },
+        "gpuMicrosecondsPerArm": 42000000,
+        "offeredPerArm": 720,
+        "qualityReferenceComplete": true,
+        "secondMinusFirst": -5
+      },
+      "reason": "same_policy_ledgers_conform",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
+  "comparison": {
+    "arms": {
+      "baseline": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.217,
+          "p99": 0.359
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 0,
+            "NONE": 194
+          },
+          {
+            "FULL": 0,
+            "NONE": 217
+          }
+        ],
+        "meanItlMs": {
+          "p95": 56.38442857142857,
+          "p99": 61.95242857142858
+        },
+        "qualified": 118,
+        "qualityCompared": 720,
+        "qualityMismatches": 0,
+        "qualityQualified": 118,
+        "responseMs": {
+          "p95": 549.067,
+          "p99": 629.373
+        },
+        "ttftMs": {
+          "p95": 224.012,
+          "p99": 335.392
+        }
+      },
+      "engineOnly": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.174,
+          "p99": 0.263
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 493,
+            "NONE": 0
+          },
+          {
+            "FULL": 433,
+            "NONE": 0
+          }
+        ],
+        "meanItlMs": {
+          "p95": 23.810285714285712,
+          "p99": 34.592285714285715
+        },
+        "qualified": 684,
+        "qualityCompared": 720,
+        "qualityMismatches": 1,
+        "qualityQualified": null,
+        "responseMs": {
+          "p95": 258.274,
+          "p99": 362.311
+        },
+        "ttftMs": {
+          "p95": 76.816,
+          "p99": 239.555
+        }
+      },
+      "joint": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.199,
+          "p99": 0.247
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 485,
+            "NONE": 0
+          },
+          {
+            "FULL": 420,
+            "NONE": 0
+          }
+        ],
+        "meanItlMs": {
+          "p95": 23.89428571428571,
+          "p99": 31.056285714285714
+        },
+        "qualified": 685,
+        "qualityCompared": 720,
+        "qualityMismatches": 3,
+        "qualityQualified": null,
+        "responseMs": {
+          "p95": 268.051,
+          "p99": 353.478
+        },
+        "ttftMs": {
+          "p95": 76.608,
+          "p99": 265.464
+        }
+      },
+      "routerOnly": {
+        "completed": 720,
+        "dispatchDelayMs": {
+          "p95": 0.192,
+          "p99": 0.265
+        },
+        "failed": 0,
+        "graphBatchesByWorker": [
+          {
+            "FULL": 0,
+            "NONE": 206
+          },
+          {
+            "FULL": 0,
+            "NONE": 207
+          }
+        ],
+        "meanItlMs": {
+          "p95": 55.55357142857142,
+          "p99": 63.358428571428576
+        },
+        "qualified": 109,
+        "qualityCompared": 720,
+        "qualityMismatches": 0,
+        "qualityQualified": 109,
+        "responseMs": {
+          "p95": 563.66,
+          "p99": 596.848
+        },
+        "ttftMs": {
+          "p95": 206.54,
+          "p99": 262.246
+        }
+      }
+    },
+    "captureSha256": {
+      "baseline": "2d0a9d4d770330d9daab1446669baf973db255c06c5301a30547fc2f0b9df049",
+      "engineOnly": "6616ac16e11fa018290068b62c171d71839c925bad1d9a0d30df15636a8352a2",
+      "joint": "78836c39791ba57d560b91505423c2685a6c66792eb70d0281032546024216f2",
+      "routerOnly": "7003a17d2883ec3758dc414631d6e5735317178bcd8588b330abc27464dc521b"
+    },
+    "leanVerdict": {
+      "details": {
+        "arms": {
+          "baseline": {
+            "failed": 0,
+            "qualified": 118,
+            "qualityCompared": 720,
+            "qualityMismatches": 0,
+            "qualityQualified": 118
+          },
+          "engineOnly": {
+            "failed": 0,
+            "qualified": 684,
+            "qualityCompared": 720,
+            "qualityMismatches": 1,
+            "qualityQualified": null
+          },
+          "joint": {
+            "failed": 0,
+            "qualified": 685,
+            "qualityCompared": 720,
+            "qualityMismatches": 3,
+            "qualityQualified": null
+          },
+          "routerOnly": {
+            "failed": 0,
+            "qualified": 109,
+            "qualityCompared": 720,
+            "qualityMismatches": 0,
+            "qualityQualified": 109
+          }
+        },
+        "firstEngineContrast": 566,
+        "gpuMicrosecondsPerArm": 42000000,
+        "offeredPerArm": 720,
+        "qualityReferenceComplete": true,
+        "secondEngineContrast": 576
+      },
+      "reason": "replicated_engine_ledgers_conform",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
+  "gpuUuids": [
+    "GPU-d6513987-34c1-2ed6-51db-756f3a7e096e",
+    "GPU-ae89331a-c6c2-55f9-0e74-71d1ac073772",
+    "GPU-6ca84581-36c8-cdd8-3526-cf18c151c907",
+    "GPU-4a3d45fa-c5f3-a239-5d41-58514a987a9c"
+  ],
+  "kind": "gb300-sglang-decode-graph-order",
+  "matchedPlanSha256": "6695bbe6c54f394433556a80ac70df6d7b5ed2991091bca23745cdbeedcefe40",
+  "planSha256": "a46eb54b1e921a288f00845da941f2c30bbb6ba698c036a962ceafd44add929f",
+  "runtimeSha256": "2a55cd1e33425326b39d6dbe46e029c386baa83b76f68cba2dc51ec7afc6b045",
+  "schemaVersion": 1,
+  "sequence": "abba",
+  "slurmJobId": "4093902"
+}

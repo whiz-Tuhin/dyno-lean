@@ -124,6 +124,12 @@ The follow-up keeps Dynamo queueing off, the chunk and maximum prefill budgets a
 
 The observer is pinned to the GB300 image source. It counts successful model forwards after replay or eager execution returns and records a snapshot on each side of the scored window. The hardware packet mounts the observer and seals both snapshots from both workers. [SGLang observer](sglang_decode_graph.py) · [Sealed packet builder](prepare_sglang_graph_smoke.py)
 
+#### Checked SGLang decode graph result
+
+Jobs `4093902` and `4093905` completed all **8,640 offers**, including the eager A/A calibrations. Both candidate workers replayed full graphs on every measured decode forward. At 72 requests/s on Qwen3-0.6B, p95 of per-request mean inter-token latency fell from **55.55–56.38 ms to 23.81–40.04 ms**, an improvement of **16.10–32.57 ms** across the four comparisons. P95 first-token latency fell by **126–147 ms**. [ABBA 4093902](results/gb300-sglang-decode-graph-abba-4093902.json) · [BAAB 4093905](results/gb300-sglang-decode-graph-baab-4093905.json)
+
+All eager arms preserved the SGLang reference. The four graph arms changed **1, 3, 1, and 0** outputs out of 720 each. Comparing matched offer IDs in the captures placed all five changes at the fifth generated token of the same 64-token prompt. The exact arm qualified **559 versus 116** offers within the latency targets. Lean returned **inconclusive** for the pair because the other graph arms failed the output check. The repeated prompt supplies a small reproduction for a targeted test under controlled decode batch shapes. [Checked pair verdict](results/gb300-sglang-decode-graph-pair-4093902-4093905.json)
+
 ## vLLM engine readmission and KV capacity
 
 The 80-token-prompt replay contains engine readmissions after Dynamo has already routed the request. The new `engine-replay-admission-completions` ledger checks that the initial engine admission follows any router queue release and precedes the first token. It then checks event order, ordinals, readmission flags, counters, and that all admissions occur by the recorded terminal time. This distinguishes an engine readmission from a second visit to the Dynamo router queue.
