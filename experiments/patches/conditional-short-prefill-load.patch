@@ -1,0 +1,101 @@
+--- a/lib/router/worker-selection/src/conditional_disagg.rs
++++ b/lib/router/worker-selection/src/conditional_disagg.rs
+@@ -31,6 +31,8 @@
+     IslBounding,
+     /// Experimental raw input length control for the fixed 64/256-token holdout.
+     ExperimentalShortPrompt,
++    /// Experimental short-prompt bypass gated on prefill load.
++    ExperimentalShortPrefillLoad,
+     /// Bypass when the chosen prefill worker is over the prefill-busy line.
+     PrefillLoad,
+     /// Bypass when either `isl_bounding` or `prefill_load` would bypass.
+@@ -42,6 +44,7 @@
+         match self {
+             Self::IslBounding => f.write_str("isl_bounding"),
+             Self::ExperimentalShortPrompt => f.write_str("experimental_short_prompt"),
++            Self::ExperimentalShortPrefillLoad => f.write_str("experimental_short_prefill_load"),
+             Self::PrefillLoad => f.write_str("prefill_load"),
+             Self::IslOrLoad => f.write_str("isl_or_load"),
+         }
+@@ -55,6 +58,7 @@
+         match s {
+             "isl_bounding" => Ok(Self::IslBounding),
+             "experimental_short_prompt" => Ok(Self::ExperimentalShortPrompt),
++            "experimental_short_prefill_load" => Ok(Self::ExperimentalShortPrefillLoad),
+             "prefill_load" => Ok(Self::PrefillLoad),
+             "isl_or_load" => Ok(Self::IslOrLoad),
+             _ => Err(format!(
+@@ -175,7 +179,14 @@
+         return Box::new(IslBoundingPolicy::disabled());
+     };
+     match config.policy {
+-        ConditionalDisaggPolicyKind::ExperimentalShortPrompt => Box::new(ExperimentalShortPrompt(config.enabled)),
++        ConditionalDisaggPolicyKind::ExperimentalShortPrompt => Box::new(ExperimentalShortPrompt {
++            enabled: config.enabled,
++            require_busy_prefill: false,
++        }),
++        ConditionalDisaggPolicyKind::ExperimentalShortPrefillLoad => Box::new(ExperimentalShortPrompt {
++            enabled: config.enabled,
++            require_busy_prefill: true,
++        }),
+         ConditionalDisaggPolicyKind::IslBounding => {
+             Box::new(IslBoundingPolicy::from_config(config))
+         }
+@@ -186,16 +197,25 @@
+     }
+ }
+ 
+-struct ExperimentalShortPrompt(bool);
++struct ExperimentalShortPrompt {
++    enabled: bool,
++    require_busy_prefill: bool,
++}
+ 
+ #[async_trait]
+ impl ConditionalDisaggPolicy for ExperimentalShortPrompt {
+     fn is_enabled(&self) -> bool {
+-        self.0
++        self.enabled
++    }
++
++    fn needs_prefill_worker_busy(&self) -> bool {
++        self.enabled && self.require_busy_prefill
+     }
+ 
+     async fn should_bypass_remote_prefill(&self, input: ConditionalDisaggDecisionInput) -> bool {
+-        self.0 && input.prompt_tokens < 128
++        self.enabled
++            && input.prompt_tokens < 128
++            && (!self.require_busy_prefill || input.prefill_chosen_worker_busy == Some(true))
+     }
+ }
+ 
+--- a/components/src/dynamo/common/configuration/groups/kv_router_args.py
++++ b/components/src/dynamo/common/configuration/groups/kv_router_args.py
+@@ -83,11 +83,12 @@
+ CONDITIONAL_DISAGG_POLICY_CHOICES: tuple[str, ...] = (
+     "isl_bounding",
+     "experimental_short_prompt",
++    "experimental_short_prefill_load",
+     "prefill_load",
+     "isl_or_load",
+ )
+ LOAD_AWARE_CONDITIONAL_DISAGG_POLICIES: frozenset[str] = frozenset(
+-    {"prefill_load", "isl_or_load"}
++    {"prefill_load", "isl_or_load", "experimental_short_prefill_load"}
+ )
+ 
+ _CONDITIONAL_DISAGG_CONFIG_FIELDS: dict[str, str] = {
+--- a/lib/router/kv-router/src/scheduling/config.rs
++++ b/lib/router/kv-router/src/scheduling/config.rs
+@@ -815,7 +815,9 @@
+     if config.conditional_disagg_enabled
+         && matches!(
+             config.conditional_disagg_policy,
+-            ConditionalDisaggPolicyKind::PrefillLoad | ConditionalDisaggPolicyKind::IslOrLoad,
++            ConditionalDisaggPolicyKind::PrefillLoad
++                | ConditionalDisaggPolicyKind::IslOrLoad
++                | ConditionalDisaggPolicyKind::ExperimentalShortPrefillLoad,
+         )
+     {
+         match (

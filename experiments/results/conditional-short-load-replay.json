@@ -1,0 +1,1642 @@
+{
+  "dynamoCommit": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "kind": "conditional-short-prefill-load-physical-replay",
+  "lean": {
+    "casesPerOrder": 32,
+    "outputSha256": "eb19ae8cc6bb6a6860fd996015d4d34525fede5e938e881de58cedbdb28f9111"
+  },
+  "orders": [
+    {
+      "decodeWorker": 7002647960877189598,
+      "observations": [
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-false-false-64",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 4,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-false-false-127",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 8,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-false-false-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-false-false-128",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-false-false-128",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 8,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-false-false-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-false-false-256",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-false-false-256",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 16,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-false-true-64",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-false-true-64",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-false-true-64",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 28,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-false-true-127",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-false-true-127",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-false-true-127",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 32,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-false-true-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-false-true-128",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-false-true-128",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 32,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-false-true-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-false-true-256",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-false-true-256",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 40,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-true-false-64",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 4,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-true-false-127",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 8,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-true-false-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-true-false-128",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-true-false-128",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 8,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-true-false-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-true-false-256",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-true-false-256",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 16,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-true-true-64",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-true-true-64",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-true-true-64",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 28,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-true-true-127",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-true-true-127",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-true-true-127",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 32,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-true-true-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-true-true-128",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-true-true-128",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 32,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prompt-true-true-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prompt-true-true-256",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prompt-true-true-256",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 40,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-false-false-64",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-false-false-64",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-false-false-64",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 4,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-false-false-127",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-false-false-127",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-false-false-127",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 8,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-false-false-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-false-false-128",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-false-false-128",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 8,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-false-false-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-false-false-256",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-false-false-256",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 16,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-false-true-64",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-false-true-64",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-false-true-64",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 28,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-false-true-127",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-false-true-127",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-false-true-127",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 32,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-false-true-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-false-true-128",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-false-true-128",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 32,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-false-true-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-false-true-256",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-false-true-256",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 40,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-true-false-64",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 4,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-true-false-127",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 8,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-true-false-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-true-false-128",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-true-false-128",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 8,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-true-false-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-true-false-256",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-true-false-256",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 16,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-true-true-64",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-true-true-64",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-true-true-64",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 28,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-true-true-127",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-true-true-127",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-true-true-127",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 32,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-true-true-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-true-true-128",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-true-true-128",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 32,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "0-experimental_short_prefill_load-true-true-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 1845825626719191145
+            },
+            {
+              "offer": "0-experimental_short_prefill_load-true-true-256",
+              "receivedHandoff": {
+                "offer": "0-experimental_short_prefill_load-true-true-256",
+                "producer": 1845825626719191145
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 7002647960877189598
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 40,
+          "tokens": 256
+        }
+      ],
+      "orderIndex": 0,
+      "prefillWorker": 1845825626719191145
+    },
+    {
+      "decodeWorker": 11082533298201210326,
+      "observations": [
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-false-false-64",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-false-false-64",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-false-false-64",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 4,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-false-false-127",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-false-false-127",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-false-false-127",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 8,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-false-false-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-false-false-128",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-false-false-128",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 8,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-false-false-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-false-false-256",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-false-false-256",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 16,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-false-true-64",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-false-true-64",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-false-true-64",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 28,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-false-true-127",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-false-true-127",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-false-true-127",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 32,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-false-true-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-false-true-128",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-false-true-128",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 32,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-false-true-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-false-true-256",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-false-true-256",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 40,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-true-false-64",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 4,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-true-false-127",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 8,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-true-false-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-true-false-128",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-true-false-128",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 8,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-true-false-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-true-false-256",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-true-false-256",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 16,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-true-true-64",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-true-true-64",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-true-true-64",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 28,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-true-true-127",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-true-true-127",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-true-true-127",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 32,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-true-true-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-true-true-128",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-true-true-128",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 32,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prefill_load-true-true-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prefill_load-true-true-256",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prefill_load-true-true-256",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prefill_load",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 40,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-false-false-64",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 4,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-false-false-127",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 8,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-false-false-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-false-false-128",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-false-false-128",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 8,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-false-false-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-false-false-256",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-false-false-256",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 16,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-false-true-64",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-false-true-64",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-false-true-64",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 28,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-false-true-127",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-false-true-127",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-false-true-127",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 32,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-false-true-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-false-true-128",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-false-true-128",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 32,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-false-true-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-false-true-256",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-false-true-256",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": false,
+          "projectedDecodeBlocks": 40,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-true-false-64",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 4,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-true-false-127",
+              "receivedHandoff": null,
+              "role": "decode",
+              "routerBypassMarker": true,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": true,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 8,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-true-false-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-true-false-128",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-true-false-128",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 8,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-true-false-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-true-false-256",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-true-false-256",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": false,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 16,
+          "tokens": 256
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-true-true-64",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-true-true-64",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-true-true-64",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 28,
+          "tokens": 64
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-true-true-127",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-true-true-127",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-true-true-127",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 32,
+          "tokens": 127
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-true-true-128",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-true-true-128",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-true-true-128",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 32,
+          "tokens": 128
+        },
+        {
+          "dispatch": [
+            {
+              "offer": "1-experimental_short_prompt-true-true-256",
+              "receivedHandoff": null,
+              "role": "prefill",
+              "routerBypassMarker": false,
+              "worker": 9574419048387284307
+            },
+            {
+              "offer": "1-experimental_short_prompt-true-true-256",
+              "receivedHandoff": {
+                "offer": "1-experimental_short_prompt-true-true-256",
+                "producer": 9574419048387284307
+              },
+              "role": "decode",
+              "routerBypassMarker": false,
+              "worker": 11082533298201210326
+            }
+          ],
+          "guardBusy": true,
+          "local": false,
+          "policy": "experimental_short_prompt",
+          "prefillBusy": true,
+          "projectedDecodeBlocks": 40,
+          "tokens": 256
+        }
+      ],
+      "orderIndex": 1,
+      "prefillWorker": 9574419048387284307
+    }
+  ],
+  "schemaVersion": 1,
+  "sha256": {
+    "Cargo.lock": "59294ea421829f13d427ffbcc1a5b4bc0d84f2cf0d13fa2ab079ec7c2a0bf3fe",
+    "conditional-short-prefill-load.patch": "1231f2dee1b4eb8a300c2611c5e93c7b662f72de27ffaa2a7f71827d77f5716d",
+    "conditional-static-short-holdout.patch": "29cbe0d9b555b310687b8b7ea905899ad6afdd964a012ceed505dcefc7d5374b",
+    "conditional_guard_replay.rs": "93e5e7c10d260b39947997e00d494c89ffd81ac34463f3c74d8c4090f97c8911",
+    "conditional_length_replay.rs": "607febc44841703c0de224824baa736abd2ae6ba3e8d83d7d042932a66c38a7d",
+    "conditional_short_load_oracle.lean": "2ec44108ab395ab2b1a88094f7665febbf0f749c4ab6e038f033640c8b350495",
+    "conditional_short_load_replay.rs": "8f28cfa8408ceb4fec464cc4816a363e1a85d181e7cad2c945f5f0d48bb74d86"
+  }
+}

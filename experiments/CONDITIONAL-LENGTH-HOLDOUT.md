@@ -20,6 +20,18 @@ Start each exclusive-node allocation with two fresh static-policy starts using t
 - Tabulate short and long offers by previous length and by both policies' routes for the same ID, separately for each comparison. If the routes diverge within a length and the load policy improves exact qualification in both orders with intact quality, the length-only explanation loses support on this trace. Agreement across policies leaves routing attribution unresolved, even if the two runs have different timings.
 - If routes diverge and the static rule scores at least as well in both orders, the experiment supplies no evidence that adapting to prefill load improves this workload. Reversed effects across orders are inconclusive. Treat matched-dispatch subsets as descriptive because other requests affect each request's latency. An independent allocation and seed are needed before generalizing a positive result.
 
+## Guarded short-load follow-up
+
+The short-load follow-up keeps the experimental 128-token cutoff and the same decode-load veto. It allows the same short-prompt bypass only when the chosen prefill worker is above its load threshold. The aim is to preserve long-prompt routing while testing whether using idle prefill frees enough decode time to improve goodput. The first comparison uses the same binaries on both arms and keeps the frozen output reference.
+
+The Lean model proves that every bypass under the new rule is also allowed by the static short-prompt rule. It also proves that long prompts and a closed decode guard prevent bypass. In the pinned Rust loopback test, the model agreed with 64 actual dispatches across both policy orders. The fixture covers 64, 127, 128 and 256 tokens, idle and busy prefill, and both decode-guard states. It checks recorded worker identities and handoffs. [Checked replay](results/conditional-short-load-replay.json)
+
+Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
+
+```sh
+bash experiments/ops/conditional_length_replay.sh scratch-source receipt.json short-load
+```
+
 ## Reproduction
 
 From the repository root, create a fresh local directory for each command.

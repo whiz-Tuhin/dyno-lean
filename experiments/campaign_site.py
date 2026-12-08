@@ -17,6 +17,7 @@ from .collect_conditional_trial import (
 )
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
 from .collect_trtllm_prefill_overlap import CHECKED as TRT_OVERLAP_VERDICTS, EXPERIMENT as TRT_OVERLAP
+from .collect_trtllm_stock_reference import EXPERIMENT as TRT_STOCK_REFERENCE
 from .collect_loaded_decode_readiness import (
     CROSSOVER_RESULTS, CROSSOVER_TRACKER, RESULTS as LOADED_READINESS_RESULTS, TRACKER as LOADED_READINESS_TRACKER,
     RUBIN_RESULTS, RUBIN_TRACKER, SGLANG_RESULTS, SGLANG_REVERSE_RESULTS, SGLANG_REVERSE_TRACKER, SGLANG_TRACKER,
@@ -364,6 +365,8 @@ def snapshot(state: Path) -> dict:
             hardware_checks.append({"title": title, **{key: val for key, val in job.items() if key != "result"}})
     if job := cluster_job(state, "gb300-conditional-length-build.json"):
         hardware_checks.append({"title": "GB300 prompt-length comparator ARM64 build", **job})
+    if job := cluster_job(state, TRT_STOCK_REFERENCE + ".json"):
+        hardware_checks.append({"title": "GB300 TensorRT-LLM stock reference stability", **job})
     for job, directory, title in (
         (sglang_loaded, SGLANG_RESULTS, "GB300 SGLang 72 requests/s"),
         (sglang_reverse, SGLANG_REVERSE_RESULTS, "GB300 SGLang 72 requests/s, reverse order"),
