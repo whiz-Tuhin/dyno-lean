@@ -1,0 +1,200 @@
+{
+  "comparisonArms": {
+    "baseline": {
+      "localOffers": 360,
+      "matchedHistoricalVectorForObservedRoute": 720,
+      "mismatchClasses": {},
+      "mismatchedOfferIds": [],
+      "splitReferenceMismatches": 0
+    },
+    "engineOnly": {
+      "localOffers": 360,
+      "matchedHistoricalVectorForObservedRoute": 720,
+      "mismatchClasses": {},
+      "mismatchedOfferIds": [],
+      "splitReferenceMismatches": 0
+    },
+    "joint": {
+      "localOffers": 360,
+      "matchedHistoricalVectorForObservedRoute": 720,
+      "mismatchClasses": {
+        "request-08": 6,
+        "request-20": 9
+      },
+      "mismatchedOfferIds": [
+        "request-08-r02",
+        "request-08-r03",
+        "request-08-r07",
+        "request-08-r08",
+        "request-08-r10",
+        "request-08-r12",
+        "request-20-r03",
+        "request-20-r04",
+        "request-20-r06",
+        "request-20-r07",
+        "request-20-r09",
+        "request-20-r10",
+        "request-20-r12",
+        "request-20-r13",
+        "request-20-r14"
+      ],
+      "splitReferenceMismatches": 15
+    },
+    "routerOnly": {
+      "localOffers": 359,
+      "matchedHistoricalVectorForObservedRoute": 720,
+      "mismatchClasses": {
+        "request-08": 9,
+        "request-20": 6
+      },
+      "mismatchedOfferIds": [
+        "request-08-r00",
+        "request-08-r01",
+        "request-08-r04",
+        "request-08-r05",
+        "request-08-r06",
+        "request-08-r09",
+        "request-08-r11",
+        "request-08-r13",
+        "request-08-r14",
+        "request-20-r00",
+        "request-20-r01",
+        "request-20-r02",
+        "request-20-r05",
+        "request-20-r08",
+        "request-20-r11"
+      ],
+      "splitReferenceMismatches": 15
+    }
+  },
+  "diagnosticPayloadSha256": {
+    "request-08.json": "1252dacf4631efabbccae475aaf0a8d1ea9e5703dc1b886042ff54eed9cf335e",
+    "request-20.json": "b377204d84b9069d8916e4afa4b5461b5cdc0a2ad2099940af528b58af6a176a",
+    "stable-long-control.json": "8c460b11079181dac47d22a790025ee8a8b76e886741062bac939ea25076dc79"
+  },
+  "historicalCaptureSha256": {
+    "4081927": {
+      "baseline": "2b694abdd9d535cd2b19d415bb8b84829e90db97b672307c0f5338a75ab0ebcd",
+      "routerOnly": "5d88a88639f6cc88c3aec39f62227ba8f0b67a367040c31b7b81978090ba1368"
+    },
+    "4082335": {
+      "baseline": "17e77bbf3ad9e80c27ccc305b125f1388aedcf283171547cd3560f0a0819c46d",
+      "routerOnly": "9d6c6850e00f3df96a520240c4d980d917641988dd52f50ce166f5f4a06b97f1"
+    }
+  },
+  "isolatedConcurrency": 1,
+  "kind": "conditional-topology-output-diagnostic",
+  "loadMismatchedIdIntersection": 0,
+  "loadMismatchedIdUnion": 30,
+  "schemaVersion": 1,
+  "sensitiveClasses": [
+    {
+      "aggregateTokens": [
+        198,
+        198,
+        198,
+        198,
+        198,
+        198,
+        198,
+        198
+      ],
+      "commonGeneratedPrefix": [
+        198
+      ],
+      "firstDivergentTokenOneBased": 2,
+      "isolatedOfferIds": [
+        "case-1-repeat-1",
+        "case-1-repeat-2",
+        "case-1-repeat-3",
+        "case-1-repeat-4"
+      ],
+      "promptClass": "request-20",
+      "promptSha256": "56c48a08e74ebb42959a2e84f1351d89cfc0686b88f68f272f3bd4b24aa4710b",
+      "sensitiveOfferIds": [
+        "request-20-r00",
+        "request-20-r01",
+        "request-20-r02",
+        "request-20-r03",
+        "request-20-r04",
+        "request-20-r05",
+        "request-20-r06",
+        "request-20-r07",
+        "request-20-r08",
+        "request-20-r09",
+        "request-20-r10",
+        "request-20-r11",
+        "request-20-r12",
+        "request-20-r13",
+        "request-20-r14"
+      ],
+      "splitTokens": [
+        198,
+        220,
+        197,
+        1,
+        197,
+        197,
+        1,
+        197
+      ],
+      "tokens": 256
+    },
+    {
+      "aggregateTokens": [
+        198,
+        198,
+        198,
+        198,
+        198,
+        198,
+        198,
+        198
+      ],
+      "commonGeneratedPrefix": [],
+      "firstDivergentTokenOneBased": 1,
+      "isolatedOfferIds": [
+        "case-2-repeat-1",
+        "case-2-repeat-2",
+        "case-2-repeat-3",
+        "case-2-repeat-4"
+      ],
+      "promptClass": "request-08",
+      "promptSha256": "124ad7164319abf3d59079d6f9c8d269fc07b91c68b896e6644711970c0951b2",
+      "sensitiveOfferIds": [
+        "request-08-r00",
+        "request-08-r01",
+        "request-08-r02",
+        "request-08-r03",
+        "request-08-r04",
+        "request-08-r05",
+        "request-08-r06",
+        "request-08-r07",
+        "request-08-r08",
+        "request-08-r09",
+        "request-08-r10",
+        "request-08-r11",
+        "request-08-r12",
+        "request-08-r13",
+        "request-08-r14"
+      ],
+      "splitTokens": [
+        271,
+        40,
+        1184,
+        311,
+        1477,
+        279,
+        1850,
+        1616
+      ],
+      "tokens": 256
+    }
+  ],
+  "slurmJobId": "4083517",
+  "sourceReceiptSha256": {
+    "gb300-conditional-length-abba-4083517.json": "6a403f253e7414a9be9f34ccb027e5e50b07207e448c5279425560119a89c32c",
+    "gb300-loaded-itl-pair-4082335.json": "1e0fb5ebbf3d958c0602d542ae4641e2e340dd3c0501c215e451947622d7c9bb",
+    "gb300-ttft-pair-4081927.json": "c691e118136212c383ca9230ac922602ae69dacbd434531855fbe8811df47d6d"
+  }
+}

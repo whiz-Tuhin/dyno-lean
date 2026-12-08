@@ -1,0 +1,16 @@
+{
+  "completeOfferRoleStreams": 6,
+  "fixtureSha256": "852c8f9e1a848260b12e638bf18bc1eebe8e790c10f563f8044454ac9d62dcb6",
+  "scope": "local pinned method with synthetic queues and synthetic device identifiers",
+  "sourceReceipt": {
+    "handlerSha256": "98533ad85dce9d45255e4b8d38c823d4e2820355668d9891fa179678dfb2d04f",
+    "instrumentedSha256": "0893daed39cb034cc2bf58641b23d53e244ce9148eb681af3d6ea652ab5fa406",
+    "observation": "AsyncLLM.generate RequestOutput before yield",
+    "probeSha256": "960eae4397a512cc7e98afad5a3f8298e49d7d5bacf7811f70154bf4e98df038",
+    "schemaVersion": 1,
+    "scope": "prepared-source-only",
+    "sourceSha256": "bd4368ed97b9b1b10b9cf32bd043089f788b078e047233f186811c6ed0355601"
+  },
+  "swappedWorkerIdentityRejected": true,
+  "unchangedEngineOutputObjects": true
+}
