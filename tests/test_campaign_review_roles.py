@@ -56,6 +56,14 @@ class CampaignReviewRolesTest(unittest.TestCase):
     def latest(self):
         return json.loads((self.state / "reviews" / "latest.json").read_text())
 
+    def archive_map(self, role, directory):
+        root = directory if role == "reviewer" else directory.parents[1]
+        return {original: archived for archived, original in json.loads((root / "source-index.json").read_text()).items()}
+
+    def result_for(self, role, _checkout, directory, _instruction, source=None):
+        source = str(self.measured if source is None else source)
+        return {**self.specification, "evidence": [self.archive_map(role, directory)[source]]}
+
     def test_two_areas_can_run_concurrently_and_one_failure_keeps_a_receipt(self):
         both_active = Barrier(2, timeout=5)
         lock = Lock()
@@ -72,22 +80,23 @@ class CampaignReviewRolesTest(unittest.TestCase):
                 peak = max(peak, len(active))
             try:
                 raw = json.loads((directory / "input.json").read_text())
+                copies = self.archive_map(role, directory)
                 if role == "reviewer":
                     self.assertEqual(active, {"reviewer"})
-                    self.assertEqual(raw, self.inputs)
+                    self.assertEqual(raw, {copies[source]: checksum for source, checksum in self.inputs.items()})
                     areas = json.loads((directory / "areas.json").read_text())
                     for entry in areas.values():
                         self.assertTrue((directory / entry["receipt"]).is_file())
                     self.assertIn(str(directory / "areas.json"), instruction)
                 else:
                     expected = [self.measured, self.notes] if role == "serving" else [self.measured]
-                    self.assertEqual(raw, {str(path): self.inputs[str(path)] for path in expected})
+                    self.assertEqual(raw, {copies[str(path)]: self.inputs[str(path)] for path in expected})
                     self.assertIn(f"prompts/playbooks/{role}.md", instruction)
                     if role in {"modelling", "kernels"}:
                         both_active.wait()
                     if role == "kernels":
                         raise TimeoutExpired("codex", 1)
-                return self.specification.copy()
+                return self.result_for(role, checkout, directory, instruction)
             finally:
                 with lock:
                     active.remove(role)
@@ -109,11 +118,14 @@ class CampaignReviewRolesTest(unittest.TestCase):
         error = json.loads((directory / latest["areas"]["kernels"]["receipt"]).read_text())
         self.assertEqual(error["type"], "TimeoutExpired")
         for key, value in self.specification.items():
-            self.assertEqual(latest[key], value)
+            if key == "evidence":
+                self.assertEqual(latest[key], [self.archive_map("reviewer", directory)[str(self.measured)]])
+            else:
+                self.assertEqual(latest[key], value)
 
     def test_rechecks_a_legacy_receipt_once_then_deduplicates_unchanged_evidence(self):
         self.write(self.state / "reviews" / "latest.json", json.dumps({"inputs": self.inputs}))
-        with patch.object(campaign_review.campaign_loop, "run_role", return_value=self.specification.copy()) as call:
+        with patch.object(campaign_review.campaign_loop, "run_role", side_effect=self.result_for) as call:
             self.assertEqual(campaign_review.run(self.state), 0)
             first = self.latest()
             self.assertEqual(call.call_count, 4)
@@ -126,10 +138,10 @@ class CampaignReviewRolesTest(unittest.TestCase):
             self.assertNotEqual(self.latest()["inputs"], first["inputs"])
 
     def test_out_of_scope_citations_are_retained_as_a_failed_area(self):
-        def run_role(role, _checkout, _directory, _instruction):
+        def run_role(role, checkout, directory, instruction):
             if role == "modelling":
-                return {**self.specification, "evidence": [str(self.scout)]}
-            return self.specification.copy()
+                return self.result_for(role, checkout, directory, instruction, source=self.scout)
+            return self.result_for(role, checkout, directory, instruction)
 
         with patch.object(campaign_review.campaign_loop, "run_role", side_effect=run_role):
             self.assertEqual(campaign_review.run(self.state), 0)
@@ -146,14 +158,29 @@ class CampaignReviewRolesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside its input manifest"):
             campaign_review.area_citations([f"{citation} [Other](/tmp/unassigned.json)"], self.inputs)
 
-    def test_changed_evidence_leaves_the_previous_review_in_place(self):
+    def test_changed_live_source_keeps_the_review_of_the_archived_evidence(self):
+        def run_role(role, checkout, directory, instruction):
+            if role == "reviewer":
+                self.measured.write_text('{"arrived_during_review":true}')
+            return self.result_for(role, checkout, directory, instruction)
+
+        with patch.object(campaign_review.campaign_loop, "run_role", side_effect=run_role):
+            self.assertEqual(campaign_review.run(self.state), 0)
+        latest = self.latest()
+        self.assertTrue(latest["evidenceChangedDuringReview"])
+        self.assertEqual(latest["inputs"], self.inputs)
+        self.assertEqual(Path(latest["evidence"][0]).read_text(), "{}")
+
+    def test_changed_archive_leaves_the_previous_review_in_place(self):
         previous = {"summary": "previous completed review"}
         self.write(self.state / "reviews" / "latest.json", json.dumps(previous))
 
-        def run_role(role, _checkout, _directory, _instruction):
+        def run_role(role, checkout, directory, instruction):
             if role == "reviewer":
-                self.measured.write_text('{"arrived_during_review":true}')
-            return self.specification.copy()
+                archived = Path(self.archive_map(role, directory)[str(self.measured)])
+                archived.chmod(0o600)
+                archived.write_text('{"tampered":true}')
+            return self.result_for(role, checkout, directory, instruction)
 
         with patch.object(campaign_review.campaign_loop, "run_role", side_effect=run_role):
             self.assertEqual(campaign_review.run(self.state), 1)

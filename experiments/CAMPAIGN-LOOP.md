@@ -10,6 +10,8 @@ The independent evidence review uses the SOLIS Auto modelling, kernels, and serv
 
 The role boundaries follow [Aria's Codex agent definitions](https://gitlab-master.nvidia.com/nbommi/aria-op/-/tree/ee7974ec96a158566a4f50a89562eff0f298f9fc/.codex/agents). The three areas and realignment cadence follow the [SOLIS Auto core playbooks](https://gitlab-master.nvidia.com/compute/solis/solis-auto-core/-/tree/056347cb3f542370b8bcd24a182e2e9d160993f9). The independent reviewer and Lean evidence gates remain part of Dyno-Lean's own controller.
 
+Each review opens read-only copies of the input files captured at the start of its round. The round's `input.json` hashes those copies, and `source-index.json` maps them back to their originals. Edits to a live source during a review stay eligible for the next round. The current verdict applies to the archived bytes it cites.
+
 The [system portfolio](CAMPAIGN-PORTFOLIO.md) registers bounded checks for KVCR, Atrium, SCALA, Dynamo Sandbox, and ARX under the same campaign lock.
 
 ## Optimize a component

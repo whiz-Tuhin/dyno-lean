@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import fcntl
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -21,7 +22,7 @@ from . import (
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 
 
-REVIEW_SCHEMA_VERSION = 6
+REVIEW_SCHEMA_VERSION = 7
 AREA_CONCURRENCY = 2
 SOLIS_CORE = "compute/solis/solis-auto-core@056347cb3f542370b8bcd24a182e2e9d160993f9"
 AREAS = {
@@ -137,13 +138,39 @@ def review_inputs(state: Path) -> list[Path]:
     return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving + hardware
 
 
-def area_evidence(role: str, state: Path, paths: list[Path], inputs: dict[str, str]) -> list[Path]:
+def snapshot_inputs(directory: Path, inputs: dict[str, str]) -> dict[str, str]:
+    snapshots = {}
+    for index, (source, checksum) in enumerate(inputs.items()):
+        original = Path(source)
+        metadata = original.stat()
+        data = original.read_bytes()
+        if hashlib.sha256(data).hexdigest() != checksum:
+            raise ValueError(f"Evidence changed while capturing the review input {original.name}.")
+        copy = directory / "evidence" / f"{index:03d}" / original.name
+        copy.parent.mkdir(parents=True)
+        copy.write_bytes(data)
+        os.utime(copy, ns=(metadata.st_atime_ns, metadata.st_mtime_ns))
+        copy.chmod(0o400)
+        snapshots[source] = str(copy)
+    return snapshots
+
+
+def consistent_file(path: str, checksum: str) -> bool:
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest() == checksum
+    except OSError:
+        return False
+
+
+def area_evidence(role: str, state: Path, paths: list[Path], inputs: dict[str, str],
+                  snapshots: dict[str, str] | None = None) -> list[Path]:
     priority = AREA_PRIORITY[role]
 
     def rank(path: Path) -> tuple[int, int, str]:
         name = path.relative_to(state).parts[0] if path.is_relative_to(state) else path.name
         index = next((index for index, prefix in enumerate(priority) if name.startswith(prefix)), len(priority))
-        return index, -path.stat().st_mtime_ns, str(path)
+        ranked = Path(snapshots[str(path)]) if snapshots is not None else path
+        return index, -ranked.stat().st_mtime_ns, str(path)
 
     selected = {}
     for path in sorted(paths, key=rank):
@@ -184,7 +211,8 @@ def area_citations(evidence: list[str], assigned: dict[str, str]) -> list[str]:
     return list(dict.fromkeys(paths))
 
 
-def review_area(role: str, state: Path, checkout: Path, directory: Path, inputs: dict[str, str]) -> dict:
+def review_area(role: str, state: Path, checkout: Path, directory: Path, inputs: dict[str, str],
+                snapshots: dict[str, str]) -> dict:
     plans, focus = AREAS[role]
     area = directory / "areas" / role
     area.mkdir(parents=True)
@@ -196,8 +224,8 @@ def review_area(role: str, state: Path, checkout: Path, directory: Path, inputs:
                 *hardware_evidence_dirs(state)]
     candidates = [Path(name) for name in inputs if Path(name).suffix == ".json"
                   and any(Path(name).is_relative_to(root) for root in receipts)]
-    selected = area_evidence(role, state, candidates, inputs)
-    assigned = {name: digest for name, digest in inputs.items() if Path(name) in context or Path(name) in selected}
+    selected = area_evidence(role, state, candidates, inputs, snapshots)
+    assigned = {snapshots[name]: digest for name, digest in inputs.items() if Path(name) in context or Path(name) in selected}
     campaign_loop.write_json(area / "input.json", assigned)
     schema = campaign_loop.response_schema()
     if assigned:
@@ -206,7 +234,7 @@ def review_area(role: str, state: Path, checkout: Path, directory: Path, inputs:
     status_path = area / "status.json"
     campaign_loop.write_json(status_path, {"state": "reviewing", "updatedAt": campaign_loop.now()})
     try:
-        summaries = {str(path): receipt_summary(path) for path in selected}
+        summaries = {snapshots[str(path)]: receipt_summary(Path(snapshots[str(path)])) for path in selected}
         result = campaign_loop.run_role(role, checkout, area, f"""Independently review Dyno-Lean's {role} area.
 Use the checked receipt excerpts below and return one finding and one proposed test. Answer from
 the excerpts when possible. If they only qualify a path, report what they qualify and propose a
@@ -268,13 +296,16 @@ def run(state: Path) -> int:
 
         directory = reviews / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         directory.mkdir()
-        campaign_loop.write_json(directory / "input.json", inputs)
         campaign_loop.write_json(directory / "schema.json", campaign_loop.response_schema())
         campaign_loop.write_json(reviews / "status.json", {
             "state": "reviewing", "round": directory.name, "updatedAt": campaign_loop.now(),
         })
         areas: dict[str, dict] = {}
         try:
+            snapshots = snapshot_inputs(directory, inputs)
+            archived = {copy: inputs[source] for source, copy in snapshots.items()}
+            campaign_loop.write_json(directory / "input.json", archived)
+            campaign_loop.write_json(directory / "source-index.json", {copy: source for source, copy in snapshots.items()})
             checkout = campaign_loop.checkout_for(state, "review-checkout")
             campaign_loop.refresh_checkout(checkout)
             if not campaign_loop.round_infra(checkout)["ready"]:
@@ -285,7 +316,7 @@ def run(state: Path) -> int:
                 raise ValueError("Review requires a clean checkout with the pinned Dynamo revision.")
             campaign_loop.write_json(directory / "revision.json", revision)
             with ThreadPoolExecutor(max_workers=AREA_CONCURRENCY) as pool:
-                pending = {role: pool.submit(review_area, role, state, checkout, directory, inputs) for role in AREAS}
+                pending = {role: pool.submit(review_area, role, state, checkout, directory, inputs, snapshots) for role in AREAS}
                 areas = {role: future.result() for role, future in pending.items()}
             area_index = directory / "areas.json"
             campaign_loop.write_json(area_index, areas)
@@ -294,6 +325,8 @@ def run(state: Path) -> int:
 Read {directory / 'input.json'} and the area outcomes indexed in {area_index}. Check specialist
 claims against primary evidence at their actual measurement scope. Slack summaries, earlier
 agents and current area receipts are leads. Record a failed area's analysis as unavailable.
+Use the archived input paths for evidence. The source index at {directory / 'source-index.json'}
+identifies where each copy originated. Live files may change while this review runs.
 Use the checked route-length census when describing which prompts selected a path. Account for
 the exception in the independent repeat and distinguish path engagement from a static-policy comparison.
 Audit which avenues were parked or closed, what current evidence supports their bounds, and whether
@@ -306,12 +339,12 @@ the effect. Cite primary evidence in `evidence` and put the concrete test in `ne
 Return `optimization: null` for this read-only review.
 The audit brief adapts {SOLIS_CORE}, prompts/audit.md and prompts/playbooks/workflow.md.
 """)
-            if any(hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest
-                   for path, digest in inputs.items()):
-                raise ValueError("Evidence changed during review. The next tick will assess the new evidence.")
+            if not all(consistent_file(path, checksum) for path, checksum in archived.items()):
+                raise ValueError("An archived evidence file changed during review.")
             record = {**verdict, "inputs": inputs, "round": directory.name,
                       "finishedAt": campaign_loop.now(), "model": campaign_loop.ROLES["reviewer"][0],
-                      "reviewSchemaVersion": REVIEW_SCHEMA_VERSION, "revision": revision, "areas": areas}
+                      "reviewSchemaVersion": REVIEW_SCHEMA_VERSION, "revision": revision, "areas": areas,
+                      "evidenceChangedDuringReview": not all(consistent_file(path, checksum) for path, checksum in inputs.items())}
             campaign_loop.write_json(directory / "result.json", record)
             campaign_loop.write_json(latest_path, record)
             status = "completed"
