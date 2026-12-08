@@ -332,6 +332,8 @@ flowchart LR
 
 **More slots change how many ready requests can run.** In the **96 requests/s** early-receive comparison, 20–27 of 960 offers in the candidate arms met every latency target. In a separate comparison, both arms had early receive enabled and a fixed physical runner. Raising the active limit from **16 to 24** brought **18–22 to 958–960** exact outputs within target and lowered p95 first-token latency from **1.43–1.68 s to 123–132 ms**. Each result applies to the measured workload and configuration. [Matched decode admission runs](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-decode-admission-result-on-gb300)
 
+**Holding the slot count fixed separates the effects.** With 24 active slots in both arms, early receive took the qualifying count from **159–226 to 958–960** per 960 offers. All outputs matched. One run exceeded the permitted inter-token latency change, so the campaign recorded the result as **inconclusive**. A request can meet its overall targets and still contribute to a regression in how steadily tokens arrive. [Fixed-capacity crossover](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#fixed-capacity-early-receive-crossover-on-gb300)
+
 **What Lean contributed.** Lean checked proofs about the small model. It establishes that a ready result for an inactive attempt cannot trigger a wake and that a full active batch admits zero additional requests. The executable checker independently accounts for the reported waiting intervals and scores every scheduled offer against the fixed output reference and latency limits. The GPU runs supply the times and check whether changing one rule actually helps. [Lean model](DynamoVerification/HandoffWake.lean) · [Experiment checker](experiments/collect_early_receive.py)
 
 ## KV-transfer planning

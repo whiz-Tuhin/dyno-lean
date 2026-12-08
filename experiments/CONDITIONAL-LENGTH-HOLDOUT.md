@@ -87,6 +87,19 @@ Client p95 first-token latency fell from **1.43–1.68 s to 123–132 ms**, and 
 
 The `--fixed-decode-crossover` packet compares early receive off and on at **24 active decode requests and 32 physical decode slots** in every start. It uses the same 960 offers at 96 requests/s, P512/D512, exact reference outputs, and opposite run orders. Each allocation includes two fresh early-receive-off controls. The collector verifies the effective capacity before and after each window, identical reported KV block counts, and actual decode iterations above 16 scheduled tokens in every start. It also checks early dispatch in the candidate starts. The prior 24-active runs qualified 958–960 offers, leaving little room to improve the count at this load. Client latency remains a separately reported measurement. [Packet builder](prepare_early_receive.py) · [Collector](collect_early_receive.py)
 
+### Fixed-capacity early-receive crossover on GB300
+
+Jobs `4086996` and `4086995` completed all **11,520 offers** across both allocations, including controls. All outputs matched the exact reference. Every start reported 24 active and 32 physical decode slots and ran iterations above 16 tokens. Every early-receive start dispatched **959** ready requests in the immediately following batch. [ABBA receipt](results/gb300-early-receive-fixed24-abba-4086996.json) · [BAAB receipt](results/gb300-early-receive-fixed24-baab-4086995.json)
+
+| Run order | Early receive off → on within SLO | Client p95 first-token latency |
+| --- | ---: | ---: |
+| ABBA, first pair | 223 → 960 | 171.80 → 125.31 ms |
+| ABBA, second pair | 226 → 960 | 173.05 → 131.26 ms |
+| BAAB, first pair | 186 → 959 | 172.12 → 130.32 ms |
+| BAAB, second pair | 159 → 958 | 174.98 → 130.09 ms |
+
+All four exact-output goodput changes, **+734 to +799** per window, exceeded the largest off/off change of **64**. The predeclared verdict is **inconclusive**. One comparison raised p95 of per-request mean inter-token latency from **23.534 to 24.133 ms**, an increase of **0.599 ms**. The largest same-setting change was **0.376 ms**. Next, resolve the inter-token tail with per-token timing and join the first scheduled decode batch to its device launch in a separate diagnostic. [Checked pair verdict](results/gb300-early-receive-fixed24-pair-4086996-4086995.json)
+
 The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
 
 Stock reference job `4086713` completed all 48 isolated requests in each of its two starts with identical token sequences. The sealed receipt records the five loaded shards and exact reference tokens for all 48 prompt IDs. [Qualified Qwen3-8B reference](results/gb300-qwen8b-early-receive-reference-4086713.json)
