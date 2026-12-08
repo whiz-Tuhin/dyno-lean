@@ -517,18 +517,23 @@ def checkDecodeGraphBoundArtifacts (observations : Json) : Verdict :=
       ⟨.rejected, "invalid_decode_graph_context_bound", [], none⟩
 
 def checkDecodeLengthBatchArtifacts (observations : Json) : Verdict :=
-  let decoded : Except String (Nat × Bool × List HandoffWake.DecodeLengthStep) := do
+  let decoded : Except String (Nat × Bool × Bool × List HandoffWake.DecodeLengthStep) := do
     header observations "decode-length-batches"
     let limit : Nat ← field observations "activeLimit"
     let enabled : Bool ← field observations "enabled"
+    let readyPolicy : Bool ← match observations.getObjVal? "readyPolicy" with
+      | .ok value => fromJson? value
+      | .error _ => pure false
     let steps ← rows observations "steps" fun row => do
+      let readyShort : Bool ← if readyPolicy then field row "readyShort" else pure false
+      let readyLong : Bool ← if readyPolicy then field row "readyLong" else pure false
       return ⟨← field row "step", ← field row "shortScheduled", ← field row "longScheduled",
-        ← field row "shortActive", ← field row "longActive"⟩
-    return (limit, enabled, steps)
+        ← field row "shortActive", ← field row "longActive", readyShort, readyLong⟩
+    return (limit, enabled, readyPolicy, steps)
   match decoded with
   | .error message => invalidInput message
-  | .ok (limit, enabled, steps) =>
-    if HandoffWake.checkDecodeLengthBatches limit enabled steps then
+  | .ok (limit, enabled, readyPolicy, steps) =>
+    if HandoffWake.checkDecodeLengthBatches limit enabled steps readyPolicy then
       ⟨.accepted, "decode_length_batch_policy_conforms", [("checkedSteps", toJson steps.length)], none⟩
     else
       ⟨.rejected, "invalid_decode_length_batch_policy", [], none⟩

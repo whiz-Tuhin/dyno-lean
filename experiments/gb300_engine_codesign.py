@@ -24,7 +24,7 @@ from types import SimpleNamespace
 from dynosim.capture import json_bytes
 from .gb300_handoff_metrics import checked_conditional_config, conditional_factors, registered_split_budgets, split_budget_factors
 from .live_engine_codesign import (ARMS, DECODE_GRAPH_ENV, DECODE_RUNNER_SLOTS, FIRST_OUTPUT_ENV, LENGTH_BATCH_BOUND_ENV,
-                                  LENGTH_BATCH_MODE_ENV, PROBE_ON_ARMS, capture, decode_admission_limit,
+                                  LENGTH_BATCH_MODE_ENV, PROBE_ON_ARMS, capture, decode_admission_limit, graph_batch_policy,
                                   early_receive_enabled, early_receive_factors, load_plan, request_body, require_factors)
 from .vllm_decode_graph import BOUND_ENV as DECODE_GRAPH_BOUND_ENV
 from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for_model
@@ -320,6 +320,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     graph_without_early_receive = plan.get("decodeGraphWithoutEarlyReceive", False)
     graph_capture_bound = plan.get("decodeGraphCaptureBound")
     graph_length_batches = "decodeGraphCohortSchedulerSha256" in plan
+    graph_ready_batches = plan.get("decodeGraphReadyLengthBatches", False)
+    batch_policy = graph_batch_policy(arm, graph_ready_batches) if graph_length_batches else None
     passive_handoff = plan.get("earlyReceiveHandoffWorkerSha256")
     forward_events = plan.get("earlyReceiveForwardRunnerSha256")
     output_events = plan.get("earlyReceiveFirstOutputSha256")
@@ -452,7 +454,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                             if graph_capture_bound is not None:
                                 engine_env[DECODE_GRAPH_BOUND_ENV] = str(graph_capture_bound)
                             if graph_length_batches:
-                                engine_env[LENGTH_BATCH_MODE_ENV] = "1" if arm in PROBE_ON_ARMS else "0"
+                                mode = "1" if batch_policy == "strict" else "0"
+                                engine_env[LENGTH_BATCH_MODE_ENV] = batch_policy if graph_ready_batches else mode
                                 engine_env[LENGTH_BATCH_BOUND_ENV] = str(graph_capture_bound)
                             worker_args = decode_arguments(worker_args, graph_enabled,
                                                            native_attention=native_graph_attention, context_cap=graph_context_cap)
@@ -504,11 +507,14 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 runtime["router"], runtime["engine"] = early_receive_factors(arm, capacity_trial, fixed_decode_limit,
                     priority_trial=priority_trial, graph_trial=graph_trial, native_graph_attention=native_graph_attention,
                     graph_context_cap=graph_context_cap, graph_without_early_receive=graph_without_early_receive,
-                    graph_capture_bound=graph_capture_bound, graph_length_batches=graph_length_batches)
+                    graph_capture_bound=graph_capture_bound, graph_length_batches=graph_length_batches,
+                    graph_ready_batches=graph_ready_batches)
                 if graph_capture_bound is not None:
                     runtime["decodeGraphCaptureBound"] = graph_capture_bound
                 if graph_length_batches:
-                    runtime["decodeGraphLengthBatching"] = arm in PROBE_ON_ARMS
+                    runtime["decodeGraphLengthBatching"] = batch_policy != "stock"
+                if graph_ready_batches:
+                    runtime["decodeGraphBatchPolicy"] = batch_policy
                 if priority_trial:
                     runtime["priorityFirstTokenEnabled"] = arm in PROBE_ON_ARMS
             if topology == "disaggregated":
@@ -674,6 +680,7 @@ def main():
     graph_without_early_receive = plan.get("decodeGraphWithoutEarlyReceive", False)
     graph_capture_bound = plan.get("decodeGraphCaptureBound")
     graph_length_batches = "decodeGraphCohortSchedulerSha256" in plan
+    graph_ready_batches = plan.get("decodeGraphReadyLengthBatches", False)
     if (conditional or early_receive) and (args.base_budget != 512 or args.engine_budget != 512 or args.gpu_devices != "0,1"
             or (args.block_size, args.max_seqs, args.max_model_len, args.gpu_memory_utilization, args.warmup)
             != (16, 16, 4096, 0.35, 8)):
@@ -746,7 +753,8 @@ def main():
             require_factors(plan, arm, *early_receive_factors(arm, capacity_trial, fixed_decode_limit,
                 priority_trial=priority_trial, graph_trial=graph_runner is not None, native_graph_attention=native_graph_attention,
                 graph_context_cap=graph_context_cap, graph_without_early_receive=graph_without_early_receive,
-                graph_capture_bound=graph_capture_bound, graph_length_batches=graph_length_batches))
+                graph_capture_bound=graph_capture_bound, graph_length_batches=graph_length_batches,
+                graph_ready_batches=graph_ready_batches))
         elif role_budgets is not None:
             probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
             require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))

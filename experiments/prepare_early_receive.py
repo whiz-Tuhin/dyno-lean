@@ -92,7 +92,7 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
           native_graph_attention: bool = False, graph_context_cap: int | None = None,
           graph_without_early_receive: bool = False, mixed_graph_workload: bool = False,
           graph_capture_bound: int | None = None, graph_model_state: Path | None = None,
-          graph_batch_scheduler: Path | None = None) -> None:
+          graph_batch_scheduler: Path | None = None, graph_ready_batches: bool = False) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
@@ -113,6 +113,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
         raise ValueError("a guarded decode graph requires both a capture bound and the pinned model state source")
     if graph_batch_scheduler is not None and not guarded:
         raise ValueError("length batching requires the guarded graph comparison")
+    if graph_ready_batches and graph_batch_scheduler is None:
+        raise ValueError("ready-aware batching requires the pinned length scheduler source")
     if guarded and (not mixed_graph_workload or not graph_without_early_receive or qwen8b_reference
                     or graph_runner is None or qwen8b_inputs is None or graph_context_cap is not None or native_graph_attention):
         raise ValueError("a guarded decode graph uses the mixed qualified reference, original attention, and early receive disabled")
@@ -168,6 +170,7 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
             variant["graph_capture_bound"] = graph_capture_bound
         if graph_scheduler is not None:
             variant["graph_length_batches"] = True
+            variant["graph_ready_batches"] = graph_ready_batches
         router, engine_baseline = early_receive_factors("baseline", decode_capacity, fixed_limit, **variant)
         _, engine_candidate = early_receive_factors("engineOnly", decode_capacity, fixed_limit, **variant)
         orders = {"reference": EARLY_RECEIVE_ORDERS["abba"]} if qwen8b_reference else EARLY_RECEIVE_ORDERS
@@ -211,6 +214,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
                 plan["decodeGraphModelStateSha256"] = sha256(graph_state)
             if graph_scheduler is not None:
                 plan["decodeGraphCohortSchedulerSha256"] = sha256(graph_scheduler)
+            if graph_ready_batches:
+                plan["decodeGraphReadyLengthBatches"] = True
             if qwen8b_reference:
                 plan = reference_plan(plan)
             if qwen8b_inputs is not None:
@@ -254,6 +259,7 @@ if __name__ == "__main__":
     parser.add_argument("--graph-capture-bound", type=int, metavar="TOKENS")
     parser.add_argument("--graph-model-state", type=Path, metavar="PINNED_DEFAULT_MODEL_STATE")
     parser.add_argument("--graph-batch-scheduler", type=Path, metavar="PINNED_SCHEDULER")
+    parser.add_argument("--graph-ready-length-batches", action="store_true")
     args = parser.parse_args()
     stage(args.source_plan, args.core_source, args.output, holdout_load=args.holdout_load,
           qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs, decode_capacity=args.decode_capacity,
@@ -263,4 +269,4 @@ if __name__ == "__main__":
           native_graph_attention=args.native_graph_attention, graph_context_cap=args.graph_context_cap,
           graph_without_early_receive=args.graph_without_early_receive, mixed_graph_workload=args.mixed_graph_workload,
           graph_capture_bound=args.graph_capture_bound, graph_model_state=args.graph_model_state,
-          graph_batch_scheduler=args.graph_batch_scheduler)
+          graph_batch_scheduler=args.graph_batch_scheduler, graph_ready_batches=args.graph_ready_length_batches)

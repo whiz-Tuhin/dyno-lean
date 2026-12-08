@@ -330,6 +330,14 @@ Every candidate output matched the isolated eager reference. Each stock arm chan
 
 This gives us two questions for the next scheduler change. Can we preserve the length separation that restored the two sensitive outputs? Can the scheduler choose which group to serve based on readiness and waiting time so it avoids the inter-token cost of strict alternation? The device trace can test which part of the longer token gap moves.
 
+### Let a ready decode group borrow an empty turn
+
+The previous trace scheduled the same **1,920 tokens** in each start. Strict alternation used **778–851** nonempty GPU forwards versus **466–514** for the stock scheduler. It also recorded **66–89** missing scheduler attempt numbers between its first and last nonempty forwards, versus **27–30** for stock. Those numbers count attempts. They do not measure GPU idle time or establish that useful work was available on those attempts.
+
+This test compares strict alternation with a candidate that uses the same short and long groups and reserved slot. Both arms observe readiness on every attempt. If the preferred group has no observed work and the other has a running request with tokens to schedule or a KV-holding request that can enter, the candidate picks the other group. The old alternating order still applies when both groups or neither group is observed ready. The observation comes before scheduling and cannot account for every later allocator decision. The Lean proof checks that every accepted nonempty step schedules one group and respects both the selection rule and the active-slot limit. [Runtime overlay](vllm_length_batch.py) · [Lean policy and theorem](../DynamoVerification/HandoffWake.lean)
+
+Use fresh strict/strict controls in both run orders. Each comparison must preserve exact tokens, exceed the controls on p95 mean inter-token latency, meet the other overall and longer-request tail guards, and replay full graphs on at least half of the candidate forwards. The candidate must also use the fallback, preserve the replayed-token share within the strict/strict range, and reduce the number of empty attempts with observed ready work beyond that range. This tests whether avoiding those turns improves latency while preserving the outputs. The larger number of nonempty forwards may still limit the gain. [Matched comparison checks](collect_early_receive.py)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

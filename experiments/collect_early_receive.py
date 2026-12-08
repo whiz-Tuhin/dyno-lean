@@ -16,7 +16,7 @@ from dynosim.capture import json_bytes, sha256
 from .campaign_loop import DEFAULT_STATE, ROOT, now, write_json
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
 from .live_engine_codesign import (DECODE_RUNNER_SLOTS, EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS,
-                                  EARLY_RECEIVE_QWEN8B_LOAD, PROBE_ON_ARMS, compare, load_plan, metrics)
+                                  EARLY_RECEIVE_QWEN8B_LOAD, PROBE_ON_ARMS, compare, graph_batch_policy, load_plan, metrics)
 from .live_http_ab import percentile
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 from .vllm_decode_gpu_trace import RECEIPT as DEVICE_RECEIPT, summarize as summarize_device
@@ -34,8 +34,10 @@ CONTEXT_GRAPH_COHORT = PREFIX + "qwen8b-context-graph-"
 ISOLATED_GRAPH_COHORT = PREFIX + "qwen8b-isolated-graph-"
 GUARDED_GRAPH_COHORT = PREFIX + "qwen8b-guarded-graph-"
 LENGTH_BATCH_COHORT = PREFIX + "qwen8b-length-batches-"
+READY_LENGTH_BATCH_COHORT = PREFIX + "qwen8b-ready-length-batches-"
+LENGTH_BATCH_COHORTS = {LENGTH_BATCH_COHORT, READY_LENGTH_BATCH_COHORT}
 CONTEXT_GRAPH_COHORTS = {CONTEXT_GRAPH_COHORT, ISOLATED_GRAPH_COHORT}
-GUARDED_GRAPH_COHORTS = {GUARDED_GRAPH_COHORT, LENGTH_BATCH_COHORT}
+GUARDED_GRAPH_COHORTS = {GUARDED_GRAPH_COHORT, *LENGTH_BATCH_COHORTS}
 GRAPH_COHORTS = {GRAPH_COHORT, NATIVE_GRAPH_COHORT, *GUARDED_GRAPH_COHORTS, *CONTEXT_GRAPH_COHORTS}
 CAPACITY_COHORT = PREFIX + "capacity96-"
 FIXED24_COHORT = PREFIX + "fixed24-"
@@ -49,6 +51,7 @@ COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_
            GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD, NATIVE_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CONTEXT_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD, ISOLATED_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            GUARDED_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD, LENGTH_BATCH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
+           READY_LENGTH_BATCH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FIXED24_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            STREAM_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, DEVICE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            PASSIVE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FORWARD_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
@@ -103,7 +106,8 @@ def guarded_graph_receipt(directory: Path, bound: int, modes: dict, candidate: b
             **({"scheduledTokens": scheduled_tokens, "replayedTokens": replayed_tokens} if token_coverage else {})}
 
 
-def length_batch_receipt(directory: Path, bound: int, enabled: bool, output: Path, checker: Path) -> dict:
+def length_batch_receipt(directory: Path, bound: int, enabled: bool, output: Path, checker: Path,
+                         policy: str | None = None) -> dict:
     from .vllm_length_batch import ACTIVE_LIMIT
 
     before, after = [json.loads((directory / name).read_bytes())["lengthBatching"]
@@ -113,6 +117,23 @@ def length_batch_receipt(directory: Path, bound: int, enabled: bool, output: Pat
             or after["rows"][:warmup] != before["rows"]):
         raise ValueError("the length-batching scheduler did not match its sealed arm")
     steps = after["rows"][warmup:]
+    readiness = {}
+    if policy is not None:
+        keys = ("readyAttempts", "emptyReadyAttempts", "fallbackAttempts")
+        for snapshot in (before, after):
+            if snapshot["policy"] != policy or any(type(snapshot[key]) is not int or snapshot[key] < 0 for key in keys):
+                raise ValueError("invalid scheduler policy or readiness counters")
+        deltas = {key: after[key] - before[key] for key in keys}
+        if (any(value < 0 for value in deltas.values())
+                or any(deltas[key] > deltas["readyAttempts"] for key in keys[1:])
+                or any(snapshot[key] > snapshot["readyAttempts"] for snapshot in (before, after) for key in keys[1:])
+                or policy == "strict" and after["fallbackAttempts"]
+                or any(type(row.get(key)) is not bool for row in steps for key in ("readyShort", "readyLong"))):
+            raise ValueError("inconsistent length-batching readiness trace")
+        if deltas["readyAttempts"] != deltas["emptyReadyAttempts"] + sum(
+                row["readyShort"] or row["readyLong"] for row in steps):
+            raise ValueError("readiness counters do not match the scheduler steps")
+        readiness = {"policy": policy, **deltas}
     graph = json.loads((output / (directory.name + "-graph-context.json")).read_bytes())["batches"]
     if (len(steps) != len(graph) or any(front["step"] >= following["step"] for front, following in zip(steps, steps[1:]))
             or any(row["shortScheduled"] + row["longScheduled"] != len(batch["requests"])
@@ -120,7 +141,8 @@ def length_batch_receipt(directory: Path, bound: int, enabled: bool, output: Pat
         raise ValueError("the length-batching scheduler steps do not match the measured worker forwards")
     artifact = output / (directory.name + "-length-batches.json")
     artifact.write_bytes(json_bytes({"schemaVersion": 1, "kind": "decode-length-batches",
-                                     "activeLimit": ACTIVE_LIMIT, "enabled": enabled, "steps": steps}))
+                                     "activeLimit": ACTIVE_LIMIT, "enabled": enabled, "steps": steps,
+                                     **({"readyPolicy": policy == "ready"} if readiness else {})}))
     checked = subprocess.run([checker, "check-decode-length-batches", artifact], capture_output=True, timeout=15)
     verdict = json.loads(checked.stdout)
     if (checked.returncode, verdict["status"]) not in {(0, "accepted"), (1, "rejected")}:
@@ -128,7 +150,7 @@ def length_batch_receipt(directory: Path, bound: int, enabled: bool, output: Pat
     return {"enabled": enabled, "shortSteps": sum(row["shortScheduled"] > 0 for row in steps),
             "longSteps": sum(row["longScheduled"] > 0 for row in steps),
             "mixedSteps": sum(row["shortScheduled"] > 0 and row["longScheduled"] > 0 for row in steps),
-            "traceSha256": digest(artifact), "leanVerdict": verdict}
+            "traceSha256": digest(artifact), "leanVerdict": verdict, **readiness}
 
 
 def stream_timing(rows: list[dict]) -> dict:
@@ -261,6 +283,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     graph_capture_bound = plan.get("decodeGraphCaptureBound")
     graph_model_state = plan.get("decodeGraphModelStateSha256")
     graph_length_scheduler = plan.get("decodeGraphCohortSchedulerSha256")
+    graph_ready_batches = plan.get("decodeGraphReadyLengthBatches", False)
     expected_hashes = [*(plan["runtimeInputSha256"][name] for name in ("image", "frontendWheel", "runtimeWheel")),
                        plan["earlyReceiveCoreSha256"]]
     if handoff_worker:
@@ -334,8 +357,10 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                                               bool(graph_length_scheduler) or name in PROBE_ON_ARMS,
                                               args.output, checker, token_coverage=bool(graph_length_scheduler))
                 if graph_length_scheduler:
+                    policy = graph_batch_policy(name, True) if graph_ready_batches else None
                     guard["lengthBatching"] = length_batch_receipt(arm_directory, graph_capture_bound,
-                                                                 name in PROBE_ON_ARMS, args.output, checker)
+                                                                 graph_ready_batches or name in PROBE_ON_ARMS,
+                                                                 args.output, checker, policy)
                 short = [row for row in rows if row["id"] in fits_entire_offer]
                 long = [row for row in rows if row["id"] not in fits_entire_offer]
                 guard["cohortTiming"] = {"fitsEntireOffer": metrics(short), "largerOffer": metrics(long)}
@@ -395,7 +420,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                                                         "earlyReceiveGraphNativeAttention", "earlyReceiveGraphContextCap",
                                                         "decodeGraphWithoutEarlyReceive", "decodeGraphCaptureBound",
                                                         "decodeGraphModelStateSha256", "decodeGraphMixedWorkload",
-                                                        "decodeGraphCohortSchedulerSha256")
+                                                        "decodeGraphCohortSchedulerSha256", "decodeGraphReadyLengthBatches")
                               if key in plan},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
@@ -427,7 +452,7 @@ def check_latency_gate(trial: dict, command: str) -> dict:
         return verdict
 
 
-def length_batch_comparison(records: list[dict]) -> dict:
+def length_batch_comparison(records: list[dict], *, ready: bool = False) -> dict:
     phases = [row["graphContextGuard"] for row in records]
     guards = [arm["lengthBatching"] for phase in phases for arms in phase.values() for arm in arms.values()]
     scheduler_clear = all(guard["leanVerdict"]["status"] == "accepted"
@@ -452,8 +477,33 @@ def length_batch_comparison(records: list[dict]) -> dict:
         longer_tails[metric] = changes
     tails_clear = all(None not in row["calibration"] + row["comparison"]
                       and max(row["comparison"]) <= max(map(abs, row["calibration"])) for row in longer_tails.values())
-    return {"schedulerClear": scheduler_clear,
-            "replayImproved": all(after - before >= .15 for before, after in zip(replay_controls, replay_candidates, strict=True)),
+    mechanism = {"replayImproved": all(
+        after - before >= .15 for before, after in zip(replay_controls, replay_candidates, strict=True))}
+    if ready:
+        replay_aa = []
+        empty_aa = []
+        empty_ab = []
+        fallback = []
+        for phase in phases:
+            control = phase["calibration"]
+            rounds = [control[name] for name in ("baseline", "routerOnly")]
+            first, second = (arm["replayedTokens"] / arm["scheduledTokens"] for arm in rounds)
+            replay_aa.append(second - first)
+            first, second = (arm["lengthBatching"]["emptyReadyAttempts"] for arm in rounds)
+            empty_aa.append(second - first)
+            for baseline, candidate in PAIRS:
+                old, new = (phase["comparison"][name]["lengthBatching"] for name in (baseline, candidate))
+                empty_ab.append(new["emptyReadyAttempts"] - old["emptyReadyAttempts"])
+                fallback.append(new["fallbackAttempts"])
+        mechanism = {
+            "replayPreserved": all(after - before >= -max(map(abs, replay_aa))
+                                   for before, after in zip(replay_controls, replay_candidates, strict=True)),
+            "controlReplayFractionDifferences": replay_aa,
+            "fewerReadyEmptyAttempts": max(empty_ab) < -max(map(abs, empty_aa)),
+            "readyEmptyDifferences": {"calibration": empty_aa, "comparison": empty_ab},
+            "candidateFallbackAttempts": fallback,
+        }
+    return {"schedulerClear": scheduler_clear, **mechanism,
             "replayFractionByScheduledToken": {"baseline": replay_controls, "candidate": replay_candidates},
             "largerOfferP95ChangeMs": longer_tails, "largerOfferTailsClear": tails_clear}
 
@@ -498,6 +548,7 @@ def combine(records: list[dict]) -> dict:
     graph_without_early_receive = records[0]["matchedInputs"].get("decodeGraphWithoutEarlyReceive", False)
     graph_capture_bound = records[0]["matchedInputs"].get("decodeGraphCaptureBound")
     graph_length_batches = "decodeGraphCohortSchedulerSha256" in records[0]["matchedInputs"]
+    graph_ready_batches = records[0]["matchedInputs"].get("decodeGraphReadyLengthBatches", False)
     passive_diagnostic = records[0]["matchedInputs"].get("earlyReceiveHandoffWorkerSha256")
     forward_diagnostic = records[0]["matchedInputs"].get("earlyReceiveForwardRunnerSha256")
     output_diagnostic = records[0]["matchedInputs"].get("earlyReceiveFirstOutputSha256")
@@ -549,8 +600,13 @@ def combine(records: list[dict]) -> dict:
                       for row in records for _, candidate in PAIRS)
         batch_comparison = None
         if graph_length_batches:
-            batch_comparison = length_batch_comparison(records)
-            guard_clear = guard_clear and batch_comparison["schedulerClear"] and batch_comparison["replayImproved"]
+            batch_comparison = length_batch_comparison(records, ready=graph_ready_batches)
+            if graph_ready_batches:
+                mechanism_clear = (batch_comparison["replayPreserved"] and batch_comparison["fewerReadyEmptyAttempts"]
+                                   and all(batch_comparison["candidateFallbackAttempts"]))
+            else:
+                mechanism_clear = batch_comparison["replayImproved"]
+            guard_clear = guard_clear and batch_comparison["schedulerClear"] and mechanism_clear
             tails_clear = tails_clear and batch_comparison["largerOfferTailsClear"]
         trial = {"schemaVersion": 1, "kind": "decode-graph-comparison", "tailsClear": tails_clear,
                  "runtimeClear": quality and receive_clear and disjoint and replay_engaged and graph_logs_sealed and guard_clear,
@@ -624,7 +680,8 @@ def matches_cohort(receipt: dict, prefix: str) -> bool:
             and bool(receipt["matchedInputs"].get("earlyReceiveGraphContextCap")) == (prefix in CONTEXT_GRAPH_COHORTS)
             and bool(receipt["matchedInputs"].get("decodeGraphWithoutEarlyReceive")) == (prefix in {ISOLATED_GRAPH_COHORT, *GUARDED_GRAPH_COHORTS})
             and bool(receipt["matchedInputs"].get("decodeGraphCaptureBound")) == (prefix in GUARDED_GRAPH_COHORTS)
-            and bool(receipt["matchedInputs"].get("decodeGraphCohortSchedulerSha256")) == (prefix == LENGTH_BATCH_COHORT))
+            and bool(receipt["matchedInputs"].get("decodeGraphCohortSchedulerSha256")) == (prefix in LENGTH_BATCH_COHORTS)
+            and bool(receipt["matchedInputs"].get("decodeGraphReadyLengthBatches")) == (prefix == READY_LENGTH_BATCH_COHORT))
 
 
 def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | None:

@@ -316,26 +316,37 @@ structure DecodeLengthStep where
   longScheduled : Nat
   shortActive : Nat
   longActive : Nat
+  readyShort : Bool
+  readyLong : Bool
 
-def DecodeLengthStep.valid (limit : Nat) (enabled : Bool) (row : DecodeLengthStep) : Bool :=
+def DecodeLengthStep.prefersShort (row : DecodeLengthStep) (readyPolicy : Bool) : Bool :=
+  if readyPolicy && row.readyShort != row.readyLong then row.readyShort else row.step % 2 == 0
+
+def DecodeLengthStep.valid (limit : Nat) (enabled : Bool) (row : DecodeLengthStep)
+    (readyPolicy : Bool := false) : Bool :=
   decide (0 < row.shortScheduled + row.longScheduled ∧ row.shortScheduled ≤ row.shortActive ∧
           row.longScheduled ≤ row.longActive ∧ row.shortActive + row.longActive ≤ limit) &&
     (!enabled || decide (row.shortActive < limit ∧ row.longActive < limit ∧
-      (if row.step % 2 = 0 then row.longScheduled = 0 else row.shortScheduled = 0)))
+      (if row.prefersShort readyPolicy then row.longScheduled = 0 else row.shortScheduled = 0)))
 
 theorem lengthBatchSeparatesCohorts (limit : Nat) (row : DecodeLengthStep)
-    (valid : row.valid limit true = true) : row.shortScheduled = 0 ∨ row.longScheduled = 0 := by
+    (readyPolicy : Bool) (valid : row.valid limit true readyPolicy = true) :
+    row.shortScheduled = 0 ∨ row.longScheduled = 0 := by
   simp [DecodeLengthStep.valid] at valid
   have cohort := valid.2.2.2
-  by_cases parity : row.step % 2 = 0
-  · exact Or.inr (by simpa [parity] using cohort)
-  · exact Or.inl (by simpa [parity] using cohort)
+  by_cases short : row.prefersShort readyPolicy = true
+  · exact Or.inr (by simpa [short] using cohort)
+  · exact Or.inl (by simpa [short] using cohort)
 
-def checkDecodeLengthBatches (limit : Nat) (enabled : Bool) (steps : List DecodeLengthStep) : Bool :=
-  decide (1 < limit) && !steps.isEmpty && steps.all (DecodeLengthStep.valid limit enabled)
+def checkDecodeLengthBatches (limit : Nat) (enabled : Bool) (steps : List DecodeLengthStep)
+    (readyPolicy : Bool := false) : Bool :=
+  decide (1 < limit) && !steps.isEmpty && steps.all (fun row => row.valid limit enabled readyPolicy)
 
-example : checkDecodeLengthBatches 16 true [⟨2, 3, 0, 4, 1⟩, ⟨3, 0, 2, 4, 3⟩] = true := by decide
-example : checkDecodeLengthBatches 16 true [⟨2, 3, 1, 4, 1⟩] = false := by decide
-example : checkDecodeLengthBatches 16 true [⟨2, 3, 0, 16, 0⟩] = false := by decide
+example : checkDecodeLengthBatches 16 true [⟨2, 3, 0, 4, 1, false, false⟩,
+    ⟨3, 0, 2, 4, 3, false, false⟩] = true := by decide
+example : checkDecodeLengthBatches 16 true [⟨2, 3, 1, 4, 1, false, false⟩] = false := by decide
+example : checkDecodeLengthBatches 16 true [⟨2, 3, 0, 16, 0, false, false⟩] = false := by decide
+example : checkDecodeLengthBatches 16 true [⟨3, 3, 0, 4, 1, true, false⟩] true = true := by decide
+example : checkDecodeLengthBatches 16 true [⟨3, 3, 0, 4, 1, true, true⟩] true = false := by decide
 
 end DynamoVerification.HandoffWake

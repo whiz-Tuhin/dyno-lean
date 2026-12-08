@@ -18,7 +18,7 @@ from .collect_conditional_trial import (
 )
 from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, CONTEXT_GRAPH_COHORT,
                                    DEVICE_COHORT, FIXED24_COHORT, GRAPH_COHORT, GUARDED_GRAPH_COHORT, ISOLATED_GRAPH_COHORT, NATIVE_GRAPH_COHORT,
-                                   LENGTH_BATCH_COHORT,
+                                   LENGTH_BATCH_COHORT, READY_LENGTH_BATCH_COHORT,
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
                                    QWEN8B_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
@@ -438,6 +438,8 @@ def snapshot(state: Path) -> dict:
             title = "GB300 early receive disabled for guarded CUDA graphs on mixed contexts"
         if prefix == LENGTH_BATCH_COHORT:
             title = "GB300 vLLM decode batches grouped by context length"
+        if prefix == READY_LENGTH_BATCH_COHORT:
+            title = "GB300 vLLM decode batches with ready-aware fallback"
         if prefix == CAPACITY_COHORT:
             title = "GB300 decode admission at 96 requests/s"
         if prefix == FIXED24_COHORT:
