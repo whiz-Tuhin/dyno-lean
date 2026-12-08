@@ -1,7 +1,7 @@
 """Verify and collect the two matched GB300 EngineCore early-receive jobs."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import csv
 import fcntl
 import json
@@ -9,17 +9,19 @@ from pathlib import Path
 import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
+from time import sleep
 from types import SimpleNamespace
 
 from dynosim.capture import json_bytes, sha256
 from .campaign_loop import DEFAULT_STATE, ROOT, now, write_json
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
 from .live_engine_codesign import (DECODE_RUNNER_SLOTS, EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS,
-                                  EARLY_RECEIVE_QWEN8B_LOAD, compare, load_plan)
+                                  EARLY_RECEIVE_QWEN8B_LOAD, PROBE_ON_ARMS, compare, load_plan, metrics)
 from .live_http_ab import percentile
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
 from .vllm_decode_gpu_trace import RECEIPT as DEVICE_RECEIPT, summarize as summarize_device
-from .vllm_decode_graph import output_profile, paired_outputs
+from .vllm_decode_graph import FIELDS as GRAPH_MODES, SERVICE_CONTEXT_TOKENS, output_profile, paired_outputs
+from .vllm_early_receive import AFTER as RECEIVE_AFTER, BEFORE as RECEIVE_BEFORE
 from .check_handoff_isolation import frontend_trace
 from .check_passive_handoff import check_phase as check_handoff_phase, compare_pairs as compare_handoff_pairs
 
@@ -30,8 +32,9 @@ GRAPH_COHORT = PREFIX + "qwen8b-graph-"
 NATIVE_GRAPH_COHORT = PREFIX + "qwen8b-native-graph-"
 CONTEXT_GRAPH_COHORT = PREFIX + "qwen8b-context-graph-"
 ISOLATED_GRAPH_COHORT = PREFIX + "qwen8b-isolated-graph-"
+GUARDED_GRAPH_COHORT = PREFIX + "qwen8b-guarded-graph-"
 CONTEXT_GRAPH_COHORTS = {CONTEXT_GRAPH_COHORT, ISOLATED_GRAPH_COHORT}
-GRAPH_COHORTS = {GRAPH_COHORT, NATIVE_GRAPH_COHORT, *CONTEXT_GRAPH_COHORTS}
+GRAPH_COHORTS = {GRAPH_COHORT, NATIVE_GRAPH_COHORT, GUARDED_GRAPH_COHORT, *CONTEXT_GRAPH_COHORTS}
 CAPACITY_COHORT = PREFIX + "capacity96-"
 FIXED24_COHORT = PREFIX + "fixed24-"
 STREAM_COHORT = PREFIX + "fixed24-stream-"
@@ -43,6 +46,7 @@ PRIORITY_COHORT = PREFIX + "fixed24-priority-"
 COHORTS = {PREFIX: None, PREFIX + "load96-": EARLY_RECEIVE_HOLDOUT_LOAD, QWEN8B_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD, NATIVE_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CONTEXT_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD, ISOLATED_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
+           GUARDED_GRAPH_COHORT: EARLY_RECEIVE_QWEN8B_LOAD,
            CAPACITY_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FIXED24_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            STREAM_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, DEVICE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
            PASSIVE_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD, FORWARD_COHORT: EARLY_RECEIVE_HOLDOUT_LOAD,
@@ -54,6 +58,42 @@ PAIRS = (("baseline", "engineOnly"), ("routerOnly", "joint"))
 
 def digest(path: Path) -> str:
     return sha256(path.read_bytes())
+
+
+def guarded_graph_receipt(directory: Path, bound: int, modes: dict, candidate: bool,
+                          output: Path, checker: Path) -> dict:
+    before, after = [json.loads((directory / name).read_bytes())["graphContext"]
+                     for name in (RECEIVE_BEFORE, RECEIVE_AFTER)]
+    calls = before["captureCalls"]
+    if (any(row["bound"] != bound for row in (before, after)) or type(calls) is not int
+            or calls < 0 or after["captureCalls"] != calls or bool(calls) != candidate
+            or after["batches"][:len(before["batches"])] != before["batches"]):
+        raise ValueError("the recorded graph context differs from the sealed capture and warmup")
+    observed_modes = Counter()
+    proof_batches = []
+    oversized = mixed = 0
+    for mode, computed, scheduled in after["batches"][len(before["batches"]):]:
+        if (mode not in GRAPH_MODES or not computed or len(computed) != len(scheduled)
+                or any(type(old) is not int or type(new) is not int or old < 0 or new <= 0
+                       or old + new > SERVICE_CONTEXT_TOKENS for old, new in zip(computed, scheduled, strict=True))):
+            raise ValueError("invalid decode batch in the graph context evidence")
+        fits = [old + new <= bound for old, new in zip(computed, scheduled, strict=True)]
+        oversized += not all(fits)
+        mixed += any(fits) and not all(fits)
+        observed_modes[mode] += 1
+        proof_batches.append({"replayed": mode == "FULL", "requests": [
+            {"computedUpperBound": old, "scheduled": new} for old, new in zip(computed, scheduled, strict=True)]})
+    if {mode: observed_modes[mode] for mode in GRAPH_MODES} != modes:
+        raise ValueError("decode graph context trace does not account for every measured model forward")
+    artifact = output / (directory.name + "-graph-context.json")
+    artifact.write_bytes(json_bytes({"schemaVersion": 1, "kind": "decode-graph-context-bound",
+                                     "captureContextTokens": bound, "batches": proof_batches}))
+    checked = subprocess.run([checker, "check-decode-graph-bound", artifact], capture_output=True, timeout=15)
+    verdict = json.loads(checked.stdout)
+    if (checked.returncode, verdict["status"]) not in {(0, "accepted"), (1, "rejected")}:
+        raise ValueError("Lean could not verify the captured context trace")
+    return {"captureCalls": calls, "oversizedBatches": oversized, "mixedBatches": mixed,
+            "forwardCount": len(proof_batches), "traceSha256": digest(artifact), "leanVerdict": verdict}
 
 
 def stream_timing(rows: list[dict]) -> dict:
@@ -165,7 +205,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
         model_files = {name: checksum for checksum, name in (
             line.split(maxsplit=1) for line in (capture / weight_receipt).read_text().splitlines())}
         if (digest(reference) != model_reference or model_files != reference_document["modelFileDigests"]
-                or digest(capture / weight_receipt) != digest(stage / "model-inputs-expected.sha256")):
+                or digest(capture / weight_receipt) != digest(stage / "model-inputs-expected.sha256")
+                or reference_document.get("decodeGraphMixedWorkload", False) != plan.get("decodeGraphMixedWorkload", False)):
             raise ValueError("loaded Qwen3-8B weights do not match the qualified stock reference")
     arms = capture / "arms"
     launch_path = arms / "launch-receipt.json"
@@ -182,6 +223,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     graph_runner = plan.get("earlyReceiveGraphRunnerSha256")
     native_graph_attention = plan.get("earlyReceiveGraphNativeAttention", False)
     graph_context_cap = plan.get("earlyReceiveGraphContextCap")
+    graph_capture_bound = plan.get("decodeGraphCaptureBound")
+    graph_model_state = plan.get("decodeGraphModelStateSha256")
     expected_hashes = [*(plan["runtimeInputSha256"][name] for name in ("image", "frontendWheel", "runtimeWheel")),
                        plan["earlyReceiveCoreSha256"]]
     if handoff_worker:
@@ -192,6 +235,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
         expected_hashes.append(output_runner)
     if graph_runner:
         expected_hashes.append(graph_runner)
+    if graph_model_state:
+        expected_hashes.append(graph_model_state)
     if (alloc["slurmJobId"] != job or alloc["cudaVisibleDevices"] != "0,1" or alloc["vllm"] != "0.34.0"
             or (alloc["usedGpuCount"], alloc["allocatedGpuCount"]) != (2, 4) or len(cards) != 4
             or len({card["uuid"] for card in cards if "GB300" in card["name"]}) != 4
@@ -203,6 +248,7 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             or alloc.get("earlyReceiveForwardRunnerSha256") != forward_runner
             or alloc.get("earlyReceiveFirstOutputSha256") != output_runner
             or alloc.get("earlyReceiveGraphRunnerSha256") != graph_runner
+            or alloc.get("decodeGraphModelStateSha256") != graph_model_state
             or any("Probe" in key for key in alloc)):
         raise ValueError("early-receive A/A and A/B did not share a pinned probe-off GB300 runtime")
 
@@ -210,8 +256,13 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
     streams = {}
     graph_quality = {}
     attention_matches = {}
+    graph_guard = {}
+    if graph_capture_bound is not None:
+        fits_entire_offer = {row["id"] for row in plan["requests"]
+                             if len(row["prompt"]) + row["outputTokens"] <= graph_capture_bound}
 
     def checked(path: Path, names: list[str], calibration_only: bool) -> dict:
+        phase = "calibration" if calibration_only else "comparison"
         captures = [path.parent / name / "capture.json" for name in names]
         observations = {name: json.loads(file.read_bytes())["outcomes"]
                         for name, file in zip(names, captures, strict=True)}
@@ -227,16 +278,24 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
         checked_result = compare(args, plan, plan_sha, path, calibration_only=calibration_only,
                                  backend_log_readback=backend_hashes)
         if has_stream:
-            phase = "calibration" if calibration_only else "comparison"
             streams[phase] = {name: stream_timing(rows) for name, rows in observations.items()}
         if graph_runner:
-            phase = "calibration" if calibration_only else "comparison"
             graph_quality[phase] = {name: output_profile(reference_document["references"], rows)
                                     for name, rows in observations.items()}
-        if native_graph_attention or graph_context_cap is not None:
+        if native_graph_attention or graph_context_cap is not None or graph_capture_bound is not None:
             pairs = (("baseline", "routerOnly"),) if calibration_only else PAIRS
             attention_matches[phase] = [{"baseline": a, "candidate": b,
                                          **paired_outputs(observations[a], observations[b])} for a, b in pairs]
+        if graph_capture_bound is not None:
+            graph_guard[phase] = {}
+            for name, rows in observations.items():
+                modes = checked_result["gb300"]["arms"][name]["earlyReceive"]["decodeGraphs"]
+                guard = guarded_graph_receipt(path.parent / name, graph_capture_bound, modes,
+                                              name in PROBE_ON_ARMS, args.output, checker)
+                short = [row for row in rows if row["id"] in fits_entire_offer]
+                long = [row for row in rows if row["id"] not in fits_entire_offer]
+                guard["cohortTiming"] = {"fitsEntireOffer": metrics(short), "largerOffer": metrics(long)}
+                graph_guard[phase][name] = guard
         return checked_result
 
     aa = checked(calibration, plan["calibrationOrder"], True)
@@ -290,7 +349,8 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
                                                         "earlyReceiveForwardRunnerSha256", "earlyReceiveFirstOutputSha256",
                                                         "earlyReceivePriorityTrial", "earlyReceiveGraphRunnerSha256",
                                                         "earlyReceiveGraphNativeAttention", "earlyReceiveGraphContextCap",
-                                                        "decodeGraphWithoutEarlyReceive")
+                                                        "decodeGraphWithoutEarlyReceive", "decodeGraphCaptureBound",
+                                                        "decodeGraphModelStateSha256", "decodeGraphMixedWorkload")
                               if key in plan},
             "gpuUuids": [card["uuid"] for card in cards], "qualityClear": quality, "engagement": engagement,
             "signedAa": aa["leanVerdict"]["details"]["secondMinusFirst"],
@@ -299,7 +359,9 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job: str, se
             **({"streamTiming": streams} if has_stream else {}),
             **({"decodeGraphQuality": graph_quality} if graph_runner else {}),
             **({"withinDecodeAttention": attention_matches} if attention_matches else {}),
-            **({"graphBackendLogsSealed": graph_logs_sealed} if native_graph_attention or graph_context_cap is not None else {}),
+            **({"graphBackendLogsSealed": graph_logs_sealed} if native_graph_attention or graph_context_cap is not None
+                or graph_capture_bound is not None else {}),
+            **({"graphContextGuard": graph_guard} if graph_guard else {}),
             **({"backendLogReadback": {"source": "completed Lyris Slurm job directory", "sha256": backend_log_readback}}
                if backend_log_readback is not None else {}),
             **({"deviceTiming": device} if device is not None else {}),
@@ -358,6 +420,7 @@ def combine(records: list[dict]) -> dict:
     native_graph_attention = bool(records[0]["matchedInputs"].get("earlyReceiveGraphNativeAttention"))
     graph_context_cap = records[0]["matchedInputs"].get("earlyReceiveGraphContextCap")
     graph_without_early_receive = records[0]["matchedInputs"].get("decodeGraphWithoutEarlyReceive", False)
+    graph_capture_bound = records[0]["matchedInputs"].get("decodeGraphCaptureBound")
     passive_diagnostic = records[0]["matchedInputs"].get("earlyReceiveHandoffWorkerSha256")
     forward_diagnostic = records[0]["matchedInputs"].get("earlyReceiveForwardRunnerSha256")
     output_diagnostic = records[0]["matchedInputs"].get("earlyReceiveFirstOutputSha256")
@@ -400,8 +463,15 @@ def combine(records: list[dict]) -> dict:
             receive_clear = all(arm["receiveBatches"] == 0 for row in records for arm in row["engagement"].values())
         else:
             receive_clear = engaged
+        guard_clear = True
+        if graph_capture_bound is not None:
+            guard_clear = all(
+                proof["leanVerdict"]["status"] == "accepted"
+                for row in records for phase in row["graphContextGuard"].values() for proof in phase.values()
+            ) and all(row["graphContextGuard"]["comparison"][candidate]["oversizedBatches"] > 0
+                      for row in records for _, candidate in PAIRS)
         trial = {"schemaVersion": 1, "kind": "decode-graph-comparison", "tailsClear": tails_clear,
-                 "runtimeClear": quality and receive_clear and disjoint and replay_engaged and graph_logs_sealed,
+                 "runtimeClear": quality and receive_clear and disjoint and replay_engaged and graph_logs_sealed and guard_clear,
                  "meanItlControlsNs": controls, "goodputControls": [row["signedAa"] for row in records],
                  "contrasts": [{"fullGraphBatches": mode["FULL"], "meanItlDeltaNs": delta, "goodputDelta": goodput}
                                for mode, delta, goodput in zip(replays, deltas, pairs)]}
@@ -417,10 +487,16 @@ def combine(records: list[dict]) -> dict:
         if graph_context_cap is not None:
             decode_graph["captureContextCap"] = graph_context_cap
             decode_graph["withinCaptureBound"] = {row["sequence"]: row["withinDecodeAttention"] for row in records}
-        if native_graph_attention or graph_context_cap is not None:
+        if native_graph_attention or graph_context_cap is not None or graph_capture_bound is not None:
             decode_graph["backendLogsSealed"] = graph_logs_sealed
         if graph_without_early_receive:
             decode_graph["earlyReceiveDisabled"] = receive_clear
+        if graph_capture_bound is not None:
+            decode_graph["captureBoundTokens"] = graph_capture_bound
+            decode_graph["serviceContextTokens"] = SERVICE_CONTEXT_TOKENS
+            decode_graph["withinCaptureBound"] = {row["sequence"]: row["withinDecodeAttention"] for row in records}
+            decode_graph["guardClear"] = guard_clear
+            decode_graph["guardedArms"] = {row["sequence"]: row["graphContextGuard"] for row in records}
     if device_diagnostic:
         status = ("checked_device_diagnostic" if quality and engaged and capacity_engaged and disjoint
                   and all(row["deviceTiming"]["coverageClear"] for row in records) else "inconclusive")
@@ -462,7 +538,8 @@ def matches_cohort(receipt: dict, prefix: str) -> bool:
             and bool(receipt["matchedInputs"].get("earlyReceiveGraphRunnerSha256")) == (prefix in GRAPH_COHORTS)
             and bool(receipt["matchedInputs"].get("earlyReceiveGraphNativeAttention")) == (prefix == NATIVE_GRAPH_COHORT)
             and bool(receipt["matchedInputs"].get("earlyReceiveGraphContextCap")) == (prefix in CONTEXT_GRAPH_COHORTS)
-            and bool(receipt["matchedInputs"].get("decodeGraphWithoutEarlyReceive")) == (prefix == ISOLATED_GRAPH_COHORT))
+            and bool(receipt["matchedInputs"].get("decodeGraphWithoutEarlyReceive")) == (prefix in {ISOLATED_GRAPH_COHORT, GUARDED_GRAPH_COHORT})
+            and bool(receipt["matchedInputs"].get("decodeGraphCaptureBound")) == (prefix == GUARDED_GRAPH_COHORT))
 
 
 def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | None:
@@ -536,17 +613,43 @@ def collect_order(state: Path, sequence: str, prefix: str = PREFIX) -> dict | No
         return result if job["collection"] == "checked" else None
 
 
+def collect_pair(state: Path, prefix: str) -> dict | None:
+    rows = [collect_order(state, sequence, prefix) for sequence in EARLY_RECEIVE_ORDERS]
+    if not all(rows):
+        return None
+    result = combine(rows)
+    pair = state / (prefix + "pair.json")
+    if not pair.exists() or json.loads(pair.read_bytes()) != result:
+        write_json(pair, result)
+    return result
+
+
 def collect(state: Path) -> None:
     for prefix in COHORTS:
-        rows = [collect_order(state, sequence, prefix) for sequence in EARLY_RECEIVE_ORDERS]
-        if all(rows):
-            result = combine(rows)
-            pair = state / (prefix + "pair.json")
-            if not pair.exists() or json.loads(pair.read_bytes()) != result:
-                write_json(pair, result)
+        collect_pair(state, prefix)
+
+
+def watch(state: Path, prefix: str) -> int:
+    trackers = [state / (prefix + sequence + ".json") for sequence in EARLY_RECEIVE_ORDERS]
+    while True:
+        try:
+            if result := collect_pair(state, prefix):
+                print("Checked pair", result["jobs"], result["status"], flush=True)
+                return 0
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"Temporary collection error ({type(error).__name__})", flush=True)
+        jobs = [json.loads(path.read_bytes()) for path in trackers]
+        print([(job["jobId"], job["state"], job["collection"]) for job in jobs], flush=True)
+        if any(job["collection"] in {"check_failed", "job_failed"} for job in jobs):
+            return 1
+        sleep(25)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
-    collect(parser.parse_args().state)
+    parser.add_argument("--watch", choices=COHORTS, help="monitor a single submitted pair until both receipts are checked")
+    args = parser.parse_args()
+    if args.watch:
+        raise SystemExit(watch(args.state, args.watch))
+    collect(args.state)

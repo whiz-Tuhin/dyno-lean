@@ -1,0 +1,785 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-qwen8b-early-receive-reference",
+  "slurmJobId": "4093646",
+  "planSha256": "8a5fddc06085356dba884e06420d211f2fde68ebd56ddc94f9e1ce19ae1d3bd1",
+  "model": "qwen3-8b-codesign",
+  "status": "qualified",
+  "referenceOffers": 48,
+  "completedByArm": [
+    48,
+    48
+  ],
+  "isolatedByArm": [
+    48,
+    48
+  ],
+  "mismatchedOfferIds": [],
+  "captureSha256": {
+    "baseline": "dee93c4817e9533829a8b5cc59d5ea6fadd15818f068a9dfd936ae3f04a7c02b",
+    "routerOnly": "e73f5159c59b9978b3c0e38728ab337f31c237b3ebc1933da2f58ea31e150e93"
+  },
+  "modelInputsSha256": "6c710d206bec29bf32ff2df02722cdc22985c3e7c9db1058a7ee97b1c801a9ea",
+  "modelFileDigests": {
+    "config.json": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30",
+    "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "model.safetensors.index.json": "f9fdbcb91c23971c13ec5d5f2573d2349e8f61f2f049371ec699281748fdb1bc",
+    "model-00001-of-00005.safetensors": "31d6a825ae35f11fb85b195b4c42c146c051e446433125a215336abdf95cbf5f",
+    "model-00002-of-00005.safetensors": "5991236cea6fe21f3d43cab0f0e84448734fbbe0789816202989f2ddc9d18282",
+    "model-00003-of-00005.safetensors": "c5185c4794be2d8a9784d5753c9922db38df478ce11f9ed0b415b7304d896836",
+    "model-00004-of-00005.safetensors": "b5ee7de71fbf17db3d5704e0c8f2bc7d005ca9e1d7ca2aeb19827b0cfcaa917a",
+    "model-00005-of-00005.safetensors": "20c2d6366ab85c90786ccdd829cd2b9e7d30ef3b2ebbb998280e7e4014b542ff"
+  },
+  "lean": {
+    "details": {
+      "arms": {
+        "baseline": {
+          "failed": 0,
+          "qualified": 48,
+          "qualityCompared": 48,
+          "qualityMismatches": 0,
+          "qualityQualified": 48
+        },
+        "routerOnly": {
+          "failed": 0,
+          "qualified": 48,
+          "qualityCompared": 48,
+          "qualityMismatches": 0,
+          "qualityQualified": 48
+        }
+      },
+      "gpuMicrosecondsPerArm": 98000000,
+      "offeredPerArm": 48,
+      "qualityReferenceComplete": true,
+      "secondMinusFirst": 0
+    },
+    "reason": "same_policy_ledgers_conform",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "references": [
+    {
+      "offerId": "request-00-r00",
+      "promptSha256": "e1fab2e0fe30b90d34eaac10fc4cfc2e15a419bd0ba4c13a9c789e7ff6f21a1b",
+      "expectedTokenSha256": "f7c2fde6c217323614428efa447119bf779de9dad0f62f1333f8b0faa73eb465",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        3,
+        280,
+        197,
+        197,
+        3
+      ]
+    },
+    {
+      "offerId": "request-01-r00",
+      "promptSha256": "5d7681a2ab4389674360f788e9b037c6c78b5acdb01f9727b618d3ece983f449",
+      "expectedTokenSha256": "f7451e62420441a5f1b41d40623e45e6e59bca933b47ea88cecabc59ae8a5be6",
+      "tokenIds": [
+        198,
+        2132,
+        4977,
+        1075,
+        498,
+        3003,
+        3267,
+        291
+      ]
+    },
+    {
+      "offerId": "request-02-r00",
+      "promptSha256": "4f690db5945428b249b182bbed555779784dc69ba6842cccc138bff10367c97d",
+      "expectedTokenSha256": "b7c438ec4465ae536ca8a9e115f2d0e6bcc96e2fda214bf714d2fb92902bf6a0",
+      "tokenIds": [
+        6134,
+        3187,
+        3983,
+        1646,
+        2627,
+        6176,
+        7714,
+        4698
+      ]
+    },
+    {
+      "offerId": "request-03-r00",
+      "promptSha256": "8bafa59601c1f185accb8151a3136f28efbdf772c829ff6818fbe0e5dfff6d7c",
+      "expectedTokenSha256": "f31f16425a0450579704bdd04f2d8f7bf3a94edfdcfbf9bda6415aa5909175f9",
+      "tokenIds": [
+        3574,
+        6205,
+        4615,
+        1775,
+        6256,
+        2337,
+        3205,
+        6521
+      ]
+    },
+    {
+      "offerId": "request-04-r00",
+      "promptSha256": "f6ad30723e5dc75a558ab55dfc63cf052432cc10ba9734b83b4f9f1f765d1d1b",
+      "expectedTokenSha256": "3a9165ec50939c03eacf8ad4c809a54afa7526389d57feef33cfa026840ed7cd",
+      "tokenIds": [
+        5141,
+        7319,
+        5068,
+        7938,
+        6039,
+        3575,
+        6463,
+        6587
+      ]
+    },
+    {
+      "offerId": "request-05-r00",
+      "promptSha256": "b2eb509f653342128c93dcd4efc5d206c95b3488485b20ca3f30f23b4c0f5c35",
+      "expectedTokenSha256": "37babf2d0eca1d1f69104711fc249294459ac811ef2586956edbc750f660ea81",
+      "tokenIds": [
+        4775,
+        4413,
+        5142,
+        2416,
+        3008,
+        5663,
+        4891,
+        2066
+      ]
+    },
+    {
+      "offerId": "request-06-r00",
+      "promptSha256": "bf78d22f9161e038323bb56c1107472ae8530e79922958694b18f3c2a2010e30",
+      "expectedTokenSha256": "739882fbca4146839d9291b68534f9754ac3161c863d004aab185fe7e179bbea",
+      "tokenIds": [
+        1964,
+        7329,
+        1459,
+        3495,
+        6007,
+        6502,
+        6781,
+        3662
+      ]
+    },
+    {
+      "offerId": "request-07-r00",
+      "promptSha256": "c9d2a65a271c93521c86d8c199c75244a826b0ad5972d4dc3b32b6244f96f671",
+      "expectedTokenSha256": "8ee7b31f713fd8c16a9af13c54824ad5e9c1a362fead0b591ad85cc228a17a4e",
+      "tokenIds": [
+        4954,
+        3049,
+        1376,
+        3850,
+        3107,
+        2737,
+        1424,
+        7072
+      ]
+    },
+    {
+      "offerId": "request-08-r00",
+      "promptSha256": "124ad7164319abf3d59079d6f9c8d269fc07b91c68b896e6644711970c0951b2",
+      "expectedTokenSha256": "0522b525ed203550ce10901fbbb9e1854883fe1b550e0e1add731af263341455",
+      "tokenIds": [
+        271,
+        2132,
+        4977,
+        1075,
+        498,
+        3003,
+        3267,
+        291
+      ]
+    },
+    {
+      "offerId": "request-09-r00",
+      "promptSha256": "a8d461b63fd6e2eadda5f09d0680d0e050eb4bf768f25b1157e94aa0e26aba99",
+      "expectedTokenSha256": "8d52edcd171aeb2a3adda10882fe3da34747b0dc6799fa77871d9065a5e58652",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        16,
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "offerId": "request-10-r00",
+      "promptSha256": "032d8ea0df5f3858a43bf882875e3b9177d343439e86eca853616ffd55527abb",
+      "expectedTokenSha256": "9d8182a6f442716b24d0880e4e038cddd7d177370b80441d59f231565d11c518",
+      "tokenIds": [
+        36368,
+        1081,
+        1139,
+        1364,
+        7222,
+        1710,
+        6334,
+        5823
+      ]
+    },
+    {
+      "offerId": "request-11-r00",
+      "promptSha256": "a0f15132e5700cbf7af7fd6be8a2dcb976015b04ef23074641ea7cf6497fba69",
+      "expectedTokenSha256": "d6d949383de2bb2da6343cfa4c04140231808db963b0bb49ed6107bd3b54b505",
+      "tokenIds": [
+        3847,
+        3307,
+        3131,
+        5086,
+        5695,
+        8155,
+        3383,
+        3812
+      ]
+    },
+    {
+      "offerId": "request-12-r00",
+      "promptSha256": "44b3ea639ef5ddcb42b568476ed3b8b53f9cc15de50bc01c8845b7d36e71b9a2",
+      "expectedTokenSha256": "c333a6d377e340c2cf31d23c6da7137dde7a12e1931d919e9dfe4fdc45e32047",
+      "tokenIds": [
+        4872,
+        1740,
+        6748,
+        2956,
+        2093,
+        4167,
+        1534,
+        3602
+      ]
+    },
+    {
+      "offerId": "request-13-r00",
+      "promptSha256": "0082761cdc0c8a288024cb5c094ab862d4651ea154920074f3b6a42cb412a344",
+      "expectedTokenSha256": "28eb462ef52acd366e908fcb34c59cbaeaf9f739b1de8eb150ee1e34ec247afb",
+      "tokenIds": [
+        1636,
+        3673,
+        5566,
+        7025,
+        6541,
+        3635,
+        4605,
+        7708
+      ]
+    },
+    {
+      "offerId": "request-14-r00",
+      "promptSha256": "fa218575577e52e2b927903f3164895120a5b350949e8ede8790fbc3577ebdbf",
+      "expectedTokenSha256": "8bf303d49651071b2abbb1e9f76d9b27ba0ef02bec4a77e779c4393e7bc5f496",
+      "tokenIds": [
+        3109,
+        7986,
+        2669,
+        3268,
+        3495,
+        3284,
+        2053,
+        3921
+      ]
+    },
+    {
+      "offerId": "request-15-r00",
+      "promptSha256": "f4ed3e6d00dee5057124bf7d4ac4663b6da936568dc1e494c9875544d97fb0ab",
+      "expectedTokenSha256": "42d066e21c2a50e154ecf077a448169b3c26d97dad8fc5a6cbec9a7a6faf57b4",
+      "tokenIds": [
+        7116,
+        6273,
+        4825,
+        6361,
+        6529,
+        5341,
+        5944,
+        6837
+      ]
+    },
+    {
+      "offerId": "request-16-r00",
+      "promptSha256": "85d70db495f1e0dafe066fd0d793a604a64372eda6274f056258db53c89732dc",
+      "expectedTokenSha256": "cd8b32a914bc8684b9ed42d34356e6446a017da891bfbfcfa510188dbb775ca6",
+      "tokenIds": [
+        198,
+        197,
+        197,
+        1,
+        197,
+        197,
+        1,
+        197
+      ]
+    },
+    {
+      "offerId": "request-17-r00",
+      "promptSha256": "739978573331b962d3f8a6041fa4b3f5336f39d0a64aa5b15c0e19302dcb2307",
+      "expectedTokenSha256": "f1c91f67841c40ee794dd3c31ea03b7f8409ae07477bef4b2bac49b1992bc431",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        594,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-18-r00",
+      "promptSha256": "59c98f1fa87e6d0498ade48d99b0b435f884cb626f2af82f54d721aebd630953",
+      "expectedTokenSha256": "f806fe3e7e58e879f6d2dc06cd69344ae2340c01963d21969c14795ed3fa2e4f",
+      "tokenIds": [
+        5753,
+        7474,
+        5349,
+        2234,
+        1743,
+        7391,
+        2472,
+        3282
+      ]
+    },
+    {
+      "offerId": "request-19-r00",
+      "promptSha256": "a3bf53d96825b30801c7929e5bf294ab10aca625130e3948dcd62f2fe81a4626",
+      "expectedTokenSha256": "262b102a4a089737f4a94be88ef9b16df162edeb42bd8723874e3b4514d3a92f",
+      "tokenIds": [
+        5333,
+        7168,
+        6280,
+        6294,
+        3095,
+        7775,
+        5741,
+        1624
+      ]
+    },
+    {
+      "offerId": "request-20-r00",
+      "promptSha256": "e97176e2794023c0a0908a53859a216481f0979cbc8c0bbd99b7f2d72cc40074",
+      "expectedTokenSha256": "691546609c2f56b57bf9ef618ca92c49465423fd44266e12aac05ec6c1e84d0d",
+      "tokenIds": [
+        1149,
+        5414,
+        7916,
+        6855,
+        4064,
+        7498,
+        7621,
+        4412
+      ]
+    },
+    {
+      "offerId": "request-21-r00",
+      "promptSha256": "3ab2a646520031eeaea9e24192b2452649d9f0894ebcbe112ecb7d04838ff3a9",
+      "expectedTokenSha256": "90d55f8513b0670cc22ea06ecba169c96cd5304c437a3eb71472047f68a5859e",
+      "tokenIds": [
+        4253,
+        5291,
+        2951,
+        4454,
+        2702,
+        4987,
+        7367,
+        6857
+      ]
+    },
+    {
+      "offerId": "request-22-r00",
+      "promptSha256": "8b0a477acfb938b76d1a4a57f549dbcd7a6845842b3025b82ac9c60c3ebbf77a",
+      "expectedTokenSha256": "619ea5d97987df355d2bb1d8b96836ad55c2da9a035873717c7329a4e26e95a7",
+      "tokenIds": [
+        7534,
+        1340,
+        2007,
+        4151,
+        3822,
+        3572,
+        5884,
+        1746
+      ]
+    },
+    {
+      "offerId": "request-23-r00",
+      "promptSha256": "aa697b1277f008a41a26181bc4045bbf9a148b0d4527aec7737fa3a414cf2089",
+      "expectedTokenSha256": "0494ba233d9c3e6aadb6c2146c2c57ea4a1931e39cb255eee82c9cec8c51b1ba",
+      "tokenIds": [
+        5034,
+        7589,
+        5293,
+        6492,
+        7334,
+        3871,
+        3778,
+        3550
+      ]
+    },
+    {
+      "offerId": "request-24-r00",
+      "promptSha256": "44e9ed3f7cf69dbf6150e34a95f7212d3658f3796f7b32d3f6419d9b03628fce",
+      "expectedTokenSha256": "f1c91f67841c40ee794dd3c31ea03b7f8409ae07477bef4b2bac49b1992bc431",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        594,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-25-r00",
+      "promptSha256": "083c3144e01fca3af80d0239ffe6e386a86060a7791fad51ab8cfdcfa3312903",
+      "expectedTokenSha256": "216ac65fab952c04c2696030ae82a3c2235469c48556ab9d6ed8658e3ece4147",
+      "tokenIds": [
+        198,
+        220,
+        16,
+        15,
+        15,
+        15,
+        15,
+        15
+      ]
+    },
+    {
+      "offerId": "request-26-r00",
+      "promptSha256": "7ba62ea4fe261ce1974f9b4bedb7a4ede6258ef680999750338a647d392314d0",
+      "expectedTokenSha256": "c6cbfe21c16c4f788af66c00795f4426e715c25ca52d10318e8714a11e24d53b",
+      "tokenIds": [
+        6918,
+        5314,
+        1691,
+        6749,
+        4913,
+        2145,
+        1686,
+        4566
+      ]
+    },
+    {
+      "offerId": "request-27-r00",
+      "promptSha256": "21c8496d4b8b68f7136d8b946c56812e7f1a915921cebc73a309ab66ecf958fd",
+      "expectedTokenSha256": "5a9d74406d4be254472229557295c92c4c17249e7005b98f50ca68ee387bd746",
+      "tokenIds": [
+        6991,
+        6038,
+        1647,
+        1511,
+        2921,
+        2554,
+        7810,
+        6995
+      ]
+    },
+    {
+      "offerId": "request-28-r00",
+      "promptSha256": "6adb308204cabd648157833ad627d329ecd4add1d0c99ecbc51abc038d60f1c9",
+      "expectedTokenSha256": "dfe3059da47486862e26a613c15ee9bf7da16e194de84ba093018d4a8ac10420",
+      "tokenIds": [
+        5882,
+        5829,
+        1859,
+        4538,
+        7867,
+        4737,
+        1542,
+        5777
+      ]
+    },
+    {
+      "offerId": "request-29-r00",
+      "promptSha256": "9037edd2a8b3efb65fcfeea1c1e59febb9b9004f0d744225e914cfb7401d643c",
+      "expectedTokenSha256": "23c5bd8b5e1b958fee01ba9837f0ffda4d24660df19b7590884ed980c3efcfa7",
+      "tokenIds": [
+        8071,
+        5135,
+        5134,
+        7310,
+        5210,
+        5670,
+        6703,
+        1690
+      ]
+    },
+    {
+      "offerId": "request-30-r00",
+      "promptSha256": "5b1dd88911d59b5394a4574269e1e3133d9603a6111286be402e7dbb2caa16da",
+      "expectedTokenSha256": "2abd80baed7ed36e465d8d6d4d1eb34867091f0b604f46a689caa3b7039a5fef",
+      "tokenIds": [
+        4608,
+        4572,
+        1305,
+        4753,
+        3125,
+        2797,
+        7482,
+        4039
+      ]
+    },
+    {
+      "offerId": "request-31-r00",
+      "promptSha256": "ed24b24734803af517e2ec929edde44ecdb1b038aad4d91de0603caf257d9a4a",
+      "expectedTokenSha256": "928aa2a5f64c27e52cfc8dda983f4112769a1fc9c358b696aa51784495576f19",
+      "tokenIds": [
+        2684,
+        4923,
+        4790,
+        8128,
+        3569,
+        6214,
+        2135,
+        6364
+      ]
+    },
+    {
+      "offerId": "request-32-r00",
+      "promptSha256": "e88bbcdc94c131fc267d4d52c40a123c191f5ca6a9c29c89a825338067aec77c",
+      "expectedTokenSha256": "1b37d666f09565646a3b972963a4036ea8e52fde028d47ab646fbddabf326e26",
+      "tokenIds": [
+        198,
+        3824,
+        2274,
+        198,
+        3824,
+        2274,
+        198,
+        3824
+      ]
+    },
+    {
+      "offerId": "request-33-r00",
+      "promptSha256": "7b1f47288fc35ac50cef8424595b8b184069b490383ccd9a3927991e4efa46a9",
+      "expectedTokenSha256": "4ad0a94466c2eb46664072f1bb05484e2cfbbcbdacac57473717a63cee0894ed",
+      "tokenIds": [
+        594,
+        279,
+        1616,
+        432,
+        374,
+        13,
+        220,
+        16
+      ]
+    },
+    {
+      "offerId": "request-34-r00",
+      "promptSha256": "39dd375b6aac816d560b6d76b2bfc625637d7f06f3728fcfb47f219f5d5665d7",
+      "expectedTokenSha256": "cbdbc80922a22880286e68ec4c1daf2fa2e80e772b158994900254729fd069a3",
+      "tokenIds": [
+        4806,
+        6551,
+        2513,
+        1072,
+        6528,
+        6251,
+        6437,
+        7135
+      ]
+    },
+    {
+      "offerId": "request-35-r00",
+      "promptSha256": "e4edd4cd2c8e3b6491a14e55ae50b7e98e30b85d5a0c2c72baea9f95c139c8a6",
+      "expectedTokenSha256": "1ae6ecbd2c9f2eddb74db03a6906046c3c51a972771806998e86094adf7735ae",
+      "tokenIds": [
+        5822,
+        6902,
+        5703,
+        6563,
+        1949,
+        3322,
+        4248,
+        4855
+      ]
+    },
+    {
+      "offerId": "request-36-r00",
+      "promptSha256": "e19256f00e7ab8e5d6bfb00b04ef7e568ab17867796bd1a3b086d5c7c2f1d392",
+      "expectedTokenSha256": "3b3decc8a7d252b2c23665373e5eb226e8eec115bc968980ce3d5faf0f4bc99e",
+      "tokenIds": [
+        7941,
+        4087,
+        3504,
+        5978,
+        1250,
+        2368,
+        6233,
+        2329
+      ]
+    },
+    {
+      "offerId": "request-37-r00",
+      "promptSha256": "c475c274339ecc86e0b320e042d41edf7e4bc17ed185908d0c3ae12464bc8fcb",
+      "expectedTokenSha256": "a862919b7ca453c672bd551e5b7a6bb960e5ab430eb8176fbaeffdd98723051a",
+      "tokenIds": [
+        5526,
+        2482,
+        7019,
+        6516,
+        6453,
+        1559,
+        6232,
+        7182
+      ]
+    },
+    {
+      "offerId": "request-38-r00",
+      "promptSha256": "ff128ddac73cbe5bba999786e8a15e124b9547fcff031eab98149f6d8668acb2",
+      "expectedTokenSha256": "4a04a9fe124b3e7fe9a69468529b4f28d9471a080b7de363cc75c27b3cbf0641",
+      "tokenIds": [
+        8116,
+        2825,
+        3577,
+        2531,
+        6583,
+        1217,
+        2670,
+        4167
+      ]
+    },
+    {
+      "offerId": "request-39-r00",
+      "promptSha256": "b5e38ab7a32c0dba78e9e149514df7800431a861000a1d2a49ce2a9e550e4672",
+      "expectedTokenSha256": "337bc1f4b8770ee5d6a9ec4eb1217dda43b694265b82013ee0c6d91728233bab",
+      "tokenIds": [
+        3574,
+        6711,
+        3898,
+        1067,
+        4471,
+        1412,
+        1492,
+        4036
+      ]
+    },
+    {
+      "offerId": "request-40-r00",
+      "promptSha256": "53dc54743f97e0b26dabdd210b2e14be203be2775d79132060cceb9a1f341a09",
+      "expectedTokenSha256": "f1c91f67841c40ee794dd3c31ea03b7f8409ae07477bef4b2bac49b1992bc431",
+      "tokenIds": [
+        198,
+        32313,
+        11,
+        1077,
+        594,
+        1430,
+        311,
+        7071
+      ]
+    },
+    {
+      "offerId": "request-41-r00",
+      "promptSha256": "9cab778896861067d0a47bd3e5e8805330e4c5435132bc62f298de7ccda7b479",
+      "expectedTokenSha256": "140e4dd9072030b61e25d87f8fde6cba3f04ff15560b7633c5ed63a40c6e30fc",
+      "tokenIds": [
+        198,
+        7004,
+        198,
+        7004,
+        198,
+        7004,
+        198,
+        7004
+      ]
+    },
+    {
+      "offerId": "request-42-r00",
+      "promptSha256": "6f45a98734faa8b1b9f78a78c10735582b140e8beb951c80e0a4d4e78b3b5011",
+      "expectedTokenSha256": "048e1d7499fbecc30511867d80416e9c40b886b65b27829e3a0868ed930bf28c",
+      "tokenIds": [
+        3641,
+        5487,
+        5651,
+        7320,
+        2708,
+        5684,
+        2315,
+        6333
+      ]
+    },
+    {
+      "offerId": "request-43-r00",
+      "promptSha256": "cf4ee4ed38da3332e33447fb1dac28dd34a5d6629e65692201f125957cd2e065",
+      "expectedTokenSha256": "ec8e9e71f08403d76753604c97413eb947a89fb177c7ee3480519f8b53fee044",
+      "tokenIds": [
+        5123,
+        14,
+        66,
+        1302,
+        6611,
+        5905,
+        4439,
+        5046
+      ]
+    },
+    {
+      "offerId": "request-44-r00",
+      "promptSha256": "60c1ea0f676754e2bb93a5e6411965eaa492a7a80df9ae5c16f93ddde1126aca",
+      "expectedTokenSha256": "daa3272928c7968f515e459f01642c9c0a786d128379dd426e29c487ccd70e6f",
+      "tokenIds": [
+        4803,
+        7506,
+        6279,
+        7606,
+        5434,
+        1541,
+        1461,
+        1251
+      ]
+    },
+    {
+      "offerId": "request-45-r00",
+      "promptSha256": "4b340251bd716c3c47aa89da0c11d474e4cf0409f627ec98eddb7af78ab0fd1f",
+      "expectedTokenSha256": "f154f9c564c03ce79f4f0b87774163215f95fb3f26f385a51e58c222d4030ca4",
+      "tokenIds": [
+        6706,
+        8075,
+        6728,
+        4214,
+        4849,
+        4999,
+        1229,
+        5613
+      ]
+    },
+    {
+      "offerId": "request-46-r00",
+      "promptSha256": "7e2e83d10f9c02b9e055f417c4dedb85c0c15cab4c44a84ba6d06617bd701719",
+      "expectedTokenSha256": "62a8c9b6130a6505f6f0aff06bacae76bcf6401e20602b68c9066b58c13d0f93",
+      "tokenIds": [
+        6411,
+        2750,
+        1732,
+        3479,
+        7954,
+        6168,
+        7574,
+        6991
+      ]
+    },
+    {
+      "offerId": "request-47-r00",
+      "promptSha256": "b90f3035090eee1eca3d74a32425738002a68fdd4b8abc5fdc98b40f3d10be3e",
+      "expectedTokenSha256": "a6005bca256ceeb6c006603f2728f3bc86941830f76e9e6ae6b99558ed219d40",
+      "tokenIds": [
+        3798,
+        8152,
+        2442,
+        4137,
+        5125,
+        6845,
+        3780,
+        2288
+      ]
+    }
+  ],
+  "decodeGraphMixedWorkload": true,
+  "eagerContextTokens": 4096
+}

@@ -75,6 +75,8 @@ class ReceiveGate:
                                          **dict(zip(FIRST_OUTPUT_FIELDS, self.first_output))}
             if graph_dispatch.enabled:
                 record["decodeGraphs"] = graph_dispatch.dispatches.copy()
+                if (context := graph_dispatch.context_snapshot()) is not None:
+                    record["graphContext"] = context
             temp.write_bytes(json_bytes(record))
             temp.replace(target)
 

@@ -33,6 +33,7 @@ export DYNO_LEAN_GB300_PYTHON_WHEEL="$runtime/work/build-4079104/artifacts/ai_dy
 export DYNO_LEAN_GB300_RUNTIME_BUILD=4082306
 export DYNO_LEAN_GB300_EARLY_RECEIVE_CORE="$stage/core.py"
 unset DYNO_LEAN_GB300_PASSIVE_HANDOFF_WORKER DYNO_LEAN_GB300_FORWARD_RUNNER DYNO_LEAN_GB300_FIRST_OUTPUT DYNO_LEAN_GB300_GRAPH_RUNNER
+unset DYNO_LEAN_GB300_GRAPH_MODEL_STATE
 if [[ -f "$stage/base_worker.py" ]]; then
     export DYNO_LEAN_GB300_PASSIVE_HANDOFF_WORKER="$stage/base_worker.py"
 fi
@@ -41,6 +42,9 @@ if [[ -f "$stage/model_runner.py" ]]; then
 fi
 if [[ -f "$stage/graph_model_runner.py" ]]; then
     export DYNO_LEAN_GB300_GRAPH_RUNNER="$stage/graph_model_runner.py"
+fi
+if [[ -f "$stage/graph_model_state.py" ]]; then
+    export DYNO_LEAN_GB300_GRAPH_MODEL_STATE="$stage/graph_model_state.py"
 fi
 if [[ -f "$stage/async_utils.py" ]]; then
     export DYNO_LEAN_GB300_FIRST_OUTPUT="$stage/async_utils.py"

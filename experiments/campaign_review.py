@@ -82,7 +82,7 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
                                      collect_rubin_budget.EXPERIMENT, collect_rubin_agentx_prep.EXPERIMENT,
                                      collect_rubin_agentx_serving.EXPERIMENT, collect_gb300_nixl_receive.KIND,
                                      collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.QUEUE_KIND,
-                                     collect_qwen8b_reference.KIND,
+                                     collect_qwen8b_reference.KIND, collect_qwen8b_reference.MIXED_TRACKER,
                                      *(prefix + sequence for prefix in collect_early_receive.COHORTS for sequence in ("abba", "baab")),
                                      *(prefix + seq for prefix in (collect_conditional_length_holdout.PREFIX,
                                                                    SHORT_LOAD_EXPERIMENT + "-")

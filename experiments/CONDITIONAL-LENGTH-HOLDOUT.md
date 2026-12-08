@@ -304,6 +304,10 @@ The next design to test keeps the service's context limit at 4,096 and captures 
 
 The `dyno-lean check-decode-graph-bound` command checks batch records against that rule. Lean proves that every request in a permitted batch fits whenever the reported computed-token bound is sound. The GPU follow-up still needs to join those records to the realized forwards and check exact tokens, graph engagement, and the latency cost of switching to eager execution. [Lean bound check and theorem](../DynamoVerification/HandoffWake.lean)
 
+The mixed-context crossover uses 48 prompts, six each at **64, 256, 263, 264, 265, 266, 512, and 1,024 tokens**, and requests eight generated tokens. It first collects a fresh 4,096-token eager reference from two independent worker starts. Both loaded arms retain that service context limit, the original attention backend and fixed KV capacity, and keep early receive disabled. The candidate captures the 272-token graph and uses eager execution for oversized batches. Both arms run at 24 requests/s on the same sealed arrival slots. [Mixed prompt construction](guarded_graph_workload.py) · [Experiment staging](prepare_early_receive.py)
+
+The original all-offer gate still governs a gain, including at least half of forwards replaying a full graph in every candidate arm. This experiment additionally checks that the trace accounts for every measured forward, confirms that candidate capture used the bound, and requires an observed eager fallback in each candidate arm. The receipt reports p95 latency separately for requests that fit their entire prompt and requested output within 272 and for larger requests. These cohort measurements diagnose the result. A claim about mixed-length co-batching requires actual batches that contain both kinds of request. [Trace and pair checks](collect_early_receive.py)
+
 Run the short-load replay with the pinned Lean and Cargo tools available on the path. The source argument must name a new directory.
 
 ```sh

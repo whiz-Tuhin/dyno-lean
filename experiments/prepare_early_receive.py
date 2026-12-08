@@ -7,6 +7,8 @@ import shutil
 from tempfile import TemporaryDirectory
 
 from dynosim.capture import json_bytes, sha256
+from . import vllm_decode_graph
+from .guarded_graph_workload import mixed_graph_prompts
 from .live_engine_codesign import (EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS, EARLY_RECEIVE_QWEN8B_LOAD,
                                   FIXED_DECODE_LIMIT, SHA256, early_receive_factors, load_plan)
 from .prepare_nixl_receive_diagnostic import ROOT, RUNNER_FILES, RUNTIME_FILES, SOURCE_PLAN
@@ -15,7 +17,6 @@ from .vllm_decode_gpu_trace import PROFILE_OFFERS
 from .vllm_passive_handoff import instrument_worker
 from .vllm_forward_events import instrument_runner
 from .vllm_first_output import instrument_async_output
-from .vllm_decode_graph import instrument_runner as instrument_graph_runner
 
 
 QWEN8B_MODEL = "qwen3-8b-codesign"
@@ -39,6 +40,8 @@ def reference_plan(plan: dict) -> dict:
     stripped = {key: value for key, value in plan.items() if key not in (
         "referenceCaptureSha256", "readinessPhaseReceiptSha256", "readinessSlurmJobId")}
     source = plan["requests"][:48]
+    if plan.get("decodeGraphMixedWorkload"):
+        source = mixed_graph_prompts(source)
     if len({(tuple(row["prompt"]), row["outputTokens"]) for row in source}) != 48:
         raise ValueError("the larger-model reference requires the 48 unique source prompts")
     requests = [{**{key: value for key, value in row.items() if key != "expectedTokenSha256"},
@@ -56,6 +59,10 @@ def qwen8b_planned_load(plan: dict, reference_bytes: bytes) -> dict:
             or files.keys() != QWEN8B_METADATA.keys() | QWEN8B_WEIGHTS
             or any(not isinstance(checksum, str) or not SHA256.fullmatch(checksum) for checksum in files.values())):
         raise ValueError("expected a qualified Qwen3-8B stock reference with all five weight shards")
+    if receipt.get("decodeGraphMixedWorkload", False) is not plan.get("decodeGraphMixedWorkload", False):
+        raise ValueError("Qwen3-8B eager reference belongs to a different workload cohort")
+    if plan.get("decodeGraphMixedWorkload") and receipt.get("eagerContextTokens") != vllm_decode_graph.SERVICE_CONTEXT_TOKENS:
+        raise ValueError("the mixed Qwen3-8B eager reference requires the stock context limit")
     isolated = reference_plan(plan)
     refs = []
     for prompt, old in zip(isolated["requests"], receipt["references"], strict=True):
@@ -83,7 +90,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
           device_trace: bool = False, passive_handoff: Path | None = None, forward_events: Path | None = None,
           first_output: Path | None = None, priority_output: bool = False, graph_runner: Path | None = None,
           native_graph_attention: bool = False, graph_context_cap: int | None = None,
-          graph_without_early_receive: bool = False) -> None:
+          graph_without_early_receive: bool = False, mixed_graph_workload: bool = False,
+          graph_capture_bound: int | None = None, graph_model_state: Path | None = None) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
@@ -97,6 +105,14 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
         raise ValueError("native FlashInfer attention requires a sealed graph runner")
     if graph_context_cap is not None and (graph_runner is None or native_graph_attention):
         raise ValueError("the context cap test uses the original FlashInfer attention path")
+    if mixed_graph_workload and not (qwen8b_reference or qwen8b_inputs is not None):
+        raise ValueError("the mixed graph workload requires a Qwen3-8B reference stage or its qualified receipt")
+    guarded = graph_capture_bound is not None
+    if guarded != (graph_model_state is not None):
+        raise ValueError("a guarded decode graph requires both a capture bound and the pinned model state source")
+    if guarded and (not mixed_graph_workload or not graph_without_early_receive or qwen8b_reference
+                    or graph_runner is None or qwen8b_inputs is None or graph_context_cap is not None or native_graph_attention):
+        raise ValueError("a guarded decode graph uses the mixed qualified reference, original attention, and early receive disabled")
     fixed_limit = FIXED_DECODE_LIMIT if any((fixed_decode_crossover, stream_timing, device_trace, passive_handoff,
                                            priority_output)) else None
     with TemporaryDirectory(dir=output.parent) as folder:
@@ -112,9 +128,12 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
         runner = instrument_runner(forward_events) if forward_events is not None else None
         if runner is not None:
             (common / "model_runner.py").write_bytes(runner)
-        graph = instrument_graph_runner(graph_runner) if graph_runner is not None else None
+        graph = vllm_decode_graph.instrument_runner(graph_runner, guarded=guarded) if graph_runner is not None else None
         if graph is not None:
             (common / "graph_model_runner.py").write_bytes(graph)
+        graph_state = vllm_decode_graph.instrument_model_state(graph_model_state) if guarded else None
+        if graph_state is not None:
+            (common / "graph_model_state.py").write_bytes(graph_state)
         output_runner = instrument_async_output(first_output) if first_output is not None else None
         if output_runner is not None:
             (common / "async_utils.py").write_bytes(output_runner)
@@ -133,6 +152,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
         variant = {"priority_trial": priority_output, "graph_trial": graph is not None,
                    "native_graph_attention": native_graph_attention, "graph_context_cap": graph_context_cap,
                    "graph_without_early_receive": graph_without_early_receive}
+        if guarded:
+            variant["graph_capture_bound"] = graph_capture_bound
         router, engine_baseline = early_receive_factors("baseline", decode_capacity, fixed_limit, **variant)
         _, engine_candidate = early_receive_factors("engineOnly", decode_capacity, fixed_limit, **variant)
         orders = {"reference": EARLY_RECEIVE_ORDERS["abba"]} if qwen8b_reference else EARLY_RECEIVE_ORDERS
@@ -169,6 +190,11 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
                 plan["earlyReceiveGraphContextCap"] = graph_context_cap
             if graph_without_early_receive:
                 plan["decodeGraphWithoutEarlyReceive"] = True
+            if mixed_graph_workload:
+                plan["decodeGraphMixedWorkload"] = True
+            if graph_state is not None:
+                plan["decodeGraphCaptureBound"] = graph_capture_bound
+                plan["decodeGraphModelStateSha256"] = sha256(graph_state)
             if qwen8b_reference:
                 plan = reference_plan(plan)
             if qwen8b_inputs is not None:
@@ -208,6 +234,9 @@ if __name__ == "__main__":
     parser.add_argument("--native-graph-attention", action="store_true")
     parser.add_argument("--graph-context-cap", type=int)
     parser.add_argument("--graph-without-early-receive", action="store_true")
+    parser.add_argument("--mixed-graph-workload", action="store_true")
+    parser.add_argument("--graph-capture-bound", type=int, metavar="TOKENS")
+    parser.add_argument("--graph-model-state", type=Path, metavar="PINNED_DEFAULT_MODEL_STATE")
     args = parser.parse_args()
     stage(args.source_plan, args.core_source, args.output, holdout_load=args.holdout_load,
           qwen8b_reference=args.qwen8b_reference, qwen8b_inputs=args.qwen8b_inputs, decode_capacity=args.decode_capacity,
@@ -215,4 +244,5 @@ if __name__ == "__main__":
           device_trace=args.device_trace, passive_handoff=args.passive_handoff, forward_events=args.forward_events,
           first_output=args.first_output, priority_output=args.priority_output, graph_runner=args.graph_runner,
           native_graph_attention=args.native_graph_attention, graph_context_cap=args.graph_context_cap,
-          graph_without_early_receive=args.graph_without_early_receive)
+          graph_without_early_receive=args.graph_without_early_receive, mixed_graph_workload=args.mixed_graph_workload,
+          graph_capture_bound=args.graph_capture_bound, graph_model_state=args.graph_model_state)

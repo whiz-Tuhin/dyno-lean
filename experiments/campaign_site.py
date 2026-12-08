@@ -17,11 +17,11 @@ from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
 from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, CONTEXT_GRAPH_COHORT,
-                                   DEVICE_COHORT, FIXED24_COHORT, GRAPH_COHORT, ISOLATED_GRAPH_COHORT, NATIVE_GRAPH_COHORT,
+                                   DEVICE_COHORT, FIXED24_COHORT, GRAPH_COHORT, GUARDED_GRAPH_COHORT, ISOLATED_GRAPH_COHORT, NATIVE_GRAPH_COHORT,
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
                                    QWEN8B_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
-from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE
+from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
@@ -431,6 +431,8 @@ def snapshot(state: Path) -> dict:
             title = "GB300 early receive with a smaller decode graph context bound"
         if prefix == ISOLATED_GRAPH_COHORT:
             title = "GB300 early receive disabled for the 272-token decode graph comparison"
+        if prefix == GUARDED_GRAPH_COHORT:
+            title = "GB300 early receive disabled for guarded CUDA graphs on mixed contexts"
         if prefix == CAPACITY_COHORT:
             title = "GB300 decode admission at 96 requests/s"
         if prefix == FIXED24_COHORT:
@@ -483,15 +485,25 @@ def snapshot(state: Path) -> dict:
                         timing["offersWithEarlierDeviceKernel"] = clock["offersWithEarlierDeviceKernel"]
             hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                     "result": summary, **recorded_receipt(name)})
-    if job := cluster_job(state, QWEN8B_REFERENCE + ".json"):
-        tracker = read(state / (QWEN8B_REFERENCE + ".json"))
+    for namespace, title in (
+        (QWEN8B_REFERENCE, "GB300 Qwen3-8B stock output qualification"),
+        (QWEN8B_MIXED_REFERENCE, "GB300 Qwen3-8B mixed-context eager output qualification"),
+    ):
+        job = cluster_job(state, namespace + ".json")
+        if not job:
+            continue
+        tracker = read(state / (namespace + ".json"))
         job["collection"] = tracker.get("collection")
         if job["collection"] == "checked":
-            checked = linked_result(state, QWEN8B_REFERENCE, job, tracker)
-            if checked.get("kind") == QWEN8B_REFERENCE:
+            checked = linked_result(state, namespace, job, tracker)
+            mixed = namespace == QWEN8B_MIXED_REFERENCE
+            if checked.get("kind") == QWEN8B_REFERENCE and checked.get("decodeGraphMixedWorkload", False) is mixed:
                 job["result"] = {key: checked[key] for key in ("model", "status", "referenceOffers", "completedByArm",
                                                               "isolatedByArm", "mismatchedOfferIds")}
-        hardware_checks.append({"title": "GB300 Qwen3-8B stock output qualification", **job})
+                if mixed:
+                    job["result"]["eagerContextTokens"] = checked["eagerContextTokens"]
+                    job.update(recorded_receipt(f"{namespace}-{job['jobId']}.json"))
+        hardware_checks.append({"title": title, **job})
     if job := cluster_job(state, TRT_STOCK_REFERENCE + ".json"):
         tracker = read(state / (TRT_STOCK_REFERENCE + ".json"))
         if tracker.get("collection") == "checked":

@@ -17,19 +17,22 @@ from .collect_early_receive import TRIAL, digest
 from .live_engine_codesign import SHA256, compare, load_plan
 from .prepare_early_receive import QWEN8B_METADATA, QWEN8B_MODEL, QWEN8B_REFERENCE_KIND, QWEN8B_WEIGHTS, REFERENCE_INTERVAL_US
 from .prepare_nixl_receive_diagnostic import SOURCE_PLAN
+from .vllm_decode_graph import SERVICE_CONTEXT_TOKENS
 
 
 KIND = QWEN8B_REFERENCE_KIND
+MIXED_TRACKER = "gb300-qwen8b-mixed-output-reference"
 ARMS = ["baseline", "routerOnly"]
 TRIAL_FILES = TRIAL | {"model-inputs.sha256"}
 
 
-def verify(capture: Path, stage: Path, output: Path, checker: Path, job_id: str) -> dict:
+def verify(capture: Path, stage: Path, output: Path, checker: Path, job_id: str, *, mixed: bool = False) -> dict:
     plan, plan_sha = load_plan(capture / "plan.json")
     trial = [line.split(maxsplit=1) for line in (capture / "trial.sha256").read_text().splitlines()]
     weights = [line.split(maxsplit=1) for line in (capture / "model-inputs.sha256").read_text().splitlines()]
     model = {name: checksum for checksum, name in weights}
     if (plan_sha != digest(stage / "plan.json") or plan["model"] != QWEN8B_MODEL or plan["earlyReceiveReference"] is not True
+            or plan.get("decodeGraphMixedWorkload", False) is not mixed
             or plan["earlyReceiveSourcePlanSha256"] != SOURCE_PLAN or plan["modelConfigSha256"] != QWEN8B_METADATA["config.json"]
             or digest(capture / "inputs.sha256") != digest(stage / "inputs.sha256")
             or len(trial) != len(TRIAL_FILES) or {name for _, name in trial} != TRIAL_FILES
@@ -71,6 +74,16 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job_id: str)
                                            for offer, ref in zip(offers, references, strict=True)]}
     args = SimpleNamespace(captures=inputs, checker=checker, output=output)
     check = compare(args, reference_plan, plan_sha, arms / "launch-receipt.json", calibration_only=True)
+    if mixed:
+        for arm in ARMS:
+            runtime = json.loads((arms / arm / "runtime.json").read_bytes())
+            workers = runtime["workerArgvByRole"]
+            if (runtime.get("earlyReceiveEnabled") is not False or workers.keys() != {"prefill", "decode"}
+                    or any(argv.count("--enforce-eager") != 1 or argv.count("--max-model-len") != 1
+                           or [value for flag, value in zip(argv, argv[1:]) if flag == "--max-model-len"]
+                           != [str(SERVICE_CONTEXT_TOKENS)]
+                           or "--compilation-config" in argv for argv in workers.values())):
+                raise ValueError("the mixed reference requires eager prefill and decode at the stock context limit")
     mismatches = [first["id"] for first, second in zip(*observed, strict=True)
                   if first["status"] == second["status"] == "completed" and first["tokenIds"] != second["tokenIds"]]
     if check["arms"]["routerOnly"]["qualityMismatches"] != len(mismatches):
@@ -80,18 +93,20 @@ def verify(capture: Path, stage: Path, output: Path, checker: Path, job_id: str)
             "status": "qualified" if qualified else "inconclusive", "referenceOffers": len(offers),
             "completedByArm": completed, "isolatedByArm": isolation, "mismatchedOfferIds": mismatches,
             "captureSha256": check["captureSha256"], "modelInputsSha256": digest(capture / "model-inputs.sha256"),
-            "modelFileDigests": model, "lean": check["leanVerdict"], "references": references if qualified else []}
+            "modelFileDigests": model, "lean": check["leanVerdict"], "references": references if qualified else [],
+            **({"decodeGraphMixedWorkload": True, "eagerContextTokens": SERVICE_CONTEXT_TOKENS} if mixed else {})}
 
 
-def collect(state: Path) -> None:
-    tracker = state / (KIND + ".json")
+def collect_cohort(state: Path, *, mixed: bool) -> None:
+    namespace = MIXED_TRACKER if mixed else KIND
+    tracker = state / (namespace + ".json")
     if not tracker.is_file():
         return
     job = json.loads(tracker.read_bytes())
     identifier = job["jobId"]
     if not identifier.isascii() or not identifier.isdecimal():
         raise ValueError("invalid tracked Qwen3-8B reference job")
-    target = state / KIND / identifier
+    target = state / namespace / identifier
     target.mkdir(parents=True, exist_ok=True)
     with (target / "collect.lock").open("a") as lock:
         try:
@@ -131,7 +146,7 @@ def collect(state: Path) -> None:
                 (temp / "captures").rename(captures)
             checked = temp / "checked"
             try:
-                result = verify(captures, stage, checked, ROOT / ".lake/build/bin/dyno-lean", identifier)
+                result = verify(captures, stage, checked, ROOT / ".lake/build/bin/dyno-lean", identifier, mixed=mixed)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 write_json(target / "error.json", {"message": str(error)})
                 job.update(collection="check_failed", updatedAt=now())
@@ -143,7 +158,17 @@ def collect(state: Path) -> None:
             write_json(tracker, job)
 
 
+def collect(state: Path) -> None:
+    collect_cohort(state, mixed=False)
+    collect_cohort(state, mixed=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
-    collect(parser.parse_args().state)
+    parser.add_argument("--mixed", action="store_true", help="collect only the mixed-context reference")
+    args = parser.parse_args()
+    if args.mixed:
+        collect_cohort(args.state, mixed=True)
+    else:
+        collect(args.state)
