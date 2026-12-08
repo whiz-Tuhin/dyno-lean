@@ -171,6 +171,16 @@ class CampaignReviewRolesTest(unittest.TestCase):
         self.assertEqual(latest["inputs"], self.inputs)
         self.assertEqual(Path(latest["evidence"][0]).read_text(), "{}")
 
+    def test_in_flight_hardware_keeps_a_checked_arm_while_its_pair_is_collecting(self):
+        prefix = campaign_review.collect_early_receive.GUARDED_GRAPH_COHORT
+        abba = {"jobId": "10", "state": "COMPLETED", "collection": "checked", "sequence": "abba"}
+        baab = {"jobId": "11", "state": "COMPLETED", "collection": "pending", "sequence": "baab"}
+        self.write(self.state / f"{prefix}abba.json", json.dumps({**abba, "updatedAt": "clock tick"}))
+        tracker = self.write(self.state / f"{prefix}baab.json", json.dumps(baab))
+        self.assertEqual(campaign_review.hardware_in_flight(self.state), {prefix.removesuffix("-"): [abba, baab]})
+        tracker.write_text(json.dumps({**baab, "collection": "checked"}))
+        self.assertEqual(campaign_review.hardware_in_flight(self.state), {})
+
     def test_changed_archive_leaves_the_previous_review_in_place(self):
         previous = {"summary": "previous completed review"}
         self.write(self.state / "reviews" / "latest.json", json.dumps(previous))

@@ -22,7 +22,7 @@ from . import (
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 
 
-REVIEW_SCHEMA_VERSION = 7
+REVIEW_SCHEMA_VERSION = 8
 AREA_CONCURRENCY = 2
 SOLIS_CORE = "compute/solis/solis-auto-core@056347cb3f542370b8bcd24a182e2e9d160993f9"
 AREAS = {
@@ -87,6 +87,22 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
                                      *(prefix + seq for prefix in (collect_conditional_length_holdout.PREFIX,
                                                                    SHORT_LOAD_EXPERIMENT + "-")
                                        for seq in ("abba", "baab")))]
+
+
+def hardware_in_flight(state: Path) -> dict:
+    groups = {prefix.removesuffix("-"): [prefix + sequence for sequence in collect_early_receive.EARLY_RECEIVE_ORDERS]
+              for prefix in collect_early_receive.COHORTS}
+    for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls"):
+        groups[name] = [name]
+    active = {}
+    for experiment, names in groups.items():
+        runs = [campaign_loop.campaign_serving.read(state / (name + ".json")) for name in names]
+        submitted = [job for job in runs if str(job.get("jobId", "")).isascii() and str(job.get("jobId", "")).isdecimal()]
+        if any(job.get("collection") == "pending" and job.get("state") in {
+                "SUBMITTED", "PENDING", "RUNNING", "COMPLETING", "COMPLETED"} for job in submitted):
+            active[experiment] = [{key: job[key] for key in ("jobId", "state", "collection", "sequence", "cluster")
+                                   if key in job} for job in submitted]
+    return active
 
 
 def review_inputs(state: Path) -> list[Path]:
@@ -283,6 +299,7 @@ def run(state: Path) -> int:
                 print(f"Collection by {lane.__name__.rsplit('.', 1)[-1]} deferred ({type(error).__name__}).", flush=True)
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
                   for path in review_inputs(state)}
+        in_flight = hardware_in_flight(state)
         revision = {
             "frameworkRevision": campaign_loop.git(campaign_loop.ROOT, "rev-parse", "HEAD").strip(),
             "dynamoRevision": campaign_loop.git(campaign_loop.ROOT, "rev-parse", "HEAD:vendor/dynamo").strip(),
@@ -290,6 +307,7 @@ def run(state: Path) -> int:
         latest_path = reviews / "latest.json"
         latest = campaign_loop.campaign_serving.read(latest_path)
         if (latest.get("inputs") == inputs and latest.get("revision") == revision
+                and latest.get("hardwareInFlight") == in_flight
                 and latest.get("reviewSchemaVersion") == REVIEW_SCHEMA_VERSION):
             print("The Astra reviewer has already assessed this evidence.")
             return 0
@@ -306,6 +324,8 @@ def run(state: Path) -> int:
             archived = {copy: inputs[source] for source, copy in snapshots.items()}
             campaign_loop.write_json(directory / "input.json", archived)
             campaign_loop.write_json(directory / "source-index.json", {copy: source for source, copy in snapshots.items()})
+            hardware_index = directory / "hardware-in-flight.json"
+            campaign_loop.write_json(hardware_index, in_flight)
             checkout = campaign_loop.checkout_for(state, "review-checkout")
             campaign_loop.refresh_checkout(checkout)
             if not campaign_loop.round_infra(checkout)["ready"]:
@@ -327,6 +347,8 @@ claims against primary evidence at their actual measurement scope. Slack summari
 agents and current area receipts are leads. Record a failed area's analysis as unavailable.
 Use the archived input paths for evidence. The source index at {directory / 'source-index.json'}
 identifies where each copy originated. Live files may change while this review runs.
+Consult {hardware_index} when proposing more hardware work. Jobs in that file are already submitted or
+awaiting collection. Propose a follow-up conditional on their result. Use only checked artifacts to support measured claims.
 Use the checked route-length census when describing which prompts selected a path. Account for
 the exception in the independent repeat and distinguish path engagement from a static-policy comparison.
 Audit which avenues were parked or closed, what current evidence supports their bounds, and whether
@@ -344,7 +366,9 @@ The audit brief adapts {SOLIS_CORE}, prompts/audit.md and prompts/playbooks/work
             record = {**verdict, "inputs": inputs, "round": directory.name,
                       "finishedAt": campaign_loop.now(), "model": campaign_loop.ROLES["reviewer"][0],
                       "reviewSchemaVersion": REVIEW_SCHEMA_VERSION, "revision": revision, "areas": areas,
-                      "evidenceChangedDuringReview": not all(consistent_file(path, checksum) for path, checksum in inputs.items())}
+                      "hardwareInFlight": in_flight,
+                      "evidenceChangedDuringReview": (set(map(str, review_inputs(state))) != inputs.keys()
+                          or not all(consistent_file(path, checksum) for path, checksum in inputs.items()))}
             campaign_loop.write_json(directory / "result.json", record)
             campaign_loop.write_json(latest_path, record)
             status = "completed"
