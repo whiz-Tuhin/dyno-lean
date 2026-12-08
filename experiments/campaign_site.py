@@ -21,10 +21,11 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
                                    GUARDED_GRAPH_COHORT, ISOLATED_GRAPH_COHORT, NATIVE_GRAPH_COHORT,
                                    LENGTH_BATCH_COHORT, READY_LENGTH_BATCH_COHORT,
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
-                                   QWEN8B_COHORT, STREAM_COHORT)
+                                   QWEN8B_COHORT, SHUFFLED_LENGTH_BATCH_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_sglang_graph_smoke import PREFIX as SGLANG_GRAPH
+from .collect_sglang_graph_smoke import LOADED_STEP_TRACE_PREFIX as SGLANG_LOADED_STEP_TRACE
 from .collect_sglang_graph_smoke import STEP_TRACE_PREFIX as SGLANG_STEP_TRACE
 from .sglang_graph_smoke import WINDOW_US as SGLANG_GRAPH_WINDOW_US
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
@@ -444,6 +445,8 @@ def snapshot(state: Path) -> dict:
             title = "GB300 vLLM decode batches grouped by context length"
         if prefix == READY_LENGTH_BATCH_COHORT:
             title = "GB300 vLLM decode batches with ready-aware fallback"
+        if prefix == SHUFFLED_LENGTH_BATCH_COHORT:
+            title = "GB300 vLLM decode batches with shuffled length arrivals"
         if prefix == CAPACITY_COHORT:
             title = "GB300 decode admission at 96 requests/s"
         if prefix == FIXED24_COHORT:
@@ -527,18 +530,20 @@ def snapshot(state: Path) -> dict:
             }}
             hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                     "result": summary, **recorded_receipt(name)})
-    title = "GB300 SGLang token differences by graph replay bucket"
-    for order in ("abba", "baab"):
-        namespace = SGLANG_STEP_TRACE + order
-        if job := cluster_job(state, namespace + ".json"):
-            tracker = read(state / (namespace + ".json"))
-            job["collection"] = tracker.get("collection")
-            if job["collection"] == "checked" and linked_result(state, namespace, job, tracker):
-                job.update(recorded_receipt(f"{namespace}-{job['jobId']}.json"))
-            hardware_checks.append({"title": f"{title} {order.upper()}", **job})
-    if pair := read(state / (SGLANG_STEP_TRACE + "pair.json")):
-        if pair.get("kind") == "gb300-sglang-step-diagnostic-pair":
-            name = SGLANG_STEP_TRACE + f"pair-{'-'.join(pair['slurmJobIds'])}.json"
+    for prefix, title in (
+        (SGLANG_STEP_TRACE, "GB300 SGLang token differences by graph replay bucket"),
+        (SGLANG_LOADED_STEP_TRACE, "GB300 SGLang token differences under continuous arrivals"),
+    ):
+        for order in ("abba", "baab"):
+            namespace = prefix + order
+            if job := cluster_job(state, namespace + ".json"):
+                tracker = read(state / (namespace + ".json"))
+                job["collection"] = tracker.get("collection")
+                if job["collection"] == "checked" and linked_result(state, namespace, job, tracker):
+                    job.update(recorded_receipt(f"{namespace}-{job['jobId']}.json"))
+                hardware_checks.append({"title": f"{title} {order.upper()}", **job})
+        if pair := read(state / (prefix + "pair.json")):
+            name = prefix + f"pair-{'-'.join(pair['slurmJobIds'])}.json"
             hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                     "result": pair, **recorded_receipt(name)})
     for namespace, title in (

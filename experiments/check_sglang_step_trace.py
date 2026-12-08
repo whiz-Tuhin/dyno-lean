@@ -114,6 +114,7 @@ def check_arm(directory: Path, seals: dict, arm: str, capture_sha: str, plan: di
     if steps.keys() - set(routes.values()):
         raise ValueError("SGLang recorded unmeasured requests after arming the step trace")
     targets = []
+    changed = 0
     for offer_id, (vector_id, wave) in expected.items():
         row = offers[offer_id]
         vector = burst["vectors"][vector_id]
@@ -137,14 +138,15 @@ def check_arm(directory: Path, seals: dict, arm: str, capture_sha: str, plan: di
                            if actual != ref), None)
         if first_diff != row["firstDifferentGeneratedToken"]:
             raise ValueError(f"SGLang first-difference annotation is inconsistent for {offer_id}")
+        changed += complete and first_diff is not None
         if row["isTarget"]:
-            relevant = {p: positions[p][0] for p in {5, first_diff} if p in positions}
+            relevant = {str(p): positions[p][0] for p in {5, first_diff} if p in positions}
             targets.append({"id": offer_id, "offerStatus": row["status"], "offeredConcurrency": wave["offeredConcurrency"],
                             "firstDifferentGeneratedToken": first_diff, "tokenSha256": row["tokenSha256"],
                             "traceForGeneratedToken": relevant})
     return {"gpuUuid": trace["gpuUuid"], "requestedMode": "FULL" if graph else "NONE", "modeStepCounts": counters,
             "offers": len(offers), "completedOffers": sum(row["status"] == "completed" for row in offers.values()),
-            "targetOffers": targets}
+            "changedCompletedOffers": changed, "targetOffers": targets}
 
 
 def check(captures: Path, stage: Path, digest: str, job_id: str) -> dict:

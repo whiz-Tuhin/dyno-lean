@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-sglang-step-diagnostic-pair",
+  "status": "checked_device_diagnostic",
+  "slurmJobIds": [
+    "4094222",
+    "4094229"
+  ],
+  "servingQualityVerdict": null,
+  "totalsByMode": {
+    "NONE": {
+      "offers": 1472,
+      "completedOffers": 1472,
+      "changedCompletedOffers": 0,
+      "targets": 160,
+      "changedTargets": 0
+    },
+    "FULL": {
+      "offers": 1472,
+      "completedOffers": 1472,
+      "changedCompletedOffers": 0,
+      "targets": 160,
+      "changedTargets": 0
+    }
+  },
+  "orders": {
+    "abba": {
+      "baseline": {
+        "gpuUuid": "GPU-572a8d39-4848-3fb9-4cef-5c418b4c51f6",
+        "requestedMode": "NONE",
+        "offers": 368,
+        "completedOffers": 368,
+        "changedCompletedOffers": 0,
+        "modeStepCounts": {
+          "NONE": 344,
+          "FULL": 0
+        },
+        "targetOffers": 40,
+        "completedTargets": 40,
+        "targetMismatches": []
+      },
+      "engineOnly": {
+        "gpuUuid": "GPU-572a8d39-4848-3fb9-4cef-5c418b4c51f6",
+        "requestedMode": "FULL",
+        "offers": 368,
+        "completedOffers": 368,
+        "changedCompletedOffers": 0,
+        "modeStepCounts": {
+          "NONE": 0,
+          "FULL": 352
+        },
+        "targetOffers": 40,
+        "completedTargets": 40,
+        "targetMismatches": []
+      },
+      "joint": {
+        "gpuUuid": "GPU-392c0d9a-758a-f0a0-6d14-288bb1d3c779",
+        "requestedMode": "FULL",
+        "offers": 368,
+        "completedOffers": 368,
+        "changedCompletedOffers": 0,
+        "modeStepCounts": {
+          "NONE": 0,
+          "FULL": 352
+        },
+        "targetOffers": 40,
+        "completedTargets": 40,
+        "targetMismatches": []
+      },
+      "routerOnly": {
+        "gpuUuid": "GPU-392c0d9a-758a-f0a0-6d14-288bb1d3c779",
+        "requestedMode": "NONE",
+        "offers": 368,
+        "completedOffers": 368,
+        "changedCompletedOffers": 0,
+        "modeStepCounts": {
+          "NONE": 352,
+          "FULL": 0
+        },
+        "targetOffers": 40,
+        "completedTargets": 40,
+        "targetMismatches": []
+      }
+    },
+    "baab": {
+      "engineOnly": {
+        "gpuUuid": "GPU-a33a5022-0bcd-7c22-5992-595c97aca9c5",
+        "requestedMode": "FULL",
+        "offers": 368,
+        "completedOffers": 368,
+        "changedCompletedOffers": 0,
+        "modeStepCounts": {
+          "NONE": 0,
+          "FULL": 360
+        },
+        "targetOffers": 40,
+        "completedTargets": 40,
+        "targetMismatches": []
+      },
+      "baseline": {
+        "gpuUuid": "GPU-a33a5022-0bcd-7c22-5992-595c97aca9c5",
+        "requestedMode": "NONE",
+        "offers": 368,
+        "completedOffers": 368,
+        "changedCompletedOffers": 0,
+        "modeStepCounts": {
+          "NONE": 368,
+          "FULL": 0
+        },
+        "targetOffers": 40,
+        "completedTargets": 40,
+        "targetMismatches": []
+      },
+      "routerOnly": {
+        "gpuUuid": "GPU-723def82-38df-f7e7-c3d8-633350d584fa",
+        "requestedMode": "NONE",
+        "offers": 368,
+        "completedOffers": 368,
+        "changedCompletedOffers": 0,
+        "modeStepCounts": {
+          "NONE": 360,
+          "FULL": 0
+        },
+        "targetOffers": 40,
+        "completedTargets": 40,
+        "targetMismatches": []
+      },
+      "joint": {
+        "gpuUuid": "GPU-723def82-38df-f7e7-c3d8-633350d584fa",
+        "requestedMode": "FULL",
+        "offers": 368,
+        "completedOffers": 368,
+        "changedCompletedOffers": 0,
+        "modeStepCounts": {
+          "NONE": 0,
+          "FULL": 344
+        },
+        "targetOffers": 40,
+        "completedTargets": 40,
+        "targetMismatches": []
+      }
+    }
+  }
+}

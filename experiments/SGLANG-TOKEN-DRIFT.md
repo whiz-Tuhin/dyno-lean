@@ -90,3 +90,9 @@ python3 -m experiments.check_sglang_step_trace \
 ```
 
 Look for the same alternate token vector at a verified singleton, at a verified multi-request batch, or only in a specific real-size and graph-bucket combination. A singleton mismatch would show that the divergence can occur with no peers. The observer and burst pattern may affect which requests land in each batch. A targeted exact pass has limited power to rule out drift, and clearing the original all-offer quality gate still requires a matched fixed-load crossover after a candidate fix. [Checked pair](results/gb300-sglang-decode-graph-pair-4093902-4093905.json)
+
+### The controlled GPU swaps kept the reference tokens
+
+Jobs `4094222` and `4094229` completed **1,472 eager and 1,472 graph offers**, with **zero token differences** in either mode. The sensitive prompt matched **160/160** times per mode. The native capture verified that graph decode actually advanced the fifth token in **32 nine-request batches using a 12-slot graph**, in addition to singleton and other batch sizes. Each allocation ran eager and graph on both physical GPUs, and the two jobs used disjoint nodes. [ABBA job](results/gb300-sglang-step-trace-abba-4094222.json) · [BAAB job](results/gb300-sglang-step-trace-baab-4094229.json) · [Checked result](results/gb300-sglang-step-trace-pair-4094222-4094229.json)
+
+Nine active requests fit inside the fixed 12 slots, leaving three empty slots. That shape alone did not reproduce the changed token. The original run used two simultaneous workers and continuous arrivals. Run its original schedule with the same per-step observer so we can see which request IDs, positions, and graph slots actually coincide when the token changes again. The original all-offer verdict stays inconclusive.

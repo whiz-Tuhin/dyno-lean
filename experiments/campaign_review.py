@@ -74,7 +74,8 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "receivedInLaterStep", "engagement", "maxAbsAa", "p95WithinAa", "allCandidateStartsDispatchedEarly", "offeredRate")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
-SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX)
+SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
+                   collect_sglang_graph_smoke.LOADED_STEP_TRACE_PREFIX)
 
 
 def hardware_evidence_dirs(state: Path) -> list[Path]:
@@ -303,10 +304,11 @@ def run(state: Path) -> int:
                 lane.collect(state)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 print(f"Collection by {lane.__name__.rsplit('.', 1)[-1]} deferred ({type(error).__name__}).", flush=True)
-        try:
-            collect_sglang_graph_smoke.collect(state, step_trace=True)
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-            print(f"SGLang step trace collection deferred ({type(error).__name__}).", flush=True)
+        for prefix in SGLANG_PREFIXES[1:]:
+            try:
+                collect_sglang_graph_smoke.collect(state, prefix=prefix)
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                print(f"Collection of {prefix.removesuffix('-')} deferred ({type(error).__name__}).", flush=True)
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
                   for path in review_inputs(state)}
         in_flight = hardware_in_flight(state)
