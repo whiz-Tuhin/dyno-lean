@@ -12,6 +12,7 @@ import DynamoVerification.Pipeline
 import DynamoVerification.Picker
 import DynamoVerification.Projection
 import DynamoVerification.ResourceFloor
+import DynamoVerification.SessionRouting
 import DynamoVerification.TransferChoice
 
 namespace DynamoVerification.Artifact
@@ -71,6 +72,23 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+def checkHardAffinityReceipt (input : Json) : Verdict :=
+  let decoded : Except String SessionRouting.HardAffinityReceipt := do
+    let kind : String ← field input "kind"
+    unless kind == "deepseek-v41-flash-two-worker-routing-qualification" do
+      throw "expected a DeepSeek two-worker routing qualification"
+    let sessionRoutes ← rows input "sessionRoutes" fun pair => do
+      return SessionRouting.TurnPair.mk (← field pair "firstWorkerId") (← field pair "returnWorkerId")
+    return ⟨← field input "workerIds", ← field input "directRoutes", sessionRoutes, ← field input "completed"⟩
+  match decoded with
+  | .error message => invalidInput message
+  | .ok receipt =>
+    if receipt.valid then
+      ⟨.accepted, "hard_affinity_receipt_conforms", [("directWorkers", toJson receipt.directRoutes.length),
+        ("retainedSessions", toJson receipt.sessionRoutes.length), ("completedRequests", toJson receipt.completed)], none⟩
+    else
+      ⟨.rejected, "hard_affinity_receipt_mismatch", [], none⟩
 
 def checkDecodeReadinessArtifacts (workload observations : Json) : Verdict :=
   let decoded : Except String (List String × List DecodeReadiness.Observation) := do

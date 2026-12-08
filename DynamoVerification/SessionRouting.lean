@@ -75,6 +75,34 @@ theorem overrideBeatsMargin (route : Decision) (preferred alternative : Observat
   exact Nat.lt_of_lt_of_le (Nat.lt_of_le_of_lt (Nat.add_le_add_right alternativeBound _) permit.2.2.2.2)
     preferredBound
 
+structure TurnPair where
+  firstWorkerId : Nat
+  returnWorkerId : Nat
+
+def TurnPair.retained (pair : TurnPair) (workers : List Nat) : Prop :=
+  pair.firstWorkerId ∈ workers ∧ pair.returnWorkerId = pair.firstWorkerId
+
+instance (pair : TurnPair) (workers : List Nat) : Decidable (pair.retained workers) := by
+  unfold TurnPair.retained
+  infer_instance
+
+/-- Worker IDs come from discovery and the completed response streams from the serving probe. -/
+structure HardAffinityReceipt where
+  workerIds : List Nat
+  directRoutes : List Nat
+  sessionRoutes : List TurnPair
+  completed : Nat
+
+def HardAffinityReceipt.valid (receipt : HardAffinityReceipt) : Bool :=
+  decide (receipt.workerIds.length = 2 ∧ receipt.workerIds.Nodup ∧ 0 ∉ receipt.workerIds ∧
+    receipt.directRoutes = receipt.workerIds ∧ receipt.sessionRoutes.length = 4 ∧
+    receipt.completed = receipt.directRoutes.length + 2 * receipt.sessionRoutes.length) &&
+  receipt.sessionRoutes.all (fun pair => decide (pair.retained receipt.workerIds))
+
+theorem checkedTurnsRetained (receipt : HardAffinityReceipt) (accepted : receipt.valid = true)
+    (pair : TurnPair) (observed : pair ∈ receipt.sessionRoutes) : pair.retained receipt.workerIds := by
+  exact of_decide_eq_true ((List.all_eq_true.mp (Bool.and_eq_true_iff.mp accepted).2) pair observed)
+
 private def route : Decision := {
   requestKey := 7, nowNs := 1000000, maxAgeNs := 100000, minSavingsNs := 2000000,
   preferred := ⟨1, 0, 9⟩, alternative := ⟨2, 0, 3⟩ }

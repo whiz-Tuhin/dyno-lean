@@ -32,6 +32,25 @@ def expiry_trace():
 
 
 class DynoLeanTests(unittest.TestCase):
+    def test_hard_affinity_checks_workers_turns_and_completion_accounting(self):
+        workers = [2**63 + 3, 2**64 - 1]
+        turns = [{"firstWorkerId": worker, "returnWorkerId": worker} for worker in workers] * 2
+        receipt = {"kind": "deepseek-v41-flash-two-worker-routing-qualification", "workerIds": workers,
+                   "directRoutes": workers, "sessionRoutes": turns, "completed": 10}
+
+        code, verdict = self.check("check-hard-affinity", receipt)
+        self.assertEqual((code, verdict["status"]), (0, "accepted"))
+        self.assertEqual(verdict["details"], {"directWorkers": 2, "retainedSessions": 4, "completedRequests": 10})
+
+        switched = {"firstWorkerId": workers[0], "returnWorkerId": workers[1]}
+        unknown = {"firstWorkerId": 7, "returnWorkerId": 7}
+        for change in ({"sessionRoutes": [switched, *turns[1:]]}, {"sessionRoutes": [unknown, *turns[1:]]},
+                       {"directRoutes": workers[::-1]}, {"completed": 9},
+                       {"workerIds": [7, 7], "directRoutes": [7, 7], "sessionRoutes": [unknown] * 4}):
+            with self.subTest(change=change):
+                code, verdict = self.check("check-hard-affinity", {**receipt, **change})
+                self.assertEqual((code, verdict["reason"]), (1, "hard_affinity_receipt_mismatch"))
+
     def test_passive_timeline_rejects_submission_before_receive_consumption(self):
         work = {"schemaVersion": 1, "kind": "passive-handoff-workload", "offerIds": ["offer"]}
         row = {"offerId": "offer", "attemptId": "retry", "arrivalNs": 1, "publishedNs": 2, "consumedNs": 4,

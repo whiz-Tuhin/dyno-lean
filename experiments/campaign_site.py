@@ -782,8 +782,12 @@ def snapshot(state: Path) -> dict:
         status = f"Slurm {job['state'].lower()} · two TP2 workers and hard-affinity checks"
         if job["state"] == "PENDING" and tracker.get("reason") == "Priority":
             status = "Waiting for Slurm priority · two TP2 workers and hard-affinity checks"
-        if tracker.get("collection") == "checked":
-            status = "Checked · 10 requests finished, both workers responded and all 4 sessions kept their worker"
+        if tracker.get("collection") == "checked" and tracker.get("leanVerdict") == "accepted":
+            status = (f"Lean checked · {tracker['completedRequests']} requests finished · "
+                      f"{tracker['directWorkers']} workers responded · {tracker['retainedSessions']} sessions kept their worker")
+            job.update(recorded_receipt(f"deepseek-v41-routing-{job['jobId']}.json"))
+        if tracker.get("collection") == "rejected":
+            status = "Slurm completed · Lean rejected the routing receipt"
         if tracker.get("collection") == "failed":
             status = f"Slurm {job['state'].lower()} · routing qualification incomplete"
         hardware_checks.append({"title": "GB300 DeepSeek V4.1 Flash routing qualification", "status": status, **job})
