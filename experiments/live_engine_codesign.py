@@ -126,9 +126,11 @@ def request_body(model: str, row: dict) -> bytes:
 
 
 def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int,
-            capture_token_ids: bool = False) -> dict:
+            capture_token_ids: bool = False, *, capture_stream_details: bool = False) -> dict:
     first_ns = last_ns = None
     output = []
+    chunks = []
+    final_usage = None
 
     def received(at_ns, ids):
         nonlocal first_ns, last_ns
@@ -139,6 +141,14 @@ def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int,
             first_ns = at_ns
         last_ns = at_ns
         output.extend(ids)
+        if capture_stream_details:
+            chunks.append({"atUs": (at_ns - origin_ns) // 1000, "count": len(ids)})
+
+    def usage(value):
+        nonlocal final_usage
+        detail = value.get("prompt_tokens_details")
+        final_usage = {"promptTokens": value.get("prompt_tokens"),
+                       "cachedPromptTokens": detail.get("cached_tokens") if isinstance(detail, dict) else None}
 
     dispatch_ns = time.perf_counter_ns()
     status = "timeout"
@@ -146,7 +156,8 @@ def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int,
         conn = http.client.HTTPConnection(LOOPBACK, port, timeout=(stop_ns - dispatch_ns) / 1e9)
         try:
             reply = request(conn, body, on_tokens=received, deadline_ns=stop_ns,
-                            request_id=row["id"] if capture_token_ids else None)
+                            request_id=row["id"] if capture_token_ids else None,
+                            **({"on_usage": usage} if capture_stream_details else {}))
             finished = (reply["finish"] in ("length", "stop")
                         and reply["completionTokens"] == len(output) == row["outputTokens"])
             status = "completed" if finished else "failed"
@@ -168,6 +179,8 @@ def observe(port: int, row: dict, body: bytes, origin_ns: int, stop_ns: int,
             "terminalUs": relative_us(min(terminal_ns, stop_ns)),
             "dispatchDelayUs": relative_us(min(dispatch_ns, stop_ns)) - row["arrivalUs"],
             "tokenSha256": sha256(json_bytes(output)) if output else None,
+            **({"requestBodySha256": sha256(body), "tokenChunks": chunks, "streamUsage": final_usage}
+               if capture_stream_details else {}),
             **({"tokenIds": output} if capture_token_ids else {})}
 
 

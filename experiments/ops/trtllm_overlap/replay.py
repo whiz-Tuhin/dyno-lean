@@ -23,7 +23,7 @@ from experiments.ops.trtllm_smoke.serve import free_port, free_system_port, mode
 STAGE = Path(__file__).resolve().parent
 
 
-def window(port, plan) -> dict:
+def window(port, plan, *, observe_request=observe) -> dict:
     bodies = [request_body(plan["model"], row) for row in plan["requests"]]
     with ThreadPoolExecutor(max_workers=plan["concurrency"]) as pool:
         offered_utc_ns, origin = time.time_ns(), time.perf_counter_ns()
@@ -33,7 +33,7 @@ def window(port, plan) -> dict:
             remaining = origin + row["arrivalUs"] * 1000 - time.perf_counter_ns()
             if remaining > 0:
                 time.sleep(remaining / 1e9)
-            futures.append(pool.submit(observe, port, row, body, origin, cutoff, True))
+            futures.append(pool.submit(observe_request, port, row, body, origin, cutoff, True))
         rows = [future.result() for future in futures]
         remaining = cutoff - time.perf_counter_ns()
         if remaining > 0:
@@ -43,7 +43,7 @@ def window(port, plan) -> dict:
             "finishedMonotonicNs": time.perf_counter_ns(), "outcomes": rows}
 
 
-def run_phase(output, model_path, plan, plan_sha, phase, startup_timeout) -> dict:
+def run_phase(output, model_path, plan, plan_sha, phase, startup_timeout, *, capture_window=window) -> dict:
     mode = plan["modes"][phase[0]]
     config = "prefill-off.yaml" if phase[0] == "A" else "prefill-on.yaml"
     directory = output / phase
@@ -118,7 +118,7 @@ def run_phase(output, model_path, plan, plan_sha, phase, startup_timeout) -> dic
         if not witnessed or any(item.get("schedulerMode") != mode
                                 or type(item.get("numQueuedContextRequests")) is not int for item in witnessed):
             raise RuntimeError("installed scheduler or native metrics schema failed warmup mode proof")
-        loaded = window(port, plan)
+        loaded = capture_window(port, plan)
         if any(child.poll() is not None for child in children):
             raise RuntimeError("worker or frontend exited during the measured phase")
         time.sleep(.25)
@@ -137,7 +137,7 @@ def run_phase(output, model_path, plan, plan_sha, phase, startup_timeout) -> dic
     return {name: sha256((directory / name).read_bytes()) for name in names}
 
 
-def main() -> None:
+def main(*, capture_window=window, preflight=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, default=Path("/model"))
     parser.add_argument("--output", type=Path, default=Path("/output"))
@@ -160,14 +160,17 @@ def main() -> None:
                                     "--format=csv,noheader"], text=True).splitlines()
     if len(gpus) != plan["allocatedGpuCount"] or any("GB300" not in row for row in gpus):
         raise ValueError("expected one four-GPU GB300 allocation")
-    phases = {phase: run_phase(args.output, args.model_dir, plan, digest, phase, args.startup_timeout)
+    extra_launch = preflight(plan, args.output) if preflight is not None else {}
+    phases = {phase: run_phase(args.output, args.model_dir, plan, digest, phase, args.startup_timeout,
+                               capture_window=capture_window)
               for phase in plan["modeOrder"]}
     (args.output / "launch.json").write_bytes(json_bytes(
         {"schemaVersion": 1, "kind": "gb300-trtllm-prefill-overlap-launch", "planSha256": digest,
          "modeOrder": plan["modeOrder"], "slurmJobId": os.environ["SLURM_JOB_ID"],
          "node": platform.node(), "containerImage": plan["containerImage"],
          "stageManifestSha256": sha256((STAGE / "inputs.sha256").read_bytes()),
-         "modelConfigSha256": plan["modelConfigSha256"], "gpuInventory": gpus, "phases": phases}))
+         "modelConfigSha256": plan["modelConfigSha256"], "gpuInventory": gpus, "phases": phases,
+         **extra_launch}))
 
 
 if __name__ == "__main__":

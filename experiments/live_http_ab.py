@@ -96,7 +96,7 @@ def payloads(args, model: str, count: int, seed: int) -> list[bytes]:
     return bodies
 
 
-def request(conn: http.client.HTTPConnection, payload: bytes, *, on_tokens=None,
+def request(conn: http.client.HTTPConnection, payload: bytes, *, on_tokens=None, on_usage=None,
             deadline_ns: int | None = None, request_id: str | None = None) -> dict:
     start = time.perf_counter_ns()
     headers = {"Content-Type": "application/json"}
@@ -126,6 +126,8 @@ def request(conn: http.client.HTTPConnection, payload: bytes, *, on_tokens=None,
             raise RuntimeError(f"SSE error: {chunk['error']!r}")
         if chunk.get("usage"):
             output = chunk["usage"]["completion_tokens"]
+            if on_usage is not None:
+                on_usage(chunk["usage"])
         if (first is None or on_tokens is not None) and (ids := (chunk.get("nvext") or {}).get("completion_token_ids")):
             if first is None:
                 first = arrival
