@@ -137,13 +137,13 @@ def check_captures(job: dict, state: Path, captures: Path, scratch: Path) -> dic
     launch = json.loads(launch_raw)
     if (checked["slurmJobId"] != JOB_ID or checked["planSha256"] != PLAN_SHA
             or checked["status"] not in CHECKED or checked["phases"].keys() != set(ORDER)
-            or launch["node"] != job["node"]
+            or launch["node"] not in (job["node"], job["node"] + ".lyris.clusters.nvidia.com")
             or any(phase["leanVerdict"]["status"] != "accepted"
                    or phase["leanVerdict"]["details"]["offered"] != 720 for phase in checked["phases"].values())):
         raise ValueError("the checked result differs from the actual Slurm allocation or offered workload")
     return {**checked, "schemaVersion": 1, "kind": EXPERIMENT,
             "collection": "unengaged" if checked["status"] == UNENGAGED else "checked",
-            "node": launch["node"], "completedArms": len(checked["phases"]),
+            "node": job["node"], "runtimeHostname": launch["node"], "completedArms": len(checked["phases"]),
             "nativeLaunchSha256": sha256(launch_raw), "nativeCheckedSha256": sha256(raw),
             "stageManifestSha256": MANIFEST_SHA, "sourcePlanSha256": reference.SOURCE_PLAN_SHA256,
             "referenceSlurmJobId": "4083234", "referenceReceiptSha256": REFERENCE_SHA,
