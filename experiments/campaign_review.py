@@ -61,7 +61,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("dynamo-router-local-observation-cpu-mocker", "deepseek-v41-one-turn-affinity-guard",
+    "serving": ("deepseek-v41-ipc-publisher-cpu", "dynamo-router-local-observation-cpu-mocker", "deepseek-v41-one-turn-affinity-guard",
                 "deepseek-v41-routing-", "deepseek-v41-one-turn-affinity-native",
                 "deepseek-v41-frontend-pressure-cpu-mocker", "deepseek-v41-affinity-cpu-mocker-crossover", "kimi-k31-decode-affinity-executor-call",
                 "gb300-cohort-readiness-step-audit-",
@@ -90,6 +90,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "checkedPressureContrasts", "matchedTimingPairs", "loadedMinusIdleFirstTokenNs",
                   "sameWorkerMatchedCachePairs", "sameWorkerColdMinusWarmFirstTokenNs",
                   "checkedQualityCases", "coldRepeatableCases", "warmRepeatableCases", "coldWarmEqualCases", "qualityCases",
+                  "coldWarmFirstTokenDifferences", "sameSaltFirstTokenDifferences",
                   "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
@@ -117,7 +118,8 @@ def hardware_in_flight(state: Path) -> dict:
               for prefix in collect_early_receive.COHORTS}
     for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls", "vera-rubin-fixed-seed-issued",
                  "deepseek-v41-routing", "deepseek-v41-1017-crossover", "deepseek-v41-1017-event-residency",
-                 "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire", "deepseek-v41-1017-same-worker-quality"):
+                 "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire", "deepseek-v41-1017-event-ipc",
+                 "deepseek-v41-1017-same-worker-quality"):
         groups[name] = [name]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
@@ -152,6 +154,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",
         "deepseek-v41-routing-4097436.json",
+        "deepseek-v41-routing-4097632.json", "deepseek-v41-ipc-publisher-cpu.json",
         "deepseek-v41-affinity-cpu-mocker-crossover.json",
         "deepseek-v41-event-residency-cpu-mocker.json", "deepseek-v41-event-wire-cpu-mocker.json",
         "deepseek-v41-frontend-pressure-cpu-mocker.json",

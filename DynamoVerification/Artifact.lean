@@ -309,11 +309,16 @@ def checkSameWorkerQuality (input : Json) : Verdict :=
       let outcomes := checked.map fun (trial, result) => Json.mkObj [
         ("workerId", toJson trial.worker), ("promptTokens", toJson trial.promptTokens), ("seed", toJson trial.seed),
         ("coldRepeatable", toJson result.coldRepeatable), ("warmRepeatable", toJson result.warmRepeatable),
-        ("coldWarmEqual", toJson result.coldWarmEqual)]
+        ("coldWarmEqual", toJson result.coldWarmEqual),
+        ("coldWarmFirstTokenDifferences", toJson result.coldWarmFirstTokenDifferences),
+        ("sameSaltFirstTokenDifferences", toJson result.sameSaltFirstTokenDifferences)]
       let details := [("offeredQualityCases", toJson receipt.cases.length), ("checkedQualityCases", toJson checked.length),
         ("coldRepeatableCases", toJson (checked.filter (·.2.coldRepeatable)).length),
         ("warmRepeatableCases", toJson (checked.filter (·.2.warmRepeatable)).length),
-        ("coldWarmEqualCases", toJson (checked.filter (·.2.coldWarmEqual)).length), ("qualityCases", toJson outcomes)]
+        ("coldWarmEqualCases", toJson (checked.filter (·.2.coldWarmEqual)).length),
+        ("coldWarmFirstTokenDifferences", toJson (checked.map (·.2.coldWarmFirstTokenDifferences)).sum),
+        ("sameSaltFirstTokenDifferences", toJson (checked.map (·.2.sameSaltFirstTokenDifferences)).sum),
+        ("qualityCases", toJson outcomes)]
       if checked.length == receipt.cases.length then
         ⟨.accepted, "same_worker_quality_cases_checked", details, none⟩
       else

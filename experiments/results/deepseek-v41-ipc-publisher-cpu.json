@@ -1,0 +1,23 @@
+{
+  "kind": "pinned-vllm-kv-transport-cpu-control",
+  "publisherSha256": "53f7eaa2363672623d56e862ea663248f22246b785d4db0ec8e4b3bf5fa8069f",
+  "nativeRelaySha256": "abc31e0f8dc8cf348194001737b5350ae3be890b16269cdbd7b22d78d6289a60",
+  "arms": {
+    "tcpLoopback": {
+      "publisherListens": false,
+      "subscriberHandshake": false,
+      "socketPresent": null,
+      "wireStores": 0,
+      "nativeRelayWorkerId": 11260335506067924296,
+      "nativeRelayStores": 0
+    },
+    "privateIpc": {
+      "publisherListens": true,
+      "subscriberHandshake": true,
+      "socketPresent": true,
+      "wireStores": 1,
+      "nativeRelayWorkerId": 11260335506067924296,
+      "nativeRelayStores": 1
+    }
+  }
+}

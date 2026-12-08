@@ -23,6 +23,8 @@ structure Comparison where
   coldRepeatable : Bool
   warmRepeatable : Bool
   coldWarmEqual : Bool
+  coldWarmFirstTokenDifferences : Nat
+  sameSaltFirstTokenDifferences : Nat
 
 def Case.controlled (trial : Case) : Bool :=
   match trial.samples with
@@ -44,7 +46,11 @@ def Case.comparison (trial : Case) : Option Comparison := do
   if 0 < warmReuse ∧ warmReuse ≤ trial.promptTokens ∧ warmB.reused = some warmReuse ∧
       coldA.reused = some 0 ∧ coldB.reused = some 0 ∧ coldC.reused = some 0 ∧
       [cold1, cold2, cold3, warm1, warm2].all (fun output => decide (0 < output.length ∧ output.length ≤ 8)) then
-    some ⟨cold1 == cold2 && cold1 == cold3, warm1 == warm2, cold1 == warm1⟩
+    let warm := [warm1, warm2]
+    let divergent := fun cold => (warm.filter (fun output => output.head? != cold.head?)).length
+    let sameSalt := divergent cold1
+    some ⟨cold1 == cold2 && cold1 == cold3, warm1 == warm2, cold1 == warm1,
+      sameSalt + divergent cold2 + divergent cold3, sameSalt⟩
   else none
 
 def Receipt.controlled (receipt : Receipt) : Bool :=

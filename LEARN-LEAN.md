@@ -164,6 +164,21 @@ flowchart LR
 
 Lean checks the recorded worker and rank IDs, three cached blocks in both views, four bookings only in the serving view, and zero bookings after the requests finish. It also checks that the worker returned eight tokens on each request. Try changing the observer's busy count from zero to four in a copy of the receipt's `receipt` object and run `dyno-lean check-router-local-observation` on that object. The result becomes `inconclusive` because the observations no longer establish that only the serving router sees the load. This tells us where to read a decision input. The size of a serving gain needs a matched GPU run. [Recorded observations](experiments/results/dynamo-router-local-observation-cpu-mocker.json)
 
+### How can a warm worker look cold to the router?
+
+vLLM can reuse cached tokens even when its event publisher has no connection to Dynamo. On GB300, vLLM reported 384 cached tokens for each of four prefixes while the router saw zero blocks. We opened the exact vLLM build's publisher source and found that a literal TCP loopback address tells it to connect. Dynamo also connects. A private Unix socket tells the publisher to listen, giving Dynamo a place to connect. On CPU, that one change took the same test store from no handshake or relay delivery to one observed handshake and one delivered store. The GPU run also needs to check that the received events describe the blocks vLLM actually reuses. [CPU transport comparison](experiments/results/deepseek-v41-ipc-publisher-cpu.json) · [GB300 cache miss receipt](experiments/results/deepseek-v41-routing-4097436.json)
+
+```mermaid
+flowchart LR
+    VA[vLLM publisher] -->|Tries to connect| X[Address with no listener]
+    DA[Dynamo relay] -->|Tries to connect| X
+    VB[vLLM publisher] -->|Listens on| U[Private Unix socket]
+    DB[Dynamo relay] -->|Connects to| U
+    U -->|Carries cached-block events| R[Router index]
+```
+
+**Try it.** In a scratch copy of the GB300 receipt, find `wireAttribution` and `leanVerdict`. Explain how the wire capture can be incomplete while Lean still rejects the residency claim. The Lean check compares the pinned worker's actual reuse and the router's view. The connection observations narrow down where those views diverge.
+
 ### What can go wrong when the router acts on load?
 
 ```mermaid

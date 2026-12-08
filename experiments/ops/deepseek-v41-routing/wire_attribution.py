@@ -33,7 +33,13 @@ def relay_counters(rows):
     return workers.pop(), values
 
 
-def classify_seed(case, source_pairs, connected_ports):
+def publisher_address(capture):
+    if "endpoint" in capture:
+        return capture["endpoint"]
+    return capture["port"]
+
+
+def classify_seed(case, source_pairs, connected_publishers):
     seeded = case["seedWorkerId"]
     observations = {}
     for stamp in ("wireBefore", "wireSeed"):
@@ -47,12 +53,16 @@ def classify_seed(case, source_pairs, connected_ports):
         return {"stage": "unknown_worker_relay_counters", "workerId": seeded}
 
     publisher = source_pairs.get(port)
-    capture = next((row for row in case["wireSeed"]["publisherCaptures"] if row["port"] == publisher), None)
-    prior_capture = next((row for row in case["wireBefore"]["publisherCaptures"] if row["port"] == publisher), None)
-    if (capture is None or prior_capture is None or publisher not in connected_ports or
-            capture["captureTruncated"] or prior_capture["captureTruncated"] or case["seedTargetWorkerId"] != seeded or
+    capture = next((row for row in case["wireSeed"]["publisherCaptures"] if publisher_address(row) == publisher), None)
+    prior_capture = next((row for row in case["wireBefore"]["publisherCaptures"] if publisher_address(row) == publisher), None)
+    if (capture is None or prior_capture is None or capture["captureTruncated"] or prior_capture["captureTruncated"] or
+            case["seedTargetWorkerId"] != seeded or
             not case["wireBefore"]["seenNs"] <= case["seedIssuedNs"] <= case["after"]["seenNs"] <= case["wireSeed"]["seenNs"]):
         return {"stage": "incomplete_wire_capture", "workerId": seeded}
+    if publisher not in connected_publishers:
+        missing = all(row.get("socketPresent") is False and not row["frames"] and not row["monitorEvents"]
+                      for row in (prior_capture, capture))
+        return {"stage": "publisher_socket_not_present" if missing else "incomplete_wire_capture", "workerId": seeded}
     if any(key not in now or now[key] < value for key, value in original.items()):
         return {"stage": "relay_counter_reset", "workerId": seeded}
 
@@ -82,25 +92,26 @@ def classify_seed(case, source_pairs, connected_ports):
         stage = "index_matches_engine_reuse"
     else:
         stage = "partial_evidence"
-    return {"stage": stage, "workerId": seeded, "publicationPort": publisher, "rawStores": raw_stores,
+    endpoint_key = "publicationPort" if isinstance(publisher, int) else "publicationEndpoint"
+    return {"stage": stage, "workerId": seeded, endpoint_key: publisher, "rawStores": raw_stores,
             "relayReceivedStores": relay_received, "relayAcceptedStores": relay_accepted,
             "relayFilterReasons": filtered, "relayConversionIssues": failed, "indexedDeviceBlocks": index_blocks,
             "engineCachedTokens": reused, "indexSeenNs": case["after"]["seenNs"],
             "relaySeenNs": next(row["seenNs"] for row in case["wireSeed"]["bridgeMetrics"] if row["port"] == port)}
 
 
-def update_connections(capture, connected_ports):
+def update_connections(capture, connected_publishers):
     for source in capture["publisherCaptures"]:
         for event in source["monitorEvents"]:
             if event == HANDSHAKE_SUCCEEDED:
-                connected_ports.add(source["port"])
+                connected_publishers.add(publisher_address(source))
             elif event == DISCONNECTED:
-                connected_ports.discard(source["port"])
+                connected_publishers.discard(publisher_address(source))
 
 
 def analyze(receipt):
     startup = receipt["wireStartup"]
-    source_pairs = {metrics["port"]: publisher["port"] for metrics, publisher in
+    source_pairs = {metrics["port"]: publisher_address(publisher) for metrics, publisher in
                     zip(startup["bridgeMetrics"], startup["publisherCaptures"], strict=True)}
     connected = set()
     update_connections(startup, connected)
@@ -108,7 +119,7 @@ def analyze(receipt):
     for case in receipt["cases"]:
         update_connections(case["wireBefore"], connected)
         # A connecting or disconnecting subscriber cannot support a negative observation in this interval.
-        stable = connected - {row["port"] for row in case["wireSeed"]["publisherCaptures"] if row["monitorEvents"]}
+        stable = connected - {publisher_address(row) for row in case["wireSeed"]["publisherCaptures"] if row["monitorEvents"]}
         findings.append(classify_seed(case, source_pairs, stable))
         update_connections(case["wireSeed"], connected)
     return {"stages": dict(Counter(row["stage"] for row in findings)), "cases": findings}

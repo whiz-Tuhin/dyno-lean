@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+from pathlib import Path
 from time import monotonic_ns
 from urllib.error import URLError
 from urllib.request import urlopen
@@ -61,16 +62,16 @@ def bridge_metrics(ports):
 class EventTap:
     """A read-only subscriber to each engine's original loopback publisher."""
 
-    def __init__(self, publisher_ports, metrics_ports):
+    def __init__(self, publisher_endpoints, metrics_ports):
         self.context = zmq.asyncio.Context()
         self.metrics_ports = metrics_ports
         self.sources = []
-        for port in publisher_ports:
+        for endpoint in publisher_endpoints:
             subscriber = self.context.socket(zmq.SUB)
             subscriber.setsockopt(zmq.SUBSCRIBE, b"")
             monitor = subscriber.get_monitor_socket(events=zmq.EVENT_HANDSHAKE_SUCCEEDED | zmq.EVENT_DISCONNECTED)
-            subscriber.connect(f"tcp://127.0.0.1:{port}")
-            self.sources.append((port, subscriber, monitor))
+            subscriber.connect(endpoint)
+            self.sources.append((endpoint, subscriber, monitor))
 
     def close(self):
         for _, subscriber, monitor in self.sources:
@@ -81,14 +82,17 @@ class EventTap:
 
     async def snapshot(self):
         capture = []
-        for port, subscriber, monitor in self.sources:
+        for endpoint, subscriber, monitor in self.sources:
             events = []
             while await monitor.poll(timeout=0):
                 events.append(int(parse_monitor_message(await monitor.recv_multipart())["event"]))
             frames = []
             while len(frames) < 128 and await subscriber.poll(timeout=0):
                 frames.append(describe_frame(await subscriber.recv_multipart()))
-            capture.append({"port": port, "monitorEvents": events, "frames": frames,
-                            "captureTruncated": bool(await subscriber.poll(timeout=0))})
+            row = {"endpoint": endpoint, "monitorEvents": events, "frames": frames,
+                   "captureTruncated": bool(await subscriber.poll(timeout=0))}
+            if endpoint.startswith("ipc://"):
+                row["socketPresent"] = Path(endpoint.removeprefix("ipc://")).is_socket()
+            capture.append(row)
         counters = await asyncio.to_thread(bridge_metrics, self.metrics_ports)
         return {"seenNs": monotonic_ns(), "publisherCaptures": capture, "bridgeMetrics": counters}

@@ -785,6 +785,7 @@ def snapshot(state: Path) -> dict:
         ("deepseek-v41-1017-crossover.json", "GB300 DeepSeek V4.1 Flash 1017 affinity crossover", "two TP2 workers with bound and unbound turns"),
         ("deepseek-v41-1017-event-residency.json", "GB300 DeepSeek V4.1 Flash 1017 KV event audit", "event index versus pinned worker cache reuse"),
         ("deepseek-v41-1017-event-wire.json", "GB300 DeepSeek V4.1 Flash 1017 KV wire capture", "raw vLLM frames, Dynamo relay counters and router overlap"),
+        ("deepseek-v41-1017-event-ipc.json", "GB300 DeepSeek V4.1 Flash 1017 private KV event socket", "vLLM IPC listener, raw store events and router-to-engine residency"),
         ("deepseek-v41-1017-native-pressure.json", "GB300 DeepSeek V4.1 Flash 1017 load calibration", "alternating pinned load and native vLLM counters"),
         ("deepseek-v41-1017-same-worker-quality.json", "GB300 DeepSeek V4.1 Flash 1017 quality controls", "same-worker cold and warm output repeats with default and fixed seeds"),
     ):
@@ -792,7 +793,8 @@ def snapshot(state: Path) -> dict:
         if not job:
             continue
         tracker = read(state / tracker_name)
-        wire_capture = tracker_name == "deepseek-v41-1017-event-wire.json"
+        ipc_capture = tracker_name == "deepseek-v41-1017-event-ipc.json"
+        wire_capture = ipc_capture or tracker_name == "deepseek-v41-1017-event-wire.json"
         residency = tracker_name == "deepseek-v41-1017-event-residency.json" or wire_capture
         native_pressure = tracker_name == "deepseek-v41-1017-native-pressure.json"
         native_quality = tracker_name == "deepseek-v41-1017-same-worker-quality.json"
@@ -810,6 +812,10 @@ def snapshot(state: Path) -> dict:
                 status = (f"Lean checked · {tracker['checkedQualityCases']} same-worker controls · "
                           f"cold repeatable in {tracker['coldRepeatableCases']} · warm repeatable in {tracker['warmRepeatableCases']} · "
                           f"cold and warm matched in {tracker['coldWarmEqualCases']}")
+                quality = read(campaign_dashboard.RESULTS / f"deepseek-v41-routing-{job['jobId']}.json")
+                details = quality.get("leanVerdict", {}).get("details", {})
+                if type(first_drift := details.get("sameSaltFirstTokenDifferences")) is int:
+                    status += f" · first-token drift in {first_drift}/{2 * tracker['checkedQualityCases']} same-salt contrasts"
             else:
                 status = (f"Lean checked · {tracker['completedRequests']} requests finished · "
                           f"{tracker['directWorkers']} workers responded · {tracker['retainedSessions']} sessions kept their worker")
@@ -865,8 +871,12 @@ def snapshot(state: Path) -> dict:
                 status += " · stores captured in 4/4 windows without a matching relay count"
             if wire_stages.get("incomplete_wire_capture") == 4:
                 status += " · wire capture incomplete in 4/4 windows"
+            if wire_stages.get("publisher_socket_not_present") == 4:
+                status += " · publisher socket missing in all 4 seed windows"
         if job["state"] in {"PENDING", "RUNNING"}:
-            if wire_capture and wire_control.get("status") == "passed" and wire_control.get("checkedSeeds") == 4:
+            if ipc_capture and (campaign_dashboard.RESULTS / "deepseek-v41-ipc-publisher-cpu.json").is_file():
+                status += " · pinned CPU publisher reached the native relay through IPC"
+            elif wire_capture and wire_control.get("status") == "passed" and wire_control.get("checkedSeeds") == 4:
                 status += " · CPU Mocker wire capture matched in 4/4 controls"
             elif (residency and not wire_capture and pressure_verdict.get("status") == "accepted" and
                     pressure_verdict.get("details", {}).get("matchedTimingPairs") == 4):

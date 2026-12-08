@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 from time import monotonic_ns
 
-from probe import BASE, ENDPOINT, OUTPUT, WORKER_ARGS, send, wait_workers
+from probe import BASE, ENDPOINT, OUTPUT, WORKER_ARGS, kv_event_endpoint, send, wait_workers
 
 
 async def overlap(router, tokens):
@@ -71,7 +71,7 @@ async def main():
     if Path("/bench/wire.enabled").is_file():
         from kv_wire import EventTap
 
-        wire = EventTap((20080, 20081), (8081, 8082))
+        wire = EventTap(tuple(kv_event_endpoint(index) for index in range(2)), (8081, 8082))
     try:
         members = sorted(await wait_workers([int(arg) for arg in sys.argv[1:]], model, base=BASE))
         result = await audit(members, partial(send, model=model), block_size=128, wire=wire)

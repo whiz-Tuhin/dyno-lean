@@ -47,6 +47,10 @@ frontend_kv=(--no-router-kv-events)
 worker_kv=()
 driver=/bench/probe.py
 if [[ -f /bench/residency.enabled ]]; then
+    # The pinned vLLM PUB binds IPC but connects to a literal TCP loopback address.
+    # All workers, the Dynamo relay and the tap share this private container directory.
+    export DYN_LEAN_KV_SOCKET_DIR="$overlay/kv-events"
+    mkdir "$DYN_LEAN_KV_SOCKET_DIR"
     frontend_kv=(--router-kv-events --kv-cache-block-size 128)
     worker_kv=(--kv-events)
     driver=/bench/residency.py

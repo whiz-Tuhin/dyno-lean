@@ -19,11 +19,16 @@ OUTPUT = Path("/output")
 WORKER_ARGS = Path("/bench/worker-args.json")
 
 
+def kv_event_endpoint(index):
+    directory = Path(os.environ["DYN_LEAN_KV_SOCKET_DIR"])
+    return f"ipc://{directory / f'worker-{index}.sock'}"
+
+
 def worker(index, *, kv_events=False):
     argv = json.loads(WORKER_ARGS.read_text())
     argv.extend(["--endpoint", ENDPOINT, "--dump-config-to", str(OUTPUT / f"worker-{index}.json")])
     if kv_events:
-        config = {"publisher": "zmq", "topic": "kv-events", "endpoint": f"tcp://127.0.0.1:{20080 + index}",
+        config = {"publisher": "zmq", "topic": "kv-events", "endpoint": kv_event_endpoint(index),
                   "enable_kv_cache_events": True}
         argv.extend(["--kv-events-config", json.dumps(config)])
     os.execv(sys.executable, [sys.executable, "-m", "dynamo.vllm", *argv])

@@ -1,0 +1,1083 @@
+{
+  "kind": "deepseek-v41-same-worker-quality-checked",
+  "slurmJobId": "4097632",
+  "rawReceiptSha256": "3e8dc7106465800e74a0d95e7568ec6cc274f432c6c211293fd45903af4c30b9",
+  "leanVerdict": {
+    "details": {
+      "checkedQualityCases": 8,
+      "coldRepeatableCases": 1,
+      "coldWarmEqualCases": 0,
+      "coldWarmFirstTokenDifferences": 48,
+      "offeredQualityCases": 8,
+      "qualityCases": [
+        {
+          "coldRepeatable": false,
+          "coldWarmEqual": false,
+          "coldWarmFirstTokenDifferences": 6,
+          "promptTokens": 513,
+          "sameSaltFirstTokenDifferences": 2,
+          "seed": null,
+          "warmRepeatable": false,
+          "workerId": 4559356121214561723
+        },
+        {
+          "coldRepeatable": true,
+          "coldWarmEqual": false,
+          "coldWarmFirstTokenDifferences": 6,
+          "promptTokens": 513,
+          "sameSaltFirstTokenDifferences": 2,
+          "seed": 7,
+          "warmRepeatable": false,
+          "workerId": 4559356121214561723
+        },
+        {
+          "coldRepeatable": false,
+          "coldWarmEqual": false,
+          "coldWarmFirstTokenDifferences": 6,
+          "promptTokens": 8193,
+          "sameSaltFirstTokenDifferences": 2,
+          "seed": null,
+          "warmRepeatable": false,
+          "workerId": 4559356121214561723
+        },
+        {
+          "coldRepeatable": false,
+          "coldWarmEqual": false,
+          "coldWarmFirstTokenDifferences": 6,
+          "promptTokens": 8193,
+          "sameSaltFirstTokenDifferences": 2,
+          "seed": 7,
+          "warmRepeatable": false,
+          "workerId": 4559356121214561723
+        },
+        {
+          "coldRepeatable": false,
+          "coldWarmEqual": false,
+          "coldWarmFirstTokenDifferences": 6,
+          "promptTokens": 513,
+          "sameSaltFirstTokenDifferences": 2,
+          "seed": null,
+          "warmRepeatable": true,
+          "workerId": 6263816934777359419
+        },
+        {
+          "coldRepeatable": false,
+          "coldWarmEqual": false,
+          "coldWarmFirstTokenDifferences": 6,
+          "promptTokens": 513,
+          "sameSaltFirstTokenDifferences": 2,
+          "seed": 7,
+          "warmRepeatable": false,
+          "workerId": 6263816934777359419
+        },
+        {
+          "coldRepeatable": false,
+          "coldWarmEqual": false,
+          "coldWarmFirstTokenDifferences": 6,
+          "promptTokens": 8193,
+          "sameSaltFirstTokenDifferences": 2,
+          "seed": null,
+          "warmRepeatable": false,
+          "workerId": 6263816934777359419
+        },
+        {
+          "coldRepeatable": false,
+          "coldWarmEqual": false,
+          "coldWarmFirstTokenDifferences": 6,
+          "promptTokens": 8193,
+          "sameSaltFirstTokenDifferences": 2,
+          "seed": 7,
+          "warmRepeatable": false,
+          "workerId": 6263816934777359419
+        }
+      ],
+      "sameSaltFirstTokenDifferences": 16,
+      "warmRepeatableCases": 1
+    },
+    "reason": "same_worker_quality_cases_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "checkedQualityCases": 8,
+  "coldRepeatableCases": 1,
+  "coldWarmEqualCases": 0,
+  "offeredQualityCases": 8,
+  "qualityCases": [
+    {
+      "coldRepeatable": false,
+      "coldWarmEqual": false,
+      "coldWarmFirstTokenDifferences": 6,
+      "promptTokens": 513,
+      "sameSaltFirstTokenDifferences": 2,
+      "seed": null,
+      "warmRepeatable": false,
+      "workerId": 4559356121214561723
+    },
+    {
+      "coldRepeatable": true,
+      "coldWarmEqual": false,
+      "coldWarmFirstTokenDifferences": 6,
+      "promptTokens": 513,
+      "sameSaltFirstTokenDifferences": 2,
+      "seed": 7,
+      "warmRepeatable": false,
+      "workerId": 4559356121214561723
+    },
+    {
+      "coldRepeatable": false,
+      "coldWarmEqual": false,
+      "coldWarmFirstTokenDifferences": 6,
+      "promptTokens": 8193,
+      "sameSaltFirstTokenDifferences": 2,
+      "seed": null,
+      "warmRepeatable": false,
+      "workerId": 4559356121214561723
+    },
+    {
+      "coldRepeatable": false,
+      "coldWarmEqual": false,
+      "coldWarmFirstTokenDifferences": 6,
+      "promptTokens": 8193,
+      "sameSaltFirstTokenDifferences": 2,
+      "seed": 7,
+      "warmRepeatable": false,
+      "workerId": 4559356121214561723
+    },
+    {
+      "coldRepeatable": false,
+      "coldWarmEqual": false,
+      "coldWarmFirstTokenDifferences": 6,
+      "promptTokens": 513,
+      "sameSaltFirstTokenDifferences": 2,
+      "seed": null,
+      "warmRepeatable": true,
+      "workerId": 6263816934777359419
+    },
+    {
+      "coldRepeatable": false,
+      "coldWarmEqual": false,
+      "coldWarmFirstTokenDifferences": 6,
+      "promptTokens": 513,
+      "sameSaltFirstTokenDifferences": 2,
+      "seed": 7,
+      "warmRepeatable": false,
+      "workerId": 6263816934777359419
+    },
+    {
+      "coldRepeatable": false,
+      "coldWarmEqual": false,
+      "coldWarmFirstTokenDifferences": 6,
+      "promptTokens": 8193,
+      "sameSaltFirstTokenDifferences": 2,
+      "seed": null,
+      "warmRepeatable": false,
+      "workerId": 6263816934777359419
+    },
+    {
+      "coldRepeatable": false,
+      "coldWarmEqual": false,
+      "coldWarmFirstTokenDifferences": 6,
+      "promptTokens": 8193,
+      "sameSaltFirstTokenDifferences": 2,
+      "seed": 7,
+      "warmRepeatable": false,
+      "workerId": 6263816934777359419
+    }
+  ],
+  "warmRepeatableCases": 1,
+  "receipt": {
+    "schemaVersion": 1,
+    "kind": "deepseek-same-worker-quality-controls",
+    "servedModel": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "workerIds": [
+      4559356121214561723,
+      6263816934777359419
+    ],
+    "engineWorkerPortWitnesses": [
+      {
+        "targetWorkerId": 4559356121214561723,
+        "responseWorkerId": 4559356121214561723,
+        "before": [
+          {
+            "port": 8081,
+            "startedNs": 217748217882362,
+            "seenNs": 217748267563443,
+            "completed": 1,
+            "waiting": 0,
+            "running": 0
+          },
+          {
+            "port": 8082,
+            "startedNs": 217748267879285,
+            "seenNs": 217748316455207,
+            "completed": 1,
+            "waiting": 0,
+            "running": 0
+          }
+        ],
+        "after": [
+          {
+            "port": 8081,
+            "startedNs": 217748392856603,
+            "seenNs": 217748440146148,
+            "completed": 1,
+            "waiting": 0,
+            "running": 0
+          },
+          {
+            "port": 8082,
+            "startedNs": 217748440445446,
+            "seenNs": 217748487895792,
+            "completed": 2,
+            "waiting": 0,
+            "running": 0
+          }
+        ],
+        "port": 8082
+      },
+      {
+        "targetWorkerId": 4559356121214561723,
+        "responseWorkerId": 4559356121214561723,
+        "before": [
+          {
+            "port": 8081,
+            "startedNs": 217748488213427,
+            "seenNs": 217748535285050,
+            "completed": 1,
+            "waiting": 0,
+            "running": 0
+          },
+          {
+            "port": 8082,
+            "startedNs": 217748535581564,
+            "seenNs": 217748582529795,
+            "completed": 2,
+            "waiting": 0,
+            "running": 0
+          }
+        ],
+        "after": [
+          {
+            "port": 8081,
+            "startedNs": 217748653668882,
+            "seenNs": 217748701046971,
+            "completed": 1,
+            "waiting": 0,
+            "running": 0
+          },
+          {
+            "port": 8082,
+            "startedNs": 217748701346493,
+            "seenNs": 217748748678823,
+            "completed": 3,
+            "waiting": 0,
+            "running": 0
+          }
+        ],
+        "port": 8082
+      },
+      {
+        "targetWorkerId": 6263816934777359419,
+        "responseWorkerId": 6263816934777359419,
+        "before": [
+          {
+            "port": 8081,
+            "startedNs": 217748748985129,
+            "seenNs": 217748796020624,
+            "completed": 1,
+            "waiting": 0,
+            "running": 0
+          },
+          {
+            "port": 8082,
+            "startedNs": 217748796318194,
+            "seenNs": 217748843420794,
+            "completed": 3,
+            "waiting": 0,
+            "running": 0
+          }
+        ],
+        "after": [
+          {
+            "port": 8081,
+            "startedNs": 217748910882415,
+            "seenNs": 217748958502170,
+            "completed": 2,
+            "waiting": 0,
+            "running": 0
+          },
+          {
+            "port": 8082,
+            "startedNs": 217748958799900,
+            "seenNs": 217749005809379,
+            "completed": 3,
+            "waiting": 0,
+            "running": 0
+          }
+        ],
+        "port": 8081
+      },
+      {
+        "targetWorkerId": 6263816934777359419,
+        "responseWorkerId": 6263816934777359419,
+        "before": [
+          {
+            "port": 8081,
+            "startedNs": 217749006121093,
+            "seenNs": 217749053255021,
+            "completed": 2,
+            "waiting": 0,
+            "running": 0
+          },
+          {
+            "port": 8082,
+            "startedNs": 217749053552079,
+            "seenNs": 217749100458230,
+            "completed": 3,
+            "waiting": 0,
+            "running": 0
+          }
+        ],
+        "after": [
+          {
+            "port": 8081,
+            "startedNs": 217749167045701,
+            "seenNs": 217749214103980,
+            "completed": 3,
+            "waiting": 0,
+            "running": 0
+          },
+          {
+            "port": 8082,
+            "startedNs": 217749214401742,
+            "seenNs": 217749261264244,
+            "completed": 3,
+            "waiting": 0,
+            "running": 0
+          }
+        ],
+        "port": 8081
+      }
+    ],
+    "cases": [
+      {
+        "targetWorkerId": 4559356121214561723,
+        "promptTokens": 513,
+        "seed": null,
+        "samples": [
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-513-None-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 31410010,
+            "nativeTokens": [
+              982,
+              553,
+              271,
+              7230,
+              734,
+              223,
+              553,
+              940
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-0-513-None-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 512,
+            "firstTokenNs": 29007690,
+            "nativeTokens": [
+              223,
+              18,
+              11,
+              875,
+              528,
+              1915,
+              223,
+              2204
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-513-None-b",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 34693906,
+            "nativeTokens": [
+              539,
+              32,
+              1955,
+              1955,
+              1955,
+              1955,
+              1955,
+              1955
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-0-513-None-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 512,
+            "firstTokenNs": 28506470,
+            "nativeTokens": [
+              223,
+              18,
+              11,
+              875,
+              775,
+              1915,
+              223,
+              2204
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-513-None-c",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 34405487,
+            "nativeTokens": [
+              539,
+              32,
+              539,
+              32,
+              539,
+              32,
+              539,
+              32
+            ]
+          }
+        ]
+      },
+      {
+        "targetWorkerId": 4559356121214561723,
+        "promptTokens": 513,
+        "seed": 7,
+        "samples": [
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-513-7-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 33713131,
+            "nativeTokens": [
+              46,
+              32,
+              46,
+              32,
+              46,
+              32,
+              46,
+              32
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-0-513-7-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 512,
+            "firstTokenNs": 33693994,
+            "nativeTokens": [
+              223,
+              18,
+              11,
+              875,
+              528,
+              1915,
+              223,
+              4339
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-513-7-b",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 28604807,
+            "nativeTokens": [
+              46,
+              32,
+              46,
+              32,
+              46,
+              32,
+              46,
+              32
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-0-513-7-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 512,
+            "firstTokenNs": 34234478,
+            "nativeTokens": [
+              223,
+              18,
+              11,
+              875,
+              775,
+              1915,
+              223,
+              2204
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-513-7-c",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 34708785,
+            "nativeTokens": [
+              46,
+              32,
+              46,
+              32,
+              46,
+              32,
+              46,
+              32
+            ]
+          }
+        ]
+      },
+      {
+        "targetWorkerId": 4559356121214561723,
+        "promptTokens": 8193,
+        "seed": null,
+        "samples": [
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-8193-None-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 147268510,
+            "nativeTokens": [
+              96,
+              30,
+              4799,
+              47,
+              201,
+              32,
+              96,
+              30
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-0-8193-None-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 8192,
+            "firstTokenNs": 36769183,
+            "nativeTokens": [
+              223,
+              18,
+              11,
+              875,
+              775,
+              1915,
+              37481,
+              28
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-8193-None-b",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 134496038,
+            "nativeTokens": [
+              96,
+              30,
+              47,
+              3,
+              47,
+              3,
+              47,
+              3
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-0-8193-None-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 8192,
+            "firstTokenNs": 35568887,
+            "nativeTokens": [
+              1
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-8193-None-c",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 142139835,
+            "nativeTokens": [
+              47,
+              32,
+              47,
+              32,
+              47,
+              32,
+              47,
+              32
+            ]
+          }
+        ]
+      },
+      {
+        "targetWorkerId": 4559356121214561723,
+        "promptTokens": 8193,
+        "seed": 7,
+        "samples": [
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-8193-7-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 136811414,
+            "nativeTokens": [
+              47,
+              32,
+              47,
+              32,
+              47,
+              32,
+              47,
+              32
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-0-8193-7-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 8192,
+            "firstTokenNs": 35233268,
+            "nativeTokens": [
+              223,
+              18,
+              16,
+              23,
+              11,
+              1354,
+              223,
+              19
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-8193-7-b",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 135251467,
+            "nativeTokens": [
+              539,
+              32,
+              539,
+              32,
+              1823,
+              223,
+              5640,
+              4498
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-0-8193-7-a",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 8192,
+            "firstTokenNs": 31353786,
+            "nativeTokens": [
+              1
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-0-8193-7-c",
+            "workerId": 4559356121214561723,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 142045530,
+            "nativeTokens": [
+              47,
+              32,
+              47,
+              32,
+              47,
+              32,
+              47,
+              32
+            ]
+          }
+        ]
+      },
+      {
+        "targetWorkerId": 6263816934777359419,
+        "promptTokens": 513,
+        "seed": null,
+        "samples": [
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-513-None-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 32921029,
+            "nativeTokens": [
+              982,
+              553,
+              271,
+              19,
+              271,
+              20,
+              271,
+              21
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-1-513-None-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 512,
+            "firstTokenNs": 30281362,
+            "nativeTokens": [
+              223,
+              18,
+              11,
+              875,
+              775,
+              1915,
+              2052,
+              270
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-513-None-b",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 29452140,
+            "nativeTokens": [
+              539,
+              32,
+              539,
+              32,
+              539,
+              32,
+              539,
+              32
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-1-513-None-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 512,
+            "firstTokenNs": 34467728,
+            "nativeTokens": [
+              223,
+              18,
+              11,
+              875,
+              775,
+              1915,
+              2052,
+              270
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-513-None-c",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 29470445,
+            "nativeTokens": [
+              46,
+              32,
+              46,
+              32,
+              46,
+              32,
+              46,
+              32
+            ]
+          }
+        ]
+      },
+      {
+        "targetWorkerId": 6263816934777359419,
+        "promptTokens": 513,
+        "seed": 7,
+        "samples": [
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-513-7-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 34495184,
+            "nativeTokens": [
+              46,
+              32,
+              46,
+              32,
+              46,
+              32,
+              46,
+              32
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-1-513-7-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 512,
+            "firstTokenNs": 34538991,
+            "nativeTokens": [
+              223,
+              18,
+              11,
+              875,
+              528,
+              855,
+              343,
+              67
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-513-7-b",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 35708728,
+            "nativeTokens": [
+              539,
+              32,
+              539,
+              32,
+              539,
+              32,
+              539,
+              32
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-1-513-7-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 512,
+            "firstTokenNs": 34482415,
+            "nativeTokens": [
+              223,
+              18,
+              11,
+              875,
+              775,
+              1915,
+              2052,
+              270
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-513-7-c",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 29392268,
+            "nativeTokens": [
+              46,
+              32,
+              46,
+              32,
+              46,
+              32,
+              46,
+              32
+            ]
+          }
+        ]
+      },
+      {
+        "targetWorkerId": 6263816934777359419,
+        "promptTokens": 8193,
+        "seed": null,
+        "samples": [
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-8193-None-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 149008200,
+            "nativeTokens": [
+              539,
+              32,
+              539,
+              32,
+              1823,
+              223,
+              22,
+              16
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-1-8193-None-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 8192,
+            "firstTokenNs": 32839780,
+            "nativeTokens": [
+              1
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-8193-None-b",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 143974821,
+            "nativeTokens": [
+              47,
+              32,
+              47,
+              32,
+              47,
+              32,
+              47,
+              32
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-1-8193-None-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 8192,
+            "firstTokenNs": 35818264,
+            "nativeTokens": [
+              223,
+              18,
+              16,
+              23,
+              11,
+              1354,
+              223,
+              18
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-8193-None-c",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 134932135,
+            "nativeTokens": [
+              539,
+              32,
+              539,
+              32,
+              539,
+              32,
+              539,
+              32
+            ]
+          }
+        ]
+      },
+      {
+        "targetWorkerId": 6263816934777359419,
+        "promptTokens": 8193,
+        "seed": 7,
+        "samples": [
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-8193-7-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 139432294,
+            "nativeTokens": [
+              96,
+              32,
+              96,
+              32,
+              96,
+              32,
+              96,
+              32
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-1-8193-7-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 8192,
+            "firstTokenNs": 35701752,
+            "nativeTokens": [
+              223,
+              18,
+              16,
+              18,
+              6546,
+              818,
+              223,
+              19
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-8193-7-b",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 140820335,
+            "nativeTokens": [
+              539,
+              32,
+              539,
+              32,
+              1823,
+              223,
+              20,
+              16
+            ]
+          },
+          {
+            "expectedCache": "warm",
+            "salt": "quality-1-8193-7-a",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 8192,
+            "firstTokenNs": 31549114,
+            "nativeTokens": [
+              223,
+              18,
+              1137,
+              361,
+              676,
+              438,
+              16461,
+              361
+            ]
+          },
+          {
+            "expectedCache": "cold",
+            "salt": "quality-1-8193-7-c",
+            "workerId": 6263816934777359419,
+            "cachedPromptTokens": 0,
+            "firstTokenNs": 135417449,
+            "nativeTokens": [
+              539,
+              32,
+              539,
+              32,
+              1823,
+              223,
+              20,
+              16
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "coldWarmFirstTokenDifferences": 48,
+  "sameSaltFirstTokenDifferences": 16
+}

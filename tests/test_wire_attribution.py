@@ -37,6 +37,21 @@ def receipt(after, *, blocks=0, before=None):
 
 
 class WireAttributionTests(unittest.TestCase):
+    def test_private_endpoint_reports_missing_socket_only_without_a_connection(self):
+        endpoint = "ipc:///tmp/worker.sock"
+        data = receipt(snapshot(9))
+        captures = [data["wireStartup"], data["cases"][0]["wireBefore"], data["cases"][0]["wireSeed"]]
+        for stamp in captures:
+            row = stamp["publisherCaptures"][0]
+            row.pop("port")
+            row.update(endpoint=endpoint, socketPresent=False, monitorEvents=[])
+        self.assertEqual(wire.analyze(data)["stages"], {"publisher_socket_not_present": 1})
+
+        captures[0]["publisherCaptures"][0]["monitorEvents"] = [wire.HANDSHAKE_SUCCEEDED]
+        self.assertEqual(wire.analyze(data)["stages"], {"no_raw_store_observed": 1})
+        captures[-1]["publisherCaptures"][0]["monitorEvents"] = [wire.DISCONNECTED]
+        self.assertEqual(wire.analyze(data)["stages"], {"incomplete_wire_capture": 1})
+
     def test_separates_raw_store_loss_from_explicit_bridge_filtering(self):
         filtered = wire.analyze(receipt(snapshot(9, stores=3, received=3, filtered=3)))["cases"][0]
         self.assertEqual(filtered["stage"], "relay_filtered_all_stores")
