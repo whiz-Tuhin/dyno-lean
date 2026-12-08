@@ -365,6 +365,8 @@ def snapshot(state: Path) -> dict:
             hardware_checks.append({"title": title, **{key: val for key, val in job.items() if key != "result"}})
     if job := cluster_job(state, "gb300-conditional-length-build.json"):
         hardware_checks.append({"title": "GB300 prompt-length comparator ARM64 build", **job})
+    if job := cluster_job(state, "gb300-conditional-short-load-build.json"):
+        hardware_checks.append({"title": "GB300 guarded short-load ARM64 build", **job})
     if job := cluster_job(state, TRT_STOCK_REFERENCE + ".json"):
         hardware_checks.append({"title": "GB300 TensorRT-LLM stock reference stability", **job})
     for job, directory, title in (
