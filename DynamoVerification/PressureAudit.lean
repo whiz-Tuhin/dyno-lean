@@ -32,6 +32,20 @@ structure Receipt where
   sampleBudgetNs : Nat
   cases : List Contrast
 
+structure CacheControl where
+  targetWorkerId : Nat
+  cold : Probe
+  warm : Probe
+
+def CacheControl.coldMinusWarmNs (sample : CacheControl) (workers : List Nat) : Option Int := do
+  if !(sample.cold.workerId == sample.targetWorkerId && sample.warm.workerId == sample.targetWorkerId &&
+      workers.contains sample.targetWorkerId && decide (sample.cold.offeredNs < sample.warm.offeredNs)) then
+    none
+  else
+    let cold ← sample.cold.observation
+    let warm ← sample.warm.observation
+    warm.coldMinusWarmNs cold
+
 def Snapshot.complete (sample : Snapshot) (workers : List Nat) : Bool :=
   decide (sample.startedNs ≤ sample.seenNs ∧ sample.workers.map (·.workerId) = workers) &&
   sample.workers.all (·.rank == 0)

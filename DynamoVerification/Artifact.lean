@@ -196,25 +196,33 @@ private def decodePressureProbe (json : Json) : Except String PressureAudit.Prob
   return ⟨← field json "offeredNs", ← field json "workerId", observation⟩
 
 def checkFrontendPressure (input : Json) : Verdict :=
-  let decoded : Except String PressureAudit.Receipt := do
+  let decoded : Except String (PressureAudit.Receipt × List PressureAudit.CacheControl) := do
     header input "dynamo-frontend-pressure-audit"
     let cases ← rows input "cases" fun row => do
       return PressureAudit.Contrast.mk (← field row "loadedWorkerId") (← field row "backgroundWorkers")
         (← field row "promptSha256") (← field row "before" >>= decodePressureSnapshot)
         (← field row "during" >>= decodePressureSnapshot) (← field row "after" >>= decodePressureSnapshot)
         (← field row "loadedProbe" >>= decodePressureProbe) (← field row "idleProbe" >>= decodePressureProbe)
-    return ⟨← field input "workerIds", ← field input "sampleBudgetNs", cases⟩
+    let controls ← match input.getObjVal? "sameWorkerCacheControls" with
+      | .error _ => pure []
+      | .ok _ => rows input "sameWorkerCacheControls" fun row => do
+        return PressureAudit.CacheControl.mk (← field row "targetWorkerId")
+          (← field row "cold" >>= decodePressureProbe) (← field row "warm" >>= decodePressureProbe)
+    return (⟨← field input "workerIds", ← field input "sampleBudgetNs", cases⟩, controls)
   match decoded with
   | .error message => invalidInput message
-  | .ok receipt =>
+  | .ok (receipt, controls) =>
+    let cacheDeltas := controls.filterMap (·.coldMinusWarmNs receipt.workers)
+    let cacheDetails := if controls.isEmpty then [] else [("sameWorkerCacheControls", toJson controls.length),
+      ("sameWorkerMatchedCachePairs", toJson cacheDeltas.length), ("sameWorkerColdMinusWarmFirstTokenNs", toJson cacheDeltas)]
     if !receipt.controlled then
       ⟨.rejected, "frontend_pressure_worker_or_workload_mismatch", [], none⟩
     else if !receipt.cases.all (·.observed receipt.workers receipt.sampleBudgetNs) then
-      ⟨.inconclusive, "frontend_pressure_missing_fresh_isolated_contrast", [], none⟩
+      ⟨.inconclusive, "frontend_pressure_missing_fresh_isolated_contrast", cacheDetails, none⟩
     else
       let deltas := receipt.cases.filterMap PressureAudit.Contrast.loadedMinusIdleNs
       let details := [("checkedPressureContrasts", toJson receipt.cases.length),
-        ("matchedTimingPairs", toJson deltas.length), ("loadedMinusIdleFirstTokenNs", toJson deltas)]
+        ("matchedTimingPairs", toJson deltas.length), ("loadedMinusIdleFirstTokenNs", toJson deltas)] ++ cacheDetails
       if deltas.length == receipt.cases.length then
         ⟨.accepted, "frontend_pressure_and_matched_timing_observed", details, none⟩
       else

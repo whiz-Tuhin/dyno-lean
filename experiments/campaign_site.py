@@ -783,12 +783,14 @@ def snapshot(state: Path) -> dict:
         ("deepseek-v41-routing.json", "GB300 DeepSeek V4.1 Flash routing qualification", "two TP2 workers and hard-affinity checks"),
         ("deepseek-v41-1017-crossover.json", "GB300 DeepSeek V4.1 Flash 1017 affinity crossover", "two TP2 workers with bound and unbound turns"),
         ("deepseek-v41-1017-event-residency.json", "GB300 DeepSeek V4.1 Flash 1017 KV event audit", "event index versus pinned worker cache reuse"),
+        ("deepseek-v41-1017-native-pressure.json", "GB300 DeepSeek V4.1 Flash 1017 load calibration", "alternating pinned load and native vLLM counters"),
     ):
         job = cluster_job(state, tracker_name)
         if not job:
             continue
         tracker = read(state / tracker_name)
         residency = tracker_name == "deepseek-v41-1017-event-residency.json"
+        native_pressure = tracker_name == "deepseek-v41-1017-native-pressure.json"
         status = f"Slurm {job['state'].lower()} · {scope}"
         if job["state"] == "PENDING" and tracker.get("reason") == "Priority":
             status = f"Waiting for Slurm priority · {scope}"
@@ -796,6 +798,9 @@ def snapshot(state: Path) -> dict:
             if residency:
                 status = (f"Lean checked · {tracker['checkedPrefixes']} isolated prefixes · "
                           f"engine reuse matched the event index in {tracker['checkedPinnedReplays']} pinned replays")
+            elif native_pressure:
+                status = (f"Lean checked · {tracker['checkedPressureContrasts']} isolated load contrasts · "
+                          f"{tracker['matchedTimingPairs']} output- and cache-matched timing pairs")
             else:
                 status = (f"Lean checked · {tracker['completedRequests']} requests finished · "
                           f"{tracker['directWorkers']} workers responded · {tracker['retainedSessions']} sessions kept their worker")
@@ -804,13 +809,18 @@ def snapshot(state: Path) -> dict:
                 deltas = tracker.get("coldMinusWarmFirstTokenNs", [])
                 if deltas and all(type(delta) is int for delta in deltas):
                     low, high = min(deltas) / 1e6, max(deltas) / 1e6
-                    status += f" · {len(deltas)} token-matched cache contrasts · cold minus warm TTFT {low:+.2f} to {high:+.2f} ms"
+                    status += (f" · {len(deltas)}/{tracker['engagedControls']} token-matched cache contrasts · "
+                               f"cold minus warm TTFT {low:+.2f} to {high:+.2f} ms")
             job.update(recorded_receipt(f"deepseek-v41-routing-{job['jobId']}.json"))
         if tracker.get("collection") == "rejected":
             status = "Slurm completed · Lean rejected the receipt"
         if tracker.get("collection") == "inconclusive":
-            status = ("Slurm completed · incomplete cache residency evidence" if residency
-                      else "Slurm completed · unbound routing did not exercise the affinity contrast")
+            if residency:
+                status = "Slurm completed · incomplete cache residency evidence"
+            elif native_pressure:
+                status = "Slurm completed · incomplete matched load or timing evidence"
+            else:
+                status = "Slurm completed · unbound routing did not exercise the affinity contrast"
         if tracker.get("collection") == "failed":
             status = f"Slurm {job['state'].lower()} · routing qualification incomplete"
         if (residency and pressure_verdict.get("status") == "accepted" and

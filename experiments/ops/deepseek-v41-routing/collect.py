@@ -44,7 +44,9 @@ def main():
     parser.add_argument("job_id", type=int)
     parser.add_argument("stage", type=Path)
     parser.add_argument("tracker", type=Path)
-    parser.add_argument("--event-residency", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--event-residency", action="store_true")
+    modes.add_argument("--frontend-pressure", action="store_true")
     args = parser.parse_args()
     job = str(args.job_id)
     if args.tracker.exists():
@@ -71,12 +73,16 @@ def main():
         path.parent.mkdir(exist_ok=True)
         raw_path = path.with_suffix(".receipt")
         atomic_write(raw_path, raw)
-        command = "check-event-residency" if args.event_residency else "check-hard-affinity"
+        if args.event_residency:
+            command, kind = "check-event-residency", "deepseek-v41-event-residency-checked"
+        elif args.frontend_pressure:
+            command, kind = "check-frontend-pressure", "deepseek-v41-frontend-pressure-checked"
+        else:
+            command, kind = "check-hard-affinity", "deepseek-v41-hard-affinity-checked"
         verdict = check_receipt(raw_path, command)
         verdict_status = verdict["status"]
         collection = {"accepted": "checked", "inconclusive": "inconclusive"}.get(verdict_status, "rejected")
         tracker.update(collection=collection, leanVerdict=verdict_status, **verdict["details"])
-        kind = "deepseek-v41-event-residency-checked" if args.event_residency else "deepseek-v41-hard-affinity-checked"
         artifact = {"kind": kind, "slurmJobId": job,
                     "rawReceiptSha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
                     "leanVerdict": verdict, **verdict["details"]}

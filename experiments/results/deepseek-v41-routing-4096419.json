@@ -1,0 +1,98 @@
+{
+  "kind": "deepseek-v41-hard-affinity-checked",
+  "slurmJobId": "4096419",
+  "rawReceiptSha256": "20c7429389f100765f88f0e9498f1a3b0d2623fc5b5df0a1e2ffbdc1c2c14732",
+  "leanVerdict": {
+    "details": {
+      "coldMinusWarmFirstTokenNs": [
+        -2871689,
+        -1398868
+      ],
+      "completedRequests": 18,
+      "directWorkers": 2,
+      "engagedControls": 4,
+      "matchedCacheCostPairs": 2,
+      "retainedSessions": 4
+    },
+    "reason": "hard_affinity_crossover_conforms",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "coldMinusWarmFirstTokenNs": [
+    -2871689,
+    -1398868
+  ],
+  "completedRequests": 18,
+  "directWorkers": 2,
+  "engagedControls": 4,
+  "matchedCacheCostPairs": 2,
+  "retainedSessions": 4,
+  "receipt": {
+    "servedModel": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "kind": "deepseek-v41-flash-affinity-crossover",
+    "workerIds": [
+      2211671388658502964,
+      2780808789162025238
+    ],
+    "directRoutes": [
+      2211671388658502964,
+      2780808789162025238
+    ],
+    "sessionRoutes": [
+      {
+        "firstWorkerId": 2211671388658502964,
+        "returnWorkerId": 2211671388658502964,
+        "seededTargetId": 2211671388658502964,
+        "warmupWorkerId": 2780808789162025238,
+        "unboundWorkerId": 2780808789162025238,
+        "unboundFirstTokenNs": 35732834,
+        "returnFirstTokenNs": 34831542,
+        "unboundCachedPromptTokens": 512,
+        "returnCachedPromptTokens": 0,
+        "unboundNativeOutputSha256": "c999f9e692f530a9ab85fec716c0f4b186805a08902ffea41d32e7974fa67a2d",
+        "returnNativeOutputSha256": "e58e975040471fe6aa6c5df9c3f4705231fe8bd0c33d7fed306d532f264156e3"
+      },
+      {
+        "firstWorkerId": 2780808789162025238,
+        "returnWorkerId": 2780808789162025238,
+        "seededTargetId": 2780808789162025238,
+        "warmupWorkerId": 2211671388658502964,
+        "unboundWorkerId": 2211671388658502964,
+        "unboundFirstTokenNs": 36906355,
+        "returnFirstTokenNs": 34034666,
+        "unboundCachedPromptTokens": 512,
+        "returnCachedPromptTokens": 0,
+        "unboundNativeOutputSha256": "e58e975040471fe6aa6c5df9c3f4705231fe8bd0c33d7fed306d532f264156e3",
+        "returnNativeOutputSha256": "e58e975040471fe6aa6c5df9c3f4705231fe8bd0c33d7fed306d532f264156e3"
+      },
+      {
+        "firstWorkerId": 2211671388658502964,
+        "returnWorkerId": 2211671388658502964,
+        "seededTargetId": 2211671388658502964,
+        "warmupWorkerId": 2780808789162025238,
+        "unboundWorkerId": 2780808789162025238,
+        "unboundFirstTokenNs": 34976088,
+        "returnFirstTokenNs": 33577220,
+        "unboundCachedPromptTokens": 512,
+        "returnCachedPromptTokens": 0,
+        "unboundNativeOutputSha256": "e58e975040471fe6aa6c5df9c3f4705231fe8bd0c33d7fed306d532f264156e3",
+        "returnNativeOutputSha256": "e58e975040471fe6aa6c5df9c3f4705231fe8bd0c33d7fed306d532f264156e3"
+      },
+      {
+        "firstWorkerId": 2780808789162025238,
+        "returnWorkerId": 2780808789162025238,
+        "seededTargetId": 2780808789162025238,
+        "warmupWorkerId": 2211671388658502964,
+        "unboundWorkerId": 2211671388658502964,
+        "unboundFirstTokenNs": 29941904,
+        "returnFirstTokenNs": 33682885,
+        "unboundCachedPromptTokens": 512,
+        "returnCachedPromptTokens": 0,
+        "unboundNativeOutputSha256": "8d8ff7bc44d7f22b59dbc4b8cfe6b5487f7eb274fbd7d097cd2921e8a4d746fc",
+        "returnNativeOutputSha256": "e58e975040471fe6aa6c5df9c3f4705231fe8bd0c33d7fed306d532f264156e3"
+      }
+    ],
+    "completed": 18
+  }
+}

@@ -96,6 +96,14 @@ class DynoLeanTests(unittest.TestCase):
         code, verdict = self.check("check-frontend-pressure", receipt)
         self.assertEqual((code, verdict["details"]["loadedMinusIdleFirstTokenNs"]), (0, [8] * 4))
 
+        cold = probe(1, 25)
+        warm = {**probe(1, 9), "offeredNs": 35, "cachedPromptTokens": 512}
+        receipt["sameWorkerCacheControls"] = [{"targetWorkerId": 1, "cold": cold, "warm": warm},
+                                              {"targetWorkerId": 2, "cold": cold, "warm": warm}]
+        code, verdict = self.check("check-frontend-pressure", receipt)
+        self.assertEqual((code, verdict["details"]["sameWorkerMatchedCachePairs"],
+                          verdict["details"]["sameWorkerColdMinusWarmFirstTokenNs"]), (0, 1, [16]))
+
         for change in ({"sampleBudgetNs": 9}, {"cases": [{**cases[0], "during": {
             **cases[0]["during"], "workers": cases[0]["during"]["workers"][:1]}}, *cases[1:]]}):
             with self.subTest(change=change):
