@@ -149,6 +149,23 @@ example : check limits [requestA, requestB] [finishedA, finishedB] = some 1 := b
 
 An inference request has two stages. **Prefill** reads the prompt and builds the model state needed for generation. **Decode** uses that state to generate the response. Dynamo can run prefill on a separate worker and transfer the state, or let the decode worker handle prefill locally. Local prefill saves a transfer and uses time on the worker that is also generating responses for other requests.
 
+### How can a router tell whether a worker is busy?
+
+The cache index answers which worker has seen part of a prompt. The serving router's booking state answers which requests are still occupying the workers. We used two native Dynamo routers and two CPU Mocker workers with router state synchronization disabled. Both routers saw the cache update. The router that sent four requests saw all four bookings, while the other router still reported zero. A load-aware policy needs the serving router's own view in this setup.
+
+```mermaid
+flowchart LR
+    S[Serving router] -->|Sends four requests| W[Worker]
+    W -->|Publishes cached blocks| S
+    W -->|Publishes cached blocks| O[Observer router]
+    S --> A[Reports four bookings]
+    O --> B[Reports zero bookings]
+```
+
+Lean checks the recorded worker and rank IDs, three cached blocks in both views, four bookings only in the serving view, and zero bookings after the requests finish. It also checks that the worker returned eight tokens on each request. Try changing the observer's busy count from zero to four in a copy of the receipt's `receipt` object and run `dyno-lean check-router-local-observation` on that object. The result becomes `inconclusive` because the observations no longer establish that only the serving router sees the load. This tells us where to read a decision input. The size of a serving gain needs a matched GPU run. [Recorded observations](experiments/results/dynamo-router-local-observation-cpu-mocker.json)
+
+### What can go wrong when the router acts on load?
+
 ```mermaid
 flowchart LR
     offer[Request arrives] --> choose{Router chooses a path}

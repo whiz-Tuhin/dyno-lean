@@ -270,6 +270,26 @@ def checkFrontendPressure (input : Json) : Verdict :=
       else
         ⟨.inconclusive, "frontend_pressure_timing_pairs_not_comparable", details, none⟩
 
+def checkRouterLocalObservation (input : Json) : Verdict :=
+  let decoded : Except String (Bool × List Nat × List PressureAudit.RouterObservation) := do
+    header input "dynamo-router-local-observation"
+    let cases ← rows input "cases" fun row => do
+      return PressureAudit.RouterObservation.mk (← field row "target") (← field row "activeBefore")
+        (← field row "activeDuring") (← field row "activeAfterCacheRead") (← field row "activeAfter")
+        (← field row "cacheBefore") (← field row "cacheDuring") (← field row "outputTokenCounts")
+    return (← field input "routerReplicaSync", ← field input "workerIds", cases)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (replicaSync, [first, second], cases) =>
+    if replicaSync || first == 0 || first >= second || cases.map (·.target) != [first, second, first, second] then
+      ⟨.rejected, "router_observation_controls_mismatched", [], none⟩
+    else if cases.all (·.servingOnlyBookings [first, second]) then
+      ⟨.accepted, "cache_visible_to_both_routers_bookings_only_visible_to_serving_router",
+        [("checkedObservationCases", toJson cases.length)], none⟩
+    else
+      ⟨.inconclusive, "router_observation_pattern_not_reproduced", [], none⟩
+  | .ok _ => ⟨.rejected, "router_observation_expected_two_workers", [], none⟩
+
 def checkSameWorkerQuality (input : Json) : Verdict :=
   let decoded : Except String QualityControls.Receipt := do
     header input "deepseek-same-worker-quality-controls"

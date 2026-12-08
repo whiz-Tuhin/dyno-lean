@@ -97,4 +97,23 @@ def Receipt.controlled (receipt : Receipt) : Bool :=
   receipt.cases.all (·.controlled receipt.workers) &&
   receipt.workers.all (fun worker => (receipt.cases.filter (·.loadedWorkerId == worker)).length == 2)
 
+structure RouterObservation where
+  target : Nat
+  activeBefore : List (List (List Nat))
+  activeDuring : List (List (List Nat))
+  activeAfterCacheRead : List (List (List Nat))
+  activeAfter : List (List (List Nat))
+  cacheBefore : List (List (List Nat))
+  cacheDuring : List (List (List Nat))
+  outputTokenCounts : List Nat
+
+def RouterObservation.servingOnlyBookings (sample : RouterObservation) (workers : List Nat) : Bool :=
+  let idle := workers.map fun worker => [worker, 0, 0]
+  let active := workers.map fun worker => [worker, 0, if worker == sample.target then 4 else 0]
+  let cached := workers.map fun worker => [worker, 0, if worker == sample.target then 3 else 0]
+  sample.activeBefore == [idle, idle] && sample.activeDuring == [active, idle] &&
+  sample.activeAfterCacheRead == [active, idle] &&
+  sample.activeAfter == [idle, idle] && sample.cacheBefore == [cached, cached] &&
+  sample.cacheDuring == [cached, cached] && sample.outputTokenCounts == List.replicate 5 8
+
 end DynamoVerification.PressureAudit
