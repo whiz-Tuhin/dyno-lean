@@ -391,6 +391,41 @@ def checkLiveRetainedAffinity (input : Json) : Verdict :=
     else
       ⟨.rejected, "native_affinity_inputs_or_late_eviction_mismatched", details, none⟩
 
+private structure AffinityDispatchLoadCase where
+  label : String
+  before : List Nat
+  after : List Nat
+  unchangedResidency : Bool
+  sent : List (List Nat)
+  tokens : List Nat
+  staleError : Bool
+  remaining : List Nat
+  boundHome : Bool
+  deriving BEq, FromJson
+
+def checkAffinityDispatchLoad (input : Json) : Verdict :=
+  let decoded : Except String (List (List AffinityDispatchLoadCase × Status) ×
+      List (List AffinityDispatchLoadCase × Status)) := do
+    header input "native-affinity-dispatch-load"
+    let read (key : String) := rows input key fun run => do
+      let controls : Json ← field run "controls"
+      return (← field run "cases", (checkLiveRetainedAffinity controls).status)
+    return (← read "unfenced", ← read "fenced")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok ([(old, .accepted), (oldRepeat, .accepted)], [(new, .accepted), (newRepeat, .accepted)]) =>
+    let expected (stale : Bool) (label : String) (after : List Nat) : AffinityDispatchLoadCase :=
+      ⟨label, [1, 1], after, true, (if stale then [] else [[2, 0]]),
+        (if stale then [] else [5, 6]), stale, [0, 0], true⟩
+    let cases (stale : Bool) :=
+      [expected stale "home_drained" [0, 1], expected stale "peer_became_busy" [1, 2]]
+    if old == cases false && new == cases true && oldRepeat == old && newRepeat == new then
+      ⟨.accepted, "dispatch_load_fence_rejects_changed_loads", [("casesPerStart", toJson new.length),
+        ("freshStartsPerBuild", toJson (2 : Nat)), ("candidatePeerSends", toJson (0 : Nat))], none⟩
+    else
+      ⟨.rejected, "dispatch_load_race_or_repeat_mismatched", [], none⟩
+  | .ok _ => ⟨.rejected, "dispatch_load_controls_or_start_count_mismatched", [], none⟩
+
 def checkAffinityCalibration (input : Json) : Verdict :=
   let decoded : Except String RouteCalibration.Plan := do
     header input "dyno-lean-affinity-calibration"

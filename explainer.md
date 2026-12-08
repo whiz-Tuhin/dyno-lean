@@ -475,6 +475,10 @@ We ran Dynamo's HTTP frontend with two CPU Mocker workers. Four scripted request
 
 **What Lean contributed.** The checker inspected the wheel identifiers, observed queue pressure, worker assignments, cache counts, and output IDs. It then recomputed all four latency differences and checked that each exceeded the largest difference between stock repeats. Try changing the candidate's `followingWorker` to its `returnWorker` in a copy of the inner `receipt`. `dyno-lean check-affinity-http-crossover` rejects it because the later turn failed to return home.
 
+### What if a queue changes before the turn is sent?
+
+A worker can finish its last queued request between the router's decision and the send. Another conversation can also take the slot on the peer. In the native test, the first version kept the peer in both cases even though the cache contents stayed the same. The updated router checks the home load again and checks that the returning turn has the only booking on the peer. In two independent starts per build, the original sent four turns on stale information. The candidate sent zero, released its bookings and kept each session's original home. Lean checked both queue transitions and the stable routing controls against the native receipts. The stale path currently ends that request before any tokens reach the client. [Native comparison and checker verdict](experiments/results/deepseek-v41-affinity-dispatch-load.json)
+
 ## TensorRT-LLM and Vera Rubin
 
 To compare optimizations safely on another engine, first make sure the right runtime serves the model, then record a reference for that engine's own outputs. A deterministic response can be compared by token ID. Practical benchmarks with variable output use their own quality rules.

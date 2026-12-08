@@ -1,0 +1,637 @@
+{
+  "kind": "deepseek-affinity-dispatch-load-checked",
+  "receipt": {
+    "kind": "native-affinity-dispatch-load",
+    "schemaVersion": 1,
+    "architecture": "x86_64",
+    "dynamoCommit": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "loadFencePatchSha256": "a8ac83b1306dd630bdca54988aff33d92a3cc17920a9b507bae1ccecaadfd73c",
+    "unfenced": [
+      {
+        "cases": [
+          {
+            "label": "home_drained",
+            "before": [
+              1,
+              1
+            ],
+            "after": [
+              0,
+              1
+            ],
+            "unchangedResidency": true,
+            "sent": [
+              [
+                2,
+                0
+              ]
+            ],
+            "tokens": [
+              5,
+              6
+            ],
+            "staleError": false,
+            "remaining": [
+              0,
+              0
+            ],
+            "boundHome": true
+          },
+          {
+            "label": "peer_became_busy",
+            "before": [
+              1,
+              1
+            ],
+            "after": [
+              1,
+              2
+            ],
+            "unchangedResidency": true,
+            "sent": [
+              [
+                2,
+                0
+              ]
+            ],
+            "tokens": [
+              5,
+              6
+            ],
+            "staleError": false,
+            "remaining": [
+              0,
+              0
+            ],
+            "boundHome": true
+          }
+        ],
+        "controls": {
+          "schemaVersion": 1,
+          "kind": "live-retained-affinity",
+          "cases": [
+            {
+              "label": "baseline_busy",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "candidate_busy",
+              "sent": 2,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 1,
+                  "cachedBlocks": 2,
+                  "lowerMs": 15,
+                  "upperMs": 18
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            },
+            {
+              "label": "explicit_pin",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "next_turn",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                0,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            }
+          ],
+          "marginMs": 2,
+          "stalePlannedWorker": 2,
+          "staleObservedWorkerSends": 0,
+          "remainingBookings": 0,
+          "bindingAfterStale": 1
+        }
+      },
+      {
+        "cases": [
+          {
+            "label": "home_drained",
+            "before": [
+              1,
+              1
+            ],
+            "after": [
+              0,
+              1
+            ],
+            "unchangedResidency": true,
+            "sent": [
+              [
+                2,
+                0
+              ]
+            ],
+            "tokens": [
+              5,
+              6
+            ],
+            "staleError": false,
+            "remaining": [
+              0,
+              0
+            ],
+            "boundHome": true
+          },
+          {
+            "label": "peer_became_busy",
+            "before": [
+              1,
+              1
+            ],
+            "after": [
+              1,
+              2
+            ],
+            "unchangedResidency": true,
+            "sent": [
+              [
+                2,
+                0
+              ]
+            ],
+            "tokens": [
+              5,
+              6
+            ],
+            "staleError": false,
+            "remaining": [
+              0,
+              0
+            ],
+            "boundHome": true
+          }
+        ],
+        "controls": {
+          "schemaVersion": 1,
+          "kind": "live-retained-affinity",
+          "cases": [
+            {
+              "label": "baseline_busy",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "candidate_busy",
+              "sent": 2,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 1,
+                  "cachedBlocks": 2,
+                  "lowerMs": 15,
+                  "upperMs": 18
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            },
+            {
+              "label": "explicit_pin",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "next_turn",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                0,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            }
+          ],
+          "marginMs": 2,
+          "stalePlannedWorker": 2,
+          "staleObservedWorkerSends": 0,
+          "remainingBookings": 0,
+          "bindingAfterStale": 1
+        }
+      }
+    ],
+    "fenced": [
+      {
+        "cases": [
+          {
+            "label": "home_drained",
+            "before": [
+              1,
+              1
+            ],
+            "after": [
+              0,
+              1
+            ],
+            "unchangedResidency": true,
+            "sent": [],
+            "tokens": [],
+            "staleError": true,
+            "remaining": [
+              0,
+              0
+            ],
+            "boundHome": true
+          },
+          {
+            "label": "peer_became_busy",
+            "before": [
+              1,
+              1
+            ],
+            "after": [
+              1,
+              2
+            ],
+            "unchangedResidency": true,
+            "sent": [],
+            "tokens": [],
+            "staleError": true,
+            "remaining": [
+              0,
+              0
+            ],
+            "boundHome": true
+          }
+        ],
+        "controls": {
+          "schemaVersion": 1,
+          "kind": "live-retained-affinity",
+          "cases": [
+            {
+              "label": "baseline_busy",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "candidate_busy",
+              "sent": 2,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 1,
+                  "cachedBlocks": 2,
+                  "lowerMs": 15,
+                  "upperMs": 18
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            },
+            {
+              "label": "explicit_pin",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "next_turn",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                0,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            }
+          ],
+          "marginMs": 2,
+          "stalePlannedWorker": 2,
+          "staleObservedWorkerSends": 0,
+          "remainingBookings": 0,
+          "bindingAfterStale": 1
+        }
+      },
+      {
+        "cases": [
+          {
+            "label": "home_drained",
+            "before": [
+              1,
+              1
+            ],
+            "after": [
+              0,
+              1
+            ],
+            "unchangedResidency": true,
+            "sent": [],
+            "tokens": [],
+            "staleError": true,
+            "remaining": [
+              0,
+              0
+            ],
+            "boundHome": true
+          },
+          {
+            "label": "peer_became_busy",
+            "before": [
+              1,
+              1
+            ],
+            "after": [
+              1,
+              2
+            ],
+            "unchangedResidency": true,
+            "sent": [],
+            "tokens": [],
+            "staleError": true,
+            "remaining": [
+              0,
+              0
+            ],
+            "boundHome": true
+          }
+        ],
+        "controls": {
+          "schemaVersion": 1,
+          "kind": "live-retained-affinity",
+          "cases": [
+            {
+              "label": "baseline_busy",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "candidate_busy",
+              "sent": 2,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 1,
+                  "cachedBlocks": 2,
+                  "lowerMs": 15,
+                  "upperMs": 18
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            },
+            {
+              "label": "explicit_pin",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                1,
+                0
+              ],
+              "inputs": []
+            },
+            {
+              "label": "next_turn",
+              "sent": 1,
+              "rank": 0,
+              "bound": 1,
+              "tokens": [
+                5,
+                6
+              ],
+              "nativeBookings": [
+                0,
+                0
+              ],
+              "inputs": [
+                {
+                  "worker": 1,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                },
+                {
+                  "worker": 2,
+                  "active": 0,
+                  "cachedBlocks": 2,
+                  "lowerMs": 8,
+                  "upperMs": 12
+                }
+              ]
+            }
+          ],
+          "marginMs": 2,
+          "stalePlannedWorker": 2,
+          "staleObservedWorkerSends": 0,
+          "remainingBookings": 0,
+          "bindingAfterStale": 1
+        }
+      }
+    ]
+  },
+  "leanVerdict": {
+    "details": {
+      "candidatePeerSends": 0,
+      "casesPerStart": 2,
+      "freshStartsPerBuild": 2
+    },
+    "reason": "dispatch_load_fence_rejects_changed_loads",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

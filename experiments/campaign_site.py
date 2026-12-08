@@ -819,6 +819,12 @@ def snapshot(state: Path) -> dict:
                                 "status": f"Lean checked {details['checkedTurns']} turns · "
                                           f"{details['peerTurns']} retained peer route · late eviction stopped before send",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(live_affinity_receipt)})
+    load_fence_receipt = "deepseek-v41-affinity-dispatch-load.json"
+    load_fence = read(campaign_dashboard.RESULTS / load_fence_receipt).get("leanVerdict", {})
+    if load_fence.get("reason") == "dispatch_load_fence_rejects_changed_loads" and load_fence.get("status") == "accepted":
+        hardware_checks.append({"title": "DeepSeek affinity dispatch after a queue change on native CPU router",
+                                "status": "Home cleared or peer took another booking · stale peer sends 4 → 0 · binding preserved",
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(load_fence_receipt)})
     residency_fence_receipt = "deepseek-v41-primary-residency-fence.json"
     residency_fence = read(campaign_dashboard.RESULTS / residency_fence_receipt).get("leanVerdict", {})
     if residency_fence.get("status") == "accepted":

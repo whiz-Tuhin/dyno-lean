@@ -1,0 +1,281 @@
+diff --git a/lib/router/host/src/lib.rs b/lib/router/host/src/lib.rs
+--- a/lib/router/host/src/lib.rs
++++ b/lib/router/host/src/lib.rs
+@@ -504,6 +504,10 @@
+ }
+
+ impl AdmittedBooking {
++    pub(crate) fn descriptor(&self) -> &SchedulerBookingDescriptor {
++        self.handle.descriptor()
++    }
++
+     pub(crate) fn commit(
+         self,
+     ) -> (
+diff --git a/lib/router/host/src/live_route_observation.rs b/lib/router/host/src/live_route_observation.rs
+--- a/lib/router/host/src/live_route_observation.rs
++++ b/lib/router/host/src/live_route_observation.rs
+@@ -49,17 +49,35 @@
+ }
+
+ impl KvRouter {
+-    /// A successful admission adds the request's own booking to the load.
+-    /// Recheck the unaffected device versions and the age after that write.
+-    pub(crate) fn route_pair_device_state_still_matches(
++    /// Recheck the home load and the alternate rank after reserving it. The
++    /// alternate must have been idle and still hold only this attempt's booking.
++    pub(crate) fn route_pair_booked_state_still_matches(
+         self: &Arc<Self>,
+         observed: &RoutePairObservation,
++        booking: &SchedulerBookingDescriptor,
+         max_age: Duration,
+     ) -> bool {
+-        observed.router.ptr_eq(&Arc::downgrade(self))
+-            && observed.ranks.iter().all(|rank| {
++        let [home, peer] = &observed.ranks;
++        let scheduler = self.selection.scheduler();
++        let device_versions_match = || {
++            observed.ranks.iter().all(|rank| {
+                 self.indexer.primary_residency_version(rank.rank) == Some(rank.residency_version)
+             })
++        };
++        observed.router.ptr_eq(&Arc::downgrade(self))
++            && observed.started_at.elapsed() <= max_age
++            && booking.request_id == observed.request.request_id
++            && booking.worker == peer.rank
++            && peer.load.active_requests == 0
++            && device_versions_match()
++            && scheduler.has_booking(booking)
++            && scheduler
++                .observe_rank_load_pair([home.rank, peer.rank], observed.started_at)
++                .is_some_and(|[home_load, peer_load]| {
++                    home_load == home.load && peer_load.active_requests == 1
++                })
++            && scheduler.has_booking(booking)
++            && device_versions_match()
+             && observed.started_at.elapsed() <= max_age
+     }
+
+diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routing_host/kv.rs
+--- a/lib/router/host/src/routing_host/kv.rs
++++ b/lib/router/host/src/routing_host/kv.rs
+@@ -310,7 +310,9 @@
+                             .await?;
+                         if let SelectionOutcome::Routed(mut selection) = outcome {
+                             if route_target(selection.worker) == peer
+-                                && check.still_current(self.kv_router())
++                                && selection.booking.as_ref().is_some_and(|booking| {
++                                    check.still_current(self.kv_router(), booking.descriptor())
++                                })
+                             {
+                                 *retained_target.lock().unwrap() = Some((home, peer, Some(check)));
+                                 return Ok(selection);
+@@ -458,7 +460,11 @@
+             guard.abort(Some(error.as_ref())).await;
+             return Err(error);
+         }
+-        if retained_check.is_some_and(|check| !check.still_current(self.kv_router())) {
++        if retained_check.is_some_and(|check| {
++            !guard
++                .active_booking()
++                .is_some_and(|booking| check.still_current(self.kv_router(), booking))
++        }) {
+             let error = anyhow::anyhow!("retained affinity observation changed before dispatch");
+             guard.abort(Some(error.as_ref())).await;
+             return Err(error);
+diff --git a/lib/router/host/src/routing_host/request_guard.rs b/lib/router/host/src/routing_host/request_guard.rs
+--- a/lib/router/host/src/routing_host/request_guard.rs
++++ b/lib/router/host/src/routing_host/request_guard.rs
+@@ -656,6 +656,13 @@
+ }
+
+ impl RequestGuard {
++    pub(super) fn active_booking(&self) -> Option<&crate::SchedulerBookingDescriptor> {
++        self.cleanup
++            .lifecycle()
++            .filter(|lease| lease.is_active())
++            .map(RequestAttemptLease::booking)
++    }
++
+     pub(super) fn new_kv_with_cleanup(
+         request_metrics: Arc<RouterRequestMetrics>,
+         mut cleanup: KvRequestCleanup,
+diff --git a/lib/router/host/src/routing_host/retained_affinity.rs b/lib/router/host/src/routing_host/retained_affinity.rs
+--- a/lib/router/host/src/routing_host/retained_affinity.rs
++++ b/lib/router/host/src/routing_host/retained_affinity.rs
+@@ -4,6 +4,7 @@
+ use crate::live_route_observation::{
+     RankRouteObservation, RouteObservationRequest, RoutePairObservation,
+ };
++use dynamo_slot_tracker::host::SchedulerBookingDescriptor;
+ use serde::Deserialize;
+
+ use super::*;
+@@ -173,8 +174,12 @@
+         self.observation.ranks()[1].rank
+     }
+
+-    pub(super) fn still_current(&self, router: &Arc<KvRouter>) -> bool {
+-        router.route_pair_device_state_still_matches(&self.observation, self.max_age)
++    pub(super) fn still_current(
++        &self,
++        router: &Arc<KvRouter>,
++        booking: &SchedulerBookingDescriptor,
++    ) -> bool {
++        router.route_pair_booked_state_still_matches(&self.observation, booking, self.max_age)
+     }
+ }
+
+@@ -240,7 +245,8 @@
+             .ok()??;
+         let [home, peer] = observation.ranks();
+         let estimate = |rank| (policy.estimate)(parts.token_ids.len(), chooser.block_size(), rank);
+-        if !beats_margin(estimate(home)?, estimate(peer)?, policy.min_savings)
++        if peer.load.active_requests != 0
++            || !beats_margin(estimate(home)?, estimate(peer)?, policy.min_savings)
+             || !chooser
+                 .route_pair_still_matches(&observation, &query, policy.max_age)
+                 .await
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -7122,6 +7122,124 @@
+             "tokens": output, "nativeBookings": native_bookings, "inputs": measured}),
+         );
+     }
++    let mut load_races = Vec::new();
++    let active_counts = || {
++        scheduler
++            .observe_rank_load_pair([home, peer], tokio::time::Instant::now())
++            .unwrap()
++            .map(|rank| rank.active_requests)
++    };
++    for label in ["home_drained", "peer_became_busy"] {
++        let add_load = |id: &str, worker| {
++            scheduler.add_request_admitted(SequenceRequest {
++                request_id: id.to_string(),
++                token_sequence: None,
++                track_prefill_tokens: false,
++                expected_output_tokens: None,
++                prefill_load_hint: None,
++                worker,
++            })
++        };
++        add_load("load-race-home", home).await.unwrap();
++        let request = offer(label, false);
++        let plan = candidate
++            .plan_kv_route(
++                &request,
++                RequestPhase::Aggregated,
++                None,
++                CleanupBudget::default(),
++            )
++            .await
++            .unwrap();
++        assert_eq!(plan.worker(), peer);
++        assert!(plan.retained_check.is_some());
++        let before = active_counts();
++        let send_count = dispatch.worker_ids.lock().unwrap().len();
++        let cache_versions =
++            [home, peer].map(|rank| chooser.indexer().primary_residency_version(rank));
++        assert!(cache_versions.iter().all(Option::is_some));
++        let after = Mutex::new(None);
++        let result = candidate
++            .dispatch_kv_plan_with_validation(request, plan, || async {
++                if label == "home_drained" {
++                    scheduler.free("load-race-home").await.unwrap();
++                } else {
++                    add_load("load-race-peer", peer).await.unwrap();
++                }
++                *after.lock().unwrap() = Some(active_counts());
++                Ok(())
++            })
++            .await;
++        let mut tokens = Vec::new();
++        let mut stale_error = false;
++        match result {
++            Ok(stream) => {
++                tokens = stream
++                    .flat_map(|chunk| {
++                        stream::iter(chunk.data.into_iter().flat_map(|data| data.token_ids))
++                    })
++                    .collect()
++                    .await;
++            }
++            Err(error) => {
++                stale_error = error
++                    .to_string()
++                    .contains("observation changed before dispatch")
++            }
++        }
++        let after = after.into_inner().unwrap().unwrap();
++        assert_eq!(before, [1, 1]);
++        assert_eq!(
++            after,
++            if label == "home_drained" {
++                [0, 1]
++            } else {
++                [1, 2]
++            }
++        );
++        let sent = {
++            let ids = dispatch.worker_ids.lock().unwrap();
++            let ranks = dispatch.ranks.lock().unwrap();
++            ids[send_count..]
++                .iter()
++                .zip(&ranks[send_count..])
++                .map(|(worker, rank)| {
++                    [
++                        normalize(WorkerWithDpRank::new(*worker, rank.unwrap())),
++                        rank.unwrap(),
++                    ]
++                })
++                .collect::<Vec<_>>()
++        };
++        let versions_unchanged = cache_versions
++            == [home, peer].map(|rank| chooser.indexer().primary_residency_version(rank));
++        assert!(versions_unchanged);
++        if label != "home_drained" {
++            scheduler.free("load-race-home").await.unwrap();
++            scheduler.free("load-race-peer").await.unwrap();
++        }
++        let remaining = active_counts();
++        assert_eq!(remaining, [0, 0]);
++        let binding = candidate
++            .affinity
++            .as_ref()
++            .unwrap()
++            .query_target(&session, None)
++            .unwrap();
++        assert_eq!(binding, Some(route_target(home)));
++        load_races.push(
++            serde_json::json!({"label": label, "before": before, "after": after,
++            "unchangedResidency": versions_unchanged, "sent": sent, "tokens": tokens,
++            "staleError": stale_error, "remaining": remaining, "boundHome": true}),
++        );
++    }
++    println!(
++        "retained affinity load race receipt: {}",
++        serde_json::json!({"cases": load_races})
++    );
++    assert!(load_races.iter().all(|row| row["staleError"] == true
++        && row["sent"] == serde_json::json!([])
++        && row["tokens"] == serde_json::json!([])));
+     scheduler
+         .add_request_admitted(SequenceRequest {
+             request_id: "live-retained-load".into(),
+diff --git a/lib/router/scheduler/src/queue/cleanup.rs b/lib/router/scheduler/src/queue/cleanup.rs
+--- a/lib/router/scheduler/src/queue/cleanup.rs
++++ b/lib/router/scheduler/src/queue/cleanup.rs
+@@ -204,6 +204,11 @@
+ }
+
+ impl BookingHandle {
++    /// Inspect the booking without transferring its ownership.
++    pub fn descriptor(&self) -> &SchedulerBookingDescriptor {
++        &self.booking
++    }
++
+     /// Hand the booking to a longer-lived owner; the handle stops guarding it.
+     #[must_use]
+     pub fn commit(mut self) -> SchedulerBookingDescriptor {
