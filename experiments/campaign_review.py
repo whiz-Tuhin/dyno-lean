@@ -9,7 +9,7 @@ import hashlib
 from pathlib import Path
 import subprocess
 
-from . import campaign_loop
+from . import campaign_loop, collect_loaded_decode_readiness
 
 
 def review_inputs(state: Path) -> list[Path]:
@@ -43,7 +43,8 @@ def review_inputs(state: Path) -> list[Path]:
     rounds = sorted((state / "runs").glob("*/result.json"))[-4:]
     serving = sorted((state / "serving").glob("*/results.json"),
                      key=lambda path: path.stat().st_mtime_ns)[-4:]
-    return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving
+    hardware = sorted((state / collect_loaded_decode_readiness.RESULTS).glob("*/checked/results.json"))[-3:]
+    return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving + hardware
 
 
 def run(state: Path) -> int:
@@ -51,6 +52,10 @@ def run(state: Path) -> int:
     reviews.mkdir(parents=True, exist_ok=True)
     with (reviews / "review.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            collect_loaded_decode_readiness.collect(state)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            print(f"GB300 readiness collection deferred ({type(error).__name__}).", flush=True)
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
                   for path in review_inputs(state)}
         latest_path = reviews / "latest.json"

@@ -24,10 +24,17 @@ fi
 output="$runtime_root/codesign-${SLURM_JOB_ID:?expected a Slurm allocation}"
 mkdir "$output"
 sha256sum "$image" "$python_wheel" "$runtime_wheel" > "$output/input-sha256.txt"
+mounts="$source_root:/runner:ro,$plan_path:/plan.json:ro,$model_path:/model:ro,$python_wheel:/package.whl:ro,$runtime_wheel:/runtime.whl:ro,$output:/output:rw"
+if [[ -n ${DYNO_LEAN_GB300_PROBE_DIR:-} ]]; then
+    probe=$DYNO_LEAN_GB300_PROBE_DIR
+    vllm=/usr/local/lib/python3.12/dist-packages/vllm
+    sha256sum "$probe/async_llm.py" "$probe/scheduler.py" >> "$output/input-sha256.txt"
+    mounts+=",$probe/async_llm.py:$vllm/v1/engine/async_llm.py:ro,$probe/scheduler.py:$vllm/v1/core/sched/scheduler.py:ro"
+fi
 nvidia-smi --query-gpu=name,uuid,driver_version --format=csv > "$output/gpus.csv"
 srun --nodes=1 --ntasks=1 --mpi=none --container-image="$image" --no-container-mount-home \
     --container-workdir=/runner \
-    --container-mounts="$source_root:/runner:ro,$plan_path:/plan.json:ro,$model_path:/model:ro,$python_wheel:/package.whl:ro,$runtime_wheel:/runtime.whl:ro,$output:/output:rw" \
+    --container-mounts="$mounts" \
     bash -ec '
         if [[ -n $1 ]]; then export PATH="$1:$PATH"; fi
         shift

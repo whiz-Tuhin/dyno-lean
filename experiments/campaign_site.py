@@ -10,6 +10,7 @@ from statistics import median
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import agentx_dashboard, campaign_dashboard, campaign_portfolio, campaign_serving, live_engine_codesign
+from .collect_loaded_decode_readiness import RESULTS as LOADED_READINESS_RESULTS, TRACKER as LOADED_READINESS_TRACKER
 
 
 SITE = "https://dyno-lean-performance-campaign.nvidia.chatgpt.site"
@@ -19,7 +20,8 @@ HARDWARE_METRICS = {
     "ttft_ms_p90": "TTFT p90 (ms)",
     "full_response_itl_ms_p90": "ITL p90 (ms)",
 }
-CLUSTER_STATES = {"PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "TIMEOUT"}
+CLUSTER_STATES = {"PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "TIMEOUT",
+                  "NODE_FAIL", "OUT_OF_MEMORY", "PREEMPTED", "COMPLETING"}
 
 
 def cluster_job(state: Path, filename: str) -> dict | None:
@@ -304,6 +306,31 @@ def snapshot(state: Path) -> dict:
                 decode_readiness["result"] = receipt
                 if not active:
                     phase = f"GB300 decode readiness · job {decode_readiness['jobId']} checked"
+    loaded_readiness = cluster_job(state, LOADED_READINESS_TRACKER)
+    if loaded_readiness:
+        hardware_checks.append({"title": "GB300 loaded decode readiness", **loaded_readiness})
+        if loaded_readiness["state"] == "COMPLETED":
+            receipt = read(state / LOADED_READINESS_RESULTS / loaded_readiness["jobId"] / "checked/results.json")
+            if (receipt.get("kind") == "gb300-loaded-decode-readiness"
+                    and receipt.get("slurmJobId") == loaded_readiness["jobId"]
+                    and receipt.get("phases", {}).keys() == {"forward", "reverse"}
+                    and all(run.get("servingLeanVerdict") == "accepted"
+                            and run.get("arms", {}).keys() == live_engine_codesign.ARMS.keys()
+                            for run in receipt["phases"].values())):
+                fields = ("budgets", "qualified", "completed", "qualityMismatches", "ttftMs",
+                          "readinessQualified", "readyToScheduleMedianMs", "readyToScheduleP95Ms",
+                          "routerHandoffMedianMs", "joinedReadyToSchedule", "ttftMisses",
+                          "ttftMissesExceedingObservedReadyWait")
+                runs = {name: {arm: {key: row[key] for key in fields if key in row}
+                               for arm, row in run["arms"].items()} for name, run in receipt["phases"].items()}
+                loaded_readiness["result"] = {key: receipt[key] for key in (
+                    "offersPerArm", "readinessQualified", "phaseReceiptSha256",
+                )} | {"phases": runs}
+        if not active:
+            status = loaded_readiness["state"].lower()
+            if verdict := loaded_readiness.get("result"):
+                status = "checked" if verdict["readinessQualified"] else "readiness incomplete"
+            phase = f"GB300 loaded decode readiness · job {loaded_readiness['jobId']} {status}"
     for title, job in (("GB300 KVCR smoke", kvcr), ("GB300 KVCR distinct-build smoke", kvcr_distinct)):
         if job:
             hardware_checks.append({"title": title, **job})
@@ -400,6 +427,7 @@ def snapshot(state: Path) -> dict:
             "gb300TtftBuild": ttft_build, "gb300TtftPair": ttft_pair, "gb300LoadedTtft": loaded_ttft,
             "gb300ItlBuild": itl_build, "gb300LoadedItl": loaded_itl, "gb300SplitBudgets": split_budgets,
             "gb300DecodeReadiness": decode_readiness,
+            "gb300LoadedDecodeReadiness": loaded_readiness,
             "veraRubin": {key: rubin.get(key) for key in ("status", "workloads", "updatedAt")} if rubin else None,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks}

@@ -41,6 +41,14 @@ def load_plan(path: Path) -> tuple[dict, str]:
         raise ValueError("TTFT budget exceeds response budget")
     if type(plan.get("captureTokenIds", False)) is not bool:
         raise ValueError("captureTokenIds must be a boolean")
+    if type(plan.get("captureDecodeReadiness", False)) is not bool:
+        raise ValueError("captureDecodeReadiness must be a boolean")
+    buffered = plan.get("bufferDecodeReadiness", False)
+    if type(buffered) is not bool or buffered and (
+            not plan.get("captureDecodeReadiness") or not plan.get("captureTokenIds")
+            or not isinstance(plan.get("probeReceiptSha256"), str)
+            or not SHA256.fullmatch(plan["probeReceiptSha256"])):
+        raise ValueError("buffered readiness requires token capture and a sealed probe")
     if type(plan.get("splitRoleBudgets", False)) is not bool:
         raise ValueError("splitRoleBudgets must be a boolean")
     native_digest = plan.get("nativeCoreSha256")
@@ -207,6 +215,9 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
             files = (*files, telemetry)
         if "frontend-request" in digests:
             files += ("frontend-request",)
+        for name in ("decode-kv-ready.jsonl", "decode-kv-ready-receipt.json"):
+            if name in digests:
+                files += (name,)
         directory = path.parent / arm
         topology = any(name.endswith(".prom") for name in digests)
         if topology:
@@ -218,6 +229,10 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
         engagement[arm] = {key: item[key] for key in (
             "advertisedBatchTokens", "busyAboveTokens", "queueSamples", "queueSamplesMissing", "peakSampledPending",
         )}
+        if "decode-kv-ready.jsonl" in digests:
+            engagement[arm]["decodeReadinessSha256"] = digests["decode-kv-ready.jsonl"]
+        if "decode-kv-ready-receipt.json" in digests:
+            engagement[arm]["decodeReadinessReceiptSha256"] = digests["decode-kv-ready-receipt.json"]
         if telemetry in digests:
             engagement[arm].update({key: item[key] for key in ("reportedKvBlocks", "ranksPerWorker", "preemptions")})
         if topology:
@@ -233,7 +248,9 @@ def gb300_receipt(path: Path, plan_sha: str, capture_digests: dict, arm_order: l
     return {"launchSha256": sha256(launch_raw), "slurmJobId": allocation["slurmJobId"],
             "coreSha256": allocation.get("coreSha256"),
             "order": allocation.get("order"), "backend": backend, "engineVersion": allocation.get(backend),
-            "arms": engagement}
+            "arms": engagement,
+            **({"decodeReadinessProbe": allocation["decodeReadinessProbe"]}
+               if "decodeReadinessProbe" in allocation else {})}
 
 
 def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None) -> dict:
@@ -267,6 +284,16 @@ def compare(args, plan: dict, plan_sha: str, launch_receipt: Path | None = None)
             hardware is None or any(hardware["arms"][arm].get("topology") != item["router"]
                                     for arm, item in captures.items())):
         raise ValueError("the topology comparison must verify worker roles and metrics for every arm")
+    if plan.get("captureDecodeReadiness"):
+        if hardware is None or any(
+                ("decodeReadinessSha256" in runtime) != (runtime.get("topology") == "topology:disaggregated")
+                for runtime in hardware["arms"].values()):
+            raise ValueError("decode readiness files must be sealed for the split arms only")
+    if plan.get("bufferDecodeReadiness"):
+        if (hardware.get("decodeReadinessProbe", {}).get("receiptSha256") != plan["probeReceiptSha256"]
+                or any(("decodeReadinessReceiptSha256" in runtime) != ("decodeReadinessSha256" in runtime)
+                       for runtime in hardware["arms"].values())):
+            raise ValueError("buffered readiness requires an imported probe and explicit per-arm flush receipts")
     if plan.get("splitRoleBudgets"):
         for arm, item in captures.items():
             runtime = hardware["arms"][arm] if hardware else {}

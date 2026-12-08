@@ -25,6 +25,7 @@ from dynosim.capture import json_bytes
 from .gb300_handoff_metrics import registered_split_budgets, split_budget_factors
 from .live_engine_codesign import ARMS, capture, load_plan, request_body, require_factors
 from .live_http_ab import LOOPBACK, fetch, free_port, process, request, wait_for_model
+from .vllm_kv_ready_probe import MAX_ATTEMPTS, MAX_BUFFERED_ATTEMPTS, readiness_receipt
 
 
 PENDING = b"dynamo_frontend_router_queue_pending_requests{"
@@ -35,6 +36,53 @@ SGLANG_SCHEDULER = re.compile(r"\bchunked_prefill_size=(\d+), max_prefill_tokens
 def file_sha256(path: Path) -> str:
     with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def check_imported_readiness_probe(plan: dict, env: dict) -> dict:
+    receipt = Path(os.environ["DYNO_LEAN_GB300_PROBE_RECEIPT"])
+    receipt_digest = file_sha256(receipt)
+    if receipt_digest != plan["probeReceiptSha256"]:
+        raise ValueError("the mounted readiness probe receipt differs from the sealed plan")
+    code = """
+import json
+from vllm.v1.engine import async_llm
+from vllm.v1.core.sched import scheduler
+from experiments import vllm_kv_ready_probe
+print(json.dumps({
+    'async_llm.py': async_llm.__file__,
+    'scheduler.py': scheduler.__file__,
+    'probe': vllm_kv_ready_probe.__file__,
+}))
+"""
+    paths = json.loads(subprocess.check_output(
+        [sys.executable, "-B", "-c", code], env=env, text=True, timeout=90,
+    ).splitlines()[-1])
+    expected = json.loads(receipt.read_bytes())
+    probe_digest = file_sha256(Path(paths.pop("probe")))
+    module_digests = {name: file_sha256(Path(path)) for name, path in paths.items()}
+    if module_digests != expected["instrumentedSha256"] or probe_digest != expected["probeSha256"]:
+        raise RuntimeError("the imported vLLM probe files differ from the sealed overlay")
+    return {"receiptSha256": receipt_digest, "moduleSha256": module_digests, "probeSha256": probe_digest}
+
+
+def flush_readiness(fifo: Path, trace: Path, workers: tuple) -> None:
+    stop = time.monotonic() + 10
+    while True:
+        try:
+            descriptor = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
+            break
+        except OSError as error:
+            if error.errno != errno.ENXIO or time.monotonic() >= stop:
+                raise
+            if any(worker.poll() is not None for worker in workers):
+                raise RuntimeError("worker stopped before receiving the readiness flush command") from error
+            time.sleep(0.02)
+    with os.fdopen(descriptor, "wb", buffering=0) as command:
+        command.write(b"F")
+    while not readiness_receipt(trace).is_file():
+        if time.monotonic() >= stop or any(worker.poll() is not None for worker in workers):
+            raise RuntimeError("the decode worker did not acknowledge the readiness drain")
+        time.sleep(0.02)
 
 
 def router_factor(threshold: float | None, token_limit: int | None = None) -> str:
@@ -215,6 +263,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     if role_budgets is not None:
         budget = role_budgets["prefill"]
     topology = arm_topology(args, arm)
+    capture_readiness = plan.get("captureDecodeReadiness", False) and topology == "disaggregated"
+    buffered_readiness = capture_readiness and plan.get("bufferDecodeReadiness", False)
     sglang_capacity = args.sglang_prefill_tokens
     advertised_budget = budget if sglang_capacity is None else sglang_capacity
     threshold, token_limit = queue_settings(args, arm, advertised_budget)
@@ -252,6 +302,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     telemetry = []
     with TemporaryDirectory(prefix="dyno-lean-gb300-") as temp:
         discovery = Path(temp) / "discovery"
+        readiness = Path(temp) / "decode-kv-ready.jsonl"
+        readiness_fifo = Path(temp) / "decode-kv-ready.fifo"
+        if buffered_readiness:
+            os.mkfifo(readiness_fifo, 0o600)
         discovery.mkdir()
         env = {**common, "DYN_FILE_KV": str(discovery), "DYN_SYSTEM_HOST": LOOPBACK, "DYN_SYSTEM_PORT": "0"}
         frontend_env = env
@@ -277,6 +331,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 if topology is not None:
                     role = ("prefill", "decode")[rank] if topology == "disaggregated" else "agg"
                     worker_args = [*worker, "--disaggregation-mode", role]
+                    if capture_readiness and role == "decode":
+                        engine_env["DYNO_LEAN_KV_READY_FILE"] = str(readiness)
+                        if buffered_readiness:
+                            engine_env["DYNO_LEAN_KV_READY_FLUSH_FIFO"] = str(readiness_fifo)
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
                         role_commands[role] = worker_args
@@ -323,6 +381,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                     name = f"worker-{rank}-before.prom"
                     (output / name).write_bytes(fetch(worker_port, "/metrics", timeout=5))
                     metric_names.append(name)
+            if buffered_readiness and not readiness_fifo.with_suffix(".armed").is_file():
+                raise RuntimeError("the decode readiness buffer never armed during setup")
             before = [observe_preemptions(worker_port) if sglang_capacity is None else {} for worker_port in ports]
             stop = Event()
             samples = []
@@ -344,12 +404,21 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                     name = f"worker-{rank}-after.prom"
                     (output / name).write_bytes(fetch(worker_port, "/metrics", timeout=5))
                     metric_names.append(name)
+            if buffered_readiness:
+                flush_readiness(readiness_fifo, readiness, children)
             for rank, (worker_port, initial) in enumerate(zip(ports, before, strict=True)):
                 after = observe_preemptions(worker_port) if sglang_capacity is None else {}
                 telemetry.append({"worker": rank, "before": initial, "after": after,
                                   "preemptionDelta": preemption_delta(initial, after)})
             (output / "engine-telemetry.json").write_bytes(json_bytes(telemetry))
             (output / "capture.json").write_bytes(json_bytes(captured))
+        if capture_readiness:
+            (output / readiness.name).write_bytes(readiness.read_bytes())
+            metric_names.append(readiness.name)
+        if buffered_readiness:
+            receipt = readiness_receipt(readiness)
+            (output / receipt.name).write_bytes(receipt.read_bytes())
+            metric_names.append(receipt.name)
     observed = [sample["pending"] for sample in samples if sample["pending"] is not None]
     preemptions = [row["preemptionDelta"] for row in telemetry]
     trace = output / "frontend-request"
@@ -400,6 +469,14 @@ def main():
     if args.split_role_budgets != plan.get("splitRoleBudgets", False):
         parser.error("split-role budget mode differs from the sealed plan")
     args.disaggregation |= args.split_role_budgets
+    if plan.get("captureDecodeReadiness"):
+        buffered_readiness = plan.get("bufferDecodeReadiness", False)
+        limit = MAX_BUFFERED_ATTEMPTS if buffered_readiness else MAX_ATTEMPTS
+        if (not args.disaggregation or not plan.get("captureTokenIds")
+                or len(plan["requests"]) + args.warmup + 1 > limit):
+            parser.error("the readiness probe requires split vLLM, request traces and a bounded attempt cohort")
+        if buffered_readiness and not os.environ.get("DYNO_LEAN_GB300_PROBE_RECEIPT"):
+            parser.error("buffered readiness requires a mounted source receipt")
     if "armOrder" in plan and args.order != plan["armOrder"]:
         parser.error("the launch order differs from the sealed plan")
     kv_caps = (args.base_kv_blocks, args.engine_kv_blocks)
@@ -438,6 +515,8 @@ def main():
             require_factors(plan, arm, f"topology:{topology}" if topology else router_factor(threshold, token_limit),
                             engine_factor(budget, kv_blocks, sglang_capacity))
     common = {key: value for key, value in os.environ.items() if not key.startswith("DYN_")}
+    common.pop("DYNO_LEAN_KV_READY_FILE", None)
+    common.pop("DYNO_LEAN_KV_READY_FLUSH_FIFO", None)
     common.update(PYTHONPATH=str(overlay), DYN_DISCOVERY_BACKEND="file", DYN_REQUEST_PLANE="tcp",
                   DYN_EVENT_PLANE="zmq", DYN_HOST_IP=LOOPBACK, DYN_EVENT_PLANE_HOST=LOOPBACK,
                   HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
@@ -478,6 +557,8 @@ def main():
         "cudaVisibleDevices": common.get("CUDA_VISIBLE_DEVICES"),
         "usedGpuCount": gpu_count, "allocatedGpuCount": allocated,
     }
+    if plan.get("bufferDecodeReadiness"):
+        allocation["decodeReadinessProbe"] = check_imported_readiness_probe(plan, common)
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))
     results = {}

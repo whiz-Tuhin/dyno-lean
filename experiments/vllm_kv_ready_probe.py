@@ -5,16 +5,21 @@ import ast
 import json
 import os
 from pathlib import Path
+from threading import Thread
 import time
 
-from dynosim.capture import json_bytes, sha256
+from dynosim.capture import json_bytes, rows_bytes, sha256
 
 
 TRACE_FILE = os.environ.get("DYNO_LEAN_KV_READY_FILE")
+TRACE_FLUSH_FIFO = os.environ.get("DYNO_LEAN_KV_READY_FLUSH_FIFO")
 EXTERNAL_HEADER = "x-dyno-lean-dynamo-id"
 MAX_ATTEMPTS = 256
+MAX_BUFFERED_ATTEMPTS = 1024
 _attempts = {}
 _overflow_recorded = False
+_events = []
+_closed = False
 SOURCE_SHA256 = {
     "async_llm.py": "bd4368ed97b9b1b10b9cf32bd043089f788b078e047233f186811c6ed0355601",
     "scheduler.py": "8f5bd5d0a4ee344d23466fdb842716042673f6c9a081d5c80bae565a9d514b41",
@@ -26,21 +31,53 @@ def carry_dynamo_id(request) -> None:
         request.trace_headers = {**(request.trace_headers or {}), EXTERNAL_HEADER: request.external_req_id}
 
 
+def readiness_receipt(trace: Path) -> Path:
+    return trace.with_name(f"{trace.stem}-receipt.json")
+
+
+def flush_after_capture() -> None:
+    global _closed
+    # One EngineCore owns this FIFO. The reader waits in the kernel while offers run.
+    Path(TRACE_FLUSH_FIFO).with_suffix(".armed").touch(exist_ok=False)
+    with open(TRACE_FLUSH_FIFO, "rb", buffering=0) as command:
+        if command.read(1) != b"F":
+            return
+    _closed = True
+    events = _events.copy()
+    trace = Path(TRACE_FILE)
+    raw = rows_bytes(events)
+    trace.write_bytes(raw)
+    receipt = readiness_receipt(trace)
+    temporary = receipt.with_suffix(".tmp")
+    temporary.write_bytes(json_bytes({"schemaVersion": 1, "mode": "buffered", "enginePid": os.getpid(),
+                                      "eventCount": len(events), "traceSha256": sha256(raw)}))
+    temporary.replace(receipt)
+
+
 def write_event(event: dict) -> None:
-    with open(TRACE_FILE, "a", encoding="utf-8") as output:
-        output.write(json.dumps({"enginePid": os.getpid(), **event}, separators=(",", ":")) + "\n")
+    if _closed:
+        return
+    event = {"enginePid": os.getpid(), **event}
+    if TRACE_FLUSH_FIFO:
+        _events.append(event)
+        if len(_events) == 1:
+            Thread(target=flush_after_capture, daemon=True, name="dyno-lean-ready-flush").start()
+    else:
+        with open(TRACE_FILE, "a", encoding="utf-8") as output:
+            output.write(json.dumps(event, separators=(",", ":")) + "\n")
 
 
 def record_ready(request, failed: bool) -> None:
     global _overflow_recorded
-    if not TRACE_FILE or request.request_id in _attempts:
+    if not TRACE_FILE or _closed or request.request_id in _attempts:
         return
     external_id = (request.trace_headers or {}).get(EXTERNAL_HEADER)
     if not external_id:
         return
-    if len(_attempts) == MAX_ATTEMPTS:
+    limit = MAX_BUFFERED_ATTEMPTS if TRACE_FLUSH_FIFO else MAX_ATTEMPTS
+    if len(_attempts) == limit:
         if not _overflow_recorded:
-            write_event({"event": "overflow", "limit": MAX_ATTEMPTS})
+            write_event({"event": "overflow", "limit": limit})
             _overflow_recorded = True
         return
     _attempts[request.request_id] = None if failed else external_id
