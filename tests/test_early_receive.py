@@ -7,14 +7,42 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from experiments.check_passive_handoff import compare_pairs, forward_bounds
+from experiments.check_passive_handoff import compare_pairs, forward_bounds, output_bounds
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
 from experiments.vllm_decode_gpu_trace import BATCH, READY, decode_batches, encode_marker
 from experiments.vllm_passive_handoff import HandoffTrace
+from experiments.vllm_first_output import FirstOutput
 
 
 class EarlyReceiveTests(unittest.TestCase):
+    def test_output_copy_tracks_the_live_native_attempt_and_its_producer_pass(self):
+        gpu = SimpleNamespace(clock_start=1, closed=False, stream=SimpleNamespace(device=0))
+        output = FirstOutput(gpu)
+        output.pending.update({"retry", "other"})
+        copy_stream = SimpleNamespace(device=0)
+        result = SimpleNamespace(req_ids=["cancelled", "retry", "other"], sampled_token_ids=[[5], [7], []])
+        first = SimpleNamespace(request_id="retry", new_token_ids=[7])
+        stale = SimpleNamespace(request_id="cancelled", new_token_ids=[5])
+        outputs = SimpleNamespace(outputs=[stale, first])
+        copy = object()
+        with patch("experiments.vllm_first_output.monotonic_ns", side_effect=(11, 17, 18, 19, 20)):
+            marker = output.begin(result.req_ids, 4, copy_stream)
+            output.finish(marker, result, copy, 15, 16)
+            output.scheduler(result, {0: outputs}, 5)
+            output.boundary(outputs, "queuedNs")
+            output.boundary(outputs, "socketNs")
+        receipt = output.snapshot(lambda event: 10 if event is copy else None)
+        self.assertEqual(set(receipt["rows"]), {"retry"})
+        self.assertEqual(output.pending, {"other"})
+        row = {"forwardEnd": (9, 11)}
+        output_bounds(row, receipt["rows"]["retry"], lambda _: (12, 14), 7, 22)
+        self.assertEqual(row["copyReady"], (12, 14))
+        self.assertEqual(row["outputTiming"]["producerPass"], 4)
+        self.assertEqual(row["outputTiming"]["resultPass"], 5)
+        with self.assertRaisesRegex(ValueError, "first observed token"):
+            output_bounds(row, receipt["rows"]["retry"], lambda _: (12, 14), 5, 22)
+
     def test_forward_clock_mapping_and_integer_interval_contrasts(self):
         batch = {"pass": 8, "mode": "FULL", "batchSize": 2, "attemptIds": ["retry"],
                  "startOffsetNs": 10_000_000, "endOffsetNs": 11_000_000}

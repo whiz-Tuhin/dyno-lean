@@ -230,4 +230,33 @@ theorem ForwardWindow.contains_partition (window : ForwardWindow) (row : Passive
   simp [ForwardWindow.valid] at valid
   omega
 
+structure FirstOutput where
+  producerPass : Nat
+  resultPass : Nat
+  copyBeginNs : Nat
+  copyLowerNs : Nat
+  copyUpperNs : Nat
+  waitStartNs : Nat
+  waitEndNs : Nat
+  retrievedNs : Nat
+  schedulerNs : Nat
+  queuedNs : Nat
+  socketNs : Nat
+
+def FirstOutput.valid (out : FirstOutput) (row : PassiveTimeline) (forward : ForwardWindow) : Bool :=
+  decide (row.submittedPass ≤ out.producerPass ∧ out.producerPass ≤ out.resultPass ∧
+    row.submittedNs ≤ out.copyBeginNs ∧ out.copyBeginNs ≤ out.waitStartNs ∧ out.waitStartNs ≤ out.waitEndNs ∧
+    out.copyBeginNs ≤ out.copyLowerNs ∧ forward.endLowerNs ≤ out.copyLowerNs ∧
+    out.copyLowerNs ≤ out.copyUpperNs ∧ out.copyUpperNs ≤ out.waitEndNs ∧
+    out.waitEndNs ≤ out.retrievedNs ∧ out.retrievedNs ≤ out.schedulerNs ∧ out.schedulerNs ≤ out.queuedNs ∧
+    out.queuedNs ≤ out.socketNs ∧ out.socketNs ≤ row.firstTokenNs)
+
+theorem FirstOutput.accountsForPostForward (out : FirstOutput) (row : PassiveTimeline) (forward : ForwardWindow)
+    (valid : out.valid row forward = true) {finish copy : Nat}
+    (clock : out.copyLowerNs ≤ copy ∧ copy ≤ out.copyUpperNs) (ordered : finish ≤ copy) :
+    (copy - finish) + (out.retrievedNs - copy) + (out.queuedNs - out.retrievedNs) +
+      (out.socketNs - out.queuedNs) + (row.firstTokenNs - out.socketNs) = row.firstTokenNs - finish := by
+  simp [FirstOutput.valid] at valid
+  omega
+
 end DynamoVerification.HandoffWake

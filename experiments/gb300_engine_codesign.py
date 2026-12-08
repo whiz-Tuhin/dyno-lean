@@ -313,6 +313,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     fixed_decode_limit = plan.get("earlyReceiveFixedDecodeLimit")
     passive_handoff = plan.get("earlyReceiveHandoffWorkerSha256")
     forward_events = plan.get("earlyReceiveForwardRunnerSha256")
+    output_events = plan.get("earlyReceiveFirstOutputSha256")
     profile_decode = (plan.get("earlyReceiveDeviceTrace") and args.output.name != "calibration"
                       and arm in ("baseline", "engineOnly"))
     sglang_capacity = args.sglang_prefill_tokens
@@ -378,6 +379,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             os.mkfifo(receive_fifo, 0o600)
         if passive_handoff:
             from .vllm_passive_handoff import FILE as PASSIVE_FILE, FORWARD_ENV
+            from .vllm_first_output import ENV as OUTPUT_ENV
 
             passive_trace = Path(temp) / PASSIVE_FILE
             passive_fifo = Path(temp) / "handoff.fifo"
@@ -407,6 +409,7 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 engine_env.pop("DYNO_LEAN_DECODE_DEVICE_TRACE", None)
                 engine_env.pop("DYNO_LEAN_PASSIVE_HANDOFF", None)
                 engine_env.pop("DYNO_LEAN_GPU_FORWARD_EVENTS", None)
+                engine_env.pop("DYNO_LEAN_FIRST_OUTPUT", None)
                 if device is not None:
                     engine_env["CUDA_VISIBLE_DEVICES"] = device
                 worker_args = worker
@@ -435,6 +438,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                             engine_env["DYNO_LEAN_PASSIVE_HANDOFF"] = temp
                         if forward_events:
                             engine_env[FORWARD_ENV] = "1"
+                        if output_events:
+                            engine_env[OUTPUT_ENV] = "1"
                         if profile_decode:
                             engine_env["DYNO_LEAN_DECODE_DEVICE_TRACE"] = "1"
                             worker_args.extend(["--profiler-config", json.dumps({
@@ -774,6 +779,14 @@ def main():
         if loaded != runner_digest:
             raise ValueError("the forward timing experiment did not load its sealed GPU model runner")
         allocation["earlyReceiveForwardRunnerSha256"] = loaded
+    if output_digest := plan.get("earlyReceiveFirstOutputSha256"):
+        output_path = subprocess.check_output([sys.executable, "-B", "-c",
+            "from vllm.v1.worker.gpu import async_utils; print(async_utils.__file__)"],
+            env=common, text=True).splitlines()[-1]
+        loaded = file_sha256(Path(output_path))
+        if loaded != output_digest:
+            raise ValueError("the output timing experiment did not load its sealed async output module")
+        allocation["earlyReceiveFirstOutputSha256"] = loaded
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))
     calibration_seal = {}

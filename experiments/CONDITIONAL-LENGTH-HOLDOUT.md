@@ -189,6 +189,16 @@ The forward-end to first-token interval accounted for nearly all of the improvem
 
 The pair is **inconclusive** under the original gate. P95 of per-request mean inter-token latency stayed within same-setting variation in this pair. P95 client dispatch delay in one comparison rose **0.029 ms**, above the **0.021 ms** off/off range. Every goodput gain of **702–887** offers cleared the off/off variation of **123** offers. [ABBA 4092473](results/gb300-early-receive-fixed24-forward-abba-4092473.json) · [BAAB 4092472](results/gb300-early-receive-fixed24-forward-baab-4092472.json) · [Checked pair](results/gb300-early-receive-fixed24-forward-pair-4092473-4092472.json)
 
+### Following the first emitted token
+
+EngineCore can submit another batch before retrieving the preceding result. The single-process executor's future only resolves when EngineCore asks for the result, so the future's `done()` flag cannot establish that the GPU output copy has finished. The new trace uses the output copy's existing CUDA event, with timing enabled for batches carrying a tracked first token. It records the copy's completion estimate and the time EngineCore retrieves the result, queues it, and hands it to its output socket. It keeps the original asynchronous wait and adds no new timed-window synchronization.
+
+```text
+First forward → first-token producer pass → copy ready → result retrieved → output queued → socket send → client
+```
+
+The worker sample, emitted EngineCore result and first client token must carry the same token for the same live attempt. Lean checks both pass IDs, the timestamp order and the partition of the total interval. The controls and comparison reuse the pinned workload and decode limit. Reporting skips intervals with less than 90% paired coverage.
+
 The `--qwen8b-reference` packet qualifies a separate exact-output reference for Qwen3-8B. Its tokenizer has the same digest as the smaller model. Two fresh stock P512/D512 starts replay the 48 distinct tokenized prompts at one offer every 500 ms. The collector checks that each request finishes before the next offer and that the full returned token sequence is identical across starts. The compute node records the hashes of all weight shards, configuration, and tokenizer. This calibration provides reference tokens for a later loaded comparison. [Larger-model reference checker](collect_qwen8b_reference.py)
 
 Stock reference job `4086713` completed all 48 isolated requests in each of its two starts with identical token sequences. The sealed receipt records the five loaded shards and exact reference tokens for all 48 prompt IDs. [Qualified Qwen3-8B reference](results/gb300-qwen8b-early-receive-reference-4086713.json)

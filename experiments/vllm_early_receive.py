@@ -93,7 +93,7 @@ class ReceiveGate:
 
 
 def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: bool = False,
-                 passive_handoff: bool = False) -> bytes:
+                 passive_handoff: bool = False, first_output: bool = False) -> bytes:
     raw = source.read_bytes()
     if sha256(raw) != CORE_SOURCE_SHA256:
         raise ValueError("EngineCore does not match the measured GB300 image source")
@@ -142,6 +142,27 @@ def compose_core(source: Path, *, capture_capacity: bool = False, device_trace: 
     if passive_handoff:
         code = code.replace(update, "        if _passive_handoff.enabled:\n"
                                     "            _passive_handoff.consume(model_output, self.scheduler.requests)\n" + update)
+        if first_output:
+            result = "        self._attach_iteration_details(engine_core_outputs, iteration_details)"
+            if code.count(result) != 2:
+                raise ValueError("expected both pinned scheduler output paths")
+            code = code.replace(result, "        if _passive_handoff.enabled and _passive_handoff.outputs is not None:\n"
+                                        "            _passive_handoff.outputs.scheduler(model_output, engine_core_outputs,\n"
+                                        "                                                _passive_handoff.pass_id)\n" + result)
+            normal = "        for output in outputs.items() if outputs else ():\n            self.output_queue.put_nowait(output)"
+            early = "                self.output_queue.put_nowait(ready_output)"
+            socket = ("                tracker = self._send_msg_tracking_payload(\n"
+                      "                    sockets[client_index], buffers\n                )")
+            code = patch_source(code, (
+                (normal, normal.replace("            self.output_queue.put_nowait(output)",
+                         "            if _passive_handoff.enabled and _passive_handoff.outputs is not None:\n"
+                         "                _passive_handoff.outputs.boundary(output[1], 'queuedNs')\n"
+                         "            self.output_queue.put_nowait(output)")),
+                (early, "                if _passive_handoff.enabled and _passive_handoff.outputs is not None:\n"
+                        "                    _passive_handoff.outputs.boundary(ready_output[1], 'queuedNs')\n" + early),
+                (socket, "                if _passive_handoff.enabled and _passive_handoff.outputs is not None:\n"
+                         "                    _passive_handoff.outputs.boundary(outputs, 'socketNs')\n" + socket),
+            ), source.name).decode()
         gate = "        gate = self._early_receive"
         return patch_source(code, (
             (imports, "from experiments.vllm_passive_handoff import trace as _passive_handoff\n" + imports),

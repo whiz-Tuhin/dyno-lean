@@ -22,11 +22,18 @@ FORWARD_BOUNDARIES = (
     ("gpuForwardMs", "forwardStart", "forwardEnd"),
     ("forwardEndToFirstTokenMs", "forwardEnd", "firstToken"),
 )
+OUTPUT_BOUNDARIES = (
+    ("forwardEndToCopyReadyMs", "forwardEnd", "copyReady"),
+    ("copyReadyToRetrievedMs", "copyReady", "retrieved"),
+    ("retrievedToQueuedMs", "retrieved", "queued"),
+    ("engineQueueToSocketMs", "queued", "socket"),
+    ("socketToFirstTokenMs", "socket", "firstToken"),
+)
 MAX_BRACKET_NS = 500_000
 EVENT_MARGIN_NS = 10_000
 
 
-def forward_bounds(trace: dict) -> dict:
+def forward_clock(trace: dict):
     start_lo, start_hi = trace["clockStartNs"]
     end_lo, end_hi = trace["clockEndNs"]
     elapsed = trace["deviceElapsedNs"]
@@ -40,6 +47,12 @@ def forward_bounds(trace: dict) -> dict:
         high = start_hi + ((end_hi - start_hi) * offset + elapsed - 1) // elapsed
         return low - EVENT_MARGIN_NS, high + EVENT_MARGIN_NS
 
+    return map_to_host
+
+
+def forward_bounds(trace: dict) -> dict:
+    map_to_host = forward_clock(trace)
+    elapsed = trace["deviceElapsedNs"]
     attempts = {}
     last_pass = 0
     last_end = 0
@@ -54,6 +67,19 @@ def forward_bounds(trace: dict) -> dict:
         bounds = {"forwardStart": map_to_host(begin), "forwardEnd": map_to_host(end)}
         attempts.update({key: (batch["pass"], bounds) for key in ids})
     return attempts
+
+
+def output_bounds(row: dict, source: dict, map_to_host, expected_token: int, elapsed: int) -> None:
+    offset = source["copyOffsetNs"]
+    if source["tokenId"] != expected_token or not 0 < offset < elapsed:
+        raise ValueError("output copy did not carry the first observed token in the anchored window")
+    low, high = map_to_host(offset)
+    copy_ready = max(low, source["copyBeginNs"], row["forwardEnd"][0]), min(high, source["waitEndNs"])
+    row["outputTiming"] = {"copyLowerNs": copy_ready[0], "copyUpperNs": copy_ready[1], **{key: source[key]
+        for key in ("producerPass", "resultPass", "copyBeginNs", "waitStartNs", "waitEndNs", "retrievedNs",
+                    "schedulerNs", "queuedNs", "socketNs")}}
+    row.update(copyReady=copy_ready, **{edge: (source[edge + "Ns"], source[edge + "Ns"])
+                                      for edge in ("retrieved", "queued", "socket")})
 
 
 def check_phase(directory: Path, plan: dict, order: list[str], launch: dict, output: Path, checker: Path) -> dict:
@@ -75,6 +101,15 @@ def check_phase(directory: Path, plan: dict, order: list[str], launch: dict, out
         if ("gpuForward" in trace) != bool(forward):
             raise ValueError("capture does not match the sealed forward timing mode")
         events = forward_bounds(trace["gpuForward"]) if forward else {}
+        output_trace = trace.get("gpuForward", {}).get("firstOutput")
+        if bool(output_trace) != bool(plan.get("earlyReceiveFirstOutputSha256")):
+            raise ValueError("capture does not match the sealed output timing mode")
+        native_outputs = {}
+        if output_trace is not None:
+            if output_trace["invalid"] is not False:
+                raise ValueError("native first output trace has mismatched attempts or tokens")
+            map_to_host = forward_clock(trace["gpuForward"])
+            native_outputs = output_trace["rows"]
         origin = client["originMonotonicNs"]
         completed = {row["id"]: row for row in client["outcomes"]
                      if row["status"] == "completed" and row["tokenSha256"] == offers[row["id"]]["expectedTokenSha256"]}
@@ -96,6 +131,7 @@ def check_phase(directory: Path, plan: dict, order: list[str], launch: dict, out
                            **{name: row[name] for name in
                               ("publishedNs", "consumedNs", "submittedNs", "publishedPass", "consumedPass", "submittedPass")}}
         forward_offers = 0
+        output_offers = 0
         for row in joined.values():
             if row["attemptId"] not in events:
                 continue
@@ -113,6 +149,10 @@ def check_phase(directory: Path, plan: dict, order: list[str], launch: dict, out
                                     "startUpperNs": row["forwardStart"][1], "endLowerNs": row["forwardEnd"][0],
                                     "endUpperNs": row["forwardEnd"][1]}
             forward_offers += 1
+            if native := native_outputs.get(row["attemptId"]):
+                output_bounds(row, native, map_to_host, completed[row["offerId"]]["tokenIds"][0],
+                              trace["gpuForward"]["deviceElapsedNs"])
+                output_offers += 1
         expected = output / f"{arm}-handoff-workload.json"
         expected.write_bytes(json_bytes({"schemaVersion": 1, "kind": "passive-handoff-workload",
                                          "offerIds": [key for key in offers if key in joined]}))
@@ -123,13 +163,27 @@ def check_phase(directory: Path, plan: dict, order: list[str], launch: dict, out
         verdict = json.loads(checked.stdout)
         details = verdict.get("details", {})
         if (checked.returncode or details.get("checkedOffers") != len(joined)
-                or details.get("checkedForwardOffers", 0) != forward_offers):
+                or details.get("checkedForwardOffers", 0) != forward_offers
+                or details.get("checkedOutputOffers", 0) != output_offers):
             raise ValueError(f"Lean rejected the passive handoff timeline for {arm}")
         samples[arm] = joined
     return samples
 
 
-def compare_pairs(samples: dict, pairs: tuple, offered: int, *, forward_events: bool = False) -> list[dict]:
+def timing_change(base, change, matched, boundaries):
+    intervals = {}
+    if matched:
+        for name, start, end in boundaries:
+            low = mean((change[key][end][0] - change[key][start][1])
+                       - (base[key][end][1] - base[key][start][0]) for key in matched)
+            high = mean((change[key][end][1] - change[key][start][0])
+                        - (base[key][end][0] - base[key][start][1]) for key in matched)
+            intervals[name] = [round(low / 1_000_000, 4), round(high / 1_000_000, 4)]
+    return intervals
+
+
+def compare_pairs(samples: dict, pairs: tuple, offered: int, *, forward_events: bool = False,
+                  output_events: bool = False) -> list[dict]:
     results = []
     for baseline, candidate in pairs:
         base, change = samples[baseline], samples[candidate]
@@ -148,15 +202,16 @@ def compare_pairs(samples: dict, pairs: tuple, offered: int, *, forward_events: 
                         "offersWithMorePasses": sum(value > 0 for value in passes)}
         if forward_events:
             matched = [key for key in sorted(common) if "forwardStart" in base[key] and "forwardStart" in change[key]]
-            intervals = {}
-            if matched:
-                for name, start, end in FORWARD_BOUNDARIES:
-                    low = mean((change[key][end][0] - change[key][start][1])
-                               - (base[key][end][1] - base[key][start][0]) for key in matched)
-                    high = mean((change[key][end][1] - change[key][start][0])
-                                - (base[key][end][0] - base[key][start][1]) for key in matched)
-                    intervals[name] = [round(low / 1_000_000, 4), round(high / 1_000_000, 4)]
             row["forwardEvents"] = {"commonOffers": len(matched), "coverageClear": len(matched) * 10 >= offered * 9,
-                                    "meanPairedBoundsMs": intervals}
+                                    "meanPairedBoundsMs": timing_change(base, change, matched, FORWARD_BOUNDARIES)}
+        if output_events:
+            matched = [key for key in sorted(common) if "outputTiming" in base[key] and "outputTiming" in change[key]]
+            row["outputEvents"] = {"commonOffers": len(matched), "coverageClear": len(matched) * 10 >= offered * 9,
+                                   "meanPairedBoundsMs": timing_change(base, change, matched, OUTPUT_BOUNDARIES),
+                                   "arms": {name: {"firstTokenFromInitialForward": sum(t["producerPass"] == samples[name][key]["submittedPass"]
+                                       for key in matched if (t := samples[name][key]["outputTiming"])),
+                                       "copyReadyBeforeWait": sum(samples[name][key]["copyReady"][1]
+                                           <= samples[name][key]["outputTiming"]["waitStartNs"] for key in matched)}
+                                            for name in (baseline, candidate)}}
         results.append(row)
     return results

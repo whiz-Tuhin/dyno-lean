@@ -77,7 +77,7 @@ class ForwardEvents:
             end.record(self.stream)
             self.batches.append((pass_id, mode, len(request_ids), attempts, start, end))
 
-    def stop(self) -> dict:
+    def stop(self, first_output=None) -> dict:
         with self.lock:
             self.closed = True
             with self.cuda.device(self.stream.device):
@@ -88,6 +88,7 @@ class ForwardEvents:
 
                 return {"invalid": self.invalid, "clockStartNs": [origin_before, origin_after],
                         "clockEndNs": [before, after], "deviceElapsedNs": offset(last),
+                        **({"firstOutput": first_output.snapshot(offset)} if first_output is not None else {}),
                         "batches": [{"pass": pass_id, "mode": mode, "batchSize": size, "attemptIds": attempts,
                                      "startOffsetNs": offset(start), "endOffsetNs": offset(end)}
                                     for pass_id, mode, size, attempts, start, end in self.batches]}

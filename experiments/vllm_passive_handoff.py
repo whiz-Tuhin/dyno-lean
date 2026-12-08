@@ -9,6 +9,7 @@ import os
 from dynosim.capture import json_bytes, sha256
 from .vllm_nixl_receive_probe import SOURCE_SHA256, clock_domain, patch_source
 from .vllm_forward_events import ForwardEvents
+from .vllm_first_output import ENV as OUTPUT_ENV, FirstOutput
 
 
 FILE = "passive-handoff.json"
@@ -17,7 +18,7 @@ FORWARD_ENV = "DYNO_LEAN_GPU_FORWARD_EVENTS"
 
 
 class HandoffTrace:
-    def __init__(self, directory: Path | None, *, forward_events: bool = False):
+    def __init__(self, directory: Path | None, *, forward_events: bool = False, first_output: bool = False):
         self.directory = directory
         self.pass_id = 0
         self.contexts = {}
@@ -25,6 +26,7 @@ class HandoffTrace:
         self.overflow = False
         self.closed = False
         self.gpu = ForwardEvents(MAX_ATTEMPTS) if forward_events else None
+        self.outputs = FirstOutput(self.gpu) if first_output else None
 
     @property
     def enabled(self) -> bool:
@@ -74,6 +76,8 @@ class HandoffTrace:
             row = self.rows.get(attempt)
             if row is not None and "consumedNs" in row and "submittedNs" not in row:
                 row.update(submittedNs=timestamp, submittedPass=self.pass_id)
+                if self.outputs is not None and self.gpu.clock_start is not None:
+                    self.outputs.pending.add(attempt)
 
     def forward(self, requests, device, mode):
         if self.gpu is None:
@@ -100,7 +104,7 @@ class HandoffTrace:
         document = {"schemaVersion": 1, "kind": "passive-handoff", "enginePid": os.getpid(),
                     "clockDomain": clock_domain(), "overflow": self.overflow, "rows": self.rows}
         if self.gpu is not None:
-            document["gpuForward"] = self.gpu.stop()
+            document["gpuForward"] = self.gpu.stop(self.outputs)
         temporary.write_bytes(json_bytes(document))
         temporary.replace(path)
 
@@ -118,4 +122,5 @@ def instrument_worker(source: Path) -> bytes:
 
 
 directory = os.environ.get("DYNO_LEAN_PASSIVE_HANDOFF")
-trace = HandoffTrace(Path(directory) if directory else None, forward_events=os.environ.get(FORWARD_ENV) == "1")
+trace = HandoffTrace(Path(directory) if directory else None, forward_events=os.environ.get(FORWARD_ENV) == "1",
+                     first_output=os.environ.get(OUTPUT_ENV) == "1")
