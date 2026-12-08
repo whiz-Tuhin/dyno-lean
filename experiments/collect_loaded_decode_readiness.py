@@ -15,7 +15,9 @@ from dynosim.capture import json_bytes, sha256
 from . import campaign_loop
 from .check_loaded_decode_readiness import check_loaded
 from .check_prefill_probe_crossover import check_crossover
+from .check_trtllm_reference import check_trtllm_reference
 from .live_engine_codesign import ARMS, compare, load_plan
+from .ops.trtllm_smoke.reference import REFERENCE_KIND as TRTLLM_REFERENCE_KIND
 
 
 TRACKER = "gb300-loaded-decode-readiness.json"
@@ -29,9 +31,11 @@ SGLANG_REVERSE_TRACKER = f"{SGLANG_REVERSE_RESULTS}.json"
 TRTLLM_RESULTS = "gb300-trtllm-smoke"
 TRTLLM_TRACKER = f"{TRTLLM_RESULTS}.json"
 TRTLLM_IMAGE = "nvcr.io#nvidia/ai-dynamo/tensorrtllm-runtime@sha256:46e8aff664e29cb42d302f557188cba25c2adf69db46671c605424c65bcbeb30"
+TRTLLM_REFERENCE = "gb300-trtllm-reference"
 RUBIN_RESULTS = "vera-rubin-long-context"
 RUBIN_TRACKER = f"{RUBIN_RESULTS}.json"
 TERMINAL = {"CANCELLED", "COMPLETED", "FAILED", "NODE_FAIL", "OUT_OF_MEMORY", "PREEMPTED", "TIMEOUT"}
+COLLECTED = {"checked", "readiness_incomplete", "native_ids_absent", "check_failed", "job_failed"}
 
 
 def check_sglang(captures: Path, staging: Path, _source: Path, output: Path, checker: Path) -> dict:
@@ -127,6 +131,7 @@ EXPERIMENTS = {
     SGLANG_RESULTS: (SGLANG_TRACKER, "codesign", check_sglang, "codesign-live-http"),
     SGLANG_REVERSE_RESULTS: (SGLANG_REVERSE_TRACKER, "codesign", check_sglang, "codesign-live-http"),
     TRTLLM_RESULTS: (TRTLLM_TRACKER, "trtllm-smoke", check_trtllm, TRTLLM_RESULTS),
+    TRTLLM_REFERENCE: (f"{TRTLLM_REFERENCE}.json", "trtllm-reference", check_trtllm_reference, TRTLLM_REFERENCE_KIND),
     RUBIN_RESULTS: (RUBIN_TRACKER, "job", check_rubin, RUBIN_RESULTS),
 }
 
@@ -135,6 +140,9 @@ def finish(job: dict, result: dict, expected_kind: str) -> None:
     checked_job = result.get("slurmJobId") or result.get("gb300", {}).get("slurmJobId")
     if checked_job != job["jobId"] or result.get("kind") != expected_kind:
         raise ValueError("the checked receipt differs from the tracked GB300 job")
+    if expected_kind == TRTLLM_REFERENCE_KIND and result.get("collection") == "native_ids_absent":
+        job.update(collection="native_ids_absent", completedArms=0, updatedAt=campaign_loop.now())
+        return
     arms = (sum(len(phase["arms"]) for phase in result["phases"].values())
             if "phases" in result else len(result.get("arms", ())) or int(result.get("verified", False)))
     job.update(collection="checked" if result.get("readinessQualified", True) else "readiness_incomplete",
@@ -145,7 +153,7 @@ def collect(state: Path, experiment: str = RESULTS) -> None:
     tracker_name, remote_prefix, verify, expected_kind = EXPERIMENTS[experiment]
     tracker = state / tracker_name
     job = campaign_loop.campaign_serving.read(tracker)
-    if not job or job.get("collection") in ("checked", "readiness_incomplete", "check_failed", "job_failed"):
+    if not job or job.get("collection") in COLLECTED:
         return
     job_id = job.get("jobId")
     if not isinstance(job_id, str) or not job_id.isascii() or not job_id.isdecimal():
@@ -158,8 +166,7 @@ def collect(state: Path, experiment: str = RESULTS) -> None:
     with (output / "collect.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         job = campaign_loop.campaign_serving.read(tracker)
-        if job.get("jobId") != job_id or job.get("collection") in (
-                "checked", "readiness_incomplete", "check_failed", "job_failed"):
+        if job.get("jobId") != job_id or job.get("collection") in COLLECTED:
             return
         ssh = ["ssh", "-o", "BatchMode=yes", "lyris-campaign"]
         if experiment == RUBIN_RESULTS:
@@ -179,10 +186,14 @@ def collect(state: Path, experiment: str = RESULTS) -> None:
             raise ValueError(f"Slurm accounting has no allocation row for job {job_id}")
         slurm_state = slurm_state.split()[0].rstrip("+")
         job.update(state=slurm_state, updatedAt=campaign_loop.now())
+        if experiment == TRTLLM_REFERENCE and slurm_state in TERMINAL:
+            job["exitCode"] = exit_code
         campaign_loop.write_json(tracker, job)
         if slurm_state not in TERMINAL:
             return
-        if slurm_state != "COMPLETED" or exit_code != "0:0":
+        clean_exit = slurm_state == "COMPLETED" and exit_code == "0:0"
+        failed_reference = experiment == TRTLLM_REFERENCE and slurm_state == "FAILED"
+        if not clean_exit and not failed_reference:
             job.update(collection="job_failed", exitCode=exit_code)
             campaign_loop.write_json(tracker, job)
             return
@@ -201,9 +212,17 @@ def collect(state: Path, experiment: str = RESULTS) -> None:
                 unpacked = temp / "unpacked"
                 unpacked.mkdir()
                 path = shlex.quote(str(remote / f"{remote_prefix}-{job_id}"))
+                command = f"tar -czf - -C {path} ."
+                if failed_reference:
+                    command = f"test -d {path} || exit 44\nexec {command}"
                 with archive.open("wb") as stream:
-                    subprocess.run([*ssh, f"tar -czf - -C {path} ."], stdout=stream, stderr=subprocess.PIPE,
-                                   check=True, timeout=90)
+                    remote_copy = subprocess.run([*ssh, command], stdout=stream, stderr=subprocess.PIPE, timeout=90)
+                if failed_reference and remote_copy.returncode == 44:
+                    campaign_loop.write_json(output / "error.json", {"message": "the failed job did not create a capture directory"})
+                    job.update(collection="check_failed", updatedAt=campaign_loop.now())
+                    campaign_loop.write_json(tracker, job)
+                    return
+                remote_copy.check_returncode()
                 try:
                     with tarfile.open(archive, "r:gz") as compressed:
                         compressed.extractall(unpacked, filter="data")
@@ -215,6 +234,8 @@ def collect(state: Path, experiment: str = RESULTS) -> None:
                     captures, Path(job["staging"]), Path(job["source"]), temp / "checked",
                     campaign_loop.ROOT / ".lake/build/bin/dyno-lean",
                 )
+                if failed_reference and result.get("collection") != "native_ids_absent":
+                    raise ValueError("the TensorRT-LLM reference allocation failed before a clean exit")
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 part = temp / "checked"
                 if part.is_dir() and not (output / "partial-check").exists():
@@ -237,6 +258,7 @@ def main() -> None:
     tracks.add_argument("--sglang", dest="experiment", action="store_const", const=SGLANG_RESULTS)
     tracks.add_argument("--sglang-reverse", dest="experiment", action="store_const", const=SGLANG_REVERSE_RESULTS)
     tracks.add_argument("--trtllm", dest="experiment", action="store_const", const=TRTLLM_RESULTS)
+    tracks.add_argument("--trtllm-reference", dest="experiment", action="store_const", const=TRTLLM_REFERENCE)
     tracks.add_argument("--rubin", dest="experiment", action="store_const", const=RUBIN_RESULTS)
     parser.set_defaults(experiment=RESULTS)
     args = parser.parse_args()

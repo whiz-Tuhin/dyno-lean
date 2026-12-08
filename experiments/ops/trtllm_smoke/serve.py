@@ -92,6 +92,8 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=Path("/output"))
     parser.add_argument("--model", default="Qwen3-0.6B")
     parser.add_argument("--startup-timeout", type=int, default=900)
+    parser.add_argument("--reference-cases", type=Path,
+                        help="capture both isolated passes of the sealed token-reference cases after the route smoke")
     parser.add_argument("--expected-model-config-sha256",
                          default="660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd")
     args = parser.parse_args()
@@ -200,6 +202,12 @@ def main() -> None:
         }
         (args.output / "smoke.json").write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result, indent=2))
+        if args.reference_cases is not None:
+            from reference import capture
+
+            reference = capture(http_port, args.model, args.reference_cases, args.output)
+            print(json.dumps({"referenceCases": len(reference["references"]),
+                              "referenceObservations": reference["observations"], "verified": reference["verified"]}))
 
 
 if __name__ == "__main__":

@@ -60,7 +60,11 @@ The 192-token SGLang cutoff queued 46 offers at either budget while leaving the 
 
 On GB300, SGLang 0.5.19 job 4082976 replayed 720 offers at 72 requests/s on two aggregate workers. Raising the prefill chunk from 128 to 512 tokens increased exact-output SLO completions from 0 to 99 with the Dynamo queue disabled. The 768-token queue cutoff alone scored 2. With both changes, 108 requests met the SLO. Baseline and queue-only completed 465 and 467 requests, while both larger-chunk arms completed all 720. Every completed output matched the SGLang reference. These measurements come from one allocation and one order. [GB300 receipt](results/gb300-sglang-loaded-4082976.json)
 
-The TensorRT-LLM hardware lane starts with a 1P1D Qwen3-0.6B smoke on the digest-pinned Dynamo 1.7.1 ARM64 image. It checks the loaded runtime and requires distinct registered prefill and decode workers in the response. Before a TensorRT-LLM load comparison, capture repeatable token IDs on that same runtime for each of the 48 distinct prompts in the sealed 720-offer workload. Use those TensorRT-LLM outputs as its quality reference. [TensorRT-LLM smoke launcher](ops/gb300_trtllm_smoke.sbatch) · [Route and runtime check](ops/trtllm_smoke/serve.py)
+### TensorRT-LLM output reference on GB300
+
+Job `4083071` returned eight Qwen3-0.6B tokens through distinct prefill and decode workers on the digest-pinned ARM64 Dynamo image with TensorRT-LLM `1.4.0rc2`. The opt-in `--reference` launch repeats that route check, then sends the 48 distinct raw prompt and output-cap pairs from the 720-offer replay twice at concurrency one. The second pass reverses case order. Each streamed completion must return the requested number of native token IDs, and both token sequences must match exactly. The resulting digests supply the TensorRT-LLM quality reference for a later load test. [Launcher](ops/gb300_trtllm_smoke.sbatch) · [Token capture and check](ops/trtllm_smoke/reference.py)
+
+`collect_loaded_decode_readiness --trtllm-reference` checks the staged inputs, checkpoint and worker identities, raw completion IDs, and reference receipt. It records `native_ids_absent` only when every observed stream reaches its terminal markers and reports the full server count without an ID chunk. Other malformed or contradictory terminal artifacts are retained with a `check_failed` disposition. [Reference checker](check_trtllm_reference.py) · [Background collector](collect_loaded_decode_readiness.py)
 
 ## Match the queue threshold across engine budgets
 
