@@ -40,7 +40,8 @@ When the available evidence cannot localize the bottleneck, name the smallest pr
 A/B that would distinguish the causes and what signal it must collect.""",
     ),
     "serving": (
-        {"DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md"},
+        {"DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md",
+         "CONDITIONAL-LENGTH-HOLDOUT.md"},
         """Choose one measurable prefill/decode, admission, routing, or KV transfer question. Tie it
 to the verified request and attempt events and name where coverage is missing. Propose the smallest
 matched baseline/candidate comparison with fixed offers, same runtime and allocation, engagement,
@@ -81,7 +82,7 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
 def review_inputs(state: Path) -> list[Path]:
     tracked = campaign_loop.ROOT / "experiments"
     plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md",
-                                         "LIVE-SERVING.md", "VERA-RUBIN.md")]
+                                         "LIVE-SERVING.md", "VERA-RUBIN.md", "CONDITIONAL-LENGTH-HOLDOUT.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
