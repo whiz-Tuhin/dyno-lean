@@ -12,7 +12,10 @@ from pathlib import Path
 import re
 import subprocess
 
-from . import campaign_loop, collect_conditional_trial, collect_loaded_decode_readiness
+from . import (
+    campaign_loop, collect_conditional_length_holdout, collect_conditional_trial,
+    collect_loaded_decode_readiness, collect_trtllm_prefill_overlap,
+)
 
 
 REVIEW_SCHEMA_VERSION = 5
@@ -46,7 +49,8 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("gb300-trtllm", "gb300-sglang", "engine-replay-trtllm", "gb300-decode-readiness"),
-    "serving": ("gb300-conditional-routes", "conditional-length-", "gb300-prefill-probe-crossover"),
+    "serving": ("gb300-conditional-length-", "gb300-conditional-routes",
+                "conditional-length-", "gb300-prefill-probe-crossover"),
 }
 SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothOrders",
                   "bothBranchesInEachCandidate", "pairedDifferences", "offersPerArm", "measurement",
@@ -57,7 +61,9 @@ ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches",
 
 
 def hardware_evidence_dirs(state: Path) -> list[Path]:
-    return [state / name for name in (*collect_loaded_decode_readiness.EXPERIMENTS, collect_conditional_trial.EXPERIMENT)]
+    return [state / name for name in (*collect_loaded_decode_readiness.EXPERIMENTS,
+                                     collect_conditional_trial.EXPERIMENT, collect_trtllm_prefill_overlap.EXPERIMENT,
+                                     *(collect_conditional_length_holdout.PREFIX + seq for seq in ("abba", "baab")))]
 
 
 def review_inputs(state: Path) -> list[Path]:
@@ -200,10 +206,11 @@ def run(state: Path) -> int:
                 collect_loaded_decode_readiness.collect(state, experiment)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 print(f"Collection of {experiment} deferred ({type(error).__name__}).", flush=True)
-        try:
-            collect_conditional_trial.collect(state)
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-            print(f"Collection of conditional routing deferred ({type(error).__name__}).", flush=True)
+        for lane in (collect_conditional_trial, collect_trtllm_prefill_overlap, collect_conditional_length_holdout):
+            try:
+                lane.collect(state)
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                print(f"Collection by {lane.__name__.rsplit('.', 1)[-1]} deferred ({type(error).__name__}).", flush=True)
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
                   for path in review_inputs(state)}
         revision = {

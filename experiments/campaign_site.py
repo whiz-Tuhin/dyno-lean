@@ -289,6 +289,8 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "Independent GB300 conditional routing repeat", **conditional_repeat})
     for tracker, title in (
         ("gb300-conditional-length-build.json", "GB300 prompt-length comparator ARM64 build"),
+        ("gb300-conditional-length-abba.json", "GB300 prompt-length holdout"),
+        ("gb300-conditional-length-baab.json", "GB300 prompt-length holdout repeat"),
         ("gb300-trtllm-prefill-overlap.json", "GB300 TensorRT-LLM prefill overlap"),
     ):
         if job := cluster_job(state, tracker):
