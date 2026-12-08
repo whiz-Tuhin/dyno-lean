@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 from statistics import median
@@ -40,11 +41,21 @@ def cluster_job(state: Path, filename: str) -> dict | None:
 
 def conditional_run(state: Path, tracker: str) -> dict | None:
     job = cluster_job(state, tracker)
-    if job is None or campaign_dashboard.read_json(state / tracker).get("collection") != "checked":
+    descriptor = campaign_dashboard.read_json(state / tracker)
+    if job is None or descriptor.get("collection") != "checked":
         return job
-    receipt = campaign_dashboard.read_json(state / CONDITIONAL_RESULTS / job["jobId"] / "checked/results.json")
+    path = state / CONDITIONAL_RESULTS / job["jobId"] / "checked/results.json"
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return job
+    if hashlib.sha256(raw).hexdigest() != descriptor.get("resultSha256"):
+        return job
+    receipt = json.loads(raw)
     ledger = receipt.get("serving", {}).get("leanVerdict", {})
-    if (receipt.get("slurmJobId") == job["jobId"] and ledger.get("reason") == "replicated_router_ledgers_conform"
+    if (receipt.get("slurmJobId") == job["jobId"] and receipt.get("planSha256") == descriptor.get("planSha256")
+            and receipt.get("sequence") == descriptor.get("sequence")
+            and ledger.get("reason") == "replicated_router_ledgers_conform"
             and ledger.get("status") == "accepted"):
         details = ledger["details"]
         job["result"] = {

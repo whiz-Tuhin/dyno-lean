@@ -286,6 +286,26 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
             f"out of {receipt['measurement']['offers']} offers per setting. "
             f"[Lean-checked reverse run]({path.relative_to(state)})")
         break
+    conditional = []
+    for path in sorted((state / "gb300-conditional-routes").glob("*/checked/results.json")):
+        receipt = campaign_serving.read(path)
+        verdict = receipt.get("serving", {}).get("leanVerdict", {})
+        if (receipt.get("slurmJobId") != path.parents[1].name or verdict.get("status") != "accepted"
+                or verdict.get("reason") != "replicated_router_ledgers_conform"
+                or not receipt.get("bothBranchesInEachCandidate")):
+            continue
+        details = verdict["details"]
+        arms = details["arms"]
+        scores = " and ".join(f"{arms[pair['control']]['qualityQualified']} to "
+                              f"{arms[pair['candidate']]['qualityQualified']}"
+                              for pair in receipt["pairedDifferences"])
+        conditional.append(f"- Job {receipt['slurmJobId']} ({receipt['sequence'].upper()}) measured "
+                           f"{scores} exact outputs within the latency targets out of "
+                           f"{details['offeredPerArm']} offers per arm. [Checked result]({path.relative_to(state)})")
+    if conditional:
+        showcase.extend(["", "## GB300 conditional prefill and decode", "", *conditional,
+                         "", "Both allocations used alternating prompt lengths. A separate holdout "
+                         "compares the load-aware policy with a static short-prompt policy."])
     for path in sorted((ROOT / "experiments" / "results").glob("gb300-kvcr-smoke-*.json"), reverse=True):
         receipt = campaign_serving.read(path)
         if receipt.get("verified") is True and receipt.get("distinctNativeBuilds") is True:
