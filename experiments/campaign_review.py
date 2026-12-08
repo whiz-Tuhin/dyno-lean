@@ -34,7 +34,8 @@ component evidence at their own scope. Reassess one parked avenue using its own 
 and identify a calibration or held-out comparison that would change the ranking.""",
     ),
     "kernels": (
-        {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "VERA-RUBIN.md", "SGLANG-GRAPH-PADDING.md"},
+        {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "VERA-RUBIN.md", "SGLANG-GRAPH-PADDING.md",
+         "SGLANG-COMPACT-SERVING.md"},
         """Identify one observable kernel, GPU scheduling, or host-to-device bottleneck at a recorded
 shape. Separate instrumented observations from hypotheses about occupancy, launch, memory or
 communication costs. Cite the runtime configuration and the evidence that the mechanism engaged.
@@ -53,7 +54,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": (collect_sglang_graph_smoke.GRAPH_PADDING_PREFIX + "pair-", collect_early_receive.PREFIX,
+    "kernels": (collect_sglang_graph_smoke.COMPACT_SERVING_PREFIX + "pair-",
+                collect_sglang_graph_smoke.GRAPH_PADDING_PREFIX + "pair-", collect_early_receive.PREFIX,
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
@@ -73,12 +75,14 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "status", "loadedOffersPerPhase", "isolatedChecksExact", "reproducedAlternatives",
                   "boundedOffers", "medianNs", "workerAndSchedulerReportedSamePid", "engineStepPaths", "receiveBoundaryLeanVerdict",
                   "receivedInLaterStep", "engagement", "maxAbsAa", "p95WithinAa", "allCandidateStartsDispatchedEarly", "offeredRate",
-                  "slurmJobIds", "scheduledPairs", "matchedPairs", "matchedFullPrefixPairs", "originalServingGate")
+                  "slurmJobIds", "scheduledPairs", "matchedPairs", "matchedFullPrefixPairs", "originalServingGate",
+                  "nativeNineUsed", "fullNineByWorker", "graphEngaged", "controlGoodputCounts",
+                  "comparisonGoodputCounts", "p95ChangeMs")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
                    collect_sglang_graph_smoke.LOADED_STEP_TRACE_PREFIX, collect_sglang_graph_smoke.PEER_REPLAY_PREFIX,
-                   collect_sglang_graph_smoke.GRAPH_PADDING_PREFIX)
+                   collect_sglang_graph_smoke.GRAPH_PADDING_PREFIX, collect_sglang_graph_smoke.COMPACT_SERVING_PREFIX)
 
 
 def hardware_evidence_dirs(state: Path) -> list[Path]:
@@ -118,7 +122,7 @@ def review_inputs(state: Path) -> list[Path]:
     plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md",
                                          "LIVE-SERVING.md", "VERA-RUBIN.md", "CONDITIONAL-LENGTH-HOLDOUT.md",
                                          "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md",
-                                         "SGLANG-GRAPH-PADDING.md")]
+                                         "SGLANG-GRAPH-PADDING.md", "SGLANG-COMPACT-SERVING.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
@@ -150,7 +154,7 @@ def review_inputs(state: Path) -> list[Path]:
     )]
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
                     "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json",
-                    "gb300-sglang-graph-padding-pair-*.json"):
+                    "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]

@@ -91,13 +91,14 @@ def worker_capacity(log: Path) -> None:
         raise ValueError(f"SGLang worker logged different KV or chunk settings: {observed}")
 
 
-def readback(captures: Path, staging: Path, output: Path, checker: Path, job_id: str, sequence: str) -> dict:
+def readback(captures: Path, staging: Path, output: Path, checker: Path, job_id: str, sequence: str, *,
+             validate=validate_plan, check_worker=graph.check_arguments, read_counters=graph.observed_delta) -> dict:
     """Recheck one order and its eager A/A, using the existing Lean codesign checker."""
     from .live_engine_codesign import gb300_receipt, metrics, offer_fields, require_factors
 
     plan_raw = (staging / "plan.json").read_bytes()
     plan = json.loads(plan_raw)
-    validate_plan(plan)
+    validate(plan)
     plan_digest = sha256(plan_raw)
     if (sequence not in ORDERS or plan["armOrder"] != ORDERS[sequence]
             or (captures / "plan.json").read_bytes() != plan_raw
@@ -134,7 +135,7 @@ def readback(captures: Path, staging: Path, output: Path, checker: Path, job_id:
                     if sha256((directory / name).read_bytes()) != sealed.get(name):
                         raise ValueError(f"SGLang {arm} did not seal {name}")
             runtime = json.loads((directory / "runtime.json").read_bytes())
-            graph.check_arguments(runtime["workerArgv"], candidate(arm), kv_pool_tokens=KV_TOKENS)
+            check_worker(runtime["workerArgv"], candidate(arm), kv_pool_tokens=KV_TOKENS)
             require_factors(plan, arm, runtime["router"], runtime["engine"])
             if (runtime["prefillQueueFraction"] is not None or runtime["reportedKvBlocks"] != [KV_BLOCKS] * 2
                     or runtime["advertisedBatchTokens"] != 512 or runtime["ranksPerWorker"] != 1
@@ -142,7 +143,7 @@ def readback(captures: Path, staging: Path, output: Path, checker: Path, job_id:
                 raise ValueError(f"SGLang {arm} changed fixed engine geometry or queueing")
             for rank in range(2):
                 worker_capacity(directory / f"worker-{rank}.log")
-            counters = [graph.observed_delta(directory / f"graph-rank-{rank}", candidate(arm)) for rank in range(2)]
+            counters = [read_counters(directory / f"graph-rank-{rank}", candidate(arm)) for rank in range(2)]
             raw = (directory / "capture.json").read_bytes()
             capture = json.loads(raw)
             require_factors(plan, arm, capture["router"], capture["engine"])
@@ -199,7 +200,7 @@ def readback(captures: Path, staging: Path, output: Path, checker: Path, job_id:
             "calibration": control, "comparison": comparison}
 
 
-def combine(records: list[dict]) -> dict:
+def combine(records: list[dict], *, extra_runtime_clear: bool = True) -> dict:
     """Qualify a gain only across opposite orders and independent GPU allocations."""
     from .collect_early_receive import check_latency_gate
 
@@ -235,7 +236,8 @@ def combine(records: list[dict]) -> dict:
     contrasts = [] if None in itl["comparison"] else [round(value * 1_000_000) for value in itl["comparison"]]
     goodput_controls = changes("calibration", calibration_pairs, lambda arm: arm["qualified"])
     goodput_deltas = changes("comparison", PAIRS, lambda arm: arm["qualified"])
-    trial = {"schemaVersion": 1, "kind": "decode-graph-comparison", "runtimeClear": distinct and engaged and quality,
+    trial = {"schemaVersion": 1, "kind": "decode-graph-comparison",
+             "runtimeClear": distinct and engaged and quality and extra_runtime_clear,
              "tailsClear": tails_clear, "meanItlControlsNs": controls, "goodputControls": goodput_controls,
              "contrasts": [{"fullGraphBatches": sum(worker["FULL"] for worker in workers),
                             "meanItlDeltaNs": delta, "goodputDelta": goodput}

@@ -25,6 +25,7 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
                                    QWEN8B_COHORT, SHUFFLED_LENGTH_BATCH_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
+from .collect_sglang_graph_smoke import COMPACT_SERVING_PREFIX as SGLANG_COMPACT_SERVING
 from .collect_sglang_graph_smoke import PREFIX as SGLANG_GRAPH
 from .collect_sglang_graph_smoke import GRAPH_PADDING_PREFIX as SGLANG_GRAPH_PADDING
 from .collect_sglang_graph_smoke import LOADED_STEP_TRACE_PREFIX as SGLANG_LOADED_STEP_TRACE
@@ -506,36 +507,39 @@ def snapshot(state: Path) -> dict:
                         timing["offersWithEarlierDeviceKernel"] = clock["offersWithEarlierDeviceKernel"]
             hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                     "result": summary, **recorded_receipt(name)})
-    title = "GB300 SGLang decode-only CUDA graphs"
-    sglang_graph_arms = {}
-    for order in ("abba", "baab"):
-        namespace = SGLANG_GRAPH + order
-        if job := cluster_job(state, namespace + ".json"):
-            tracker = read(state / (namespace + ".json"))
-            job["collection"] = tracker.get("collection")
-            if job["collection"] == "checked":
-                checked = linked_result(state, namespace, job, tracker)
-                if checked.get("kind") == "gb300-sglang-decode-graph-order":
-                    arms = checked["comparison"]["arms"]
-                    gpu_seconds = 4 * SGLANG_GRAPH_WINDOW_US / 1_000_000
-                    job["result"] = {"arms": {key: early_receive_arm_summary({**row, "qualityValidatedGoodputPerGpuSecond":
-                        row["qualityQualified"] / gpu_seconds if row["qualityQualified"] is not None else None})
-                                              for key, row in arms.items()}}
-                    job.update(recorded_receipt(f"{namespace}-{job['jobId']}.json"))
-                    sglang_graph_arms[order] = {key: {mode: sum(worker[mode] for worker in row["graphBatchesByWorker"])
-                                                     for mode in ("FULL", "NONE")} | {"PIECEWISE": 0}
-                                                for key, row in arms.items()}
-            hardware_checks.append({"title": title + " " + order.upper(), **job})
-    if pair := read(state / (SGLANG_GRAPH + "pair.json")):
-        if pair.get("kind") == "gb300-sglang-decode-graph-pair" and len(sglang_graph_arms) == 2:
-            name = SGLANG_GRAPH + f"pair-{'-'.join(pair['slurmJobIds'])}.json"
-            controls = pair["p95ChangeMs"]["meanItlMs"]["calibration"]
-            summary = {**pair, "maxAbsAa": max(map(abs, pair["controlGoodputCounts"])), "decodeGraph": {
-                "arms": sglang_graph_arms,
-                "controlP95MeanItlMs": max((abs(value) for value in controls if value is not None), default=None),
-            }}
-            hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
-                                    "result": summary, **recorded_receipt(name)})
+    for prefix, title in (
+        (SGLANG_GRAPH, "GB300 SGLang decode-only CUDA graphs"),
+        (SGLANG_COMPACT_SERVING, "GB300 SGLang decode-only CUDA graphs with nine-slot capture"),
+    ):
+        sglang_graph_arms = {}
+        for order in ("abba", "baab"):
+            namespace = prefix + order
+            if job := cluster_job(state, namespace + ".json"):
+                tracker = read(state / (namespace + ".json"))
+                job["collection"] = tracker.get("collection")
+                if job["collection"] == "checked":
+                    checked = linked_result(state, namespace, job, tracker)
+                    if checked.get("kind") == prefix + "order":
+                        arms = checked["comparison"]["arms"]
+                        gpu_seconds = 4 * SGLANG_GRAPH_WINDOW_US / 1_000_000
+                        job["result"] = {"arms": {key: early_receive_arm_summary({
+                            **row, "qualityValidatedGoodputPerGpuSecond": row["qualityQualified"] / gpu_seconds
+                            if row["qualityQualified"] is not None else None}) for key, row in arms.items()}}
+                        job.update(recorded_receipt(f"{namespace}-{job['jobId']}.json"))
+                        sglang_graph_arms[order] = {
+                            key: {mode: sum(worker[mode] for worker in row["graphBatchesByWorker"])
+                                  for mode in ("FULL", "NONE")} | {"PIECEWISE": 0} for key, row in arms.items()}
+                hardware_checks.append({"title": title + " " + order.upper(), **job})
+        if pair := read(state / (prefix + "pair.json")):
+            if pair.get("kind") == prefix + "pair" and len(sglang_graph_arms) == 2:
+                name = prefix + f"pair-{'-'.join(pair['slurmJobIds'])}.json"
+                controls = pair["p95ChangeMs"]["meanItlMs"]["calibration"]
+                summary = {**pair, "maxAbsAa": max(map(abs, pair["controlGoodputCounts"])), "decodeGraph": {
+                    "arms": sglang_graph_arms,
+                    "controlP95MeanItlMs": max((abs(value) for value in controls if value is not None), default=None),
+                }}
+                hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
+                                        "result": summary, **recorded_receipt(name)})
     for prefix, title in (
         (SGLANG_STEP_TRACE, "GB300 SGLang token differences by graph replay bucket"),
         (SGLANG_LOADED_STEP_TRACE, "GB300 SGLang token differences under continuous arrivals"),

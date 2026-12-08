@@ -17,6 +17,7 @@ from .check_sglang_loaded_step_trace import STEP_MANIFEST, TRACE_INPUTS, check a
 from .check_sglang_peer_replay import check as check_peer_replay
 from .check_sglang_step_trace import FILES as STEP_TRACE_FILES, check as check_step
 from .collect_conditional_length_holdout import RUNTIME, SSH, TERMINAL
+from .sglang_compact_serving import check as check_compact_serving, combine as combine_compact_serving
 from .sglang_graph_smoke import ORDERS, TRIAL_FILES, combine, readback
 
 
@@ -25,6 +26,7 @@ STEP_TRACE_PREFIX = "gb300-sglang-step-trace-"
 LOADED_STEP_TRACE_PREFIX = "gb300-sglang-loaded-step-trace-"
 PEER_REPLAY_PREFIX = "gb300-sglang-peer-replay-"
 GRAPH_PADDING_PREFIX = "gb300-sglang-graph-padding-"
+COMPACT_SERVING_PREFIX = "gb300-sglang-compact-serving-"
 TARGETED_CHECKERS = {STEP_TRACE_PREFIX: check_step, PEER_REPLAY_PREFIX: check_peer_replay,
                      GRAPH_PADDING_PREFIX: check_graph_padding}
 CHECKER = ROOT / ".lake/build/bin/dyno-lean"
@@ -111,6 +113,9 @@ def collect_order(state: Path, sequence: str, *, prefix: str = PREFIX) -> dict |
                     if result["sequence"] != sequence:
                         raise ValueError("loaded SGLang step trace differs from its tracked order")
                     result["planSha256"] = job["planSha256"]
+                elif prefix == COMPACT_SERVING_PREFIX:
+                    result = check_compact_serving(captures, stage, job["inputsManifestSha256"], identifier,
+                                                   work / "checked", CHECKER, sequence)
                 else:
                     result = readback(captures, stage, work / "checked", CHECKER, identifier, sequence)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
@@ -189,6 +194,8 @@ def collect(state: Path, *, prefix: str = PREFIX) -> dict | None:
         result = combine_step_traces(rows)
     elif prefix == GRAPH_PADDING_PREFIX:
         result = combine_graph_padding(rows)
+    elif prefix == COMPACT_SERVING_PREFIX:
+        result = combine_compact_serving(rows)
     elif prefix == PEER_REPLAY_PREFIX:
         first, second = rows
         if (first["programSha256"] != second["programSha256"]
@@ -237,6 +244,8 @@ def main() -> int:
                             help="collect the controlled peer-swap diagnostic")
     diagnostic.add_argument("--graph-padding", dest="prefix", action="store_const", const=GRAPH_PADDING_PREFIX,
                             help="collect the matched nine-versus-twelve-slot graph diagnostic")
+    diagnostic.add_argument("--compact-serving", dest="prefix", action="store_const", const=COMPACT_SERVING_PREFIX,
+                            help="collect the full-load compact CUDA graph crossover")
     args = parser.parse_args()
     while True:
         try:
