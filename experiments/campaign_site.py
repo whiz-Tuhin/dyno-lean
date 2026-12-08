@@ -814,6 +814,14 @@ def snapshot(state: Path) -> dict:
             job.update(recorded_receipt(f"deepseek-v41-routing-{job['jobId']}.json"))
         if tracker.get("collection") == "rejected":
             status = "Slurm completed · Lean rejected the receipt"
+            receipt_name = f"deepseek-v41-routing-{job['jobId']}.json"
+            evidence = read(campaign_dashboard.RESULTS / receipt_name)
+            diagnostics = evidence.get("residencyRecheck", {}).get("details", {})
+            if (residency and diagnostics.get("missedWarmPrefixes", 0) > 0 and
+                    evidence.get("kind") == "deepseek-v41-event-residency-checked"):
+                status = (f"Lean rejected KV residency · router missed {diagnostics['missedWarmPrefixes']} warm prefixes · "
+                          f"vLLM reported {diagnostics['engineWarmCachedTokens']} reused tokens per prefix")
+                job.update(recorded_receipt(receipt_name))
         if tracker.get("collection") == "inconclusive":
             if residency:
                 status = "Slurm completed · incomplete cache residency evidence"
@@ -823,7 +831,7 @@ def snapshot(state: Path) -> dict:
                 status = "Slurm completed · unbound routing did not exercise the affinity contrast"
         if tracker.get("collection") == "failed":
             status = f"Slurm {job['state'].lower()} · routing qualification incomplete"
-        if (residency and pressure_verdict.get("status") == "accepted" and
+        if (residency and job["state"] in {"PENDING", "RUNNING"} and pressure_verdict.get("status") == "accepted" and
                 pressure_verdict.get("details", {}).get("matchedTimingPairs") == 4):
             status += " · CPU Mocker frontend pressure matched in 4/4 controls"
         hardware_checks.append({"title": title, "status": status, **job})

@@ -1,0 +1,250 @@
+{
+  "kind": "deepseek-v41-event-residency-checked",
+  "slurmJobId": "4096637",
+  "rawReceiptSha256": "d0889041b06713fd9297019bee850333f4c813530a97059c9c4be824e4126eaa",
+  "leanVerdict": {
+    "details": {},
+    "reason": "event_residency_prefix_not_isolated",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "rejected"
+  },
+  "receipt": {
+    "servedModel": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "kind": "deepseek-v41-event-residency-audit",
+    "useKvEvents": true,
+    "workerIds": [
+      7185726972740075750,
+      13719840066139202379
+    ],
+    "blockSize": 128,
+    "expectedWarmBlocks": 3,
+    "cases": [
+      {
+        "seedTargetWorkerId": 7185726972740075750,
+        "seedWorkerId": 7185726972740075750,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 216257400578621,
+          "workers": [
+            {
+              "workerId": 7185726972740075750,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 13719840066139202379,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 216262465388325,
+          "workers": [
+            {
+              "workerId": 7185726972740075750,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 13719840066139202379,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 7185726972740075750,
+            "workerId": 7185726972740075750,
+            "cachedPromptTokens": 384
+          },
+          {
+            "targetWorkerId": 13719840066139202379,
+            "workerId": 13719840066139202379,
+            "cachedPromptTokens": 0
+          }
+        ]
+      },
+      {
+        "seedTargetWorkerId": 13719840066139202379,
+        "seedWorkerId": 13719840066139202379,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 216262579513513,
+          "workers": [
+            {
+              "workerId": 7185726972740075750,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 13719840066139202379,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 216267638709365,
+          "workers": [
+            {
+              "workerId": 7185726972740075750,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 13719840066139202379,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 7185726972740075750,
+            "workerId": 7185726972740075750,
+            "cachedPromptTokens": 0
+          },
+          {
+            "targetWorkerId": 13719840066139202379,
+            "workerId": 13719840066139202379,
+            "cachedPromptTokens": 384
+          }
+        ]
+      },
+      {
+        "seedTargetWorkerId": 7185726972740075750,
+        "seedWorkerId": 7185726972740075750,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 216267724154039,
+          "workers": [
+            {
+              "workerId": 7185726972740075750,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 13719840066139202379,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 216272784214849,
+          "workers": [
+            {
+              "workerId": 7185726972740075750,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 13719840066139202379,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 7185726972740075750,
+            "workerId": 7185726972740075750,
+            "cachedPromptTokens": 384
+          },
+          {
+            "targetWorkerId": 13719840066139202379,
+            "workerId": 13719840066139202379,
+            "cachedPromptTokens": 0
+          }
+        ]
+      },
+      {
+        "seedTargetWorkerId": 13719840066139202379,
+        "seedWorkerId": 13719840066139202379,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 216272890475988,
+          "workers": [
+            {
+              "workerId": 7185726972740075750,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 13719840066139202379,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 216277969546125,
+          "workers": [
+            {
+              "workerId": 7185726972740075750,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 13719840066139202379,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 7185726972740075750,
+            "workerId": 7185726972740075750,
+            "cachedPromptTokens": 0
+          },
+          {
+            "targetWorkerId": 13719840066139202379,
+            "workerId": 13719840066139202379,
+            "cachedPromptTokens": 384
+          }
+        ]
+      }
+    ]
+  },
+  "prefixesWithEngineReuseAndZeroIndex": 4,
+  "auditedPrefixes": 4,
+  "residencyRecheck": {
+    "details": {
+      "engineWarmCachedTokens": 384,
+      "missedWarmPrefixes": 4
+    },
+    "reason": "event_residency_index_missed_engine_reuse",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "rejected"
+  },
+  "serverObservations": {
+    "engineCacheGroupBlockSizes": [
+      32,
+      32,
+      32,
+      32,
+      128,
+      8
+    ],
+    "engineCacheGroupLeastCommonMultiple": 128,
+    "frontendDiscoveredWorkerEventSources": 2,
+    "engineZmqPublisherStarted": true
+  }
+}

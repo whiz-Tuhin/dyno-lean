@@ -53,6 +53,11 @@ def Case.hasIsolatedPrefix (sample : Case) (expectedBlocks : Nat) : Bool :=
 def Snapshot.predictedTokens (sample : Snapshot) (workerId : Nat) : Option Nat :=
   (sample.workers.find? (·.workerId == workerId)).map (·.deviceBlocks * sample.blockSize)
 
+def Case.indexMissedReuse (sample : Case) (expectedBlocks : Nat) : Bool :=
+  sample.before.workers.all (·.deviceBlocks == 0) && sample.after.workers.all (·.deviceBlocks == 0) &&
+  sample.replays.all fun replay => replay.cachedPromptTokens == some (
+    if replay.workerId == sample.seedWorkerId then expectedBlocks * sample.after.blockSize else 0)
+
 def Case.engineAgrees (sample : Case) : Bool :=
   sample.replays.all fun replay => replay.cachedPromptTokens == sample.after.predictedTokens replay.workerId
 

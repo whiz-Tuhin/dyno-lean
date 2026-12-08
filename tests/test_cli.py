@@ -65,6 +65,11 @@ class DynoLeanTests(unittest.TestCase):
         code, verdict = self.check("check-event-residency", receipt)
         self.assertEqual((code, verdict["details"]["checkedPinnedReplays"], verdict["details"]["warmCachedTokens"]), (0, 8, 48))
 
+        missing = {**receipt, "cases": [{**case, "after": snapshot(12)} for case in cases]}
+        code, verdict = self.check("check-event-residency", missing)
+        self.assertEqual((code, verdict["reason"], verdict["details"]["missedWarmPrefixes"]),
+                         (1, "event_residency_index_missed_engine_reuse", 4))
+
         cases[0]["replays"][0]["cachedPromptTokens"] = 16
         code, verdict = self.check("check-event-residency", receipt)
         self.assertEqual((code, verdict["reason"]), (1, "event_residency_engine_cache_mismatch"))

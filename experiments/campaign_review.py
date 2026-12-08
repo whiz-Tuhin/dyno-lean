@@ -84,7 +84,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "nativeNineUsed", "fullNineByWorker", "graphEngaged", "controlGoodputCounts",
                   "completedRequests", "directWorkers", "retainedSessions", "engagedControls", "leanVerdict",
                   "matchedCacheCostPairs", "coldMinusWarmFirstTokenNs",
-                  "checkedPrefixes", "checkedPinnedReplays", "warmCachedTokens",
+                  "checkedPrefixes", "checkedPinnedReplays", "warmCachedTokens", "residencyRecheck",
                   "checkedPressureContrasts", "matchedTimingPairs", "loadedMinusIdleFirstTokenNs",
                   "sameWorkerMatchedCachePairs", "sameWorkerColdMinusWarmFirstTokenNs",
                   "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue")
@@ -146,7 +146,8 @@ def review_inputs(state: Path) -> list[Path]:
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "kimi-k31-decode-affinity-executor-call.json",
-        "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-affinity-cpu-mocker-crossover.json",
+        "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
+        "deepseek-v41-affinity-cpu-mocker-crossover.json",
         "deepseek-v41-event-residency-cpu-mocker.json", "deepseek-v41-frontend-pressure-cpu-mocker.json",
         "deepseek-v41-one-turn-affinity-native.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",

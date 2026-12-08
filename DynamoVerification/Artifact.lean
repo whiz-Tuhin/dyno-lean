@@ -172,7 +172,12 @@ def checkEventResidency (input : Json) : Verdict :=
     else if !receipt.cases.all (·.indicesReady receipt.workerIds receipt.blockSize receipt.expectedWarmBlocks) then
       ⟨.inconclusive, "event_residency_incomplete_index_observation", [], none⟩
     else if !receipt.cases.all (·.hasIsolatedPrefix receipt.expectedWarmBlocks) then
-      ⟨.rejected, "event_residency_prefix_not_isolated", [], none⟩
+      let missed := (receipt.cases.filter (·.indexMissedReuse receipt.expectedWarmBlocks)).length
+      if missed == receipt.cases.length then
+        ⟨.rejected, "event_residency_index_missed_engine_reuse", [("missedWarmPrefixes", toJson missed),
+          ("engineWarmCachedTokens", toJson (receipt.blockSize * receipt.expectedWarmBlocks))], none⟩
+      else
+        ⟨.rejected, "event_residency_prefix_not_isolated", [("missedWarmPrefixes", toJson missed)], none⟩
     else if !(receipt.cases.all fun row => row.replays.all (·.cachedPromptTokens.isSome)) then
       ⟨.inconclusive, "event_residency_missing_engine_cache_accounting", [], none⟩
     else if !receipt.cases.all (·.engineAgrees) then
