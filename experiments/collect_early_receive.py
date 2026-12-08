@@ -585,16 +585,17 @@ def combine(records: list[dict]) -> dict:
     quality = all(row["qualityClear"] for row in records)
     disjoint = not set(records[0]["gpuUuids"]).intersection(records[1]["gpuUuids"])
     pairs = [delta for row in records for delta in row["signedContrasts"]]
+
+    def change(arms: dict, metric: str, baseline: str, candidate: str) -> float | None:
+        old, new = (arms[name][metric]["p95"] for name in (baseline, candidate))
+        return None if old is None or new is None else new - old
+
     tail_deltas = {}
     for metric in TAILS:
-        def change(arms: dict, baseline: str, candidate: str) -> float | None:
-            old, new = (arms[name][metric]["p95"] for name in (baseline, candidate))
-            return None if old is None or new is None else new - old
-
         for row in records:
             counts = tail_deltas.setdefault(metric, {"calibration": [], "comparison": []})
-            counts["calibration"].append(change(row["calibration"]["arms"], "baseline", "routerOnly"))
-            counts["comparison"].extend(change(row["comparison"]["arms"], *pair) for pair in PAIRS)
+            counts["calibration"].append(change(row["calibration"]["arms"], metric, "baseline", "routerOnly"))
+            counts["comparison"].extend(change(row["comparison"]["arms"], metric, *pair) for pair in PAIRS)
     tails_clear = all(None not in row["comparison"] + row["calibration"]
                       and max(row["comparison"]) <= max(map(abs, row["calibration"])) for row in tail_deltas.values())
     device_diagnostic = records[0]["matchedInputs"].get("earlyReceiveDeviceTrace")
@@ -702,8 +703,20 @@ def combine(records: list[dict]) -> dict:
         checked = quality and disjoint and receive_clear and graph_logs_sealed and all(
             row.get("status") == "checked" for row in evidence.values())
         verdict = next(iter(verdicts)) if checked and len(verdicts) == 1 else "inconclusive"
+        profile_pairs = (("routerOnly", "baseline"), ("joint", "engineOnly"))
+        profile_tails = {metric: [change(row["comparison"]["arms"], metric, *pair) for row in records for pair in profile_pairs]
+                         for metric in TAILS}
+        profile_goodput = [row["comparison"]["arms"][profiled]["qualityQualified"]
+                           - row["comparison"]["arms"][unprofiled]["qualityQualified"]
+                           for row in records for unprofiled, profiled in profile_pairs]
+        profile_clear = (max(map(abs, profile_goodput)) <= drift
+                         and all(None not in changes + tail_deltas[metric]["calibration"]
+                                 and max(map(abs, changes)) <= max(map(abs, tail_deltas[metric]["calibration"]))
+                                 for metric, changes in profile_tails.items()))
         status = "checked_device_diagnostic" if checked else "inconclusive"
-        attribution = {"halfShareVerdict": verdict, "orders": evidence}
+        attribution = {"halfShareVerdict": verdict, "orders": evidence,
+                       "profileVsUnprofiled": {"withinAa": profile_clear, "goodputChanges": profile_goodput,
+                                               "p95ChangeMs": profile_tails}}
     elif device_diagnostic:
         status = ("checked_device_diagnostic" if quality and engaged and capacity_engaged and disjoint
                   and all(row["deviceTiming"]["coverageClear"] for row in records) else "inconclusive")
