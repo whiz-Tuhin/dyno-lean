@@ -1,0 +1,828 @@
+{
+  "kind": "deepseek-v41-event-residency-checked",
+  "slurmJobId": "4098305",
+  "rawReceiptSha256": "b2947dd34c774bbb1ca9251cab080b9b2953aa4f906c11fb2ed494f031f48f5e",
+  "leanVerdict": {
+    "details": {
+      "blockSize": 128,
+      "checkedPinnedReplays": 8,
+      "checkedPrefixes": 4,
+      "warmCachedTokens": 384
+    },
+    "reason": "event_residency_index_matches_pinned_engine_reuse",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "blockSize": 128,
+  "checkedPinnedReplays": 8,
+  "checkedPrefixes": 4,
+  "warmCachedTokens": 384,
+  "receipt": {
+    "servedModel": "deepseek-ai/DeepSeek-V4.1-Flash",
+    "kind": "deepseek-v41-event-residency-audit",
+    "useKvEvents": true,
+    "workerIds": [
+      573153915593541048,
+      18207276429487347341
+    ],
+    "blockSize": 128,
+    "expectedWarmBlocks": 3,
+    "cases": [
+      {
+        "seedTargetWorkerId": 573153915593541048,
+        "seedWorkerId": 573153915593541048,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 219244103271852,
+          "workers": [
+            {
+              "workerId": 573153915593541048,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 18207276429487347341,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 219244189081460,
+          "workers": [
+            {
+              "workerId": 573153915593541048,
+              "rank": 0,
+              "deviceBlocks": 3
+            },
+            {
+              "workerId": 18207276429487347341,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 573153915593541048,
+            "workerId": 573153915593541048,
+            "cachedPromptTokens": 384
+          },
+          {
+            "targetWorkerId": 18207276429487347341,
+            "workerId": 18207276429487347341,
+            "cachedPromptTokens": 0
+          }
+        ],
+        "seedIssuedNs": 219244139497819,
+        "wireBefore": {
+          "seenNs": 219244139497115,
+          "publisherCaptures": [
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false,
+              "socketPresent": true
+            },
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false,
+              "socketPresent": true
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 219244121310578,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"7f440731493c5b8\"} 0"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 219244139184247,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"fcad3d7242ef968d\"} 0"
+              ]
+            }
+          ]
+        },
+        "wireSeed": {
+          "seenNs": 219244225742729,
+          "publisherCaptures": [
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "a3YtZXZlbnRz",
+                    "AAAAAAAAAAA=",
+                    "k8tB2sYhhJa4yJHeAAukdHlwZatCbG9ja1N0b3JlZKxibG9ja19oYXNoZXOTz4XDj7FEQImWz1/nbZPfBOQjzwHT3UfxJoB2sXBhcmVudF9ibG9ja19oYXNowKl0b2tlbl9pZHPcAYAaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhqqYmxvY2tfc2l6ZcyAp2xvcmFfaWTApm1lZGl1baNHUFWpbG9yYV9uYW1lwKpleHRyYV9rZXlzk8DAwKlncm91cF9pZHgEsmt2X2NhY2hlX3NwZWNfa2luZK1tbGFfYXR0ZW50aW9uAA=="
+                  ],
+                  "topic": "kv-events",
+                  "cursor": 0,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 128,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 4,
+                      "groupKind": "mla_attention",
+                      "tokenCount": 384,
+                      "medium": "GPU",
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false,
+              "socketPresent": true
+            },
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false,
+              "socketPresent": true
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 219244207506976,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"7f440731493c5b8\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"7f440731493c5b8\"} 1",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"7f440731493c5b8\"} 1"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 219244225430821,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"fcad3d7242ef968d\"} 0"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "seedTargetWorkerId": 18207276429487347341,
+        "seedWorkerId": 18207276429487347341,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 219244347376283,
+          "workers": [
+            {
+              "workerId": 573153915593541048,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 18207276429487347341,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 219244427162390,
+          "workers": [
+            {
+              "workerId": 573153915593541048,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 18207276429487347341,
+              "rank": 0,
+              "deviceBlocks": 3
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 573153915593541048,
+            "workerId": 573153915593541048,
+            "cachedPromptTokens": 0
+          },
+          {
+            "targetWorkerId": 18207276429487347341,
+            "workerId": 18207276429487347341,
+            "cachedPromptTokens": 384
+          }
+        ],
+        "seedIssuedNs": 219244384700824,
+        "wireBefore": {
+          "seenNs": 219244384699800,
+          "publisherCaptures": [
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false,
+              "socketPresent": true
+            },
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "a3YtZXZlbnRz",
+                    "AAAAAAAAAAA=",
+                    "k8tB2sYhhKDkCpHeAAukdHlwZatCbG9ja1N0b3JlZKxibG9ja19oYXNoZXOTz4XDj7FEQImWz1/nbZPfBOQjzwHT3UfxJoB2sXBhcmVudF9ibG9ja19oYXNowKl0b2tlbl9pZHPcAYAaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhqqYmxvY2tfc2l6ZcyAp2xvcmFfaWTApm1lZGl1baNHUFWpbG9yYV9uYW1lwKpleHRyYV9rZXlzk8DAwKlncm91cF9pZHgEsmt2X2NhY2hlX3NwZWNfa2luZK1tbGFfYXR0ZW50aW9uAA=="
+                  ],
+                  "topic": "kv-events",
+                  "cursor": 0,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 128,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 4,
+                      "groupKind": "mla_attention",
+                      "tokenCount": 384,
+                      "medium": "GPU",
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false,
+              "socketPresent": true
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 219244365974024,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"7f440731493c5b8\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"7f440731493c5b8\"} 1",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"7f440731493c5b8\"} 1"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 219244384393140,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"fcad3d7242ef968d\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"fcad3d7242ef968d\"} 1",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"fcad3d7242ef968d\"} 1"
+              ]
+            }
+          ]
+        },
+        "wireSeed": {
+          "seenNs": 219244463761770,
+          "publisherCaptures": [
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false,
+              "socketPresent": true
+            },
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "a3YtZXZlbnRz",
+                    "AAAAAAAAAAE=",
+                    "k8tB2sYhhKYIJJHeAAukdHlwZatCbG9ja1N0b3JlZKxibG9ja19oYXNoZXOTz5i+QcFwE3YLz50u/pCHkaD1z2GLg8gVg8C8sXBhcmVudF9ibG9ja19oYXNowKl0b2tlbl9pZHPcAYAbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxuqYmxvY2tfc2l6ZcyAp2xvcmFfaWTApm1lZGl1baNHUFWpbG9yYV9uYW1lwKpleHRyYV9rZXlzk8DAwKlncm91cF9pZHgEsmt2X2NhY2hlX3NwZWNfa2luZK1tbGFfYXR0ZW50aW9uAA=="
+                  ],
+                  "topic": "kv-events",
+                  "cursor": 1,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 128,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 4,
+                      "groupKind": "mla_attention",
+                      "tokenCount": 384,
+                      "medium": "GPU",
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false,
+              "socketPresent": true
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 219244445366367,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"7f440731493c5b8\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"7f440731493c5b8\"} 1",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"7f440731493c5b8\"} 1"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 219244463454758,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"fcad3d7242ef968d\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"fcad3d7242ef968d\"} 2",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"fcad3d7242ef968d\"} 2"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "seedTargetWorkerId": 573153915593541048,
+        "seedWorkerId": 573153915593541048,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 219244555451486,
+          "workers": [
+            {
+              "workerId": 573153915593541048,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 18207276429487347341,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 219244639857780,
+          "workers": [
+            {
+              "workerId": 573153915593541048,
+              "rank": 0,
+              "deviceBlocks": 3
+            },
+            {
+              "workerId": 18207276429487347341,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 573153915593541048,
+            "workerId": 573153915593541048,
+            "cachedPromptTokens": 384
+          },
+          {
+            "targetWorkerId": 18207276429487347341,
+            "workerId": 18207276429487347341,
+            "cachedPromptTokens": 0
+          }
+        ],
+        "seedIssuedNs": 219244591946000,
+        "wireBefore": {
+          "seenNs": 219244591945296,
+          "publisherCaptures": [
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "a3YtZXZlbnRz",
+                    "AAAAAAAAAAE=",
+                    "k8tB2sYhhKsOt5HeAAukdHlwZatCbG9ja1N0b3JlZKxibG9ja19oYXNoZXOTz5i+QcFwE3YLz50u/pCHkaD1z2GLg8gVg8C8sXBhcmVudF9ibG9ja19oYXNowKl0b2tlbl9pZHPcAYAbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxsbGxuqYmxvY2tfc2l6ZcyAp2xvcmFfaWTApm1lZGl1baNHUFWpbG9yYV9uYW1lwKpleHRyYV9rZXlzk8DAwKlncm91cF9pZHgEsmt2X2NhY2hlX3NwZWNfa2luZK1tbGFfYXR0ZW50aW9uAA=="
+                  ],
+                  "topic": "kv-events",
+                  "cursor": 1,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 128,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 4,
+                      "groupKind": "mla_attention",
+                      "tokenCount": 384,
+                      "medium": "GPU",
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false,
+              "socketPresent": true
+            },
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false,
+              "socketPresent": true
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 219244573747975,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"7f440731493c5b8\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"7f440731493c5b8\"} 2",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"7f440731493c5b8\"} 2"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 219244591639084,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"fcad3d7242ef968d\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"fcad3d7242ef968d\"} 2",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"fcad3d7242ef968d\"} 2"
+              ]
+            }
+          ]
+        },
+        "wireSeed": {
+          "seenNs": 219244676525705,
+          "publisherCaptures": [
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "a3YtZXZlbnRz",
+                    "AAAAAAAAAAI=",
+                    "k8tB2sYhhLM7dpHeAAukdHlwZatCbG9ja1N0b3JlZKxibG9ja19oYXNoZXOTz4Er9oZ5QXnKz2TdfqK1YqlDz8lPM0Wn8QsusXBhcmVudF9ibG9ja19oYXNowKl0b2tlbl9pZHPcAYAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHByqYmxvY2tfc2l6ZcyAp2xvcmFfaWTApm1lZGl1baNHUFWpbG9yYV9uYW1lwKpleHRyYV9rZXlzk8DAwKlncm91cF9pZHgEsmt2X2NhY2hlX3NwZWNfa2luZK1tbGFfYXR0ZW50aW9uAA=="
+                  ],
+                  "topic": "kv-events",
+                  "cursor": 2,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 128,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 4,
+                      "groupKind": "mla_attention",
+                      "tokenCount": 384,
+                      "medium": "GPU",
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false,
+              "socketPresent": true
+            },
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false,
+              "socketPresent": true
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 219244658100701,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"7f440731493c5b8\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"7f440731493c5b8\"} 3",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"7f440731493c5b8\"} 3"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 219244676222117,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"fcad3d7242ef968d\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"fcad3d7242ef968d\"} 2",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"fcad3d7242ef968d\"} 2"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "seedTargetWorkerId": 18207276429487347341,
+        "seedWorkerId": 18207276429487347341,
+        "before": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 219244779015718,
+          "workers": [
+            {
+              "workerId": 573153915593541048,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 18207276429487347341,
+              "rank": 0,
+              "deviceBlocks": 0
+            }
+          ]
+        },
+        "after": {
+          "blockSize": 128,
+          "numBlocks": 3,
+          "seenNs": 219244864080581,
+          "workers": [
+            {
+              "workerId": 573153915593541048,
+              "rank": 0,
+              "deviceBlocks": 0
+            },
+            {
+              "workerId": 18207276429487347341,
+              "rank": 0,
+              "deviceBlocks": 3
+            }
+          ]
+        },
+        "replays": [
+          {
+            "targetWorkerId": 573153915593541048,
+            "workerId": 573153915593541048,
+            "cachedPromptTokens": 0
+          },
+          {
+            "targetWorkerId": 18207276429487347341,
+            "workerId": 18207276429487347341,
+            "cachedPromptTokens": 384
+          }
+        ],
+        "seedIssuedNs": 219244815594042,
+        "wireBefore": {
+          "seenNs": 219244815593465,
+          "publisherCaptures": [
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false,
+              "socketPresent": true
+            },
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "a3YtZXZlbnRz",
+                    "AAAAAAAAAAI=",
+                    "k8tB2sYhhLwfbZHeAAukdHlwZatCbG9ja1N0b3JlZKxibG9ja19oYXNoZXOTz4Er9oZ5QXnKz2TdfqK1YqlDz8lPM0Wn8QsusXBhcmVudF9ibG9ja19oYXNowKl0b2tlbl9pZHPcAYAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHByqYmxvY2tfc2l6ZcyAp2xvcmFfaWTApm1lZGl1baNHUFWpbG9yYV9uYW1lwKpleHRyYV9rZXlzk8DAwKlncm91cF9pZHgEsmt2X2NhY2hlX3NwZWNfa2luZK1tbGFfYXR0ZW50aW9uAA=="
+                  ],
+                  "topic": "kv-events",
+                  "cursor": 2,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 128,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 4,
+                      "groupKind": "mla_attention",
+                      "tokenCount": 384,
+                      "medium": "GPU",
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false,
+              "socketPresent": true
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 219244797267567,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"7f440731493c5b8\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"7f440731493c5b8\"} 3",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"7f440731493c5b8\"} 3"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 219244815289846,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"fcad3d7242ef968d\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"fcad3d7242ef968d\"} 3",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"fcad3d7242ef968d\"} 3"
+              ]
+            }
+          ]
+        },
+        "wireSeed": {
+          "seenNs": 219244900830363,
+          "publisherCaptures": [
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+              "monitorEvents": [],
+              "frames": [],
+              "captureTruncated": false,
+              "socketPresent": true
+            },
+            {
+              "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+              "monitorEvents": [],
+              "frames": [
+                {
+                  "framesBase64": [
+                    "a3YtZXZlbnRz",
+                    "AAAAAAAAAAM=",
+                    "k8tB2sYhhMGTBZHeAAukdHlwZatCbG9ja1N0b3JlZKxibG9ja19oYXNoZXOTz4/AdKlIbcq1z7DpnUR2ZDk9z9DlaLmQawpGsXBhcmVudF9ibG9ja19oYXNowKl0b2tlbl9pZHPcAYAdHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR2qYmxvY2tfc2l6ZcyAp2xvcmFfaWTApm1lZGl1baNHUFWpbG9yYV9uYW1lwKpleHRyYV9rZXlzk8DAwKlncm91cF9pZHgEsmt2X2NhY2hlX3NwZWNfa2luZK1tbGFfYXR0ZW50aW9uAA=="
+                  ],
+                  "topic": "kv-events",
+                  "cursor": 3,
+                  "eventCount": 1,
+                  "rank": 0,
+                  "stores": [
+                    {
+                      "blockSize": 128,
+                      "blockCount": 3,
+                      "hashTypes": [
+                        "int"
+                      ],
+                      "groupIndex": 4,
+                      "groupKind": "mla_attention",
+                      "tokenCount": 384,
+                      "medium": "GPU",
+                      "hasLookaheadTokens": false
+                    }
+                  ]
+                }
+              ],
+              "captureTruncated": false,
+              "socketPresent": true
+            }
+          ],
+          "bridgeMetrics": [
+            {
+              "port": 8081,
+              "seenNs": 219244882449104,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"7f440731493c5b8\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"7f440731493c5b8\"} 3",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"7f440731493c5b8\"} 3"
+              ]
+            },
+            {
+              "port": 8082,
+              "seenNs": 219244900520951,
+              "series": [
+                "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"fcad3d7242ef968d\"} 0",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"accepted\",worker_id=\"fcad3d7242ef968d\"} 4",
+                "dynamo_component_kv_publisher_zmq_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",event_type=\"stored\",stage=\"received\",worker_id=\"fcad3d7242ef968d\"} 4"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "wireStartup": {
+      "seenNs": 219244103040297,
+      "publisherCaptures": [
+        {
+          "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+          "monitorEvents": [
+            4096
+          ],
+          "frames": [],
+          "captureTruncated": false,
+          "socketPresent": true
+        },
+        {
+          "endpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+          "monitorEvents": [
+            4096
+          ],
+          "frames": [],
+          "captureTruncated": false,
+          "socketPresent": true
+        }
+      ],
+      "bridgeMetrics": [
+        {
+          "port": 8081,
+          "seenNs": 219244082653060,
+          "series": [
+            "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"7f440731493c5b8\"} 0"
+          ]
+        },
+        {
+          "port": 8082,
+          "seenNs": 219244102706085,
+          "series": [
+            "dynamo_component_kv_publisher_engines_dropped_events_total{dynamo_component=\"backend\",dynamo_namespace=\"deepseek_routing\",worker_id=\"fcad3d7242ef968d\"} 0"
+          ]
+        }
+      ]
+    }
+  },
+  "wireAttribution": {
+    "stages": {
+      "index_matches_engine_reuse": 4
+    },
+    "cases": [
+      {
+        "stage": "index_matches_engine_reuse",
+        "workerId": 573153915593541048,
+        "publicationEndpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+        "rawStores": 1,
+        "relayReceivedStores": 1,
+        "relayAcceptedStores": 1,
+        "relayFilterReasons": {},
+        "relayConversionIssues": {},
+        "indexedDeviceBlocks": 3,
+        "engineCachedTokens": 384,
+        "indexSeenNs": 219244189081460,
+        "relaySeenNs": 219244207506976
+      },
+      {
+        "stage": "index_matches_engine_reuse",
+        "workerId": 18207276429487347341,
+        "publicationEndpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+        "rawStores": 1,
+        "relayReceivedStores": 1,
+        "relayAcceptedStores": 1,
+        "relayFilterReasons": {},
+        "relayConversionIssues": {},
+        "indexedDeviceBlocks": 3,
+        "engineCachedTokens": 384,
+        "indexSeenNs": 219244427162390,
+        "relaySeenNs": 219244463454758
+      },
+      {
+        "stage": "index_matches_engine_reuse",
+        "workerId": 573153915593541048,
+        "publicationEndpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-0.sock",
+        "rawStores": 1,
+        "relayReceivedStores": 1,
+        "relayAcceptedStores": 1,
+        "relayFilterReasons": {},
+        "relayConversionIssues": {},
+        "indexedDeviceBlocks": 3,
+        "engineCachedTokens": 384,
+        "indexSeenNs": 219244639857780,
+        "relaySeenNs": 219244658100701
+      },
+      {
+        "stage": "index_matches_engine_reuse",
+        "workerId": 18207276429487347341,
+        "publicationEndpoint": "ipc:///tmp/tmp.Y9olQHPpHd/kv-events/worker-1.sock",
+        "rawStores": 1,
+        "relayReceivedStores": 1,
+        "relayAcceptedStores": 1,
+        "relayFilterReasons": {},
+        "relayConversionIssues": {},
+        "indexedDeviceBlocks": 3,
+        "engineCachedTokens": 384,
+        "indexSeenNs": 219244864080581,
+        "relaySeenNs": 219244900520951
+      }
+    ]
+  }
+}

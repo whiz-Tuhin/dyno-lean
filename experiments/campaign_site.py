@@ -787,6 +787,13 @@ def snapshot(state: Path) -> dict:
                                           f"{details['rejectedWrongRank']} wrong-rank send stopped before output · "
                                           f"{details['liveBookings']} bookings left",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(normal_guard_receipt)})
+    observation_receipt = "deepseek-v41-live-route-pair-observation.json"
+    observation = read(campaign_dashboard.RESULTS / observation_receipt).get("leanVerdict", {})
+    if observation.get("status") == "accepted":
+        checked_controls = observation["details"]["checkedControls"]
+        hardware_checks.append({"title": "DeepSeek load and KV observation on native CPU router",
+                                "status": f"Lean checked {checked_controls} controls · settled residency fence · read-only fixture",
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(observation_receipt)})
     pressure_audit = read(campaign_dashboard.RESULTS / "deepseek-v41-frontend-pressure-cpu-mocker.json")
     pressure_verdict = pressure_audit.get("leanVerdict", {})
     wire_control = read(campaign_dashboard.RESULTS / "deepseek-v41-event-wire-cpu-mocker.json")

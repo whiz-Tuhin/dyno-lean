@@ -10,7 +10,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-event-residency <receipt.json> | dyno-lean check-frontend-pressure <receipt.json>" ++
   " | dyno-lean check-same-worker-quality <receipt.json> | dyno-lean check-one-turn-guard-replay <receipt.json>" ++
   " | dyno-lean check-router-local-observation <receipt.json> | dyno-lean check-normal-guard-replay <receipt.json>" ++
-  " | dyno-lean check-dspark-crossover <receipt.json>"
+  " | dyno-lean check-dspark-crossover <receipt.json> | dyno-lean check-live-route-pair-observation <receipt.json>"
 
 private def readFile (path : String) : IO (Except String String) := do
   try
@@ -79,6 +79,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-event-residency", path] => return (← readArtifact path).map checkEventResidency
   | ["check-frontend-pressure", path] => return (← readArtifact path).map checkFrontendPressure
   | ["check-router-local-observation", path] => return (← readArtifact path).map checkRouterLocalObservation
+  | ["check-live-route-pair-observation", path] => return (← readArtifact path).map checkLiveRoutePairObservation
   | ["check-same-worker-quality", path] => return (← readArtifact path).map checkSameWorkerQuality
   | ["check-schedule", challengePath, candidatePath] =>
     match ← readArtifact challengePath with

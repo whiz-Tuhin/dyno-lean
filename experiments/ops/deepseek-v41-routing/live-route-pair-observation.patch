@@ -1,0 +1,418 @@
+diff --git a/lib/router/host/src/lib.rs b/lib/router/host/src/lib.rs
+--- a/lib/router/host/src/lib.rs
++++ b/lib/router/host/src/lib.rs
+@@ -20,6 +20,7 @@
+
+ use anyhow::Result;
+ use dynamo_kv_events::event::RouterEvent;
++pub mod live_route_observation;
+ use dynamo_kv_hashing::multimodal::BlockExtraInfo;
+ use dynamo_kv_hashing::routing::{BlockHashOptions, TokensWithHashes, compute_block_hash_for_seq};
+ use dynamo_kv_hints::KvHint;
+@@ -3974,6 +3975,228 @@
+     }
+
+     #[tokio::test]
++    async fn route_pair_observation_expires_on_load_cache_or_attempt_change() {
++        use crate::live_route_observation::RouteObservationRequest;
++        use dynamo_kv_events::event::{
++            KvCacheEvent, KvCacheEventData, KvCacheStoreData, KvCacheStoredBlockData,
++        };
++        use dynamo_kv_hashing::{ExternalSequenceBlockHash, routing::compute_seq_hash_for_block};
++        use dynamo_slot_tracker::SequenceRequest;
++        use std::time::Duration;
++
++        let router = async |label, events: bool| {
++            let component = make_test_component(label).await;
++            let endpoint = component.endpoint("backend");
++            let client = endpoint.client().await.unwrap();
++            let (workers_tx, workers) = watch::channel(HashMap::from([
++                (1, ModelRuntimeConfig::default()),
++                (2, ModelRuntimeConfig::default()),
++            ]));
++            let membership = events.then(|| {
++                dynamo_state_sync::membership::KvSourceMembershipCoordinator::start(
++                    endpoint.id(),
++                    workers.clone(),
++                    component.drt().discovery(),
++                )
++                .subscribe()
++            });
++            let router = KvRouter::new_with_worker_role(
++                endpoint,
++                client,
++                workers,
++                membership,
++                2,
++                fixed_policy(None, WorkerWithDpRank::new(1, 0)),
++                Some(KvRouterConfig {
++                    skip_initial_worker_wait: true,
++                    use_kv_events: events,
++                    enable_session_prefix_index: events,
++                    router_replica_sync: false,
++                    ..Default::default()
++                }),
++                None,
++                Some(WorkerType::Decode),
++                "decode",
++                None,
++                false,
++                None,
++                None,
++            )
++            .await
++            .unwrap();
++            (Arc::new(router), workers_tx)
++        };
++        let (router_a, _workers_a) = router("route-observation-a", true).await;
++        let (router_b, _workers_b) = router("route-observation-b", true).await;
++        let (router_disabled, _workers_disabled) = router("route-observation-off", false).await;
++        let home = WorkerWithDpRank::new(1, 0);
++        let peer = WorkerWithDpRank::new(2, 0);
++        let workers = [home, peer];
++        let request = RouteObservationRequest {
++            request_id: "observed-request".into(),
++            attempt: 0,
++            tokens: Arc::new(vec![12, 13, 14, 15]),
++            cache_namespace: None,
++            lora_name: None,
++        };
++        let hashes = compute_block_hash_for_seq(
++            &request.tokens,
++            2,
++            BlockHashOptions {
++                is_eagle: Some(false),
++                ..Default::default()
++            },
++        );
++        let seq = compute_seq_hash_for_block(&hashes);
++        let publish = async |event_id, data| {
++            router_a
++                .indexer()
++                .try_apply_event(RouterEvent::new(
++                    2,
++                    KvCacheEvent {
++                        event_id,
++                        data,
++                        dp_rank: 0,
++                    },
++                ))
++                .await
++                .unwrap();
++        };
++        let store = KvCacheEventData::Stored(KvCacheStoreData {
++            parent_hash: None,
++            start_position: Some(0),
++            blocks: hashes
++                .into_iter()
++                .zip(seq)
++                .map(|(tokens_hash, seq)| KvCacheStoredBlockData {
++                    block_hash: ExternalSequenceBlockHash(seq),
++                    tokens_hash,
++                    mm_extra_info: None,
++                })
++                .collect(),
++        });
++        let stable = || async {
++            tokio::time::timeout(Duration::from_secs(2), async {
++                loop {
++                    if let Some(sample) = router_a
++                        .observe_route_pair(request.clone(), workers)
++                        .await
++                        .unwrap()
++                        && sample.ranks()[1].device_blocks == 2
++                    {
++                        return sample;
++                    }
++                    tokio::task::yield_now().await;
++                }
++            })
++            .await
++            .expect("device prefix becomes visible")
++        };
++        let allows =
++            |sample| router_a.route_pair_still_matches(sample, &request, Duration::from_secs(2));
++
++        publish(1, store.clone()).await;
++        let initial = stable().await;
++        let matched = allows(&initial).await.unwrap();
++        assert!(matched);
++        let first = initial.ranks();
++        assert_eq!(
++            [first[0].load.active_requests, first[1].load.active_requests],
++            [0, 0]
++        );
++        assert_eq!([first[0].device_blocks, first[1].device_blocks], [0, 2]);
++
++        let scheduler = router_a.selection.scheduler();
++        scheduler
++            .add_request_admitted(SequenceRequest {
++                request_id: "pressure".into(),
++                token_sequence: None,
++                track_prefill_tokens: false,
++                expected_output_tokens: None,
++                prefill_load_hint: None,
++                worker: peer,
++            })
++            .await
++            .unwrap();
++        let booked = stable().await;
++        let booking_changed = !allows(&initial).await.unwrap();
++        assert_eq!(booked.ranks()[1].load.active_requests, 1);
++        assert!(booking_changed);
++        scheduler.free("pressure").await.unwrap();
++        let drained = stable().await;
++        assert_eq!(drained.ranks()[1].load.active_requests, 0);
++
++        publish(2, KvCacheEventData::Cleared).await;
++        let cleared = router_a
++            .observe_route_pair(request.clone(), workers)
++            .await
++            .unwrap()
++            .unwrap();
++        assert_eq!(cleared.ranks()[1].device_blocks, 0);
++        let eviction_changed = !allows(&drained).await.unwrap();
++        assert!(eviction_changed);
++        // The primary and session indexes consume separate queues. Wait for
++        // the clear to reach the session index before testing the settled fence.
++        let drained_version = drained.ranks()[1].residency_version;
++        tokio::time::timeout(Duration::from_secs(2), async {
++            while router_a.indexer().session_residency_version(peer) == Some(drained_version) {
++                tokio::task::yield_now().await;
++            }
++        })
++        .await
++        .expect("device clear crosses the session index's fence");
++        publish(3, store).await;
++        let restored = stable().await;
++        let restored_fenced = !allows(&drained).await.unwrap();
++        assert!(restored_fenced);
++        assert_eq!(
++            restored.ranks()[1].last_device_hash,
++            drained.ranks()[1].last_device_hash
++        );
++        assert_ne!(
++            restored.ranks()[1].residency_version,
++            drained.ranks()[1].residency_version
++        );
++
++        let other = RouteObservationRequest {
++            attempt: 1,
++            ..request.clone()
++        };
++        let wrong_attempt = !router_a
++            .route_pair_still_matches(&restored, &other, Duration::from_secs(2))
++            .await
++            .unwrap();
++        let wrong_router = !router_b
++            .route_pair_still_matches(&restored, &request, Duration::from_secs(2))
++            .await
++            .unwrap();
++        let events_disabled = router_disabled
++            .observe_route_pair(request.clone(), workers)
++            .await
++            .unwrap()
++            .is_none();
++        tokio::time::sleep(Duration::from_millis(2)).await;
++        let expired = !router_a
++            .route_pair_still_matches(&restored, &request, Duration::from_millis(1))
++            .await
++            .unwrap();
++        assert!(wrong_attempt && wrong_router && events_disabled && expired);
++
++        println!(
++            "live route pair observation receipt: {}",
++            serde_json::json!({
++                "schemaVersion": 1, "kind": "live-route-pair-observation", "unchangedMatched": matched,
++                "bookingChanged": booking_changed, "evictionChanged": eviction_changed, "restoredFenced": restored_fenced,
++                "wrongAttempt": wrong_attempt, "wrongRouter": wrong_router, "eventsDisabled": events_disabled, "expired": expired,
++                "peerBookings": [first[1].load.active_requests, booked.ranks()[1].load.active_requests, drained.ranks()[1].load.active_requests],
++                "peerCachedBlocks": [first[1].device_blocks, cleared.ranks()[1].device_blocks, restored.ranks()[1].device_blocks],
++                "peerVersions": [drained.ranks()[1].residency_version, restored.ranks()[1].residency_version],
++                "sameRestoredHash": restored.ranks()[1].last_device_hash == drained.ranks()[1].last_device_hash,
++            })
++        );
++    }
++
++    #[tokio::test]
+     async fn test_get_overlap_scores_returns_tiered_rows_and_shared_hits() {
+         let router = make_test_router(
+             fixed_policy(None, WorkerWithDpRank::from_worker_id(0)),
+diff --git a/lib/router/scheduler/src/local.rs b/lib/router/scheduler/src/local.rs
+--- a/lib/router/scheduler/src/local.rs
++++ b/lib/router/scheduler/src/local.rs
+@@ -37,7 +37,7 @@
+ use dynamo_slot_tracker::WorkerDpRange;
+ use dynamo_slot_tracker::{
+     ActiveSequencesMultiWorker, LifecycleMutationOutcome, PrefillCompletion, PrefillTokenDeltas,
+-    SequenceError, SequencePublisher, SequenceRequest,
++    SequenceError, SequencePublisher, SequenceRequest, WorkerLoadProjection,
+ };
+ use dynamo_tokens::SequenceHash;
+ use dynamo_worker_selection::SelectionTraceSpec;
+@@ -891,6 +891,16 @@
+         loads
+     }
+
++    /// Read two ranks' existing load without adding the incoming request.
++    pub fn observe_rank_load_pair(
++        &self,
++        workers: [WorkerWithDpRank; 2],
++        decay_at: Instant,
++    ) -> Option<[WorkerLoadProjection; 2]> {
++        let loads = self.slots.worker_load_reader(decay_at);
++        Some([loads.get(workers[0])?, loads.get(workers[1])?])
++    }
++
+     /// Age of the oldest request still counted on `worker`, if it has one. Scans that
+     /// worker's active requests, so it is for inspection, not the selection path.
+     pub fn oldest_request_age(&self, worker: WorkerWithDpRank, now: Instant) -> Option<Duration> {
+diff --git a/lib/router/host/src/live_route_observation.rs b/lib/router/host/src/live_route_observation.rs
+new file mode 100644
+--- /dev/null
++++ b/lib/router/host/src/live_route_observation.rs
+@@ -0,0 +1,144 @@
++// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++// SPDX-License-Identifier: Apache-2.0
++
++//! Targeted observations for an opt-in routing comparison. Reads do not book
++//! capacity. These snapshots describe router state, including the index's
++//! current view of residency. They do not put a lease on worker KV blocks.
++
++use std::sync::{Arc, Weak};
++use std::time::Duration;
++
++use dynamo_kv_hashing::ExternalSequenceBlockHash;
++use dynamo_slot_tracker::host::WorkerLoadProjection;
++use tokio::time::Instant;
++
++use super::*;
++
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct RouteObservationRequest {
++    pub request_id: String,
++    pub attempt: u32,
++    pub tokens: Arc<Vec<u32>>,
++    pub cache_namespace: Option<String>,
++    pub lora_name: Option<String>,
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct RankRouteObservation {
++    pub rank: WorkerWithDpRank,
++    pub load: WorkerLoadProjection,
++    pub device_blocks: u32,
++    pub last_device_hash: Option<ExternalSequenceBlockHash>,
++    /// The local session index's device eviction/clear fence. A fresh lookup
++    /// still checks the prefix, since the device index and fence advance separately.
++    pub residency_version: u64,
++}
++
++pub struct RoutePairObservation {
++    router: Weak<KvRouter>,
++    request: RouteObservationRequest,
++    started_at: Instant,
++    ranks: [RankRouteObservation; 2],
++}
++
++impl RoutePairObservation {
++    pub fn ranks(&self) -> &[RankRouteObservation; 2] {
++        &self.ranks
++    }
++}
++
++impl KvRouter {
++    /// Measure the two ranks through this serving router's own scheduler and
++    /// primary device index. Decline if either changes during the read.
++    pub async fn observe_route_pair(
++        self: &Arc<Self>,
++        request: RouteObservationRequest,
++        workers: [WorkerWithDpRank; 2],
++    ) -> Result<Option<RoutePairObservation>, KvRouterError> {
++        let started_at = Instant::now();
++        let Some(ranks) = self
++            .read_observed_ranks(&request, workers, started_at)
++            .await?
++        else {
++            return Ok(None);
++        };
++        Ok(Some(RoutePairObservation {
++            router: Arc::downgrade(self),
++            request,
++            started_at,
++            ranks,
++        }))
++    }
++
++    /// Check a prior read again against live router state. The same decay
++    /// instant is used so a change in observed load reflects the tracked state
++    /// rather than the passage of time alone. The entire read uses one age budget.
++    pub async fn route_pair_still_matches(
++        self: &Arc<Self>,
++        observed: &RoutePairObservation,
++        request: &RouteObservationRequest,
++        max_age: Duration,
++    ) -> Result<bool, KvRouterError> {
++        if !observed.router.ptr_eq(&Arc::downgrade(self))
++            || &observed.request != request
++            || observed.started_at.elapsed() > max_age
++        {
++            return Ok(false);
++        }
++        let workers = observed.ranks.map(|rank| rank.rank);
++        let current = self
++            .read_observed_ranks(request, workers, observed.started_at)
++            .await?;
++        Ok(current == Some(observed.ranks) && observed.started_at.elapsed() <= max_age)
++    }
++
++    async fn read_observed_ranks(
++        &self,
++        request: &RouteObservationRequest,
++        workers: [WorkerWithDpRank; 2],
++        decay_at: Instant,
++    ) -> Result<Option<[RankRouteObservation; 2]>, KvRouterError> {
++        if !self.kv_router_config.use_kv_events || workers[0] == workers[1] {
++            return Ok(None);
++        }
++        let scheduler = self.selection.scheduler();
++        let versions = || workers.map(|worker| self.indexer.session_residency_version(worker));
++        let [Some(home_version), Some(peer_version)] = versions() else {
++            return Ok(None);
++        };
++        let Some(loads) = scheduler.observe_rank_load_pair(workers, decay_at) else {
++            return Ok(None);
++        };
++        let hashes = compute_block_hash_for_seq(
++            &request.tokens,
++            self.block_size,
++            BlockHashOptions {
++                block_mm_infos: None,
++                lora_name: request.lora_name.as_deref(),
++                cache_namespace: request.cache_namespace.as_deref(),
++                is_eagle: Some(self.is_eagle),
++            },
++        );
++        let details = self.indexer.find_primary_match_details_ref(&hashes).await?;
++        if versions() != [Some(home_version), Some(peer_version)]
++            || scheduler.observe_rank_load_pair(workers, decay_at) != Some(loads)
++        {
++            return Ok(None);
++        }
++        Ok(Some(std::array::from_fn(|index| {
++            let rank = workers[index];
++            RankRouteObservation {
++                rank,
++                load: loads[index],
++                device_blocks: details
++                    .overlap_scores
++                    .scores
++                    .get(&rank)
++                    .copied()
++                    .unwrap_or(0),
++                last_device_hash: details.last_matched_hashes.get(&rank).copied(),
++                residency_version: [home_version, peer_version][index],
++            }
++        })))
++    }
++}

@@ -318,6 +318,27 @@ def checkRouterLocalObservation (input : Json) : Verdict :=
       ⟨.inconclusive, "router_observation_pattern_not_reproduced", [], none⟩
   | .ok _ => ⟨.rejected, "router_observation_expected_two_workers", [], none⟩
 
+def checkLiveRoutePairObservation (input : Json) : Verdict :=
+  let controlNames := ["unchangedMatched", "bookingChanged", "evictionChanged", "restoredFenced",
+    "wrongAttempt", "wrongRouter", "eventsDisabled", "expired", "sameRestoredHash"]
+  let decoded : Except String (List Bool × List Nat × List Nat × List Nat) := do
+    header input "live-route-pair-observation"
+    let controls ← controlNames.mapM (field input ·)
+    return (controls, ← field input "peerBookings", ← field input "peerCachedBlocks", ← field input "peerVersions")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (controls, bookings, cached, [beforeVersion, afterVersion]) =>
+    let failed := (controlNames.zip controls).filterMap fun (name, passed) =>
+      if passed then none else some name
+    let details := [("peerBookings", toJson bookings), ("peerCachedBlocks", toJson cached),
+      ("peerVersions", toJson [beforeVersion, afterVersion]), ("checkedControls", toJson controls.length),
+      ("failedControls", toJson failed)]
+    if failed.isEmpty && bookings == [0, 1, 0] && cached == [2, 0, 2] && beforeVersion < afterVersion then
+      ⟨.accepted, "live_route_pair_observation_controls_matched", details, none⟩
+    else
+      ⟨.rejected, "live_route_pair_observation_controls_mismatched", details, none⟩
+  | .ok _ => ⟨.rejected, "live_route_pair_observation_expected_two_residency_versions", [], none⟩
+
 private def decodeQualityReceipt (input : Json) : Except String QualityControls.Receipt := do
   header input "deepseek-same-worker-quality-controls"
   let trials ← rows input "cases" fun trial => do
