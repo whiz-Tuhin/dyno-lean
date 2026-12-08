@@ -11,7 +11,7 @@ shift 4
 image=${DYNO_LEAN_GB300_IMAGE:-"$runtime_root/kvcr-runtime/vllm-v0.34.0-arm64-e40eb982.sqsh"}
 python_dir=${DYNO_LEAN_GB300_PYTHON_DIR:-}
 wheels="$runtime_root/work/build-4079104/artifacts"
-python_wheel="$wheels/ai_dynamo-1.8.0-py3-none-any.whl"
+python_wheel=${DYNO_LEAN_GB300_PYTHON_WHEEL:-"$wheels/ai_dynamo-1.8.0-py3-none-any.whl"}
 runtime_name=ai_dynamo_runtime-1.8.0-cp311-abi3-linux_aarch64.whl
 runtime_wheel="$wheels/baseline/$runtime_name"
 if [[ -n ${DYNO_LEAN_GB300_RUNTIME_BUILD:-} ]]; then

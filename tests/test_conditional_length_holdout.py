@@ -19,3 +19,14 @@ class ConditionalHoldoutTest(unittest.TestCase):
         transitions = Counter((len(a["prompt"]), len(b["prompt"])) for a, b in zip(shuffled, shuffled[1:]))
         self.assertEqual(len(transitions), 4)
         self.assertGreater(min(transitions.values()), 100)
+
+    def test_both_orders_must_strictly_exceed_observed_same_policy_drift(self):
+        from experiments.check_conditional_length_holdout import combined
+        from experiments.gb300_handoff_metrics import CONDITIONAL_ORDERS
+        cells = [[{"static": "remote", "load": "local"}], [{"static": "local", "load": "remote"}]]
+        first = {"order": CONDITIONAL_ORDERS[0], "slurmJobId": "1", "sourceBuildReceiptSha256": "same",
+                 "qualityClear": True, "signedAa": -6, "signedContrasts": [8, 9], "routeCells": cells}
+        second = {**first, "order": CONDITIONAL_ORDERS[1], "slurmJobId": "2", "signedAa": 7}
+        self.assertTrue(combined(first, second)["loadAboveAaInBothOrders"])
+        self.assertFalse(combined(first, {**second, "signedContrasts": [7, 22]})["loadAboveAaInBothOrders"])
+        self.assertFalse(combined({**first, "qualityClear": False}, second)["loadAboveAaInBothOrders"])

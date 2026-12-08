@@ -8,7 +8,7 @@ import re
 
 from dynosim.capture import json_bytes, sha256
 from .check_handoff_isolation import frontend_trace
-from .gb300_handoff_metrics import CONDITIONAL_POLICY, checked_conditional_config, counter_delta, read_worker, registered_split_budgets
+from .gb300_handoff_metrics import CONDITIONAL_POLICY, STATIC_SHORT_POLICY, checked_conditional_config, counter_delta, read_worker, registered_split_budgets
 from .live_engine_codesign import load_plan, offer_fields
 
 
@@ -81,9 +81,9 @@ def verify_meter(directory: Path, roles: dict, route_counts: Counter, prompt_tok
     return {role: {k: measured[role][k] for k in fields} for role, fields in expected.items()}
 
 
-def audit(phase: Path, arm: str, mode: str) -> dict:
+def audit(phase: Path, arm: str, mode: str, *, arms_root: Path | None = None) -> dict:
     plan, plan_sha = load_plan(phase / "plan.json")
-    root = phase / "arms"
+    root = arms_root or phase / "arms"
     launch_raw = (root / "launch-receipt.json").read_bytes()
     launch = json.loads(launch_raw)
     allocation_raw = (root / "allocation.json").read_bytes()
@@ -110,16 +110,17 @@ def audit(phase: Path, arm: str, mode: str) -> dict:
     roles = {c["card_json"]["worker_type"]: c["instance_id"] for c in cards}
     if len(set(roles.values())) != 2:
         raise ValueError("prefill and decode registrations must be distinct")
-    enabled = mode == "conditional"
+    enabled = mode in ("conditional", "static")
+    policy = STATIC_SHORT_POLICY if mode == "static" else CONDITIONAL_POLICY
     argv = runtime["frontendArgv"]
     if ("--router-conditional-disagg" in argv) != enabled or ("--router-conditional-disagg-config" in argv) != enabled:
         raise ValueError("unexpected policy in frontend launch arguments")
-    if enabled and json.loads(argv[argv.index("--router-conditional-disagg-config") + 1]) != CONDITIONAL_POLICY:
+    if enabled and json.loads(argv[argv.index("--router-conditional-disagg-config") + 1]) != policy:
         raise ValueError("unexpected conditional policy or thresholds")
     decisions, dispatches = frontend_dispatches(directory / "frontend.log")
     if mode != "archived-control":
         config = json.loads((directory / "frontend-config.json").read_bytes())["config"]
-        checked_conditional_config(config, enabled)
+        checked_conditional_config(config, enabled, policy)
     capture = json.loads((directory / "capture.json").read_bytes())
     offers = {r["id"]: r for r in plan["requests"]}
     outcomes = {r["id"]: r for r in capture["outcomes"]}
@@ -146,6 +147,8 @@ def audit(phase: Path, arm: str, mode: str) -> dict:
             raise ValueError(f"missing, retried or misattributed completed dispatch for {name}")
         if not enabled and branch != "remote":
             raise ValueError("unexpected bypass in the fixed split control")
+        if mode == "static" and (branch == "bypass") != (len(offer["prompt"]) < 128):
+            raise ValueError(f"static route disagrees with raw length for {name}; guard-denial attribution required")
         counts[branch] += 1
         tokens[branch] += len(offer["prompt"])
         quality[branch] += offer["expectedTokenSha256"] == result["tokenSha256"]
@@ -175,7 +178,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", type=Path, help="phase containing plan.json and arms/")
     parser.add_argument("arm")
-    parser.add_argument("mode", choices=("archived-control", "control", "conditional"))
+    parser.add_argument("mode", choices=("archived-control", "control", "conditional", "static"))
     args = parser.parse_args()
     print(json.dumps(audit(args.phase, args.arm, args.mode), indent=2, sort_keys=True))
 

@@ -126,15 +126,18 @@ def checked_workers(directory: Path, runtime: dict, *, require_transfer: bool = 
 
 
 CONDITIONAL_POLICY = {"policy": "prefill_load", "prefill_busy_threshold": 0.05, "decode_busy_threshold": 0.25}
+STATIC_SHORT_POLICY = {"policy": "experimental_short_prompt", "decode_busy_threshold": 0.25}
 CONDITIONAL_ORDERS = (["baseline", "routerOnly", "joint", "engineOnly"], ["routerOnly", "baseline", "engineOnly", "joint"])
 
 
-def conditional_factors(enabled: bool) -> tuple[str, str]:
+def conditional_factors(enabled: bool, static_control: bool = False) -> tuple[str, str]:
+    if static_control and not enabled:
+        return "experimental_short_prompt:raw<128/decode_guard:0.25", "vllm:P512/D512"
     return ("conditional:prefill_load:0.05:0.25" if enabled else "conditional:off", "vllm:P512/D512")
 
 
-def checked_conditional_config(config: dict, enabled: bool) -> None:
+def checked_conditional_config(config: dict, enabled: bool, policy: dict | None = None) -> None:
     if (config["conditional_disagg_enabled"] is not enabled or config["router_mode"] != "kv"
             or any(config[k] is not True for k in ("use_kv_events", "router_track_active_blocks", "router_track_prefill_tokens"))
-            or enabled and any(config[f"conditional_disagg_{k}"] != v for k, v in CONDITIONAL_POLICY.items())):
+            or enabled and any(config[f"conditional_disagg_{k}"] != v for k, v in (policy or CONDITIONAL_POLICY).items())):
         raise ValueError("effective conditional router settings do not match the qualification")

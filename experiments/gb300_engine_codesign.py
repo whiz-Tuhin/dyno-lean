@@ -163,7 +163,10 @@ def arm_topology(args, arm: str) -> str | None:
 
 
 def check_handoff_route(port: int, plan: dict, runtime: dict) -> dict:
-    payload = json.loads(request_body(plan["model"], plan["requests"][0]))
+    # Both comparator arms use the same untimed remote canary, independently of the shuffled first length.
+    canary = (next(row for row in plan["requests"] if len(row["prompt"]) >= 128)
+              if "conditionalControlPolicy" in plan else plan["requests"][0])
+    payload = json.loads(request_body(plan["model"], canary))
     payload.pop("stream_options")
     payload.update(stream=False, nvext={"extra_fields": ["worker_id"]})
     connection = http.client.HTTPConnection(LOOPBACK, port, timeout=60)
@@ -283,8 +286,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     ]
     conditional = "conditionalRouteTrial" in plan
     bypass_enabled = conditional and arm in ("routerOnly", "joint")
-    if bypass_enabled:
-        frontend.extend(["--router-conditional-disagg", "--router-conditional-disagg-config", json.dumps(CONDITIONAL_POLICY)])
+    policy = CONDITIONAL_POLICY if bypass_enabled else plan.get("conditionalControlPolicy")
+    if policy is not None:
+        frontend.extend(["--router-conditional-disagg", "--router-conditional-disagg-config", json.dumps(policy)])
     if threshold is not None:
         frontend.extend(["--router-queue-threshold", str(threshold)])
     if sglang_capacity is None:
@@ -366,9 +370,9 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             runtime = read_runtime(dump, discovery, plan, threshold, budget, token_limit, kv_blocks,
                                    sglang_prefill_tokens=sglang_capacity, topology=topology, role_budgets=role_budgets)
             if conditional:
-                checked_conditional_config(json.loads(dump.read_bytes())["config"], bypass_enabled)
+                checked_conditional_config(json.loads(dump.read_bytes())["config"], policy is not None, policy)
                 runtime["readinessProbeEnabled"] = False
-                runtime["router"], runtime["engine"] = conditional_factors(bypass_enabled)
+                runtime["router"], runtime["engine"] = conditional_factors(bypass_enabled, "conditionalControlPolicy" in plan)
             if crossover:
                 runtime["readinessProbeEnabled"] = handoff_readiness
                 runtime["router"], runtime["engine"] = split_budget_factors(role_budgets, handoff_readiness)
@@ -553,7 +557,7 @@ def main():
             parser.error(f"the ratio for budget {advertised_budget} does not realize the requested token cutoff exactly")
         role_budgets = arm_role_budgets(args, arm)
         if conditional:
-            require_factors(plan, arm, *conditional_factors(arm in ("routerOnly", "joint")))
+            require_factors(plan, arm, *conditional_factors(arm in ("routerOnly", "joint"), "conditionalControlPolicy" in plan))
         elif role_budgets is not None:
             probe_enabled = arm in PROBE_ON_ARMS if args.prefill_readiness_crossover else None
             require_factors(plan, arm, *split_budget_factors(role_budgets, probe_enabled))
@@ -608,13 +612,31 @@ def main():
         allocation["decodeReadinessProbe"] = check_imported_readiness_probe(plan, common)
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))
+    calibration_seal = {}
+    if "conditionalControlPolicy" in plan:
+        calibration = args.output / "calibration"
+        calibration.mkdir()
+        calibration_args = SimpleNamespace(**{**vars(args), "output": calibration})
+        calibration_alloc = calibration / "allocation.json"
+        calibration_alloc.write_bytes(json_bytes({**allocation, "order": plan["calibrationOrder"]}))
+        calibration_start = time.monotonic_ns()
+        pairs = {}
+        for name in plan["calibrationOrder"]:
+            print(f"launching same-policy calibration {name}", flush=True)
+            pairs[name] = launch_arm(calibration_args, common, plan, digest, name)
+        calibration_launch = calibration / "launch-receipt.json"
+        calibration_launch.write_bytes(json_bytes({"schemaVersion": 1, "kind": "gb300-vllm-codesign-launch",
+            "planSha256": digest, "allocationSha256": file_sha256(calibration_alloc), "arms": pairs}))
+        calibration_seal = {"calibrationLaunchSha256": file_sha256(calibration_launch),
+                            "calibrationStartNs": calibration_start, "calibrationEndNs": time.monotonic_ns(),
+                            "comparisonStartNs": time.monotonic_ns()}
     results = {}
     for arm in launch_order:
         print(f"launching {arm}", flush=True)
         results[arm] = launch_arm(args, common, plan, digest, arm)
     (args.output / "launch-receipt.json").write_bytes(json_bytes({
         "schemaVersion": 1, "kind": f"gb300-{backend}-codesign-launch", "planSha256": digest,
-        "allocationSha256": file_sha256(allocation_path), "arms": results,
+        "allocationSha256": file_sha256(allocation_path), "arms": results, **calibration_seal,
     }))
 
 
