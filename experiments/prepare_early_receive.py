@@ -7,13 +7,15 @@ import shutil
 from tempfile import TemporaryDirectory
 
 from dynosim.capture import json_bytes, sha256
-from . import vllm_decode_graph
+from . import vllm_decode_graph, vllm_token_production
+from .campaign_loop import DEFAULT_STATE
+from .graph_attribution import freeze_tail_offers
 from .guarded_graph_workload import mixed_graph_prompts
 from .live_engine_codesign import (EARLY_RECEIVE_HOLDOUT_LOAD, EARLY_RECEIVE_ORDERS, EARLY_RECEIVE_QWEN8B_LOAD,
                                   FIXED_DECODE_LIMIT, SHA256, early_receive_factors, load_plan)
 from .prepare_nixl_receive_diagnostic import ROOT, RUNNER_FILES, RUNTIME_FILES, SOURCE_PLAN
 from .vllm_early_receive import compose_core
-from .vllm_decode_gpu_trace import PROFILE_OFFERS
+from .vllm_decode_gpu_trace import PROFILE_OFFERS, add_model_submission_markers
 from .vllm_passive_handoff import instrument_worker
 from .vllm_forward_events import instrument_runner
 from .vllm_first_output import instrument_async_output
@@ -92,7 +94,8 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
           native_graph_attention: bool = False, graph_context_cap: int | None = None,
           graph_without_early_receive: bool = False, mixed_graph_workload: bool = False,
           graph_capture_bound: int | None = None, graph_model_state: Path | None = None,
-          graph_batch_scheduler: Path | None = None, graph_ready_batches: bool = False) -> None:
+          graph_batch_scheduler: Path | None = None, graph_ready_batches: bool = False,
+          graph_attribution: Path | None = None) -> None:
     source, source_sha = load_plan(source_plan)
     if source_sha != SOURCE_PLAN or output.exists():
         raise ValueError("expected the pinned 4082922 workload and a fresh staging directory")
@@ -115,6 +118,10 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
         raise ValueError("length batching requires the guarded graph comparison")
     if graph_ready_batches and graph_batch_scheduler is None:
         raise ValueError("ready-aware batching requires the pinned length scheduler source")
+    if graph_attribution is not None and (graph_context_cap != 272 or not graph_without_early_receive or qwen8b_reference
+            or any((device_trace, passive_handoff, forward_events, first_output, priority_output, decode_capacity,
+                    fixed_decode_crossover, stream_timing, mixed_graph_workload, holdout_load))):
+        raise ValueError("graph attribution requires the isolated short-graph reference and its own timing probes")
     if guarded and (not mixed_graph_workload or not graph_without_early_receive or qwen8b_reference
                     or graph_runner is None or qwen8b_inputs is None or graph_context_cap is not None or native_graph_attention):
         raise ValueError("a guarded decode graph uses the mixed qualified reference, original attention, and early receive disabled")
@@ -123,9 +130,12 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
     with TemporaryDirectory(dir=output.parent) as folder:
         common = Path(folder) / "common"
         common.mkdir()
-        core = compose_core(core_source, capture_capacity=decode_capacity or fixed_limit is not None,
-                            device_trace=device_trace, passive_handoff=passive_handoff is not None,
+        core = compose_core(core_source, capture_capacity=decode_capacity or fixed_limit is not None or graph_attribution is not None,
+                            device_trace=device_trace or graph_attribution is not None,
+                            passive_handoff=passive_handoff is not None,
                             first_output=first_output is not None, priority_output=priority_output)
+        if graph_attribution is not None:
+            core = vllm_token_production.instrument_core(core_source, core)
         (common / "core.py").write_bytes(core)
         worker = instrument_worker(passive_handoff) if passive_handoff is not None else None
         if worker is not None:
@@ -134,6 +144,9 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
         if runner is not None:
             (common / "model_runner.py").write_bytes(runner)
         graph = vllm_decode_graph.instrument_runner(graph_runner, guarded=guarded) if graph_runner is not None else None
+        if graph_attribution is not None:
+            graph = add_model_submission_markers(graph, graph_runner.name)
+            graph = vllm_token_production.instrument_runner(graph_runner, graph)
         if graph is not None:
             (common / "graph_model_runner.py").write_bytes(graph)
         graph_state = vllm_decode_graph.instrument_model_state(graph_model_state) if guarded else None
@@ -148,6 +161,9 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
         output_runner = instrument_async_output(first_output) if first_output is not None else None
         if output_runner is not None:
             (common / "async_utils.py").write_bytes(output_runner)
+        if graph_attribution is not None:
+            token_output = vllm_token_production.instrument_async_output(graph_attribution)
+            (common / "token_async_utils.py").write_bytes(token_output)
         (common / "runtime-inputs.sha256").write_text("".join(
             f"{source['runtimeInputSha256'][key]}  {name}\n" for key, name in RUNTIME_FILES.items()))
         for name in (*RUNNER_FILES, "experiments/vllm_early_receive.py", "experiments/vllm_decode_gpu_trace.py",
@@ -160,6 +176,9 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
             shutil.copyfile(ROOT / "experiments/ops" / name, common / target)
         if graph_scheduler is not None:
             name = "experiments/vllm_length_batch.py"
+            shutil.copyfile(ROOT / name, common / "runner" / name)
+        if graph_attribution is not None:
+            name = "experiments/vllm_token_production.py"
             shutil.copyfile(ROOT / name, common / "runner" / name)
         packet = Path(folder) / "packet"
         packet.mkdir()
@@ -224,6 +243,11 @@ def stage(source_plan: Path, core_source: Path, output: Path, *, holdout_load: b
                 (phase / "stock-output-reference.json").write_bytes(reference)
                 (phase / "model-inputs-expected.sha256").write_text("".join(
                     f"{digest}  {name}\n" for name, digest in json.loads(reference)["modelFileDigests"].items()))
+            if graph_attribution is not None:
+                cohort = freeze_tail_offers(DEFAULT_STATE, ROOT / "experiments/results",
+                                            [row["id"] for row in plan["requests"]])
+                plan.update(captureStreamDetails=True, decodeGraphAttribution=cohort,
+                            decodeGraphTokenOutputSha256=sha256(token_output))
             if qwen8b_reference or qwen8b_inputs is not None:
                 (phase / "model-metadata.sha256").write_text("".join(
                     f"{digest}  {name}\n" for name, digest in QWEN8B_METADATA.items()))
@@ -255,6 +279,7 @@ if __name__ == "__main__":
     parser.add_argument("--native-graph-attention", action="store_true")
     parser.add_argument("--graph-context-cap", type=int)
     parser.add_argument("--graph-without-early-receive", action="store_true")
+    parser.add_argument("--graph-attribution", type=Path, metavar="PINNED_ASYNC_UTILS")
     parser.add_argument("--mixed-graph-workload", action="store_true")
     parser.add_argument("--graph-capture-bound", type=int, metavar="TOKENS")
     parser.add_argument("--graph-model-state", type=Path, metavar="PINNED_DEFAULT_MODEL_STATE")
@@ -269,4 +294,5 @@ if __name__ == "__main__":
           native_graph_attention=args.native_graph_attention, graph_context_cap=args.graph_context_cap,
           graph_without_early_receive=args.graph_without_early_receive, mixed_graph_workload=args.mixed_graph_workload,
           graph_capture_bound=args.graph_capture_bound, graph_model_state=args.graph_model_state,
-          graph_batch_scheduler=args.graph_batch_scheduler, graph_ready_batches=args.graph_ready_length_batches)
+          graph_batch_scheduler=args.graph_batch_scheduler, graph_ready_batches=args.graph_ready_length_batches,
+          graph_attribution=args.graph_attribution)

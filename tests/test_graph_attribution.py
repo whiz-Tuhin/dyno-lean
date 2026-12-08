@@ -1,7 +1,7 @@
 from dataclasses import replace
 import unittest
 
-from experiments.graph_attribution import ArmTrace, compare_short_graph_attribution
+from experiments.graph_attribution import ArmTrace, compare_short_graph_attribution, measured_host_clock_envelope
 
 
 def capture(mode, client_gap, launch_gap, epoch):
@@ -21,8 +21,9 @@ def capture(mode, client_gap, launch_gap, epoch):
             batch = 3 * offset + index + 1
             launch = epoch + 1_000 * offset + index * launch_gap
             batches.append({"batch": batch, "members": [[attempt, offer, 1]], "device": 0,
-                            "modelForwardHostUs": launch - 1, "modelForwardEndHostUs": launch + 1,
-                            "launchUs": launch, "deviceStartUs": launch + 2, "deviceEndUs": launch + 3,
+                            "modelForwardHostUs": launch - 1, "modelForwardEndHostUs": launch + 3,
+                            "firstModelLaunchUs": launch, "firstModelLaunchReturnUs": launch + 2,
+                            "deviceStartUs": launch + 2, "deviceEndUs": launch + 3,
                             "launchMode": mode})
             produced.append({"offerId": offer, "attemptId": attempt, "ordinal": index + 1,
                              "batch": batch, "tokenId": token})
@@ -52,6 +53,19 @@ class GraphAttributionTests(unittest.TestCase):
         self.assertLess(wider[0], result["submissionShareBounds"][0])
         self.assertGreater(wider[1], result["submissionShareBounds"][1])
 
+    def test_host_clock_anchors_must_bracket_launches_and_agree_on_elapsed_time(self):
+        anchors = [{"profilerUs": host, "monotonicBeforeNs": 8_000_000 + host * 1000,
+                    "monotonicAfterNs": 8_001_000 + host * 1000} for host in (100, 1000, 2000)]
+        batches = [{"firstModelLaunchUs": 101, "firstModelLaunchReturnUs": 103}]
+        self.assertEqual(measured_host_clock_envelope(anchors, batches), 2)
+        batches[0]["firstModelLaunchUs"] = 99
+        with self.assertRaisesRegex(ValueError, "do not bracket"):
+            measured_host_clock_envelope(anchors, batches)
+        batches[0]["firstModelLaunchUs"] = 101
+        anchors[1]["monotonicAfterNs"] += 300_000
+        with self.assertRaisesRegex(ValueError, "predeclared tolerance"):
+            measured_host_clock_envelope(anchors, batches)
+
     def test_preserves_stream_chunk_boundaries(self):
         expected = self.compare()
         chunks = self.eager.client[0]["tokenChunks"]
@@ -72,12 +86,24 @@ class GraphAttributionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "model-forward launch and device bounds"):
             self.compare()
 
-    def test_wide_launch_to_device_interval_can_make_share_inconclusive(self):
+    def test_device_clock_offset_does_not_change_host_submission_share(self):
+        expected = self.compare()
         for batch in self.eager.batches[:3]:
             batch["deviceStartUs"] += 100
             batch["deviceEndUs"] += 100
+        self.assertEqual(expected, self.compare())
+
+    def test_rejects_a_launch_return_beyond_the_model_forward(self):
+        self.eager.batches[0]["firstModelLaunchReturnUs"] += 100
+        with self.assertRaisesRegex(ValueError, "model-forward launch and device bounds"):
+            self.compare()
+
+    def test_wide_launch_api_interval_can_make_share_inconclusive(self):
+        for batch in self.eager.batches[:3]:
+            batch["firstModelLaunchReturnUs"] += 75
+            batch["modelForwardEndHostUs"] += 75
         result = self.compare()
-        self.assertEqual(result["meanUsefulSubmissionGapReductionUs"], (-4, 104))
+        self.assertEqual(result["meanUsefulSubmissionGapReductionUs"], (8.5, 91.5))
         self.assertEqual(result["halfShareVerdict"], "inconclusive")
 
     def test_rejects_a_producing_batch_from_a_different_attempt(self):

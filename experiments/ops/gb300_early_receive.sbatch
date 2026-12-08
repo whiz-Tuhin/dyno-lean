@@ -35,6 +35,7 @@ export DYNO_LEAN_GB300_EARLY_RECEIVE_CORE="$stage/core.py"
 unset DYNO_LEAN_GB300_PASSIVE_HANDOFF_WORKER DYNO_LEAN_GB300_FORWARD_RUNNER DYNO_LEAN_GB300_FIRST_OUTPUT DYNO_LEAN_GB300_GRAPH_RUNNER
 unset DYNO_LEAN_GB300_GRAPH_MODEL_STATE
 unset DYNO_LEAN_GB300_GRAPH_SCHEDULER
+unset DYNO_LEAN_GB300_GRAPH_TOKEN_OUTPUT
 if [[ -f "$stage/base_worker.py" ]]; then
     export DYNO_LEAN_GB300_PASSIVE_HANDOFF_WORKER="$stage/base_worker.py"
 fi
@@ -52,6 +53,9 @@ if [[ -f "$stage/graph_scheduler.py" ]]; then
 fi
 if [[ -f "$stage/async_utils.py" ]]; then
     export DYNO_LEAN_GB300_FIRST_OUTPUT="$stage/async_utils.py"
+fi
+if [[ -f "$stage/token_async_utils.py" ]]; then
+    export DYNO_LEAN_GB300_GRAPH_TOKEN_OUTPUT="$stage/token_async_utils.py"
 fi
 export DYNO_LEAN_GB300_INPUT_MANIFEST="$stage/inputs.sha256"
 mapfile -t order < "$stage/order.txt"

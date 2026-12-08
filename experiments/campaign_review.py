@@ -74,6 +74,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "receivedInLaterStep", "engagement", "maxAbsAa", "p95WithinAa", "allCandidateStartsDispatchedEarly", "offeredRate")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
+SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX)
 
 
 def hardware_evidence_dirs(state: Path) -> list[Path]:
@@ -83,7 +84,7 @@ def hardware_evidence_dirs(state: Path) -> list[Path]:
                                      collect_rubin_agentx_serving.EXPERIMENT, collect_gb300_nixl_receive.KIND,
                                      collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.QUEUE_KIND,
                                      collect_qwen8b_reference.KIND, collect_qwen8b_reference.MIXED_TRACKER,
-                                     *(collect_sglang_graph_smoke.PREFIX + sequence for sequence in ("abba", "baab")),
+                                     *(prefix + sequence for prefix in SGLANG_PREFIXES for sequence in ("abba", "baab")),
                                      *(prefix + sequence for prefix in collect_early_receive.COHORTS for sequence in ("abba", "baab")),
                                      *(prefix + seq for prefix in (collect_conditional_length_holdout.PREFIX,
                                                                    SHORT_LOAD_EXPERIMENT + "-")
@@ -95,8 +96,8 @@ def hardware_in_flight(state: Path) -> dict:
               for prefix in collect_early_receive.COHORTS}
     for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls"):
         groups[name] = [name]
-    sglang = collect_sglang_graph_smoke.PREFIX
-    groups[sglang.removesuffix("-")] = [sglang + sequence for sequence in ("abba", "baab")]
+    for prefix in SGLANG_PREFIXES:
+        groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
     for experiment, names in groups.items():
         runs = [campaign_loop.campaign_serving.read(state / (name + ".json")) for name in names]
@@ -111,7 +112,8 @@ def hardware_in_flight(state: Path) -> dict:
 def review_inputs(state: Path) -> list[Path]:
     tracked = campaign_loop.ROOT / "experiments"
     plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md",
-                                         "LIVE-SERVING.md", "VERA-RUBIN.md", "CONDITIONAL-LENGTH-HOLDOUT.md")]
+                                         "LIVE-SERVING.md", "VERA-RUBIN.md", "CONDITIONAL-LENGTH-HOLDOUT.md",
+                                         "SGLANG-TOKEN-DRIFT.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "engine-replay-sglang-192.json", "engine-replay-trtllm-192.json",
@@ -153,7 +155,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_rubin_scheduler_issue.KIND).glob("*/results.json"))[-3:])
     hardware.extend(sorted((state / collect_short_load_build.TRACKER).glob("*/same-wheel-recipe.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
-    early_pairs.append(state / (collect_sglang_graph_smoke.PREFIX + "pair.json"))
+    early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
     hardware.extend(path for path in early_pairs if path.is_file())
     return plans + [path for path in engine_replays if path.is_file()] + scouting + rounds + serving + hardware
 
@@ -301,6 +303,10 @@ def run(state: Path) -> int:
                 lane.collect(state)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
                 print(f"Collection by {lane.__name__.rsplit('.', 1)[-1]} deferred ({type(error).__name__}).", flush=True)
+        try:
+            collect_sglang_graph_smoke.collect(state, step_trace=True)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            print(f"SGLang step trace collection deferred ({type(error).__name__}).", flush=True)
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
                   for path in review_inputs(state)}
         in_flight = hardware_in_flight(state)

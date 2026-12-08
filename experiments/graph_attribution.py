@@ -10,8 +10,82 @@ about uninstrumented throughput or a change in the marginal p95.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from fractions import Fraction
+import json
 from math import isfinite
+from pathlib import Path
 from statistics import mean
+
+from dynosim.capture import json_bytes, sha256
+
+
+REFERENCE_JOBS = {"abba": "4093529", "baab": "4093531"}
+REFERENCE_PREFIX = "gb300-early-receive-qwen8b-isolated-graph-"
+MAX_HOST_CLOCK_ENVELOPE_US = 250
+
+
+def freeze_tail_offers(state: Path, results: Path, offered_ids: Sequence[str]) -> dict:
+    """Select the slowest 5% by mean ITL across the four archived eager controls."""
+    offered = set(offered_ids)
+    if len(offered_ids) != 240 or len(offered) != len(offered_ids):
+        raise ValueError("the short graph attribution needs the same 240 sealed offers")
+    durations = {offer: [] for offer in offered_ids}
+    source = []
+    for order, job in REFERENCE_JOBS.items():
+        name = f"{REFERENCE_PREFIX}{order}"
+        evidence = (results / f"{name}-{job}.json").read_bytes()
+        verified = json.loads(evidence)
+        calibration = state / name / job / "captures" / "arms" / "calibration"
+        launch_raw = (calibration / "launch-receipt.json").read_bytes()
+        launch = json.loads(launch_raw)
+        plan_sha = verified["planSha256"]
+        if (verified["slurmJobId"] != job or not verified["qualityClear"]
+                or verified["sequence"] != order or launch["planSha256"] != plan_sha
+                or sha256(launch_raw) != verified["calibration"]["gb300"]["launchSha256"]):
+            raise ValueError("the calibration launch differs from the checked short graph evidence")
+        for arm in ("baseline", "routerOnly"):
+            data = (calibration / arm / "capture.json").read_bytes()
+            recorded = launch["arms"][arm]["files"]["capture.json"]
+            capture = json.loads(data)
+            rows = capture["outcomes"]
+            if (sha256(data) != recorded or capture["arm"] != arm or capture["planSha256"] != plan_sha
+                    or len(rows) != len(offered) or {row["id"] for row in rows} != offered):
+                raise ValueError("the eager control does not match the sealed offers")
+            for row in rows:
+                if (row["status"] != "completed" or row["outputTokens"] != 8 or row["emittedTokens"] != 8
+                        or not row["arrivalUs"] <= row["firstTokenUs"] <= row["lastTokenUs"] <= row["terminalUs"]):
+                    raise ValueError("the reference controls must have complete ordered eight-token responses")
+                durations[row["id"]].append(Fraction(row["lastTokenUs"] - row["firstTokenUs"], 7))
+            source.append({"slurmJobId": job, "arm": arm, "captureSha256": recorded,
+                           "checkedReceiptSha256": sha256(evidence)})
+    ranked = sorted(offered, key=lambda offer: (-mean(durations[offer]), offer))
+    return {"schemaVersion": 1, "kind": "short-graph-attribution-cohort",
+            "orderedOffersSha256": sha256(json_bytes(list(offered_ids))), "offers": len(offered),
+            "tailOffers": ranked[:len(ranked) // 20], "sourceControls": source}
+
+
+def measured_host_clock_envelope(anchors: Sequence[dict], batches: Sequence[dict]) -> float:
+    """Bound observed CPU-clock offset variation across bracketing samples."""
+    if len(anchors) < 3:
+        raise ValueError("need start, interior, and stop host-clock anchors")
+    first, last = anchors[0]["profilerUs"], anchors[-1]["profilerUs"]
+    observed = [row for row in batches if "firstModelLaunchUs" in row]
+    if (not observed or any(not first < row["firstModelLaunchUs"] < row["firstModelLaunchReturnUs"] < last
+                            for row in observed)):
+        raise ValueError("host-clock anchors do not bracket the model launch span")
+    origin = anchors[0]["monotonicBeforeNs"]
+    bounds = []
+    for row in anchors:
+        offset = row["profilerUs"] - first
+        lower = (row["monotonicBeforeNs"] - origin) / 1000 - offset
+        upper = (row["monotonicAfterNs"] - origin) / 1000 - offset
+        if not isfinite(lower) or not isfinite(upper) or lower >= upper:
+            raise ValueError("invalid host-clock offset interval")
+        bounds.append((lower, upper))
+    envelope = max(upper for _, upper in bounds) - min(lower for lower, _ in bounds) + 1
+    if envelope > MAX_HOST_CLOCK_ENVELOPE_US:
+        raise ValueError("host-clock offset varies beyond the predeclared tolerance")
+    return envelope
 
 
 @dataclass(frozen=True)
@@ -93,17 +167,18 @@ def _join(trace: ArmTrace, offers: set[str], mode: str) -> dict[str, tuple]:
             batch, members = batches[number]
             if native.get("attemptId") != attempts[offer] or members.get(offer) != attempts[offer]:
                 raise ValueError(f"producing batch belongs to a different attempt for {offer}")
-            low, launch, high, start, end = (
-                batch.get(name) for name in ("modelForwardHostUs", "launchUs", "modelForwardEndHostUs",
-                                             "deviceStartUs", "deviceEndUs")
+            forward_in, launch_in, launch_out, forward_out, device_in, device_out = (
+                batch.get(name) for name in ("modelForwardHostUs", "firstModelLaunchUs", "firstModelLaunchReturnUs",
+                                             "modelForwardEndHostUs", "deviceStartUs", "deviceEndUs")
             )
             if (batch.get("launchMode") != mode or type(batch.get("device")) is not int
-                    or not all(type(at) in (int, float) and isfinite(at) for at in (low, launch, high, start, end))
-                    or not (low <= launch < high and launch <= start < end)
-                    or (submissions and (submissions[-1][0] >= launch or submissions[-1][1] >= start))):
+                    or not all(type(at) in (int, float) and isfinite(at) for at in
+                               (forward_in, launch_in, launch_out, forward_out, device_in, device_out))
+                    or not (forward_in <= launch_in < launch_out <= forward_out and device_in < device_out)
+                    or (submissions and submissions[-1][1] > launch_in)):
                 raise ValueError(f"missing ordered model-forward launch and device bounds for {offer}")
             devices.add(batch["device"])
-            submissions.append((launch, start))
+            submissions.append((launch_in, launch_out))
             last_batch = number
         joined[offer] = (row["arrivalUs"], digest, ids), [(at, at + 1) for at in times], submissions
     if produced or len(devices) != 1:
@@ -126,12 +201,14 @@ def compare_short_graph_attribution(
 ) -> dict:
     """Bound the share of paired tail ITL gains accounted for by shorter submission gaps.
 
-    Submission lies between entry into the scoped CUDA launch API and the
-    start of its first correlated model kernel. The client timestamps denote
+    Submission to CUDA lies between entry into and return from the first
+    scoped launch API with a correlated model kernel. Device
+    timestamps establish activity without entering the gap calculation.
+    The client timestamps denote
     chunk receipt, so coalesced tokens have the same visible timestamp.
     Each offer has equal weight. ``duration_rate_error_ppm`` bounds the scale
-    error of both clocks, and ``profiler_timestamp_error_us`` bounds each launch
-    and device timestamp, including profiler clock alignment. Client chunk times
+    error of both elapsed-time clocks, and ``profiler_timestamp_error_us`` bounds
+    each launch API timestamp. Client chunk times
     are floored to a microsecond. Subtracting submission gaps from receipt gaps
     leaves the change in submission-to-receipt delay within the stream. The
     decomposition is descriptive.

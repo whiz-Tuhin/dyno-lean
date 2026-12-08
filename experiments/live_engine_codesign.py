@@ -158,12 +158,14 @@ def load_plan(path: Path) -> tuple[dict, str]:
     graph_length_scheduler = plan.get("decodeGraphCohortSchedulerSha256")
     graph_ready_batches = plan.get("decodeGraphReadyLengthBatches", False)
     graph_mixed = plan.get("decodeGraphMixedWorkload", False)
+    graph_attribution = plan.get("decodeGraphAttribution")
     graph_options = {"graph_trial": graph_trial, "native_graph_attention": native_graph_attention,
                      "graph_context_cap": graph_context_cap, "graph_without_early_receive": graph_without_early_receive,
                      "graph_capture_bound": graph_capture_bound, "graph_length_batches": graph_length_scheduler is not None,
                      "graph_ready_batches": graph_ready_batches}
     stream_details = plan.get("captureStreamDetails", False)
-    if type(stream_details) is not bool or stream_details and fixed_limit != FIXED_DECODE_LIMIT:
+    if (type(stream_details) is not bool or stream_details
+            and fixed_limit != FIXED_DECODE_LIMIT and graph_attribution is None):
         raise ValueError("chunk timing requires the fixed-capacity early-receive crossover")
     device_trace = plan.get("earlyReceiveDeviceTrace")
     if type(priority_trial) is not bool or priority_trial and (fixed_limit != FIXED_DECODE_LIMIT or stream_details
@@ -171,8 +173,23 @@ def load_plan(path: Path) -> tuple[dict, str]:
         raise ValueError("the first-token priority trial requires the fixed decode limit with the timing probes off")
     if graph_trial and (not isinstance(plan["earlyReceiveGraphRunnerSha256"], str)
             or not SHA256.fullmatch(plan["earlyReceiveGraphRunnerSha256"]) or not early or not model_ref
-            or device_trace is not None or stream_details or "earlyReceiveHandoffWorkerSha256" in plan):
-        raise ValueError("decode-only graph trial requires the qualified Qwen3-8B workload with the timing probes off")
+            or device_trace is not None or (stream_details and graph_attribution is None)
+            or "earlyReceiveHandoffWorkerSha256" in plan):
+        raise ValueError("decode-only graph trial requires the qualified Qwen3-8B workload")
+    if "decodeGraphAttribution" in plan or "decodeGraphTokenOutputSha256" in plan:
+        token_output = plan.get("decodeGraphTokenOutputSha256")
+        if (not graph_trial or graph_context_cap != 272 or graph_without_early_receive is not True
+                or not stream_details or not isinstance(token_output, str) or not SHA256.fullmatch(token_output)
+                or not isinstance(graph_attribution, dict)
+                or graph_attribution.get("schemaVersion") != 1
+                or graph_attribution.get("kind") != "short-graph-attribution-cohort"):
+            raise ValueError("graph attribution requires sealed token production and the short held-out workload")
+        offer_ids = [row["id"] for row in plan["requests"]]
+        tail = graph_attribution["tailOffers"]
+        if (graph_attribution["offers"] != 240 or len(offer_ids) != 240 or len(tail) != 12
+                or len(set(tail)) != len(tail) or not set(tail) <= set(offer_ids)
+                or graph_attribution["orderedOffersSha256"] != sha256(json_bytes(offer_ids))):
+            raise ValueError("graph attribution tail cohort differs from the sealed ordered offers")
     if type(native_graph_attention) is not bool or native_graph_attention and not graph_trial:
         raise ValueError("native FlashInfer attention requires a sealed graph comparison")
     if graph_context_cap is not None and (not graph_trial or native_graph_attention or type(graph_context_cap) is not int

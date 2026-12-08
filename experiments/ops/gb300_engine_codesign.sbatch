@@ -76,6 +76,12 @@ if [[ -n ${DYNO_LEAN_GB300_FIRST_OUTPUT:-} ]]; then
     sha256sum "$DYNO_LEAN_GB300_FIRST_OUTPUT" >> "$output/input-sha256.txt"
     mounts+=",$DYNO_LEAN_GB300_FIRST_OUTPUT:/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/gpu/async_utils.py:ro"
 fi
+if [[ -n ${DYNO_LEAN_GB300_GRAPH_TOKEN_OUTPUT:-} ]]; then
+    test -n "${DYNO_LEAN_GB300_GRAPH_RUNNER:-}"
+    test -z "${DYNO_LEAN_GB300_FIRST_OUTPUT:-}"
+    sha256sum "$DYNO_LEAN_GB300_GRAPH_TOKEN_OUTPUT" >> "$output/input-sha256.txt"
+    mounts+=",$DYNO_LEAN_GB300_GRAPH_TOKEN_OUTPUT:/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/gpu/async_utils.py:ro"
+fi
 nvidia-smi --query-gpu=name,uuid,driver_version --format=csv > "$output/gpus.csv"
 srun --nodes=1 --ntasks=1 --mpi=none --container-image="$image" --no-container-mount-home \
     --container-workdir=/runner \

@@ -17,13 +17,15 @@ from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
 )
 from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_COHORTS, CONTEXT_GRAPH_COHORT,
-                                   DEVICE_COHORT, FIXED24_COHORT, GRAPH_COHORT, GUARDED_GRAPH_COHORT, ISOLATED_GRAPH_COHORT, NATIVE_GRAPH_COHORT,
+                                   DEVICE_COHORT, FIXED24_COHORT, GRAPH_ATTRIBUTION_COHORT, GRAPH_COHORT,
+                                   GUARDED_GRAPH_COHORT, ISOLATED_GRAPH_COHORT, NATIVE_GRAPH_COHORT,
                                    LENGTH_BATCH_COHORT, READY_LENGTH_BATCH_COHORT,
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
                                    QWEN8B_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_sglang_graph_smoke import PREFIX as SGLANG_GRAPH
+from .collect_sglang_graph_smoke import STEP_TRACE_PREFIX as SGLANG_STEP_TRACE
 from .sglang_graph_smoke import WINDOW_US as SGLANG_GRAPH_WINDOW_US
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
@@ -434,6 +436,8 @@ def snapshot(state: Path) -> dict:
             title = "GB300 early receive with a smaller decode graph context bound"
         if prefix == ISOLATED_GRAPH_COHORT:
             title = "GB300 early receive disabled for the 272-token decode graph comparison"
+        if prefix == GRAPH_ATTRIBUTION_COHORT:
+            title = "GB300 vLLM decode graph submission timing"
         if prefix == GUARDED_GRAPH_COHORT:
             title = "GB300 early receive disabled for guarded CUDA graphs on mixed contexts"
         if prefix == LENGTH_BATCH_COHORT:
@@ -465,7 +469,8 @@ def snapshot(state: Path) -> dict:
                     checked = linked_result(state, kind, job, tracker)
                     if checked.get("kind") == EARLY_RECEIVE + "order":
                         job["result"] = {key: checked[key] for key in ("qualityClear", "engagement", "signedAa", "signedContrasts")}
-                        for key in ("decodeCapacity", "fixedDecodeCapacity", "deviceTiming", "passiveTiming"):
+                        for key in ("decodeCapacity", "fixedDecodeCapacity", "deviceTiming", "passiveTiming",
+                                    "shortGraphAttribution"):
                             if key in checked:
                                 job["result"][key] = checked[key]
                         job["result"]["arms"] = {arm: early_receive_arm_summary(row)
@@ -522,6 +527,20 @@ def snapshot(state: Path) -> dict:
             }}
             hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                     "result": summary, **recorded_receipt(name)})
+    title = "GB300 SGLang token differences by graph replay bucket"
+    for order in ("abba", "baab"):
+        namespace = SGLANG_STEP_TRACE + order
+        if job := cluster_job(state, namespace + ".json"):
+            tracker = read(state / (namespace + ".json"))
+            job["collection"] = tracker.get("collection")
+            if job["collection"] == "checked" and linked_result(state, namespace, job, tracker):
+                job.update(recorded_receipt(f"{namespace}-{job['jobId']}.json"))
+            hardware_checks.append({"title": f"{title} {order.upper()}", **job})
+    if pair := read(state / (SGLANG_STEP_TRACE + "pair.json")):
+        if pair.get("kind") == "gb300-sglang-step-diagnostic-pair":
+            name = SGLANG_STEP_TRACE + f"pair-{'-'.join(pair['slurmJobIds'])}.json"
+            hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
+                                    "result": pair, **recorded_receipt(name)})
     for namespace, title in (
         (QWEN8B_REFERENCE, "GB300 Qwen3-8B stock output qualification"),
         (QWEN8B_MIXED_REFERENCE, "GB300 Qwen3-8B mixed-context eager output qualification"),

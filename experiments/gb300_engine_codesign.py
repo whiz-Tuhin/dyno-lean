@@ -325,7 +325,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     passive_handoff = plan.get("earlyReceiveHandoffWorkerSha256")
     forward_events = plan.get("earlyReceiveForwardRunnerSha256")
     output_events = plan.get("earlyReceiveFirstOutputSha256")
-    profile_decode = (plan.get("earlyReceiveDeviceTrace") and args.output.name != "calibration"
+    graph_attribution = "decodeGraphAttribution" in plan
+    profile_decode = ((plan.get("earlyReceiveDeviceTrace") or graph_attribution) and args.output.name != "calibration"
                       and arm in ("baseline", "engineOnly"))
     sglang_capacity = args.sglang_prefill_tokens
     advertised_budget = budget if sglang_capacity is None else sglang_capacity
@@ -333,8 +334,10 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
     output = args.output / arm
     output.mkdir()
     if profile_decode:
-        from .vllm_decode_gpu_trace import PROFILE_ITERATIONS, RECEIPT, export_trace, profile_control
-
+        from .vllm_decode_gpu_trace import MODEL_FORWARD_ENV, PROFILE_ITERATIONS, RECEIPT, export_trace, profile_control
+    if graph_attribution:
+        from .vllm_token_production import ENV as TOKEN_PRODUCTION_ENV, FILE as TOKEN_PRODUCTION_FILE
+    if profile_decode:
         profile_dir = args.output.parent / "device-profiles" / arm
         profile_dir.mkdir(parents=True)
     port = free_port()
@@ -421,6 +424,8 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                 engine_env.pop("DYNO_LEAN_PASSIVE_HANDOFF", None)
                 engine_env.pop("DYNO_LEAN_GPU_FORWARD_EVENTS", None)
                 engine_env.pop("DYNO_LEAN_FIRST_OUTPUT", None)
+                engine_env.pop("DYNO_LEAN_TRACE_MODEL_FORWARD", None)
+                engine_env.pop("DYNO_LEAN_TOKEN_PRODUCTION_FILE", None)
                 if device is not None:
                     engine_env["CUDA_VISIBLE_DEVICES"] = device
                 worker_args = worker
@@ -470,10 +475,13 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
                             engine_env[OUTPUT_ENV] = "1"
                         if profile_decode:
                             engine_env["DYNO_LEAN_DECODE_DEVICE_TRACE"] = "1"
+                            if graph_attribution:
+                                engine_env[MODEL_FORWARD_ENV] = "1"
+                                engine_env[TOKEN_PRODUCTION_ENV] = str(output / TOKEN_PRODUCTION_FILE)
                             worker_args.extend(["--profiler-config", json.dumps({
                                 "profiler": "torch", "torch_profiler_dir": str(profile_dir),
                                 "torch_profiler_with_stack": False, "torch_profiler_dump_cuda_time_total": False,
-                                "max_iterations": PROFILE_ITERATIONS,
+                                **({} if graph_attribution else {"max_iterations": PROFILE_ITERATIONS}),
                             })])
                     if role_budgets is not None:
                         worker_args[worker_args.index("--max-num-batched-tokens") + 1] = str(role_budgets[role])
@@ -598,8 +606,15 @@ def launch_arm(args, common: dict, plan: dict, digest: str, arm: str) -> dict:
             (output / "engine-telemetry.json").write_bytes(json_bytes(telemetry))
             (output / "capture.json").write_bytes(json_bytes(captured))
         if profile_decode:
-            export_trace(profile_dir, output / RECEIPT)
+            try:
+                export_trace(profile_dir, output / RECEIPT, require_model_marker=graph_attribution)
+            except (OSError, ValueError, KeyError) as error:
+                if not graph_attribution:
+                    raise
+                (output / RECEIPT).write_bytes(json_bytes({"kind": "incomplete-short-graph-trace", "error": str(error)}))
             metric_names.append(RECEIPT)
+            if graph_attribution and (output / TOKEN_PRODUCTION_FILE).is_file():
+                metric_names.append(TOKEN_PRODUCTION_FILE)
         if capture_readiness:
             (output / readiness.name).write_bytes(readiness.read_bytes())
             metric_names.append(readiness.name)
@@ -859,14 +874,16 @@ def main():
         if loaded != scheduler_digest:
             raise ValueError("the runtime did not load its sealed length-batching scheduler")
         allocation["decodeGraphCohortSchedulerSha256"] = loaded
-    if output_digest := plan.get("earlyReceiveFirstOutputSha256"):
+    for key in ("earlyReceiveFirstOutputSha256", "decodeGraphTokenOutputSha256"):
+        if key not in plan:
+            continue
         output_path = subprocess.check_output([sys.executable, "-B", "-c",
             "from vllm.v1.worker.gpu import async_utils; print(async_utils.__file__)"],
             env=common, text=True).splitlines()[-1]
         loaded = file_sha256(Path(output_path))
-        if loaded != output_digest:
+        if loaded != plan[key]:
             raise ValueError("the output timing experiment did not load its sealed async output module")
-        allocation["earlyReceiveFirstOutputSha256"] = loaded
+        allocation[key] = loaded
     allocation_path = args.output / "allocation.json"
     allocation_path.write_bytes(json_bytes(allocation))
     calibration_seal = {}

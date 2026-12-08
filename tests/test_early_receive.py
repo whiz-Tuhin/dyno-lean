@@ -224,10 +224,16 @@ class EarlyReceiveTests(unittest.TestCase):
                     batches, _ = decode_batches(events, require_model_marker=True)
                     self.assertEqual((batches[0]["launchMode"], batches[0]["launchUs"], batches[0]["deviceStartUs"],
                                       batches[0]["deviceEndUs"]), (kind, 120, 123, 140))
+                    self.assertEqual((batches[0]["firstModelLaunchUs"], batches[0]["firstModelLaunchReturnUs"],
+                                      batches[0]["modelForwardEndHostUs"]), (120, 121, 128))
                     self.assertEqual(decode_batches(events, require_model_marker=True)[0], batches)
         repeated_launch = event("cudaLaunchKernel", "cuda_runtime", 125, 1, correlation=4)
         with self.assertRaisesRegex(ValueError, "ambiguous CUDA launch correlation"):
             decode_batches([parent, marker, *model, repeated_launch], require_model_marker=True)
+        earlier_launch = event("cudaLaunchKernel", "cuda_runtime", 119, 0.5, correlation=5)
+        later_kernel = event("earlier submission, later kernel", "kernel", 138, 4, correlation=5)
+        batches, _ = decode_batches([parent, marker, *model, earlier_launch, later_kernel], require_model_marker=True)
+        self.assertEqual((batches[0]["launchUs"], batches[0]["firstModelLaunchUs"]), (120, 119))
         batches, _ = decode_batches([parent, *model], require_model_marker=True)
         self.assertNotIn("deviceStartUs", batches[0])
 
