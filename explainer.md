@@ -44,7 +44,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | The shuffled GB300 run exposed output differences, and the follow-up proves which requests may change route | [Guarded routing walkthrough and exercise](LEARN-LEAN.md#4-follow-a-real-dynamo-experiment) |
 | Two latency counters measured too short or too long an interval | [First-token reporting](#first-token-reporting) · [Inter-token reporting](#inter-token-reporting) |
 | Decode readiness gave us a way to locate one part of a wait | [Where a request waits after prefill](#example-5-where-does-a-request-wait-after-prefill) |
-| A larger active decode limit let more cache-ready requests start on time | [Why a ready request can still wait](#why-a-ready-request-can-still-wait) |
+| Earlier cache notification and more active decode slots addressed two separate waits | [Early receive and decode slots](#early-receive-and-decode-slots) |
 | The split budgets had different effects between runs | [Split budgets and run-order effects](#split-budgets-and-run-order-effects) |
 | Some CPU code became cheaper with little change at the service boundary | [KV-transfer planning](#kv-transfer-planning) · [Slot tracker](#slot-tracker) · [Worker picker](#example-2-why-a-quicker-worker-pick-may-leave-serving-speed-unchanged) |
 | The hash change had different effects on AgentX throughput and latency | [Request hashing and AgentX](#example-3-does-cheaper-request-hashing-help-on-gb300) |
@@ -179,7 +179,7 @@ flowchart LR
     C --> E[Up to eight openings for new requests]
 ```
 
-Lean proves the admission bound for any counts in this small model. It also checks that every promised request appears in the benchmark's score, including failures and timeouts. On GB300, raising the limit gave **958–960** exact, on-time completions out of 960 offers in all four comparisons, up from **18–22**. The worker counters confirmed that the candidate actually scheduled larger batches. [Lean admission bound](DynamoVerification/HandoffWake.lean) · [Matched measurements](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-decode-admission-result-on-gb300)
+Read the matched comparison in [Early receive and decode slots](#early-receive-and-decode-slots).
 
 **Exercise.** There are 18 active requests, nine ready requests, and a limit of 24. What is the largest number the scheduler could admit before considering other resources? If the token budget could fit only three more requests, how many could enter this batch?
 
@@ -312,6 +312,27 @@ On that shuffled workload, the two static calibration runs met the latency targe
 A guarded follow-up tested a smaller change. Only short prompts with spare decode capacity and a confirmed busy prefill worker could take the local path. Lean proved that this policy cannot add local routes beyond those allowed by the static policy, and the native dispatches agreed on all 64 tested cases. The GB300 run kept every long prompt remote and preserved all 4,320 output sequences. The guard moved 95 and 96 short offers to idle prefill in the paired comparisons. Qualified counts fell from 520 to 504 and from 598 to 497, and two identical static starts differed by 124 requests. This run verified the intended behavior and left the guard without a measured speedup. [Routing lab](LEARN-LEAN.md#run-the-routing-lab) · [Native replay](experiments/results/conditional-short-load-replay.json) · [GB300 result](experiments/results/gb300-conditional-short-load-abba-4085803.json)
 
 A separate native fixture held prefill load at 64 of 512 tokens, or 12.5%, then changed its threshold from 5% to 15%. With spare decode capacity, the request switched from local decode to remote prefill. With decode above its own 25% threshold, the request stayed remote. The result held in both arm orders across eight cases, and the fixture checked which worker handled each request. This isolates a routing decision in the native runtime with controlled inputs. [Native threshold check](experiments/results/conditional-guard-threshold-native.json)
+
+## Early receive and decode slots
+
+Prefill reads the prompt and builds a cache that decode needs to generate the first token. In split serving, the receiving worker tells the scheduler when the cache has arrived. Decode can then add the request to a batch if it has room. Both the notice and the slot can make a request wait.
+
+```mermaid
+flowchart LR
+    P[Prefill builds the cache] --> R[Decode worker receives the cache]
+    R --> N[Scheduler processes the ready result]
+    N --> A{Is there an active decode slot?}
+    A -->|Yes| S[Add the request to a decode batch]
+    A -->|No| W[Wait for a slot]
+    W --> A
+    S --> T[Send the first token]
+```
+
+**Early receive changes when the scheduler sees the result.** On one GB300 diagnostic, vLLM picked up a ready result about 22 ms after the worker published it. The engine normally started another batch before processing that result. Reading the ready result first brought **250–489 to 719–720** exact outputs within the latency targets per 720 offers on Qwen3-0.6B at **72 requests/s**. P95 first-token latency fell **37–49 ms** in the four comparisons. [Timing diagnostic and matched run](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-early-receive-result-on-gb300)
+
+**More slots change how many ready requests can run.** In the **96 requests/s** early-receive comparison, 20–27 of 960 offers in the candidate arms met every latency target. In a separate comparison, both arms had early receive enabled and a fixed physical runner. Raising the active limit from **16 to 24** brought **18–22 to 958–960** exact outputs within target and lowered p95 first-token latency from **1.43–1.68 s to 123–132 ms**. Each result applies to the measured workload and configuration. [Matched decode admission runs](experiments/CONDITIONAL-LENGTH-HOLDOUT.md#matched-decode-admission-result-on-gb300)
+
+**What Lean contributed.** Lean checked proofs about the small model. It establishes that a ready result for an inactive attempt cannot trigger a wake and that a full active batch admits zero additional requests. The executable checker independently accounts for the reported waiting intervals and scores every scheduled offer against the fixed output reference and latency limits. The GPU runs supply the times and check whether changing one rule actually helps. [Lean model](DynamoVerification/HandoffWake.lean) · [Experiment checker](experiments/collect_early_receive.py)
 
 ## KV-transfer planning
 
