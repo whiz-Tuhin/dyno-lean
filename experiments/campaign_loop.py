@@ -386,16 +386,26 @@ def write_showcase(state: Path, recent: list[tuple[Path, dict]] | None = None) -
         pairs = [(phases[order]["arms"]["baseline"], phases[order]["arms"]["engineOnly"])
                  for order in ("forward", "reverse")]
         counts = [f"{before['qualified']} to {after['qualified']}" for before, after in pairs]
+        prefill_pairs = [(phases[order]["arms"]["baseline"], phases[order]["arms"]["routerOnly"])
+                         for order in ("forward", "reverse")]
+        prefill = [f"{before['qualified']} to {after['qualified']}" for before, after in prefill_pairs]
         findings = (
             f"With prefill held at 512 tokens, raising decode from 512 to 1,024 changed the within-SLO "
-            f"count from {counts[0]} and from {counts[1]} in the two orders."
+            f"count from {counts[0]} and from {counts[1]} in the two orders. Holding decode at 512 and "
+            f"raising prefill to 1,024 changed the count from {prefill[0]} and from {prefill[1]}."
         )
         if receipt.get("readinessQualified"):
-            timing = [f"{before['readyToScheduleMedianMs']:.2f} to {after['readyToScheduleMedianMs']:.2f} ms"
-                      for before, after in pairs]
-            findings += f" Median ready-to-scheduled waits changed from {timing[0]} and from {timing[1]}."
+            timing = [f"{before['readyToScheduleP95Ms']:.2f} to {after['readyToScheduleP95Ms']:.2f} ms"
+                      for before, after in prefill_pairs]
+            findings += f" For that prefill contrast, p95 ready-to-scheduled waits changed from {timing[0]} and from {timing[1]}."
         else:
             findings += " Readiness qualification was incomplete."
+        crossings = [run.get("prefillTtftCrossingsAtDecode512") for run in phases.values()]
+        if all(crossings):
+            rescued = sum(row["baselineMissToCandidatePass"] for row in crossings)
+            still_miss = sum(row["baselineMissExceededObservedReadyWait"] for row in crossings)
+            findings += (f" Of {rescued} first-token misses that crossed into the SLO, {still_miss} would "
+                         f"still have missed if only their original ready-to-scheduled wait had disappeared.")
         showcase.extend([
             "", "## GB300 decode readiness under load", "",
             f"Job {receipt['slurmJobId']} replayed {receipt['offersPerArm']} offers per configuration in opposite "

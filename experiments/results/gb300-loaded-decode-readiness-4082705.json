@@ -1,0 +1,436 @@
+{
+  "checkerSha256": "d58867708071ee835970817e4b163dd02fafc33d14d621a7151506385c83fdbf",
+  "fixedKvBlocksByRole": {
+    "decode": 55264,
+    "prefill": 55264
+  },
+  "kind": "gb300-loaded-decode-readiness",
+  "nativeCoreSha256": "b9e78ccd9e6879c408eb31c6f346671a496b88e4666cd55d9dfb97af40a1e38e",
+  "node": "theia0014",
+  "offersPerArm": 720,
+  "phaseReceiptSha256": "e8ca959ea699de312da5a06af1d42ac4705575003bfabae130db1ecc972e0e39",
+  "phases": {
+    "forward": {
+      "arms": {
+        "baseline": {
+          "budgets": {
+            "decode": 512,
+            "prefill": 512
+          },
+          "captureSha256": "b733d7ee90786e49faaa2f3a6ace8d45217dc1e22aa512a400e9c1073e6e350e",
+          "completed": 720,
+          "decodeIterations": 468,
+          "decodeIterationsLe16": 468,
+          "decodeQueueMeanMs": 52.91216838102426,
+          "dispatchDelayMs": {
+            "p95": 0.177,
+            "p99": 0.227
+          },
+          "dispatchToFirstTokenP95Ms": 201.633,
+          "enginePid": 3002601,
+          "firstEventNs": 578516267037853,
+          "flushReceiptSha256": "b580e7b9ef0847c622786c0331a60afd0f93a726b7475e01b4a4d65f8ad84948",
+          "joinedReadyToSchedule": 720,
+          "lastEventNs": 578528948946681,
+          "meanItlMs": {
+            "p95": 22.365,
+            "p99": 22.841428571428573
+          },
+          "nixlFailedTransfers": 0,
+          "nixlTransfers": 720,
+          "qualified": 197,
+          "qualityMismatches": 0,
+          "qualityValidatedGoodputPerGpuSecond": 4.69047619047619,
+          "rawReadinessSha256": "e4425670b926a890ee7888d4addf42109d7ea5ec9e3f116e3548827ed4c3f7b8",
+          "readinessLeanVerdict": "accepted",
+          "readinessQualified": true,
+          "readinessSha256": "d3e98c835b167e23560d4dee04c092f70af2fec5d3efe0dd1f57bbf8cbd41f38",
+          "readyToScheduleMedianMs": 0.090833,
+          "readyToScheduleP95Ms": 19.706098,
+          "routerHandoffMedianMs": 106.83934400000001,
+          "setupContextsWithEvents": 9,
+          "setupFailedEvents": 0,
+          "setupFrontendContexts": 9,
+          "ttftMisses": 523,
+          "ttftMissesExceedingObservedReadyWait": 504,
+          "ttftMs": {
+            "p95": 201.713,
+            "p99": 220.883
+          }
+        },
+        "engineOnly": {
+          "budgets": {
+            "decode": 1024,
+            "prefill": 512
+          },
+          "captureSha256": "50c138d677a0ca7571b8f9bdc03d5ef4de52d8d1a4791c8454f5c4c22595246f",
+          "completed": 720,
+          "decodeIterations": 466,
+          "decodeIterationsLe16": 466,
+          "decodeQueueMeanMs": 50.3178469647537,
+          "dispatchDelayMs": {
+            "p95": 0.171,
+            "p99": 0.242
+          },
+          "dispatchToFirstTokenP95Ms": 189.464,
+          "enginePid": 3004931,
+          "firstEventNs": 578566852896711,
+          "flushReceiptSha256": "5dfc81770f6536732504153139862193a9c5443e4217a4151464d4e817f45b46",
+          "joinedReadyToSchedule": 720,
+          "lastEventNs": 578579456637900,
+          "meanItlMs": {
+            "p95": 22.365,
+            "p99": 22.62814285714286
+          },
+          "nixlFailedTransfers": 0,
+          "nixlTransfers": 720,
+          "qualified": 208,
+          "qualityMismatches": 0,
+          "qualityValidatedGoodputPerGpuSecond": 4.9523809523809526,
+          "rawReadinessSha256": "b6e6fd66e296f43f6450c462303f3af8a8b439679ae09e6727a7d9123cdeb9ed",
+          "readinessLeanVerdict": "accepted",
+          "readinessQualified": true,
+          "readinessSha256": "f33e3ffcd8b34dfedeea5401c164e9a065a8e6a1b4e8a841354e9c901c5226a2",
+          "readyToScheduleMedianMs": 0.0887055,
+          "readyToScheduleP95Ms": 0.178243,
+          "routerHandoffMedianMs": 105.4025005,
+          "setupContextsWithEvents": 9,
+          "setupFailedEvents": 0,
+          "setupFrontendContexts": 9,
+          "ttftMisses": 512,
+          "ttftMissesExceedingObservedReadyWait": 499,
+          "ttftMs": {
+            "p95": 189.545,
+            "p99": 211.23
+          }
+        },
+        "joint": {
+          "budgets": {
+            "decode": 1024,
+            "prefill": 1024
+          },
+          "captureSha256": "ac5ffc7c7a40af1f0db3743abf1decdb0f68b10bd6ede284d8944b68372dab45",
+          "completed": 720,
+          "decodeIterations": 468,
+          "decodeIterationsLe16": 468,
+          "decodeQueueMeanMs": 51.28383739405157,
+          "dispatchDelayMs": {
+            "p95": 0.161,
+            "p99": 0.224
+          },
+          "dispatchToFirstTokenP95Ms": 188.138,
+          "enginePid": 3007201,
+          "firstEventNs": 578619083881422,
+          "flushReceiptSha256": "9c1b0e106ada4be60d3176f357f2d4bca99c8e3c9986144fc9909191d4957436",
+          "joinedReadyToSchedule": 720,
+          "lastEventNs": 578631734559355,
+          "meanItlMs": {
+            "p95": 22.367,
+            "p99": 22.596857142857143
+          },
+          "nixlFailedTransfers": 0,
+          "nixlTransfers": 720,
+          "qualified": 191,
+          "qualityMismatches": 0,
+          "qualityValidatedGoodputPerGpuSecond": 4.5476190476190474,
+          "rawReadinessSha256": "6b64a74cde714281224c846e8e022b5c661cf66da913125d2ae7237a2f912dca",
+          "readinessLeanVerdict": "accepted",
+          "readinessQualified": true,
+          "readinessSha256": "431d623a97b6449e0641cf4b06f359e8cacff94c5afb82afb779e735de6c6f8f",
+          "readyToScheduleMedianMs": 0.090497,
+          "readyToScheduleP95Ms": 0.279044,
+          "routerHandoffMedianMs": 106.9784985,
+          "setupContextsWithEvents": 9,
+          "setupFailedEvents": 0,
+          "setupFrontendContexts": 9,
+          "ttftMisses": 529,
+          "ttftMissesExceedingObservedReadyWait": 507,
+          "ttftMs": {
+            "p95": 188.216,
+            "p99": 203.452
+          }
+        },
+        "routerOnly": {
+          "budgets": {
+            "decode": 512,
+            "prefill": 1024
+          },
+          "captureSha256": "429333639fd3dc4f155c71935a3b7a15ea4dde3396e67281c338c90aa437b77f",
+          "completed": 720,
+          "decodeIterations": 466,
+          "decodeIterationsLe16": 466,
+          "decodeQueueMeanMs": 48.078143066797765,
+          "dispatchDelayMs": {
+            "p95": 0.162,
+            "p99": 0.289
+          },
+          "dispatchToFirstTokenP95Ms": 180.7,
+          "enginePid": 3009455,
+          "firstEventNs": 578669753176765,
+          "flushReceiptSha256": "8853e766f490155baf999a3aff6aa469ec989011d47eceea57106a80d4fababe",
+          "joinedReadyToSchedule": 720,
+          "lastEventNs": 578682364198574,
+          "meanItlMs": {
+            "p95": 22.423,
+            "p99": 22.744285714285713
+          },
+          "nixlFailedTransfers": 0,
+          "nixlTransfers": 720,
+          "qualified": 254,
+          "qualityMismatches": 0,
+          "qualityValidatedGoodputPerGpuSecond": 6.0476190476190474,
+          "rawReadinessSha256": "757368b243690794fb7c1cab56ae9e9e5703770f1137c1d93aa54eb9cd299372",
+          "readinessLeanVerdict": "accepted",
+          "readinessQualified": true,
+          "readinessSha256": "ca6512407cbb180e535a7018b7ae3665d21b55988e922fe860ece58631919a86",
+          "readyToScheduleMedianMs": 0.090801,
+          "readyToScheduleP95Ms": 0.108354,
+          "routerHandoffMedianMs": 104.5338065,
+          "setupContextsWithEvents": 9,
+          "setupFailedEvents": 0,
+          "setupFrontendContexts": 9,
+          "ttftMisses": 466,
+          "ttftMissesExceedingObservedReadyWait": 453,
+          "ttftMs": {
+            "p95": 180.779,
+            "p99": 191.971
+          }
+        }
+      },
+      "decodeQualifiedGainAtPrefill1024": -63,
+      "decodeQualifiedGainAtPrefill512": 11,
+      "launchSha256": "657a3cbb3bc5b30509cea573c44aaf44fec6bf8f6966892d22c0852bf356db1f",
+      "order": [
+        "baseline",
+        "engineOnly",
+        "joint",
+        "routerOnly"
+      ],
+      "planSha256": "f3ee80fe5b9a8ec30513327b4f3a8baf78e817cb38c74651270eaff88282c932",
+      "prefillQualifiedGainAtDecode1024": -17,
+      "prefillQualifiedGainAtDecode512": 57,
+      "prefillTtftCrossingsAtDecode512": {
+        "baselineMissExceededObservedReadyWait": 173,
+        "baselineMissToCandidatePass": 179
+      },
+      "servingLeanVerdict": "accepted"
+    },
+    "reverse": {
+      "arms": {
+        "baseline": {
+          "budgets": {
+            "decode": 512,
+            "prefill": 512
+          },
+          "captureSha256": "515e0514a1ca9bf8f5c2b8cddee7b98c0358aa1abdfa12a0a26698a09d3eca8e",
+          "completed": 720,
+          "decodeIterations": 464,
+          "decodeIterationsLe16": 464,
+          "decodeQueueMeanMs": 59.70320321212057,
+          "dispatchDelayMs": {
+            "p95": 0.16,
+            "p99": 0.241
+          },
+          "dispatchToFirstTokenP95Ms": 211.313,
+          "enginePid": 3018748,
+          "firstEventNs": 578885459313534,
+          "flushReceiptSha256": "473e91297c2aac34cae4b106239625c0f154663f6a63f5fce59c345a1f9883c1",
+          "joinedReadyToSchedule": 720,
+          "lastEventNs": 578898139570523,
+          "meanItlMs": {
+            "p95": 22.68342857142857,
+            "p99": 23.04285714285714
+          },
+          "nixlFailedTransfers": 0,
+          "nixlTransfers": 720,
+          "qualified": 142,
+          "qualityMismatches": 0,
+          "qualityValidatedGoodputPerGpuSecond": 3.380952380952381,
+          "rawReadinessSha256": "097c431bb48ccdde2efefae6fcabfc006b8f3eec8208fbdc475e0879e4a3f66e",
+          "readinessLeanVerdict": "accepted",
+          "readinessQualified": true,
+          "readinessSha256": "7c5fb4034db81aa9ba960649d6b1fef3500298a5435f3a3aefd61aff04686432",
+          "readyToScheduleMedianMs": 0.0921935,
+          "readyToScheduleP95Ms": 20.676157,
+          "routerHandoffMedianMs": 110.9789255,
+          "setupContextsWithEvents": 9,
+          "setupFailedEvents": 0,
+          "setupFrontendContexts": 9,
+          "ttftMisses": 578,
+          "ttftMissesExceedingObservedReadyWait": 542,
+          "ttftMs": {
+            "p95": 211.388,
+            "p99": 227.346
+          }
+        },
+        "engineOnly": {
+          "budgets": {
+            "decode": 1024,
+            "prefill": 512
+          },
+          "captureSha256": "1b30e79fd691882f94cd233bb06e3464af113184762d97241b5de2185f026962",
+          "completed": 720,
+          "decodeIterations": 464,
+          "decodeIterationsLe16": 464,
+          "decodeQueueMeanMs": 67.19836982552403,
+          "dispatchDelayMs": {
+            "p95": 0.168,
+            "p99": 0.232
+          },
+          "dispatchToFirstTokenP95Ms": 236.037,
+          "enginePid": 3016508,
+          "firstEventNs": 578833267717092,
+          "flushReceiptSha256": "b372194dce6c92e53308187766e728813caab90303d6ba9f3e95607dccc84874",
+          "joinedReadyToSchedule": 720,
+          "lastEventNs": 578845955845139,
+          "meanItlMs": {
+            "p95": 22.68457142857143,
+            "p99": 23.16128571428571
+          },
+          "nixlFailedTransfers": 0,
+          "nixlTransfers": 720,
+          "qualified": 108,
+          "qualityMismatches": 0,
+          "qualityValidatedGoodputPerGpuSecond": 2.571428571428571,
+          "rawReadinessSha256": "53f8416e9c5196c8ee6847e9b6996e7038d70efea3a3bcd85bb8c37672d8284d",
+          "readinessLeanVerdict": "accepted",
+          "readinessQualified": true,
+          "readinessSha256": "fcaf9b217a4194f630df3b9bc45bd5ec58ab1ccd10d4d069d43491f19fb953f9",
+          "readyToScheduleMedianMs": 0.094241,
+          "readyToScheduleP95Ms": 40.29502,
+          "routerHandoffMedianMs": 114.300905,
+          "setupContextsWithEvents": 9,
+          "setupFailedEvents": 0,
+          "setupFrontendContexts": 9,
+          "ttftMisses": 612,
+          "ttftMissesExceedingObservedReadyWait": 570,
+          "ttftMs": {
+            "p95": 236.114,
+            "p99": 257.532
+          }
+        },
+        "joint": {
+          "budgets": {
+            "decode": 1024,
+            "prefill": 1024
+          },
+          "captureSha256": "0505002e2c27bc32994b53d323164730c3e642f0c174db1bcb40451dbc0bbdf7",
+          "completed": 720,
+          "decodeIterations": 466,
+          "decodeIterationsLe16": 466,
+          "decodeQueueMeanMs": 47.455899870126615,
+          "dispatchDelayMs": {
+            "p95": 0.161,
+            "p99": 0.219
+          },
+          "dispatchToFirstTokenP95Ms": 178.267,
+          "enginePid": 3014233,
+          "firstEventNs": 578782603954828,
+          "flushReceiptSha256": "633933ae94e7b10af6b3b26ecf015c91f3513d335e90cc9fec72069454c0b8a5",
+          "joinedReadyToSchedule": 720,
+          "lastEventNs": 578795246301122,
+          "meanItlMs": {
+            "p95": 22.278142857142857,
+            "p99": 22.517857142857142
+          },
+          "nixlFailedTransfers": 0,
+          "nixlTransfers": 720,
+          "qualified": 222,
+          "qualityMismatches": 0,
+          "qualityValidatedGoodputPerGpuSecond": 5.285714285714286,
+          "rawReadinessSha256": "ccfc067c68aa3706cc2cee2e5db5fd503a15c761e30fdd0aec4975adc1fb97f1",
+          "readinessLeanVerdict": "accepted",
+          "readinessQualified": true,
+          "readinessSha256": "9b3c2ca79211d6e336aa5f5e9ec4874e02ee209c3f4cd2990687cd1417d53bb5",
+          "readyToScheduleMedianMs": 0.0912175,
+          "readyToScheduleP95Ms": 0.10701,
+          "routerHandoffMedianMs": 104.0741075,
+          "setupContextsWithEvents": 9,
+          "setupFailedEvents": 0,
+          "setupFrontendContexts": 9,
+          "ttftMisses": 498,
+          "ttftMissesExceedingObservedReadyWait": 488,
+          "ttftMs": {
+            "p95": 178.343,
+            "p99": 191.473
+          }
+        },
+        "routerOnly": {
+          "budgets": {
+            "decode": 512,
+            "prefill": 1024
+          },
+          "captureSha256": "0d1a5c0ebfbbf0bd3e33fb76762a054882ca49c7a80bba2d0aa211d8d53288ad",
+          "completed": 720,
+          "decodeIterations": 472,
+          "decodeIterationsLe16": 472,
+          "decodeQueueMeanMs": 44.44301358760438,
+          "dispatchDelayMs": {
+            "p95": 0.187,
+            "p99": 0.254
+          },
+          "dispatchToFirstTokenP95Ms": 168.119,
+          "enginePid": 3011995,
+          "firstEventNs": 578732220123426,
+          "flushReceiptSha256": "73889224ca9dc00e66e69846ab3bf80baf7df3dff671ac3eea9beed98f32c94c",
+          "joinedReadyToSchedule": 720,
+          "lastEventNs": 578744875296246,
+          "meanItlMs": {
+            "p95": 22.138571428571428,
+            "p99": 22.35857142857143
+          },
+          "nixlFailedTransfers": 0,
+          "nixlTransfers": 720,
+          "qualified": 323,
+          "qualityMismatches": 0,
+          "qualityValidatedGoodputPerGpuSecond": 7.69047619047619,
+          "rawReadinessSha256": "1552a44a8209dc6ffcc36096f91d5d24e7a1d225ae828505f3e841bf7b8d18e0",
+          "readinessLeanVerdict": "accepted",
+          "readinessQualified": true,
+          "readinessSha256": "b1507e86545e473e2d52b27d4e959dcdc8e893828e64e7558cd61cc1369e295f",
+          "readyToScheduleMedianMs": 0.089889,
+          "readyToScheduleP95Ms": 0.104609,
+          "routerHandoffMedianMs": 100.864796,
+          "setupContextsWithEvents": 9,
+          "setupFailedEvents": 0,
+          "setupFrontendContexts": 9,
+          "ttftMisses": 397,
+          "ttftMissesExceedingObservedReadyWait": 387,
+          "ttftMs": {
+            "p95": 168.201,
+            "p99": 174.619
+          }
+        }
+      },
+      "decodeQualifiedGainAtPrefill1024": -101,
+      "decodeQualifiedGainAtPrefill512": -34,
+      "launchSha256": "e8bc700a1854692eabc4e57834c9fd37624aea13f769d1fe0d2d692a36d50eca",
+      "order": [
+        "routerOnly",
+        "joint",
+        "engineOnly",
+        "baseline"
+      ],
+      "planSha256": "3c7720f91446d7d412a50c50bd4e897e365ddd6086dd7dd96e49f3bc274b5ef9",
+      "prefillQualifiedGainAtDecode1024": 114,
+      "prefillQualifiedGainAtDecode512": 181,
+      "prefillTtftCrossingsAtDecode512": {
+        "baselineMissExceededObservedReadyWait": 234,
+        "baselineMissToCandidatePass": 253
+      },
+      "servingLeanVerdict": "accepted"
+    }
+  },
+  "probe": {
+    "moduleSha256": {
+      "async_llm.py": "4e58e1079b9682c4927c8b8f3909f5e0ddacc8fc469d73bb3e065fe1d3beb150",
+      "scheduler.py": "54e182da3fcf4f522184098f52c550ff34849fbb4fe5cb565cacdaa41b7bf9e6"
+    },
+    "probeSha256": "712c7ee13867d1ed0c4816c0c95a07178accf19006e62868bcb7b7c93bd3ce6d",
+    "receiptSha256": "8f6829aa0666de016ecc93ab41a43cd1a3742c93c836dc43f63864e7f850b5e6"
+  },
+  "readinessQualified": true,
+  "referenceCaptureSha256": "9d6c6850e00f3df96a520240c4d980d917641988dd52f50ce166f5f4a06b97f1",
+  "schemaVersion": 1,
+  "slurmJobId": "4082705"
+}

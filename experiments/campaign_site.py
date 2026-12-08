@@ -310,7 +310,9 @@ def snapshot(state: Path) -> dict:
     if loaded_readiness:
         hardware_checks.append({"title": "GB300 loaded decode readiness", **loaded_readiness})
         if loaded_readiness["state"] == "COMPLETED":
-            receipt = read(state / LOADED_READINESS_RESULTS / loaded_readiness["jobId"] / "checked/results.json")
+            job_id = loaded_readiness["jobId"]
+            receipt = (read(state / LOADED_READINESS_RESULTS / job_id / "checked/results.json")
+                       or read(campaign_dashboard.RESULTS / f"gb300-loaded-decode-readiness-{job_id}.json"))
             if (receipt.get("kind") == "gb300-loaded-decode-readiness"
                     and receipt.get("slurmJobId") == loaded_readiness["jobId"]
                     and receipt.get("phases", {}).keys() == {"forward", "reverse"}
@@ -325,7 +327,10 @@ def snapshot(state: Path) -> dict:
                                for arm, row in run["arms"].items()} for name, run in receipt["phases"].items()}
                 loaded_readiness["result"] = {key: receipt[key] for key in (
                     "offersPerArm", "readinessQualified", "phaseReceiptSha256",
-                )} | {"phases": runs}
+                )} | {"phases": runs, "prefillTtftCrossingsAtDecode512": {
+                    name: run["prefillTtftCrossingsAtDecode512"] for name, run in receipt["phases"].items()
+                    if "prefillTtftCrossingsAtDecode512" in run
+                }}
         if not active:
             status = loaded_readiness["state"].lower()
             if verdict := loaded_readiness.get("result"):

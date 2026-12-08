@@ -61,7 +61,8 @@ def collect(state: Path) -> None:
         if retained:
             if retained.get("slurmJobId") != job_id or retained.get("kind") != "gb300-loaded-decode-readiness":
                 raise ValueError("the retained receipt differs from the tracked GB300 job")
-            job.update(collection="checked" if retained["readinessQualified"] else "readiness_incomplete")
+            job.update(collection="checked" if retained["readinessQualified"] else "readiness_incomplete",
+                       completedArms=sum(len(phase["arms"]) for phase in retained["phases"].values()))
             campaign_loop.write_json(tracker, job)
             campaign_loop.write_showcase(state)
             return
@@ -97,6 +98,7 @@ def collect(state: Path) -> None:
                 return
             (temp / "checked").rename(checked)
         job.update(collection="checked" if result["readinessQualified"] else "readiness_incomplete",
+                   completedArms=sum(len(phase["arms"]) for phase in result["phases"].values()),
                    updatedAt=campaign_loop.now())
         campaign_loop.write_json(tracker, job)
         campaign_loop.write_showcase(state)

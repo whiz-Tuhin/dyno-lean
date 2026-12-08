@@ -219,6 +219,7 @@ def check_loaded(directory: Path, staging: Path, source: Path, output: Path, che
         offers = {row["id"]: row for row in plan["requests"]}
         previous_end = phase_seal["startMonotonicNs"]
         arms = {}
+        first_token_ns = {}
         for arm in plan["armOrder"]:
             path = scope / arm
             score = compared["arms"][arm]
@@ -244,6 +245,9 @@ def check_loaded(directory: Path, staging: Path, source: Path, output: Path, che
                                                    settings["warmupRequests"], (previous_end, phase_seal["endMonotonicNs"]),
                                                    phase_out / arm, checker, plan["ttftUs"])
                 stats.update(readinessQualified=True, **readiness)
+                if arm in ("baseline", "routerOnly"):
+                    first_token_ns[arm] = {name: (row["firstTokenUs"] - row["arrivalUs"]) * 1000
+                                           for name, row in rows.items()}
             except (ValueError, KeyError, FileNotFoundError) as error:
                 stats.update(readinessQualified=False, readinessFailure=str(error))
                 receipt["readinessQualified"] = False
@@ -257,6 +261,19 @@ def check_loaded(directory: Path, staging: Path, source: Path, output: Path, che
             "prefillQualifiedGainAtDecode512": counts["routerOnly"] - counts["baseline"],
             "prefillQualifiedGainAtDecode1024": counts["joint"] - counts["engineOnly"],
         }
+        if first_token_ns.keys() == {"baseline", "routerOnly"}:
+            threshold_ns = plan["ttftUs"] * 1000
+            ready = json.loads((phase_out / "baseline" / "lean-verdict.json").read_bytes())["details"]["waitsNs"]
+            rescued, exceeds_wait = 0, 0
+            for offer, wait in zip(offers, ready, strict=True):
+                before, after = (first_token_ns[arm][offer] for arm in ("baseline", "routerOnly"))
+                if after <= threshold_ns < before:
+                    rescued += 1
+                    exceeds_wait += before > threshold_ns + wait
+            receipt["phases"][phase]["prefillTtftCrossingsAtDecode512"] = {
+                "baselineMissToCandidatePass": rescued,
+                "baselineMissExceededObservedReadyWait": exceeds_wait,
+            }
     receipt["fixedKvBlocksByRole"] = fixed["kvBlocksByRole"]
     (output / "results.json").write_bytes(json_bytes(receipt))
     return receipt
