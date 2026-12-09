@@ -1,0 +1,282 @@
+{
+  "batchJobId": "263110",
+  "bindingSha256": "6803b9ce567333dac1794972a41bfce74b3d576698b84c51dfbb35dab8615d29",
+  "computeCapabilities": [
+    [
+      10,
+      7
+    ],
+    [
+      10,
+      7
+    ],
+    [
+      10,
+      7
+    ]
+  ],
+  "devices": [
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72"
+  ],
+  "hostCount": 3,
+  "kind": "glm-nixl-cross-host-overlap",
+  "moverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+  "schemaVersion": 1,
+  "scope": "three Rubin hosts with two remote producers and one NIXL reader",
+  "tensorrtLlmVersion": "1.4.0rc5.dev202612011737",
+  "transport": "tcp",
+  "ucxTls": "tcp,cuda_copy,cuda_ipc,self,sm",
+  "cells": [
+    {
+      "pollUs": 0,
+      "bytesPerPeer": 1048576,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 90111,
+          "overlapMedianNs": 138678,
+          "savedNs": 335855,
+          "serialCpuMedianNs": 109789,
+          "serialMedianNs": 474533
+        },
+        {
+          "overlapCpuMedianNs": 93110,
+          "overlapMedianNs": 145667,
+          "savedNs": 46260,
+          "serialCpuMedianNs": 105483,
+          "serialMedianNs": 191927
+        },
+        {
+          "overlapCpuMedianNs": 112213,
+          "overlapMedianNs": 158057,
+          "savedNs": 83038,
+          "serialCpuMedianNs": 103927,
+          "serialMedianNs": 241095
+        },
+        {
+          "overlapCpuMedianNs": 88252,
+          "overlapMedianNs": 155770,
+          "savedNs": 86213,
+          "serialCpuMedianNs": 139999,
+          "serialMedianNs": 241983
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": true,
+      "maxSerialRepeatDriftNs": 8574,
+      "serialRepeatDriftNs": [
+        8574,
+        166
+      ],
+      "trials": 84
+    },
+    {
+      "pollUs": 200,
+      "bytesPerPeer": 1048576,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 95435,
+          "overlapMedianNs": 287855,
+          "savedNs": 242187,
+          "serialCpuMedianNs": 611705,
+          "serialMedianNs": 530042
+        },
+        {
+          "overlapCpuMedianNs": 69676,
+          "overlapMedianNs": 282049,
+          "savedNs": 248706,
+          "serialCpuMedianNs": 1087648,
+          "serialMedianNs": 530755
+        },
+        {
+          "overlapCpuMedianNs": 99480,
+          "overlapMedianNs": 288790,
+          "savedNs": 241252,
+          "serialCpuMedianNs": 1089120,
+          "serialMedianNs": 530042
+        },
+        {
+          "overlapCpuMedianNs": 103500,
+          "overlapMedianNs": 288132,
+          "savedNs": 243113,
+          "serialCpuMedianNs": 1094970,
+          "serialMedianNs": 531245
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": true,
+      "maxSerialRepeatDriftNs": 648,
+      "serialRepeatDriftNs": [
+        648,
+        639
+      ],
+      "trials": 84
+    },
+    {
+      "pollUs": 0,
+      "bytesPerPeer": 4194304,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 110861,
+          "overlapMedianNs": 157363,
+          "savedNs": 88278,
+          "serialCpuMedianNs": 74805,
+          "serialMedianNs": 245641
+        },
+        {
+          "overlapCpuMedianNs": 112083,
+          "overlapMedianNs": 160954,
+          "savedNs": 89705,
+          "serialCpuMedianNs": 77906,
+          "serialMedianNs": 250659
+        },
+        {
+          "overlapCpuMedianNs": 112574,
+          "overlapMedianNs": 153715,
+          "savedNs": 93538,
+          "serialCpuMedianNs": 78806,
+          "serialMedianNs": 247253
+        },
+        {
+          "overlapCpuMedianNs": 99770,
+          "overlapMedianNs": 154187,
+          "savedNs": 95491,
+          "serialCpuMedianNs": 104138,
+          "serialMedianNs": 249678
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": true,
+      "maxSerialRepeatDriftNs": 807,
+      "serialRepeatDriftNs": [
+        807,
+        693
+      ],
+      "trials": 84
+    },
+    {
+      "pollUs": 200,
+      "bytesPerPeer": 4194304,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 116837,
+          "overlapMedianNs": 287891,
+          "savedNs": 243651,
+          "serialCpuMedianNs": 1093646,
+          "serialMedianNs": 531542
+        },
+        {
+          "overlapCpuMedianNs": 97130,
+          "overlapMedianNs": 288790,
+          "savedNs": 245271,
+          "serialCpuMedianNs": 1095814,
+          "serialMedianNs": 534061
+        },
+        {
+          "overlapCpuMedianNs": 225973,
+          "overlapMedianNs": 283437,
+          "savedNs": 247846,
+          "serialCpuMedianNs": 107793,
+          "serialMedianNs": 531283
+        },
+        {
+          "overlapCpuMedianNs": 97317,
+          "overlapMedianNs": 284049,
+          "savedNs": 246030,
+          "serialCpuMedianNs": 1089629,
+          "serialMedianNs": 530079
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": true,
+      "maxSerialRepeatDriftNs": 1611,
+      "serialRepeatDriftNs": [
+        943,
+        1611
+      ],
+      "trials": 84
+    },
+    {
+      "pollUs": 0,
+      "bytesPerPeer": 16777216,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 305451,
+          "overlapMedianNs": 283281,
+          "savedNs": 112407,
+          "serialCpuMedianNs": 1275288,
+          "serialMedianNs": 395688
+        },
+        {
+          "overlapCpuMedianNs": 263478,
+          "overlapMedianNs": 309808,
+          "savedNs": 146410,
+          "serialCpuMedianNs": 323281,
+          "serialMedianNs": 456218
+        },
+        {
+          "overlapCpuMedianNs": 205396,
+          "overlapMedianNs": 214095,
+          "savedNs": 174131,
+          "serialCpuMedianNs": 244656,
+          "serialMedianNs": 388226
+        },
+        {
+          "overlapCpuMedianNs": 269824,
+          "overlapMedianNs": 247920,
+          "savedNs": 147769,
+          "serialCpuMedianNs": 269295,
+          "serialMedianNs": 395689
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": true,
+      "maxSerialRepeatDriftNs": 59242,
+      "serialRepeatDriftNs": [
+        59242,
+        3972
+      ],
+      "trials": 84
+    },
+    {
+      "pollUs": 200,
+      "bytesPerPeer": 16777216,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 278870,
+          "overlapMedianNs": 338799,
+          "savedNs": 223439,
+          "serialCpuMedianNs": 1236553,
+          "serialMedianNs": 562238
+        },
+        {
+          "overlapCpuMedianNs": 190502,
+          "overlapMedianNs": 289354,
+          "savedNs": 274328,
+          "serialCpuMedianNs": 1248335,
+          "serialMedianNs": 563682
+        },
+        {
+          "overlapCpuMedianNs": 730473,
+          "overlapMedianNs": 338012,
+          "savedNs": 223226,
+          "serialCpuMedianNs": 1234128,
+          "serialMedianNs": 561238
+        },
+        {
+          "overlapCpuMedianNs": 210498,
+          "overlapMedianNs": 317984,
+          "savedNs": 244141,
+          "serialCpuMedianNs": 1224884,
+          "serialMedianNs": 562125
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": true,
+      "maxSerialRepeatDriftNs": 1092,
+      "serialRepeatDriftNs": [
+        1092,
+        926
+      ],
+      "trials": 84
+    }
+  ],
+  "rawSha256": "bff8f20c5a697ca2816d9ce332435dca5ec7f100b0c1a090f76656c3b2992cd1",
+  "slurmJobId": "263110",
+  "manifestSha256": "29327f1e570ffcf01bae5bf227f566e7b2598a7d8a135cd631ade920e6938efa"
+}
