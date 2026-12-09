@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from .generated_kvcr_journal import sha256, write_json
 from .kvcr_sglang_g3_reachability import process_read_bytes
@@ -47,7 +48,7 @@ def manager(path, kvcr_api, query_status):
     return scope["KVCRSecondaryTierManager"]
 
 
-def run(vllm, kvcr, scratch):
+def run(vllm, kvcr, scratch, *, unadvertised_spill=False):
     from _kvcr_test_utils import _router_hint, free_port
     from kvcr import KVCR, KVCRBindings, ZmqPeerControlChannel
     from kvcr.config import G3Options, KVCRBackendConfigs, KVCRConfig, LocalDramOptions, RemoteFWDramOptions
@@ -134,16 +135,27 @@ def run(vllm, kvcr, scratch):
             job = SimpleNamespace(keys=[first], chunk_ids=SimpleNamespace(tolist=lambda: [read_slot]),
                                   req_context=SimpleNamespace(req_id=req_id))
             before = process_read_bytes()
-            worker.submit_load(job)
-            [handle] = worker._jobs_by_op
-            result = wait(target, handle)[first]
+            agent = target._core._progress.nixl_agent
+            remote = target._core._remote_fw_dram
+            with (patch.object(agent, "initialize_xfer", wraps=agent.initialize_xfer) as native,
+                  patch.object(remote, "deliver", wraps=remote.deliver) as peers):
+                worker.submit_load(job)
+                [handle] = worker._jobs_by_op
+                result = wait(target, handle)[first]
             worker._jobs_by_op.pop(handle)
             written = target_host[read_slot*page:]
             observed.append({"case": label, "lookup": lookup.value,
                              "success": result.success, "diskBytes": process_read_bytes() - before,
+                             "posixReadDescriptors": sum(call.args[2].descCount() for call in native.call_args_list
+                                                         if call.args[0] == "READ"),
+                             "peerDeliveryCalls": peers.call_count,
                              "destination": {"d": "disk", "p": "peer", "?": "sentinel"}.get(chr(written[0])),
                              "uniformDestination": len(written) == page and written == written[:1]*page})
 
+        if unadvertised_spill:
+            target.submit_hint(_router_hint(endpoint, (second[0],)), "eviction-race")
+            if target._core._remote_fw_dram.query(first, "eviction-race"):
+                raise ValueError("The other key's hint made this key eligible before the race")
         before_spill = veto.lookup(first, SimpleNamespace(req_id="eviction-race"))
         deposit(target, second, 1)
         if target.query((first,))[0][1] is not CacheTier.G3:
@@ -162,6 +174,7 @@ def run(vllm, kvcr, scratch):
         claims_drained = target._core._block_record_map[first].g3.claim_count == 0
 
     return {"kind": "kvcr-vllm-g3-read-policy", "schemaVersion": 1, "pageBytes": page,
+            "unadvertisedSpill": unadvertised_spill,
             "constructorChecks": constructor_checks, "diskOnlyLookup": disk_only.value,
             "claimsDrained": claims_drained, "scenarios": observed,
             "sources": {"vllmAdapter": sha256(vllm / MANAGER), "kvcrApi": sha256(kvcr / "src/kvcr/api.py"),
@@ -172,6 +185,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("vllm", "kvcr", "scratch", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--unadvertised-spill", action="store_true")
     args = parser.parse_args()
     sys.path[:0] = [str(args.kvcr.resolve() / "src"), str(args.kvcr.resolve() / "tests/unit")]
-    write_json(args.output, run(args.vllm, args.kvcr, args.scratch))
+    write_json(args.output, run(args.vllm, args.kvcr, args.scratch, unadvertised_spill=args.unadvertised_spill))

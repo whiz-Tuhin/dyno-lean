@@ -1,0 +1,48 @@
+{
+  "kind": "kvcr-peer-hit-projections",
+  "schemaVersion": 1,
+  "status": "rejected",
+  "scope": "target KVCR.deliver call through target.poll_completed visibility; real source claim, real NIXL/UCX write, ZMQ peer control",
+  "stockRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+  "candidateRevision": "fdedbafcdf60e6a706a6d88dbba098f30887b3d4",
+  "nixlVersion": "1.5.0",
+  "cpus": [
+    20,
+    21,
+    22
+  ],
+  "pairedTrialsPerComparison": 6,
+  "verifiedDeliveries": 582,
+  "verifiedBytes": 73900032,
+  "comparisons": {
+    "A_A": {
+      "pairedMedianP95Pct": -4.847286451246569,
+      "pairedRangeP95Pct": [
+        -46.9231462180567,
+        42.879707354125095
+      ],
+      "sourceCpuP50Ns": [
+        367112,
+        367778
+      ]
+    },
+    "A_B": {
+      "pairedMedianP95Pct": -12.689375738562731,
+      "pairedRangeP95Pct": [
+        -46.22746455049517,
+        24.191794254655253
+      ],
+      "sourceCpuP50Ns": [
+        317564,
+        351832
+      ]
+    }
+  },
+  "rawSha256": "7135872d74b0e46c0634bc7b2fb554ddc6177e8f181b5e89d94593c5966ef3e0",
+  "rawFilesSha256": {
+    "results2.json": "51302515a13c7aea52b55482366e65d7de2e799490d71c011fef606002e5375c",
+    "results2.log": "d2a21343a29ee38ac8aec4068e75cda519bebad9e54363dfb27cd9111efea452",
+    "peer_native.py": "7a4fb829ccd5add8c9037092f7b2b8f16360f214ec01ece2547e788ff4fc6859",
+    "peer-hit-projections.patch": "6d74e32c8ae22e4a00e80ac83cedec72e5dee9dbcb621b66193281af875b19cc"
+  }
+}

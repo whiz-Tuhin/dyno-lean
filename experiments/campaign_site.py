@@ -2381,6 +2381,20 @@ def snapshot(state: Path) -> dict:
                                 "collection": "checked",
                                 "status": "Native POSIX and UCX replay · peer bytes verified · failed loads preserved the destination",
                                 **recorded_receipt(read_policy_name)})
+    peer_eligibility_name = "kvcr-vllm-peer-eligibility.json"
+    peer_eligibility = read(campaign_dashboard.RESULTS / peer_eligibility_name)
+    if peer_eligibility.get("leanVerdict", {}).get("status") == "accepted":
+        hardware_checks.append({"title": "KVCR strict delivery preserves per-key peer eligibility", "state": "COMPLETED",
+                                "collection": "checked",
+                                "status": "Native UCX and POSIX replay · ineligible dispatch prevented · eligible peer and default disk bytes preserved",
+                                **recorded_receipt(peer_eligibility_name)})
+    peer_projection_name = "kvcr-peer-hit-projections.json"
+    peer_projection = read(campaign_dashboard.RESULTS / peer_projection_name)
+    if peer_projection.get("status") == "rejected":
+        hardware_checks.append({"title": "KVCR peer claim projection performance screen", "state": "COMPLETED",
+                                "collection": "checked",
+                                "status": "Candidate shelved · native p95 within stock variation and source CPU slower",
+                                **recorded_receipt(peer_projection_name)})
     guard_disk_name = "kvcr-guard-disk-generation.json"
     guard_disk = read(campaign_dashboard.RESULTS / guard_disk_name)
     if guard_disk.get("leanVerdict", {}).get("details", {}).get("wrongSuccessfulDiskReads") == 1:

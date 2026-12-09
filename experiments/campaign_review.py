@@ -360,6 +360,8 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g3-batched-nvme.json",
         "kvcr-g3-query-admission.json",
         "kvcr-vllm-g3-read-policy.json",
+        "kvcr-vllm-peer-eligibility.json",
+        "kvcr-peer-hit-projections.json",
         "kvcr-guard-disk-generation.json",
         "kvcr-guard-disk-fallback.json",
         "kvcr-posix-short-read-cleanup.json",
@@ -627,6 +629,12 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-vllm-g3-read-policy":
         summary.update(scope="Pinned vLLM adapter replay with native KVCR POSIX and UCX loopback",
                        sources=record["sources"], leanVerdict=record["leanVerdict"], scenarios=record["scenarios"])
+    if record.get("kind") == "kvcr-vllm-peer-eligibility":
+        summary.update(scope=record["scope"], candidateKvcr=record["candidateKvcr"], leanVerdict=record["leanVerdict"],
+                       stock=record["stock"]["scenarios"], candidate=record["candidate"]["scenarios"])
+    if record.get("kind") == "kvcr-peer-hit-projections":
+        summary.update(scope=record["scope"], status=record["status"], candidateRevision=record["candidateRevision"],
+                       comparisons=record["comparisons"], verifiedDeliveries=record["verifiedDeliveries"])
     if record.get("kind") == "kvcr-guard-disk-generation":
         summary.update(scope=record["scope"], revision=record["revision"], leanVerdict=record["leanVerdict"],
                        scenarios=record["scenarios"])
@@ -1027,7 +1035,9 @@ repository survey, source changes, external calls, new jobs, and duplicate exper
 Slurm observation is last-known state. Use only the archived primary paths in `evidence`.
 
 Assess the measurement boundaries and disqualifiers behind each available recommendation. Identify
-the highest-impact unresolved issue and choose its smallest test. Prefer prefill/decode handoff,
+the highest-impact unresolved issue and choose its smallest test.
+{campaign_loop.IMPACT_CRITERIA}
+Prefer prefill/decode handoff,
 engine scheduling, or SLO goodput on DeepSeek V4.1 Flash 1017, Kimi K3.1 Pro, GLM-5.3, or Amazon Ergo.
 Name the matched comparison, Lean gate, path-engagement signal, timing boundary, and a quality or
 drift control. Keep host, GPU component, and serving gains at their measured scope. For KVCR,

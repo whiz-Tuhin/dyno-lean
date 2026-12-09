@@ -1,0 +1,198 @@
+{
+  "kind": "kvcr-vllm-peer-eligibility",
+  "schemaVersion": 1,
+  "baseKvcr": "b9f5e18",
+  "candidateKvcr": "653b961e2d3c58e47308a3cf1c8b35f02cc2736e",
+  "scope": "Pinned vLLM adapter methods and native KVCR NIXL UCX loopback and POSIX",
+  "patchSha256": "298e99a7f88ac034b5ac8efa20796f61d13f27dc663ed5d8d8f76c902eacff52",
+  "replaySha256": "0dc9477f0455e71966793782dbc51fc4692a92a28a5b152547e59571c5558dbb",
+  "focusedUnitTestsPassed": 176,
+  "stock": {
+    "claimsDrained": true,
+    "constructorChecks": [
+      "KVCR allow_g3_reads must be a boolean",
+      "KVCR allow_g3_reads must be a boolean",
+      "KVCR allow_g3_reads requires tier-selective reads"
+    ],
+    "diskOnlyLookup": "miss",
+    "kind": "kvcr-vllm-g3-read-policy",
+    "pageBytes": 4096,
+    "scenarios": [
+      {
+        "case": "g2HitThenSpill",
+        "destination": "peer",
+        "diskBytes": 0,
+        "lookup": "hit",
+        "peerDeliveryCalls": 1,
+        "posixReadDescriptors": 0,
+        "success": true,
+        "uniformDestination": true
+      },
+      {
+        "case": "defaultDisk",
+        "destination": "disk",
+        "diskBytes": 4096,
+        "lookup": "hit",
+        "peerDeliveryCalls": 0,
+        "posixReadDescriptors": 1,
+        "success": true,
+        "uniformDestination": true
+      },
+      {
+        "case": "eligiblePeer",
+        "destination": "peer",
+        "diskBytes": 0,
+        "lookup": "hit",
+        "peerDeliveryCalls": 1,
+        "posixReadDescriptors": 0,
+        "success": true,
+        "uniformDestination": true
+      },
+      {
+        "case": "expiredPeer",
+        "destination": "sentinel",
+        "diskBytes": 0,
+        "lookup": "hit",
+        "peerDeliveryCalls": 1,
+        "posixReadDescriptors": 0,
+        "success": false,
+        "uniformDestination": true
+      }
+    ],
+    "schemaVersion": 1,
+    "sources": {
+      "kvcrApi": "cf3aaa0b310e5d273a5d55bb1e671a74c5ffefd5023f47e69bd94c84beb07db4",
+      "kvcrCore": "a2964957cbb410abd6aa39b15ccb2774df3415c39c9dbd10f052048c9eef6224",
+      "vllmAdapter": "5242173c98ee2e0548692d5ed445d1c205e4f031a829b0416d386f54905f4906"
+    },
+    "unadvertisedSpill": true
+  },
+  "candidate": {
+    "claimsDrained": true,
+    "constructorChecks": [
+      "KVCR allow_g3_reads must be a boolean",
+      "KVCR allow_g3_reads must be a boolean",
+      "KVCR allow_g3_reads requires tier-selective reads"
+    ],
+    "diskOnlyLookup": "miss",
+    "kind": "kvcr-vllm-g3-read-policy",
+    "pageBytes": 4096,
+    "scenarios": [
+      {
+        "case": "g2HitThenSpill",
+        "destination": "sentinel",
+        "diskBytes": 0,
+        "lookup": "hit",
+        "peerDeliveryCalls": 0,
+        "posixReadDescriptors": 0,
+        "success": false,
+        "uniformDestination": true
+      },
+      {
+        "case": "defaultDisk",
+        "destination": "disk",
+        "diskBytes": 4096,
+        "lookup": "hit",
+        "peerDeliveryCalls": 0,
+        "posixReadDescriptors": 1,
+        "success": true,
+        "uniformDestination": true
+      },
+      {
+        "case": "eligiblePeer",
+        "destination": "peer",
+        "diskBytes": 0,
+        "lookup": "hit",
+        "peerDeliveryCalls": 1,
+        "posixReadDescriptors": 0,
+        "success": true,
+        "uniformDestination": true
+      },
+      {
+        "case": "expiredPeer",
+        "destination": "sentinel",
+        "diskBytes": 0,
+        "lookup": "hit",
+        "peerDeliveryCalls": 0,
+        "posixReadDescriptors": 0,
+        "success": false,
+        "uniformDestination": true
+      }
+    ],
+    "schemaVersion": 1,
+    "sources": {
+      "kvcrApi": "d8a473012b5ae51015a544fdcc1c14702e1eb6771403dc3c28e566b08a78ed68",
+      "kvcrCore": "9f3dfc957a30cc8d6d53315ac959dfcc5cebff8e04e513de10c0671e8d462b59",
+      "vllmAdapter": "5242173c98ee2e0548692d5ed445d1c205e4f031a829b0416d386f54905f4906"
+    },
+    "unadvertisedSpill": true
+  },
+  "partialExplicitOnly": {
+    "destinations": {
+      "1": {
+        "byte": "a",
+        "success": true,
+        "uniform": true
+      },
+      "2": {
+        "byte": "?",
+        "success": false,
+        "uniform": true
+      }
+    },
+    "diskBytes": 0,
+    "kind": "kvcr-native-partial-peer-read-policy",
+    "opportunisticQuery": false,
+    "pageBytes": 4096,
+    "query": {
+      "1": "FETCHABLE",
+      "2": "MISS"
+    }
+  },
+  "partialOpportunistic": {
+    "destinations": {
+      "1": {
+        "byte": "a",
+        "success": true,
+        "uniform": true
+      },
+      "2": {
+        "byte": "b",
+        "success": true,
+        "uniform": true
+      }
+    },
+    "diskBytes": 0,
+    "kind": "kvcr-native-partial-peer-read-policy",
+    "opportunisticQuery": true,
+    "pageBytes": 4096,
+    "query": {
+      "1": "FETCHABLE",
+      "2": "FETCHABLE"
+    }
+  },
+  "leanVerdict": {
+    "details": {
+      "candidateUnadvertisedPeerDispatches": 0,
+      "checkedServingAdapterCasesPerArm": 4,
+      "partialHintCases": 2,
+      "stockUnadvertisedPeerDispatches": 1
+    },
+    "reason": "strict KVCR delivery agrees with per-key peer eligibility after eviction",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "rawSha256": "243e95e7d83ea1f77bfc9b28705072d28e101efab10aa008d7d881efde4bce61",
+  "rawFilesSha256": {
+    "stock.json": "8c3d41d1cd882e15681001ed41ef36326b06b75092a7bf3bfe3f3da9ddaae59d",
+    "candidate.json": "e0de32833e34b4c280529b6453d1497d99c2700e53addaed554bfa7081d50225",
+    "partial-false.json": "01a6d632ebcaacfebec8a979ba55d7008ab3e8e384d4763627721252968a6622",
+    "partial-true.json": "a55e27a77302e014e44d5fe8d2310b639786b03e2a388f2cc44a2f0754e6c235",
+    "stock.log": "afb94fe16994df408d53f03c4536312609d1b590b252cd846c1de00a76218f34",
+    "candidate.log": "b6cc589e10dfdc19e2aa70760f64c24aa627f6b06232126bd102fad88752d6b4",
+    "partial-false.log": "de3c4d795e929dde5d6d12324d1766b24c9f68fe50a8d4e4abc6bc3647edaf60",
+    "partial-true.log": "17b7b5310090710d795c5e9ec14eb23684dcb8a6ef39b836ee9a1ba8f18ede92",
+    "partial_peer_probe.py": "1438af6ededbcff093f82cbc161f52f39d8787e8cfebc0e761a1b8d539c62cef"
+  }
+}

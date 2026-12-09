@@ -103,6 +103,34 @@ class CampaignOptimizationTest(unittest.TestCase):
                 preflight.assert_called_once()
                 self.assertEqual((previous / "executor.json").read_text(), "")
 
+    def test_designer_can_hold_a_round_before_starting_an_executor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory)
+            previous = state / "runs" / "previous"
+            previous.mkdir(parents=True)
+            (previous / "result.json").write_text('{"outcome":"inconclusive"}')
+            diagnosis = {"outcome": "inconclusive", "summary": "Prior attempt stopped during its compatibility check.",
+                         "nextExperiment": "Replay the untouched c504 fixture."}
+            (previous / "failure.json").write_text(json.dumps({"diagnosis": diagnosis}))
+            plan = {"summary": "The exact baseline image is unavailable.", "measurementScope": "none",
+                    "outcome": "inconclusive", "evidence": ["preflight.json"],
+                    "nextExperiment": "Recheck the pinned image on the target cluster.", "optimization": None}
+            with (
+                patch.object(campaign_loop.campaign_serving, "next_job", return_value=None),
+                patch.object(campaign_loop.campaign_portfolio, "next_track", return_value=None),
+                patch.object(campaign_loop, "show_status"),
+                patch.object(campaign_loop, "prepare_component_checkout", return_value=state),
+                patch.object(campaign_loop, "snapshot"),
+                patch.object(campaign_loop.subprocess, "check_output", return_value="codex test"),
+                patch.object(campaign_loop, "run_role", side_effect=[{"summary": "Missing image"}, plan]) as roles,
+            ):
+                self.assertEqual(campaign_loop.run_round(state), 0)
+            self.assertEqual([call.args[0] for call in roles.call_args_list], ["source-reader", "designer"])
+            self.assertIn(diagnosis["nextExperiment"], roles.call_args_list[1].args[3])
+            result = json.loads(next((state / "runs").glob("20*/result.json")).read_text())
+            self.assertEqual({k: result[k] for k in plan}, plan)
+            self.assertTrue(result["finishedAt"])
+
 
 if __name__ == "__main__":
     unittest.main()

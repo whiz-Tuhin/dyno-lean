@@ -1,0 +1,142 @@
+From 653b961e2d3c58e47308a3cf1c8b35f02cc2736e Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Wed, 9 Dec 2026 10:57:07 -0800
+Subject: [PATCH] Respect peer hints during strict G3 delivery fallback
+
+---
+ src/kvcr/api.py                       |  3 +-
+ src/kvcr/runtime/core.py              | 13 +++--
+ tests/unit/test_kvcr_remote_target.py | 72 +++++++++++++++++++++++++++
+ 3 files changed, 84 insertions(+), 4 deletions(-)
+
+diff --git a/src/kvcr/api.py b/src/kvcr/api.py
+index c3bc231..439c1c5 100644
+--- a/src/kvcr/api.py
++++ b/src/kvcr/api.py
+@@ -180,7 +180,8 @@ class KVCR:
+         """Asynchronously deliver blocks or named parts to caller destinations.
+
+         Set allow_g3=False to keep a lookup's disk exclusion during delivery
+-        if its local cache residency has since changed.
++        if its local cache residency has since changed. A peer fallback then
++        requires the current request hint to make each key eligible.
+         """
+         return self._core.deliver(blocks, request_id, allow_g3=allow_g3)
+
+diff --git a/src/kvcr/runtime/core.py b/src/kvcr/runtime/core.py
+index 3ce1f86..179c512 100644
+--- a/src/kvcr/runtime/core.py
++++ b/src/kvcr/runtime/core.py
+@@ -661,19 +661,26 @@ class _KVCRCore:
+                 remote_keys = self._remote_delivery_keys.get(request_id, ())
+                 for key, destination in normalized.items():
+                     record = self._block_record_map.get(key)
++                    remote_eligible = (
++                        request_id is not None
++                        and (not allow_g3 or key in remote_keys)
++                        and self._remote_fw_dram.query(key, request_id)
++                    )
+                     if record is not None and record.pending_invalidation:
+                         rejected[key] = _FAILED_RESULT
+                     elif key in remote_keys and (
+-                        not self._has_complete_local(key)
+-                        or self._remote_fw_dram.query(key, request_id)
++                        remote_eligible
++                        or (allow_g3 and not self._has_complete_local(key))
+                     ):
+                         remote_blocks[key] = destination
+                     elif self._is_local_resident(key):
+                         local_blocks[key] = destination
+                     elif allow_g3 and self._g3 is not None and self._g3.is_ready(key):
+                         g3_blocks[key] = destination
+-                    else:
++                    elif allow_g3 or remote_eligible:
+                         remote_blocks[key] = destination
++                    else:
++                        rejected[key] = _FAILED_RESULT
+
+                 if trace is not None:
+                     trace.mark(
+diff --git a/tests/unit/test_kvcr_remote_target.py b/tests/unit/test_kvcr_remote_target.py
+index 76f9c4a..e27ac7f 100644
+--- a/tests/unit/test_kvcr_remote_target.py
++++ b/tests/unit/test_kvcr_remote_target.py
+@@ -135,6 +135,78 @@ def test_kvcr_opportunistic_query_accepts_key_outside_hint(monkeypatch, caplog):
+     _poll_until(target, bool)
+
+
++@pytest.mark.parametrize(
++    ("opportunistic_query", "expected_keys"),
++    [(False, ("advertised",)), (True, ("advertised", "unadvertised"))],
++)
++def test_g3_excluding_delivery_falls_back_only_to_currently_eligible_peers(
++    opportunistic_query, expected_keys
++):
++    agent = FakeNixlAgent(metadata=b"target-md")
++    control = FakeBytesControl("tcp://target:1")
++    target = _new_kvcr(
++        agent,
++        FakePrimaryPinning(),
++        control,
++        remote_options=RemoteFWDramOptions(
++            eager_ctrl_connect=False,
++            opportunistic_query=opportunistic_query,
++        ),
++    )
++    advertised = BlockKey((123).to_bytes(8, "big") + b"advertised")
++    unadvertised = BlockKey((456).to_bytes(8, "big") + b"unadvertised")
++    target.submit_hint(_router_hint("tcp://source:1", (123,)), request_id="req")
++
++    op_handle = target.deliver(
++        {
++            advertised: [_mem_descriptor()],
++            unadvertised: [_mem_descriptor()],
++        },
++        request_id="req",
++        allow_g3=False,
++    )
++
++    start = _start_write_sent(control)
++    assert start["keys"] == [
++        {"advertised": advertised, "unadvertised": unadvertised}[name]
++        for name in expected_keys
++    ]
++    agent.notifs["source"] = [
++        _write_done_notification(
++            op_handle, completed_indices=tuple(range(len(expected_keys)))
++        )
++    ]
++    results = dict(_poll_until(target, bool))[op_handle]
++    assert results == _op_entries(
++        {
++            advertised: True,
++            unadvertised: opportunistic_query,
++        }
++    )
++
++
++def test_default_explicit_delivery_still_uses_unadvertised_peer():
++    agent = FakeNixlAgent(metadata=b"target-md")
++    control = FakeBytesControl("tcp://target:1")
++    target = _new_kvcr(
++        agent,
++        FakePrimaryPinning(),
++        control,
++        remote_options=RemoteFWDramOptions(
++            eager_ctrl_connect=False,
++            opportunistic_query=False,
++        ),
++    )
++    key = BlockKey((456).to_bytes(8, "big") + b"unadvertised")
++    target.submit_hint(_router_hint("tcp://source:1", (123,)), request_id="req")
++
++    op_handle = target.deliver({key: [_mem_descriptor()]}, request_id="req")
++
++    assert _start_write_sent(control)["keys"] == [key]
++    agent.notifs["source"] = [_write_done_notification(op_handle)]
++    assert dict(_poll_until(target, bool))[op_handle] == _op_entries({key: True})
++
++
+ @pytest.mark.parametrize("action_type", ["kv.fetch", "kv.evict_on_fetch"])
+ def test_remote_fetch_uses_local_then_framework_sources(action_type) -> None:
+     block_size = 16

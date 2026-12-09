@@ -53,6 +53,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-kvcr-posix-short-read <receipt.json>" ++
   " | dyno-lean check-kvcr-hicache-g3-checkpoints <receipt.json>" ++
   " | dyno-lean check-kvcr-vllm-g3-read-policy <receipt.json>" ++
+  " | dyno-lean check-kvcr-vllm-peer-eligibility <receipt.json>" ++
   " | dyno-lean check-native-peer-overlap <receipt.json> | dyno-lean check-native-pool-poll <receipt.json>" ++
   " | dyno-lean check-glm-serving-overlap <receipt.json>" ++
   " | dyno-lean check-scheduler-budget <receipt.json>" ++
@@ -189,6 +190,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrHiCacheCheckpoint.check
   | ["check-kvcr-vllm-g3-read-policy", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrVllmReadPolicy.check
+  | ["check-kvcr-vllm-peer-eligibility", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrVllmReadPolicy.checkEligibility
   | ["check-kvcr-guard-disk-generation", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrGuardDiskGeneration.check
   | ["check-kvcr-guard-disk-fallback", path] =>
