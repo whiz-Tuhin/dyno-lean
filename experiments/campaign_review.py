@@ -327,6 +327,16 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
                        matchedServingAndWorkload=record.get("matchedServingAndWorkload"))
+    if record.get("kind") == "glm53-c640-serving-trace-tail":
+        summary["prefillPlacementCoverage"] = record.get("prefillPlacementCoverage")
+        summary["prefillWorkerCohorts"] = {
+            name: {"joined": row["leanVerdict"]["details"]["joinedRequests"],
+                   "clientP90Ns": row["leanVerdict"]["details"]["clientP90Ns"],
+                   "atOrAboveWholeRunP90": row["requestsAtOrAboveWholeRunP90"],
+                   "lifecycleInstanceLabelDiffers": row["lifecycleInstanceLabelDiffers"],
+                   "maxKvReadMs": record["poolRankWindows"][name]["maxReadMs"]}
+            for name, row in record.get("prefillPlacementCohorts", {}).items()
+        }
     if record.get("kind") == "glm-prefill-nsys-qualification":
         archive = record.get("archive", {})
         fixture = record.get("fixture", {})

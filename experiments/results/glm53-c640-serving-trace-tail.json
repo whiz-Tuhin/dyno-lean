@@ -63,7 +63,15 @@
       "joinedRequests": 92178,
       "p90WithoutDecodeAdmissionNs": 8815057220,
       "p90WithoutDecodeGenerateNs": 7895441453,
+      "p90WithoutPrefillAdmissionNs": 8815018442,
       "p90WithoutPrefillGenerateNs": 1439818690,
+      "prefillAdmissionNs": {
+        "maxNs": 36072642,
+        "p50Ns": 854310,
+        "p90Ns": 1994061,
+        "p99Ns": 4130645
+      },
+      "prefillAdmissionRequests": 92178,
       "prefillGenerateNs": {
         "maxNs": 178577047080,
         "p50Ns": 2311729445,
@@ -153,6 +161,355 @@
     "prefillWorker1": "4f18de6607856de191f800dd8d000ed80c0cb4ad420388ca1812b6e10b3d6a59",
     "prefillWorker2": "19e90688f24bf05b5e10fc4ae272e2881909508c1dd097d728a55147f5f7a814",
     "prefillWorker3": "1128241d00d5c7b832da62edb72aca5c3cc93c76d0b1167bbccccb80b375a406"
+  },
+  "prefillPlacementCohorts": {
+    "prefillWorker0": {
+      "leanVerdict": {
+        "details": {
+          "clientP90Ns": 8619262743,
+          "decodeAdmissionNs": {
+            "maxNs": 5789741,
+            "p50Ns": 829224,
+            "p90Ns": 1905355,
+            "p99Ns": 3802359
+          },
+          "decodeGenerateNs": {
+            "maxNs": 10755857606,
+            "p50Ns": 117711793,
+            "p90Ns": 670120070,
+            "p99Ns": 4643008759
+          },
+          "joinedRequests": 22720,
+          "p90WithoutDecodeAdmissionNs": 8617203435,
+          "p90WithoutDecodeGenerateNs": 7715512056,
+          "p90WithoutPrefillAdmissionNs": 8617152775,
+          "p90WithoutPrefillGenerateNs": 1711923575,
+          "prefillAdmissionNs": {
+            "maxNs": 36072642,
+            "p50Ns": 856550,
+            "p90Ns": 1935629,
+            "p99Ns": 3867993
+          },
+          "prefillAdmissionRequests": 22720,
+          "prefillGenerateNs": {
+            "maxNs": 164898760934,
+            "p50Ns": 2309153095,
+            "p90Ns": 6796282903,
+            "p99Ns": 34630506239
+          },
+          "profiledRequests": 22720
+        },
+        "reason": "serving_trace_tail_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "lifecycleInstanceLabelDiffers": 0,
+      "reportedPromptAndCacheBands": {
+        "gte-65536:half-or-more": {
+          "prefillGenerateP90Ns": 8202000603,
+          "requests": 15095,
+          "requestsAtOrAboveWholeRunP90": 1729
+        },
+        "gte-65536:less-than-half": {
+          "prefillGenerateP90Ns": 40163864069,
+          "requests": 206,
+          "requestsAtOrAboveWholeRunP90": 169
+        },
+        "lt-16384:half-or-more": {
+          "prefillGenerateP90Ns": 3272947654,
+          "requests": 153,
+          "requestsAtOrAboveWholeRunP90": 9
+        },
+        "lt-16384:less-than-half": {
+          "prefillGenerateP90Ns": 3777580106,
+          "requests": 276,
+          "requestsAtOrAboveWholeRunP90": 22
+        },
+        "lt-4096:half-or-more": {
+          "prefillGenerateP90Ns": 2873953002,
+          "requests": 43,
+          "requestsAtOrAboveWholeRunP90": 2
+        },
+        "lt-4096:less-than-half": {
+          "prefillGenerateP90Ns": 2155951908,
+          "requests": 1047,
+          "requestsAtOrAboveWholeRunP90": 37
+        },
+        "lt-65536:half-or-more": {
+          "prefillGenerateP90Ns": 3292689674,
+          "requests": 5571,
+          "requestsAtOrAboveWholeRunP90": 196
+        },
+        "lt-65536:less-than-half": {
+          "prefillGenerateP90Ns": 9322333805,
+          "requests": 329,
+          "requestsAtOrAboveWholeRunP90": 53
+        }
+      },
+      "requestsAtOrAboveWholeRunP90": 2217
+    },
+    "prefillWorker1": {
+      "leanVerdict": {
+        "details": {
+          "clientP90Ns": 8850586117,
+          "decodeAdmissionNs": {
+            "maxNs": 13868952,
+            "p50Ns": 780135,
+            "p90Ns": 2010415,
+            "p99Ns": 4221992
+          },
+          "decodeGenerateNs": {
+            "maxNs": 12579643661,
+            "p50Ns": 109927368,
+            "p90Ns": 556795507,
+            "p99Ns": 4815618229
+          },
+          "joinedRequests": 22483,
+          "p90WithoutDecodeAdmissionNs": 8849419423,
+          "p90WithoutDecodeGenerateNs": 7778235118,
+          "p90WithoutPrefillAdmissionNs": 8849280342,
+          "p90WithoutPrefillGenerateNs": 1221678569,
+          "prefillAdmissionNs": {
+            "maxNs": 7723946,
+            "p50Ns": 798694,
+            "p90Ns": 2034542,
+            "p99Ns": 4233788
+          },
+          "prefillAdmissionRequests": 22483,
+          "prefillGenerateNs": {
+            "maxNs": 113473080260,
+            "p50Ns": 2284118107,
+            "p90Ns": 6988168408,
+            "p99Ns": 32232526265
+          },
+          "profiledRequests": 22483
+        },
+        "reason": "serving_trace_tail_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "lifecycleInstanceLabelDiffers": 22483,
+      "reportedPromptAndCacheBands": {
+        "gte-65536:half-or-more": {
+          "prefillGenerateP90Ns": 9131764204,
+          "requests": 13758,
+          "requestsAtOrAboveWholeRunP90": 1727
+        },
+        "gte-65536:less-than-half": {
+          "prefillGenerateP90Ns": 33931264827,
+          "requests": 201,
+          "requestsAtOrAboveWholeRunP90": 163
+        },
+        "lt-16384:half-or-more": {
+          "prefillGenerateP90Ns": 2898303769,
+          "requests": 175,
+          "requestsAtOrAboveWholeRunP90": 7
+        },
+        "lt-16384:less-than-half": {
+          "prefillGenerateP90Ns": 3987020090,
+          "requests": 397,
+          "requestsAtOrAboveWholeRunP90": 24
+        },
+        "lt-4096:half-or-more": {
+          "prefillGenerateP90Ns": 2910052559,
+          "requests": 41,
+          "requestsAtOrAboveWholeRunP90": 1
+        },
+        "lt-4096:less-than-half": {
+          "prefillGenerateP90Ns": 2384432935,
+          "requests": 2001,
+          "requestsAtOrAboveWholeRunP90": 67
+        },
+        "lt-65536:half-or-more": {
+          "prefillGenerateP90Ns": 3423145940,
+          "requests": 5564,
+          "requestsAtOrAboveWholeRunP90": 221
+        },
+        "lt-65536:less-than-half": {
+          "prefillGenerateP90Ns": 9496874642,
+          "requests": 346,
+          "requestsAtOrAboveWholeRunP90": 52
+        }
+      },
+      "requestsAtOrAboveWholeRunP90": 2262
+    },
+    "prefillWorker2": {
+      "leanVerdict": {
+        "details": {
+          "clientP90Ns": 8451300323,
+          "decodeAdmissionNs": {
+            "maxNs": 5350952,
+            "p50Ns": 826277,
+            "p90Ns": 2094642,
+            "p99Ns": 4296888
+          },
+          "decodeGenerateNs": {
+            "maxNs": 13833319527,
+            "p50Ns": 113022587,
+            "p90Ns": 505129346,
+            "p99Ns": 4121940498
+          },
+          "joinedRequests": 22326,
+          "p90WithoutDecodeAdmissionNs": 8450737664,
+          "p90WithoutDecodeGenerateNs": 7505838059,
+          "p90WithoutPrefillAdmissionNs": 8450715744,
+          "p90WithoutPrefillGenerateNs": 1429103819,
+          "prefillAdmissionNs": {
+            "maxNs": 5433372,
+            "p50Ns": 842628,
+            "p90Ns": 2145422,
+            "p99Ns": 4421725
+          },
+          "prefillAdmissionRequests": 22326,
+          "prefillGenerateNs": {
+            "maxNs": 150646695165,
+            "p50Ns": 2325978652,
+            "p90Ns": 6547899530,
+            "p99Ns": 35294608919
+          },
+          "profiledRequests": 22326
+        },
+        "reason": "serving_trace_tail_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "lifecycleInstanceLabelDiffers": 22326,
+      "reportedPromptAndCacheBands": {
+        "gte-65536:half-or-more": {
+          "prefillGenerateP90Ns": 8149997481,
+          "requests": 14350,
+          "requestsAtOrAboveWholeRunP90": 1577
+        },
+        "gte-65536:less-than-half": {
+          "prefillGenerateP90Ns": 46035929461,
+          "requests": 201,
+          "requestsAtOrAboveWholeRunP90": 160
+        },
+        "lt-16384:half-or-more": {
+          "prefillGenerateP90Ns": 2681808882,
+          "requests": 133,
+          "requestsAtOrAboveWholeRunP90": 2
+        },
+        "lt-16384:less-than-half": {
+          "prefillGenerateP90Ns": 3953218952,
+          "requests": 404,
+          "requestsAtOrAboveWholeRunP90": 30
+        },
+        "lt-4096:half-or-more": {
+          "prefillGenerateP90Ns": 2585734902,
+          "requests": 48,
+          "requestsAtOrAboveWholeRunP90": 0
+        },
+        "lt-4096:less-than-half": {
+          "prefillGenerateP90Ns": 2336510298,
+          "requests": 1421,
+          "requestsAtOrAboveWholeRunP90": 64
+        },
+        "lt-65536:half-or-more": {
+          "prefillGenerateP90Ns": 3252158229,
+          "requests": 5387,
+          "requestsAtOrAboveWholeRunP90": 248
+        },
+        "lt-65536:less-than-half": {
+          "prefillGenerateP90Ns": 8902369207,
+          "requests": 382,
+          "requestsAtOrAboveWholeRunP90": 49
+        }
+      },
+      "requestsAtOrAboveWholeRunP90": 2130
+    },
+    "prefillWorker3": {
+      "leanVerdict": {
+        "details": {
+          "clientP90Ns": 9085840405,
+          "decodeAdmissionNs": {
+            "maxNs": 43873717,
+            "p50Ns": 882149,
+            "p90Ns": 1879953,
+            "p99Ns": 3744952
+          },
+          "decodeGenerateNs": {
+            "maxNs": 8976767264,
+            "p50Ns": 120231688,
+            "p90Ns": 464059618,
+            "p99Ns": 2881427904
+          },
+          "joinedRequests": 24649,
+          "p90WithoutDecodeAdmissionNs": 9084406220,
+          "p90WithoutDecodeGenerateNs": 8449713047,
+          "p90WithoutPrefillAdmissionNs": 9084401095,
+          "p90WithoutPrefillGenerateNs": 1315547404,
+          "prefillAdmissionNs": {
+            "maxNs": 5585842,
+            "p50Ns": 913448,
+            "p90Ns": 1934161,
+            "p99Ns": 3807074
+          },
+          "prefillAdmissionRequests": 24649,
+          "prefillGenerateNs": {
+            "maxNs": 178577047080,
+            "p50Ns": 2323295529,
+            "p90Ns": 7442401072,
+            "p99Ns": 40530500902
+          },
+          "profiledRequests": 24649
+        },
+        "reason": "serving_trace_tail_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "lifecycleInstanceLabelDiffers": 24649,
+      "reportedPromptAndCacheBands": {
+        "gte-65536:half-or-more": {
+          "prefillGenerateP90Ns": 9208231283,
+          "requests": 17386,
+          "requestsAtOrAboveWholeRunP90": 2074
+        },
+        "gte-65536:less-than-half": {
+          "prefillGenerateP90Ns": 36629822917,
+          "requests": 229,
+          "requestsAtOrAboveWholeRunP90": 188
+        },
+        "lt-16384:half-or-more": {
+          "prefillGenerateP90Ns": 2672377727,
+          "requests": 67,
+          "requestsAtOrAboveWholeRunP90": 0
+        },
+        "lt-16384:less-than-half": {
+          "prefillGenerateP90Ns": 3497359668,
+          "requests": 269,
+          "requestsAtOrAboveWholeRunP90": 10
+        },
+        "lt-4096:half-or-more": {
+          "prefillGenerateP90Ns": 2487696370,
+          "requests": 19,
+          "requestsAtOrAboveWholeRunP90": 0
+        },
+        "lt-4096:less-than-half": {
+          "prefillGenerateP90Ns": 2291328045,
+          "requests": 1098,
+          "requestsAtOrAboveWholeRunP90": 38
+        },
+        "lt-65536:half-or-more": {
+          "prefillGenerateP90Ns": 3503100378,
+          "requests": 5220,
+          "requestsAtOrAboveWholeRunP90": 186
+        },
+        "lt-65536:less-than-half": {
+          "prefillGenerateP90Ns": 8604920935,
+          "requests": 361,
+          "requestsAtOrAboveWholeRunP90": 48
+        }
+      },
+      "requestsAtOrAboveWholeRunP90": 2544
+    }
+  },
+  "prefillPlacementCoverage": {
+    "joined": 92178
   },
   "profiledErrors": 0,
   "recipeFingerprint": "0186da90ee1820f258eef6213c95510cfcbc147f4c80daf82336d148d29da448",

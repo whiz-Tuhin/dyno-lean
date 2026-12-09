@@ -24,6 +24,8 @@ PROFILE_WINDOW = "conc_640/agentic_power_concurrency_640.json"
 NS_PER_MS = 1_000_000
 RAILS = ("mlx5_0", "mlx5_1", "mlx5_2", "mlx5_3")
 POOL = re.compile(r"\[RANK (\d+)\] KV pool: transfer agent parameters .*?'device_list': '([^']+)'")
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+PREFILL_ENDPOINT = re.compile(r"Successfully unregistered endpoint instance from discovery.*?\binstance_id=(\d+)")
 POOL_STATS = re.compile(
     r"^\[([^\]]+)\].*?\[RANK (\d+)\] KV pool stats:.*?\| loads n=(\d+) failed=(\d+) "
     r"recomputed=\d+ \(total \d+\) gib=([\d.]+) wait_ms mean=([\d.]+) max=([\d.]+) "
@@ -72,7 +74,10 @@ def clients(path):
                 ttft = row["metrics"]["time_to_first_token"]
                 if ttft["unit"] != "ms" or not ttft["value"] > 0:
                     raise ValueError("unexpected first-token metric")
-                outcomes[key] = {"clientTtftNs": round(ttft["value"] * NS_PER_MS), "stages": None}
+                prompt, cached = (row["metrics"].get(name, {}).get("value") for name in
+                                  ("usage_prompt_tokens", "usage_prompt_cache_read_tokens"))
+                outcomes[key] = {"clientTtftNs": round(ttft["value"] * NS_PER_MS), "stages": None,
+                                 "promptTokens": prompt, "cacheReadTokens": cached}
     return outcomes, phases
 
 
@@ -93,8 +98,8 @@ def traces(path, outcomes):
                     for row in scope["spans"]:
                         name = row["name"]
                         span_counts[name] += 1
-                        if name not in ("http-request", "engine.generate", "request.dispatch",
-                                        "worker.admission", "response.streaming.decode"):
+                        if name not in ("http-request", "engine.generate", "request.dispatch", "worker.admission",
+                                        "response.streaming.decode", "worker.operation.prefill", "handle_payload"):
                             continue
                         attrs = {field["key"]: field["value"] for field in row.get("attributes", [])}
                         request = value(attrs, "request_id" if name == "http-request" else "dynamo.request.id")
@@ -108,9 +113,16 @@ def traces(path, outcomes):
                             kind = "http"
                             identity = (external,)
                             ttft = round(float(measured) * NS_PER_MS)
+                        elif name == "handle_payload":
+                            if (service != "dynamo-prefill" or value(attrs, "component") != "prefill"
+                                    or value(attrs, "endpoint") != "generate"):
+                                continue
+                            kind = (name, "prefill")
+                            request = value(attrs, "request_id")
+                            identity = (value(attrs, "instance_id"),)
                         else:
                             role = value(attrs, "disagg_role" if name == "engine.generate" else "dynamo.operation.role")
-                            if role not in ("prefill", "decode") or (name == "worker.admission" and role != "decode"):
+                            if role not in ("prefill", "decode"):
                                 continue
                             kind = (name, role)
                             if name != "engine.generate":
@@ -153,12 +165,35 @@ def joined(group, client):
     return intervals, "joined"
 
 
-def correlate(groups, outcomes):
+def prefill_placement(group, endpoint_hosts):
+    names = ("request.dispatch", "worker.operation.prefill", "worker.admission", "handle_payload")
+    candidates = [group.get((name, "prefill"), ()) for name in names]
+    if any(len(items) != 1 for items in candidates):
+        return None, "missing_or_ambiguous_prefill_placement_span"
+    dispatch, operation, admission, handler = (next(iter(items)) for items in candidates)
+    if (dispatch.parent != operation.span_id or operation.parent != handler.span_id
+            or admission.parent != handler.span_id or dispatch.identity != operation.identity
+            or admission.identity != operation.identity or dispatch.request != operation.request
+            or admission.request != operation.request or handler.request != operation.request
+            or any(span.service != "dynamo-prefill" for span in (dispatch, operation, admission, handler))
+            or not handler.start <= admission.start <= admission.end <= operation.start <= dispatch.start
+            or not dispatch.end <= operation.end <= handler.end):
+        return None, "prefill_parent_or_operation_mismatch"
+    physical = endpoint_hosts.get(handler.identity[0])
+    if physical is None:
+        return None, "prefill_endpoint_not_mapped"
+    worker, node = physical
+    return (worker, dispatch.identity[1], dispatch.identity[0] != node, admission.end - admission.start), "joined"
+
+
+def correlate(groups, outcomes, endpoint_hosts):
     links = defaultdict(list)
     for group in groups.values():
         for http in group.get("http", ()):
             links[http.identity[0]].append(group)
     reasons = Counter()
+    placement_reasons = Counter()
+    epoch_workers = {}
     for key, row in outcomes.items():
         matches = links.get(key, ())
         if not matches:
@@ -168,7 +203,21 @@ def correlate(groups, outcomes):
         else:
             row["stages"], reason = joined(matches[0], row)
             reasons[reason] += 1
-    return dict(reasons)
+            if row["stages"] is not None and endpoint_hosts:
+                placement, status = prefill_placement(matches[0], endpoint_hosts)
+                placement_reasons[status] += 1
+                if placement is not None:
+                    worker, epoch, differs, interval = placement
+                    if epoch_workers.setdefault(epoch, worker) != worker:
+                        raise ValueError("one prefill process passed the placement join on multiple physical workers")
+                    row.update(prefillWorker=worker, prefillLifecycleLabelDiffers=differs)
+                    stages = row["stages"]
+                    if interval + sum(v for key, v in stages.items() if key != "serverTtftNs") <= min(
+                            stages["serverTtftNs"], row["clientTtftNs"]):
+                        stages["prefillAdmissionNs"] = interval
+                    else:
+                        placement_reasons["prefill_admission_exceeds_ttft_budget"] += 1
+    return dict(reasons), dict(placement_reasons)
 
 
 def rail_check(path):
@@ -228,6 +277,58 @@ def prefill_logs(worker_zero, peers):
     return by_worker
 
 
+def prefill_endpoints(worker_logs):
+    hosts = {}
+    for worker, path in worker_logs.items():
+        node = path.name.split("_prefill_w", 1)[0]
+        matches = []
+        with path.open(errors="replace") as stream:
+            for line in stream:
+                if match := PREFILL_ENDPOINT.search(ANSI.sub("", line)):
+                    matches.append(match[1])
+        if len(matches) != 1 or matches[0] in hosts or node in [node for _, node in hosts.values()]:
+            raise ValueError("expected one distinct retired endpoint and node per archived prefill worker")
+        hosts[matches[0]] = (worker, node)
+    return hosts
+
+
+def lean_rows(rows):
+    return [{key: row[key] for key in ("clientTtftNs", "stages")} for row in rows]
+
+
+def prefill_cohorts(lean, rows, workers, tail_ns):
+    by_worker = defaultdict(list)
+    for row in rows:
+        if "prefillWorker" in row:
+            by_worker[row["prefillWorker"]].append(row)
+    result = {}
+    for worker in workers:
+        group = by_worker[worker]
+        if not group:
+            continue
+        workload = defaultdict(list)
+        for row in group:
+            prompt, cached = row["promptTokens"], row["cacheReadTokens"]
+            if type(prompt) is not int or type(cached) is not int or not 0 <= cached <= prompt or prompt == 0:
+                workload["unknown"].append(row)
+                continue
+            band = next((ceiling for ceiling in (4096, 16384, 65536) if prompt < ceiling), None)
+            band_name = f"lt-{band}" if band is not None else "gte-65536"
+            hit = "half-or-more" if 2 * cached >= prompt else "less-than-half"
+            workload[f"{band_name}:{hit}"].append(row)
+        cohorts = {}
+        for key, offers in sorted(workload.items()):
+            ordered = sorted(row["stages"]["prefillGenerateNs"] for row in offers)
+            cohorts[key] = {"requests": len(offers), "prefillGenerateP90Ns": ordered[(90 * len(ordered) + 99) // 100 - 1],
+                            "requestsAtOrAboveWholeRunP90": sum(row["clientTtftNs"] >= tail_ns for row in offers)}
+        verdict = check(lean, {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": lean_rows(group)}, "accepted")
+        result[worker] = {"leanVerdict": verdict,
+                          "lifecycleInstanceLabelDiffers": sum(row["prefillLifecycleLabelDiffers"] for row in group),
+                          "requestsAtOrAboveWholeRunP90": sum(row["clientTtftNs"] >= tail_ns for row in group),
+                          "reportedPromptAndCacheBands": cohorts}
+    return result
+
+
 def check(lean, payload, expected):
     with tempfile.TemporaryDirectory(prefix="dyno-glm-c640-") as directory:
         path = Path(directory) / "input.json"
@@ -258,10 +359,12 @@ def audit(args):
             or not datetime.fromisoformat(job["slurm_started_at"]).timestamp() <= start < end
             <= datetime.fromisoformat(job["slurm_ended_at"]).timestamp()):
         raise ValueError("KV pool readbacks must be bounded by the measured client window")
+    worker_logs = prefill_logs(args.prefill_log, args.prefill_peer_log)
+    endpoints = prefill_endpoints(worker_logs) if len(worker_logs) == 4 else {}
     groups, spans = traces(args.trace, outcomes)
-    coverage = correlate(groups, outcomes)
+    coverage, placement = correlate(groups, outcomes, endpoints)
     del groups
-    payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": list(outcomes.values())}
+    payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": lean_rows(outcomes.values())}
     verdict = check(args.lean, payload, "accepted")
     if verdict["details"]["joinedRequests"] != coverage["joined"]:
         raise ValueError("Lean and the trace join disagree about coverage")
@@ -272,7 +375,6 @@ def audit(args):
         "serverTtftNs": 9, "prefillGenerateNs": 8, "decodeGenerateNs": 3, "decodeAdmissionNs": 1,
     }}
     negative = check(args.lean, {**payload, "rows": [control]}, "rejected")
-    worker_logs = prefill_logs(args.prefill_log, args.prefill_peer_log)
     pool_logs = {**worker_logs, "decodeWorker0": args.decode_log}
     return {"schemaVersion": 1, "kind": "glm53-c640-serving-trace-tail", "model": "GLM-5.3", "hardware": "GB300",
             "slurmJobId": JOB, "workflowRunId": RUN, "image": job["image"], "recipeFingerprint": job["recipe_fingerprint"],
@@ -282,6 +384,9 @@ def audit(args):
             "nativeTtftP90Ms": latency["ttft"]["p90"] * 1000, "nativeItlP90Ms": latency["itl"]["p90"] * 1000,
             "nativeTotalTokensPerSecondPerGpu": benchmark["request_metrics"]["throughput"]["per_gpu"]["total_tput_tps"],
             "clientJoinCoverage": coverage, "traceSpanCounts": dict(spans), "crossClockAnchorToleranceMs": 10,
+            "prefillPlacementCoverage": placement,
+            "prefillPlacementCohorts": prefill_cohorts(args.lean, outcomes.values(), worker_logs,
+                                                       verdict["details"]["clientP90Ns"]),
             "configuredPoolRails": {worker: rail_check(path) for worker, path in pool_logs.items()},
             "poolRankWindows": {worker: pool_windows(path, start, end) for worker, path in pool_logs.items()},
             "leanVerdict": verdict, "impossibleIntervalBudgetControl": negative["reason"], "artifactIds": ARTIFACTS,

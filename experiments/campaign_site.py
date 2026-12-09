@@ -424,6 +424,20 @@ def snapshot(state: Path) -> dict:
             hardware_checks.append({"title": "GLM c640 matched capture packet",
                                     "status": "12-node recipes rendered with the archived SRT revision · allocation pending",
                                     "state": "COMPLETED", "collection": "checked", **recorded_receipt(packet_receipt)})
+        cohorts = glm.get("prefillPlacementCohorts", {})
+        if len(cohorts) == 4 and glm.get("prefillPlacementCoverage", {}).get("joined") == details["joinedRequests"]:
+            mislabeled = sum(row["lifecycleInstanceLabelDiffers"] for row in cohorts.values())
+            longest_reads = sorted(cohorts, key=lambda name: glm["poolRankWindows"][name]["maxReadMs"], reverse=True)
+            with_long_reads = [cohorts[name] for name in longest_reads[:2]]
+            tail = sum(row["requestsAtOrAboveWholeRunP90"] for row in cohorts.values())
+            tail_on_pair = sum(row["requestsAtOrAboveWholeRunP90"] for row in with_long_reads)
+            on_pair = sum(row["leanVerdict"]["details"]["joinedRequests"] for row in with_long_reads)
+            hardware_checks.append({"title": "GLM-5.3 physical prefill worker audit",
+                                    "status": (f"{mislabeled:,} lifecycle host labels differed from the receiving endpoint · "
+                                               f"the two workers with longest logged KV reads served "
+                                               f"{on_pair / details['joinedRequests']:.1%} of joined traffic and "
+                                               f"{tail_on_pair / tail:.1%} of its first-token tail"),
+                                    "state": "COMPLETED", "collection": "checked", **recorded_receipt(glm_receipt)})
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"
                                            f"{details['profiledRequests']:,} requests joined · {baseline / 1e9:.3f} s p90 · "

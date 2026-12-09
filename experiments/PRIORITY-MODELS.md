@@ -22,20 +22,23 @@ The completed GB300 AgentX run on 48 GPUs recorded **92,272 profiled requests**,
 
 | Interval removed from each joined request | That interval's p90 | Recomputed first-token p90 across all profiled requests |
 | --- | ---: | ---: |
+| Dynamo prefill admission gate | 1.99 ms | 8.815 s |
 | Dynamo decode admission gate | 1.96 ms | 8.815 s |
 | Decode engine call up to the first output | 541 ms | 7.895 s |
 | Prefill engine call | 6.940 s | 1.440 s |
 
-Lean computes each counterfactual independently from the original client timings. Removing the entire measured decode admission gate changes p90 by about **1 ms**. The prefill interval is an envelope that can include scheduler wait, cache lookup and transfer, and GPU work. The archive cannot divide that interval among those causes per request. Startup log records for four prefill and 32 decode ranks show that the KV pool received the explicit list of four InfiniBand devices even though the process-level UCX environment names the Ethernet interface. [Audit](audit_glm_c640.py) · [Lean arithmetic](../DynamoVerification/ServingTraceTail.lean)
+Lean computes each counterfactual independently from the original client timings. Removing either measured Dynamo admission gate changes p90 by about **1 ms**. The prefill engine interval includes internal scheduling, cache lookup and transfer, and GPU work. The archive cannot divide that interval among those causes per request. Startup log records for four prefill and 32 decode ranks show that the KV pool received the explicit list of four InfiniBand devices even though the process-level UCX environment names the Ethernet interface. [Audit](audit_glm_c640.py) · [Lean arithmetic](../DynamoVerification/ServingTraceTail.lean)
 
-The 16 prefill ranks reported **75,254 pool loads** in windows fully inside the profiled benchmark. Load counts per worker ranged from **17,758 to 20,426**. Average read time was similar across workers, while two workers had much longer maximum read and wait times. Compare ranks on a worker from each group in the next profile. These window maxima have no per-request tail join. [Server logs artifact](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47878035294/artifacts/16173415269)
+The 16 prefill ranks reported **75,254 pool loads** in windows fully inside the profiled benchmark. The audit traced all **92,178** joined requests through the receiving handler to a unique endpoint ID recorded in each physical worker's log. The lifecycle span's host label disagreed with the receiving node for **69,458** requests. Use the receiving endpoint when grouping performance by worker. The checked Dynamo source takes the lifecycle label from the process environment's `HOSTNAME`. [Checked archive](results/glm53-c640-serving-trace-tail.json) · [Dynamo telemetry source](../vendor/dynamo/lib/runtime/src/telemetry.rs)
 
-| Prefill worker | Rank loads | Load-weighted mean read | Max wait / max read |
-| --- | ---: | ---: | ---: |
-| 0 | 18,748 | 199.50 ms | 6.85 s / 11.51 s |
-| 1 | 17,758 | 208.94 ms | 7.94 s / 11.49 s |
-| 2 | 18,322 | 212.91 ms | 0.82 s / 1.69 s |
-| 3 | 20,426 | 204.02 ms | 0.95 s / 1.83 s |
+| Prefill worker | Joined requests | Client p90 TTFT | Rank loads | Load-weighted mean read | Max wait / max read |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 22,720 | 8.619 s | 18,748 | 199.50 ms | 6.85 s / 11.51 s |
+| 1 | 22,483 | 8.851 s | 17,758 | 208.94 ms | 7.94 s / 11.49 s |
+| 2 | 22,326 | 8.451 s | 18,322 | 212.91 ms | 0.82 s / 1.69 s |
+| 3 | 24,649 | 9.086 s | 20,426 | 204.02 ms | 0.95 s / 1.83 s |
+
+Workers 0 and 1 handled **49.0%** of joined requests and **48.9%** of those at or above whole-run first-token p90. Worker 3 had the worst client p90 while its maximum reported KV read stayed below two seconds. The logged KV extrema alone do not justify steering requests away from workers 0 and 1. Compare worker 3 with one of those workers and join reads to exact request attempts before changing placement. The checked receipt includes prompt-length and reported cache-read strata. [Server logs](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47878035294/artifacts/16173415269) · [Worker cohorts](results/glm53-c640-serving-trace-tail.json)
 
 The next matched c640 experiment should record pool lookup and the last required block ready on the prefill side, then distinguish waiting for admission from waiting for the first GPU launch. In the pinned TensorRT-LLM version, `start_load` queues the read, `_drain_loads` waits for the slot's CUDA event and performs the read, and `load_finished` polls the completion. Those boundaries can separate slot availability, transfer work and reporting delay once each rank event carries the request attempt. Keep the 48-GPU layout, exact image, offered trace, acceptance and quality controls fixed. If exposed pool reads dominate, test one pool-placement or overlap change. If runnable prefill waits after its KV is ready, test one admission wake or budget change. Use steady inter-token time as a separate outcome. [Pinned pool adapter](https://github.com/NVIDIA/TensorRT-LLM/blob/095d87ef8f5402c8e436749da04f4b0d28d086bd/tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py#L964) · [Reference recipe](https://github.com/SemiAnalysisAI/InferenceX/pull/5399)
 
