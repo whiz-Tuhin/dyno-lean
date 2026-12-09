@@ -187,7 +187,7 @@ PY
             python3 -B -m experiments.kvcr_returning_turn "${name%-*}" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
         elif [[ $mode == loaded-* || $mode == capacity-* ]]; then
-            python3 -B -m experiments.kvcr_loaded_restore "${mode#loaded-}" http://127.0.0.1:19022 19022 \
+            python3 -B -m experiments.kvcr_loaded_restore "${mode##*-}" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
         else
             python3 -B -m experiments.kvcr_engine_timed http://127.0.0.1:19022 19022 \
