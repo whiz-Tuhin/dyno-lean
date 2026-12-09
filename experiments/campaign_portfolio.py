@@ -140,7 +140,11 @@ def check_digest(track: str) -> str:
                        "experiments/results/kvcr-g3-returning-turn-271604.json", "experiments/results/kvcr-g3-returning-turn-271604-raw.tar.gz",
                        "experiments/results/kvcr-g3-loaded-272112.json", "experiments/results/kvcr-g3-loaded-272112-raw.tar.gz",
                        "experiments/results/kvcr-g3-loaded-batch-invariant-272277.json",
-                       "experiments/results/kvcr-g3-loaded-batch-invariant-272277-raw.tar.gz"):
+                       "experiments/results/kvcr-g3-loaded-batch-invariant-272277-raw.tar.gz",
+                       "experiments/results/kvcr-g3-loaded-batch-invariant-32-272429.json",
+                       "experiments/results/kvcr-g3-loaded-batch-invariant-32-272429-raw.tar.gz",
+                       "experiments/results/kvcr-g3-loaded-batch-invariant-192-272431.json",
+                       "experiments/results/kvcr-g3-loaded-batch-invariant-192-272431-raw.tar.gz"):
             digest.update((ROOT / source).read_bytes())
     return digest.hexdigest()
 

@@ -328,6 +328,16 @@ Lean verified the paired workload, native tier accounting, exact output IDs, and
 
 Jobs `272429` and `272431` repeat that six-round comparison at 32 and 192 requests/s. The low-rate holdout tests whether a latency improvement still recovers on-time responses when the worker has spare capacity. The higher-rate holdout tests whether recomputing competes with other requests for GPU time. Lean checks both on-time counts over the fixed offers and drain-inclusive goodput, so a shorter tail after the last offer alone cannot qualify as more on-time work. [Live status](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
 
+Both holdouts passed the exact-output and storage checks. All 2,160 responses from the three batch-invariant runs matched the corresponding output IDs at 96 requests/s. Every bypass arm recorded zero completed G3 reads.
+
+| Offered requests/s | First-token p90 reduction in the two orders | On-time offers in the two orders |
+| ---: | ---: | --- |
+| 32 | 19.50 ms / 21.11 ms | 120 → 120 / 120 → 120 |
+| 96 | 31.27 ms / 30.05 ms | 115 → 120 / 118 → 120 |
+| 192 | 47.05 ms / 40.72 ms | 110 → 120 / 114 → 120 |
+
+At 32 requests/s the lower latency left on-time goodput at the offered ceiling. At 192 requests/s the two stock controls differed by five on-time requests. The gains of ten and six both cleared that variation. Goodput over the fixed offer window rose from 44.0 and 45.6 to 48.0 on-time requests per allocated GPU-second. Including drain time, it rose **14.37%** and **19.69%**. The 192 requests/s holdout ran on a different Rubin node, so compare each treatment against its stock arm on that allocation. [32 requests/s](results/kvcr-g3-loaded-batch-invariant-32-272429.json) · [192 requests/s](results/kvcr-g3-loaded-batch-invariant-192-272431.json)
+
 #### Excluding disk from lookup inside KVCR
 
 The adapter experiment treats a disk result as a miss. A worker can have a disk copy and a peer hint for the same key. Stock KVCR returns the disk copy before considering a fresh hint, so a caller that rejects that result can recompute a prefix it could still fetch from the peer.

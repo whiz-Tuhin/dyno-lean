@@ -541,6 +541,13 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     loaded_invariant = _kvcr_g3_loaded_check(root, "kvcr-g3-loaded-batch-invariant-272277")
     if loaded_invariant["status"] == "failed":
         failures.append("Archived batch-invariant KVCR comparison check failed")
+    holdout_rates = {32: "272429", 192: "272431"}
+    loaded_holdouts = {
+        rate: _kvcr_g3_loaded_check(root, f"kvcr-g3-loaded-batch-invariant-{rate}-{job}")
+        for rate, job in holdout_rates.items()
+    }
+    if any(result["status"] == "failed" for result in loaded_holdouts.values()):
+        failures.append("An archived fixed-load KVCR holdout check failed")
     sglang_g3 = _kvcr_sglang_g3_check(root)
     if sglang_g3["status"] == "failed":
         failures.append("SGLang G3 reachability or 64-delivery crossover check failed")
@@ -620,6 +627,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "checked_posix_coalescing": coalesce,
         "checked_g3_loaded_archive": loaded_g3,
         "checked_g3_batch_invariant_archive": loaded_invariant,
+        "checked_g3_load_holdouts": loaded_holdouts,
         "checked_sglang_g3_archive": sglang_g3,
         "checked_rubin_staging_archive": rubin_staging,
         "native_guard_wake": wake,

@@ -207,8 +207,9 @@ def collect(state):
 
 def collect_batch_invariant(state, rate=RATE):
     kind = BATCH_INVARIANT_RUNS[rate]
-    tag = f"serving-{kind}" if rate == RATE else "g3-load-holdout"
-    return collect_probe(state, kind=kind, tag=tag, output_tag=kind, files_to_collect=FILES,
+    output = kind.removeprefix("kvcr-")
+    tag = f"serving-{output}" if rate == RATE else "g3-load-holdout"
+    return collect_probe(state, kind=kind, tag=tag, output_tag=output, files_to_collect=FILES,
                          result_name="order.txt", check=inspect, success_status="qualified", max_size=4_194_304)
 
 
