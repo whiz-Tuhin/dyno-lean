@@ -9,6 +9,7 @@ from importlib.machinery import PathFinder, SourceFileLoader
 from pathlib import Path
 
 from .kvcr_loaded_restore import inputs
+from .kvcr_output_isolation import COHORTS
 
 SCHEDULER = "vllm.v1.core.sched.scheduler"
 MANAGER = "vllm.v1.kv_offload.tiering.manager"
@@ -16,7 +17,7 @@ MAX_TRACE_BYTES = 16 * 1024 * 1024
 
 
 class Trace:
-    def __init__(self, directory):
+    def __init__(self, directory, *, group_admission=False):
         self.directory = Path(directory)
         self.sources = {}
         self.offers = {tuple(tokens): ordinal for ordinal, tokens in enumerate(inputs()[3])}
@@ -24,15 +25,19 @@ class Trace:
         self.stream = None
         self.size = 0
         self.truncated = False
+        self.cohorts = {offer: cohort for cohort in COHORTS for offer in cohort} if group_admission else {}
+        self.pending = {}
 
-    def bind(self, request):
+    def ordinal(self, request):
         tokens = request.prompt_token_ids
-        ordinal = self.offers.get(tuple(tokens)) if tokens is not None else None
+        return self.offers.get(tuple(tokens)) if tokens is not None else None
+
+    def bind(self, request, ordinal):
         if ordinal is None:
             return
         if self.stream is None:
             self.stream = (self.directory / f"trace-{os.getpid()}.jsonl").open("x", buffering=1, encoding="ascii")
-            self.record("header", schemaVersion=1, sources=self.sources)
+            self.record("header", schemaVersion=1, sources=self.sources, groupedAdmission=bool(self.cohorts))
         self.requests[request.request_id] = ordinal
         self.record("offer", ordinal=ordinal)
 
@@ -52,8 +57,20 @@ class Trace:
         schedule = cls.schedule
 
         def add(scheduler, request):
-            self.bind(request)
-            return add_request(scheduler, request)
+            ordinal = self.ordinal(request)
+            cohort = self.cohorts.get(ordinal)
+            if cohort is None:
+                self.bind(request, ordinal)
+                return add_request(scheduler, request)
+            if ordinal in self.pending:
+                raise ValueError("Duplicate pending offer in the KVCR diagnostic cohort")
+            self.pending[ordinal] = request
+            # Admit both members in a fixed order, then record the batches vLLM actually chose.
+            if all(offer in self.pending for offer in cohort):
+                for offer in cohort:
+                    member = self.pending.pop(offer)
+                    self.bind(member, offer)
+                    add_request(scheduler, member)
 
         def step(scheduler, *args, **kwargs):
             output = schedule(scheduler, *args, **kwargs)
@@ -137,4 +154,5 @@ class TraceFinder(MetaPathFinder):
 
 
 def install(directory):
-    sys.meta_path.insert(0, TraceFinder(Trace(directory)))
+    grouped = os.environ.get("DYNO_LEAN_KVCR_GROUP_ADMISSION") == "1"
+    sys.meta_path.insert(0, TraceFinder(Trace(directory, group_admission=grouped)))

@@ -8,7 +8,7 @@ runtime=${3:?checked Rhea preflight output directory}
 image_digest=${4:?checked squashfs SHA256}
 model=${5:?pinned calibration checkpoint}
 mode=${6:-calibration}
-case "$mode" in calibration|abba|baab|returning|selective|loaded-32|loaded-96|capacity-96|capacity-trace-96|retry-32|retry-96) ;; *) exit 2 ;; esac
+case "$mode" in calibration|abba|baab|returning|selective|loaded-32|loaded-96|capacity-96|capacity-trace-96|retry-32|retry-96|output-isolation) ;; *) exit 2 ;; esac
 image="$runtime/vllm-v035-arm64.sqsh"
 test "$(uname -m)" = aarch64
 test "$(sha256sum "$stage/inputs.sha256" | cut -d' ' -f1)" = "$expected"
@@ -75,6 +75,10 @@ if sys.argv[1].startswith(('loaded-', 'capacity-', 'retry-')):
     selective = json.loads(Path('/stage/qualified-selective.json').read_bytes())
     assert selective['kind'] == 'kvcr-selective-restore' and selective['leanVerdict']['status'] == 'accepted'
     assert selective['runtimeJobId'] == receipt['runtimeJobId']
+if sys.argv[1] == 'output-isolation':
+    trace = json.loads(Path('/stage/qualified-promotion-trace.json').read_bytes())
+    assert trace['kind'] == 'kvcr-loaded-promotion-trace' and trace['slurmJobId'] == '270223'
+    assert len(trace['rounds']) == 6 and all(arm['leanVerdict']['status'] == 'accepted' for arm in trace['rounds'])
 PY
 fi
 
@@ -84,6 +88,14 @@ elif [[ $mode == returning ]]; then
     rounds=(cold-1:stock restore-2:stock restore-3:stock cold-4:stock)
 elif [[ $mode == selective ]]; then
     rounds=(control-1:stock selective-2:stock selective-3:stock control-4:stock)
+elif [[ $mode == output-isolation ]]; then
+    mapfile -t rounds < <(python3 - <<'PY'
+from experiments.kvcr_output_isolation import ROUNDS
+for name in ROUNDS:
+    print(f'{name}:stock')
+PY
+    )
+    [[ ${#rounds[@]} == 8 ]]
 elif [[ $mode == loaded-* || $mode == capacity-* || $mode == retry-* ]]; then
     mapfile -t rounds < <(python3 - "$mode" <<'PY'
 import sys
@@ -108,6 +120,7 @@ fi
 for round in "${rounds[@]}"; do
     name=${round%%:*}
     arm=${round##*:}
+    test_arm=${name%-*}
     profile=$name
     observer=(KVCR_KEY_HISTORY=1 "DYNO_LEAN_KVCR_HISTORY=/output/$name/history.log")
     if [[ $mode != calibration ]]; then
@@ -128,6 +141,15 @@ for round in "${rounds[@]}"; do
     if [[ $mode == retry-* ]]; then
         observer+=("DYNO_LEAN_KVCR_BUDGET=${name%-*}")
     fi
+    capacity_arm=$test_arm
+    if [[ $mode == output-isolation ]]; then
+        profile=loaded
+        capacity_arm=large
+        filter=control
+        if [[ $test_arm == cold-* ]]; then filter=bypass; fi
+        observer+=("DYNO_LEAN_KVCR_FILTER=$filter")
+        if [[ $test_arm == *-pair ]]; then observer+=(DYNO_LEAN_KVCR_GROUP_ADMISSION=1); fi
+    fi
     directory="/output/$name"
     mkdir -p "$directory/discovery" "$directory/prometheus"
     export PYTHONPATH="/runner:/runtime/overlay/$arm:/runtime/overlay/common"
@@ -136,7 +158,7 @@ for round in "${rounds[@]}"; do
     if [[ $mode != calibration ]]; then
         python3 -B /runner/probe.py /runtime/packet.json "$arm" /runtime/overlay > "$directory/probe.json"
     fi
-    config=$(python3 - "$profile" "${name%-*}" <<'PY'
+    config=$(python3 - "$profile" "$capacity_arm" <<'PY'
 import json
 import sys
 from experiments.kvcr_engine_calibration import SLOTS
@@ -178,7 +200,7 @@ PY
             fi
         }
         trap stop EXIT
-        if [[ $mode == capacity-trace-96 ]]; then
+        if [[ $mode == capacity-trace-96 || $mode == output-isolation ]]; then
             trace_dir=$(mktemp -d /dev/shm/dyno-lean-kvcr-trace.XXXXXXXX)
             observer+=("DYNO_LEAN_KVCR_TRACE=$trace_dir")
             trace_options+=(--capture-token-ids)
@@ -205,6 +227,9 @@ PY
         elif [[ $mode == returning || $mode == selective ]]; then
             python3 -B -m experiments.kvcr_returning_turn "${name%-*}" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
+        elif [[ $mode == output-isolation ]]; then
+            python3 -B -m experiments.kvcr_output_isolation "$test_arm" http://127.0.0.1:19022 19022 \
+                "$directory/prometheus" "$directory" "$frontend" "$worker"
         elif [[ $mode == loaded-* || $mode == capacity-* || $mode == retry-* ]]; then
             python3 -B -m experiments.kvcr_loaded_restore "${trace_options[@]}" "${mode##*-}" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
@@ -214,7 +239,7 @@ PY
         fi
         grep -E 'Using.*TRITON_ATTN.*backend|attention[[:space:]]*\|.*\|[[:space:]]*TRITON_ATTN[[:space:]]*\|' \
             "$directory/worker.log" > "$directory/backend.txt" || true
-        if [[ $mode == selective || $mode == loaded-* || $mode == capacity-* || $mode == retry-* ]]; then
+        if [[ $mode == selective || $mode == loaded-* || $mode == capacity-* || $mode == retry-* || $mode == output-isolation ]]; then
             grep '^DYNO_LEAN_KVCR_POLICY ' "$directory/worker.log" > "$directory/policy.txt"
         fi
         if [[ $mode == retry-* ]]; then

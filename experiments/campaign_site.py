@@ -41,6 +41,9 @@ from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as 
 from .collect_kvcr_loaded_restore import BUDGET as KVCR_BUDGET
 from .collect_kvcr_loaded_restore import CAPACITY as KVCR_CAPACITY
 from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED, collect as collect_kvcr_loaded, tracker_name as kvcr_loaded_tracker
+from .collect_kvcr_output_isolation import KIND as KVCR_OUTPUT_ISOLATION
+from .collect_kvcr_output_isolation import TRACKER as KVCR_OUTPUT_ISOLATION_TRACKER
+from .collect_kvcr_output_isolation import collect as collect_kvcr_output_isolation
 from .collect_kvcr_promotion_trace import KIND as KVCR_PROMOTION_TRACE
 from .collect_kvcr_promotion_trace import TRACKER as KVCR_PROMOTION_TRACE_TRACKER
 from .collect_kvcr_promotion_trace import collect as collect_kvcr_promotion_trace
@@ -118,6 +121,32 @@ def early_receive_arm_summary(row: dict) -> dict:
 
 def recorded_receipt(name: str) -> dict:
     return {"receiptUrl": f"{RECEIPT_ROOT}/{name}"} if (campaign_dashboard.RESULTS / name).is_file() else {}
+
+
+def kvcr_output_isolation_snapshot(state: Path) -> dict | None:
+    job = cluster_job(state, KVCR_OUTPUT_ISOLATION_TRACKER)
+    if not job:
+        return None
+    descriptor = campaign_dashboard.read_json(state / KVCR_OUTPUT_ISOLATION_TRACKER)
+    collection = descriptor.get("collection", "pending")
+    row = {"title": "Rhea KVCR output isolation", **job, "collection": collection,
+           "sourceBudgetJobId": descriptor["sourceBudgetJobId"]}
+    status = f"Output isolation Slurm {job['jobId']} {job['state'].lower()}"
+    if collection == "checked":
+        path = state / KVCR_OUTPUT_ISOLATION / str(job["jobId"]) / "result.json"
+        try:
+            payload = path.read_bytes()
+            receipt = json.loads(payload) if hashlib.sha256(payload).hexdigest() == descriptor.get("resultSha256") else {}
+        except (OSError, ValueError):
+            receipt = {}
+        if receipt.get("slurmJobId") == job["jobId"]:
+            row["diagnostic"] = receipt
+            cells = receipt["leanVerdict"]["details"]["cells"]
+            realized = sum(cell["cacheMatched"] and cell["batchMatched"] for cell in cells)
+            status = f"Output isolation Slurm {job['jobId']} matched {realized} of {len(cells)} cache and batch controls"
+    elif collection == "unqualified":
+        status = f"Output isolation Slurm {job['jobId']} did not pass capture checks"
+    return {**row, "status": status, **recorded_receipt(f"{KVCR_OUTPUT_ISOLATION}-{job['jobId']}.json")}
 
 
 def kvcr_failover_snapshot() -> dict | None:
@@ -1175,6 +1204,14 @@ def snapshot(state: Path) -> dict:
             summary["p95ChangeMs"] = {metric: {phase: [round(value, 3) if value is not None else None for value in values]
                 for phase, values in phases.items()} for metric, phases in pair["p95ChangeMs"].items()}
             name = f"{prefix}pair-{'-'.join(pair['jobs'])}.json"
+            receipt = recorded_receipt(name)
+            if receipt and "shuffledArrivalTtftCrossings" in summary:
+                # Keep per-offer predecessor evidence in the linked benchmark receipt.
+                summary["shuffledArrivalTtftCrossings"] = {
+                    order: [{key: value for key, value in contrast.items() if key != "predecessorCells"}
+                            for contrast in contrasts]
+                    for order, contrasts in summary["shuffledArrivalTtftCrossings"].items()
+                }
             if prefix == DEVICE_COHORT:
                 for order, job_id in zip(("abba", "baab"), pair["jobs"], strict=True):
                     clock = read(campaign_dashboard.RESULTS / f"{prefix}ingress-{order}-{job_id}.json")
@@ -1189,7 +1226,7 @@ def snapshot(state: Path) -> dict:
                         timing["pairedChangeMs"] = clock["pairedChangeMs"]
                         timing["offersWithEarlierDeviceKernel"] = clock["offersWithEarlierDeviceKernel"]
             hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
-                                    "result": summary, **recorded_receipt(name)})
+                                    "result": summary, **receipt})
     for prefix, title in (
         (SGLANG_GRAPH, "GB300 SGLang decode-only CUDA graphs"),
         (SGLANG_COMPACT_SERVING, "GB300 SGLang decode-only CUDA graphs with nine-slot capture"),
@@ -2206,6 +2243,9 @@ def snapshot(state: Path) -> dict:
         elif collection == "unqualified":
             status = "Capture did not pass the serving comparison checks"
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
+    isolation = kvcr_output_isolation_snapshot(state)
+    if isolation:
+        hardware_checks.append(isolation)
     loaded_studies = [(rate, drained, False, False) for rate in KVCR_LOAD_RATES for drained in (False, True)]
     loaded_studies += [(96, True, True, False), *((rate, True, False, True) for rate in KVCR_LOAD_RATES)]
     for rate, drained, capacity, budget in loaded_studies:
@@ -2267,6 +2307,8 @@ def snapshot(state: Path) -> dict:
                         pairs = diagnostic.get("digestComparisons", [])
                         if pairs and pairs[0].get("differentOutputDigests"):
                             status = "All offers completed · output digests differed even between stock runs"
+        if isolation and budget and job["jobId"] == isolation["sourceBudgetJobId"]:
+            status += f" · {isolation['status']}"
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
     if job := cluster_job(state, KVCR_PROMOTION_TRACE_TRACKER):
         descriptor = campaign_dashboard.read_json(state / KVCR_PROMOTION_TRACE_TRACKER)
@@ -2499,6 +2541,7 @@ def main() -> None:
                       *((f"KVCR promotion budget at {rate} requests/s",
                          partial(collect_kvcr_loaded, rate=rate, drained=True, budget=True)) for rate in KVCR_LOAD_RATES),
                       ("KVCR promotion trace", collect_kvcr_promotion_trace),
+                      ("KVCR output isolation", collect_kvcr_output_isolation),
                       ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
 

@@ -8,6 +8,7 @@ import DynamoVerification.KvcrG2Allocation
 import DynamoVerification.KvcrReturningTurn
 import DynamoVerification.KvcrPromotionTrace
 import DynamoVerification.KvcrPromotionBudget
+import DynamoVerification.KvcrOutputIsolation
 import DynamoVerification.AffinityEngineAncestry
 import DynamoVerification.AffinityResetWire
 import DynamoVerification.RubinBudgetCrossover
@@ -59,6 +60,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-kvcr-returning-turn <receipt.json>" ++
   " | dyno-lean check-kvcr-promotion-trace <receipt.json>" ++
   " | dyno-lean check-kvcr-promotion-budget <receipt.json>" ++
+  " | dyno-lean check-kvcr-output-isolation <receipt.json>" ++
   " | dyno-lean check-kvcr-eviction-claim <receipt.json>" ++
   " | dyno-lean check-kvcr-tier-metadata <receipt.json>" ++
   " | dyno-lean generate-slot-tests <depth> | dyno-lean generate-slot-routing-tests <depth>"
@@ -156,6 +158,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrPromotionTrace.check
   | ["check-kvcr-promotion-budget", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrPromotionBudget.check
+  | ["check-kvcr-output-isolation", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrOutputIsolation.check
   | ["check-kvcr-eviction-claim", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkEvictionClaim
   | ["check-kvcr-tier-metadata", path] =>

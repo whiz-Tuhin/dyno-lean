@@ -7,9 +7,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from experiments.collect_kvcr_loaded_restore import checked_serving, summarize
+from experiments.collect_kvcr_output_isolation import contrasts
+from experiments.collect_kvcr_output_isolation import (
+    lean_check as check_output_isolation,
+)
 from experiments.collect_kvcr_promotion_trace import lean_check
 from experiments.kvcr_g2_single_slot import CHECKER
 from experiments.kvcr_loaded_restore import ARM_ORDER, G2_SLOTS, OFFERS, inputs
+from experiments.kvcr_output_isolation import ARMS as OUTPUT_ARMS
+from experiments.kvcr_output_isolation import COHORTS, setup_inputs
 from experiments.kvcr_promotion_budget import bound_promotions
 
 
@@ -110,3 +116,26 @@ class LoadedRestoreTests(unittest.TestCase):
             self.assertEqual(check(0)["details"], {"limited": 2})
             attempts[3]["calledAllocator"] = True
             self.assertEqual(check(1)["reason"], "kvcr_budget_reservation_mismatch")
+
+    def test_output_isolation_requires_realized_batches_in_both_repeats(self):
+        widths, _, _ = setup_inputs()
+
+        def cohort(arm, offers):
+            width = widths[offers[0]]
+            warm = arm.startswith("warm-")
+            computed = 32 if warm else width + 32
+            if arm.endswith("-pair"):
+                batches = [[[i, computed] for i in offers], [[i, 1] for i in offers]]
+            else:
+                batches = [step for i in offers for step in ([[i, computed]], [[i, 1]])]
+            return {"offers": offers, "prefixTokens": width, "outputIds": [[13, 715 if warm else 17], [11, 220]],
+                    "scheduled": batches, "computedPromptTokens": 2 * computed, "externalPromptTokens": 2 * width if warm else 0,
+                    "gpuCachedPromptTokens": 0, "localRestoredBlocks": width // 32 if warm else 0,
+                    "tierReadBytes": (width // 32) * 7_340_032 if warm else 0}
+
+        rounds = [{"arm": arm, "cohorts": [cohort(arm, offers) for offers in COHORTS]} for arm in OUTPUT_ARMS]
+        rounds[3]["cohorts"][0]["scheduled"][1] = [[33, 1]]
+        results = contrasts(check_output_isolation(rounds)["details"]["cells"])
+        self.assertEqual(results[0]["contrasts"]["cacheAtBatchOne"]["status"], "different")
+        self.assertEqual(results[0]["contrasts"]["cacheAtBatchTwo"]["status"], "insufficientMatchedRepeats")
+        self.assertEqual(results[1]["contrasts"]["cacheAtBatchTwo"]["status"], "different")

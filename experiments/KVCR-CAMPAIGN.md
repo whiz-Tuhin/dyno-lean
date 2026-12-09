@@ -531,3 +531,18 @@ Rhea job `270363` compared stock and bounded retries at 96 requests/s with the o
 | Bounded then stock | 1,736 → 996 | 1,536 → 21,248 | 223 → 110 |
 
 The bounded policy cut physical copies by **11.5% and 42.6%** at the same staging size. All 720 offers completed. Time to first token moved in different directions across the two pairs. The serving check also found a second-token difference on offer 97 in the stock-to-stock comparison and in both matched comparisons. Offer 33 differed in one matched pair. These effects leave the 96 requests/s goodput result unqualified. [Retry benchmark diagnostic](results/kvcr-loaded-promotion-budget-diagnostic-270363.json) · [Native offers and metrics](results/kvcr-loaded-promotion-budget-diagnostic-270363-raw.tar.gz)
+
+At 32 requests/s, job `270388` passed the exact-output gate and Lean scored all 720 offers within both latency limits. The six rounds each read **1,280 blocks** and reused **81,920 prompt tokens**, with zero failed reservations. The first-token p90 changes were **−1.24 and +0.31 ms**, within the **2.70 ms** stock-to-stock movement. Goodput stayed near **8.00 qualified requests per allocated GPU-second**, with paired changes smaller than stock-to-stock movement. The two-reservation policy preserved lower-load cache reuse in this fixture. [Checked holdout](results/kvcr-loaded-promotion-budget-270388.json) · [Native holdout records](results/kvcr-loaded-promotion-budget-270388-raw.tar.gz)
+
+### Which condition moves the second token?
+
+On Rhea, job `270512` replays the exact prompt token IDs for offers 33 and 97. Each target has a companion with the same prefix length and a different prompt. Every fresh worker starts with the same four seeds and the same churn, with 448 MiB of host staging and 2,048 KVCR slots. The cold arm skips secondary lookup through vLLM's tier filter and the warm arm uses the stock filter. The paired arm admits both cohort members together in a fixed order. The solo arm waits for one to complete before offering the other. All four conditions run again in reverse order. [Replay driver](kvcr_output_isolation.py) · [Native observer](kvcr_promotion_trace.py)
+
+| Factor to isolate | Keep fixed | Compare |
+| --- | --- | --- |
+| Cache reuse | Actual batch of one | Cold solo and warm solo |
+| Cache reuse | Actual batch of two | Cold pair and warm pair |
+| Batch membership | Prompt recomputation | Cold solo and cold pair |
+| Batch membership | Measured prefix reuse | Warm solo and warm pair |
+
+Lean verifies the actual scheduled request IDs, their order and token counts through prefill and the next decode step, and the per-cohort native cache counters. A paired HTTP submission only qualifies as a two-request cell when both requests reached the same GPU batches. The collector compares exact output IDs only when both sides have two realized repeats. If outputs vary within one condition, it reports that variation. These probes isolate hypotheses for the two prompts and use an admission observer, so they supply output evidence for the serving gate. [Lean checker](../DynamoVerification/KvcrOutputIsolation.lean) · [Live dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)

@@ -19,7 +19,7 @@ def qualify(module, mode):
 
     def create_context(req, scheduler):
         context = create(req, scheduler)
-        if mode == "selective" and 0 < req.num_prompt_tokens <= MAX_PROMPT_TOKENS:
+        if mode == "bypass" or (mode == "selective" and 0 < req.num_prompt_tokens <= MAX_PROMPT_TOKENS):
             tiers = getattr(scheduler.manager, "secondary_tiers", ())
             params = context.kv_transfer_params or {}
             if (len(tiers) == 1 and tiers[0].tier_type == "kvcr" and module.KV_LOAD_TIERS_KEY not in params
@@ -60,6 +60,6 @@ class PolicyFinder(MetaPathFinder):
 
 
 def install(mode):
-    if mode not in ("control", "selective"):
+    if mode not in ("control", "selective", "bypass"):
         raise ValueError("Invalid KVCR policy experiment mode")
     sys.meta_path.insert(0, PolicyFinder(mode))
