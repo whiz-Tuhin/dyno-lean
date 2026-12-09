@@ -2,6 +2,8 @@
 
 The next hardware comparisons target frontier serving stacks. Qwen3-0.6B isolated the CUDA graph problem and established a repeatable regression fixture. The Qwen3-8B holdout and lighter vLLM probe are available as calibration tools. Compare frontier models on their own pinned engines, workload, precision, drafter, and quality contracts. [Checked Qwen serving result](SGLANG-COMPACT-SERVING.md#checked-full-load-gb300-gain)
 
+The [KVCR transfer matrix](KVCR-CAMPAIGN.md#what-carries-over-to-the-priority-model-sweep) specifies how to reuse the disk admission and current-attempt checks in Kimi, GLM-5.3, and Muse Spark Open. GLM uses TensorRT-LLM's KV pool and the audited Kimi vLLM configuration uses Mooncake. Each requires its own live transport evidence and same-stack comparison.
+
 ## December 8 priorities from SemiAnalysis and Artificial Analysis
 
 The evening SemiAnalysis agendas put Kimi GB300 and full GLM-5.3 in active competitive response, prioritize a Muse Rubin refresh, and add Amazon Ergo. The recap favors Rubin when capacity forces a choice and puts Ergo ahead of Qwen 3.8. Qwen 3.8 deprecation is proposed and MiniMax M4 remains under evaluation. The DeepSeek AgentX GB300 NVFP4 refresh is distinct from the Artificial Analysis AgentPerf v2 campaign. [SemiAnalysis per-model agenda](https://nvidia.slack.com/archives/C0BKMFSBCKY/p1796780357643619) · [Capacity and product guidance](https://nvidia.slack.com/archives/C0BKMFSBCKY/p1796780178261599) · [Artificial Analysis v2 actions](https://nvidia.slack.com/archives/C0AC8DE6YPM/p1796768018031809)

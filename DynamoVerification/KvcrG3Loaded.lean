@@ -42,6 +42,8 @@ private structure Receipt where
   allocatedGpus : Nat
   prefixWidths : Array Nat
   rounds : Array Round
+  batchInvariant : Option Bool
+  nativeReadPolicy : Option Bool
   deriving FromJson
 
 private def qualifies (receipt : Receipt) (row : Offer) : Bool :=
@@ -115,7 +117,10 @@ def check (json : Json) : Verdict :=
   match fromJson? json with
   | .error reason => invalidInput reason
   | .ok (receipt : Receipt) =>
-    if receipt.schemaVersion != 1 || receipt.kind != "kvcr-g3-loaded" || ![32, 96, 192].contains receipt.offeredRps ||
+    let kindMatches := if receipt.nativeReadPolicy == some true then
+      receipt.kind == "kvcr-g3-loaded-native-policy" && receipt.batchInvariant == some true && receipt.offeredRps == 192
+      else receipt.kind == "kvcr-g3-loaded"
+    if receipt.schemaVersion != 1 || !kindMatches || ![32, 96, 192].contains receipt.offeredRps ||
         receipt.blockBytes != 7340032 || receipt.allocatedGpus == 0 || receipt.ttftSloNs != 100000000 ||
         receipt.completionSloNs != 250000000 then
       invalidInput "expected the pinned fixed-offer G3 load comparison"

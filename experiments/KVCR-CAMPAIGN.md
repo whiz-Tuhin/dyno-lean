@@ -13,6 +13,18 @@ Each change has a local KVCR branch and a reproducible patch in this repository.
 | Short POSIX reads | Inject a truncated read in native delivery and verify the failure, partial destination bytes, claim retirement and ability to close. Mixed host/disk requests must still deliver the host block. |
 | Peer delivery CPU | Change a single hot-path step and qualify it on real UCX transfers. Require exact data and measure matched stock drift before claiming a gain. |
 
+### What carries over to the priority-model sweep
+
+The one-worker Qwen3-0.6B run is a calibration for disk admission. Its prefixes were 256 or 768 tokens and its disk tier was a Lustre POSIX file. Frontier models can spend more GPU time recomputing a prefix and can read KV from peer GPUs or host memory while other GPU work runs. Measure the restore time on the critical path and the extra prefill work caused by recomputing. Both costs depend on prefix length, load, the actual cache tier, and available overlap. Keep hardware, offered requests, drafter, acceptance mode, and output checks fixed within a pair. [Model sweep and benchmark priorities](PRIORITY-MODELS.md)
+
+| Existing workstream | Experiment that transfers |
+| --- | --- |
+| Kimi K3.1 Pro GB300 AgentX | Preserve the drafter at the existing comparison point. The audited vLLM stack uses Mooncake, where zero external tokens can mean a real miss, transport failure, or no lookup. Reuse the lookup and ready-to-first-GPU checks before testing a placement change. Measure whether balanced prefill reduces the queue or just loses usable cache. [Kimi workstream](KIMI-COLD-PREFILL.md) · [Competitive DFlash comparison](https://nvidia.slack.com/archives/C0AMFBS39E3/p1796629167486859) |
+| Full GLM-5.3 GB300 AgentX | On the pinned 48-GPU c640 TensorRT-LLM baseline, separate exposed pool read time from attention work. The archive contains 60,674 long, cache-heavy offers. Use the staged matched peer-read overlap comparison only when real overlap is present and join the same offers to GPU issue and TTFT. The native transport in this recipe uses host memory and peer transfers across four InfiniBand rails. [Archive and staged comparator](PRIORITY-MODELS.md#glm-53-c640-archive-points-to-prefill-first) · [Reference recipe](https://github.com/SemiAnalysisAI/InferenceX/pull/5399) |
+| Muse Spark Open Rubin AgentX | Reuse a clean Rhea or Hecate trace near the targeted interactivity point. Periodic host stalls reproduced in standalone TensorRT-LLM on RapLab. First measure how much cache or queue wait is exposed on a clean site. Advance a placement test only if the delay recurs on the same scheduled offers. [Muse workstream](PRIORITY-MODELS.md#highest-priority-comparisons) · [Host stall reproduction](https://nvidia.slack.com/archives/C09NAK85FCJ/p1796698323451459) |
+
+The Guard and short-read correctness findings apply to the KVCR paths that reproduced them, independent of checkpoint. The short-read patch is gated to its tested NIXL backend. The size of the Qwen serving effect is specific to its load and cache geometry. We have zero matched frontier-model serving gains attributable to this KVCR policy so far.
+
 | KVCR revision | Change | Verified boundary |
 | --- | --- | --- |
 | `4efd043` | Stock checkout | Public `main` verified on December 9, 2026 |
@@ -382,7 +394,14 @@ The local replay drove the actual vLLM methods and a real KVCR client over POSIX
 
 An independent replay also found a boundary for the strict policy. With opportunistic lookup disabled, a local hit later spilled to disk and strict delivery fell through to a peer that had advertised a different key. The peer returned the requested bytes despite the preceding remote lookup excluding that source. Candidate promotion requires a per-key eligibility check at strict delivery and a native loopback replay to verify it.
 
-Rhea job `272593` compares the real patched API and adapter with disk reads enabled and disabled. It reuses the 192 requests/s workload with Qwen3-0.6B and holds the sources and serving settings constant. Earlier runs used a lookup-time experiment hook. This trial uses the real connector flag and only instruments the untimed priming boundary. Its single-worker result measures the cost of disk admission. A separate forced eviction with an active remote peer is needed to exercise the new peer boundary in full serving.
+Completed Rhea job `272593` used the real patched KVCR and vLLM sources in both arms. The connector flag changed at 192 requests/s on the Qwen3-0.6B workload. Lean checked 720 offer outputs, productive baseline reuse, and zero disk reads in both bypass arms. [Checked result](results/kvcr-g3-loaded-native-policy-272593.json) · [Raw run](results/kvcr-g3-loaded-native-policy-272593-raw.tar.gz)
+
+| Pair, restore → bypass | Client p90 TTFT | Offers meeting both SLOs | On-time offers per allocated GPU-second |
+| --- | ---: | ---: | ---: |
+| Forward | 94.81 → 45.59 ms | 111 → 120 | 38.78 → 45.82 |
+| Reverse | 108.00 → 44.15 ms | 98 → 120 | 33.17 → 45.85 |
+
+The unchanged restore arms moved by 12 on-time offers, larger than the nine-offer delta in the forward comparison. The run reproduces the first-token direction with the native connector. It leaves the goodput gain inconclusive under the predeclared drift gate. A separate forced eviction with an active remote peer is needed to exercise the new peer boundary in full serving.
 
 ## When disk recovery hands back someone else's data
 
@@ -414,7 +433,7 @@ The reader asked for 64 pages from a disposable file truncated to 12 pages. The 
 
 The private candidate recognizes a terminal backend error only after NIXL 1.5.0 Linux AIO accepts the read. It waits for native release before retiring the claim. In three matched replays, the candidate reported one failed entry, reused the destination for exact bytes with a different pattern and shut down cleanly. The mixed UCX and POSIX request preserved its successful host-memory result. A fourth targeted replay forced the first release attempt to fail. Lean verified one live handle, one live claim and zero public completions until release succeeded. [Patch](patches/kvcr-g3-posix-short-read.patch) · [Native reproducer](kvcr_posix_short_read.py) · [Lean verdict](results/kvcr-posix-short-read-cleanup.json) · [Raw arms and suite log](results/kvcr-posix-short-read-cleanup-raw.tar.gz)
 
-The full KVCR unit suite passed 960 tests with one skipped. This repair qualifies for the pinned Linux AIO backend on x86. Other NIXL releases and storage backends still take the conservative path. The current Rubin serving runtime uses NIXL 1.5.2, so this repair needs a separate source and native qualification there.
+The full KVCR unit suite passed 960 tests with one skipped. This repair qualifies for the pinned Linux AIO backend on x86. Other NIXL releases and storage backends still take the conservative path. The current Rubin serving runtime uses NIXL 1.5.2. Its Linux AIO implementation changed how it handles a partial completion, so we need a separate native fault qualification before enabling the repair there. [NIXL release source comparison](https://github.com/ai-dynamo/nixl/compare/v1.5.0...v1.5.2)
 
 ### KVCR read planning for uniform disk slots
 

@@ -213,15 +213,15 @@ def inspect(files, job, runtime):
     gpus = [line for line in files["gpus.csv"].decode().splitlines() if line.strip()]
     if not gpus or len(set(gpus)) != len(gpus):
         raise ValueError("The allocation did not record distinct GPU identities")
-    capture = {"kind": KIND, "schemaVersion": 1, "offeredRps": rate, "blockBytes": BLOCK_BYTES,
+    capture = {"kind": kind, "schemaVersion": 1, "offeredRps": rate, "blockBytes": BLOCK_BYTES,
                "ttftSloNs": TTFT_SLO_NS, "completionSloNs": COMPLETION_SLO_NS, "allocatedGpus": len(gpus),
-               "prefixWidths": widths, "rounds": rounds}
+               "prefixWidths": widths, "rounds": rounds,
+               **({"batchInvariant": True} if invariant else {}),
+               **({"nativeReadPolicy": True, "nativeSources": sources} if native else {})}
     verdict = checked(capture)
     details = verdict["details"]
     qualified = details["qualityMatches"] and details["storageEngaged"] and details["creditedReuseInEveryRestore"]
-    return {**capture, "kind": kind, "jobId": job["jobId"], "adapterSha256": adapters.pop(),
-            **({"batchInvariant": True} if invariant else {}),
-            **({"nativeReadPolicy": True, "nativeSources": sources} if native else {}),
+    return {**capture, "jobId": job["jobId"], "adapterSha256": adapters.pop(),
             "scope": "fixed real Dynamo/vLLM offers with pre-verified disk keys and priming history disabled in the measured window",
             "filesystem": json.loads(files["storage.json"])["filesystems"][0]["fstype"],
             "phase": "complete", "status": "qualified" if qualified else "diagnostic",

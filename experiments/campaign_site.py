@@ -2428,6 +2428,9 @@ def snapshot(state: Path) -> dict:
                     status += " · matched on-time counts " + " / ".join(paired_counts)
                 if details["goodputGainBeyondControlDrift"] and details.get("onTimeCountGainBeyondControlDrift", True):
                     status += " · gain passed Lean and stock drift checks"
+                elif kind == KVCR_G3_NATIVE_POLICY:
+                    drift = details["sameBuildOnTimeCountDrift"]
+                    status += f" · inconclusive goodput against a {drift}-offer stock drift"
             elif measured["status"] == "diagnostic":
                 comparisons = measured["comparisons"]
                 pairs = comparisons["pairs"]
