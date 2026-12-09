@@ -12,6 +12,7 @@ from experiments.check_glm_c640_prefill_attribution import (
 )
 from experiments.check_glm_pair_witness import LEAN
 from experiments.check_glm_prefill_trace import MARKER, join
+from experiments.glm_c640_profile_window import NS, check_profile_window
 from experiments.qualify_glm_nsys_prefill import write_fixture
 from experiments.stage_glm_prefill_trace import MOVER
 
@@ -42,6 +43,16 @@ class GlmPrefillAttributionTest(unittest.TestCase):
                                                                    "decodeGenerateNs": 12, "decodeAdmissionNs": 2}},
                          "offer-cold": {"clientTtftNs": 90, "stages": None}}
         self.attempts = {(TRACE, "dynamo-a"): {"externalId": "offer-a", "host": HOST, "prefillSpanId": "f" * 16}}
+
+    def test_profile_delay_must_cover_measurement_for_each_worker_launch(self):
+        plan = {"kind": "glm-c640-profile-window", "archivedJobId": "48819", "concurrency": 640,
+                "slurmStartUnixNs": 10 * NS, "measuredStartUnixNs": 80 * NS, "measuredEndUnixNs": 140 * NS,
+                "firstEngineInitUnixNs": {str(worker): (20 + worker) * NS for worker in range(4)},
+                "delaySecs": 75, "durationSecs": 15}
+        self.assertEqual(check_profile_window(plan, 75, 15)["3"], [5 * NS, 33 * NS])
+        for delay in (60, 104):
+            with self.subTest(delay=delay), self.assertRaisesRegex(ValueError, "does not fit entirely"):
+                check_profile_window({**plan, "delaySecs": delay}, delay, 15)
 
     def test_ambiguous_or_unrelated_attempt_cannot_contribute_a_rank_wait(self):
         for trace_id, span_id, host in (("c" * 32, "f" * 16, HOST), (TRACE, "c" * 16, HOST),

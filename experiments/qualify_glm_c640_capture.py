@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 import yaml
 
 from dynosim.capture import json_bytes
+from .glm_c640_profile_window import check_profile_window
 from .prepare_glm_c640_capture import PHASES, PROFILE_ROOT, read_baseline
 from .stage_glm_prefill_trace import GRPC, TRANSFER_ENV
 
@@ -96,6 +97,14 @@ def qualify(packet, baseline_path):
             raise ValueError(f"capture packet checksum mismatch for {name}")
     baseline = read_baseline(baseline_path)
     configs = {phase: yaml.safe_load((packet / f"{phase}.yaml").read_bytes()) for phase in PHASES}
+    delay, duration = manifest["profileDelaySecs"], manifest["profileDurationSecs"]
+    if configs["gpu-profile"].get("profiling") != {"type": "nsys-time", "delay_secs": delay,
+                                                   "duration_secs": duration, "benchmark_duration_secs": 3600}:
+        raise ValueError("the GPU profiling recipe differs from the declared window and measured workload duration")
+    window_check = {}
+    if "profile-window.json" in manifest["fileSha256"]:
+        window = json.loads((packet / "profile-window.json").read_bytes())
+        window_check["profileWindowBoundsRelativeToMeasuredStartNs"] = check_profile_window(window, delay, duration)
     observe_transfers = manifest.get("nativeTransferObservations", False)
     if any(not same_serving(config, baseline, phase, observe_transfers=observe_transfers)
            for phase, config in configs.items()):
@@ -110,7 +119,7 @@ def qualify(packet, baseline_path):
             "phases": manifest["phases"], "allocation": manifest["allocation"],
             "identicalStockControls": configs["stock-before"] == configs["stock-after"],
             "matchedServingAndWorkload": True, "acceptedDraftSettingDriftRejected": True,
-            "profileDurationSecs": manifest["profileDurationSecs"], "loader": loader_fixture(template)}
+            "profileDurationSecs": duration, "loader": loader_fixture(template), **window_check}
 
 
 def main():

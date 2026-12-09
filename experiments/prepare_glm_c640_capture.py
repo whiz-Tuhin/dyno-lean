@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import yaml
 
 from dynosim.capture import json_bytes
+from .glm_c640_profile_window import check_profile_window
 from .stage_glm_prefill_trace import REVISION, TRANSFER_ENV, stage
 
 
@@ -82,10 +83,16 @@ def prepare(args):
     if args.delay_secs < 0 or args.duration_secs <= 0:
         raise ValueError("the launch-relative profile window must have nonnegative delay and positive duration")
     mover = getattr(args, "mover", None)
+    window_path = getattr(args, "profile_window_plan", None)
+    window = json.loads(window_path.read_bytes()) if window_path else None
+    if window is not None:
+        check_profile_window(window, args.delay_secs, args.duration_secs)
     configs = recipes(read_baseline(args.baseline), args.mounted_packet, args.delay_secs, args.duration_secs,
                       args.pythonpath_tail, observe_transfers=mover is not None)
     args.output.mkdir(parents=True, exist_ok=False)
     stage(args.source, args.output / "overlay", mover=mover)
+    if window is not None:
+        (args.output / "profile-window.json").write_bytes(json_bytes(window))
     record = {"schemaVersion": 1, "kind": "glm-c640-capture-packet", "sourceRevision": REVISION,
               "archivedConfigSha256": BASELINE_SHA, "identity": configs["stock-before"]["identity"],
               "phases": list(PHASES), "mountedPacket": str(args.mounted_packet),
@@ -104,6 +111,7 @@ def main():
     parser.add_argument("--duration-secs", type=int, required=True)
     parser.add_argument("--pythonpath-tail", default="", help="original in-image PYTHONPATH if it is nonempty")
     parser.add_argument("--mover", type=Path, help="pinned stock NIXL mover for transfer timing")
+    parser.add_argument("--profile-window-plan", type=Path, help="checked worker-relative delay evidence")
     args = parser.parse_args()
     print(json.dumps(prepare(args), sort_keys=True))
 
