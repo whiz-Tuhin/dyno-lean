@@ -118,7 +118,11 @@ def summarize(capture, verdict):
     def compare(ref, candidate):
         base, new = rows[ref], rows[candidate]
         metrics = ("goodputPerAllocatedGpuSecond", "offerTtftP90Ms", "offerCompletionP90Ms", "onTime", "diskReadBlocks")
+        different_outputs = [index for index, (before, after) in enumerate(zip(
+            capture["rounds"][ref]["offers"], capture["rounds"][candidate]["offers"], strict=True))
+                             if before["outputIds"] != after["outputIds"]]
         return {"referenceRound": ref + 1, "candidateRound": candidate + 1,
+                "outputDifferences": [{"ordinal": index, "prefixWidth": widths[index]} for index in different_outputs],
                 "delta": {name: new[name] - base[name] if new[name] is not None and base[name] is not None else None
                           for name in metrics}}
 

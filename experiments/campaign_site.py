@@ -2364,7 +2364,14 @@ def snapshot(state: Path) -> dict:
                 deltas = [row["delta"]["goodputPerAllocatedGpuSecond"] for row in measured["comparisons"]["pairs"]]
                 status = "Paired on-time goodput change per allocated GPU-second · " + " · ".join(f"{value:+.2f}" for value in deltas)
             elif measured["status"] == "diagnostic":
-                status = "All offers accounted for · quality or native storage engagement gate open"
+                comparisons = measured["comparisons"]
+                pairs = comparisons["pairs"]
+                changes = " · ".join(f"{row['delta']['offerTtftP90Ms']:+.2f} ms" for row in pairs
+                                     if row["delta"]["offerTtftP90Ms"] is not None)
+                if measured["leanVerdict"]["details"]["qualityMatches"]:
+                    status = "Diagnostic · restore path or credited reuse gate open"
+                else:
+                    status = f"Diagnostic TTFT p90 {changes} · exact output check failed"
         hardware_checks.append({"title": "Dynamo/vLLM G3 bypass under fixed offered load", **disk_load, "status": status,
                                 **recorded_receipt(f"{KVCR_G3_LOADED}-{disk_load['jobId']}.json")})
     for tracker, kind, comparison, title in (

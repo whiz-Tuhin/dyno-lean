@@ -131,7 +131,8 @@ def check_digest(track: str) -> str:
                        "experiments/collect_kvcr_sglang_graph.py", "experiments/results/kvcr-sglang-graph-g3-271461.json",
                        "experiments/results/kvcr-sglang-graph-g3-271461-raw.tar.gz", "DynamoVerification/KvcrG3Returning.lean",
                        "experiments/kvcr_g3_returning_turn.py", "experiments/collect_kvcr_g3_returning.py",
-                       "experiments/results/kvcr-g3-returning-turn-271604.json", "experiments/results/kvcr-g3-returning-turn-271604-raw.tar.gz"):
+                       "experiments/results/kvcr-g3-returning-turn-271604.json", "experiments/results/kvcr-g3-returning-turn-271604-raw.tar.gz",
+                       "experiments/results/kvcr-g3-loaded-272112.json", "experiments/results/kvcr-g3-loaded-272112-raw.tar.gz"):
             digest.update((ROOT / source).read_bytes())
     return digest.hexdigest()
 

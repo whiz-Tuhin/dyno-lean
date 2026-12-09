@@ -22,6 +22,7 @@ from .collect_kvcr_engine_calibration import check_archive as check_native_engin
 from .collect_kvcr_rubin_staged import verify_archive as verify_staged_gpu_archive
 from .collect_kvcr_sglang_graph import verify_archive as verify_sglang_graph_archive
 from .collect_kvcr_g3_returning import verify_archive as verify_g3_returning_archive
+from .collect_kvcr_g3_loaded import verify_archive as verify_g3_loaded_archive
 
 
 def _result(status: str, scope: str, summary: str, metrics: dict, sources: list[str], revisions: dict):
@@ -165,6 +166,20 @@ def _kvcr_posix_coalesce_check(root: Path) -> dict:
     except (OSError, EOFError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
         return {"status": "failed", "reason": str(error)}
     return {"status": "completed", "runs": verified}
+
+
+def _kvcr_g3_loaded_check(root: Path) -> dict:
+    if not (root / ".lake/build/bin/dyno-lean").is_file():
+        return {"status": "unavailable", "reason": "Lean checker is missing"}
+    results = root / "experiments/results"
+    stem = "kvcr-g3-loaded-272112"
+    try:
+        runtime = json.loads((results / "kvcr-serving-arm64-preflight-268790.json").read_bytes())
+        receipt = json.loads((results / f"{stem}.json").read_bytes())
+        verified = verify_g3_loaded_archive(results / f"{stem}-raw.tar.gz", receipt, runtime)
+    except (OSError, EOFError, KeyError, TypeError, ValueError, tarfile.TarError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": str(error)}
+    return {"status": "completed", "qualification": verified["status"], "verdict": verified["leanVerdict"]}
 
 
 def _kvcr_guard_wake_check(root: Path) -> dict:
@@ -515,6 +530,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     coalesce = _kvcr_posix_coalesce_check(root)
     if coalesce["status"] == "failed":
         failures.append("Archived KVCR POSIX coalescing crossover check failed")
+    loaded_g3 = _kvcr_g3_loaded_check(root)
+    if loaded_g3["status"] == "failed":
+        failures.append("Archived KVCR loaded disk comparison check failed")
     sglang_g3 = _kvcr_sglang_g3_check(root)
     if sglang_g3["status"] == "failed":
         failures.append("SGLang G3 reachability or 64-delivery crossover check failed")
@@ -590,6 +608,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "checked_batched_nvme_archive": batched_nvme,
         "checked_g3_query_admission": query_admission,
         "checked_posix_coalescing": coalesce,
+        "checked_g3_loaded_archive": loaded_g3,
         "checked_sglang_g3_archive": sglang_g3,
         "checked_rubin_staging_archive": rubin_staging,
         "native_guard_wake": wake,
