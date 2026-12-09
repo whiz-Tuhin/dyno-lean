@@ -133,6 +133,29 @@ theorem shortageAfterTaking (required available gained : Nat) :
     available + gained < required ↔ available < required ∧ available + gained < required := by
   omega
 
+private def poolName (label : String) : String := (label.splitOn ":").headD ""
+
+private def countDemand (pool : String) (layout : List String) : Nat :=
+  (layout.filter fun label => poolName label == pool).length
+
+/-- A one-piece request demands exactly one slot in its parent pool,
+including when that pool is already full. All other demands are zero. -/
+theorem singleton_demand_eq (label pool : String) :
+    countDemand pool [label] = if poolName label == pool then 1 else 0 := by
+  by_cases equal : poolName label = pool <;> simp [countDemand, equal]
+
+/-- A full refresh with an explicit insertion pass finds the same shortages
+as filtering all requested pools. Free counts come from after the callback.
+Victim credit is sparse and an entry absent from the map is worth zero. -/
+theorem shortage_refresh_eq (pools : List String) (required free : String → Nat)
+    (credit : String → Option Nat) :
+    pools.foldr (fun pool shortages =>
+      if free pool + (credit pool).getD 0 < required pool then pool :: shortages else shortages) [] =
+    pools.filter (fun pool => decide (free pool + (credit pool).getD 0 < required pool)) := by
+  induction pools with
+  | nil => rfl
+  | cons pool rest ih => simp only [List.foldr_cons, List.filter_cons, ih, decide_eq_true_eq]
+
 structure ClaimOutcome where
   victimsConsidered : List Nat
   removalCallbacks : List Nat

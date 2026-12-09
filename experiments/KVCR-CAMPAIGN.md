@@ -12,6 +12,7 @@ Each change has a local KVCR branch and a reproducible patch in this repository.
 | `18ab64c` | Read one named source piece through the published index | Peer handler through simulated submission, and separate correctness replays |
 | `35b6b5d` | Select one uniform disk piece by its slot index | CPU planning, plus exact bytes over real NIXL POSIX |
 | `7ed3459` | Take a single free DRAM slot directly | Public deposit CPU and completion with real NIXL UCX on one x86 host |
+| `ed176a9` | Reduce G2 capacity bookkeeping on the claim-safe branch | Pinned vLLM adapter caller CPU and local UCX completion at headroom and full occupancy |
 
 ```mermaid
 sequenceDiagram
@@ -343,3 +344,28 @@ KVCR calls its policy with a snapshot of a block’s residency and access histor
 | Upstream KVCR | +7.28%, +4.75% | +0.82%, +1.28% |
 
 Both baselines had eight alternating pairs per core assignment and a separate same-build control. The caller CPU change against the previous fix was smaller on the repeat, where the same-build control moved +1.38%. Completion results do not support a speedup. The combined candidate still costs more caller CPU than upstream in the full-pool fixture. [Raw timing pairs](results/kvcr-tier-metadata-raw.json.gz)
+
+### Less allocation bookkeeping for a one-piece request
+
+A cache deposit asks for space to put bytes. If a request names just `swa:l1`, it needs one slot in the `swa` pool. The previous allocator counted a whole layout even for that one piece. The [candidate](patches/kvcr-g2-single-pool-demand.patch) records the demand directly. It takes the first free slot when one exists. At full occupancy it uses the existing victim and claim checks. It also builds the set of pools still short in one loop after each policy callback. A callback can change free slots in a different pool, so the loop still checks every requested pool.
+
+```mermaid
+flowchart LR
+    D[Deposit a single cache piece] --> P[One slot in the piece's pool]
+    P --> S{Slot free?}
+    S -->|Yes| A[Take the first free slot]
+    S -->|No| V[Ask the eviction policy about a victim]
+    V --> R[Recompute the shortage using current free slots]
+    R --> C[Verify the victim has no active claim before reusing its slots]
+```
+
+Lean proves that counting a singleton layout yields one slot in the named pool and zero in every other pool. It also proves that the simple refresh loop lists the same deficient pools as the full filter, using the free counts after the callback. Separately, the native runners record the actual selected slots and evictions and check the copied bytes. Lean accepted **3,072 allocation observations and 1,280 FIFO evictions**. The candidate also preserved all four public callback claim schedules that fail on upstream. Both shape comparisons matched 126 Lean-generated layout and capacity cases per arm. [Lean model](../DynamoVerification/KvcrG2Allocation.lean) · [Checked receipt](results/kvcr-g2-single-pool-demand.json)
+
+| Full-pool baseline | Paired caller CPU change | Paired local completion change |
+| --- | ---: | ---: |
+| Upstream KVCR `4efd043` | −10.47%, −10.36% | −7.59%, −7.02% |
+| Previous claim-safe build `8e8fb55` | −14.75%, −13.74% | −8.85%, +7.23% |
+
+Each figure uses eight alternating pairs. Caller CPU fell in all 32 candidate pairs. Against upstream, the first crossover went from **18.55 to 16.61 µs per stored key**. Same-build CPU controls for full occupancy stayed within 0.61%. The pinned vLLM adapter submits synthetic batches of 16 distinct 64 KiB keys, and actual NIXL UCX moves and verifies the bytes on one x86 host. Against upstream, submission CPU with free slots fell 25.83% and 24.21%.
+
+The free-slot mixed-pool holdout showed **+2.38% and +0.88%** caller CPU and **+13.61% and −1.46%** local completion time against the prior fix. These two runs leave mixed-pool completion open. The candidate stays on the campaign branch while the campaign pursues a mixed-pool pressure comparison and a real serving crossover. The full KVCR unit suite finished with 951 passed and one skipped on an unrestricted repeat. The initial run pinned to three cores failed a Guard service restart test that passed on the repeat. [Raw timings, controls, and native observations](results/kvcr-g2-single-pool-demand-raw.json.gz)

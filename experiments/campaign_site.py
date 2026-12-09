@@ -153,6 +153,22 @@ def kvcr_failover_snapshot() -> dict | None:
                           "note": f"Repeat against prior fix {repeat:+.2f}%. Compared with upstream stock, "
                                   f"{stock[0]:+.2f}% and {stock[1]:+.2f}% caller CPU. All four claim cases passed.",
                           **recorded_receipt(metadata_name)})
+    demand_name = "kvcr-g2-single-pool-demand.json"
+    demand = campaign_dashboard.read_json(campaign_dashboard.RESULTS / demand_name)
+    if (demand.get("kind") == "kvcr-g2-single-pool-demand" and demand.get("checkedEvictions") == 1280
+            and demand.get("claimCases") == 4):
+        primary, repeat = (demand["crossovers"]["stock"][name]["summary"]["comparison"]["steadyEviction"]
+                           for name in ("primary", "repeat"))
+        cpu = "submitCallerCpuNs"
+        wall = "completionWallNs"
+        followups.append({"title": "KVCR G2 allocator and eviction claim fix", "stage": "Full-pool vLLM adapter caller CPU vs upstream",
+                          "unit": "µs", "stock": primary[cpu]["stock"] / 1000,
+                          "candidate": primary[cpu]["candidate"] / 1000, "change": primary[cpu]["pairedPercent"],
+                          "note": f"CPU repeat {repeat[cpu]['pairedPercent']:+.2f}%. Local completion "
+                                  f"{primary[wall]['pairedPercent']:+.2f}% and {repeat[wall]['pairedPercent']:+.2f}% "
+                                  "vs upstream. Mixed-pool completion varied. All four claim cases passed. "
+                                  "GPU serving remains unmeasured.",
+                          **recorded_receipt(demand_name)})
     g2_name = "kvcr-g2-single-slot.json"
     g2 = campaign_dashboard.read_json(campaign_dashboard.RESULTS / g2_name)
     if (g2.get("kind") == "kvcr-g2-single-slot" and g2.get("leanVerdict", {}).get("status") == "accepted"

@@ -318,6 +318,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-vllm-deposit-pressure.json",
         "kvcr-eviction-claim.json",
         "kvcr-tier-metadata.json",
+        "kvcr-g2-single-pool-demand.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
         "kvcr-peer-single-piece-native-ucx.json",
@@ -474,6 +475,14 @@ def receipt_summary(path: Path) -> dict:
                                                        "refreshScreen", "costFollowup")})
     if record.get("kind") == "kvcr-tier-metadata":
         summary.update({key: record[key] for key in ("scope", "crossovers", "metadataStatesPerArm", "claimCases")})
+    if record.get("kind") == "kvcr-g2-single-pool-demand":
+        summary.update({key: record[key] for key in ("scope", "sources", "checkedAllocations", "checkedEvictions", "claimCases")},
+                       crossovers={baseline: {name: {group: profiles["steadyEviction"]
+                                                    for group, profiles in trial["summary"].items()}
+                                              for name, trial in series.items()}
+                                   for baseline, series in record["crossovers"].items()},
+                       mixedHoldouts={name: {group: shapes["mixed"] for group, shapes in trial["summary"].items()}
+                                      for name, trial in record["shapeHoldouts"].items()})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":
         summary.update(scope=record["scope"], totals=record["totals"],
                        localities={name: {arm: {q: cell[arm]["deliverToCompletion_" + q]["medianPairedPct"]

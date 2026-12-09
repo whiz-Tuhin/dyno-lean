@@ -1,0 +1,573 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-g2-single-pool-demand",
+  "pairsPerGroup": 8,
+  "scope": "Local x86 caller and NIXL UCX completion. No GPU or model-serving run.",
+  "sources": {
+    "stock": {
+      "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "allocatorSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1",
+      "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+    },
+    "parent": {
+      "revision": "8e8fb55e40406de016b1e4333327d210a5ecf46b",
+      "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5",
+      "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3"
+    },
+    "candidate": {
+      "revision": "ed176a9793ab2da8da5e4c7fe9912a95644966d7",
+      "allocatorSha256": "28071a7de8cdba810372564f314f1beff682e720805bcba268cafb8e9b296812",
+      "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3"
+    }
+  },
+  "crossovers": {
+    "parent": {
+      "primary": {
+        "cpus": [
+          17,
+          18
+        ],
+        "summary": {
+          "comparison": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7361.03125,
+                "candidate": 5493.375,
+                "pairedPercent": -25.385500520636036,
+                "fasterPairs": 8
+              },
+              "completionWallNs": {
+                "stock": 38045.890625,
+                "candidate": 36708.4375,
+                "pairedPercent": -4.065210182416862,
+                "fasterPairs": 6
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 19356.921875,
+                "candidate": 16493.203125,
+                "pairedPercent": -14.749676581053023,
+                "fasterPairs": 8
+              },
+              "completionWallNs": {
+                "stock": 45630.703125,
+                "candidate": 41709.6875,
+                "pairedPercent": -8.851185166982518,
+                "fasterPairs": 8
+              }
+            }
+          },
+          "stockControl": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7191.109375,
+                "candidate": 7404.015625,
+                "pairedPercent": 3.5404747283958815,
+                "fasterPairs": 2
+              },
+              "completionWallNs": {
+                "stock": 37741.046875,
+                "candidate": 41332.015625,
+                "pairedPercent": -0.5131300090644553,
+                "fasterPairs": 4
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 19701.859375,
+                "candidate": 19679.96875,
+                "pairedPercent": -0.6127320003595005,
+                "fasterPairs": 5
+              },
+              "completionWallNs": {
+                "stock": 45445.34375,
+                "candidate": 45340.15625,
+                "pairedPercent": -0.6890331405056349,
+                "fasterPairs": 5
+              }
+            }
+          }
+        }
+      },
+      "repeat": {
+        "cpus": [
+          21,
+          22
+        ],
+        "summary": {
+          "comparison": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7154.609375,
+                "candidate": 5600.21875,
+                "pairedPercent": -21.440180727405547,
+                "fasterPairs": 8
+              },
+              "completionWallNs": {
+                "stock": 37592.578125,
+                "candidate": 36620.71875,
+                "pairedPercent": -2.218287001251235,
+                "fasterPairs": 6
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 19624.5625,
+                "candidate": 16890.8125,
+                "pairedPercent": -13.73528745178546,
+                "fasterPairs": 8
+              },
+              "completionWallNs": {
+                "stock": 44732.703125,
+                "candidate": 47966.046875,
+                "pairedPercent": 7.227984437604295,
+                "fasterPairs": 3
+              }
+            }
+          },
+          "stockControl": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7250.71875,
+                "candidate": 7300.296875,
+                "pairedPercent": 2.6070300514027145,
+                "fasterPairs": 1
+              },
+              "completionWallNs": {
+                "stock": 37880.46875,
+                "candidate": 38323.59375,
+                "pairedPercent": 2.4054188276264377,
+                "fasterPairs": 3
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 19749.453125,
+                "candidate": 19650.328125,
+                "pairedPercent": -0.023551563851742507,
+                "fasterPairs": 4
+              },
+              "completionWallNs": {
+                "stock": 45420.421875,
+                "candidate": 46849.9375,
+                "pairedPercent": -0.882886256399118,
+                "fasterPairs": 5
+              }
+            }
+          }
+        }
+      }
+    },
+    "stock": {
+      "primary": {
+        "cpus": [
+          17,
+          18
+        ],
+        "summary": {
+          "comparison": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7252.96875,
+                "candidate": 5419.703125,
+                "pairedPercent": -25.825670132893613,
+                "fasterPairs": 8
+              },
+              "completionWallNs": {
+                "stock": 39233.75,
+                "candidate": 36083.71875,
+                "pairedPercent": -5.464029074439286,
+                "fasterPairs": 7
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 18552.484375,
+                "candidate": 16611.15625,
+                "pairedPercent": -10.467475968330675,
+                "fasterPairs": 8
+              },
+              "completionWallNs": {
+                "stock": 45717.90625,
+                "candidate": 42083.203125,
+                "pairedPercent": -7.589705757236026,
+                "fasterPairs": 8
+              }
+            }
+          },
+          "stockControl": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7283.96875,
+                "candidate": 7352.390625,
+                "pairedPercent": 2.6950828357164225,
+                "fasterPairs": 3
+              },
+              "completionWallNs": {
+                "stock": 40192.078125,
+                "candidate": 38567.328125,
+                "pairedPercent": 0.5072782509673468,
+                "fasterPairs": 4
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 18724.359375,
+                "candidate": 18460.109375,
+                "pairedPercent": 0.3448092943135139,
+                "fasterPairs": 4
+              },
+              "completionWallNs": {
+                "stock": 47782.140625,
+                "candidate": 45566.59375,
+                "pairedPercent": -0.11405969392844217,
+                "fasterPairs": 4
+              }
+            }
+          }
+        }
+      },
+      "repeat": {
+        "cpus": [
+          21,
+          22
+        ],
+        "summary": {
+          "comparison": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7216.390625,
+                "candidate": 5462.6875,
+                "pairedPercent": -24.208110961186378,
+                "fasterPairs": 8
+              },
+              "completionWallNs": {
+                "stock": 38506.21875,
+                "candidate": 35846.78125,
+                "pairedPercent": -8.78194469380032,
+                "fasterPairs": 8
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 18627.21875,
+                "candidate": 16597.296875,
+                "pairedPercent": -10.361466092694032,
+                "fasterPairs": 8
+              },
+              "completionWallNs": {
+                "stock": 46334.015625,
+                "candidate": 41844.4375,
+                "pairedPercent": -7.023194460238807,
+                "fasterPairs": 6
+              }
+            }
+          },
+          "stockControl": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7235.59375,
+                "candidate": 7033.15625,
+                "pairedPercent": -0.6693287866801678,
+                "fasterPairs": 4
+              },
+              "completionWallNs": {
+                "stock": 38855.109375,
+                "candidate": 38912.84375,
+                "pairedPercent": -1.1270704203840243,
+                "fasterPairs": 5
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 18513.171875,
+                "candidate": 18485.421875,
+                "pairedPercent": 0.34118009875845345,
+                "fasterPairs": 3
+              },
+              "completionWallNs": {
+                "stock": 45746.140625,
+                "candidate": 44912.125,
+                "pairedPercent": 0.42870763887821184,
+                "fasterPairs": 4
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "shapeHoldouts": {
+    "primary": {
+      "cpus": [
+        13,
+        14
+      ],
+      "casesPerArm": 126,
+      "summary": {
+        "comparison": {
+          "bare": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1765.5215606689453,
+              "candidate": 860.4221801757812,
+              "pairedPercent": -50.15525158512257,
+              "fasterPairs": 8
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4697.576171875,
+              "candidate": 3477.224609375,
+              "pairedPercent": -26.53196740970689,
+              "fasterPairs": 8
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13915.85546875,
+              "candidate": 11983.576171875,
+              "pairedPercent": -14.573669301421631,
+              "fasterPairs": 8
+            }
+          },
+          "named": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1802.6952362060547,
+              "candidate": 868.3655700683594,
+              "pairedPercent": -52.454121412736974,
+              "fasterPairs": 8
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4796.22265625,
+              "candidate": 3640.994140625,
+              "pairedPercent": -24.734916325844974,
+              "fasterPairs": 8
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13483.486328125,
+              "candidate": 12469.376953125,
+              "pairedPercent": -9.126471121615655,
+              "fasterPairs": 6
+            }
+          },
+          "mixed": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1793.887680053711,
+              "candidate": 1773.4633483886719,
+              "pairedPercent": -4.729888771860074,
+              "fasterPairs": 6
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 5550.521484375,
+              "candidate": 5726.64453125,
+              "pairedPercent": 2.3775865288590103,
+              "fasterPairs": 1
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 25457.88671875,
+              "candidate": 28720.025390625,
+              "pairedPercent": 13.60732704600185,
+              "fasterPairs": 1
+            }
+          }
+        },
+        "stockControl": {
+          "bare": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1695.9451141357422,
+              "candidate": 1737.7757568359375,
+              "pairedPercent": 1.8843618720464361,
+              "fasterPairs": 3
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4656.76953125,
+              "candidate": 4656.193359375,
+              "pairedPercent": -0.65704779043258,
+              "fasterPairs": 6
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13278.318359375,
+              "candidate": 13885.103515625,
+              "pairedPercent": 0.5420460918230674,
+              "fasterPairs": 3
+            }
+          },
+          "named": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1820.7283782958984,
+              "candidate": 1776.6132507324219,
+              "pairedPercent": 3.710249969561885,
+              "fasterPairs": 2
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4796.537109375,
+              "candidate": 4794.615234375,
+              "pairedPercent": 0.7610492283712134,
+              "fasterPairs": 2
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13587.90625,
+              "candidate": 13427.126953125,
+              "pairedPercent": 0.011872319638378537,
+              "fasterPairs": 4
+            }
+          },
+          "mixed": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1774.8543853759766,
+              "candidate": 1755.4951477050781,
+              "pairedPercent": -1.4272413222558344,
+              "fasterPairs": 5
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 5568.861328125,
+              "candidate": 5549.24609375,
+              "pairedPercent": -0.6145639481902165,
+              "fasterPairs": 6
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 29576.208984375,
+              "candidate": 25566.494140625,
+              "pairedPercent": -8.711160016242324,
+              "fasterPairs": 5
+            }
+          }
+        }
+      }
+    },
+    "repeat": {
+      "cpus": [
+        15,
+        16
+      ],
+      "casesPerArm": 126,
+      "summary": {
+        "comparison": {
+          "bare": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1706.5840454101562,
+              "candidate": 825.9281921386719,
+              "pairedPercent": -49.5766988032547,
+              "fasterPairs": 8
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4600.376953125,
+              "candidate": 3341.484375,
+              "pairedPercent": -27.239747549252098,
+              "fasterPairs": 8
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13261.080078125,
+              "candidate": 11826.294921875,
+              "pairedPercent": -10.677723039550886,
+              "fasterPairs": 8
+            }
+          },
+          "named": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1799.963851928711,
+              "candidate": 884.4770812988281,
+              "pairedPercent": -48.07286212791,
+              "fasterPairs": 8
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4709.32421875,
+              "candidate": 3555.302734375,
+              "pairedPercent": -24.55381220006329,
+              "fasterPairs": 8
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13278.35546875,
+              "candidate": 12261.322265625,
+              "pairedPercent": -7.674469715737747,
+              "fasterPairs": 6
+            }
+          },
+          "mixed": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1706.4656524658203,
+              "candidate": 1744.7530822753906,
+              "pairedPercent": 1.6856349094050094,
+              "fasterPairs": 2
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 5439.48828125,
+              "candidate": 5505.0859375,
+              "pairedPercent": 0.8829818162288672,
+              "fasterPairs": 1
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 24782.8828125,
+              "candidate": 24926.4140625,
+              "pairedPercent": -1.460661228498067,
+              "fasterPairs": 5
+            }
+          }
+        },
+        "stockControl": {
+          "bare": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1705.8749694824219,
+              "candidate": 1756.6529388427734,
+              "pairedPercent": 3.1100142495685157,
+              "fasterPairs": 3
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4595.701171875,
+              "candidate": 4633.5234375,
+              "pairedPercent": 1.0596535725257872,
+              "fasterPairs": 3
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13992.23046875,
+              "candidate": 13661.724609375,
+              "pairedPercent": -3.9656659486210057,
+              "fasterPairs": 5
+            }
+          },
+          "named": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1814.1894989013672,
+              "candidate": 1760.9889373779297,
+              "pairedPercent": 1.0143259779371139,
+              "fasterPairs": 4
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4727.55078125,
+              "candidate": 4721.6796875,
+              "pairedPercent": -0.9101172207448716,
+              "fasterPairs": 5
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13313.64453125,
+              "candidate": 13197.5390625,
+              "pairedPercent": -1.2094070432882964,
+              "fasterPairs": 7
+            }
+          },
+          "mixed": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1756.6966094970703,
+              "candidate": 1683.7776336669922,
+              "pairedPercent": 0.6516850911510219,
+              "fasterPairs": 3
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 5487.533203125,
+              "candidate": 5494.083984375,
+              "pairedPercent": 0.12316851612627078,
+              "fasterPairs": 4
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 24632.826171875,
+              "candidate": 24699.908203125,
+              "pairedPercent": 1.4558089443836741,
+              "fasterPairs": 2
+            }
+          }
+        }
+      }
+    }
+  },
+  "checkedAllocations": 3072,
+  "checkedEvictions": 1280,
+  "claimCases": 4,
+  "rawSha256": "74614ac4c1763c2ffe903e03f9edb97326a325f77feef91fd32b3600a5aeffbe"
+}

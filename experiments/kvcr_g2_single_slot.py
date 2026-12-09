@@ -172,10 +172,10 @@ def worker(checkout, cases_path, cpus, replay_only):
     print(PREFIX + json.dumps(data))
 
 
-def crossover(stock, candidate, cpus, pairs, replay_only):
+def crossover(stock, candidate, cpus, pairs, replay_only, baseline_revision=STOCK_REVISION):
     sources = {"stock": identity(stock), "candidate": identity(candidate)}
-    if sources["stock"]["revision"] != STOCK_REVISION or git(candidate, "diff", "--name-only", STOCK_REVISION) != str(SOURCE):
-        raise ValueError("Expected pinned KVCR stock and a candidate changing only the pool allocator file")
+    if sources["stock"]["revision"] != baseline_revision or git(candidate, "diff", "--name-only", baseline_revision) != str(SOURCE):
+        raise ValueError("Expected the pinned KVCR baseline and a candidate changing only the pool allocator file")
 
     def run(checkout, cases_path=None):
         command = [sys.executable, "-B", "-m", "experiments.kvcr_g2_single_slot", str(checkout),
@@ -248,6 +248,8 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--cpus", type=int, nargs=2, required=True)
     parser.add_argument("--pairs", type=int, default=8)
+    parser.add_argument("--baseline-revision", default=STOCK_REVISION,
+                        help="full commit of the comparison baseline, defaulting to pinned upstream KVCR")
     parser.add_argument("--replay-only", action="store_true")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--cases", type=Path, help=argparse.SUPPRESS)
@@ -260,7 +262,8 @@ def main():
     else:
         if args.candidate is None or args.output is None:
             parser.error("Candidate and output are required")
-        result = crossover(args.stock.resolve(), args.candidate.resolve(), args.cpus, args.pairs, args.replay_only)
+        result = crossover(args.stock.resolve(), args.candidate.resolve(), args.cpus, args.pairs,
+                           args.replay_only, args.baseline_revision)
         with args.output.open("x") as output:
             json.dump(result, output, indent=2, allow_nan=False)
             output.write("\n")
