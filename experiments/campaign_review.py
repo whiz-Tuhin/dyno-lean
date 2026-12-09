@@ -186,6 +186,7 @@ def review_inputs(state: Path) -> list[Path]:
         "ergo-sglang-hybrid-window-reuse.json", "ergo-arm64-native-prefill-trace.json",
         "ergo-prefill-serving-join.json",
         "deepseek-affinity-tail-qualification.json",
+        "deepseek-affinity-stock-observer.json",
         "gb300-scoped-device-timeline-validation.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",

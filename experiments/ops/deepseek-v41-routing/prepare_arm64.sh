@@ -10,6 +10,11 @@ patches=(one-turn-affinity-guard one-turn-affinity-normal-path live-route-pair-o
          primary-residency-fence live-retained-affinity-policy affinity-calibration-profile
          affinity-dispatch-load-fence affinity-home-recovery affinity-home-tracker
          affinity-transport-send-fence)
+case "${2:-}" in
+    "") ;;
+    --stock-observer) patches+=(affinity-stock-observer) ;;
+    *) printf 'Unknown source option: %s\n' "$2" >&2; exit 2 ;;
+esac
 
 mkdir "$out"
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/deepseek-affinity-source.XXXXXX")

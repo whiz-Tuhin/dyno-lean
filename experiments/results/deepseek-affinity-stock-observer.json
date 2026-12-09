@@ -1,0 +1,34 @@
+{
+  "kind": "deepseek-affinity-stock-observer-qualification",
+  "leanVerdict": {
+    "details": {
+      "checkedObservations": 3,
+      "peerBusyAtAdmission": 1,
+      "warmIdlePeerAtAdmission": 1
+    },
+    "reason": "affinity_stock_observations_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "ordinaryStockRouteStayedHome": true,
+  "peerBecameBusyCountedAsOpportunity": false,
+  "rejectedControls": {
+    "busyPeerReportedIdle": "invalid_affinity_stock_observations",
+    "cacheExceedsPrompt": "invalid_affinity_stock_observations",
+    "duplicatedRequest": "invalid_affinity_stock_observations"
+  },
+  "schemaVersion": 1,
+  "scope": "CPU serving router with scripted workers",
+  "sources": {
+    "nativeLogSha256": "4e21e15af29a411f44ad7d111b966bd1d37246bb4b73e44f97a26c6227bc9f15",
+    "patchSha256": {
+      "affinity-stock-observer-fixture.patch": "7f22e7635b086e3661e93801bb22fdf92f914e6b2784931fd256664f99c05485",
+      "affinity-stock-observer.patch": "3d3a12a3e719ed8f382d20e0e5952c2f89e124b7fde44c9bc881b0d19440f3e0"
+    }
+  },
+  "stockBookings": [
+    1,
+    0
+  ]
+}

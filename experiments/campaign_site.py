@@ -984,6 +984,14 @@ def snapshot(state: Path) -> dict:
                                 "status": ("Lean checked the whole-run p90 screen and retained missing first tokens · "
                                            "controlled fixtures · c128 serving measurement pending"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(tail_receipt)})
+    observer_receipt = "deepseek-affinity-stock-observer.json"
+    observer = read(campaign_dashboard.RESULTS / observer_receipt)
+    if (observer.get("leanVerdict", {}).get("reason") == "affinity_stock_observations_checked"
+            and observer.get("ordinaryStockRouteStayedHome")):
+        hardware_checks.append({"title": "DeepSeek stock router cache and load observer",
+                                "status": ("Native CPU fixture checked by Lean · stock route and bookings preserved · "
+                                           "warm peer and busy peer distinguished · GPU capture pending"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(observer_receipt)})
     http_affinity_receipts = (fenced_transport_http, "deepseek-v41-affinity-home-recovery-http-cpu.json",
                               "deepseek-v41-affinity-http-fenced-cpu.json",
                               "deepseek-v41-affinity-http-cpu.json")

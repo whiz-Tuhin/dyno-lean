@@ -256,6 +256,20 @@ def checkAffinityTail (input : Json) : Verdict :=
       ⟨.accepted, "affinity_tail_screen_checked", cohort.assess, none⟩
     else ⟨.rejected, "affinity_tail_cohort_not_matched", [], none⟩
 
+def checkAffinityStockObservation (input : Json) : Verdict :=
+  let decoded : Except String (List AffinityTail.StockObservation) := do
+    header input "retained-stock-observations"
+    field input "observations"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok observations =>
+    if AffinityTail.stockObservationsValid observations then
+      ⟨.accepted, "affinity_stock_observations_checked", [
+        ("checkedObservations", toJson observations.length),
+        ("peerBusyAtAdmission", toJson (observations.countP (·.status == "peer_busy"))),
+        ("warmIdlePeerAtAdmission", toJson (observations.countP (·.warmIdlePeer)))], none⟩
+    else ⟨.rejected, "invalid_affinity_stock_observations", [], none⟩
+
 def checkOneTurnGuardReplay (input : Json) : Verdict :=
   let decoded : Except String SessionRouting.GuardReplay := do
     header input "native-one-turn-affinity-guard-replay"

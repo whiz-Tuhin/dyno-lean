@@ -1,0 +1,101 @@
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -6203,7 +6203,9 @@
+     ) {
+         let mut captured = CapturedEvent::default();
+         event.record(&mut captured);
+-        if captured.message.starts_with("Selected") {
++        if captured.message.starts_with("Selected")
++            || event.metadata().target() == "dyno_lean::affinity_stock"
++        {
+             self.0.lock().unwrap().push(captured);
+         }
+     }
+@@ -6966,6 +6968,8 @@
+             .dispatch(dispatch.clone() as LlmDispatch)
+     };
+     let baseline = host().await.build().await.unwrap();
++    let stock_events = SelectedWorkerCapture::default();
++    let stock_log = stock_events.install();
+     let samples = Arc::new(Mutex::new(Vec::new()));
+     let estimate_samples = samples.clone();
+     let margin_ms = 2;
+@@ -7091,6 +7095,47 @@
+         })
+         .await
+         .unwrap();
++    let first = baseline
++        .retained_stock_sample(&offer("first_turn", false), None)
++        .await;
++    let equal = baseline
++        .retained_stock_sample(&offer("baseline_busy", false), Some(route_target(home)))
++        .await;
++    assert_eq!(first["status"], "no_retained_binding");
++    assert_eq!(equal["status"], "cache_pair_sampled");
++    assert_eq!(equal["equalWarmPrefix"], true);
++    assert_eq!(equal["homeCache"]["deviceBlocks"], 2);
++    assert_eq!(equal["peerCache"]["deviceBlocks"], 2);
++    scheduler
++        .add_request_admitted(SequenceRequest {
++            request_id: "stock-peer-load".into(),
++            token_sequence: None,
++            track_prefill_tokens: false,
++            expected_output_tokens: None,
++            prefill_load_hint: None,
++            worker: peer,
++        })
++        .await
++        .unwrap();
++    let busy = baseline
++        .retained_stock_sample(&offer("busy_peer", false), Some(route_target(home)))
++        .await;
++    assert_eq!(busy["status"], "peer_busy");
++    assert_eq!(busy["peerLoad"]["activeRequests"], 1);
++    assert!(busy.get("peerCache").is_none());
++    scheduler.free("stock-peer-load").await.unwrap();
++    let after_shadow = scheduler
++        .observe_rank_load_pair([home, peer], tokio::time::Instant::now())
++        .unwrap()
++        .map(|rank| rank.active_requests);
++    assert_eq!(after_shadow, [1, 0]);
++    println!(
++        "retained stock observer receipt: {}",
++        serde_json::json!({
++            "schemaVersion": 1, "kind": "retained-stock-observer-qualification",
++            "cases": [first, equal, busy], "bookingsAfterShadow": after_shadow,
++        })
++    );
+     let cases = [
+         ("baseline_busy", &baseline, false, home),
+         ("candidate_busy", &candidate, false, peer),
+@@ -7122,6 +7167,21 @@
+             .flat_map(|chunk| stream::iter(chunk.data.into_iter().flat_map(|data| data.token_ids)))
+             .collect()
+             .await;
++        if label == "baseline_busy" && super::retained_affinity::stock_trace_enabled() {
++            let samples: Vec<_> = stock_events
++                .events()
++                .into_iter()
++                .filter_map(|event| {
++                    let payload = event.message.strip_prefix("DYNO_LEAN_AFFINITY_STOCK ")?;
++                    Some(serde_json::from_str::<serde_json::Value>(payload).unwrap())
++                })
++                .collect();
++            assert_eq!(samples.len(), 1);
++            assert_eq!(samples[0]["requestId"], label);
++            assert_eq!(samples[0]["status"], "cache_pair_sampled");
++            assert_eq!(samples[0]["equalWarmPrefix"], true);
++            println!("ordinary stock route observer receipt: {}", samples[0]);
++        }
+         assert_eq!(output, [5, 6]);
+         assert!(matches!(
+             next_terminal(&mut terminal_events).await,
+@@ -7150,6 +7210,7 @@
+             "tokens": output, "nativeBookings": native_bookings, "inputs": measured}),
+         );
+     }
++    drop(stock_log);
+     let mut recoveries = Vec::new();
+     let active_counts = || {
+         scheduler

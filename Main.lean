@@ -20,7 +20,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-decode-peer-registration <receipt.json>" ++
   " | dyno-lean check-device-activity <receipt.json> | dyno-lean check-native-forward-cadence <receipt.json>" ++
   " | dyno-lean check-hybrid-window-reuse <receipt.json> | dyno-lean check-ergo-prefill-trace <receipt.json>" ++
-  " | dyno-lean check-affinity-tail <receipt.json>"
+  " | dyno-lean check-affinity-tail <receipt.json> | dyno-lean check-affinity-stock-observation <receipt.json>"
 
 private def readFile (path : String) : IO (Except String String) := do
   try
@@ -87,6 +87,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-hybrid-window-reuse", path] => return (← readArtifact path).map checkHybridWindowReuse
   | ["check-ergo-prefill-trace", path] => return (← readArtifact path).map checkErgoPrefillTrace
   | ["check-affinity-tail", path] => return (← readArtifact path).map checkAffinityTail
+  | ["check-affinity-stock-observation", path] => return (← readArtifact path).map checkAffinityStockObservation
   | ["check-cold-prefill-replay", path] => return (← readArtifact path).map checkColdPrefillReplay
   | ["check-prefill-reuse-shadow", path] => return (← readArtifact path).map checkPrefillReuseShadow
   | ["check-decode-graph", path] => return (← readArtifact path).map checkDecodeGraphArtifacts

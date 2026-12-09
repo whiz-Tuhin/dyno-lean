@@ -138,4 +138,80 @@ def Cohort.assess (cohort : Cohort) : List (String × Json) :=
    ("optimisticP90Ns", toJson adjusted), ("stockAaMovementNs", toJson drift),
    ("optimisticHeadroomNs", toJson headroom), ("optimisticHeadroomExceedsAa", toJson worthwhile)]
 
+structure WorkerRank where
+  worker_id : Nat
+  dp_rank : Nat
+  deriving BEq, FromJson
+
+structure StockLoad where
+  activeRequests : Nat
+  activePrefillTokens : Nat
+  activeDecodeBlocks : Nat
+  deriving FromJson
+
+structure CacheState where
+  load : StockLoad
+  deviceBlocks : Nat
+  rankCacheVersion : Nat
+  workerCacheVersion : Nat
+  deriving FromJson
+
+structure StockObservation where
+  requestId : String
+  routeAttempt : Nat
+  promptTokens : Nat
+  status : String
+  home : Option WorkerRank
+  peer : Option WorkerRank
+  homeLoad : Option StockLoad
+  peerLoad : Option StockLoad
+  homeCache : Option CacheState
+  peerCache : Option CacheState
+  equalWarmPrefix : Option Bool
+  blockSize : Option Nat
+  observationNs : Option Nat
+  deriving FromJson
+
+private def observedPair (a : Option α) (b : Option β) : Option (α × β) := do
+  return (← a, ← b)
+
+def StockObservation.hasRanks (row : StockObservation) : Bool :=
+  (observedPair row.home row.peer).any fun (a, b) => a.worker_id != b.worker_id && a.dp_rank == b.dp_rank
+
+def StockObservation.hasCachePair (row : StockObservation) : Bool :=
+  row.equalWarmPrefix.isSome && row.observationNs.isSome &&
+  (observedPair row.homeCache row.peerCache).any (fun (home, peer) =>
+    row.blockSize.any (fun size => 0 < size &&
+      home.deviceBlocks * size ≤ row.promptTokens && peer.deviceBlocks * size ≤ row.promptTokens) &&
+    (row.equalWarmPrefix != some true || (0 < home.deviceBlocks && home.deviceBlocks == peer.deviceBlocks)))
+
+/-- This is an admission opportunity. It says nothing about cost or the send-time booking. -/
+def StockObservation.warmIdlePeer (row : StockObservation) : Bool :=
+  row.status == "cache_pair_sampled" && row.equalWarmPrefix == some true &&
+  (observedPair row.homeCache row.peerCache).any (fun (home, peer) =>
+    home.load.activeRequests > 0 && peer.load.activeRequests == 0)
+
+def StockObservation.valid (row : StockObservation) : Bool :=
+  let noCache := row.homeCache.isNone && row.peerCache.isNone && row.equalWarmPrefix.isNone &&
+    row.blockSize.isNone && row.observationNs.isNone
+  let noLoad := row.homeLoad.isNone && row.peerLoad.isNone
+  let initial := observedPair row.homeLoad row.peerLoad
+  !row.requestId.isEmpty && row.promptTokens > 0 &&
+  match row.status with
+  | "no_retained_binding" | "unknown_home_rank" | "unsupported_request" | "worker_set_changed" | "rank_unavailable" =>
+    row.home.isNone && row.peer.isNone && noLoad && noCache
+  | "load_unavailable" => row.routeAttempt == 0 && row.hasRanks && noLoad && noCache
+  | "peer_busy" => row.routeAttempt == 0 && row.hasRanks && noCache && initial.any (fun (_, peer) =>
+      peer.activeRequests > 0)
+  | "home_idle" => row.routeAttempt == 0 && row.hasRanks && noCache && initial.any (fun (home, peer) =>
+      home.activeRequests == 0 && peer.activeRequests == 0)
+  | "cache_pair_sampled" | "cache_observation_unavailable" =>
+    row.routeAttempt == 0 && row.hasRanks && initial.any (fun (home, peer) =>
+      home.activeRequests > 0 && peer.activeRequests == 0) &&
+    (if row.status == "cache_pair_sampled" then row.hasCachePair else noCache)
+  | _ => false
+
+def stockObservationsValid (observations : List StockObservation) : Bool :=
+  !observations.isEmpty && decide ((observations.map (·.requestId)).Nodup) && observations.all StockObservation.valid
+
 end DynamoVerification.AffinityTail
