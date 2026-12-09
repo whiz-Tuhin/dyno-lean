@@ -82,6 +82,30 @@ class RustAdapterTests(unittest.TestCase):
         self.assertEqual(len(replay["actions"]), 4)
         self.assertEqual(run_suite(BIN, DEFAULT_NATIVE, [replay])["status"], "passed")
 
+    def test_lean_generated_slot_routing_checks_both_workers(self):
+        run_adapter("--expiry")
+        plans = generated_plans(BIN, 5, "slot-routing")
+        report = run_suite(BIN, DEFAULT_NATIVE, plans)
+        self.assertEqual((report["component"], report["status"], report["counts"]["accepted"], report["cases"]),
+                         ("slot-routing", "passed", 1664, 1664))
+        self.assertEqual(report["dynamoBuild"]["revision"], source_git("rev-parse", "HEAD"))
+        actions = [
+            {"event": "book", "attempt": 1, "workerId": 1},
+            {"event": "expireLocal", "attempt": 1, "workerId": 1},
+            {"event": "book", "attempt": 2, "workerId": 2},
+            {"event": "expireLocal", "attempt": 2, "workerId": 1},
+            {"event": "free", "attempt": 2, "workerId": 2},
+        ]
+        plan = next(plan for plan in plans if plan["actions"] == actions)
+        captured = subprocess.run([DEFAULT_NATIVE, "--generated-jsonl"], input=json.dumps(plan) + "\n",
+                                  capture_output=True, text=True, timeout=10, check=True)
+        trace = json.loads(captured.stdout)
+        _, _, _, wrong_worker, free = trace["events"]
+        self.assertEqual((wrong_worker["bookingWorkerAfter"], wrong_worker["activeWorkerCounts"],
+                          wrong_worker["publishedFreeWorkers"]), (2, [0, 1], []))
+        self.assertEqual((free["bookingWorkerAfter"], free["activeWorkerCounts"], free["publishedFreeWorkers"]),
+                         (None, [0, 0], [2]))
+
     def test_local_expiry_is_attempt_fenced_and_does_not_publish_free(self):
         result = run_adapter("--expiry")
         self.assertEqual(result.stderr, "")

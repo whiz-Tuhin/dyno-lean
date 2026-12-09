@@ -14,6 +14,20 @@ flowchart LR
 
 The first model covers one slot-tracker request on one worker. A new booking gets a new attempt ID. Expiry and free may arrive for any previously issued ID. The generator explores rebooking, late events, duplicate events and different action orders. A stale expiry must leave the new booking alone. Expiry is local, and only a matching free may publish a replica release. One state model covers these combinations without a separately authored test for each sequence.
 
+The second model uses two workers. A request can finish or expire on worker 1 and be booked again on worker 2. An expiry or free must match **both** the worker and the attempt ID. Lean checks the returned outcome, the current booking, active-request counts on both workers, and which worker's free events Dynamo publishes to replicas.
+
+```mermaid
+sequenceDiagram
+  participant R as Dynamo slot tracker
+  participant A as Worker 1
+  participant B as Worker 2
+  R->>A: Book attempt 1
+  A-->>R: Expire attempt 1
+  R->>B: Book attempt 2
+  A-->>R: Expiry names attempt 2 on worker 1
+  Note over R,B: Keep attempt 2 booked on worker 2
+```
+
 ## Run it
 
 Build the Lean checker and Rust adapter as described in the [README](README.md). Then run from the repository root.
@@ -21,9 +35,10 @@ Build the Lean checker and Rust adapter as described in the [README](README.md).
 ```sh
 python3 -B -m experiments.generated_tests --depth 6
 python3 -B -m experiments.generated_tests --depth 8 --json
+python3 -B -m experiments.generated_tests --component slot-routing --depth 6 --json
 ```
 
-The depth-six run exercises **328 sequences** and runs through the existing test suite. The depth-eight run exercises **8,272 sequences**. All passed on the pinned Dynamo checkout. The generator explores bounded sequential schedules. Wider concurrent interleavings, additional components, and upstream CI integration are open.
+The existing test suite runs **328** single-worker sequences and **1,664** two-worker sequences. The larger standalone runs passed **8,272** single-worker sequences at depth eight and **12,992** two-worker sequences at depth six on the pinned Dynamo checkout. The generator explores bounded sequential schedules. Wider concurrent interleavings, additional components, and upstream CI integration are open.
 
 ## Consume the result in an agent loop
 
@@ -45,6 +60,13 @@ For a short demo, show the same case on the two binaries.
 jq '.firstCounterexample.replay' experiments/results/generated-slot-lifecycle.json > .lake/slot-counterexample.json
 python3 -B -m experiments.generated_tests --replay .lake/slot-counterexample.json
 python3 -B -m experiments.generated_tests --replay .lake/slot-counterexample.json --native <isolated-mutant-binary>
+```
+
+A second [deliberate regression](experiments/patches/slot-routing-wrong-worker-demo.patch) makes expiry look up the worker from the current booking whenever the attempt ID matches. It passed all 8,272 single-worker sequences and failed **3,738 of 12,992** two-worker sequences. In the diagram's four-action replay, the checker expected one active request on worker 2 and observed zero on both workers. The replay passed on the pinned build and failed on the changed build. [Native run and replay evidence](experiments/results/generated-slot-routing.json)
+
+```sh
+jq '.rebookingCounterexample.replay' experiments/results/generated-slot-routing.json > .lake/slot-routing-counterexample.json
+python3 -B -m experiments.generated_tests --replay .lake/slot-routing-counterexample.json
 ```
 
 Keep the existing hand-written tests for integration behavior and as independent examples of the intended rules. The generated suite can take over individual sequence families once it covers the relevant production behavior and its failures are easy for maintainers and agents to reproduce.

@@ -1,0 +1,161 @@
+{
+  "firstCounterexample": {
+    "caseId": "lean-slot-routing-6-4832",
+    "details": {
+      "kind": "router-expiry-routed",
+      "observed": {
+        "activeWorkerCounts": [
+          0,
+          0
+        ],
+        "bookingAfter": null,
+        "bookingWorkerAfter": null,
+        "outcome": "applied",
+        "publishedFreeWorkers": []
+      },
+      "predicted": {
+        "activeWorkerCounts": [
+          1,
+          0
+        ],
+        "bookingAfter": 1,
+        "bookingWorkerAfter": 1,
+        "outcome": "no_change",
+        "publishedFreeWorkers": []
+      },
+      "rank": 0,
+      "requestId": "lean-slot-routing-6-4832",
+      "revision": "e78fed08a42ecde86725f316bb15991086b98f75",
+      "sequence": 1,
+      "source": "dynamo-slot-tracker",
+      "trackedChanges": true,
+      "workerId": 1
+    },
+    "reason": "routed_lifecycle_snapshot_mismatch",
+    "replay": {
+      "actions": [
+        {
+          "attempt": 1,
+          "event": "book",
+          "workerId": 1
+        },
+        {
+          "attempt": 1,
+          "event": "expireLocal",
+          "workerId": 2
+        }
+      ],
+      "caseId": "lean-slot-routing-6-4832",
+      "kind": "slot-routing-test",
+      "schemaVersion": 1
+    },
+    "status": "rejected"
+  },
+  "kind": "generated-slot-routing-qualification",
+  "measurementScope": "CPU sequential execution against the native Dynamo slot tracker, one request and two workers at data-parallel rank zero",
+  "mutantBuild": {
+    "revision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "trackedChanges": true
+  },
+  "mutantCounts": {
+    "accepted": 9254,
+    "adapter_error": 0,
+    "inconclusive": 0,
+    "invalid_input": 0,
+    "rejected": 3738
+  },
+  "mutantRebookingReplay": "failed",
+  "mutationPatchSha256": "a87ce4f54f5b0c8873aa11d62f2f64c34bc4ab2ae79e2586d54b8ad94e41658f",
+  "rebookingCounterexample": {
+    "caseId": "lean-slot-routing-4-22",
+    "details": {
+      "kind": "router-expiry-routed",
+      "observed": {
+        "activeWorkerCounts": [
+          0,
+          0
+        ],
+        "bookingAfter": null,
+        "bookingWorkerAfter": null,
+        "outcome": "applied",
+        "publishedFreeWorkers": []
+      },
+      "predicted": {
+        "activeWorkerCounts": [
+          0,
+          1
+        ],
+        "bookingAfter": 2,
+        "bookingWorkerAfter": 2,
+        "outcome": "no_change",
+        "publishedFreeWorkers": []
+      },
+      "rank": 0,
+      "requestId": "lean-slot-routing-4-22",
+      "revision": "e78fed08a42ecde86725f316bb15991086b98f75",
+      "sequence": 3,
+      "source": "dynamo-slot-tracker",
+      "trackedChanges": true,
+      "workerId": 1
+    },
+    "reason": "routed_lifecycle_snapshot_mismatch",
+    "replay": {
+      "actions": [
+        {
+          "attempt": 1,
+          "event": "book",
+          "workerId": 1
+        },
+        {
+          "attempt": 1,
+          "event": "expireLocal",
+          "workerId": 1
+        },
+        {
+          "attempt": 2,
+          "event": "book",
+          "workerId": 2
+        },
+        {
+          "attempt": 2,
+          "event": "expireLocal",
+          "workerId": 1
+        }
+      ],
+      "caseId": "lean-slot-routing-4-22",
+      "kind": "slot-routing-test",
+      "schemaVersion": 1
+    },
+    "status": "rejected"
+  },
+  "schemaVersion": 1,
+  "singleWorkerMutantCounts": {
+    "accepted": 8272,
+    "adapter_error": 0,
+    "inconclusive": 0,
+    "invalid_input": 0,
+    "rejected": 0
+  },
+  "stock": {
+    "cases": 12992,
+    "component": "slot-routing",
+    "counterexamples": [],
+    "counts": {
+      "accepted": 12992,
+      "adapter_error": 0,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "rejected": 0
+    },
+    "dynamoBuild": {
+      "revision": "e78fed08a42ecde86725f316bb15991086b98f75",
+      "trackedChanges": false
+    },
+    "kind": "dyno-lean-test-report",
+    "maxActions": 6,
+    "schemaVersion": 1,
+    "status": "passed",
+    "totalFailures": 0
+  },
+  "stockRebookingReplay": "passed"
+}

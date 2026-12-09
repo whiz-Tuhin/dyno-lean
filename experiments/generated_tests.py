@@ -13,6 +13,7 @@ from dynosim.capture import json_bytes
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LEAN = ROOT / ".lake/build/bin/dyno-lean"
 DEFAULT_NATIVE = ROOT / "rust-adapter/target/debug/dyno-lean-slot-trace"
+GENERATORS = {"slot-lifecycle": "generate-slot-tests", "slot-routing": "generate-slot-routing-tests"}
 
 
 def json_lines(rows):
@@ -23,8 +24,8 @@ def run_process(command, stdin=None):
     return subprocess.run([str(part) for part in command], input=stdin, text=True, capture_output=True, timeout=45)
 
 
-def generated_plans(lean, depth):
-    result = run_process([lean, "generate-slot-tests", depth])
+def generated_plans(lean, depth, component="slot-lifecycle"):
+    result = run_process([lean, GENERATORS[component], depth])
     if result.returncode:
         raise ValueError(f"Lean could not generate the plan: {result.stdout or result.stderr}")
     return [json.loads(line) for line in result.stdout.splitlines()]
@@ -41,7 +42,7 @@ def check_actions(plan, capture):
     if len(events) != len(plan["actions"]):
         return {"status": "inconclusive", "reason": "native_event_count_differs_from_generated_plan"}
     for index, (planned, observed) in enumerate(zip(plan["actions"], events, strict=True)):
-        if planned != {key: observed.get(key) for key in ("event", "attempt")}:
+        if planned != {key: observed.get(key) for key in planned}:
             return {"status": "rejected", "reason": "native_event_differs_from_generated_plan",
                     "details": {"sequence": index, "predicted": planned, "observed": observed}}
     return None
@@ -62,6 +63,9 @@ def run_suite(lean, native, plans):
     identifiers = [plan["caseId"] for plan in plans]
     if not identifiers or len(identifiers) != len(set(identifiers)):
         raise ValueError("the generated suite must contain distinct case IDs")
+    component = plans[0]["kind"].removesuffix("-test")
+    if component not in GENERATORS or any(plan["kind"] != f"{component}-test" for plan in plans):
+        raise ValueError("the generated suite must use a single supported case kind")
     native_run = run_process([native, "--generated-jsonl"], json_lines(plans))
     if native_run.returncode:
         raise ValueError(f"the native adapter failed to run: {native_run.stderr.strip()}")
@@ -101,7 +105,7 @@ def run_suite(lean, native, plans):
                   for capture in checked_captures}
     if len(provenance) > 1:
         raise ValueError("the checked native captures have different source identities")
-    return {"schemaVersion": 1, "kind": "dyno-lean-test-report", "component": "slot-lifecycle",
+    return {"schemaVersion": 1, "kind": "dyno-lean-test-report", "component": component,
             "status": verdict, "cases": len(plans), "maxActions": max(len(plan["actions"]) for plan in plans),
             "counts": {status: counts[status] for status in ("accepted", "rejected", "inconclusive",
                                                             "invalid_input", "adapter_error")},
@@ -111,6 +115,7 @@ def run_suite(lean, native, plans):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--component", choices=GENERATORS, default="slot-lifecycle", help="model to generate from")
     parser.add_argument("--depth", type=int, choices=range(1, 9), default=6)
     parser.add_argument("--replay", type=Path, help="run one case previously saved as JSON")
     parser.add_argument("--lean", type=Path, default=DEFAULT_LEAN)
@@ -118,17 +123,19 @@ def main():
     parser.add_argument("--json", action="store_true", help="emit a machine-readable report")
     args = parser.parse_args()
     try:
-        plans = [json.loads(args.replay.read_bytes())] if args.replay else generated_plans(args.lean, args.depth)
+        plans = ([json.loads(args.replay.read_bytes())] if args.replay else
+                 generated_plans(args.lean, args.depth, args.component))
         report = run_suite(args.lean, args.native, plans)
     except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError) as error:
-        report = {"schemaVersion": 1, "kind": "dyno-lean-test-report", "component": "slot-lifecycle",
+        report = {"schemaVersion": 1, "kind": "dyno-lean-test-report", "component": args.component,
                   "status": "infrastructure_error", "error": str(error)}
     if args.json:
         print(json_bytes(report).decode(), end="")
     elif report["status"] == "infrastructure_error":
         print(f"Infrastructure error. {report['error']}")
     else:
-        print(f"Slot lifecycle {report['status']}. Lean checked {report['counts'].get('accepted', 0)} of {report['cases']} cases.")
+        label = report["component"].replace("-", " ").capitalize()
+        print(f"{label} {report['status']}. Lean checked {report['counts']['accepted']} of {report['cases']} cases.")
         for failure in report["counterexamples"]:
             print(f"{failure['caseId']}: {failure['reason']}")
             print(json.dumps(failure["details"]))

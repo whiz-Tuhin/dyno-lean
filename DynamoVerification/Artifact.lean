@@ -26,6 +26,7 @@ import DynamoVerification.KvReadDrain
 import DynamoVerification.NativePeerOverlap
 import DynamoVerification.GlmServingOverlap
 import DynamoVerification.RouteCalibration
+import DynamoVerification.RoutedLifecycle
 import DynamoVerification.SessionRouting
 import DynamoVerification.ServingTraceTail
 import DynamoVerification.TransferChoice
@@ -2019,11 +2020,34 @@ private def verifyExpiry (records : List Expiry.Observation) (details : List (St
     ⟨.rejected, "expiry_snapshot_mismatch", details ++ [
       ("sequence", toJson index), ("predicted", snapshotJson predicted), ("observed", snapshotJson observed)], none⟩
 
+private def decodeRoutedExpiryRow (json : Json) : Except String (TraceRow RoutedLifecycle.Observation) := do
+  let row ← decodeExpiryRow json
+  let worker ← field json "workerId"
+  let bookingWorker ← field json "bookingWorkerAfter"
+  let freeWorkers ← field json "publishedFreeWorkers"
+  let activeCounts ← field json "activeWorkerCounts"
+  let snapshot := row.observation.snapshot
+  return ⟨row.sequence, ⟨⟨worker, row.observation.event⟩,
+    ⟨snapshot.booking, bookingWorker, snapshot.outcome, freeWorkers, activeCounts⟩⟩⟩
+
+private def verifyRoutedExpiry (records : List RoutedLifecycle.Observation) (details : List (String × Json)) : Verdict :=
+  match Trace.check RoutedLifecycle.protocol records {} with
+  | .ok state =>
+    ⟨.accepted, "routed_lifecycle_conforms", details ++ [
+      ("eventsChecked", toJson records.length), ("finalState", RoutedLifecycle.snapshotJson (RoutedLifecycle.observe state))], none⟩
+  | .error (.rejectedEvent index) =>
+    ⟨.rejected, "event_rejected", details ++ [("sequence", toJson index)], none⟩
+  | .error (.mismatch index predicted observed) =>
+    ⟨.rejected, "routed_lifecycle_snapshot_mismatch", details ++ [
+      ("sequence", toJson index), ("predicted", RoutedLifecycle.snapshotJson predicted),
+      ("observed", RoutedLifecycle.snapshotJson observed)], none⟩
+
 private def replayArtifact (json : Json) : Except String Verdict := do
   let kind : String ← field json "kind"
   match kind with
   | "router-lease" => replayTrace json kind decodeLeaseRow verifyLease
   | "router-expiry" => replayTrace json kind decodeExpiryRow verifyExpiry
+  | "router-expiry-routed" => replayTrace json kind decodeRoutedExpiryRow verifyRoutedExpiry
   | _ => throw s!"unsupported trace kind {kind}"
 
 def checkTraceArtifact (json : Json) : Verdict :=

@@ -256,6 +256,7 @@ def checked_kvcr(job: dict) -> dict | None:
 def snapshot(state: Path) -> dict:
     read = campaign_dashboard.read_json
     active = campaign_dashboard.round_is_active(state)
+    slot_routing_tests = read(campaign_dashboard.RESULTS / "generated-slot-routing.json")
     phase = "Campaign waiting for the next round"
     review_status = read(state / "reviews" / "status.json")
     review = None
@@ -405,7 +406,7 @@ def snapshot(state: Path) -> dict:
     glm_verdict = glm.get("leanVerdict", {})
     if glm_verdict.get("reason") == "serving_trace_tail_checked":
         details = glm_verdict["details"]
-        baseline = details["clientP90Ns"]
+        baseline_p90_ns = details["clientP90Ns"]
         glm_probe_receipt = "glm-prefill-pool-timing-qualification.json"
         glm_probe = read(campaign_dashboard.RESULTS / glm_probe_receipt).get("leanVerdict", {})
         glm_nsys_receipt = "glm-prefill-nsys-qualification.json"
@@ -493,10 +494,10 @@ def snapshot(state: Path) -> dict:
             })
         serving_verifier = "glm-c640-serving-verifier-qualification.json"
         if verifier := read(campaign_dashboard.RESULTS / serving_verifier):
-            baseline = verifier["archivedBaseline"]
+            archived_baseline = verifier["archivedBaseline"]
             hardware_checks.append({
                 "title": "GLM c640 Lean serving comparator",
-                "status": f"{baseline['profiledRequests']:,} archived baseline requests reconciled · "
+                "status": f"{archived_baseline['profiledRequests']:,} archived baseline requests reconciled · "
                           "four-arm checker exercised with synthetic controls",
                 "state": "PREPARED", "collection": "verifier qualification", **recorded_receipt(serving_verifier),
             })
@@ -551,9 +552,9 @@ def snapshot(state: Path) -> dict:
                                     "collection": collection, **job})
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"
-                                           f"{details['profiledRequests']:,} requests joined · {baseline / 1e9:.3f} s p90 · "
+                                           f"{details['profiledRequests']:,} requests joined · {baseline_p90_ns / 1e9:.3f} s p90 · "
                                            f"removing decode admission changes p90 by "
-                                           f"{(baseline - details['p90WithoutDecodeAdmissionNs']) / 1e6:.1f} ms · "
+                                           f"{(baseline_p90_ns - details['p90WithoutDecodeAdmissionNs']) / 1e6:.1f} ms · "
                                            f"prefill engine interval p90 {details['prefillGenerateNs']['p90Ns'] / 1e9:.3f} s"
                                            f"{probe_status}"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(glm_receipt)})
@@ -1739,6 +1740,7 @@ def snapshot(state: Path) -> dict:
     return {"schema": 1, "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
             "serving": serving, "component": components, "hardware": hardware,
+            "slotRoutingTests": slot_routing_tests or None,
             "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
             "portfolio": portfolio, "review": review, "handoffProbe": handoff or None,
             "kvContinuationGuard": guard or None,

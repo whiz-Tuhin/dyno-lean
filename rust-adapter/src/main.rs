@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 use std::error::Error;
 use std::io::{self, BufRead, Write};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use dynamo_router_protocol::attempt::AttemptId;
@@ -88,38 +87,36 @@ struct RecordingPublisher(Arc<PublishedFrees>);
 
 struct PublishedFrees {
     request_id: String,
-    worker: WorkerWithDpRank,
-    count: AtomicUsize,
-    wrong_key: AtomicBool,
+    workers: Vec<WorkerWithDpRank>,
+    frees: Mutex<Option<Vec<u64>>>,
 }
 
 impl RecordingPublisher {
-    fn new(request_id: String, worker: WorkerWithDpRank) -> Self {
+    fn new(request_id: String, workers: Vec<WorkerWithDpRank>) -> Self {
         Self(Arc::new(PublishedFrees {
             request_id,
-            worker,
-            count: AtomicUsize::new(0),
-            wrong_key: AtomicBool::new(false),
+            workers,
+            frees: Mutex::new(Some(Vec::new())),
         }))
     }
 
-    fn free_count(&self) -> io::Result<usize> {
-        if self.0.wrong_key.load(Ordering::SeqCst) {
-            return Err(io::Error::other(
-                "replica Free published for a different booking key",
-            ));
-        }
-        Ok(self.0.count.load(Ordering::SeqCst))
+    fn free_workers(&self) -> io::Result<Vec<u64>> {
+        self.0.frees.lock().unwrap().clone().ok_or_else(|| {
+            io::Error::other("replica Free published for an unknown request or worker")
+        })
     }
 }
 
 impl SequencePublisher for RecordingPublisher {
     fn enqueue_event(&self, event: ActiveSequenceEvent) -> anyhow::Result<()> {
         if matches!(event.data, ActiveSequenceEventData::Free) {
-            if event.request_id == self.0.request_id && event.worker == self.0.worker {
-                self.0.count.fetch_add(1, Ordering::SeqCst);
+            let mut frees = self.0.frees.lock().unwrap();
+            if event.request_id == self.0.request_id && self.0.workers.contains(&event.worker) {
+                if let Some(workers) = frees.as_mut() {
+                    workers.push(event.worker.worker_id);
+                }
             } else {
-                self.0.wrong_key.store(true, Ordering::SeqCst);
+                *frees = None;
             }
         }
         Ok(())
@@ -133,20 +130,6 @@ impl SequencePublisher for RecordingPublisher {
 
 fn attempt_number(attempt: AttemptId) -> Result<u64, Box<dyn Error>> {
     Ok(attempt.to_string().parse()?)
-}
-
-fn booking_after(
-    tracker: &ActiveSequencesMultiWorker<RecordingPublisher>,
-    request_id: &str,
-    worker: WorkerWithDpRank,
-) -> Result<Option<u64>, Box<dyn Error>> {
-    let Some(booking) = tracker.request_booking(request_id) else {
-        return Ok(None);
-    };
-    if booking.worker != worker {
-        return Err(io::Error::other("booking moved outside the captured worker key").into());
-    }
-    Ok(Some(attempt_number(booking.attempt_id)?))
 }
 
 fn outcome_name(outcome: LifecycleMutationOutcome) -> &'static str {
@@ -168,16 +151,32 @@ fn capture_expiry_scenario(
     actions: &[ExpiryAction],
 ) -> Result<serde_json::Value, Box<dyn Error>> {
     let worker = WorkerWithDpRank::new(1, 0);
-    let publisher = RecordingPublisher::new(request_id.clone(), worker);
+    let actions: Vec<_> = actions.iter().map(|&action| (worker, action)).collect();
+    capture_lifecycle(request_id, &actions, false)
+}
+
+fn capture_lifecycle(
+    request_id: String,
+    actions: &[(WorkerWithDpRank, ExpiryAction)],
+    routed: bool,
+) -> Result<serde_json::Value, Box<dyn Error>> {
+    let mut workers = vec![WorkerWithDpRank::new(1, 0)];
+    if routed {
+        workers.push(WorkerWithDpRank::new(2, 0));
+    }
+    let publisher = RecordingPublisher::new(request_id.clone(), workers.clone());
     let tracker = ActiveSequencesMultiWorker::new_without_expiry(
         publisher.clone(),
         16,
-        HashMap::from([(worker.worker_id, (0, 1))]),
+        workers
+            .iter()
+            .map(|worker| (worker.worker_id, (0, 1)))
+            .collect(),
         true,
         0,
         "test",
     );
-    let request = || SequenceRequest {
+    let request = |worker| SequenceRequest {
         request_id: request_id.clone(),
         token_sequence: None,
         track_prefill_tokens: false,
@@ -187,34 +186,62 @@ fn capture_expiry_scenario(
     };
     let now = Instant::now().into();
     let mut events = Vec::new();
-    let mut record = |event: &str, attempt: u64, outcome: &str| -> Result<(), Box<dyn Error>> {
-        events.push(json!({
+    let mut record = |worker: WorkerWithDpRank,
+                      event: &str,
+                      attempt: u64,
+                      outcome: &str|
+     -> Result<(), Box<dyn Error>> {
+        let booking = tracker.request_booking(&request_id);
+        if booking
+            .as_ref()
+            .is_some_and(|booking| !workers.contains(&booking.worker))
+        {
+            return Err(io::Error::other("booking moved outside the captured worker keys").into());
+        }
+        let booking_attempt = booking
+            .as_ref()
+            .map(|booking| attempt_number(booking.attempt_id))
+            .transpose()?;
+        let free_workers = publisher.free_workers()?;
+        let mut row = json!({
             "sequence": events.len(),
             "event": event,
             "attempt": attempt,
             "outcome": outcome,
-            "bookingAfter": booking_after(&tracker, &request_id, worker)?,
-            "publishedFreeCount": publisher.free_count()?
-        }));
+            "bookingAfter": booking_attempt,
+            "publishedFreeCount": free_workers.len()
+        });
+        if routed {
+            let counts = tracker.active_request_counts();
+            let occupancy: Vec<_> = workers
+                .iter()
+                .map(|worker| counts.get(worker).copied().unwrap_or(0))
+                .collect();
+            row["workerId"] = json!(worker.worker_id);
+            row["bookingWorkerAfter"] = json!(booking.map(|booking| booking.worker.worker_id));
+            row["publishedFreeWorkers"] = json!(free_workers);
+            row["activeWorkerCounts"] = json!(occupancy);
+        }
+        events.push(row);
         Ok(())
     };
     let mut attempts = Vec::new();
 
-    for action in actions {
-        match *action {
+    for &(worker, action) in actions {
+        match action {
             ExpiryAction::Admit => {
                 if tracker.request_booking(&request_id).is_some() {
                     return Err(
                         io::Error::other("sweep attempted admission with a live booking").into(),
                     );
                 }
-                let attempt = tracker.add_request_admitted(request(), now)?;
+                let attempt = tracker.add_request_admitted(request(worker), now)?;
                 if attempts.contains(&attempt) {
                     return Err(io::Error::other("slot tracker reused an attempt id").into());
                 }
                 let id = attempt_number(attempt)?;
                 attempts.push(attempt);
-                record("book", id, "applied")?;
+                record(worker, "book", id, "applied")?;
             }
             ExpiryAction::Expire(index) => {
                 let attempt = *attempts
@@ -222,7 +249,7 @@ fn capture_expiry_scenario(
                     .ok_or_else(|| io::Error::other("sweep refers to an unadmitted attempt"))?;
                 let id = attempt_number(attempt)?;
                 let outcome = tracker.expire_if_booking(&request_id, worker, attempt, now)?;
-                record("expireLocal", id, outcome_name(outcome))?;
+                record(worker, "expireLocal", id, outcome_name(outcome))?;
             }
             ExpiryAction::Free(index) => {
                 let attempt = *attempts
@@ -230,14 +257,14 @@ fn capture_expiry_scenario(
                     .ok_or_else(|| io::Error::other("sweep refers to an unadmitted attempt"))?;
                 let id = attempt_number(attempt)?;
                 let outcome = tracker.free_if_booking(&request_id, worker, attempt, now)?;
-                record("free", id, outcome_name(outcome))?;
+                record(worker, "free", id, outcome_name(outcome))?;
             }
         }
     }
 
     Ok(json!({
         "schemaVersion": 1,
-        "kind": "router-expiry",
+        "kind": if routed { "router-expiry-routed" } else { "router-expiry" },
         "capture": {
             "source": "dynamo-slot-tracker",
             "revision": env!("DYNAMO_BUILD_REVISION"),
@@ -246,7 +273,7 @@ fn capture_expiry_scenario(
             "expectedEvents": actions.len(),
             "complete": true
         },
-        "key": {"requestId": request_id, "workerId": worker.worker_id, "rank": worker.dp_rank},
+        "key": {"requestId": request_id, "workerId": workers[0].worker_id, "rank": workers[0].dp_rank},
         "events": events
     }))
 }
@@ -329,11 +356,13 @@ fn generated_case(
     plan: &serde_json::Value,
     case_id: &str,
 ) -> Result<serde_json::Value, Box<dyn Error>> {
+    let kind = plan["kind"].as_str();
     if plan["schemaVersion"].as_u64() != Some(1)
-        || plan["kind"].as_str() != Some("slot-lifecycle-test")
+        || !matches!(kind, Some("slot-lifecycle-test" | "slot-routing-test"))
     {
         return Err(io::Error::other("expected a version-1 slot lifecycle test").into());
     }
+    let routed = kind == Some("slot-routing-test");
     let rows = plan["actions"]
         .as_array()
         .filter(|rows| (1..=8).contains(&rows.len()))
@@ -355,9 +384,17 @@ fn generated_case(
             Some("free") if attempt <= issued => ExpiryAction::Free(attempt - 1),
             _ => return Err("invalid generated action or unissued attempt".into()),
         };
-        actions.push(action);
+        let worker = if routed {
+            row["workerId"]
+                .as_u64()
+                .filter(|worker| matches!(worker, 1 | 2))
+                .ok_or_else(|| io::Error::other("expected worker ID 1 or 2"))?
+        } else {
+            1
+        };
+        actions.push((WorkerWithDpRank::new(worker, 0), action));
     }
-    capture_expiry_scenario(case_id.to_owned(), &actions)
+    capture_lifecycle(case_id.to_owned(), &actions, routed)
 }
 
 fn capture_generated() -> Result<(), Box<dyn Error>> {
@@ -411,7 +448,7 @@ mod tests {
     #[test]
     fn publisher_refuses_wrong_booking_key() {
         let worker = WorkerWithDpRank::new(1, 0);
-        let publisher = RecordingPublisher::new("ours".to_string(), worker);
+        let publisher = RecordingPublisher::new("ours".to_string(), vec![worker]);
         publisher
             .enqueue_event(ActiveSequenceEvent {
                 request_id: "other".to_string(),
@@ -421,6 +458,6 @@ mod tests {
                 origin: dynamo_slot_tracker::host::ActiveSequenceEventOrigin::Router,
             })
             .unwrap();
-        assert!(publisher.free_count().is_err());
+        assert!(publisher.free_workers().is_err());
     }
 }
