@@ -21,16 +21,17 @@ cp "$stage/inputs.sha256" "$out/inputs.sha256"
 printf '%s\n' "$image_digest" > "$out/image-sha256.txt"
 
 srun --nodes=1 --ntasks=1 --mpi=none --container-image="$image" --no-container-mount-home --container-workdir=/runner \
-    --container-mounts="$stage/runner:/runner:ro,$runtime:/runtime:ro,$model:/model:ro,$out:/output:rw" bash -se <<'RUN'
+    --container-mounts="$stage/runner:/runner:ro,$stage/runner/toolchain/ptxas:/usr/local/cuda/bin/ptxas:ro,$runtime:/runtime:ro,$model:/model:ro,$out:/output:rw" bash -se <<'RUN'
 set -euo pipefail
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONHASHSEED=0
 export CUDA_VISIBLE_DEVICES=0 DYN_DISCOVERY_BACKEND=file DYN_REQUEST_PLANE=tcp DYN_EVENT_PLANE=zmq
 export DYN_HOST_IP=127.0.0.1 DYN_EVENT_PLANE_HOST=127.0.0.1 DYN_SYSTEM_HOST=127.0.0.1
 export PYTHONPATH=/runner:/runtime/overlay/stock:/runtime/overlay/common
-export TRITON_PTXAS_PATH=/runner/toolchain/ptxas
+export TRITON_PTXAS_PATH=/usr/local/cuda/bin/ptxas
 unset NATS_SERVER
 
-# The CUDA compiler in the public container cannot assemble native Rubin code.
+# The worker selects this absolute path even when given a different environment override.
+cmp "$TRITON_PTXAS_PATH" /runner/toolchain/ptxas
 sha256sum "$TRITON_PTXAS_PATH" > /output/ptxas.sha256
 "$TRITON_PTXAS_PATH" --version > /output/ptxas-version.txt
 cat > /output/ptxas-probe.ptx <<'EOF'
@@ -44,6 +45,7 @@ test -s /output/ptxas-probe.cubin
 
 # Verify that the compute job sees the same imported packages as the preflight.
 python3 -B /runner/probe.py /runtime/packet.json stock /runtime/overlay > /output/probe.json
+python3 -B /runner/triton_probe.py > /output/triton-probe.json
 cat > /output/router.yaml <<'EOF'
 worker_selection:
   aggregated:

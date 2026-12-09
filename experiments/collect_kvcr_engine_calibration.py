@@ -51,6 +51,10 @@ def check_capture(files, runtime, input_digest, job_id):
                    if line.split()[1] == "./runner/toolchain/ptxas"]
     if files["ptxas.sha256"].decode().split()[0] != assembler or not files["ptxas-probe.cubin"].startswith(b"\x7fELF"):
         raise ValueError("Native SM107a assembler proof does not match the sealed toolkit")
+    triton = json.loads(files["triton-probe.json"])
+    if (not triton["tritonVersion"] or triton["gpuCapability"] != [10, 7]
+            or triton["verifiedIntegers"] != 32 or triton["sum"] != 1024):
+        raise ValueError("Native SM107 Triton check did not verify its GPU output")
     results = {}
     controls = []
     for profile, capacity in SLOTS.items():
@@ -82,6 +86,7 @@ def check_capture(files, runtime, input_digest, job_id):
     return {"schemaVersion": 1, "kind": TRACKER, "slurmJobId": job_id, "runtimeJobId": runtime["slurmJobId"],
             "imageSha256": runtime["imageSha256"], "inputManifestSha256": input_digest,
             "assemblerSha256": assembler, "assemblerVersion": files["ptxas-version.txt"].decode().strip(),
+            "tritonProbe": triton,
             "measuredOffersPerProfile": MEASURED, "warmupOffersPerProfile": WARMUP,
             "profiles": results, "qualified": all(row["verdict"]["status"] == "accepted" for row in results.values())}
 
@@ -110,7 +115,7 @@ def collect(state):
         if status == "COMPLETED" and code == "0:0":
             location = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-calibration-{digest[:12]}/calibration-{job_id}"
             names = ["inputs.sha256", "image-sha256.txt", "probe.json", "ptxas.sha256", "ptxas-version.txt",
-                     "ptxas-probe.cubin", *(f"{profile}/{file}" for profile in SLOTS for file in FILES)]
+                     "ptxas-probe.cubin", "triton-probe.json", *(f"{profile}/{file}" for profile in SLOTS for file in FILES)]
             raw = subprocess.check_output([*SSH, f"cd {location} && tar cf - {' '.join(names)}"], timeout=30)
             with tarfile.open(fileobj=BytesIO(raw), mode="r:") as archive:
                 files = {}
