@@ -46,9 +46,10 @@ class LoopbackServer(ThreadingHTTPServer):
             super().handle_error(request, address)
 
 
-def native_replay(directory, tokenizer):
+def native_replay(directory, tokenizer, *, preconnect):
     file = inputs(directory)
     hashes = {}
+    health_connections, requests_on_health_connections = set(), set()
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -64,12 +65,16 @@ def native_replay(directory, tokenizer):
             self.wfile.write(payload)
 
         def do_GET(self):
+            if self.path == "/health":
+                health_connections.add(self.client_address)
             self.respond(b'{"object":"list","data":[{"id":"mock-model","object":"model"}]}')
 
         def do_POST(self):
             raw = self.rfile.read(int(self.headers["Content-Length"]))
             if request_id := self.headers.get("X-Request-ID"):
                 hashes[request_id] = sha256(raw).hexdigest()
+                if self.client_address in health_connections:
+                    requests_on_health_connections.add(request_id)
             frames = [
                 {"choices": [{"index": 0, "delta": {"role": "assistant", "content": "first"}, "finish_reason": None}]},
                 {"choices": [{"index": 0, "delta": {"content": " second"}, "finish_reason": None}]},
@@ -100,12 +105,16 @@ def native_replay(directory, tokenizer):
         bootstrap.mkdir()
         (bootstrap / "sitecustomize.py").write_text(
             "import os\nfrom experiments.glm_agentx_send_capture import install\n"
-            "install(os.environ['DYNO_AGENTX_SCHEDULE_TEST'], os.environ['SLURM_JOB_ID'])\n")
+            "install(os.environ['DYNO_AGENTX_SCHEDULE_TEST'], os.environ['SLURM_JOB_ID'], "
+            "os.environ.get('DYNO_AGENTX_PRECONNECT_PATH'))\n")
         repo = Path(__file__).resolve().parents[1]
         path = os.pathsep.join((str(bootstrap), str(repo), os.environ.get("PYTHONPATH", "")))
         env = {**os.environ, "PYTHONPATH": path, "DYNO_AGENTX_SCHEDULE_TEST": str(journals), "SLURM_JOB_ID": job,
                "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
                "AIPERF_DATASET_MMAP_CACHE_DIR": str(directory / "dataset-cache")}
+        env.pop("DYNO_AGENTX_PRECONNECT_PATH", None)
+        if preconnect:
+            env["DYNO_AGENTX_PRECONNECT_PATH"] = "/health"
         started = time_ns()
         try:
             with (directory / "run.log").open("wb") as log:
@@ -115,7 +124,9 @@ def native_replay(directory, tokenizer):
             server.shutdown()
             worker.join()
         ended = time_ns()
-    server_receipt = {"started": started, "ended": ended, "digests": hashes}
+    server_receipt = {"started": started, "ended": ended, "digests": hashes, "preconnectEnabled": preconnect,
+                      "healthConnections": len(health_connections),
+                      "requestsOnHealthConnections": sorted(requests_on_health_connections)}
     (directory / "server.json").write_bytes(json_bytes(server_receipt))
     return summarize(directory)
 
@@ -158,12 +169,20 @@ def summarize(directory):
     first_by_worker = {}
     for row in sorted(delays, key=lambda row: plan[2][row["offerId"]][1]):
         first_by_worker.setdefault(row["workerId"], row["offerId"])
+    first = [row for row in ordered if row["offerId"] in first_by_worker.values()]
+    health_reuse = set(server.get("requestsOnHealthConnections", []))
+    warmed_offers = {row["offerId"] for row in sends if row["requestId"] in health_reuse}
     (directory / "observed-sends.json").write_bytes(raw)
     (directory / "send-delays.jsonl").write_bytes(rows_bytes(delays))
     return {"source": "AgentX native fixed scheduler and record exporter on localhost", "agentxVersion": HARNESS_VERSION,
             "bodyDigestsMatched": len(sends), "plannedToleranceNs": MAX_SEND_TOLERANCE_NS,
             "maxDeviationNs": max(abs(row["bodySendDeviationNs"]) for row in ordered),
             "lateOffers": misses, "lateFirstSends": sum(row["offerId"] in first_by_worker.values() for row in misses),
+            "maxFirstSendDeviationNs": max(abs(row["bodySendDeviationNs"]) for row in first),
+            "preconnectEnabled": server.get("preconnectEnabled", False),
+            "healthConnections": server.get("healthConnections", 0),
+            "firstSendsReusingHealthConnection": sum(row["offerId"] in warmed_offers for row in first),
+            "sendsReusingHealthConnection": len(health_reuse),
             "fixedArrivalGate": "accepted" if checked is not None else "rejected",
             "planSha256": plan[0], "sendReceiptSha256": sha256(raw).hexdigest(),
             "nativeProfileSha256": sha256(native_export.read_bytes()).hexdigest()}
@@ -173,9 +192,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--tokenizer", type=Path, required=True)
+    parser.add_argument("--preconnect", action="store_true", help="warm the pooled client per worker with an unmeasured readiness GET")
     args = parser.parse_args()
     if version("agentx-harness") != HARNESS_VERSION:
         raise ValueError("use the serving packet's pinned AgentX harness")
     args.directory.mkdir(parents=True, exist_ok=False)
-    result = native_replay(args.directory.resolve(), args.tokenizer.resolve())
+    result = native_replay(args.directory.resolve(), args.tokenizer.resolve(), preconnect=args.preconnect)
     (args.directory / "result.json").write_bytes(json_bytes(result))

@@ -24,6 +24,8 @@ CLIENT_BOOTSTRAP = "client-bootstrap"
 CLIENT_STARTUP = f"{CLIENT_BOOTSTRAP}/sitecustomize.py"
 SENDS_ENV = "DYNO_LEAN_AGENTX_HTTP_SENDS"
 SENDS_DIR = f"/logs/agentic/{JOURNAL_DIR}"
+PRECONNECT_ENV = "DYNO_LEAN_AGENTX_PRECONNECT_PATH"
+PRECONNECT_PATH = "/health"
 REFERENCE_STACK = {"inferencex": "32329f7d7f3d72d0f81adc7f9d1b6c8bf0ef26b6",
                    "srtSlurm": "e2b674a7c3b1b0d01cef607fdeff823a06253b58", "agentxHarness": "1.0.14"}
 
@@ -32,7 +34,8 @@ def prepare(args):
     check_mount(args.mounted_packet)
     plan_path = getattr(args, "offer_plan", None)
     plan = plan_path.read_bytes() if plan_path is not None else None
-    capture_sends = plan is not None or getattr(args, "capture_sends", False)
+    preconnect = getattr(args, "preconnect_http", False)
+    capture_sends = plan is not None or getattr(args, "capture_sends", False) or preconnect
     if plan is not None:
         read_plan(plan)
     archived = read_baseline(args.baseline)
@@ -49,6 +52,8 @@ def prepare(args):
         previous = client.get("PYTHONPATH")
         client["PYTHONPATH"] = f"{PROFILE_ROOT}/{CLIENT_BOOTSTRAP}" + (f":{previous}" if previous else "")
         client[SENDS_ENV] = SENDS_DIR
+        if preconnect:
+            client[PRECONNECT_ENV] = PRECONNECT_PATH
     configs = {}
     for phase, mode in MODES.items():
         config = deepcopy(common)
@@ -69,7 +74,7 @@ def prepare(args):
 if destination := os.environ.get({SENDS_ENV!r}):
     try:
         from glm_agentx_send_capture import install
-        install(destination, os.environ['SLURM_JOB_ID'])
+        install(destination, os.environ['SLURM_JOB_ID'], os.environ.get({PRECONNECT_ENV!r}))
     except Exception as error:
         raise SystemExit(f'Could not initialize sealed AgentX HTTP capture: {{error}}') from error
 """
@@ -89,6 +94,7 @@ if destination := os.environ.get({SENDS_ENV!r}):
         "mountedPacket": str(args.mounted_packet),
         "overlaySha256": overlay["overlaySha256"],
         "pairWitnessStride": WITNESS_STRIDE,
+        **({"preconnectPath": PRECONNECT_PATH} if preconnect else {}),
         "comparison": {
             "primary": "client p90 time to first token",
             "controls": ["same physical nodes and GPU inventory", "same sealed offers and observed HTTP sends",
@@ -137,8 +143,9 @@ def check_recipes(packet, baseline_path):
         raise ValueError("unexpected prefill bootstrap settings")
     if "PYTHONPATH" in archived["roles"]["prefill"]["env"]:
         env["PYTHONPATH"] = archived["roles"]["prefill"]["env"]["PYTHONPATH"]
-    if PLAN_FILE in manifest["fileSha256"] and CLIENT_STARTUP not in manifest["fileSha256"]:
-        raise ValueError("a fixed-offer packet requires benchmark-side send capture")
+    if (PLAN_FILE in manifest["fileSha256"] or manifest.get("preconnectPath") is not None) and (
+            CLIENT_STARTUP not in manifest["fileSha256"]):
+        raise ValueError("fixed offers and HTTP preconnect require benchmark-side send capture")
     if CLIENT_STARTUP in manifest["fileSha256"]:
         client = common["benchmark"]["env"]
         archived_client = archived["benchmark"]["env"]
@@ -146,6 +153,9 @@ def check_recipes(packet, baseline_path):
         expected = f"{PROFILE_ROOT}/{CLIENT_BOOTSTRAP}" + (f":{previous}" if previous else "")
         if client.pop(SENDS_ENV) != SENDS_DIR or client.pop("PYTHONPATH") != expected:
             raise ValueError("unexpected AgentX HTTP capture bootstrap")
+        path = manifest.get("preconnectPath")
+        if path not in (None, PRECONNECT_PATH) or client.pop(PRECONNECT_ENV, None) != path:
+            raise ValueError("unexpected AgentX preconnect settings")
         if "PYTHONPATH" in archived_client:
             client["PYTHONPATH"] = archived_client["PYTHONPATH"]
     if common["model"].pop("hf_snapshot_path") != SNAPSHOT:
@@ -169,6 +179,7 @@ def main():
     parser.add_argument("--pythonpath-tail", default="")
     parser.add_argument("--offer-plan", type=Path, help="fixed-arrival offer ledger for a matched-workload claim")
     parser.add_argument("--capture-sends", action="store_true", help="record native HTTP sends without a fixed-plan verdict")
+    parser.add_argument("--preconnect-http", action="store_true", help="warm each pooled connection with a readiness GET")
     args = parser.parse_args()
     prepare(args)
     print(json.dumps(check_recipes(args.output, args.baseline), sort_keys=True))

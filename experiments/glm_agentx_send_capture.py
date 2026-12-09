@@ -1,5 +1,6 @@
 """Record digests of complete request bodies in the pinned AgentX HTTP transport."""
 
+from functools import wraps
 from hashlib import sha256
 from importlib.metadata import version
 import json
@@ -7,12 +8,14 @@ import os
 from pathlib import Path
 import socket
 from time import time_ns
+from urllib.parse import urlsplit, urlunsplit
 
 
 HARNESS_VERSION = "1.0.14"
 CLIENT_SHA256 = "26a40b95c8cf83eb88381e0d9a676c02aba91abe2624f43367d2143c4270a271"
 TRACE_SHA256 = "4bacf972b07ef4ee717760abb018fbb6576b358f7c69afea548272022c058e02"
 PHASE_SHA256 = "ba7ceeaf717e0c47d6eb2cd67077563ec55e5f9cea925d1cfff5813a66c38d1b"
+TRANSPORT_SHA256 = "9e95183f3750eda9605653ee31bd7db0bdf2de27b5581e88f46c215400c86760"
 KIND = "agentx-aiohttp-send"
 PHASE_KIND = "agentx-phase-start"
 JOURNAL_DIR = "dyno-lean-http-sends"
@@ -56,7 +59,31 @@ def capture_factory(factory, emit):
     return wrapped
 
 
-def install(output, job_id):
+def install_preconnect(transport, health_path):
+    from aiperf.common.enums import ConnectionReuseStrategy
+
+    relative = urlsplit(health_path)
+    if not relative.path.startswith("/") or relative.netloc or relative.scheme or relative.query or relative.fragment:
+        raise ValueError("AgentX preconnect requires a same-origin health path")
+    original = transport._init_aiohttp_client
+
+    @wraps(original)
+    async def initialize(self):
+        await original(self)
+        endpoint = self.model_endpoint.endpoint
+        if endpoint.connection_reuse_strategy != ConnectionReuseStrategy.POOLED:
+            raise ValueError("AgentX preconnect requires pooled HTTP connections")
+        for base in endpoint.base_urls:
+            target = urlsplit(base if "://" in base else "http://" + base)
+            url = urlunsplit((target.scheme, target.netloc, relative.path, "", ""))
+            response = await self.aiohttp_client.get_request(url, self.base_headers, allow_redirects=False)
+            if response.error is not None or response.status is None or not 200 <= response.status < 300:
+                raise ValueError("AgentX preconnect could not complete its readiness GET")
+
+    transport._init_aiohttp_client = initialize
+
+
+def install(output, job_id, preconnect_path=None):
     from aiperf.timing.phase import publisher
     from aiperf.transports import aiohttp_client, aiohttp_trace
 
@@ -68,6 +95,12 @@ def install(output, job_id):
         raise ValueError("AgentX runtime differs from the pinned uninstrumented HTTP transport")
     if not job_id.isascii() or not job_id.isdecimal():
         raise ValueError("a numeric Slurm job ID is required for HTTP capture")
+    if preconnect_path is not None:
+        from aiperf.transports import aiohttp_transport
+
+        if sha256(Path(aiohttp_transport.__file__).read_bytes()).hexdigest() != TRANSPORT_SHA256:
+            raise ValueError("AgentX preconnect needs the pinned HTTP transport source")
+        install_preconnect(aiohttp_transport.AioHttpTransport, preconnect_path)
     output = Path(output)
     output.mkdir(mode=0o700, parents=True, exist_ok=True)
     prefix = f"{job_id}-{socket.gethostname()}-{time_ns()}"

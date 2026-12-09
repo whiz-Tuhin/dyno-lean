@@ -1004,6 +1004,9 @@ def snapshot(state: Path) -> dict:
                 if native := fixed.get("nativeScheduleQualification"):
                     method += (f" · native scheduler {native['acceptedRuns']}/{len(native['runs'])} loopback repeats "
                                "within the fixed arrival tolerance")
+                if preconnect := fixed.get("preconnectQualification"):
+                    method += (f" · reused readiness connections for {preconnect['firstSendsReusingHealthConnection']} "
+                               "first sends in loopback pairs")
             hardware_checks.append({
                 "title": "GLM c640 Lean serving comparator",
                 "status": f"{archived_baseline['profiledRequests']:,} archived baseline requests reconciled · {method}",
