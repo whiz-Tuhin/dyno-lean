@@ -490,6 +490,9 @@ def snapshot(state: Path) -> dict:
                 continue
             tracking = read(state / (overlap_name + ".json"))
             collection = tracking.get("collection")
+            cluster = tracking.get("cluster", "")
+            if cluster in {"hecate", "rhea"}:
+                job["cluster"] = cluster
             status = f"Slurm {job['state'].lower()} · serial versus overlapping reads from two native NIXL peers"
             if collection == "checked":
                 path = state / overlap_name / job["jobId"] / "result.json"
@@ -511,6 +514,8 @@ def snapshot(state: Path) -> dict:
                         job.update(recorded_receipt(f"{overlap_name}-{job['jobId']}.json"))
             elif collection in ("job_failed", "check_failed"):
                 status += " · waiting for a qualified receipt"
+            if "cluster" in job:
+                status += f" · {cluster.capitalize()}"
             probe_status += f" · native peer overlap on {overlap_place}, job {job['jobId']} · {status}"
             hardware_checks.append({"title": f"Native NIXL peer overlap on {overlap_place}", "status": status,
                                     "collection": collection, **job})
