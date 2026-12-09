@@ -59,6 +59,12 @@ def qualify(lean):
 
         generic_before, _ = read(targeted=False)
         reader_before, _ = read()
+        inventory = {}
+        collect_by_marker(profiles, MARKERS, symbol_inventory=inventory)
+        if (inventory["observedMarkerOutcomes"].get("complete_named_launches") != 1
+                or inventory["symbols"] != [{"symbol": name, "markers": 1, "graphNodes": 1}
+                                            for name in sorted((SYMBOL, "fixture_setup"))]):
+            raise ValueError("symbol discovery missed a correlated graph child")
         execute("UPDATE CUPTI_ACTIVITY_KIND_KERNEL SET start=1035,end=1043 WHERE graphNodeId=101")
         generic_after, _ = read(targeted=False)
         reader_after, _ = read()
@@ -83,12 +89,18 @@ def qualify(lean):
         unidentified, coverage = read()
         if unidentified is not None or coverage.get("missing_kv_reader_graph_identity") != 1:
             raise ValueError("a graph reader with missing node identity was accepted")
+        execute("INSERT INTO CUPTI_ACTIVITY_KIND_RUNTIME VALUES (1007, 1008, (71<<24)|13, 100, 10, 0)")
+        incomplete = {}
+        collect_by_marker(profiles, MARKERS, symbol_inventory=incomplete)
+        if incomplete["symbols"] or incomplete["observedMarkerOutcomes"].get("incomplete_launch_set") != 1:
+            raise ValueError("symbol discovery credited a marker with an unresolved submission")
     return {"scope": "simulated SQLite CUPTI rows for two graph children and an externally enqueued cross-stream wait",
             "earliestGraphChildAdvanceNs": earliest_shift, "attestedKvReaderAdvanceNs": 0,
             "readerGraphId": semantic["graphId"], "readerGraphNodeId": semantic["graphNodeId"],
-            "externalEvent": event, "readerLeanVerdict": verdict,
+            "externalEvent": event, "readerLeanVerdict": verdict, "forwardSymbolInventory": inventory,
             "controls": {"missingGraphNode": "rejected", "unlinkedEventGeneration": "omitted",
-                         "eventCompletionAfterReader": wait_rejected}, "checkedNativeGlmGpuCaptures": 0}
+                         "eventCompletionAfterReader": wait_rejected, "incompleteLaunchDiscovery": "omitted"},
+            "checkedNativeGlmGpuCaptures": 0}
 
 
 if __name__ == "__main__":

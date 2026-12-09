@@ -1,0 +1,67 @@
+{
+  "cluster": "Rhea",
+  "eventWaitStreams": {
+    "20": 40
+  },
+  "graphLaunchActivityTable": false,
+  "graphLaunchesJoined": 40,
+  "graphNodeStreams": {
+    "144": 40
+  },
+  "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
+  "inputManifestSha256": "5cf9ad2db75e75f03c9234a10e5f8827d0c747decc125dcb90361a0b93ad5cfd",
+  "kind": "glm-c640-rubin-nsys-canary",
+  "leanVerdict": {
+    "details": {
+      "attestedKvReaders": 40,
+      "attestedReaderGraphNodes": 40,
+      "attestedReadersWithObservedExternalEventWait": 0,
+      "checkedForwardMarkers": 40,
+      "firstKernelSpan": {
+        "maxNs": 1152,
+        "p50Ns": 1152,
+        "p90Ns": 1152,
+        "p99Ns": 1152
+      },
+      "graphLaunches": 40,
+      "kernelBeganBeforeApiReturn": 0,
+      "launchCall": {
+        "maxNs": 18592,
+        "p50Ns": 2768,
+        "p90Ns": 3074,
+        "p99Ns": 18592
+      },
+      "launchEntryToKernel": {
+        "maxNs": 20936,
+        "p50Ns": 5538,
+        "p90Ns": 5936,
+        "p99Ns": 20936
+      },
+      "markerToLaunchEntry": {
+        "maxNs": 21611,
+        "p50Ns": 2796,
+        "p90Ns": 3214,
+        "p99Ns": 21611
+      }
+    },
+    "reason": "prefill_gpu_timing_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "nativeGlmServingCaptures": 0,
+  "nsysVersion": "2026.5.1.161-265138896106v0",
+  "observedKernelSymbol": "void at::native::vectorized_elementwise_kernel<(int)4, at::native::CUDAFunctorOnSelf_add<float>, std::array<char *, (unsigned long)2>, (bool)0>(int, T2, T3)",
+  "readerLaunchesWithProvenExternalWait": 0,
+  "schemaVersion": 1,
+  "scope": "native one-GPU CUDA graph and event smoke in the pinned GLM image on Rubin",
+  "slurmJobId": "275359",
+  "sqliteSha256": "6087d759bc9428abaf96507b8139a6b16a011c48e22763d724a72c167bb97891",
+  "tableCounts": {
+    "CUPTI_ACTIVITY_KIND_CUDA_EVENT": 40,
+    "CUPTI_ACTIVITY_KIND_KERNEL": 82,
+    "CUPTI_ACTIVITY_KIND_RUNTIME": 293,
+    "CUPTI_ACTIVITY_KIND_SYNCHRONIZATION": 42,
+    "NVTX_EVENTS": 40
+  }
+}

@@ -1027,6 +1027,18 @@ def snapshot(state: Path) -> dict:
             })
         witness_packet = "glm-c640-pair-witness-qualification.json"
         attribution = "glm-c640-prefill-attribution-qualification.json"
+        nsys_canary = "glm-c640-rubin-nsys-canary-275359.json"
+        if canary := read(campaign_dashboard.RESULTS / nsys_canary):
+            if canary.get("leanVerdict", {}).get("reason") == "prefill_gpu_timing_checked":
+                hardware_checks.append({
+                    "title": "GLM image Nsight graph launch canary", "state": "COMPLETED",
+                    "jobId": canary["slurmJobId"], "cluster": canary["cluster"],
+                    "collection": "native Rubin CUDA diagnostic",
+                    "status": (f"Lean checked {canary['graphLaunchesJoined']} graph-reader nodes · "
+                               f"{canary['readerLaunchesWithProvenExternalWait']} linked to the launch-stream wait · "
+                               "node export omits the host graph launch stream"),
+                    **recorded_receipt(nsys_canary),
+                })
         if rehearsal := read(campaign_dashboard.RESULTS / attribution):
             fixture = "collector checked on simulated rank events"
             if rehearsal.get("deviceTimingQualification"):
@@ -1046,6 +1058,8 @@ def snapshot(state: Path) -> dict:
                 fixture = (f"simulated graph setup advanced {reader['earliestGraphChildAdvanceNs']} ns · "
                            f"identified KV reader advanced {reader['attestedKvReaderAdvanceNs']} ns · "
                            "exact native reader symbols still needed")
+                if reader.get("forwardSymbolInventory"):
+                    fixture += " · collector inventories exact names in independently joined forwards"
             if scale := rehearsal.get("collectorScaleQualification"):
                 memory = scale["medianPeakRssKiB"]
                 fixture += (f" · sparse collector uses {memory['selected'] / 1024:,.0f} MiB vs "

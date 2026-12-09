@@ -108,7 +108,7 @@ def in_marker_launch_keys(db, tables, markers):
 
 
 class Timeline:
-    def __init__(self, db, *, consumer_symbols=(), markers=None):
+    def __init__(self, db, *, consumer_symbols=(), discover_symbols=False, markers=None):
         tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if not {"StringIds", "CUPTI_ACTIVITY_KIND_KERNEL"} <= tables or not set(API_TABLES) & tables:
             raise ValueError("Nsight export lacks CUDA API or kernel events")
@@ -130,7 +130,8 @@ class Timeline:
         columns = {row[1] for row in db.execute("PRAGMA table_info(CUPTI_ACTIVITY_KIND_KERNEL)")}
         stream, graph, node = (f"k.{column}" if column in columns else "NULL"
                                for column in ("streamId", "graphId", "graphNodeId"))
-        names = "LEFT JOIN StringIds s ON s.id=k.demangledName" if "demangledName" in columns and consumer_symbols else ""
+        names = ("LEFT JOIN StringIds s ON s.id=k.demangledName"
+                 if "demangledName" in columns and (consumer_symbols or discover_symbols) else "")
         symbol = "s.value" if names else "NULL"
         wanted = ""
         if needed is not None:
@@ -249,14 +250,14 @@ class Timeline:
             previous = start, end
         return {identity: value for identity, value in predecessors.items() if identity[0] not in invalid}
 
-    def first_kernel(self, marker, *, consumer=False):
+    def matched_kernels(self, marker):
         if (marker.start >= marker.end or marker.end_thread not in (None, 0, marker.thread)):
-            return None, "invalid_marker_range"
+            return [], [], "invalid_marker_range"
         starts = self.api_starts.get(marker.thread, ())
         candidates = self.by_thread[marker.thread][bisect_left(starts, marker.start):bisect_left(starts, marker.end)]
         keys = {api_key(call) for call in candidates}
         if not keys:
-            return None, "no_in_range_launch"
+            return [], [], "no_in_range_launch"
         matches, unavailable = [], []
         devices = set()
         for key in keys:
@@ -276,9 +277,15 @@ class Timeline:
             devices.update((kernel.device, kernel.context) for kernel in kernels)
             matches.extend((kernel, outer) for kernel in kernels)
         if len(devices) > 1:
-            return None, "multiple_device_contexts"
+            return [], [], "multiple_device_contexts"
         if not matches:
-            return None, min(unavailable)[1]
+            return [], unavailable, min(unavailable)[1]
+        return matches, unavailable, None
+
+    def first_kernel(self, marker, *, consumer=False):
+        matches, unavailable, reason = self.matched_kernels(marker)
+        if reason is not None:
+            return None, reason
         if consumer:
             matches = [(kernel, call) for kernel, call in matches if kernel.symbol in self.consumer_symbols]
             if not matches:
@@ -303,28 +310,57 @@ class Timeline:
         return result, "joined"
 
 
-def collect_by_marker(profiles, expected, *, consumer_symbols=()):
+def collect_by_marker(profiles, expected, *, consumer_symbols=(), symbol_inventory=None):
     results, reasons = {}, {}
+    discovery = Counter()
+    symbols = defaultdict(Counter)
     for host, path in profiles:
         uri = path.resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:
             matches = [mark for mark in ranges(db) if mark.text in expected and expected[mark.text][0] == host]
             if not matches:
                 continue
-            timeline = Timeline(db, consumer_symbols=consumer_symbols, markers=matches)
+            timeline = Timeline(db, consumer_symbols=consumer_symbols, discover_symbols=symbol_inventory is not None,
+                                markers=matches)
             for mark in matches:
                 if mark.text in reasons:
                     raise ValueError("duplicate NVTX marker across profiler exports")
                 _, pid, tid = expected[mark.text]
                 if ((mark.thread >> 24) & LOCAL_ID_MASK, mark.thread & LOCAL_ID_MASK) != (pid, tid):
                     reasons[mark.text] = "profiler_identity_mismatch"
+                    if symbol_inventory is not None:
+                        discovery["profiler_identity_mismatch"] += 1
                     continue
                 row, reason = timeline.first_kernel(mark, consumer=bool(consumer_symbols))
                 reasons[mark.text] = reason
                 if row is not None:
                     results[mark.text] = row
+                if symbol_inventory is not None:
+                    calls, unresolved, reason = timeline.matched_kernels(mark)
+                    if reason is not None or unresolved:
+                        discovery[reason or "incomplete_launch_set"] += 1
+                        continue
+                    if any(not (kernel.symbol or "").strip() for kernel, _ in calls):
+                        discovery["missing_demangled_symbol"] += 1
+                        continue
+                    discovery["complete_named_launches"] += 1
+                    for symbol in {kernel.symbol for kernel, _ in calls}:
+                        symbols[symbol]["markers"] += 1
+                    for kernel, call in calls:
+                        if call.graph:
+                            has_node = (kernel.graph or 0) > 0 and (kernel.graph_node or 0) > 0
+                            category = "graphNodes" if has_node else "graphKernelsWithoutNodeId"
+                        else:
+                            category = "eagerKernels"
+                        symbols[kernel.symbol][category] += 1
     coverage = Counter(reasons.values())
     coverage["missing_nvtx_marker"] = len(expected) - len(reasons)
+    if symbol_inventory is not None:
+        discovery["missing_nvtx_marker"] = coverage["missing_nvtx_marker"]
+        symbol_inventory.update(scope="exact symbols from complete, independently joined forward markers",
+                                observedMarkerOutcomes=dict(discovery),
+                                symbols=[{"symbol": name, **symbols[name]} for name in
+                                         sorted(symbols, key=lambda key: (-symbols[key]["markers"], key))])
     return results, dict(coverage)
 
 

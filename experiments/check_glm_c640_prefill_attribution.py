@@ -82,9 +82,9 @@ def link_ranks(outcomes, linked):
     return dict(coverage)
 
 
-def attach_device_issues(profiles, anchors, linked, *, consumer_symbols=()):
+def attach_device_issues(profiles, anchors, linked, *, consumer_symbols=(), symbol_inventory=None):
     device, coverage = collect_by_marker(profiles, {marker: timing[:3] for marker, timing in anchors.items()},
-                                         consumer_symbols=consumer_symbols)
+                                         consumer_symbols=consumer_symbols, symbol_inventory=symbol_inventory)
     for _, _, timing in linked:
         marker = timing.pop("deviceMarker", None)
         if marker in device:
@@ -186,9 +186,13 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     _, native = join(events, attempts=attempts, linked_rows=linked, device_anchors=anchors)
     profiler = {}
     if profiles:
-        profiler = {"profilerCoverage": attach_device_issues(profiles, anchors, linked, consumer_symbols=consumer_symbols),
+        inventory = None if consumer_symbols else {}
+        profiler = {"profilerCoverage": attach_device_issues(profiles, anchors, linked, consumer_symbols=consumer_symbols,
+                                                            symbol_inventory=inventory),
                     "profilerTarget": "attested KV-reader symbols" if consumer_symbols else "first correlated forward kernel",
                     "profileInputs": [{"host": host, "sha256": audit.sha256(path)} for host, path in profiles]}
+        if inventory is not None:
+            profiler["forwardSymbolInventory"] = inventory
         if catalog_sha is not None:
             profiler["kvReaderSymbolCatalogSha256"] = catalog_sha
         if profile_window is not None:

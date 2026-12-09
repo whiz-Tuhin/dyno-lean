@@ -275,6 +275,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-affinity-peer-receipt-and-post-issue-control.json",
         "deepseek-affinity-stock-observer.json",
         "glm53-c640-serving-trace-tail.json",
+        "glm-c640-rubin-nsys-canary-275359.json",
         "scala-rhea-numa-272606.json",
         "glm-prefill-pool-timing-qualification.json",
         "glm-prefill-nsys-qualification.json",
