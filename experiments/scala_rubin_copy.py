@@ -3,6 +3,7 @@
 import glob
 import json
 import multiprocessing as mp
+import os
 from pathlib import Path
 
 from h2d_bw import ITERS, REPEATS, SIZE, case, nvml_nodes
@@ -11,10 +12,11 @@ from h2d_bw import ITERS, REPEATS, SIZE, case, nvml_nodes
 def copy_case(name, devices, placement):
     result = case(name, [(device, placement[device], "h2d") for device in devices])
     pages = {worker["gpu"]: worker["mem"]["h2d"]["nodes"] for worker in result["workers"]}
+    page_bytes = os.sysconf("SC_PAGE_SIZE")
     if set(pages) != set(devices) or any(
-            set(pages[device]) != {placement[device]} or pages[device][placement[device]] <= 0
+            set(pages[device]) != {placement[device]} or pages[device][placement[device]] * page_bytes < SIZE
             for device in devices):
-        raise ValueError(f"{name} did not bind all reported host pages to their expected NUMA nodes")
+        raise ValueError(f"{name} lacks full host-buffer page coverage on its expected NUMA nodes")
 
 
 def main():
