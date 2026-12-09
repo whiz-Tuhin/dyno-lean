@@ -119,12 +119,17 @@ def rehearse(mover_source, pool_source, case):
     return events
 
 
-def qualify(mover_path, adapter_path, lean, output):
+def pinned_sources(mover_path, adapter_path):
     mover, pool = (path.read_bytes() for path in (mover_path, adapter_path))
     if (sha256(mover).hexdigest(), sha256(pool).hexdigest()) != (MOVER_SHA256, ADAPTER_SHA256):
         raise ValueError("expected the pinned GLM c640 NIXL mover and KV pool source")
     candidate = patch_source(mover.decode(), ((DESCRIPTORS, CANDIDATE),), "NixlMover.move")
     compile(candidate, str(mover_path), "exec")
+    return mover, pool, candidate.encode()
+
+
+def qualify(mover_path, adapter_path, lean, output):
+    mover, pool, candidate = pinned_sources(mover_path, adapter_path)
     cases = {}
     for key in ("success", "descriptor-fails", "submission-fails", "transfer-fails"):
         stock = rehearse(mover, pool, key)

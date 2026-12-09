@@ -24,6 +24,7 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
                                    QWEN8B_COHORT, SHUFFLED_LENGTH_BATCH_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
+from .collect_glm_nixl_native_drain import TRACKER as GLM_NATIVE_DRAIN
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_sglang_graph_smoke import COMPACT_SERVING_PREFIX as SGLANG_COMPACT_SERVING
@@ -455,6 +456,21 @@ def snapshot(state: Path) -> dict:
             hardware_checks.append({"title": "GLM KV lease ordering under descriptor failure",
                                     "status": "Candidate drained the outstanding transfer before releasing the lease",
                                     "state": "COMPLETED", "collection": "checked", **recorded_receipt(drain_receipt)})
+        if job := cluster_job(state, GLM_NATIVE_DRAIN + ".json"):
+            tracking = read(state / (GLM_NATIVE_DRAIN + ".json"))
+            collection = tracking.get("collection")
+            status = f"Slurm {job['state'].lower()} · two Rubin GPUs exercise the real NIXL binding"
+            if collection == "checked":
+                path = state / GLM_NATIVE_DRAIN / job["jobId"] / "result.json"
+                raw = path.read_bytes() if path.is_file() else b""
+                if hashlib.sha256(raw).hexdigest() == tracking.get("resultSha256"):
+                    native = json.loads(raw)
+                    if native.get("slurmJobId") == job["jobId"]:
+                        job["leanVerdicts"] = native["leanVerdicts"]
+                        status = "Checked native byte patterns and lease ordering on two Rubin GPUs"
+            probe_status += f" · native lease check job {job['jobId']} · {status}"
+            hardware_checks.append({"title": "GLM KV lease ordering on native Rubin NIXL", "status": status,
+                                    "collection": collection, **job})
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"
                                            f"{details['profiledRequests']:,} requests joined · {baseline / 1e9:.3f} s p90 · "

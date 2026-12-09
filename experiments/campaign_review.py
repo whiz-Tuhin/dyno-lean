@@ -15,6 +15,7 @@ import subprocess
 
 from . import (
     campaign_loop, collect_conditional_length_holdout, collect_conditional_trial, collect_early_receive, collect_gb300_nixl_receive,
+    collect_glm_nixl_native_drain,
     collect_loaded_decode_readiness, collect_qwen8b_reference, collect_rubin_agentx_prep, collect_rubin_agentx_serving,
     collect_rubin_budget, collect_rubin_fixed_seed, collect_rubin_scheduler_issue, collect_short_load_build, collect_trtllm_prefill_overlap,
     collect_trtllm_stock_reference, collect_sglang_graph_smoke,
@@ -149,6 +150,7 @@ def hardware_in_flight(state: Path) -> dict:
                  "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover",
                  "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build"):
         groups[name] = [name]
+    groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -269,6 +271,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / "vera-rubin-native-output-controls").glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "vera-rubin-fixed-seed-issued").glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_rubin_fixed_seed.BUDGET_TRACKER).glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / collect_glm_nixl_native_drain.TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "deepseek-v41-routing").glob("*.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
@@ -342,6 +345,9 @@ def receipt_summary(path: Path) -> dict:
             name: {arm: data["leanVerdict"]["reason"] for arm, data in arms.items()}
             for name, arms in record["cases"].items()
         }
+    if record.get("kind") == collect_glm_nixl_native_drain.TRACKER:
+        summary.update(scope=record["scope"], bindingSha256=record["bindingSha256"],
+                       leanVerdicts=record["leanVerdicts"])
     if record.get("kind") == "glm53-c640-serving-trace-tail":
         summary["prefillPlacementCoverage"] = record.get("prefillPlacementCoverage")
         summary["longPromptPrefillHeadroom"] = record["leanVerdict"]["details"].get("longPromptPrefillHeadroom")
