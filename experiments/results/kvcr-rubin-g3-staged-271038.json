@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-rubin-g3-staged",
+  "jobId": "271038",
+  "architecture": "aarch64",
+  "backend": "POSIX",
+  "destination": "pinned-host-to-VRAM",
+  "keys": 8,
+  "layers": 16,
+  "window": 4,
+  "pairCount": 6,
+  "pageBytes": 65536,
+  "phase": "native-timing",
+  "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f",
+  "nixlVersion": "1.5.2",
+  "kvcrVersion": "0.3.0",
+  "capability": [
+    10,
+    7
+  ],
+  "device": "NVIDIA VR NVL72",
+  "pairs": [],
+  "status": "unqualified",
+  "errorType": "KVCRStartupError",
+  "error": "NIXL_ERR_BACKEND",
+  "filesystem": "lustre",
+  "slurmState": "FAILED",
+  "node": "rhea0266",
+  "nativeReason": "NIXL UCX rejected UCX_TLS=self,tcp because CUDA support was absent",
+  "retryJobId": "271133"
+}

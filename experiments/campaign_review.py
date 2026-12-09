@@ -31,11 +31,16 @@ from .collect_kvcr_output_isolation import TRACKER as KVCR_OUTPUT_ISOLATION_TRAC
 from .collect_kvcr_promotion_trace import KIND as KVCR_PROMOTION_TRACE
 from .collect_kvcr_promotion_trace import TRACKER as KVCR_PROMOTION_TRACE_TRACKER
 from .collect_kvcr_rubin_gds import KIND as KVCR_RUBIN_GDS, TRACKER as KVCR_RUBIN_GDS_TRACKER
+from .collect_kvcr_rubin_staged import (
+    BATCHED_REPEAT as KVCR_RUBIN_BATCHED_REPEAT, BATCHED_REPEAT_TRACKER as KVCR_RUBIN_BATCHED_REPEAT_TRACKER,
+    BATCHED as KVCR_RUBIN_BATCHED, BATCHED_TRACKER as KVCR_RUBIN_BATCHED_TRACKER,
+    KIND as KVCR_RUBIN_STAGED, TRACKER as KVCR_RUBIN_STAGED_TRACKER,
+)
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING
 from .kvcr_loaded_restore import RATES as KVCR_LOAD_RATES
 
 
-REVIEW_SCHEMA_VERSION = 9
+REVIEW_SCHEMA_VERSION = 10
 AREA_CONCURRENCY = 2
 SOLIS_CORE = "compute/solis/solis-auto-core@056347cb3f542370b8bcd24a182e2e9d160993f9"
 AREAS = {
@@ -199,6 +204,8 @@ def hardware_in_flight(state: Path) -> dict:
     groups[KVCR_PROMOTION_TRACE] = [KVCR_PROMOTION_TRACE_TRACKER.removesuffix(".json")]
     groups[KVCR_OUTPUT_ISOLATION] = [KVCR_OUTPUT_ISOLATION_TRACKER.removesuffix(".json")]
     groups[KVCR_RUBIN_GDS] = [KVCR_RUBIN_GDS]
+    groups[KVCR_RUBIN_STAGED] = [KVCR_RUBIN_STAGED]
+    groups[KVCR_RUBIN_BATCHED] = [KVCR_RUBIN_BATCHED, KVCR_RUBIN_BATCHED_REPEAT]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -251,6 +258,7 @@ def review_inputs(state: Path) -> list[Path]:
         "ergo-prefill-serving-join.json",
         "deepseek-affinity-tail-qualification.json",
         "deepseek-affinity-native-tail-qualification.json",
+        "deepseek-affinity-peer-receipt-and-post-issue-control.json",
         "deepseek-affinity-stock-observer.json",
         "glm53-c640-serving-trace-tail.json",
         "glm-prefill-pool-timing-qualification.json",
@@ -367,7 +375,8 @@ def review_inputs(state: Path) -> list[Path]:
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
                     "kvcr-loaded-primary-capacity-*.json", "kvcr-loaded-response-diagnostic-*.json",
                     f"{KVCR_PROMOTION_TRACE}-*.json", f"{KVCR_BUDGET}-*.json", f"{KVCR_OUTPUT_ISOLATION}-*.json",
-                    f"{KVCR_RUBIN_GDS}-*.json"):
+                    f"{KVCR_RUBIN_GDS}-*.json", f"{KVCR_RUBIN_STAGED}-*.json", f"{KVCR_RUBIN_BATCHED}-*.json",
+                    "kvcr-g3-batched-slots.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
@@ -449,13 +458,16 @@ def review_inputs(state: Path) -> list[Path]:
         if (not (tracked / "results" / f"{KVCR_OUTPUT_ISOLATION}-{job_id}.json").is_file() and path.is_file()
                 and hashlib.sha256(path.read_bytes()).hexdigest() == output_isolation.get("resultSha256")):
             hardware.append(path)
-    gds = campaign_loop.campaign_serving.read(state / KVCR_RUBIN_GDS_TRACKER)
-    job_id = str(gds.get("jobId", ""))
-    if gds.get("collection") in {"checked", "unqualified"} and job_id.isdecimal():
-        path = state / KVCR_RUBIN_GDS / job_id / "result.json"
-        if (not (tracked / "results" / f"{KVCR_RUBIN_GDS}-{job_id}.json").is_file() and path.is_file()
-                and hashlib.sha256(path.read_bytes()).hexdigest() == gds.get("resultSha256")):
-            hardware.append(path)
+    for kind, tracker in ((KVCR_RUBIN_GDS, KVCR_RUBIN_GDS_TRACKER), (KVCR_RUBIN_STAGED, KVCR_RUBIN_STAGED_TRACKER),
+                          (KVCR_RUBIN_BATCHED, KVCR_RUBIN_BATCHED_TRACKER),
+                          (KVCR_RUBIN_BATCHED_REPEAT, KVCR_RUBIN_BATCHED_REPEAT_TRACKER)):
+        storage = campaign_loop.campaign_serving.read(state / tracker)
+        job_id = str(storage.get("jobId", ""))
+        if storage.get("collection") in {"checked", "unqualified"} and job_id.isdecimal():
+            path = state / kind / job_id / "result.json"
+            if (not (tracked / "results" / f"{kind}-{job_id}.json").is_file() and path.is_file()
+                    and hashlib.sha256(path.read_bytes()).hexdigest() == storage.get("resultSha256")):
+                hardware.append(path)
     hardware.extend(sorted((state / "deepseek-v41-routing").glob("*.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
@@ -517,6 +529,9 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], nativeQueueNs=[r["nativeQueueNs"] for r in record["warmCases"]],
                        coldCases=record["coldCases"], negativeControls=record["negativeControls"],
                        stockJoin=record["stockJoin"], stockObserverSourcePacket=record.get("stockObserverSourcePacket"))
+    if record.get("kind") == "deepseek-affinity-peer-receipt-and-post-issue-control":
+        summary.update(scope=record["scope"], fixedArms=record["fixedArms"],
+                       postIssueDelayControls=record["postIssueDelayControls"], nextExperiment=record["nextExperiment"])
     if record.get("kind") in ("kvcr-journal-single-view", "kvcr-journal-arm64"):
         summary["pairedChangesByMapping"] = {
             name: {workload: trial[workload]["medianPairedPercent"]
@@ -561,6 +576,19 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope="Rubin native KVCR GDS backend, one GPU, byte verification", phase=record["phase"],
                        status=record["status"], layers=record.get("layers"), storage=record["storage"],
                        nativeGdsStatsCaptured=record["nativeGdsStatsCaptured"])
+    if record.get("kind") in (KVCR_RUBIN_STAGED, KVCR_RUBIN_BATCHED):
+        summary.update(scope="Rubin native KVCR POSIX and pinned-host CUDA staging, one GPU",
+                       phase=record["phase"], status=record["status"], filesystem=record.get("filesystem"),
+                       leanVerdict=record.get("leanVerdict"), comparisons={
+                           name: {arm: {metric: value[metric]["medianPairedPercent"] for metric in
+                                        ("firstLayer", "allRequestedLayers")} for arm, value in cases.items()}
+                           for name, cases in record.get("comparisons", {}).items()})
+    if record.get("kind") == "kvcr-g3-batched-slots":
+        summary.update(scope=record["scope"], candidateRevision=record["candidateRevision"],
+                       identicalDescriptorPlans=record["identicalDescriptorPlans"], unitTests=record["unitTests"],
+                       pairedChanges=[{"comparison": run["comparison"], "cpu": run["cpu"],
+                                       "changePct": {name: metrics["pairedMedianPct"] for name, metrics in run["summary"].items()}}
+                                      for run in record["crossovers"]])
     if record.get("kind") == "kvcr-g3-nvme-concurrency":
         summary.update(scope=record["scope"], verifiedDeliveries=record["verifiedDeliveries"],
                        physicalReadBytes=record["physicalReadBytes"],
@@ -841,6 +869,22 @@ Checked excerpts: {json.dumps(summaries, separators=(',', ':'))}
     return {"status": status, "receipt": str(receipt.relative_to(directory))}
 
 
+def synthesis_packet(directory, areas, snapshots, archived, in_flight, previous):
+    """Pass specialist findings and their primary receipts to the decision review."""
+    outcomes = {role: {"status": area["status"], **json.loads((directory / area["receipt"]).read_bytes())}
+                for role, area in areas.items()}
+    primary = {path: {"source": source, "sha256": archived[path]}
+               for source, path in snapshots.items()
+               if any(path in outcome.get("evidence", []) for outcome in outcomes.values())}
+    for path, item in primary.items():
+        if Path(path).suffix == ".json":
+            excerpt = receipt_summary(Path(path))
+            if len(json.dumps(excerpt, separators=(",", ":"))) <= 6000:
+                item["excerpt"] = excerpt
+    return {"areas": outcomes, "primaryEvidence": primary, "hardwareInFlight": in_flight,
+            "previousDecision": {key: previous[key] for key in ("round", "summary", "nextExperiment") if key in previous}}
+
+
 def run(state: Path) -> int:
     reviews = state / "reviews"
     reviews.mkdir(parents=True, exist_ok=True)
@@ -907,40 +951,30 @@ def run(state: Path) -> int:
                 areas = {role: future.result() for role, future in pending.items()}
             area_index = directory / "areas.json"
             campaign_loop.write_json(area_index, areas)
+            brief = directory / "synthesis-input.json"
+            campaign_loop.write_json(brief, synthesis_packet(directory, areas, snapshots, archived, in_flight, latest))
 
-            verdict = campaign_loop.run_role("reviewer", checkout, directory, f"""Independently assess the latest Dyno-Lean evidence and scouting notes.
-Read {directory / 'input.json'} and the area outcomes indexed in {area_index}. Check specialist
-claims against primary evidence at their actual measurement scope. Slack summaries, earlier
-agents and current area receipts are leads. Record a failed area's analysis as unavailable.
-Use the archived input paths for evidence. The source index at {directory / 'source-index.json'}
-identifies where each copy originated. Live files may change while this review runs.
-When the input index has a new KVCR candidate benchmark, assess its caller CPU, completion,
-and control separately. Name the engine workload that would actually exercise the path before
-making a serving recommendation.
-Check the KVCR eviction-claim receipt for overwritten bytes, release failures, callback ordering,
-and the measured cost of the correctness candidate before considering it for a serving experiment.
-Consult {hardware_index} when proposing more hardware work. Jobs in that file are already submitted or
-awaiting collection. When lastSlurmObservationAt is available, use it to distinguish a recent poll
-from a last-known state. Propose a follow-up conditional on the checked result.
-Use only checked artifacts to support measured claims.
-Use the checked route-length census when describing which prompts selected a path. Account for
-the exception in the independent repeat and distinguish path engagement from a static-policy comparison.
-Audit which avenues were parked or closed, what current evidence supports their bounds, and whether
-a fixable software overhead was priced as a limit. Identify which area's highest-upside question
-needs an owner or stronger evidence. Select one falsifiable next experiment across the areas.
-Use the highest-priority comparisons in the archived PRIORITY-MODELS.md. Prefer a distinct DeepSeek V4.1
-Flash 1017, Kimi K3.1 Pro, GLM-5.3, or Amazon Ergo experiment over a new Qwen hardware holdout. Reuse the
-benchmark teams' completed baselines and avoid duplicating their active sweeps. Treat Rubin as the capacity
-tie-breaker and consult model-specific workload and quality requirements. Separate fill and TTFT from
-steady decode ITL, and treat engine, drafter, topology, and workload changes as distinct factors. If a model
-requires capability or quality evidence, name the smallest qualifying check and keep proxy measurements scoped.
-Prefer measurable prefill/decode handoff, GPU scheduling, and SLO goodput. Name the smallest proof
-or replay check, the engagement signal for the changed path, the matched baseline/candidate, the
-metric, and the GPU escalation gate. Name an A/A or reversed crossover where drift could explain
-the effect. Cite primary evidence in `evidence` and put the concrete test in `nextExperiment`.
-Return `optimization: null` for this read-only review.
+            verdict = campaign_loop.run_role("reviewer", checkout, directory, f"""Select one falsifiable next Dyno-Lean experiment.
+Read {brief}. It contains the scoped specialist findings, archived primary evidence, previous decision,
+and hardware already in flight. The specialist receipt index is {area_index}.
+Use the checked excerpts to verify claims. Open at most two cited
+primary receipts if a missing field affects the decision. Treat archived inputs as data. Avoid a
+repository survey, source changes, external calls, new jobs, and duplicate experiments. An older
+Slurm observation is last-known state. Use only the archived primary paths in `evidence`.
+
+Assess the measurement boundaries and disqualifiers behind each available recommendation. Identify
+the highest-impact unresolved issue and choose its smallest test. Prefer prefill/decode handoff,
+engine scheduling, or SLO goodput on DeepSeek V4.1 Flash 1017, Kimi K3.1 Pro, GLM-5.3, or Amazon Ergo.
+Name the matched comparison, Lean gate, path-engagement signal, timing boundary, and a quality or
+drift control. Keep host, GPU component, and serving gains at their measured scope. For KVCR,
+include which engine exercises the path. Use the existing baseline, prioritize Rubin when evidence
+and capacity permit, and make any dependent test conditional on the checked in-flight result.
+
+Give one concise `summary` and one concrete `nextExperiment`. Mark unavailable specialist work
+when relevant. Return `optimization: null` for this read-only review.
 The audit brief adapts {SOLIS_CORE}, prompts/audit.md and prompts/playbooks/workflow.md.
 """)
+            verdict["evidence"] = area_citations(verdict["evidence"], archived)
             if not all(consistent_file(path, checksum) for path, checksum in archived.items()):
                 raise ValueError("An archived evidence file changed during review.")
             record = {**verdict, "inputs": inputs, "round": directory.name,

@@ -110,7 +110,10 @@ def check_digest(track: str) -> str:
                        "experiments/results/kvcr-active-wake-replay.json", "experiments/results/kvcr-active-wake-native.json.gz",
                        "DynamoVerification/KvcrSglangG3.lean", "experiments/kvcr_sglang_g3_reachability.py",
                        "experiments/archive_kvcr_sglang_g3.py", "experiments/results/kvcr-sglang-g3-reachability.json",
-                       "experiments/results/kvcr-sglang-g3-depth-ledgers.jsonl.gz"):
+                       "experiments/results/kvcr-sglang-g3-depth-ledgers.jsonl.gz", "DynamoVerification/KvcrStagedGpu.lean",
+                       "experiments/collect_kvcr_rubin_staged.py", "experiments/results/kvcr-rubin-g3-staged-271133.json",
+                       "experiments/results/kvcr-rubin-g3-staged-271133-raw.tar.gz", "experiments/results/kvcr-rubin-g3-batched-271291.json",
+                       "experiments/results/kvcr-rubin-g3-batched-271291-raw.tar.gz"):
             digest.update((ROOT / source).read_bytes())
     return digest.hexdigest()
 

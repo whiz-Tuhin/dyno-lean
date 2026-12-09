@@ -20,11 +20,13 @@ parser.add_argument("stock", type=Path)
 parser.add_argument("candidate", type=Path)
 parser.add_argument("--cpu", type=int, required=True)
 parser.add_argument("--comparison", choices=("AA", "AB"), default="AB")
+parser.add_argument("--batched-holdouts", action="store_true")
+parser.add_argument("--baseline-revision", default="4efd043359cfa6971125f105cb4a8604c7a28479")
 parser.add_argument("--output", type=Path, required=True)
 args = parser.parse_args()
 STOCK, CANDIDATE = args.stock.resolve(), args.candidate.resolve()
 FILE = Path("src/kvcr/backends/local_disk.py")
-BASE = "4efd043359cfa6971125f105cb4a8604c7a28479"
+BASE = args.baseline_revision
 if (
     subprocess.check_output(
         ["git", "-C", STOCK, "rev-parse", "HEAD"], text=True
@@ -170,6 +172,13 @@ def main():
                     **request([repeated_key], ["p"]),
                 },
             }
+            if args.batched_holdouts:
+                shapes = {
+                    **{name: shapes[name] for name in ("layer35-of64-31keys", "whole64-31keys", "reordered2-31keys")},
+                    "batched-tail63-31keys": request(keys, LABELS[1:]),
+                    "batched-tail15-8keys": request(keys[:8], LABELS[1:16]),
+                    **{name: shapes[name] for name in ("repeated-bare-complete", "repeated-bare-single-miss", "mixed-hit-ambiguous")},
+                }
             for shape, batch in shapes.items():
                 for tag, impl in [("stock", A), ("candidate", B)]:
                     ctypes.memset(ctypes.addressof(target), 0xFF, len(target))
@@ -195,13 +204,14 @@ def main():
                             ), (shape, tag, key, out)
                     good[f"{shape}/{tag}"] = len(batch)
             raw = {}
-            for shape in list(shapes)[:4]:
+            timed_shapes = [name for name in shapes if name not in ("repeated-bare-single-miss", "mixed-hit-ambiguous")]
+            for shape in timed_shapes:
                 batch = {
                     key: core._normalize_descriptors(refs)
                     for key, refs in shapes[shape].items()
                 }
                 # 64-piece workload submits 1,984 descriptors, hence fewer calls per pair.
-                samples = 12 if shape.startswith("whole64") else 96
+                samples = 12 if max(map(len, batch.values())) > 16 else 96
                 captured = []
 
                 def sample(impl, n):
@@ -217,6 +227,14 @@ def main():
                     return times
 
                 with patch.object(g3, "_submit", captured.append):
+                    if args.batched_holdouts:
+                        descriptors = []
+                        for impl in (A, B):
+                            assert impl(g3, "deliver", 100000, batch, float("inf"))
+                            op = captured.pop()
+                            descriptors.append((op.memory_descriptors, op.file_descriptors))
+                            g3._release_claims(op.claims)
+                        assert descriptors[0] == descriptors[1], shape
                     sample(A, 3)
                     sample(B, 3)
                     rows = []
@@ -261,6 +279,7 @@ def main():
                 "boundary": "real _G3._start_read through operation construction, intercepted at _submit, claim release outside timer",
                 "transport": "upstream byte-copy fake G3 backend for public correctness only",
                 "verifiedPublicDeliver": good,
+                "identicalDescriptorPlans": timed_shapes if args.batched_holdouts else [],
                 "summary": summary,
                 "rawNs": raw,
             }

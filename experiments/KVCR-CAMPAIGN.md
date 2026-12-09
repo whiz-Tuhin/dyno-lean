@@ -240,6 +240,50 @@ Rhea job `270922` isolates the GPU half of that gate. It uses the already checke
 
 The job reached CUDA on `rhea0153` and loaded the pinned KVCR and NIXL. Creating `GDS_MT` failed with cuFile **5001 (`DRIVER_NOT_INITIALIZED`)** before the first read. The selected scratch mount was Lustre, and the node's advertised features identify its rack without identifying a GDS-capable configuration. This result identifies a driver initialization failure for this Rubin allocation. A direct-path rerun needs an allocation where `cuFileDriverOpen` first succeeds with compatibility disabled. [Native failure receipt](results/kvcr-rubin-gds-sparse-probe-270922.json) · [NVIDIA error enum](https://nvidia.github.io/cuda-python/cuda-bindings/13.3.2/module/generated/cuda.bindings.cufile.OpError.html)
 
+### Can pinned host staging get the first layer to CUDA earlier?
+
+The Rubin staging experiment compares a full-page KVCR POSIX read against issuing one POSIX read per layer. Both arms use the same pinned host registration and CUDA upload code. The test replays eight disk-resident keys with 16 pieces each. One workload requests the first GPU layer and one requests all 16. The layer-wise arm allows four reads to overlap and keeps each staging slot occupied until CUDA reports completion. Whole-page staging begins upload after its full disk read. Both policies verify every GPU byte, preserve the disk residency and retire the G3 claims.
+
+The collector calculates paired GPU-ready times for the first layer and all requested layers, with six stock controls and six AB/BA pairs per workload. Lean checks that the disk read completes before each CUDA copy, that no copy outlives its slot, and that both policies did the recorded file work. The first submission `271038` stopped at UCX setup before timing. Its corrected retry `271133` enables `cuda_copy` in the pinned runtime. The timing boundary includes native POSIX transfer and CUDA copy into VRAM. SGLang scheduling and model forward still need an integrated comparison. [Launcher](ops/kvcr-serving-arm64/gds_sparse.sbatch) · [Native crossover](ops/kvcr-serving-arm64/g3_staged_crossover.py) · [Lean checker](../DynamoVerification/KvcrStagedGpu.lean)
+
+The corrected run completed on a Vera Rubin NVL72 GPU. Lean accepted all **48 arms** and **408 GPU layer completions**. Every copied byte matched the expected fixture, and all G3 claims were released. Percent changes below are medians of the six paired changes.
+
+| Work required | GPU-ready metric | Whole page | Layer-wise | Paired change |
+| --- | --- | ---: | ---: | ---: |
+| First layer only | First layer ready | 5.64 ms | 2.77 ms | −44.7% |
+| All 16 layers | First layer ready | 6.14 ms | 3.37 ms | −43.0% |
+| All 16 layers | Last layer ready | 6.17 ms | 9.44 ms | +56.1% |
+
+The first-only arm reduced native file descriptor bytes from **8 MiB to 512 KiB**. The 16-layer arms each requested **8 MiB**. In every pair, the candidate made the first layer available earlier. It completed all 16 layers earlier in only one of six pairs. The median stock-versus-stock changes were within 1%. This makes early first-layer delivery a useful capability for callers that can begin work before the remaining layers arrive. A two-read candidate can test whether batching the remaining 15 layers preserves the head start without the full-restore penalty. [Checked metrics](results/kvcr-rubin-g3-staged-271133.json) · [Native evidence](results/kvcr-rubin-g3-staged-271133-raw.tar.gz)
+
+### An early first layer and a batched tail
+
+Attention runs one layer at a time. A disk restore can make the first layer available while the remaining layer data is still on its way. Dispatching 16 separate disk operations adds overhead. The two-read policy sends layer zero first and puts layers 1–15 in a single second operation. Both reads can be in flight, and each has its own pinned host span. The GPU copy holds that span until CUDA signals completion.
+
+```mermaid
+flowchart LR
+    G3[KVCR disk tier] --> A[Read layer 0]
+    G3 --> B[Read layers 1 through 15 together]
+    A --> C[Copy layer 0 into GPU memory]
+    B --> D[Copy remaining layers into GPU memory]
+```
+
+Rhea job `271291` tested all 16 layers on one Vera Rubin NVL72 GPU with NIXL POSIX, Lustre scratch, and CUDA uploads from pinned memory. Every arm requested the same 8 MiB of KV data. All three comparisons used six balanced pairs.
+
+| Policy versus whole page | First layer ready | All layers ready | Pairs faster for all layers |
+| --- | ---: | ---: | ---: |
+| Whole-page repeat | +0.7% | +0.8% | 2/6 |
+| Separate reads for every layer | −37.7% | +86.4% | 0/6 |
+| First layer, then one batched read | **−52.5%** | **−12.1%** | **5/6** |
+
+For the two-read comparison, the arm medians were **5.22 → 2.58 ms** for the first layer and **5.25 → 4.75 ms** for all layers. The headline percentages use the change within each pair. Lean accepted all **36 arms** and **576 layer completions** and rejected traces with overlapping staging slots, a CUDA copy before disk completion, or a short read. The independent payload check detected any wrong layer or key by comparing the GPU result to its known byte pattern. The next serving test needs an engine adapter that can actually start model work at first-layer availability. [Checked metrics](results/kvcr-rubin-g3-batched-271291.json) · [Native evidence](results/kvcr-rubin-g3-batched-271291-raw.tar.gz)
+
+### KVCR read planning for uniform disk slots
+
+The stock read planner reconstructs the disk slots for every piece in each key, then selects the requested pieces. With one disk slot per piece, the layer's position in the layout is already its position in the slot list. Lean proves this for any valid sequence of selected pieces, including a reordered sequence. KVCR still runs its existing matching logic for repeated or missing labels and retains the general planner when pieces occupy different numbers of slots. [Local candidate patch](patches/kvcr-g3-batched-slots.patch) · [Lean theorem](../DynamoVerification/KvcrG3Slots.lean)
+
+The first version reused a loop for single-piece reads and was about 7% slower than the existing single-piece fast path in two runs. The revised candidate kept the single-piece path and applied direct indexing to the remaining uniform reads. Across ten matched pairs on each of two CPU cores, it cut native Python read-operation construction by **29.5%** for eight keys and 15 layers, **21–22%** for 31 keys and 64 layers, and **62%** for a two-layer reordered read from a 64-layer layout. The single-piece control moved **+0.05%** on both cores. Stock-versus-stock medians stayed within 0.23%. The captured descriptor sequences were identical across six shapes. Public-API checks compared bytes and drained the claims with KVCR's test backend. The KVCR unit suite passed 951 tests with one skipped. This improvement measures the CPU planner through operation construction. Its impact on native I/O and model serving still needs a matched comparison. [Checked CPU results](results/kvcr-g3-batched-slots.json) · [Raw timings](results/kvcr-g3-batched-slots-raw.json.gz)
+
 ```sh
 <kvcr-venv>/bin/python -B experiments/kvcr_g3_sparse_screen.py <stock> <g3-candidate> \
   --cpu 14 --comparison AB --output /tmp/kvcr-g3-ab.json
@@ -301,7 +345,7 @@ The production protocol still needs a way to hand the descriptor to a compatible
 | Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | The journal remains authoritative across a missed signal, a stale count, and reset. The next production replay must check command priority and per-lease descriptor cleanup. | The local fixture shows lower publish-to-mirror delay. Measure sustained publisher CPU and command, death, and promotion tails with production descriptor handoff. |
 | Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Attribute the local TCP tail to source claim, transport progress, and completion separately. Require ≥5% lower paired p95 on the target workload before a serving trial. |
-| G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. A concurrent delivery owns its destination until its bytes are verified. | Qualify an engine adapter that issues sparse G3 reads, then compare its TTFT and goodput at matched offered load. The SSD comparison now covers up to 16 simultaneous public deliveries. |
+| G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. A concurrent delivery owns its destination until its bytes are verified. | Repeat the two-read staging policy on a second allocation. Then qualify an engine adapter that exposes first-layer readiness and compare TTFT, inter-token time, and goodput. The SSD comparison covers up to 64 simultaneous public deliveries. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |
 
 ### Waking the KVCR transfer thread

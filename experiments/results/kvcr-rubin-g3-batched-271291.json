@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 2,
+  "kind": "kvcr-rubin-g3-batched",
+  "jobId": "271291",
+  "architecture": "aarch64",
+  "backend": "POSIX",
+  "destination": "pinned-host-to-VRAM",
+  "keys": 8,
+  "layers": 16,
+  "window": 4,
+  "pairCount": 6,
+  "pageBytes": 65536,
+  "phase": "complete",
+  "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f",
+  "nixlVersion": "1.5.2",
+  "kvcrVersion": "0.3.0",
+  "capability": [
+    10,
+    7
+  ],
+  "device": "NVIDIA VR NVL72",
+  "ucxTls": "self,tcp,cuda_copy",
+  "status": "timed",
+  "filesystem": "lustre",
+  "leanVerdict": {
+    "details": {
+      "checkedArms": 36,
+      "checkedGpuLayers": 576
+    },
+    "reason": "every_cuda_copy_follows_its_g3_read_and_preserves_staging_lifetime",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "comparisons": {
+    "allLayers": {
+      "AA": {
+        "firstLayer": {
+          "stockMedianNs": 5191138.5,
+          "otherMedianNs": 5370690.5,
+          "medianPairedPercent": 0.7499797066565339,
+          "pairsFaster": 2,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              5822158,
+              5834713
+            ],
+            [
+              5160226,
+              5775342
+            ],
+            [
+              5222051,
+              4966039
+            ],
+            [
+              4786641,
+              3969708
+            ],
+            [
+              4884539,
+              4947272
+            ],
+            [
+              5329301,
+              8026017
+            ]
+          ]
+        },
+        "allRequestedLayers": {
+          "stockMedianNs": 5223787.0,
+          "otherMedianNs": 5407802.0,
+          "medianPairedPercent": 0.8040401067400227,
+          "pairsFaster": 2,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              5850344,
+              5863001
+            ],
+            [
+              5192412,
+              5803778
+            ],
+            [
+              5255162,
+              5011826
+            ],
+            [
+              4816955,
+              4000875
+            ],
+            [
+              4912002,
+              4980364
+            ],
+            [
+              5356977,
+              8053582
+            ]
+          ]
+        },
+        "fileBytesPerArm": [
+          8388608,
+          8388608
+        ]
+      },
+      "AB": {
+        "firstLayer": {
+          "stockMedianNs": 4946613.0,
+          "otherMedianNs": 3074315.5,
+          "medianPairedPercent": -37.744979726052094,
+          "pairsFaster": 6,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              6240364,
+              2250564
+            ],
+            [
+              5090207,
+              2984597
+            ],
+            [
+              4733454,
+              3203119
+            ],
+            [
+              4803019,
+              3164034
+            ],
+            [
+              4497175,
+              3480463
+            ],
+            [
+              5730629,
+              2001497
+            ]
+          ]
+        },
+        "allRequestedLayers": {
+          "stockMedianNs": 4975470.0,
+          "otherMedianNs": 9233508.5,
+          "medianPairedPercent": 86.3647324675417,
+          "pairsFaster": 0,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              6267762,
+              8249001
+            ],
+            [
+              5117384,
+              9206156
+            ],
+            [
+              4763954,
+              9260861
+            ],
+            [
+              4833556,
+              9320537
+            ],
+            [
+              4524082,
+              9660845
+            ],
+            [
+              5757638,
+              8077695
+            ]
+          ]
+        },
+        "fileBytesPerArm": [
+          8388608,
+          8388608
+        ]
+      },
+      "AC": {
+        "firstLayer": {
+          "stockMedianNs": 5223342.0,
+          "otherMedianNs": 2580099.0,
+          "medianPairedPercent": -52.45099660875492,
+          "pairsFaster": 6,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              5044178,
+              2389796
+            ],
+            [
+              11322969,
+              4388591
+            ],
+            [
+              4991818,
+              3904319
+            ],
+            [
+              5402506,
+              2770402
+            ],
+            [
+              5998687,
+              2105654
+            ],
+            [
+              4872974,
+              2325417
+            ]
+          ]
+        },
+        "allRequestedLayers": {
+          "stockMedianNs": 5253217.5,
+          "otherMedianNs": 4750222.5,
+          "medianPairedPercent": -12.086365924182811,
+          "pairsFaster": 5,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              5074743,
+              4966308
+            ],
+            [
+              11350543,
+              4422878
+            ],
+            [
+              5023494,
+              5129300
+            ],
+            [
+              5431692,
+              4145607
+            ],
+            [
+              6026613,
+              4704888
+            ],
+            [
+              4905502,
+              4795557
+            ]
+          ]
+        },
+        "fileBytesPerArm": [
+          8388608,
+          8388608
+        ]
+      }
+    }
+  },
+  "rawArchive": "kvcr-rubin-g3-batched-271291-raw.tar.gz",
+  "rawArchiveSha256": "7fad19dd222f7c7fea5917160fc1cc9d7108a8e492f92eece224905912d81859",
+  "inputManifestSha256": "7c2367760a24ef64c9df021db3fa82fe5c36e43d3996ee383b401c57d63506c0",
+  "imageSha256": "917c58e01d8210e234451d9cc28cf85a6c4af30d621a7cd68a5a54c1ec3a75ea",
+  "clusterJob": {
+    "cluster": "rhea",
+    "account": "coreai_comparch_inferencex",
+    "partition": "backfill",
+    "state": "COMPLETED",
+    "exitCode": "0:0",
+    "node": "rhea0083"
+  },
+  "negativeControls": {
+    "batchedSlotAlias": "batched_tail_overlaps_head_staging_buffer",
+    "earlyCopy": "gpu_copy_precedes_disk_completion_or_outlives_staging_slot",
+    "missingFileWork": "unmatched_disk_timing_or_byte_count"
+  }
+}

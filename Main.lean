@@ -5,6 +5,7 @@ import DynamoVerification.GeneratedKvcrGuardWake
 import DynamoVerification.GeneratedLifecycle
 import DynamoVerification.KvcrActiveWake
 import DynamoVerification.KvcrSglangG3
+import DynamoVerification.KvcrStagedGpu
 import DynamoVerification.KvcrGuardFailover
 import DynamoVerification.KvcrG2Allocation
 import DynamoVerification.KvcrReturningTurn
@@ -56,6 +57,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-kvcr-guard-failover <receipt.json>" ++
   " | dyno-lean check-kvcr-nvme-depth <receipt.json>" ++
   " | dyno-lean check-kvcr-sglang-g3 <receipt.json>" ++
+  " | dyno-lean check-kvcr-staged-gpu <receipt.json>" ++
   " | dyno-lean check-kvcr-peer-partial-claims <receipt.json>" ++
   " | dyno-lean generate-kvcr-g2-allocation-tests | dyno-lean check-kvcr-g2-allocation <receipt.json>" ++
   " | dyno-lean check-kvcr-vllm-pressure <receipt.json>" ++
@@ -150,6 +152,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrNvmeQueueDepth.check
   | ["check-kvcr-sglang-g3", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrSglangG3.check
+  | ["check-kvcr-staged-gpu", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrStagedGpu.check
   | ["check-kvcr-peer-partial-claims", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrPeerPartialClaims.checkNative
   | ["check-kvcr-g2-allocation", path] =>

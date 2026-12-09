@@ -18,6 +18,7 @@ from typing import Any
 from . import (archive_kvcr_g2_demand, archive_kvcr_sglang_g3, generated_kvcr_journal, kvcr_active_wake_native, kvcr_g2_single_slot,
                kvcr_serving_pressure, kvcr_vllm_deposit_pressure)
 from .collect_kvcr_engine_calibration import check_archive as check_native_engine_calibration
+from .collect_kvcr_rubin_staged import verify_archive as verify_staged_gpu_archive
 
 
 def _result(status: str, scope: str, summary: str, metrics: dict, sources: list[str], revisions: dict):
@@ -184,6 +185,22 @@ def _kvcr_sglang_g3_check(root: Path) -> dict:
         return {"status": "failed", "reason": str(error)}
     return {"status": "completed", "verifiedDeliveries": report["verifiedDeliveries"],
             "linkerVerdict": report["leanVerdict"]}
+
+
+def _kvcr_rubin_staging_check(root: Path) -> dict:
+    if not (root / ".lake/build/bin/dyno-lean").is_file():
+        return {"status": "unavailable", "reason": "Lean checker is missing"}
+    results = root / "experiments/results"
+    checked = {}
+    try:
+        runtime = json.loads((results / "kvcr-serving-arm64-preflight-268790.json").read_bytes())
+        for stem in ("kvcr-rubin-g3-staged-271133", "kvcr-rubin-g3-batched-271291"):
+            receipt = json.loads((results / f"{stem}.json").read_bytes())
+            compressed = (results / f"{stem}-raw.tar.gz").read_bytes()
+            checked[receipt["jobId"]] = verify_staged_gpu_archive(receipt, compressed, runtime)
+    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": str(error)}
+    return {"status": "completed", "checkedJobs": checked}
 
 
 def _kvcr_g2_check(root: Path) -> dict:
@@ -452,6 +469,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     sglang_g3 = _kvcr_sglang_g3_check(root)
     if sglang_g3["status"] == "failed":
         failures.append("SGLang G3 reachability or 64-delivery crossover check failed")
+    rubin_staging = _kvcr_rubin_staging_check(root)
+    if rubin_staging["status"] == "failed":
+        failures.append("Archived Rubin GPU staging crossover check failed")
     wake = _kvcr_guard_wake_check(root)
     if wake["status"] == "failed":
         failures.append("Native KVCR Guard wake witness failed")
@@ -519,6 +539,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "native_peer_claims": peer_claims,
         "checked_nvme_depth_archive": nvme,
         "checked_sglang_g3_archive": sglang_g3,
+        "checked_rubin_staging_archive": rubin_staging,
         "native_guard_wake": wake,
         "native_active_wake": active_wake,
         "checked_g2_allocation_archive": g2_allocation,

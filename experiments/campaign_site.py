@@ -49,6 +49,12 @@ from .collect_kvcr_promotion_trace import KIND as KVCR_PROMOTION_TRACE
 from .collect_kvcr_promotion_trace import TRACKER as KVCR_PROMOTION_TRACE_TRACKER
 from .collect_kvcr_promotion_trace import collect as collect_kvcr_promotion_trace
 from .collect_kvcr_rubin_gds import KIND as KVCR_RUBIN_GDS, TRACKER as KVCR_RUBIN_GDS_TRACKER, collect as collect_kvcr_rubin_gds
+from .collect_kvcr_rubin_staged import (
+    BATCHED_REPEAT as KVCR_RUBIN_BATCHED_REPEAT, BATCHED_REPEAT_TRACKER as KVCR_RUBIN_BATCHED_REPEAT_TRACKER,
+    BATCHED as KVCR_RUBIN_BATCHED, BATCHED_TRACKER as KVCR_RUBIN_BATCHED_TRACKER,
+    KIND as KVCR_RUBIN_STAGED, TRACKER as KVCR_RUBIN_STAGED_TRACKER,
+    collect as collect_kvcr_rubin_staged, collect_batched as collect_kvcr_rubin_batched,
+)
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
@@ -309,6 +315,26 @@ def kvcr_failover_snapshot() -> dict | None:
                           "candidate": measured["candidateMedianNs"] / 1000, "change": measured["pairedMedianPct"],
                           "note": "CPU time through construction of the disk operation.",
                           **recorded_receipt(g3_name)})
+    batch_plan_name = "kvcr-g3-batched-slots.json"
+    batch_plan = campaign_dashboard.read_json(campaign_dashboard.RESULTS / batch_plan_name)
+    if batch_plan.get("status") == "checked-component" and len(batch_plan.get("identicalDescriptorPlans", [])) == 6:
+        measured = next(row["summary"]["batched-tail15-8keys"] for row in batch_plan["crossovers"]
+                        if row["comparison"] == "AB")
+        followups.append({"title": "Uniform G3 slot planning", "stage": "CPU operation construction for eight keys and 15 layers",
+                          "unit": "µs", "stock": measured["stockMedianNs"] / 1e3,
+                          "candidate": measured["candidateMedianNs"] / 1e3, "change": measured["pairedMedianPct"],
+                          "note": "Two cores reproduced the gain. The single-layer path was flat after retaining its fast path.",
+                          **recorded_receipt(batch_plan_name)})
+    batched_cuda_name = "kvcr-rubin-g3-batched-271291.json"
+    batched_cuda = campaign_dashboard.read_json(campaign_dashboard.RESULTS / batched_cuda_name)
+    if batched_cuda.get("leanVerdict", {}).get("status") == "accepted":
+        comparison = batched_cuda["comparisons"]["allLayers"]["AC"]
+        first, all_layers = comparison["firstLayer"], comparison["allRequestedLayers"]
+        followups.append({"title": "Rubin KVCR first layer and batched tail", "stage": "Disk through GPU completion, all 16 layers",
+                          "unit": "ms", "stock": all_layers["stockMedianNs"] / 1e6,
+                          "candidate": all_layers["otherMedianNs"] / 1e6, "change": all_layers["medianPairedPercent"],
+                          "note": f"First layer ready {abs(first['medianPairedPercent']):.1f}% earlier. Each arm submitted 8 MiB of file reads.",
+                          **recorded_receipt(batched_cuda_name)})
     nvme_name = "kvcr-g3-native-nvme.json"
     nvme = campaign_dashboard.read_json(campaign_dashboard.RESULTS / nvme_name)
     if nvme.get("kind") == "kvcr-g3-native-nvme" and nvme.get("verified") and len(nvme.get("crossovers", [])) >= 2:
@@ -1564,6 +1590,14 @@ def snapshot(state: Path) -> dict:
                                               if native_tail.get("stockObserverSourcePacket", {}).get("state") ==
                                               "local_source_packet_verified" else ""),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(native_tail_name)})
+    peer_gate_name = "deepseek-affinity-peer-receipt-and-post-issue-control.json"
+    peer_gate = read(campaign_dashboard.RESULTS / peer_gate_name)
+    if (peer_gate.get("kind") == "deepseek-affinity-peer-receipt-and-post-issue-control"
+            and len(peer_gate.get("fixedArms", {})) == 2
+            and all(row["details"]["optimisticHeadroomNs"] == 0 for row in peer_gate["fixedArms"].values())):
+        hardware_checks.append({"title": "DeepSeek routing replay with peer and first-token controls",
+                                "status": "Two modeled client cohorts · missing peer evidence earns zero queue credit · post-issue delay erases modeled gain",
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(peer_gate_name)})
     observer_receipt = "deepseek-affinity-stock-observer.json"
     observer = read(campaign_dashboard.RESULTS / observer_receipt)
     if (observer.get("leanVerdict", {}).get("reason") == "affinity_stock_observations_checked"
@@ -2243,6 +2277,28 @@ def snapshot(state: Path) -> dict:
                     status = f"Unqualified GDS preflight at {receipt['phase']}"
         hardware_checks.append({"title": "Rubin KVCR sparse SSD-to-GPU read probe", **gds, "status": status,
                                 **recorded_receipt(f"{KVCR_RUBIN_GDS}-{gds['jobId']}.json")})
+    for tracker, kind, comparison, title in (
+        (KVCR_RUBIN_STAGED_TRACKER, KVCR_RUBIN_STAGED, "AB", "Rubin KVCR host-staged SSD to CUDA"),
+        (KVCR_RUBIN_BATCHED_TRACKER, KVCR_RUBIN_BATCHED, "AC", "Rubin KVCR early layer with batched tail"),
+        (KVCR_RUBIN_BATCHED_REPEAT_TRACKER, KVCR_RUBIN_BATCHED_REPEAT, "AC", "Rubin KVCR batched tail on a second node"),
+    ):
+        staged = cluster_job(state, tracker)
+        if not staged:
+            continue
+        descriptor = campaign_dashboard.read_json(state / tracker)
+        status = f"Rhea {staged['state']} · matched KVCR staging comparison"
+        if descriptor.get("collection") == "checked":
+            path = state / kind / staged["jobId"] / "result.json"
+            if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == descriptor.get("resultSha256"):
+                result = campaign_dashboard.read_json(path)["comparisons"]["allLayers"]
+                first = result[comparison]["firstLayer"]["medianPairedPercent"]
+                all_layers = result[comparison]["allRequestedLayers"]["medianPairedPercent"]
+                control = result["AA"]["firstLayer"]["medianPairedPercent"]
+                status = f"Rubin GPU-ready p50 with 16 layers: first {first:+.1f}%, all {all_layers:+.1f}% · first-layer stock drift {control:+.1f}%"
+        elif descriptor.get("collection") == "unqualified":
+            status = f"Unqualified staged transfer comparison at {descriptor.get('probePhase') or 'evidence check'}"
+        hardware_checks.append({"title": title, **staged, "status": status,
+                                **recorded_receipt(f"{kind.removesuffix('-repeat')}-{staged['jobId']}.json")})
     if kvcr_calibration := cluster_job(state, f"{KVCR_ENGINE_CALIBRATION}.json"):
         descriptor = campaign_dashboard.read_json(state / f"{KVCR_ENGINE_CALIBRATION}.json")
         collection = descriptor.get("collection", "pending")
@@ -2584,6 +2640,9 @@ def main() -> None:
                          partial(collect_kvcr_loaded, rate=rate, drained=True, budget=True)) for rate in KVCR_LOAD_RATES),
                       ("KVCR promotion trace", collect_kvcr_promotion_trace),
                       ("KVCR output isolation", collect_kvcr_output_isolation), ("Rubin KVCR GDS", collect_kvcr_rubin_gds),
+                      ("Rubin KVCR staged CUDA", collect_kvcr_rubin_staged),
+                      ("Rubin KVCR batched tail CUDA", collect_kvcr_rubin_batched),
+                      ("Rubin KVCR batched tail repeat", partial(collect_kvcr_rubin_batched, kind=KVCR_RUBIN_BATCHED_REPEAT)),
                       ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
 

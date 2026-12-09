@@ -1,0 +1,311 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-g3-batched-slots",
+  "scope": "real _G3._start_read through operation construction, intercepted at _submit, claim release outside timer",
+  "status": "checked-component",
+  "upstreamRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+  "parentRevision": "35b6b5d9853b1441b01d2ee2252e510848673439",
+  "candidateRevision": "63705f9d30da601ec485255b9728c6d009d8b39c",
+  "sourceSha256": {
+    "stock": "9e99f6cd538a0e4512198a65b70b75d66329809080fd574518bca26767774e25",
+    "candidate": "9528109a38bd2a13120b5bf4509c0e3a241074673bb9a8b66315061a5230ce81"
+  },
+  "patchSha256": "f2a7f4bbaa6b494ea9c4e48c021c905fbc55298cf465243521a81bcfb5a25cb0",
+  "comparisonOrder": [
+    [
+      "AA",
+      18
+    ],
+    [
+      "AB",
+      18
+    ],
+    [
+      "AB",
+      19
+    ],
+    [
+      "AA",
+      19
+    ]
+  ],
+  "crossovers": [
+    {
+      "comparison": "AA",
+      "cpu": 18,
+      "summary": {
+        "layer35-of64-31keys": {
+          "stockMedianNs": 87190.25,
+          "candidateMedianNs": 86916.25,
+          "pairedMedianPct": -0.22538216563147695,
+          "pairedRangePct": [
+            -0.8601361308783084,
+            0.9713566977302523
+          ]
+        },
+        "whole64-31keys": {
+          "stockMedianNs": 2511513.5,
+          "candidateMedianNs": 2513781.25,
+          "pairedMedianPct": -0.11323315941244583,
+          "pairedRangePct": [
+            -0.724072552900934,
+            1.065531939334341
+          ]
+        },
+        "reordered2-31keys": {
+          "stockMedianNs": 375031.0,
+          "candidateMedianNs": 374823.5,
+          "pairedMedianPct": -0.14121134460126084,
+          "pairedRangePct": [
+            -0.8306857601464546,
+            0.34661581899011473
+          ]
+        },
+        "batched-tail63-31keys": {
+          "stockMedianNs": 3824858.0,
+          "candidateMedianNs": 3818138.5,
+          "pairedMedianPct": -0.14511970850675238,
+          "pairedRangePct": [
+            -1.257245423497444,
+            0.39678014829687136
+          ]
+        },
+        "batched-tail15-8keys": {
+          "stockMedianNs": 263013.0,
+          "candidateMedianNs": 263212.5,
+          "pairedMedianPct": 0.043632504626328616,
+          "pairedRangePct": [
+            -0.2696466370449513,
+            0.5218754864699582
+          ]
+        },
+        "repeated-bare-complete": {
+          "stockMedianNs": 14135.25,
+          "candidateMedianNs": 14071.0,
+          "pairedMedianPct": -0.21633104607981513,
+          "pairedRangePct": [
+            -0.9668605058502089,
+            0.38539770902472625
+          ]
+        }
+      }
+    },
+    {
+      "comparison": "AB",
+      "cpu": 18,
+      "summary": {
+        "layer35-of64-31keys": {
+          "stockMedianNs": 86242.5,
+          "candidateMedianNs": 86227.75,
+          "pairedMedianPct": 0.051279520599489814,
+          "pairedRangePct": [
+            -0.6968721516504517,
+            0.3074673968533892
+          ]
+        },
+        "whole64-31keys": {
+          "stockMedianNs": 2507064.25,
+          "candidateMedianNs": 1949735.25,
+          "pairedMedianPct": -22.18856676414198,
+          "pairedRangePct": [
+            -22.962130095634336,
+            -21.840798977380448
+          ]
+        },
+        "reordered2-31keys": {
+          "stockMedianNs": 378011.75,
+          "candidateMedianNs": 142185.0,
+          "pairedMedianPct": -62.39774479950243,
+          "pairedRangePct": [
+            -62.502760232031385,
+            -62.27575629433342
+          ]
+        },
+        "batched-tail63-31keys": {
+          "stockMedianNs": 3824988.25,
+          "candidateMedianNs": 3271165.0,
+          "pairedMedianPct": -14.43059705063785,
+          "pairedRangePct": [
+            -15.399269886688993,
+            -12.405435743400039
+          ]
+        },
+        "batched-tail15-8keys": {
+          "stockMedianNs": 262236.75,
+          "candidateMedianNs": 184853.25,
+          "pairedMedianPct": -29.45149803917253,
+          "pairedRangePct": [
+            -30.100807025197017,
+            -29.366439338593885
+          ]
+        },
+        "repeated-bare-complete": {
+          "stockMedianNs": 14312.25,
+          "candidateMedianNs": 6675.75,
+          "pairedMedianPct": -53.145903975773,
+          "pairedRangePct": [
+            -54.47693803834399,
+            -52.81702424559567
+          ]
+        }
+      }
+    },
+    {
+      "comparison": "AB",
+      "cpu": 19,
+      "summary": {
+        "layer35-of64-31keys": {
+          "stockMedianNs": 87646.5,
+          "candidateMedianNs": 87623.75,
+          "pairedMedianPct": 0.05030156502179306,
+          "pairedRangePct": [
+            -0.33154836504500906,
+            0.3829384102634448
+          ]
+        },
+        "whole64-31keys": {
+          "stockMedianNs": 2518935.25,
+          "candidateMedianNs": 1976510.0,
+          "pairedMedianPct": -21.33575130348417,
+          "pairedRangePct": [
+            -22.588707471662907,
+            -20.632821358540852
+          ]
+        },
+        "reordered2-31keys": {
+          "stockMedianNs": 374593.0,
+          "candidateMedianNs": 141796.5,
+          "pairedMedianPct": -62.13831661692636,
+          "pairedRangePct": [
+            -62.39985965732998,
+            -62.01829088669291
+          ]
+        },
+        "batched-tail63-31keys": {
+          "stockMedianNs": 3820579.25,
+          "candidateMedianNs": 3285839.0,
+          "pairedMedianPct": -13.859283438353287,
+          "pairedRangePct": [
+            -14.823957004214517,
+            -10.208517686624708
+          ]
+        },
+        "batched-tail15-8keys": {
+          "stockMedianNs": 263971.0,
+          "candidateMedianNs": 186240.0,
+          "pairedMedianPct": -29.481647130938406,
+          "pairedRangePct": [
+            -29.886248260820516,
+            -29.022905134929623
+          ]
+        },
+        "repeated-bare-complete": {
+          "stockMedianNs": 14241.75,
+          "candidateMedianNs": 6516.0,
+          "pairedMedianPct": -53.99734968146805,
+          "pairedRangePct": [
+            -54.716249559393724,
+            -52.96797301526585
+          ]
+        }
+      }
+    },
+    {
+      "comparison": "AA",
+      "cpu": 19,
+      "summary": {
+        "layer35-of64-31keys": {
+          "stockMedianNs": 87463.0,
+          "candidateMedianNs": 87430.0,
+          "pairedMedianPct": -0.06407669981280395,
+          "pairedRangePct": [
+            -0.8170482780579635,
+            0.9280435045595725
+          ]
+        },
+        "whole64-31keys": {
+          "stockMedianNs": 2499633.25,
+          "candidateMedianNs": 2494715.5,
+          "pairedMedianPct": -0.03347995534150883,
+          "pairedRangePct": [
+            -1.066344235593819,
+            0.9392379139640417
+          ]
+        },
+        "reordered2-31keys": {
+          "stockMedianNs": 375359.75,
+          "candidateMedianNs": 375297.25,
+          "pairedMedianPct": -0.044465473152061064,
+          "pairedRangePct": [
+            -0.5731670732905259,
+            0.2652208640413045
+          ]
+        },
+        "batched-tail63-31keys": {
+          "stockMedianNs": 3796029.5,
+          "candidateMedianNs": 3794769.75,
+          "pairedMedianPct": -0.035049426910960246,
+          "pairedRangePct": [
+            -4.243868265898898,
+            0.32660624010816264
+          ]
+        },
+        "batched-tail15-8keys": {
+          "stockMedianNs": 262808.5,
+          "candidateMedianNs": 262987.25,
+          "pairedMedianPct": 0.06942108572504657,
+          "pairedRangePct": [
+            -0.554604991444918,
+            0.4855066493718585
+          ]
+        },
+        "repeated-bare-complete": {
+          "stockMedianNs": 14125.0,
+          "candidateMedianNs": 14121.0,
+          "pairedMedianPct": 0.09557533632754689,
+          "pairedRangePct": [
+            -1.9355961705831204,
+            0.9066021971770866
+          ]
+        }
+      }
+    }
+  ],
+  "initialSingleLayerChangePct": [
+    7.3032150454850235,
+    7.56626865973824
+  ],
+  "identicalDescriptorPlans": [
+    "layer35-of64-31keys",
+    "whole64-31keys",
+    "reordered2-31keys",
+    "batched-tail63-31keys",
+    "batched-tail15-8keys",
+    "repeated-bare-complete"
+  ],
+  "verifiedPublicDeliver": {
+    "layer35-of64-31keys/stock": 31,
+    "layer35-of64-31keys/candidate": 31,
+    "whole64-31keys/stock": 31,
+    "whole64-31keys/candidate": 31,
+    "reordered2-31keys/stock": 31,
+    "reordered2-31keys/candidate": 31,
+    "batched-tail63-31keys/stock": 31,
+    "batched-tail63-31keys/candidate": 31,
+    "batched-tail15-8keys/stock": 8,
+    "batched-tail15-8keys/candidate": 8,
+    "repeated-bare-complete/stock": 1,
+    "repeated-bare-complete/candidate": 1,
+    "repeated-bare-single-miss/stock": 1,
+    "repeated-bare-single-miss/candidate": 1,
+    "mixed-hit-ambiguous/stock": 2,
+    "mixed-hit-ambiguous/candidate": 2
+  },
+  "leanTheorem": "DynamoVerification.KvcrG3Slots.piece_start_slots",
+  "unitTests": {
+    "passed": 951,
+    "skipped": 1
+  },
+  "rawArchive": "kvcr-g3-batched-slots-raw.json.gz",
+  "rawSha256": "b41c88471f32a09b062eae4099d12e5e5115eed7c291962c47502d91137c6c79"
+}

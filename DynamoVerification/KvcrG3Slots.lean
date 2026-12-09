@@ -47,4 +47,17 @@ theorem piece_start_slot (widths : List Nat) (positive : ∀ width ∈ widths, 0
   rw [widthsReplicate]
   simp [Nat.min_eq_left inRange]
 
+/-- Selecting several one-slot pieces preserves the caller's layout order,
+including a reordered or repeated index list. -/
+theorem piece_start_slots (widths : List Nat) (positive : ∀ width ∈ widths, 0 < width)
+    (equalCounts : widths.sum = widths.length) (indices : List Nat)
+    (inRange : ∀ index ∈ indices, index ≤ widths.length) :
+    indices.map (fun index => (widths.take index).sum) = indices := by
+  induction indices with
+  | nil => rfl
+  | cons index rest ih =>
+    have head := piece_start_slot widths positive equalCounts index (inRange index (by simp))
+    have tail := ih (fun i member => inRange i (by simp [member]))
+    simp [head, tail]
+
 end DynamoVerification.KvcrG3Slots

@@ -1,0 +1,341 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-rubin-g3-staged",
+  "jobId": "271133",
+  "architecture": "aarch64",
+  "backend": "POSIX",
+  "destination": "pinned-host-to-VRAM",
+  "keys": 8,
+  "layers": 16,
+  "window": 4,
+  "pairCount": 6,
+  "pageBytes": 65536,
+  "phase": "complete",
+  "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f",
+  "nixlVersion": "1.5.2",
+  "kvcrVersion": "0.3.0",
+  "capability": [
+    10,
+    7
+  ],
+  "device": "NVIDIA VR NVL72",
+  "ucxTls": "self,tcp,cuda_copy",
+  "status": "timed",
+  "filesystem": "lustre",
+  "leanVerdict": {
+    "details": {
+      "checkedArms": 48,
+      "checkedGpuLayers": 408
+    },
+    "reason": "every_cuda_copy_follows_its_g3_read_and_preserves_staging_lifetime",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "comparisons": {
+    "firstOnly": {
+      "AA": {
+        "firstLayer": {
+          "stockMedianNs": 5746325.0,
+          "otherMedianNs": 5746033.5,
+          "medianPairedPercent": -0.9955369036254602,
+          "pairsFaster": 4,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              5874425,
+              5772553
+            ],
+            [
+              6131308,
+              5783136
+            ],
+            [
+              5612245,
+              5670301
+            ],
+            [
+              5688107,
+              4697600
+            ],
+            [
+              5758404,
+              8639425
+            ],
+            [
+              5734246,
+              5719514
+            ]
+          ]
+        },
+        "allRequestedLayers": {
+          "stockMedianNs": 5746325.0,
+          "otherMedianNs": 5746033.5,
+          "medianPairedPercent": -0.9955369036254602,
+          "pairsFaster": 4,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              5874425,
+              5772553
+            ],
+            [
+              6131308,
+              5783136
+            ],
+            [
+              5612245,
+              5670301
+            ],
+            [
+              5688107,
+              4697600
+            ],
+            [
+              5758404,
+              8639425
+            ],
+            [
+              5734246,
+              5719514
+            ]
+          ]
+        },
+        "fileBytesPerArm": [
+          8388608,
+          8388608
+        ]
+      },
+      "AB": {
+        "firstLayer": {
+          "stockMedianNs": 5638739.5,
+          "otherMedianNs": 2771571.0,
+          "medianPairedPercent": -44.73074050344791,
+          "pairsFaster": 6,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              4763591,
+              2730722
+            ],
+            [
+              5845119,
+              3843807
+            ],
+            [
+              5536067,
+              2747380
+            ],
+            [
+              5741412,
+              2781548
+            ],
+            [
+              6050048,
+              3730990
+            ],
+            [
+              5189634,
+              2761594
+            ]
+          ]
+        },
+        "allRequestedLayers": {
+          "stockMedianNs": 5638739.5,
+          "otherMedianNs": 2771571.0,
+          "medianPairedPercent": -44.73074050344791,
+          "pairsFaster": 6,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              4763591,
+              2730722
+            ],
+            [
+              5845119,
+              3843807
+            ],
+            [
+              5536067,
+              2747380
+            ],
+            [
+              5741412,
+              2781548
+            ],
+            [
+              6050048,
+              3730990
+            ],
+            [
+              5189634,
+              2761594
+            ]
+          ]
+        },
+        "fileBytesPerArm": [
+          8388608,
+          524288
+        ]
+      }
+    },
+    "allLayers": {
+      "AA": {
+        "firstLayer": {
+          "stockMedianNs": 6006954.5,
+          "otherMedianNs": 6071961.0,
+          "medianPairedPercent": -0.9887754027534001,
+          "pairsFaster": 4,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              6037808,
+              5957779
+            ],
+            [
+              5872842,
+              5834546
+            ],
+            [
+              14650344,
+              6186143
+            ],
+            [
+              5972372,
+              6317599
+            ],
+            [
+              6259375,
+              5824534
+            ],
+            [
+              5976101,
+              6709493
+            ]
+          ]
+        },
+        "allRequestedLayers": {
+          "stockMedianNs": 6050414.0,
+          "otherMedianNs": 6099822.0,
+          "medianPairedPercent": -0.9572609736630211,
+          "pairsFaster": 4,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              6066096,
+              5986390
+            ],
+            [
+              5898963,
+              5863536
+            ],
+            [
+              14678687,
+              6213254
+            ],
+            [
+              5999835,
+              6342664
+            ],
+            [
+              6286190,
+              5853989
+            ],
+            [
+              6034732,
+              6737808
+            ]
+          ]
+        },
+        "fileBytesPerArm": [
+          8388608,
+          8388608
+        ]
+      },
+      "AB": {
+        "firstLayer": {
+          "stockMedianNs": 6140896.5,
+          "otherMedianNs": 3370896.0,
+          "medianPairedPercent": -43.02385247511265,
+          "pairsFaster": 6,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              6129623,
+              4490929
+            ],
+            [
+              6216486,
+              4377418
+            ],
+            [
+              33823832,
+              3169286
+            ],
+            [
+              5901972,
+              3250677
+            ],
+            [
+              6152170,
+              3154730
+            ],
+            [
+              5929759,
+              3491115
+            ]
+          ]
+        },
+        "allRequestedLayers": {
+          "stockMedianNs": 6167207.0,
+          "otherMedianNs": 9439554.5,
+          "medianPairedPercent": 56.11329524256952,
+          "pairsFaster": 1,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              6155161,
+              10777277
+            ],
+            [
+              6244357,
+              11357510
+            ],
+            [
+              33851008,
+              9235687
+            ],
+            [
+              5929926,
+              8928431
+            ],
+            [
+              6179253,
+              9244611
+            ],
+            [
+              5959694,
+              9634498
+            ]
+          ]
+        },
+        "fileBytesPerArm": [
+          8388608,
+          8388608
+        ]
+      }
+    }
+  },
+  "rawArchive": "kvcr-rubin-g3-staged-271133-raw.tar.gz",
+  "rawArchiveSha256": "8c87df520b12dd2c06e4d535403558a5ceb56454b0378a4ffa29186aac49c6ee",
+  "inputManifestSha256": "0704c4020d1ec7e3e14dad693a47c7c2315630511405bfa84eb24284e1593191",
+  "imageSha256": "917c58e01d8210e234451d9cc28cf85a6c4af30d621a7cd68a5a54c1ec3a75ea",
+  "clusterJob": {
+    "cluster": "rhea",
+    "account": "coreai_comparch_inferencex",
+    "partition": "backfill",
+    "state": "COMPLETED",
+    "exitCode": "0:0",
+    "node": "rhea0020"
+  }
+}
