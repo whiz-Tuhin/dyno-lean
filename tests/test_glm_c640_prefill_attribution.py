@@ -132,6 +132,56 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(blocked["p90ApplyingIdealPeerOverlapToLatestPollNs"], 100)
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_native_transfer_replay_bounds_fixed_schedule_and_stream_dependencies(self):
+        linked = []
+        join(sample_events(TRACE), attempts=self.attempts, linked_rows=linked)
+        for _, _, timing in linked:
+            first, second = timing["peerReads"]["groups"]
+            first["observedTransfers"] = [
+                {"bytes": 2, "submitBeforeNs": 12, "submitAfterNs": 13, "terminalObservedNs": 19},
+                {"bytes": 2, "submitBeforeNs": 14, "submitAfterNs": 15, "terminalObservedNs": 20},
+            ]
+            second["observedTransfers"] = [
+                {"bytes": 4, "submitBeforeNs": 22, "submitAfterNs": 23, "terminalObservedNs": 30},
+            ]
+            timing["gpuIssue"] = {"markerPushedNs": 44, "profiler": {
+                "markerStartNs": 1000, "markerEndNs": 1010, "apiStartNs": 1001, "apiEndNs": 1004,
+                "kernelStartNs": 1005, "kernelEndNs": 1012, "graphLaunch": False,
+                "sameStreamPredecessor": {"startNs": 900, "endNs": 978}}}
+        link_ranks(self.outcomes, linked)
+        payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": list(self.outcomes.values())}
+        ranks = payload["rows"][0]["prefillNative"]
+
+        def native():
+            return check(LEAN, payload, "accepted")["details"]["nativePrefill"]
+
+        for scheduled, prior_end, expected in ((20, 978, (8, 8)), (38, 978, (0, 0)), (20, 991, (0, 2))):
+            with self.subTest(scheduled=scheduled, prior_end=prior_end):
+                for rank in ranks:
+                    rank["scheduledNs"] = scheduled
+                    rank["gpuIssue"]["profiler"]["sameStreamPredecessor"]["endNs"] = prior_end
+                replay = native()["nativeTransferDependencyReplay"]
+                self.assertEqual(replay["offersWithCompleteFourRankTransferCoverage"], 1)
+                self.assertEqual(replay["tailOffersWithAllFourStreamPredecessors"], 1)
+                self.assertEqual(replay["p90IfScheduleMovesWithReadinessNs"], 92)
+                low, high = expected
+                self.assertEqual(replay["advanceLowerWithFixedScheduleAndStreamNs"]["p90Ns"], low)
+                self.assertEqual(replay["advanceUpperWithFixedScheduleAndStreamNs"]["p90Ns"], high)
+                self.assertEqual(replay["p90LowerWithFixedScheduleAndStreamNs"], 100 - high)
+                self.assertEqual(replay["p90UpperWithFixedScheduleAndStreamNs"], 100 - low)
+
+        last = ranks[-1]
+        last["peerReads"]["groups"][1].update(peer=1, tier="host")
+        replay = native()["nativeTransferDependencyReplay"]
+        self.assertEqual(replay["p90IfScheduleMovesWithReadinessNs"], 100)
+        del last["gpuIssue"]["profiler"]["sameStreamPredecessor"]
+        replay = native()["nativeTransferDependencyReplay"]
+        self.assertEqual(replay["offersWithAllFourStreamPredecessors"], 0)
+        self.assertNotIn("p90LowerWithFixedScheduleAndStreamNs", replay)
+        del last["peerReads"]["groups"][1]["observedTransfers"]
+        self.assertNotIn("nativeTransferDependencyReplay", native())
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_only_correlated_nsys_forward_markers_contribute_device_issue_bounds(self):
         linked, anchors = self.device_anchors()
         with TemporaryDirectory() as directory:

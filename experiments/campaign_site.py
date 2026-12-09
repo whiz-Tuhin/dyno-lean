@@ -987,6 +987,11 @@ def snapshot(state: Path) -> dict:
                 fixture = "clock, rank, and same-stream controls checked"
             if rehearsal.get("nativeTransferTimingQualification"):
                 fixture += " · submit and poll timestamps checked with CPU stand-ins"
+            if dependencies := rehearsal.get("nativeTransferDependencyReplayQualification"):
+                cases = dependencies["controls"]
+                kv = cases["kvLimited"]["advanceWithFixedScheduleAndStreamNs"] / 1_000_000
+                held = cases["fixedScheduleHolds"]["advanceWithFixedScheduleAndStreamNs"] / 1_000_000
+                fixture = f"simulated rank events credit {kv:g} ms with KV limiting and {held:g} ms with fixed scheduling limiting"
             hardware_checks.append({"title": "GLM stock prefill attribution",
                                     "state": "PREPARED", "collection": "archive and simulated rank events",
                                     "status": (f"{rehearsal['archiveAttemptBindings']:,} archived attempt bindings · "

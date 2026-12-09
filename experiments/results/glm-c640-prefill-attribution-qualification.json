@@ -54,6 +54,37 @@
   },
   "kind": "glm-c640-prefill-attribution-qualification",
   "measurementScope": "real archived client, OTel and runtime identity with simulated native rank log events",
+  "nativeTransferDependencyReplayQualification": {
+    "archiveAttemptBindings": 92178,
+    "archivedFirstTokenP90Ns": 8816054768,
+    "archivedInputSha256": {
+      "client": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
+      "trace": "9c1a08e3896df8b6a500d809037c45568a2db3fadc16b2a9fbb58a01752852d6"
+    },
+    "archivedJobId": "48819",
+    "archivedProfiledRequests": 92272,
+    "archivedWarmups": 7085,
+    "checkedNativeGlmGpuCaptures": 0,
+    "controls": {
+      "fixedScheduleHolds": {
+        "advanceWithFixedScheduleAndStreamNs": 0,
+        "latestPollAdvanceNs": 8000000,
+        "scheduleNs": 38000000,
+        "wholeWorkloadP90Ns": 8816054768
+      },
+      "kvLimited": {
+        "advanceWithFixedScheduleAndStreamNs": 8000000,
+        "latestPollAdvanceNs": 8000000,
+        "scheduleNs": 20000000,
+        "wholeWorkloadP90Ns": 8815911348
+      }
+    },
+    "scope": "measured archived client and OTel timings with synthetic transfer, schedule, and stream events on one offer",
+    "selectedPrompt": {
+      "cacheReadTokens": 144256,
+      "tokens": 159952
+    }
+  },
   "nativeTransferTimingQualification": {
     "allocation": {
       "concurrency": 640,

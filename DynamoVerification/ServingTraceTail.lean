@@ -58,6 +58,10 @@ theorem stream_floor_caps_advance (before after floor : Nat) :
 theorem stream_floor_hides_advance (before after floor : Nat) (fixed : before ≤ floor) :
     max before floor - max after floor = 0 := by omega
 
+/-- If the fixed dependency finishes later, advancing KV readiness can save less time. -/
+theorem later_dependency_caps_advance (before after earlier later : Nat) (ordered : earlier ≤ later) :
+    max before later - max after later ≤ max before earlier - max after earlier := by omega
+
 private def summarizeLongPromptHeadroom (rows : List Row) : List (String × Json) := Id.run do
   if !(rows.any (·.reportedPrompt.isSome)) then return []
   let byCohort (isLongPrompt : ReportedPrompt → Bool) :=
@@ -78,6 +82,58 @@ private def summarizeLongPromptHeadroom (rows : List Row) : List (String × Json
     ("longPromptPrefillHeadroom", Json.mkObj [
       ("halfOrMoreCacheRead", byCohort (fun r => r.tokens ≥ 65536 && 2 * r.cacheReadTokens ≥ r.tokens)),
       ("lessThanHalfCacheRead", byCohort (fun r => r.tokens ≥ 65536 && 2 * r.cacheReadTokens < r.tokens))])]
+
+private def maxNat (values : List Nat) : Nat := values.foldl max 0
+
+private structure TransferReplay where
+  before : Nat
+  after : Nat
+  schedule : Nat
+  stream : Option (Nat × Nat)
+
+private def transferReplay (ranks : List PrefillPoolTiming.Row) : Option TransferReplay := do
+  if !(ranks.any fun rank => rank.peerReads.any (fun reads => reads.groups.any (·.observedTransfers.isSome))) then
+    none
+  else
+    let earlierPolls ← ranks.mapM fun rank => do
+      let advance ← rank.observedRemoteOverlap
+      return rank.polledNs - advance
+    let streams := (ranks.mapM PrefillPoolTiming.Row.sameStreamCompletion).map fun bounds =>
+      (maxNat (bounds.map Prod.fst), maxNat (bounds.map Prod.snd))
+    return ⟨maxNat (ranks.map (·.polledNs)), maxNat earlierPolls, maxNat (ranks.map (·.scheduledNs)), streams⟩
+
+private def TransferReplay.advance (replay : TransferReplay) (floor : Nat) : Nat :=
+  max replay.before floor - max replay.after floor
+
+private def summarizeTransferReplay (rows : List Row) (tailCut : Nat) : List (String × Json) := Id.run do
+  let estimates := rows.map fun row => (row.clientTtftNs, row.prefillNative.bind transferReplay)
+  let covered := estimates.filterMap Prod.snd
+  if covered.isEmpty then return []
+  let withStreams := covered.filterMap fun replay => replay.stream.map fun (lo, hi) =>
+    (replay.advance (max replay.schedule hi), replay.advance (max replay.schedule lo))
+  let replayP90 (saved : TransferReplay → Nat) :=
+    p90 (estimates.map fun (measured, estimate) => measured - (estimate.map saved).getD 0)
+  let withFixedSchedule := replayP90 fun estimate => estimate.advance estimate.schedule
+  let withFixedStream (choose : Nat × Nat → Nat) := replayP90 fun estimate =>
+    (estimate.stream.map fun stream => estimate.advance (max estimate.schedule (choose stream))).getD 0
+  return [("nativeTransferDependencyReplay", Json.mkObj ([
+    ("offersWithCompleteFourRankTransferCoverage", toJson covered.length),
+    ("tailOffersWithCompleteFourRankTransferCoverage",
+      toJson (estimates.countP fun (ttft, estimate) => ttft ≥ tailCut && estimate.isSome)),
+    ("advanceOfLatestPollNs", DecodeWaitAudit.distribution (covered.map fun estimate => estimate.before - estimate.after)),
+    ("p90IfScheduleMovesWithReadinessNs", toJson (replayP90 fun estimate => estimate.before - estimate.after)),
+    ("advanceWithObservedScheduleFixedNs", DecodeWaitAudit.distribution (covered.map fun estimate => estimate.advance estimate.schedule)),
+    ("offersWithPollSavingsHiddenByFixedSchedule", toJson (covered.countP fun estimate =>
+      estimate.before > estimate.after && estimate.advance estimate.schedule == 0)),
+    ("p90WithObservedScheduleFixedNs", toJson withFixedSchedule),
+    ("offersWithAllFourStreamPredecessors", toJson withStreams.length),
+    ("tailOffersWithAllFourStreamPredecessors", toJson (estimates.countP fun (ttft, estimate) =>
+      ttft ≥ tailCut && estimate.any (·.stream.isSome)))] ++
+    if withStreams.isEmpty then [] else [
+      ("advanceLowerWithFixedScheduleAndStreamNs", DecodeWaitAudit.distribution (withStreams.map Prod.fst)),
+      ("advanceUpperWithFixedScheduleAndStreamNs", DecodeWaitAudit.distribution (withStreams.map Prod.snd)),
+      ("p90LowerWithFixedScheduleAndStreamNs", toJson (withFixedStream Prod.fst)),
+      ("p90UpperWithFixedScheduleAndStreamNs", toJson (withFixedStream Prod.snd))]))]
 
 private def summarizeNative (rows : List Row) : List (String × Json) := Id.run do
   let observed := rows.filterMap (·.prefillNative)
@@ -128,7 +184,7 @@ private def summarizeNative (rows : List Row) : List (String × Json) := Id.run 
     ("latestPollAdvanceWithIdealPeerOverlapNs", DecodeWaitAudit.distribution (observed.map advanceLatestPoll)),
     ("p90ApplyingIdealPeerOverlapToLatestPollNs", toJson (replay advanceLatestPoll)),
     ("p90RemovingObservedHostReadyToForwardNs", toJson (replay (maxRank · readyWait)))] ++ deviceDetails ++ streamDetails ++
-      PrefillPoolTiming.summarizeTransferWindows observed.flatten))]
+      PrefillPoolTiming.summarizeTransferWindows observed.flatten ++ summarizeTransferReplay rows tailCut))]
 
 def summarize (rows : List Row) : List (String × Json) :=
   let matched := rows.filterMap (·.stages)

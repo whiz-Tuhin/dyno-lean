@@ -107,11 +107,15 @@ def Row.pollToKernelBounds (row : Row) : Option (Nat × Nat) :=
     let markerToKernel := issue.profiler.kernelStartNs - issue.profiler.markerStartNs
     (row.forwardNs - row.polledNs + markerToKernel, issue.markerPushedNs - row.polledNs + markerToKernel)
 
-/-- Earliest possible end of recorded work on the same stream in the host clock. -/
-def Row.sameStreamFloor (row : Row) : Option Nat := do
+/-- Host-clock bracket for the end of the preceding recorded work on the same stream. -/
+def Row.sameStreamCompletion (row : Row) : Option (Nat × Nat) := do
   let issue ← row.gpuIssue
   let prior ← issue.profiler.sameStreamPredecessor
-  return (Int.ofNat row.forwardNs + Int.ofNat prior.endNs - Int.ofNat issue.profiler.markerStartNs).toNat
+  let inHostClock (anchor : Nat) :=
+    (Int.ofNat anchor + Int.ofNat prior.endNs - Int.ofNat issue.profiler.markerStartNs).toNat
+  return (inHostClock row.forwardNs, inHostClock issue.markerPushedNs)
+
+def Row.sameStreamFloor (row : Row) : Option Nat := row.sameStreamCompletion.map Prod.fst
 
 /-- Translate the profiler duration from a marker whose host timestamp is known only within a bracket. -/
 theorem pollToKernel_bounds (poll before marker after delta : Nat) (hp : poll ≤ before)
@@ -150,6 +154,17 @@ private def summarizePeerReads (samples : List PeerReads) : List (String × Json
 private def observedOutstanding (transfers : List TransferPollWindow) : Nat :=
   (transfers.foldl (fun (covered, priorEnd) row =>
     (covered + (row.terminalObservedNs - max priorEnd row.submitBeforeNs), max priorEnd row.terminalObservedNs)) (0, 0)).1
+
+/-- Optimistic overlap at fixed observed time outstanding per peer. Tiers of the same peer stay serial. -/
+def Row.observedRemoteOverlap (row : Row) : Option Nat := do
+  let reads ← row.peerReads
+  let remote := reads.groups.filter (·.peer != reads.localPeer)
+  let durations ← remote.mapM fun group => do
+    let transfers ← group.observedTransfers
+    return (group.peer, observedOutstanding transfers)
+  let byPeer := (durations.map Prod.fst).eraseDups.map fun peer =>
+    ((durations.filter (fun (id, _) => id == peer)).map Prod.snd).sum
+  return byPeer.sum - byPeer.foldl max 0
 
 def summarizeTransferWindows (rows : List Row) : List (String × Json) :=
   let peerGroups := (rows.filterMap (·.peerReads)).flatMap (·.groups)

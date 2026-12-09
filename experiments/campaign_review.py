@@ -834,7 +834,8 @@ def receipt_summary(path: Path) -> dict:
                        checkedNativeServingCaptures=record["checkedNativeServingCaptures"],
                        deviceTimingQualification=record.get("deviceTimingQualification"),
                        streamOrderingQualification=record.get("streamOrderingQualification"),
-                       nativeTransferTimingQualification=record.get("nativeTransferTimingQualification"))
+                       nativeTransferTimingQualification=record.get("nativeTransferTimingQualification"),
+                       nativeTransferDependencyReplayQualification=record.get("nativeTransferDependencyReplayQualification"))
     if record.get("kind") == "scala-rhea-numa-diagnosis":
         summary.update(scope=record["scope"], slurmJobId=record["slurmJobId"],
                        placementAndDecode=record["leanVerdict"]["details"],
