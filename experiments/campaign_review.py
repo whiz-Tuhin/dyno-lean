@@ -23,7 +23,7 @@ from . import (
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED
-from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED
+from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED, tracker_name as kvcr_loaded_tracker
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING
 from .kvcr_loaded_restore import RATES as KVCR_LOAD_RATES
 
@@ -182,7 +182,8 @@ def hardware_in_flight(state: Path) -> dict:
     groups[KVCR_ENGINE_TIMED] = [f"{KVCR_ENGINE_TIMED}-{order}" for order in ("abba", "baab")]
     groups[KVCR_RETURNING] = [KVCR_RETURNING]
     groups[KVCR_SELECTIVE] = [KVCR_SELECTIVE]
-    groups[KVCR_LOADED] = [f"{KVCR_LOADED}-{rate}" for rate in KVCR_LOAD_RATES]
+    groups[KVCR_LOADED] = [kvcr_loaded_tracker(rate, drained).removesuffix(".json")
+                           for rate in KVCR_LOAD_RATES for drained in (False, True)]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -191,7 +192,8 @@ def hardware_in_flight(state: Path) -> dict:
         submitted = [job for job in runs if str(job.get("jobId", "")).isascii() and str(job.get("jobId", "")).isdecimal()]
         if any(job.get("collection") == "pending" and job.get("state") in {
                 "SUBMITTED", "PENDING", "RUNNING", "COMPLETING", "COMPLETED"} for job in submitted):
-            active[experiment] = [{key: job[key] for key in ("jobId", "state", "collection", "sequence", "cluster")
+            active[experiment] = [{key: job[key] for key in ("jobId", "state", "collection", "sequence", "cluster",
+                                                           "rate", "drainedPriming")
                                    if key in job} for job in submitted]
             if experiment == "deepseek-v41-1017-dspark-crossover":
                 for job, row in zip(submitted, active[experiment], strict=True):
@@ -397,8 +399,8 @@ def review_inputs(state: Path) -> list[Path]:
         if (not (tracked / "results" / f"{KVCR_ENGINE_TIMED}-{job_id}.json").is_file() and path.is_file()
                 and hashlib.sha256(path.read_bytes()).hexdigest() == run.get("resultSha256")):
             hardware.append(path)
-    for rate in KVCR_LOAD_RATES:
-        run = campaign_loop.campaign_serving.read(state / f"{KVCR_LOADED}-{rate}.json")
+    for rate, drained in ((rate, drained) for rate in KVCR_LOAD_RATES for drained in (False, True)):
+        run = campaign_loop.campaign_serving.read(state / kvcr_loaded_tracker(rate, drained))
         job_id = str(run.get("jobId", ""))
         if run.get("collection") == "checked" and job_id.isdigit():
             path = state / KVCR_LOADED / job_id / "result.json"
@@ -553,7 +555,7 @@ def receipt_summary(path: Path) -> dict:
             summary.update(maxPromptTokens=record["maxPromptTokens"], schedulerSha256=record["schedulerSha256"])
     if record.get("kind") == KVCR_LOADED:
         summary.update({key: record[key] for key in (
-            "offeredRps", "offersPerRound", "ttftSloNs", "completionSloNs", "readsReducedInBothPairs",
+            "offeredRps", "offersPerRound", "ttftSloNs", "completionSloNs", "readsReducedInBothPairs", "drainedPriming",
             "sameBuildControl", "pairs", "medianTtftP90ChangeMs", "medianGoodputChange")})
     if record.get("kind") == "kvcr-serving-pressure-qualification":
         summary.update({key: record[key] for key in ("scope", "profiles", "negativeControls")})

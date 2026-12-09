@@ -48,6 +48,10 @@ NAMES = ("order.txt", "inputs.sha256", "image-sha256.txt", "gpus.csv",
          )))
 
 
+def tracker_name(rate, drained=False):
+    return f"{TRACKER}-{rate}{'-drained' if drained else ''}.json"
+
+
 def extract(raw):
     with tarfile.open(fileobj=BytesIO(raw), mode="r:gz") as archive:
         files = {}
@@ -177,15 +181,16 @@ def inspect(files, job, runtime, qualification):
             "selectiveQualificationJobId": job["selectiveQualificationJobId"], **summarize(rounds)}
 
 
-def collect(state, rate):
-    path = state / f"{TRACKER}-{rate}.json"
+def collect(state, rate, drained=False):
+    path = state / tracker_name(rate, drained)
     if not path.is_file():
         return
     job = json.loads(path.read_bytes())
     if job.get("collection") != "pending":
         return
     job_id, digest = job["jobId"], job["inputManifestSha256"]
-    if rate not in RATES or rate != job["rate"] or not re.fullmatch(r"\d+", job_id) or not HEX.fullmatch(digest):
+    if (rate not in RATES or rate != job["rate"] or job.get("drainedPriming", False) != drained
+            or job["cluster"] != "rhea" or not re.fullmatch(r"\d+", job_id) or not HEX.fullmatch(digest)):
         raise ValueError("Invalid loaded restore job identity")
     if job["state"] not in TERMINAL:
         query = f"sacct -X -j {job_id} -nP -o JobIDRaw,State,ExitCode,NodeList,Account,Partition"
@@ -216,7 +221,8 @@ def collect(state, rate):
     except (KeyError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as error:
         job.update(collection="unqualified", reason=str(error))
     else:
-        receipt.update(nativeArchiveSha256=hashlib.sha256(native).hexdigest(), inputManifestSha256=digest)
+        receipt.update(nativeArchiveSha256=hashlib.sha256(native).hexdigest(), inputManifestSha256=digest,
+                       drainedPriming=drained)
         write_json(destination / "result.json", receipt)
         job.update(collection="checked", resultSha256=hashlib.sha256((destination / "result.json").read_bytes()).hexdigest())
     write_json(path, job)

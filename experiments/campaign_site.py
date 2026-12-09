@@ -38,7 +38,7 @@ from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
-from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED, collect as collect_kvcr_loaded
+from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED, collect as collect_kvcr_loaded, tracker_name as kvcr_loaded_tracker
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
@@ -2201,8 +2201,8 @@ def snapshot(state: Path) -> dict:
         elif collection == "unqualified":
             status = "Capture did not pass the serving comparison checks"
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
-    for rate in KVCR_LOAD_RATES:
-        filename = f"{KVCR_LOADED}-{rate}.json"
+    for rate, drained in ((rate, drained) for rate in KVCR_LOAD_RATES for drained in (False, True)):
+        filename = kvcr_loaded_tracker(rate, drained)
         job = cluster_job(state, filename)
         if not job:
             continue
@@ -2210,7 +2210,8 @@ def snapshot(state: Path) -> dict:
         collection = descriptor.get("collection", "pending")
         name = f"{KVCR_LOADED}-{job['jobId']}.json"
         row = {"title": f"Rhea KVCR mixed-prefix at {rate} requests/s", **job, "collection": collection, "rate": rate}
-        status = f"Rhea {job['state'].lower()} · mixed returning prefixes with a same-build control"
+        setup = "verified store after each seed" if drained else "initial priming procedure"
+        status = f"Rhea {job['state'].lower()} · {setup} and a same-build control"
         if collection == "checked":
             path = state / KVCR_LOADED / str(job["jobId"]) / "result.json"
             try:
@@ -2223,7 +2224,9 @@ def snapshot(state: Path) -> dict:
                 status = ("Lean checked all offers · G2 reads reduced in both pairs" if receipt["readsReducedInBothPairs"]
                           else "Lean checked all offers · G2 read reduction differed between pairs")
         elif collection == "unqualified":
-            status = "The native loaded comparison did not pass its evidence checks"
+            status = ("The warm cache did not retain every priming block"
+                      if descriptor.get("reason") == "The native worker did not retain the full priming and churn ledger"
+                      else "The loaded comparison did not pass its evidence checks")
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
     for track, title in ((KVCR_RETURNING, "Rhea KVCR returning-turn restore"),
                          (KVCR_SELECTIVE, "Rhea KVCR selective restore")):
@@ -2429,7 +2432,9 @@ def main() -> None:
                       ("KVCR engine calibration", collect_kvcr_engine), ("Rubin AgentX primer", collect_agentx_primer),
                       ("KVCR returning-turn pilot", collect_kvcr_returning),
                       ("KVCR selective-restore pilot", partial(collect_kvcr_returning, kind=KVCR_SELECTIVE)),
-                      *((f"KVCR loaded {rate} requests/s", partial(collect_kvcr_loaded, rate=rate)) for rate in KVCR_LOAD_RATES),
+                      *((f"KVCR loaded {rate} requests/s, drained={drained}",
+                         partial(collect_kvcr_loaded, rate=rate, drained=drained))
+                        for rate in KVCR_LOAD_RATES for drained in (False, True)),
                       ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
 

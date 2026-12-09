@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .kvcr_engine_calibration import wait_model
 from .kvcr_returning_turn import (
+    BLOCK_TOKENS,
     CHURN_COUNT,
     CHURN_TOKENS,
     TAIL_TOKENS,
@@ -51,13 +52,20 @@ def capture(base, port, metrics_dir, output, pids, rate):
     model = wait_model(base, pids)
     widths, seeds, churn, returning = inputs()
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+    setup = []
+    input_tokens = 0
+    occupied = 0
     try:
-        setup = [request_prompt(connection, model, tokens) for tokens in [*seeds, *churn]]
+        for tokens in [*seeds, *churn]:
+            setup.append(request_prompt(connection, model, tokens))
+            input_tokens += len(tokens)
+            occupied += len(tokens) // BLOCK_TOKENS
+            # A completion can reach the client ahead of CPU-to-KVCR cascade.
+            # Reusing primary slots before that store settles can drop hot keys.
+            snapshot(registry, output / "before.prom", pids, input_tokens, slots=G2_SLOTS, allocated=occupied)
     finally:
         connection.close()
     (output / "setup.json").write_text(json.dumps(setup) + "\n")
-    input_tokens = sum(len(tokens) for tokens in [*seeds, *churn])
-    snapshot(registry, output / "before.prom", pids, input_tokens, slots=G2_SLOTS)
     requests = [payload(model, tokens) for tokens in returning]
     wall, rows = offered_load(port, requests, MAX_CLIENTS, rate, token_digests=True)
     (output / "loaded-offers.json").write_text(json.dumps({

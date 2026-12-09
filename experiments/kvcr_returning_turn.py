@@ -73,7 +73,7 @@ def request_prompt(connection, model, tokens):
     return {**observation, "outputIds": emitted, "usage": usage, "payloadSha256": hashlib.sha256(body).hexdigest()}
 
 
-def snapshot(registry, output, pids, expected, *, slots=G2_SLOTS):
+def snapshot(registry, output, pids, expected, *, slots=G2_SLOTS, allocated=None):
     from prometheus_client import generate_latest
 
     deadline = monotonic() + 40
@@ -82,7 +82,6 @@ def snapshot(registry, output, pids, expected, *, slots=G2_SLOTS):
     while monotonic() < deadline:
         alive(pids)
         exposition = generate_latest(registry).decode()
-        output.write_text(exposition)
         gauges = g2_gauges(exposition)
         observed = counters(exposition, OBSERVED_COUNTERS)
         tokens = sum(sum(observed[key].values()) for key in
@@ -91,13 +90,19 @@ def snapshot(registry, output, pids, expected, *, slots=G2_SLOTS):
         if current != previous:
             stable_since = monotonic()
             previous = current
+        primed = gauges and (allocated is None or gauges["local_g2_allocated_slots"] == allocated)
+        settle_seconds = 1 if allocated is None else 0
         if (gauges and gauges["local_g2_total_slots"] == slots and not gauges["in_flight_ops"]
-                and (expected is None or tokens == expected) and monotonic() - stable_since >= 1):
+                and primed and (expected is None or tokens == expected)
+                and monotonic() - stable_since >= settle_seconds):
+            output.write_text(exposition)
             return
         if expected is not None and tokens > expected:
+            output.write_text(exposition)
             raise ValueError("Unexpected prompt traffic entered the returning-turn worker")
-        sleep(0.25)
-    raise TimeoutError(f"Timed out waiting for {expected} prompt tokens and drained G2 transfers")
+        sleep(0.25 if allocated is None else 0.05)
+    output.write_text(exposition)
+    raise TimeoutError(f"Timed out waiting for {expected} prompt tokens, {allocated} slots and drained G2 transfers")
 
 
 def capture(base, port, metrics_dir, output, pids, arm):
