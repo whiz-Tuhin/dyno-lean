@@ -40,12 +40,17 @@ from .kvcr_returning_turn import (
     payload,
 )
 from .kvcr_serving_pressure import HEX
+from .kvcr_smoke import counter_delta, counters
 from .live_http_ab import percentile
 
 TRACKER = "kvcr-loaded-restore"
 CAPACITY = "kvcr-loaded-primary-capacity"
 ROUNDS = tuple(f"{arm}-{i}" for i, arm in enumerate(ARM_ORDER, 1))
 CAPACITY_ROUNDS = tuple(f"{arm}-{i}" for i, arm in enumerate(CAPACITY_ARM_ORDER, 1))
+PROMOTION_COUNTERS = {
+    "successfulVllmPromotions": ("vllm:kv_offload_tiering_promotion_latency_seconds_count", "tier", "1:kvcr"),
+    "successfulKvcrDeliveries": ("vllm:kvcr_duration_seconds_count", "scope", "local_deliver"),
+}
 
 
 def tracker_name(rate, drained=False, *, capacity=False):
@@ -87,6 +92,15 @@ def checked_serving(rows):
     if verdict["status"] != "accepted" or run.returncode:
         raise ValueError("Lean did not accept the fixed-offer response ledger")
     return verdict
+
+
+def native_promotions(before, after):
+    samples = [
+        {key: {labels: value for labels, value in series.items() if dict(labels).get("result") == "success"}
+         for key, series in counters(exposition, PROMOTION_COUNTERS).items()}
+        for exposition in (before, after)
+    ]
+    return counter_delta(*samples, PROMOTION_COUNTERS)
 
 
 def inspect_round(files, name, rate, allocated_gpus):
@@ -199,7 +213,11 @@ def inspect(files, job, runtime, qualification, capacity=False):
                 or b"TRITON_ATTN" not in files[f"{name}/backend.txt"]
                 or scheduler_hashes_from_log(files[f"{name}/policy.txt"], policy_arm) != {qualification["schedulerSha256"]}):
             raise ValueError("A loaded arm used an unqualified vLLM scheduler or policy")
-        rounds.append({"arm": arm, "primaryBytes": actual_bytes, **inspect_round(files, name, job["rate"], devices)})
+        row = {"arm": arm, "primaryBytes": actual_bytes, **inspect_round(files, name, job["rate"], devices)}
+        if capacity:
+            row["native"].update(native_promotions(*(files[f"{name}/{phase}.prom"].decode()
+                                                  for phase in ("before", "after"))))
+        rounds.append(row)
     return {"schemaVersion": 1, "kind": CAPACITY if capacity else TRACKER,
             "slurmJobId": job["jobId"], "offeredRps": job["rate"],
             "offersPerRound": OFFERS, "allocatedGpuCount": devices, "activeGpuCount": 1,

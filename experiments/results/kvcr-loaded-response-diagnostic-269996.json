@@ -18,7 +18,9 @@
       "localRestoredBlocks": 1482,
       "computedPromptTokens": 82432,
       "gpuCachedPromptTokens": 0,
-      "promotionAllocationFailures": 226
+      "promotionAllocationFailures": 226,
+      "successfulVllmPromotions": 195,
+      "successfulKvcrDeliveries": 195
     },
     {
       "round": "control-2",
@@ -38,7 +40,9 @@
       "localRestoredBlocks": 60988,
       "computedPromptTokens": 80608,
       "gpuCachedPromptTokens": 0,
-      "promotionAllocationFailures": 183
+      "promotionAllocationFailures": 183,
+      "successfulVllmPromotions": 16567,
+      "successfulKvcrDeliveries": 16567
     },
     {
       "round": "control-3",
@@ -52,7 +56,9 @@
       "localRestoredBlocks": 1070,
       "computedPromptTokens": 73984,
       "gpuCachedPromptTokens": 0,
-      "promotionAllocationFailures": 180
+      "promotionAllocationFailures": 180,
+      "successfulVllmPromotions": 155,
+      "successfulKvcrDeliveries": 155
     },
     {
       "round": "selective-4",
@@ -66,7 +72,9 @@
       "localRestoredBlocks": 1086,
       "computedPromptTokens": 80640,
       "gpuCachedPromptTokens": 0,
-      "promotionAllocationFailures": 102
+      "promotionAllocationFailures": 102,
+      "successfulVllmPromotions": 134,
+      "successfulKvcrDeliveries": 134
     },
     {
       "round": "selective-5",
@@ -80,7 +88,9 @@
       "localRestoredBlocks": 1544,
       "computedPromptTokens": 83712,
       "gpuCachedPromptTokens": 0,
-      "promotionAllocationFailures": 116
+      "promotionAllocationFailures": 116,
+      "successfulVllmPromotions": 189,
+      "successfulKvcrDeliveries": 189
     },
     {
       "round": "control-6",
@@ -94,7 +104,9 @@
       "localRestoredBlocks": 1220,
       "computedPromptTokens": 75008,
       "gpuCachedPromptTokens": 0,
-      "promotionAllocationFailures": 175
+      "promotionAllocationFailures": 175,
+      "successfulVllmPromotions": 172,
+      "successfulKvcrDeliveries": 172
     }
   ]
 }

@@ -564,11 +564,15 @@ def receipt_summary(path: Path) -> dict:
         summary.update({key: record[key] for key in (
             "offeredRps", "offersPerRound", "ttftSloNs", "completionSloNs", "readsReducedInBothPairs", "drainedPriming",
             "sameBuildControl", "pairs", "medianTtftP90ChangeMs", "medianGoodputChange")})
+        if record.get("kind") == KVCR_CAPACITY:
+            summary["nativeRounds"] = [{key: row[key] for key in ("arm", "primaryBytes", "native")}
+                                       for row in record["rounds"]]
     if record.get("kind") in ("kvcr-loaded-priming-diagnostic", "kvcr-loaded-response-diagnostic"):
         summary.update(offeredRps=record["offeredRps"], qualificationFailure=record["qualificationFailure"],
                        rounds=[{key: row[key] for key in ("round", "primingAllocatedBlocks", "expectedPrimingBlocks",
                                                          "localRestoredBlocks", "externalPromptTokens",
-                                                         "promotionAllocationFailures", "errors") if key in row}
+                                                         "promotionAllocationFailures", "successfulVllmPromotions",
+                                                         "successfulKvcrDeliveries", "errors") if key in row}
                                for row in record["rounds"]])
     if record.get("kind") == "kvcr-serving-pressure-qualification":
         summary.update({key: record[key] for key in ("scope", "profiles", "negativeControls")})
