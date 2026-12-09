@@ -28,6 +28,8 @@ class LoadedRestoreTests(unittest.TestCase):
         for i, arm in enumerate(ARM_ORDER):
             rounds.append({"arm": arm, "quality": ["output"], "native": {
                 "externalPromptTokens": 100 if arm == "control" else 50,
+                "localRestoredBlocks": 10 if arm == "control" else 5,
+                "promotionAllocationFailures": 0,
             }, "offerTtftP90Ms": 20 + i, "offerCompletionP90Ms": 30 + i,
                 "goodputPerAllocatedGpuSecond": 8, "p90ByPrefixMs": dict.fromkeys(("256", "768", "1024"), 20)})
         result = summarize(rounds)

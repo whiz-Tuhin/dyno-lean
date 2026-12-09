@@ -38,6 +38,7 @@ from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
+from .collect_kvcr_loaded_restore import CAPACITY as KVCR_CAPACITY
 from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED, collect as collect_kvcr_loaded, tracker_name as kvcr_loaded_tracker
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
@@ -2201,19 +2202,22 @@ def snapshot(state: Path) -> dict:
         elif collection == "unqualified":
             status = "Capture did not pass the serving comparison checks"
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
-    for rate, drained in ((rate, drained) for rate in KVCR_LOAD_RATES for drained in (False, True)):
-        filename = kvcr_loaded_tracker(rate, drained)
+    loaded_studies = [(rate, drained, False) for rate in KVCR_LOAD_RATES for drained in (False, True)] + [(96, True, True)]
+    for rate, drained, capacity in loaded_studies:
+        filename = kvcr_loaded_tracker(rate, drained, capacity=capacity)
         job = cluster_job(state, filename)
         if not job:
             continue
         descriptor = campaign_dashboard.read_json(state / filename)
         collection = descriptor.get("collection", "pending")
-        name = f"{KVCR_LOADED}-{job['jobId']}.json"
+        track = KVCR_CAPACITY if capacity else KVCR_LOADED
+        name = f"{track}-{job['jobId']}.json"
         row = {"title": f"Rhea KVCR mixed-prefix at {rate} requests/s", **job, "collection": collection, "rate": rate}
-        setup = "verified store after each seed" if drained else "initial priming procedure"
+        setup = ("128 MiB vs 448 MiB primary host staging" if capacity else
+                 "verified store after each seed" if drained else "initial priming procedure")
         status = f"Rhea {job['state'].lower()} · {setup} and a same-build control"
         if collection == "checked":
-            path = state / KVCR_LOADED / str(job["jobId"]) / "result.json"
+            path = state / track / str(job["jobId"]) / "result.json"
             try:
                 raw = path.read_bytes()
                 receipt = json.loads(raw) if hashlib.sha256(raw).hexdigest() == descriptor.get("resultSha256") else {}
@@ -2221,8 +2225,11 @@ def snapshot(state: Path) -> dict:
                 receipt = {}
             if receipt.get("slurmJobId") == job["jobId"] and len(receipt.get("rounds", [])) == 6:
                 row["result"] = receipt
-                status = ("Lean checked all offers · G2 reads reduced in both pairs" if receipt["readsReducedInBothPairs"]
-                          else "Lean checked all offers · G2 read reduction differed between pairs")
+                if capacity:
+                    status = f"Lean checked all offers · {setup}"
+                else:
+                    status = ("Lean checked all offers · G2 reads reduced in both pairs" if receipt["readsReducedInBothPairs"]
+                              else "Lean checked all offers · G2 read reduction differed between pairs")
         elif collection == "unqualified":
             status = ("The warm cache did not retain every priming block"
                       if descriptor.get("reason") == "The native worker did not retain the full priming and churn ledger"
@@ -2436,6 +2443,7 @@ def main() -> None:
                       *((f"KVCR loaded {rate} requests/s, drained={drained}",
                          partial(collect_kvcr_loaded, rate=rate, drained=drained))
                         for rate in KVCR_LOAD_RATES for drained in (False, True)),
+                      ("KVCR primary host staging", partial(collect_kvcr_loaded, rate=96, drained=True, capacity=True)),
                       ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
 

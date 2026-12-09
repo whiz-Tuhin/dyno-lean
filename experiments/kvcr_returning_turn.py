@@ -28,6 +28,7 @@ OBSERVED_COUNTERS = {
     "localRestoredBlocks": (COUNTERS["locallyFilledBlocks"][0], "operation", "local_deliver"),
     "computedPromptTokens": (COUNTERS["externalPromptTokens"][0], "source", "local_compute"),
     "gpuCachedPromptTokens": (COUNTERS["externalPromptTokens"][0], "source", "local_cache_hit"),
+    "promotionAllocationFailures": ("vllm:kv_offload_tiering_promotion_allocation_failures_total", "model_name", "/model"),
 }
 
 

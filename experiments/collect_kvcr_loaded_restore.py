@@ -21,10 +21,13 @@ from .kvcr_engine_calibration import g2_gauges
 from .kvcr_g2_single_slot import CHECKER
 from .kvcr_loaded_restore import (
     ARM_ORDER,
+    CAPACITY_ARM_ORDER,
     COMPLETION_SLO_NS,
     G2_SLOTS,
+    LARGE_PRIMARY_BYTES,
     OFFERS,
     PREFIXES,
+    PRIMARY_BYTES,
     RATES,
     TTFT_SLO_NS,
     inputs,
@@ -40,22 +43,30 @@ from .kvcr_serving_pressure import HEX
 from .live_http_ab import percentile
 
 TRACKER = "kvcr-loaded-restore"
+CAPACITY = "kvcr-loaded-primary-capacity"
 ROUNDS = tuple(f"{arm}-{i}" for i, arm in enumerate(ARM_ORDER, 1))
-NAMES = ("order.txt", "inputs.sha256", "image-sha256.txt", "gpus.csv",
-         *(f"{name}/{file}" for name in ROUNDS for file in (
-             "probe.json", "backend.txt", "policy.txt", "connector.json", "setup.json", "before.prom",
-             "after.prom", "loaded-offers.json",
-         )))
+CAPACITY_ROUNDS = tuple(f"{arm}-{i}" for i, arm in enumerate(CAPACITY_ARM_ORDER, 1))
 
 
-def tracker_name(rate, drained=False):
+def tracker_name(rate, drained=False, *, capacity=False):
+    if capacity:
+        return f"{CAPACITY}-{rate}.json"
     return f"{TRACKER}-{rate}{'-drained' if drained else ''}.json"
 
 
-def extract(raw):
+def names_for(capacity):
+    rounds = CAPACITY_ROUNDS if capacity else ROUNDS
+    return ("order.txt", "inputs.sha256", "image-sha256.txt", "gpus.csv",
+            *(f"{name}/{file}" for name in rounds for file in (
+                "probe.json", "backend.txt", "policy.txt", "connector.json", "setup.json", "before.prom",
+                "after.prom", "loaded-offers.json",
+            )))
+
+
+def extract(raw, capacity=False):
     with tarfile.open(fileobj=BytesIO(raw), mode="r:gz") as archive:
         files = {}
-        for name in NAMES:
+        for name in names_for(capacity):
             member = archive.getmember(name)
             if not member.isfile() or member.size > 4 * 1024 * 1024:
                 raise ValueError("Unexpected loaded restore archive member")
@@ -133,8 +144,9 @@ def inspect_round(files, name, rate, allocated_gpus):
             "goodputPerAllocatedGpuSecond": verdict["details"]["qualified"] * 1e9 / (wall * allocated_gpus)}
 
 
-def summarize(rounds):
-    if [row["arm"] for row in rounds] != list(ARM_ORDER) or any(row["quality"] != rounds[0]["quality"] for row in rounds):
+def summarize(rounds, capacity=False):
+    arms = CAPACITY_ARM_ORDER if capacity else ARM_ORDER
+    if [row["arm"] for row in rounds] != list(arms) or any(row["quality"] != rounds[0]["quality"] for row in rounds):
         raise ValueError("Output token digests or the matched study order changed")
 
     def compare(control, candidate):
@@ -144,6 +156,9 @@ def summarize(rounds):
                 "completionP90ChangeMs": b["offerCompletionP90Ms"] - a["offerCompletionP90Ms"],
                 "goodputChange": b["goodputPerAllocatedGpuSecond"] - a["goodputPerAllocatedGpuSecond"],
                 "externalTokenChange": b["native"]["externalPromptTokens"] - a["native"]["externalPromptTokens"],
+                "kvcrReadBlockChange": b["native"]["localRestoredBlocks"] - a["native"]["localRestoredBlocks"],
+                "promotionAllocationFailureChange": (b["native"]["promotionAllocationFailures"]
+                                                     - a["native"]["promotionAllocationFailures"]),
                 "ttftP90ChangeByPrefixMs": {
                     str(width): b["p90ByPrefixMs"][str(width)] - a["p90ByPrefixMs"][str(width)] for width in PREFIXES}}
 
@@ -151,45 +166,57 @@ def summarize(rounds):
     return {"sameBuildControl": compare(0, 1), "pairs": pairs,
             "medianTtftP90ChangeMs": median(row["ttftP90ChangeMs"] for row in pairs),
             "medianGoodputChange": median(row["goodputChange"] for row in pairs),
-            "readsReducedInBothPairs": all(row["externalTokenChange"] < 0 for row in pairs),
+            "readsReducedInBothPairs": all(row["kvcrReadBlockChange"] < 0 for row in pairs),
+            "allocationFailuresReducedInBothPairs": all(row["promotionAllocationFailureChange"] < 0 for row in pairs),
+            "externalTokenReuseIncreasedInBothPairs": all(row["externalTokenChange"] > 0 for row in pairs),
             "rounds": [{k: v for k, v in row.items() if k != "quality"} for row in rounds]}
 
 
-def inspect(files, job, runtime, qualification):
+def inspect(files, job, runtime, qualification, capacity=False):
+    names = CAPACITY_ROUNDS if capacity else ROUNDS
+    arms = CAPACITY_ARM_ORDER if capacity else ARM_ORDER
     if (hashlib.sha256(files["inputs.sha256"]).hexdigest() != job["inputManifestSha256"]
             or files["image-sha256.txt"].decode().strip() != runtime["imageSha256"]
-            or files["order.txt"].decode().splitlines() != [f"{name}:stock" for name in ROUNDS]
+            or files["order.txt"].decode().splitlines() != [f"{name}:stock" for name in names]
             or qualification["kind"] != SELECTIVE or qualification["leanVerdict"]["status"] != "accepted"):
         raise ValueError("The loaded runtime, study order, or selective qualifier changed")
     gpu_rows = list(csv.reader(files["gpus.csv"].decode().splitlines()))
     devices = len({row[1].strip() for row in gpu_rows})
     if len(gpu_rows) != devices or devices != job["allocatedGpuCount"]:
         raise ValueError("Loaded allocation GPU count is wrong")
-    configs = [files[f"{name}/connector.json"] for name in ROUNDS]
-    if len(set(configs)) != 1 or offload_configuration(json.loads(configs[0])) != G2_SLOTS:
-        raise ValueError("The loaded KVCR tier settings changed")
     rounds = []
-    for name, arm in zip(ROUNDS, ARM_ORDER, strict=True):
+    shared_config = None
+    for name, arm in zip(names, arms, strict=True):
+        config = json.loads(files[f"{name}/connector.json"])
+        actual_bytes = config["kv_connector_extra_config"].pop("cpu_bytes_to_use")
+        expected_bytes = LARGE_PRIMARY_BYTES if arm == "large" else PRIMARY_BYTES
+        if (actual_bytes != expected_bytes or offload_configuration(config) != G2_SLOTS
+                or (shared_config is not None and config != shared_config)):
+            raise ValueError("The loaded KVCR tier settings changed")
+        shared_config = config
+        policy_arm = "control" if capacity else arm
         if (json.loads(files[f"{name}/probe.json"]) != runtime["observations"]["stock"]
                 or b"TRITON_ATTN" not in files[f"{name}/backend.txt"]
-                or scheduler_hashes_from_log(files[f"{name}/policy.txt"], arm) != {qualification["schedulerSha256"]}):
+                or scheduler_hashes_from_log(files[f"{name}/policy.txt"], policy_arm) != {qualification["schedulerSha256"]}):
             raise ValueError("A loaded arm used an unqualified vLLM scheduler or policy")
-        rounds.append({"arm": arm, **inspect_round(files, name, job["rate"], devices)})
-    return {"schemaVersion": 1, "kind": TRACKER, "slurmJobId": job["jobId"], "offeredRps": job["rate"],
+        rounds.append({"arm": arm, "primaryBytes": actual_bytes, **inspect_round(files, name, job["rate"], devices)})
+    return {"schemaVersion": 1, "kind": CAPACITY if capacity else TRACKER,
+            "slurmJobId": job["jobId"], "offeredRps": job["rate"],
             "offersPerRound": OFFERS, "allocatedGpuCount": devices, "activeGpuCount": 1,
             "ttftSloNs": TTFT_SLO_NS, "completionSloNs": COMPLETION_SLO_NS, "g2Slots": G2_SLOTS,
-            "selectiveQualificationJobId": job["selectiveQualificationJobId"], **summarize(rounds)}
+            "selectiveQualificationJobId": job["selectiveQualificationJobId"], **summarize(rounds, capacity)}
 
 
-def collect(state, rate, drained=False):
-    path = state / tracker_name(rate, drained)
+def collect(state, rate, drained=False, *, capacity=False):
+    path = state / tracker_name(rate, drained, capacity=capacity)
     if not path.is_file():
         return
     job = json.loads(path.read_bytes())
     if job.get("collection") != "pending":
         return
     job_id, digest = job["jobId"], job["inputManifestSha256"]
-    if (rate not in RATES or rate != job["rate"] or job.get("drainedPriming", False) != drained
+    if (rate not in RATES or (capacity and rate != 96) or rate != job["rate"]
+            or job.get("drainedPriming", False) != drained or job.get("capacity", False) != capacity
             or job["cluster"] != "rhea" or not re.fullmatch(r"\d+", job_id) or not HEX.fullmatch(digest)):
         raise ValueError("Invalid loaded restore job identity")
     if job["state"] not in TERMINAL:
@@ -209,15 +236,16 @@ def collect(state, rate, drained=False):
         job.update(collection="job_failed")
         write_json(path, job)
         return
-    destination = state / TRACKER / job_id
+    destination = state / (CAPACITY if capacity else TRACKER) / job_id
     destination.mkdir(parents=True, exist_ok=True)
-    stage = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-loaded-{digest[:12]}/loaded-{rate}-{job_id}"
-    native = subprocess.check_output([*SSH, f"cd {stage} && tar -czf - {' '.join(NAMES)}"], timeout=30)
+    mode = "capacity" if capacity else "loaded"
+    stage = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-{mode}-{digest[:12]}/{mode}-{rate}-{job_id}"
+    native = subprocess.check_output([*SSH, f"cd {stage} && tar -czf - {' '.join(names_for(capacity))}"], timeout=30)
     (destination / "native.tar.gz").write_bytes(native)
     runtime = json.loads((state / RUNTIME / job["runtimeJobId"] / "result.json").read_bytes())
     qualification = json.loads((state / SELECTIVE / job["selectiveQualificationJobId"] / "result.json").read_bytes())
     try:
-        receipt = inspect(extract(native), job, runtime, qualification)
+        receipt = inspect(extract(native, capacity), job, runtime, qualification, capacity)
     except (KeyError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as error:
         job.update(collection="unqualified", reason=str(error))
     else:

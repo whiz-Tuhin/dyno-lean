@@ -8,7 +8,7 @@ runtime=${3:?checked Rhea preflight output directory}
 image_digest=${4:?checked squashfs SHA256}
 model=${5:?pinned calibration checkpoint}
 mode=${6:-calibration}
-case "$mode" in calibration|abba|baab|returning|selective|loaded-32|loaded-96) ;; *) exit 2 ;; esac
+case "$mode" in calibration|abba|baab|returning|selective|loaded-32|loaded-96|capacity-96) ;; *) exit 2 ;; esac
 image="$runtime/vllm-v035-arm64.sqsh"
 test "$(uname -m)" = aarch64
 test "$(sha256sum "$stage/inputs.sha256" | cut -d' ' -f1)" = "$expected"
@@ -67,11 +67,11 @@ receipt = json.loads(Path('/stage/qualified-calibration.json').read_bytes())
 assert receipt['kind'] == 'kvcr-engine-calibration' and receipt['qualified'] is True
 assert receipt['attentionBackend'] == 'TRITON_ATTN'
 assert receipt['imageSha256'] == Path('/output/image-sha256.txt').read_text().strip()
-if sys.argv[1] == 'selective' or sys.argv[1].startswith('loaded-'):
+if sys.argv[1] == 'selective' or sys.argv[1].startswith(('loaded-', 'capacity-')):
     returning = json.loads(Path('/stage/qualified-returning.json').read_bytes())
     assert returning['kind'] == 'kvcr-returning-turn' and returning['leanVerdict']['status'] == 'accepted'
     assert returning['runtimeJobId'] == receipt['runtimeJobId']
-if sys.argv[1].startswith('loaded-'):
+if sys.argv[1].startswith(('loaded-', 'capacity-')):
     selective = json.loads(Path('/stage/qualified-selective.json').read_bytes())
     assert selective['kind'] == 'kvcr-selective-restore' and selective['leanVerdict']['status'] == 'accepted'
     assert selective['runtimeJobId'] == receipt['runtimeJobId']
@@ -84,10 +84,12 @@ elif [[ $mode == returning ]]; then
     rounds=(cold-1:stock restore-2:stock restore-3:stock cold-4:stock)
 elif [[ $mode == selective ]]; then
     rounds=(control-1:stock selective-2:stock selective-3:stock control-4:stock)
-elif [[ $mode == loaded-* ]]; then
-    mapfile -t rounds < <(python3 - <<'PY'
-from experiments.kvcr_loaded_restore import ARM_ORDER
-for index, arm in enumerate(ARM_ORDER, 1):
+elif [[ $mode == loaded-* || $mode == capacity-* ]]; then
+    mapfile -t rounds < <(python3 - "$mode" <<'PY'
+import sys
+from experiments.kvcr_loaded_restore import ARM_ORDER, CAPACITY_ARM_ORDER
+arms = CAPACITY_ARM_ORDER if sys.argv[1].startswith("capacity-") else ARM_ORDER
+for index, arm in enumerate(arms, 1):
     print(f'{arm}-{index}:stock')
 PY
     )
@@ -115,11 +117,13 @@ for round in "${rounds[@]}"; do
     if [[ $mode == returning || $mode == selective ]]; then
         profile=returning
     fi
-    if [[ $mode == loaded-* ]]; then
+    if [[ $mode == loaded-* || $mode == capacity-* ]]; then
         profile=loaded
     fi
     if [[ $mode == selective || $mode == loaded-* ]]; then
         observer+=("DYNO_LEAN_KVCR_FILTER=${name%-*}")
+    elif [[ $mode == capacity-* ]]; then
+        observer+=("DYNO_LEAN_KVCR_FILTER=control")
     fi
     directory="/output/$name"
     mkdir -p "$directory/discovery" "$directory/prometheus"
@@ -129,21 +133,23 @@ for round in "${rounds[@]}"; do
     if [[ $mode != calibration ]]; then
         python3 -B /runner/probe.py /runtime/packet.json "$arm" /runtime/overlay > "$directory/probe.json"
     fi
-    config=$(python3 - "$profile" <<'PY'
+    config=$(python3 - "$profile" "${name%-*}" <<'PY'
 import json
 import sys
 from experiments.kvcr_engine_calibration import SLOTS
 profile = sys.argv[1]
+primary_bytes = 134217728
 if profile == "returning":
     from experiments.kvcr_returning_turn import G2_SLOTS
     slots = G2_SLOTS
 elif profile == "loaded":
-    from experiments.kvcr_loaded_restore import G2_SLOTS
+    from experiments.kvcr_loaded_restore import G2_SLOTS, LARGE_PRIMARY_BYTES, PRIMARY_BYTES
     slots = G2_SLOTS
+    primary_bytes = LARGE_PRIMARY_BYTES if sys.argv[2] == "large" else PRIMARY_BYTES
 else:
     slots = SLOTS[profile]
 print(json.dumps({"kv_connector": "OffloadingConnector", "kv_role": "kv_both", "kv_connector_extra_config": {
-    "spec_name": "TieringOffloadingSpec", "cpu_bytes_to_use": 134217728, "self_describing_kv_events": True,
+    "spec_name": "TieringOffloadingSpec", "cpu_bytes_to_use": primary_bytes, "self_describing_kv_events": True,
     "secondary_tiers": [{"type": "kvcr", "secondary_g2_slots": slots, "router_capabilities": ["router_hint"],
                          "control_host": "127.0.0.1", "control_ports": [17771], "control_advertise_host": "127.0.0.1",
                          "operation_timeout_ms": 5000, "abandon_timeout_ms": 10000, "enable_telemetry": True}]
@@ -180,7 +186,7 @@ PY
         elif [[ $mode == returning || $mode == selective ]]; then
             python3 -B -m experiments.kvcr_returning_turn "${name%-*}" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
-        elif [[ $mode == loaded-* ]]; then
+        elif [[ $mode == loaded-* || $mode == capacity-* ]]; then
             python3 -B -m experiments.kvcr_loaded_restore "${mode#loaded-}" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
         else
@@ -189,7 +195,7 @@ PY
         fi
         grep -E 'Using.*TRITON_ATTN.*backend|attention[[:space:]]*\|.*\|[[:space:]]*TRITON_ATTN[[:space:]]*\|' \
             "$directory/worker.log" > "$directory/backend.txt" || true
-        if [[ $mode == selective || $mode == loaded-* ]]; then
+        if [[ $mode == selective || $mode == loaded-* || $mode == capacity-* ]]; then
             grep '^DYNO_LEAN_KVCR_POLICY ' "$directory/worker.log" > "$directory/policy.txt"
         fi
     )
