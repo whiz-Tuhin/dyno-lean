@@ -55,6 +55,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | We checked the queue's behavior at a deadline and learned why controls matter | [Deadline and dispatch](#example-1-what-happens-when-a-slot-opens-at-a-deadline) · [Testing two changes together](#example-4-do-two-individually-measured-changes-work-well-together) |
 | Several hardware paths now have receipts for real work | [KV handoff and peer reuse](#kv-handoff-and-peer-reuse) · [TensorRT-LLM and Vera Rubin](#tensorrt-llm-and-vera-rubin) |
 | KVCR spent less CPU allocating cache slots under eviction | [How do we know KVCR had to evict?](#how-do-we-know-kvcr-had-to-evict) |
+| Skipping short KVCR restores cut copies and sped up the first token for those requests | [When is KVCR reuse worth a read?](#when-is-kvcr-reuse-worth-a-read) |
 | The portfolio checked shared-link limits, cache ownership and tool retries | [Related system checks](#related-system-checks) |
 | You want to learn Lean and apply it with AI agents | [Math exercises](LEARN-LEAN.md#2-lean-in-mathematics) · [Capacity lab](LEARN-LEAN.md#5-estimate-the-room-for-improvement) · [Agent experiment loop](LEARN-LEAN.md#6-use-agents-to-explore-and-keep-the-experiment-fixed) |
 
@@ -476,6 +477,34 @@ On Rubin, Lean replayed the native key records and reconciled them with snapshot
 <summary>Answer</summary>
 
 The add temporarily requires three slots, so it fails at the first event. The checker follows every event in order. The final occupancy is a separate check.
+
+</details>
+
+## When is KVCR reuse worth a read?
+
+A returning request can reuse the attention state for the part of its prompt it shares with an earlier request. If the GPU has already cleared that state, the engine can compute it again or fetch the retained blocks from KVCR. In this Rubin test, 64 prompt tokens correspond to one 7 MiB block. A 768-token prefix needs 12 blocks, or 84 MiB, when fetched in full. The saved GPU work has to cover moving those bytes and waiting for the engine to schedule their use.
+
+```mermaid
+flowchart LR
+    A[Returning request with a matching prefix] --> B[Compute the prefix on GPU]
+    A --> C[Copy KVCR blocks into primary host staging]
+    C --> D[Schedule staged blocks for use on GPU]
+    B --> E[Generate the first token]
+    D --> E
+```
+
+At 32 requests per second, recomputing the two shorter prefix lengths cut total KVCR reads in half and reduced their first-token p90 by roughly 7–15 ms. The full workload’s completion p90 increased by 4.60–4.91 ms. The change in on-time requests per GPU-second was within the variation between two stock runs. [Matched Rubin result](experiments/results/kvcr-loaded-restore-269994.json)
+
+At 96 requests per second, one stock round counted 16,567 successful transfers into staging. A single intended restore can use several blocks, and a completed transfer can still leave the engine unable to use that block in time. KVCR counted 60,988 physical blocks read while the engine credited only 4,096 reused tokens, equivalent to 64 blocks for this model. One request timed out, so the round cannot support a matched speed claim. Those counters describe the whole round. To identify which keys were repeatedly copied, a trace needs to follow a key from promotion through actual use by a request. [High-load diagnostic](experiments/results/kvcr-loaded-response-diagnostic-269996.json)
+
+**What Lean contributed.** For the isolated test, Lean checked that the short-prefix requests switched from restoring to recomputing, that the longer prefixes still restored the expected number of blocks, and that the output tokens matched. Under load, Lean scored each offer using its scheduled start time and the same latency limits. The collector checked exact output digests and the engine's token and byte counters separately. [Isolated Lean checker](DynamoVerification/KvcrReturningTurn.lean) · [Loaded collector](experiments/collect_kvcr_loaded_restore.py)
+
+**Try it.** A 768-token request fetches all 12 blocks, loses them from staging, and fetches them again before the engine uses them. How much data moved, and how many prompt tokens can the engine credit for this request?
+
+<details>
+<summary>Answer</summary>
+
+The two copies move 24 blocks, or 168 MiB. The request can credit 768 prompt tokens once. Counting each copy as a new reused token would double the apparent reuse.
 
 </details>
 
