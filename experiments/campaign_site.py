@@ -436,6 +436,13 @@ def snapshot(state: Path) -> dict:
                             f"the two workers with longest logged KV reads served "
                             f"{on_pair / details['joinedRequests']:.1%} of joined traffic and "
                             f"{tail_on_pair / tail:.1%} of its first-token tail{probe_status}")
+        if headroom := details.get("longPromptPrefillHeadroom"):
+            half = headroom["halfOrMoreCacheRead"]
+            low = headroom["lessThanHalfCacheRead"]
+            probe_status = (f" · frozen-trace p90 {half['p90WithHalfPrefillNs'] / 1e9:.2f} s "
+                            "if prefill time halves for long cache-heavy prompts · "
+                            f"{low['p90WithoutPrefillNs'] / 1e9:.2f} s "
+                            f"even removing all prefill for long low-cache prompts{probe_status}")
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"
                                            f"{details['profiledRequests']:,} requests joined · {baseline / 1e9:.3f} s p90 · "

@@ -61,6 +61,22 @@
         "p99Ns": 4106269431
       },
       "joinedRequests": 92178,
+      "longPromptPrefillHeadroom": {
+        "halfOrMoreCacheRead": {
+          "joinedOffers": 60589,
+          "offers": 60674,
+          "p90WithHalfPrefillNs": 6272345655,
+          "p90WithoutPrefillNs": 3646952910,
+          "p99WithoutPrefillNs": 14880197313
+        },
+        "lessThanHalfCacheRead": {
+          "joinedOffers": 837,
+          "offers": 843,
+          "p90WithHalfPrefillNs": 8532054429,
+          "p90WithoutPrefillNs": 8255163223,
+          "p99WithoutPrefillNs": 38864109011
+        }
+      },
       "p90WithoutDecodeAdmissionNs": 8815057220,
       "p90WithoutDecodeGenerateNs": 7895441453,
       "p90WithoutPrefillAdmissionNs": 8815018442,
@@ -78,7 +94,9 @@
         "p90Ns": 6939687133,
         "p99Ns": 37870720716
       },
-      "profiledRequests": 92272
+      "profiledRequests": 92272,
+      "reportedPromptOffers": 92272,
+      "wholeRunP99Ns": 39684815435
     },
     "reason": "serving_trace_tail_checked",
     "reward": null,

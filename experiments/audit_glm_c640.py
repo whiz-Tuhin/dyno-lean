@@ -76,8 +76,10 @@ def clients(path):
                     raise ValueError("unexpected first-token metric")
                 prompt, cached = (row["metrics"].get(name, {}).get("value") for name in
                                   ("usage_prompt_tokens", "usage_prompt_cache_read_tokens"))
+                reported = ({"tokens": prompt, "cacheReadTokens": cached} if type(prompt) is int and type(cached) is int
+                            and 0 <= cached <= prompt and prompt > 0 else None)
                 outcomes[key] = {"clientTtftNs": round(ttft["value"] * NS_PER_MS), "stages": None,
-                                 "promptTokens": prompt, "cacheReadTokens": cached}
+                                 "reportedPrompt": reported}
     return outcomes, phases
 
 
@@ -292,8 +294,9 @@ def prefill_endpoints(worker_logs):
     return hosts
 
 
-def lean_rows(rows):
-    return [{key: row[key] for key in ("clientTtftNs", "stages")} for row in rows]
+def lean_rows(rows, *, workload=False):
+    fields = ("clientTtftNs", "stages", "reportedPrompt") if workload else ("clientTtftNs", "stages")
+    return [{key: row[key] for key in fields} for row in rows]
 
 
 def prefill_cohorts(lean, rows, workers, tail_ns):
@@ -308,10 +311,11 @@ def prefill_cohorts(lean, rows, workers, tail_ns):
             continue
         workload = defaultdict(list)
         for row in group:
-            prompt, cached = row["promptTokens"], row["cacheReadTokens"]
-            if type(prompt) is not int or type(cached) is not int or not 0 <= cached <= prompt or prompt == 0:
+            reported = row["reportedPrompt"]
+            if reported is None:
                 workload["unknown"].append(row)
                 continue
+            prompt, cached = reported["tokens"], reported["cacheReadTokens"]
             band = next((ceiling for ceiling in (4096, 16384, 65536) if prompt < ceiling), None)
             band_name = f"lt-{band}" if band is not None else "gte-65536"
             hit = "half-or-more" if 2 * cached >= prompt else "less-than-half"
@@ -364,7 +368,7 @@ def audit(args):
     groups, spans = traces(args.trace, outcomes)
     coverage, placement = correlate(groups, outcomes, endpoints)
     del groups
-    payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": lean_rows(outcomes.values())}
+    payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": lean_rows(outcomes.values(), workload=True)}
     verdict = check(args.lean, payload, "accepted")
     if verdict["details"]["joinedRequests"] != coverage["joined"]:
         raise ValueError("Lean and the trace join disagree about coverage")

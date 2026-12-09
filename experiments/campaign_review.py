@@ -329,6 +329,7 @@ def receipt_summary(path: Path) -> dict:
                        matchedServingAndWorkload=record.get("matchedServingAndWorkload"))
     if record.get("kind") == "glm53-c640-serving-trace-tail":
         summary["prefillPlacementCoverage"] = record.get("prefillPlacementCoverage")
+        summary["longPromptPrefillHeadroom"] = record["leanVerdict"]["details"].get("longPromptPrefillHeadroom")
         summary["prefillWorkerCohorts"] = {
             name: {"joined": row["leanVerdict"]["details"]["joinedRequests"],
                    "clientP90Ns": row["leanVerdict"]["details"]["clientP90Ns"],
