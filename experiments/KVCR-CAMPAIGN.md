@@ -135,6 +135,14 @@ PYTHONPATH=<stock>/src:<stock>/tests/unit <kvcr-venv>/bin/python -B \
   experiments/peer_one_piece_submit_screen.py --candidate <lookup-candidate>
 ```
 
+A focused native replay checks what happens when one peer request names several blocks. KVCR reports a missing key as a miss. If that key is present with a pending fill, KVCR instead returns control to the caller without taking a claim. The [Lean model](../DynamoVerification/KvcrPeerPartialClaims.lean) calculates which request positions should claim a source and how many claims the whole batch can add. Five captured cases per arm matched. Lean rejected a wrong source slot, a pending key reported as absent, and a claim left active after release. The KVCR portfolio job reruns this check when both local checkouts are available. [Checked stock and candidate receipt](results/kvcr-peer-partial-claims.json)
+
+```sh
+<kvcr-venv>/bin/python -B experiments/kvcr_peer_partial_claims.py <stock> \
+  /tmp/kvcr-peer-claims.json --candidate <lookup-candidate>
+.lake/build/bin/dyno-lean check-kvcr-peer-partial-claims /tmp/kvcr-peer-claims.json
+```
+
 ## G3 sparse read planning
 
 When KVCR stores a block on disk, it divides the block's pieces into slots of a fixed size. Some blocks store many layers, and a request may need only one of them. Stock builds a list of all pieces and their slots, then picks the requested piece. The [candidate](patches/kvcr-g3-sparse-read.patch) can use the matched layer index directly when the block has one slot per piece.
@@ -153,13 +161,28 @@ flowchart LR
 
 Ten alternating pairs on one x86 core moved median planning time for 31 cached keys and one named layer out of 64 from **323.05 µs to 87.76 µs**, a **72.81% paired improvement**. A second core reproduced **72.32%**. The stock-versus-stock change was **+0.12%**. Planning a full 64-layer read changed by **+0.36%** on both cores, and reordered two-layer requests changed by at most **+0.59%**. Timings stop when KVCR hands off the constructed operation. Both builds passed all 55 upstream G3 tests. [Raw timings and source digests](results/kvcr-g3-sparse-read.json)
 
-A separate public `KVCR.deliver` check used real NIXL POSIX reads from three striped files on tmpfs. Each build returned the same 36,864 bytes across three requests for layers 0, 35, and 63 and released every claim. This qualifies descriptor and byte correctness for the fixture. Physical SSD latency, engine latency, and serving goodput still need matched runs.
+A separate public `KVCR.deliver` check used real NIXL POSIX reads from three striped files on tmpfs. Each build returned the same 36,864 bytes across three requests for layers 0, 35, and 63 and released every claim.
+
+### Physical NVMe crossover
+
+We timed the public `KVCR.deliver` call through completion using NIXL POSIX asynchronous I/O and three `O_DIRECT` files on a WD_BLACK SN850X NVMe SSD. Each request read one 4 KiB layer from each of 31 recovered keys. The test held one request outstanding and rotated across all 64 layers of an 8.1 MB working set. It compared the same byte patterns and file extents within each crossover and allocated fresh files for each repeat. Across all three runs, 15,360 deliveries returned exactly the expected bytes and released every claim. Process I/O counters matched the 1,950,351,360 bytes requested. [Native completion pairs, byte counts, and source digests](results/kvcr-g3-native-nvme.json)
+
+| Crossover | Public completion p50 | Median paired p50 change | Public completion p95 | Pairs with faster p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Primary | 1.610 → 1.402 ms | −12.85% | 1.684 → 1.480 ms | 9/10 |
+| Fresh-file repeat, moved caller | 1.618 → 1.405 ms | −12.94% | 1.767 → 1.461 ms | 8/10 |
+| Independent rerun from the archived script | 1.609 → 1.413 ms | −12.58% | 1.720 → 1.465 ms | 9/10 |
+
+All 30 stock/candidate pairs improved p50. The median change in each stock-versus-stock control was within 0.15%. Tail latency varied more. Queue depths beyond one, larger working sets, and engine serving remain open.
 
 ```sh
 <kvcr-venv>/bin/python -B experiments/kvcr_g3_sparse_screen.py <stock> <g3-candidate> \
   --cpu 14 --comparison AB --output /tmp/kvcr-g3-ab.json
 UCX_TLS=self,tcp UCX_NET_DEVICES=lo <kvcr-venv>/bin/python -B \
   experiments/kvcr_g3_posix_smoke.py <g3-candidate> /tmp/kvcr-g3-posix.json
+UCX_TLS=self,tcp UCX_NET_DEVICES=lo <kvcr-venv>/bin/python -B \
+  experiments/kvcr_g3_nvme.py <stock> <g3-candidate> \
+  --storage-root <ext4-nvme-scratch> --cpus 14 15 16 --output /tmp/kvcr-g3-nvme.json
 ```
 
 ## Next experiments
@@ -170,5 +193,5 @@ UCX_TLS=self,tcp UCX_NET_DEVICES=lo <kvcr-venv>/bin/python -B \
 | Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | Recovery batches yield to pending control commands. A notified guard cannot miss committed work when it goes to sleep. | Publish-to-mirror delay and guard CPU at idle, with single arrivals, and in bursts. |
 | Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Time through verified NIXL completion for single-layer and multipart requests. Require ≥5% lower paired p95 on the target workload before a serving trial and check the control for regression. |
-| G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. | The CPU candidate cleared the ≥10% planning improvement and ≤2% full-layout limits. Measure submission-to-verified-completion on physical SSD at controlled queue depths. |
+| G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. | Measure larger working sets and simultaneous reads on physical SSD, then check engine TTFT at matched offered load. The completed queue-depth-one run establishes the local gain. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |

@@ -1,0 +1,132 @@
+{
+  "kind": "kvcr-peer-partial-claims-native-comparison",
+  "peer": {
+    "cases": {
+      "absent": {
+        "countersUnchanged": true,
+        "return": "empty_claim_tuple",
+        "unserved": {
+          "not_resident": [
+            0
+          ]
+        }
+      },
+      "mixedHitMissingSelectedSourceSlot": {
+        "claimRequestIndex": 0,
+        "operationAdds": 1,
+        "readerAdds": 1,
+        "return": "partial_claims",
+        "selectedSourceSlot": 1,
+        "unserved": {
+          "not_resident": [
+            1
+          ]
+        }
+      },
+      "presentPending": {
+        "countersUnchanged": true,
+        "return": "caller_fallback",
+        "unserved": {}
+      },
+      "releasedClaim": {
+        "activeAfterRelease": false,
+        "operationsAfterRelease": 0,
+        "readerCountAfterRelease": 0
+      },
+      "strictLaterMiss": {
+        "activeAfterFallback": false,
+        "operationAdds": 0,
+        "readerAdds": 0,
+        "return": "caller_fallback",
+        "unserved": {}
+      }
+    },
+    "commit": "18ab64c2d4b2e6d4f20290b2b30ea6632e6782dd",
+    "helper": "tests/unit/_kvcr_test_utils.py::_new_local_kvcr",
+    "helperSha256": "3abc16b2fa58f892c3ff00a28fc6ff9b6ef5da7ff0036ea8b501c3b5106c2bfa",
+    "kind": "kvcr-peer-partial-claims-native-replay",
+    "schemaVersion": 1,
+    "sourceSha256": "b83c14569e028df6fa8b0a0fc1ca8b693502f89bf90ab446d0a71691ee858179"
+  },
+  "schemaVersion": 1,
+  "stock": {
+    "cases": {
+      "absent": {
+        "countersUnchanged": true,
+        "return": "empty_claim_tuple",
+        "unserved": {
+          "not_resident": [
+            0
+          ]
+        }
+      },
+      "mixedHitMissingSelectedSourceSlot": {
+        "claimRequestIndex": 0,
+        "operationAdds": 1,
+        "readerAdds": 1,
+        "return": "partial_claims",
+        "selectedSourceSlot": 1,
+        "unserved": {
+          "not_resident": [
+            1
+          ]
+        }
+      },
+      "presentPending": {
+        "countersUnchanged": true,
+        "return": "caller_fallback",
+        "unserved": {}
+      },
+      "releasedClaim": {
+        "activeAfterRelease": false,
+        "operationsAfterRelease": 0,
+        "readerCountAfterRelease": 0
+      },
+      "strictLaterMiss": {
+        "activeAfterFallback": false,
+        "operationAdds": 0,
+        "readerAdds": 0,
+        "return": "caller_fallback",
+        "unserved": {}
+      }
+    },
+    "commit": "4efd043359cfa6971125f105cb4a8604c7a28479",
+    "helper": "tests/unit/_kvcr_test_utils.py::_new_local_kvcr",
+    "helperSha256": "3abc16b2fa58f892c3ff00a28fc6ff9b6ef5da7ff0036ea8b501c3b5106c2bfa",
+    "kind": "kvcr-peer-partial-claims-native-replay",
+    "schemaVersion": 1,
+    "sourceSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1"
+  },
+  "leanVerdict": {
+    "details": {
+      "casesPerArm": 5
+    },
+    "reason": "kvcr_peer_claims_match_stock_candidate_and_model",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "negativeControls": {
+    "wrongSelectedSlot": {
+      "details": {},
+      "reason": "kvcr_peer_claims_differ_from_model",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "rejected"
+    },
+    "pendingReportedAsAbsent": {
+      "details": {},
+      "reason": "kvcr_peer_claims_differ_from_model",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "rejected"
+    },
+    "releasedClaimLeaked": {
+      "details": {},
+      "reason": "kvcr_peer_claims_differ_from_model",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "rejected"
+    }
+  }
+}

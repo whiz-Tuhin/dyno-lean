@@ -1,6 +1,8 @@
-import Lean
+import DynamoVerification.Artifact
 
 namespace DynamoVerification.KvcrPeerPartialClaims
+
+open Lean Artifact
 
 /-- Abstracts one request at `local_dram_pools.py::_LocalDramPools.acquire_readers`
 at KVCR revision `4efd043359cfa6971125f105cb4a8604c7a28479`.
@@ -186,5 +188,53 @@ example :
 example :
     acquireReaders false true [.hit 4] = { kind := .retryAfterContention } := by
   decide
+
+private def describeNativeAcquisition (acquisition : Acquisition) : List (String × Json) :=
+  let result := match acquisition.kind, acquisition.claims with
+    | .callerFallback, _ => "caller_fallback"
+    | .retryAfterContention, _ => "retry_after_contention"
+    | .returnedClaims, [] => "empty_claim_tuple"
+    | .returnedClaims, _ => "partial_claims"
+  let skipped := acquisition.skipped.filter (fun skip => skip.reason == .notResident)
+  let unserved := if skipped.isEmpty then [] else
+    [("not_resident", toJson (skipped.map (·.requestIndex)))]
+  [("return", toJson result), ("unserved", Json.mkObj unserved)]
+
+private def nativeCounters (acquisition : Acquisition) : List (String × Json) :=
+  [("readerAdds", toJson acquisition.sourceReaderAdds), ("operationAdds", toJson acquisition.operationAdds)]
+
+private def expectedNativeCases : Json :=
+  let mixed := acquireReaders true true [.hit 1, .absent]
+  let strict := acquireReaders true false [.hit 1, .absent]
+  let unchanged (acquisition : Acquisition) := Json.mkObj (describeNativeAcquisition acquisition ++
+    [("countersUnchanged", toJson (acquisition.sourceReaderAdds == 0 && acquisition.operationAdds == 0))])
+  let claims := mixed.claims.flatMap (fun claim =>
+    [("claimRequestIndex", toJson claim.requestIndex), ("selectedSourceSlot", toJson claim.sourceSlot)])
+  Json.mkObj [
+    ("mixedHitMissingSelectedSourceSlot", Json.mkObj
+      (describeNativeAcquisition mixed ++ nativeCounters mixed ++ claims)),
+    ("presentPending", unchanged (acquireReaders true true [.pending])),
+    ("absent", unchanged (acquireReaders true true [.absent])),
+    ("strictLaterMiss", Json.mkObj (describeNativeAcquisition strict ++ nativeCounters strict ++
+      [("activeAfterFallback", toJson (!strict.claims.isEmpty))])),
+    ("releasedClaim", Json.mkObj [("readerCountAfterRelease", toJson (0 : Nat)),
+      ("operationsAfterRelease", toJson (0 : Nat)), ("activeAfterRelease", toJson false)])]
+
+def checkNative (receipt : Json) : Verdict :=
+  let observations : Except String (Json × Json) := do
+    let schema ← receipt.getObjValAs? Nat "schemaVersion"
+    let kind ← receipt.getObjValAs? String "kind"
+    if schema != 1 || kind != "kvcr-peer-partial-claims-native-comparison" then
+      throw "expected a KVCR peer partial claims comparison"
+    let stock ← (← receipt.getObjVal? "stock").getObjVal? "cases"
+    let candidate ← (← receipt.getObjVal? "peer").getObjVal? "cases"
+    return (stock, candidate)
+  match observations with
+  | .error reason => invalidInput reason
+  | .ok (stock, candidate) =>
+    if stock == expectedNativeCases && candidate == expectedNativeCases then
+      ⟨.accepted, "kvcr_peer_claims_match_stock_candidate_and_model",
+        [("casesPerArm", toJson (5 : Nat))], none⟩
+    else ⟨.rejected, "kvcr_peer_claims_differ_from_model", [], none⟩
 
 end DynamoVerification.KvcrPeerPartialClaims

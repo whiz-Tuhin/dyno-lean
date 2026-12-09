@@ -291,8 +291,10 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-guard-unique-hashes-stock-control.json",
         "kvcr-guard-layout-cache-screen.json",
         "kvcr-g3-sparse-read.json",
+        "kvcr-g3-native-nvme.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
+        "kvcr-peer-partial-claims.json",
         "generated-kvcr-journal.json",
     )]
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
@@ -408,6 +410,14 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["primary"]["boundary"], checks=record["checks"],
                        primary=record["primary"]["summary"], repeat=record["repeat"]["summary"],
                        stockControl=record["stockControl"]["summary"])
+    if record.get("kind") == "kvcr-g3-native-nvme":
+        summary.update(verifiedDeliveries=record["checkedDeliveries"], physicalReadBytes=record["physicalReadBytes"],
+                       crossovers=[{arm: {q: crossover["summary"][arm]["deliverToCompletion_" + q]
+                                          for q in ("p50", "p95")} for arm in ("AA", "AB")}
+                                   for crossover in record["crossovers"]])
+    if record.get("kind") == "kvcr-peer-partial-claims-native-comparison":
+        summary.update(leanVerdict=record["leanVerdict"]["status"], cases=record["leanVerdict"]["details"],
+                       negativeControls=list(record["negativeControls"]))
     if path.name == "kvcr-peer-single-piece-submit.json":
         summary.update(scope=record["timedBoundary"], pairs=record["pairs"],
                        shapes={name: {case: trial[case]["summary"] for case in ("A_A", "A_B")}

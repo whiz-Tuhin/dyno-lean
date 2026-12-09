@@ -65,6 +65,29 @@ def _kvcr_journal_check(root: Path) -> dict:
         return {"status": "completed" if trial.returncode == 0 else "failed", "receipt": receipt}
 
 
+def _kvcr_peer_claims_check(root: Path) -> dict:
+    build = root / ".lake"
+    stock = build / "kvcr-lean-campaign"
+    python = build / "kvcr-venv/bin/python"
+    lean = build / "build/bin/dyno-lean"
+    candidate = build / "kvcr-peer-single-piece"
+    if not all(path.exists() for path in (stock, candidate, python, lean)):
+        return {"status": "unavailable", "reason": "KVCR stock or candidate checkout, dependencies, or Lean missing"}
+    with tempfile.TemporaryDirectory(prefix="dyno-lean-portfolio-peer-claims-") as directory:
+        output = Path(directory) / "claims.json"
+        try:
+            subprocess.run([str(python), "-B", "experiments/kvcr_peer_partial_claims.py", str(stock), str(output),
+                            "--candidate", str(candidate)], cwd=root, capture_output=True, check=True, timeout=65)
+            trial = subprocess.run([str(lean), "check-kvcr-peer-partial-claims", str(output)],
+                                   capture_output=True, timeout=10)
+            verdict = json.loads(trial.stdout)
+            receipt = json.loads(output.read_bytes())
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            return {"status": "failed", "reason": type(error).__name__}
+        return {"status": "completed" if trial.returncode == 0 and verdict.get("status") == "accepted" else "failed",
+                "verdict": verdict, "receipt": receipt}
+
+
 def run_kvcr(workspace: Path) -> dict[str, Any]:
     """Run Mocker KVCR ownership replays and the native journal witness when available."""
     root = _project_root(workspace)
@@ -149,6 +172,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     journal = _kvcr_journal_check(root)
     if journal["status"] == "failed":
         failures.append("Native KVCR journal witness failed")
+    peer_claims = _kvcr_peer_claims_check(root)
+    if peer_claims["status"] == "failed":
+        failures.append("Native KVCR peer claims witness failed")
     completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
     metrics = {
         "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
@@ -162,6 +188,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "finalized_and_readded_worker_keeps_old_owner_blocks": False if owner_ok else None,
         "agentic_g2_guard_present": guard_present,
         "native_journal": journal,
+        "native_peer_claims": peer_claims,
         "test_failures": failures,
     }
     return _result(
