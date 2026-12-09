@@ -1240,6 +1240,17 @@ def checkScalaCopyExperimentArtifact (input : Json) : Verdict :=
       ⟨.accepted, "scala_copy_concurrency_checked", experiment.summarize, none⟩
     else ⟨.rejected, "scala_copy_concurrency_mismatch", [], none⟩
 
+def checkScalaResidencyArtifact (input : Json) : Verdict :=
+  let decoded : Except String ScalaNuma.ResidencyPair := do
+    header input "scala-residency-pair"
+    fromJson? input
+  match decoded with
+  | .error message => invalidInput message
+  | .ok pair =>
+    if pair.valid then
+      ⟨.accepted, "scala_residency_pair_checked", pair.summarize, none⟩
+    else ⟨.rejected, "scala_residency_workload_mismatch", [], none⟩
+
 def checkSchedulerBudgetArtifact (input : Json) : Verdict :=
   let decoded : Except String (Nat × Nat × Nat × Array Nat) := do
     header input "scheduler-budget"

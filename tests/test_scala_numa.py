@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from experiments.collect_scala_rubin_copy import RUN_ORDER, copy_artifact
+from experiments.collect_scala_k3_residency import trial_artifact
 from experiments.scala_rubin_copy import copy_case
 
 
@@ -101,3 +102,37 @@ class ScalaNumaTest(unittest.TestCase):
         self.assertEqual(hashlib.sha256(RECEIPT.read_bytes()).hexdigest(), comparison["servingReceiptSha256"])
         self.assertEqual(self.verify(comparison["leanInput"], "accepted", "check-resource-floor"),
                          comparison["leanVerdict"]["details"])
+
+    def test_kimi_residency_replay_checks_workload_and_reports_output_drift(self):
+        resident = [3, 7, 11, 15]
+
+        def trial(label, layers, byte_count, duration):
+            arrivals = [10 + token * duration for token in range(512)]
+            offers = [{"id": f"{label}-{index:02d}", "inputSha256": f"{index:064x}", "outputIds": [42] * 512,
+                       "offeredNs": 1, "arrivalsNs": arrivals, "finishReason": {"type": "length"}}
+                      for index in range(48)]
+            baseline = {"resident_mla_layer_ids": layers, "decode_h2d_bytes": 0, "decode_programs": 0}
+            completed = baseline | {"decode_h2d_bytes": byte_count, "decode_programs": 511}
+            return {"schemaVersion": 1, "clients": 48, "inputTokens": 65536, "outputTokens": 512,
+                    "before": [baseline], "after": [completed], "offers": offers,
+                    "windowNs": 510 * duration, "decodeTokens": 48 * 511}
+
+        payload = {"schemaVersion": 1, "kind": "scala-residency-pair", "residentMlaLayers": resident,
+                   "stock": [trial_artifact(trial(label, [], 24000, 10), label, [])
+                             for label in ("measure-1", "measure-2")],
+                   "resident": [trial_artifact(trial(label, resident, 20000, 9), label, resident)
+                                for label in ("measure-1", "measure-2")]}
+        mode = "check-scala-residency-pair"
+        details = self.verify(payload, "accepted", mode)
+        self.assertTrue(details["exactOutputParity"])
+        self.assertTrue(details["allResidentRatesAboveStock"])
+        self.assertTrue(details["allResidentByteCountsBelowStock"])
+        payload["resident"][0]["outputDigests"][0] = "0" * 64
+        self.assertFalse(self.verify(payload, "accepted", mode)["exactOutputParity"])
+        payload["resident"][0]["promptDigests"][0] = "f" * 64
+        self.verify(payload, "rejected", mode)
+
+        missing = trial("measure-1", resident, 20000, 9)
+        missing["offers"][0]["outputIds"].pop()
+        with self.assertRaisesRegex(ValueError, "missing native output IDs"):
+            trial_artifact(missing, "measure-1", resident)

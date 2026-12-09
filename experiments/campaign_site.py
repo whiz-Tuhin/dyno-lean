@@ -38,6 +38,7 @@ from .collect_glm_nixl_native_drain import (
 )
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_scala_rubin_copy import TRACKER as SCALA_RUBIN_COPY, collect as collect_scala_rubin_copy
+from .collect_scala_k3_residency import TRACKER as SCALA_K3_RESIDENCY, collect as collect_scala_k3_residency
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
@@ -879,6 +880,27 @@ def snapshot(state: Path) -> dict:
                     copy_job.update(recorded_receipt(f"{SCALA_RUBIN_COPY}-{copy_job['jobId']}.json"))
         hardware_checks.append({"title": "SCALA concurrent host-to-GPU copies on Rubin", "status": status,
                                 "collection": collection, **copy_job})
+    if residency := cluster_job(state, f"{SCALA_K3_RESIDENCY}.json"):
+        tracking = read(state / f"{SCALA_K3_RESIDENCY}.json")
+        collection = tracking.get("collection", "pending")
+        status = f"Rhea {residency['state']} · stock vs four resident MLA layers · standalone Kimi K3 SGLang"
+        if collection in {"job_failed", "check_failed"}:
+            status += " · comparison did not produce checked measurements"
+        result_path = state / SCALA_K3_RESIDENCY / residency["jobId"] / "result.json"
+        if collection == "checked" and result_path.is_file():
+            raw = result_path.read_bytes()
+            if hashlib.sha256(raw).hexdigest() == tracking.get("resultSha256"):
+                record = json.loads(raw)
+                if record["slurmJobId"] == residency["jobId"] and record["leanVerdict"]["reason"] == "scala_residency_pair_checked":
+                    rates = record["leanVerdict"]["details"]
+                    stock, candidate = rates["stockDecodeMilliTokensPerSec"], rates["residentDecodeMilliTokensPerSec"]
+                    parity = "exact tokens matched" if rates["exactOutputParity"] else "output IDs differed"
+                    status = (f"{min(stock) / 1000:,.1f}–{max(stock) / 1000:,.1f} stock vs "
+                              f"{min(candidate) / 1000:,.1f}–{max(candidate) / 1000:,.1f} resident output tokens/s · "
+                              f"{parity} · standalone SGLang · one arm order")
+                    residency.update(recorded_receipt(f"{SCALA_K3_RESIDENCY}-{residency['jobId']}.json"))
+        hardware_checks.append({"title": "SCALA Kimi K3 MLA residency on Rubin", "status": status,
+                                "collection": collection, **residency})
     glm_receipt = "glm53-c640-serving-trace-tail.json"
     glm = read(campaign_dashboard.RESULTS / glm_receipt)
     glm_verdict = glm.get("leanVerdict", {})
@@ -2932,6 +2954,8 @@ def main() -> None:
             collectors += (("GLM native pair witness", partial(collect_glm_native, name=GLM_PAIR_WITNESS)),)
         if (args.state / f"{SCALA_RUBIN_COPY}.json").is_file():
             collectors += (("SCALA Rubin copy benchmark", collect_scala_rubin_copy),)
+        if (args.state / f"{SCALA_K3_RESIDENCY}.json").is_file():
+            collectors += (("SCALA Kimi K3 residency benchmark", collect_scala_k3_residency),)
 
         def refresh(item):
             name, collect = item

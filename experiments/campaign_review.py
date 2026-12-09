@@ -22,6 +22,7 @@ from . import (
 )
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 from .collect_cohort_readiness import NAME as COHORT_READINESS
+from .collect_scala_k3_residency import TRACKER as SCALA_K3_RESIDENCY
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED
 from .collect_kvcr_loaded_restore import BUDGET as KVCR_BUDGET
 from .collect_kvcr_loaded_restore import CAPACITY as KVCR_CAPACITY
@@ -81,7 +82,7 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("glm53-c640-serving-trace-tail", "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": ("scala-rubin-copy", "scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
+    "kernels": ("scala-k3-residency", "scala-rubin-copy", "scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
                 "glm-nixl-native-pool-overlap", "glm-nixl-cross-host-overlap",
                 "glm-nixl-native-peer-overlap",
                 "glm-peer-overlap-candidate-qualification",
@@ -190,7 +191,8 @@ def hardware_in_flight(state: Path) -> dict:
                  "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire", "deepseek-v41-1017-event-ipc",
                  "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover",
                  "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build",
-                 "kvcr-journal-arm64", "kvcr-serving-arm64-preflight", "kvcr-engine-calibration", "vera-rubin-agentx-primer-budget"):
+                 "kvcr-journal-arm64", "kvcr-serving-arm64-preflight", "kvcr-engine-calibration", "vera-rubin-agentx-primer-budget",
+                 SCALA_K3_RESIDENCY):
         groups[name] = [name]
     groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
     groups[collect_glm_nixl_native_drain.PEER_TRACKER] = [collect_glm_nixl_native_drain.PEER_TRACKER]
@@ -394,7 +396,8 @@ def review_inputs(state: Path) -> list[Path]:
     )]
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
                     "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json",
-                    "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json", "scala-rubin-copy-*.json",
+                    "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json",
+                    "scala-rubin-copy-*.json", "scala-k3-residency-*.json",
                     "gb300-cohort-readiness-step-audit-*.json", "kvcr-journal-arm64-*.json",
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
@@ -428,6 +431,8 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(path for path in sorted((state / "scala-rubin-copy").glob("*/result.json"))[-3:]
                     if not (tracked / "results" / f"scala-rubin-copy-{path.parent.name}.json").is_file())
+    hardware.extend(path for path in sorted((state / "scala-k3-residency").glob("*/result.json"))[-3:]
+                    if not (tracked / "results" / f"scala-k3-residency-{path.parent.name}.json").is_file())
     primer = campaign_loop.campaign_serving.read(state / "vera-rubin-agentx-primer-budget.json")
     if primer.get("collection") in {"checked", "inconclusive"} and str(primer.get("jobId", "")).isdigit():
         path = state / "vera-rubin-agentx-primer-budget" / str(primer["jobId"]) / "result.json"
@@ -850,6 +855,9 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], slurmJobId=record["slurmJobId"],
                        copyRate=record["leanVerdict"]["details"],
                        independentKimiComparison=record.get("independentKimiComparison"))
+    if record.get("kind") == "scala-k3-residency":
+        summary.update(scope=record["scope"], slurmJobId=record["slurmJobId"], armOrder=record["armOrder"],
+                       pairedDecode=record["leanVerdict"]["details"])
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
         timings = record["leanVerdict"]["details"]

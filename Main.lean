@@ -47,6 +47,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-decode-wait-audit <receipt.json> | dyno-lean check-serving-trace-tail <receipt.json>" ++
   " | dyno-lean check-prefill-pool-timing <receipt.json>" ++
   " | dyno-lean check-scala-numa-pair <receipt.json> | dyno-lean check-scala-copy-concurrency <receipt.json>" ++
+  " | dyno-lean check-scala-residency-pair <receipt.json>" ++
   " | dyno-lean check-prefill-gpu-timing <receipt.json>" ++
   " | dyno-lean check-prefill-workspace <receipt.json>" ++
   " | dyno-lean check-kv-read-drain <receipt.json>" ++
@@ -126,6 +127,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map checkScalaNumaArtifact
   | ["check-scala-copy-concurrency", path] =>
     return (← readArtifact path).map checkScalaCopyExperimentArtifact
+  | ["check-scala-residency-pair", path] =>
+    return (← readArtifact path).map checkScalaResidencyArtifact
   | ["check-scheduler-budget", path] =>
     return (← readArtifact path).map checkSchedulerBudgetArtifact
   | ["check-rubin-budget-crossover", path] =>
