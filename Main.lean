@@ -27,6 +27,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-native-peer-overlap <receipt.json> | dyno-lean check-native-pool-poll <receipt.json>" ++
   " | dyno-lean check-glm-serving-overlap <receipt.json>" ++
   " | dyno-lean check-scheduler-budget <receipt.json>" ++
+  " | dyno-lean check-agentx-primer-budget <receipt.json>" ++
   " | dyno-lean check-cold-prefill-replay <receipt.json>" ++
   " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-decode-peer-registration <receipt.json>" ++
   " | dyno-lean check-device-activity <receipt.json> | dyno-lean check-native-forward-cadence <receipt.json>" ++
@@ -108,6 +109,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap
   | ["check-native-pool-poll", path] => return (← readArtifact path).map checkNativePoolPoll
   | ["check-glm-serving-overlap", path] => return (← readArtifact path).map checkGlmServingOverlap
+  | ["check-agentx-primer-budget", path] => return (← readArtifact path).map checkAgentXPrimerBudget
   | ["check-decode-peer-registration", path] =>
     return (← readArtifact path).map checkDecodePeerRegistration
   | ["check-device-activity", path] => return (← readArtifact path).map checkDeviceActivity

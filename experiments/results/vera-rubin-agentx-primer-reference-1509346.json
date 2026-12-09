@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "kind": "vera-rubin-agentx-primer-reference",
+  "slurmJobId": "1509346",
+  "scope": "Archived native AgentX v2 timing and token records",
+  "referenceManifestSha256": "62b172d73977869e6bb0ac6095345d2cfdca2bc5cb97a9783995e311f469970e",
+  "protocolSha256": "9248a4b1de36547fae2320dd1ed2b297b7eafd4ade92c4ce2c1788983a3c6f7f",
+  "imageSha256": "129e810e29106f3466ccbaab3f5820f7f43d1e36303ed56a5813a0cfa5042caf",
+  "nativeRecordsSha256": "4bf5fd9a8ef15664f461e83113c11ef7e800f72feba19b38c953d49c95c39e68",
+  "quality": {
+    "passed": true,
+    "gsm8kCorrect": 15,
+    "gsm8kTotal": 16,
+    "gsm8kRequired": 15,
+    "gsm8kLengthLimited": 0,
+    "naturalCorrect": 3,
+    "naturalTotal": 3,
+    "maxCompletionTokens": 4096,
+    "parquetSha256": "ee7b8da9e381df27b9e3f7758a159ab2bdaa4dbaa910546cbbc47e0cb44e4f59",
+    "qualityEvidenceSha256": "712462f8bcd7918710462d3709c4734aed28578c1414c47edecd1033ebdc15d5"
+  },
+  "profiling": {
+    "passed": true,
+    "requests": 4,
+    "errors": 0,
+    "contextOverflows": 0,
+    "recordCountByPhase": {
+      "warmup": 4,
+      "profiling": 4
+    },
+    "traceCountByPhase": {
+      "warmup": 2,
+      "profiling": 1
+    },
+    "usedServerTokenCounts": true,
+    "ignoreEosAttestation": "agentx_1_0_14_validator_log",
+    "inputTokensMinimum": 67297.0,
+    "completionTokensAverage": 196.5,
+    "ttftP90Ms": 1383.5170188,
+    "nativeProfileSha256": "f1a11ca3f2b2cc86535108a738f6a6d19729d147e17bd9e0fd6ea13a4aabf871",
+    "nativeRecordsSha256": "4bf5fd9a8ef15664f461e83113c11ef7e800f72feba19b38c953d49c95c39e68",
+    "nativeLogSha256": "6659162f4d0cef580539792d164880c7b23f1a5fa1e6134621ba4de65d00dea5"
+  },
+  "offers": [
+    {
+      "id": "06901a879b741a0f47f3e365d233513577da243a2bc2d52fdd6b8d0f2e4b0c93",
+      "phase": "profiling",
+      "promptTokens": 68646,
+      "cacheReadTokens": 67200,
+      "completionTokens": 103,
+      "firstTokenNs": 1387119603,
+      "startOffsetNs": 11759829571,
+      "creditOffsetNs": 11759859710
+    },
+    {
+      "id": "44314f18a294969b4401fda49e7b8401cd34ca96ee315278b9f8f675609e4e6c",
+      "phase": "profiling",
+      "promptTokens": 70569,
+      "cacheReadTokens": 68608,
+      "completionTokens": 278,
+      "firstTokenNs": 1357824715,
+      "startOffsetNs": 14223052981,
+      "creditOffsetNs": 14223065694
+    },
+    {
+      "id": "c88bb14e0df2b3ffdbf631e876338ffe71e5458cf595c77d026ecaf36eb6782d",
+      "phase": "profiling",
+      "promptTokens": 71084,
+      "cacheReadTokens": 70528,
+      "completionTokens": 159,
+      "firstTokenNs": 1375110989,
+      "startOffsetNs": 25917990303,
+      "creditOffsetNs": 25918011210
+    },
+    {
+      "id": "efc403971208c97a6cda0b7ecfceb8ebbbb1f8afc3d82bc57df4ed5739293806",
+      "phase": "profiling",
+      "promptTokens": 67297,
+      "cacheReadTokens": 65664,
+      "completionTokens": 246,
+      "firstTokenNs": 1326067169,
+      "startOffsetNs": 0,
+      "creditOffsetNs": 0
+    },
+    {
+      "id": "50dc85004b02ee225238c6df78584907647072c29b3d1aa2a30352b03981b7d9",
+      "phase": "warmup",
+      "promptTokens": 314827,
+      "cacheReadTokens": 0,
+      "completionTokens": 1,
+      "firstTokenNs": 11300224624,
+      "startOffsetNs": 45125757,
+      "creditOffsetNs": 0
+    },
+    {
+      "id": "a88697dbf029ac7273e954538b04dcb5fddce45b9d47911c44130903151de0dd",
+      "phase": "warmup",
+      "promptTokens": 314510,
+      "cacheReadTokens": 314240,
+      "completionTokens": 1,
+      "firstTokenNs": 1771312316,
+      "startOffsetNs": 11352701537,
+      "creditOffsetNs": 11354531233
+    },
+    {
+      "id": "f8364dc5d094a5cba31d1d1593373a990179c0e3633289e8ae057e7796785246",
+      "phase": "warmup",
+      "promptTokens": 65691,
+      "cacheReadTokens": 65664,
+      "completionTokens": 1,
+      "firstTokenNs": 120336108,
+      "startOffsetNs": 11352100212,
+      "creditOffsetNs": 11354669014
+    },
+    {
+      "id": "f9b90cd6dc6fd379f4340f0a7edb208c1126d136a52780d05fef778aee983215",
+      "phase": "warmup",
+      "promptTokens": 65755,
+      "cacheReadTokens": 0,
+      "completionTokens": 1,
+      "firstTokenNs": 4027170990,
+      "startOffsetNs": 0,
+      "creditOffsetNs": 80168
+    }
+  ]
+}

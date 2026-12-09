@@ -47,6 +47,24 @@ Lean checked that **983,075** issued tokens under an **8,192** token cap require
 
 The next Hecate job, `1522651`, runs **8,192 → 16,384 → 8,192** on one Rubin tray. All three cold starts use the same scheduler observer, seed, prompt and checkpoint. The higher budget must issue at least one return above 8,192 tokens to count as exercised. The client first-text difference must beat both baseline starts and exceed their drift before it is worth repeating. The check preserves any output or capacity failure, and Lean independently reconstructs the positive-return count and its lower bound from the observed steps. This diagnostic tests whether the larger chunks help an isolated long prompt. Scored AgentX still requires its own matched run at the native workload point. [Packet and interpretation](ops/vera-rubin/scheduler-steps/fixed-seed/README.md) · [Live status](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#vera-rubin)
 
+## AgentX cold-prefill crossover
+
+The bounded native AgentX qualification on Hecate completed four warmup requests and four profiling requests. The profiling requests used up to **1,961 uncached prompt tokens** each. The two cold warmup requests needed **65,755 and 314,827 uncached tokens** and took **4.027 and 11.300 seconds** to their first token. The native client issued those two requests within **0.081 ms** of one another. These observations identify where the token budget can matter. [Redacted native reference](results/vera-rubin-agentx-primer-reference-1509346.json)
+
+Hecate job `1526515` uses the qualified Dynamo and vLLM serving stack, pinned public traces, and the same 16 GSM8K and three authored quality checks. It runs **8,192 → 16,384 → 8,192** on the same four Rubin GPUs, restarting the server between arms. The launcher verifies the previous qualification's manifest before preparing the arms and changes just the explicit batch budget in the worker command. The reducer reads back that budget from the worker and keeps the native request IDs as hashes alongside cache usage and timing.
+
+```mermaid
+flowchart LR
+    A[8,192-token control] --> B[16,384-token candidate]
+    B --> C[8,192-token repeat]
+    A --> D[Match the same two cold primer offers]
+    B --> D
+    C --> D
+    D --> E[Compare first-token time with control drift]
+```
+
+Lean checks that the same two long, uncached offers stayed in the same arrival window and that each completed with one token. It also checks the observed budgets, serving quality smoke, replay completion and physical GPU IDs. For each offer, the 16,384-token result must beat both 8,192-token measurements by more than their difference to count as faster beyond drift. The profiling records are retained separately. This experiment can qualify a latency effect on these two cold requests. Official AgentX scoring, steady-state goodput and scheduler-return counts require separate evidence. [Launcher](ops/vera-rubin/agentx-qualification/primer-budget.sbatch) · [Private dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-agentx-primer-budget)
+
 Job `253158` completed in 14 minutes and 35 seconds. The check confirmed four Rubin GPUs, the logged 1,048,576-token context limit, completion of the 983,040-token prompt, and all 16 completions in the separate concurrency wave. The 16 requests were simultaneously outstanding on the client for 1,144.58 ms. This qualifies the configuration for longer-context comparisons. [Checked result](results/vera-rubin-long-context-253158.json)
 
 Dyno-Lean checks fixed-offer deterministic replays, request accounting, and conformance where the necessary runtime events exist. For native benchmark runs with variable completion lengths, keep the benchmark's own quality and score as authoritative. Record each Slurm job's state, inputs, and receipt before interpreting a result. [Whole-system campaign](DYNAMO-FRONTIER.md#measure-distance-to-a-serving-limit) · [Private live dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#vera-rubin)

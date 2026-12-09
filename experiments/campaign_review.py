@@ -156,7 +156,7 @@ def hardware_in_flight(state: Path) -> dict:
                  "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire", "deepseek-v41-1017-event-ipc",
                  "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover",
                  "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build",
-                 "kvcr-journal-arm64"):
+                 "kvcr-journal-arm64", "vera-rubin-agentx-primer-budget"):
         groups[name] = [name]
     groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
     groups[collect_glm_nixl_native_drain.PEER_TRACKER] = [collect_glm_nixl_native_drain.PEER_TRACKER]
@@ -275,6 +275,7 @@ def review_inputs(state: Path) -> list[Path]:
         "gb300-ttft-pair-4081927.json",
         "gb300-kvcr-smoke-4081120.json",
         "gb300-kvcr-smoke-4081304.json",
+        "vera-rubin-agentx-primer-reference-1509346.json",
         "kvcr-journal-single-view.json",
         "kvcr-journal-native-promotion.json",
         "generated-kvcr-journal.json",
@@ -305,6 +306,11 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.POLL_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER).glob("*/result.json"))[-3:])
+    primer = campaign_loop.campaign_serving.read(state / "vera-rubin-agentx-primer-budget.json")
+    if primer.get("collection") in {"checked", "inconclusive"} and str(primer.get("jobId", "")).isdigit():
+        path = state / "vera-rubin-agentx-primer-budget" / str(primer["jobId"]) / "result.json"
+        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == primer.get("resultSha256"):
+            hardware.append(path)
     kvcr_arm64 = campaign_loop.campaign_serving.read(state / "kvcr-journal-arm64.json")
     if kvcr_arm64.get("collection") == "checked" and str(kvcr_arm64.get("jobId", "")).isdigit():
         job_id = str(kvcr_arm64["jobId"])

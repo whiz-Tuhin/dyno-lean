@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import DynamoVerification.AgentXPrimerBudget
 import DynamoVerification.AffinityTail
 import DynamoVerification.ColdPrefillReplay
 import DynamoVerification.PrefillReuseShadow
@@ -94,6 +95,30 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+def checkAgentXPrimerBudget (input : Json) : Verdict :=
+  let decoded : Except String (List AgentXPrimerBudget.Arm) := do
+    header input "vera-rubin-agentx-primer-budget"
+    let reference : String ← field input "referenceManifestSha256"
+    let protocol : String ← field input "protocolSha256"
+    let image : String ← field input "imageSha256"
+    unless reference == "62b172d73977869e6bb0ac6095345d2cfdca2bc5cb97a9783995e311f469970e" &&
+        protocol == "9248a4b1de36547fae2320dd1ed2b297b7eafd4ade92c4ce2c1788983a3c6f7f" &&
+        image == "129e810e29106f3466ccbaab3f5820f7f43d1e36303ed56a5813a0cfa5042caf" do
+      throw "unexpected sealed Rubin AgentX stage, protocol or image"
+    rows input "arms" fromJson?
+  match decoded with
+  | .error message => invalidInput message
+  | .ok arms =>
+    match AgentXPrimerBudget.compare arms with
+    | .error reason => ⟨.inconclusive, "agentx_primer_budget_not_matched", [("reason", toJson reason)], none⟩
+    | .ok contrasts =>
+      let outcome := if contrasts.all (·.fasterBeyondDrift) then "faster_on_both_primers"
+        else if contrasts.all (·.slowerBeyondDrift) then "slower_on_both_primers"
+        else "flat_or_mixed"
+      ⟨.accepted, "agentx_primer_budget_checked",
+        [("outcome", toJson outcome), ("matchedPrimers", toJson contrasts.length),
+         ("comparisons", toJson contrasts)], none⟩
 
 def checkPrefillGpuTiming (input : Json) : Verdict :=
   let decoded : Except String (List PrefillPoolTiming.GpuRow) := do

@@ -35,6 +35,7 @@ from .collect_glm_nixl_native_drain import (
 )
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
+from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_sglang_graph_smoke import COMPACT_SERVING_PREFIX as SGLANG_COMPACT_SERVING
 from .collect_sglang_graph_smoke import PREFIX as SGLANG_GRAPH
@@ -1567,6 +1568,26 @@ def snapshot(state: Path) -> dict:
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
         }]}
+    primer_budget = cluster_job(state, RUBIN_AGENTX_PRIMER + ".json")
+    if primer_budget:
+        tracker = read(state / (RUBIN_AGENTX_PRIMER + ".json"))
+        primer_budget.update(phase=tracker.get("phase"), collection=tracker.get("collection"))
+        title = "Hecate AgentX cold-prefill budget"
+        status = f"Slurm {primer_budget['state'].lower()} · 8,192 / 16,384 / 8,192 tokens on one tray"
+        if primer_budget["collection"] in {"checked", "inconclusive"}:
+            path = state / RUBIN_AGENTX_PRIMER / primer_budget["jobId"] / "result.json"
+            raw = path.read_bytes() if path.is_file() else b""
+            if hashlib.sha256(raw).hexdigest() == tracker.get("resultSha256"):
+                receipt = json.loads(raw)
+                if receipt.get("kind") == RUBIN_AGENTX_PRIMER and receipt.get("slurmJobId") == primer_budget["jobId"]:
+                    verdict = receipt["leanVerdict"]
+                    primer_budget["result"] = verdict
+                    status = ("Checked · " + verdict["details"]["outcome"].replace("_", " ")
+                              if verdict["status"] == "accepted" else "Inconclusive · primers did not match")
+        hardware_checks.append({"title": title, "status": status, **primer_budget})
+        rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
+            "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": primer_budget["jobId"],
+        }]}
     if scheduler_issue := cluster_job(state, RUBIN_SCHEDULER_ISSUE + ".json"):
         title = "Rhea same-setting scheduler-counter diagnostic"
         tracker = read(state / (RUBIN_SCHEDULER_ISSUE + ".json"))
@@ -1872,6 +1893,7 @@ def snapshot(state: Path) -> dict:
             "veraRubin": {key: rubin.get(key) for key in ("status", "workloads", "updatedAt")} if rubin else None,
             "gb300KvcrSmoke": kvcr, "gb300KvcrDistinctSmoke": kvcr_distinct,
             "hardwareChecks": hardware_checks, "gb300ConditionalRoutes": conditional, "veraRubinBatchBudget": rubin_budget,
+            "veraRubinAgentXPrimerBudget": primer_budget,
             "gb300ConditionalRoutesRepeat": conditional_repeat,
             "gb300ConditionalLengthHoldout": {**length_holdouts, **{f"guarded {order}": run for order, run in guarded_holdouts.items()}},
             "gb300TrtllmPrefillOverlap": trt_overlap}
@@ -1917,10 +1939,11 @@ def main() -> None:
     parser.add_argument("--credential", type=Path, help="owner-only Sites service credential file")
     args = parser.parse_args()
     if args.credential:
-        try:
-            collect_kvcr_arm64(args.state)
-        except (subprocess.SubprocessError, OSError, ValueError, KeyError) as error:
-            print(f"KVCR ARM64 observation deferred ({type(error).__name__})", file=sys.stderr)
+        for name, collect in (("KVCR ARM64", collect_kvcr_arm64), ("Rubin AgentX primer", collect_agentx_primer)):
+            try:
+                collect(args.state)
+            except (subprocess.SubprocessError, OSError, ValueError, KeyError) as error:
+                print(f"{name} observation deferred ({type(error).__name__})", file=sys.stderr)
     data = snapshot(args.state)
     if args.credential:
         publish(data, args.credential)
