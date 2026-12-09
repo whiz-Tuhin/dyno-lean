@@ -30,6 +30,7 @@ from .collect_kvcr_output_isolation import KIND as KVCR_OUTPUT_ISOLATION
 from .collect_kvcr_output_isolation import TRACKER as KVCR_OUTPUT_ISOLATION_TRACKER
 from .collect_kvcr_promotion_trace import KIND as KVCR_PROMOTION_TRACE
 from .collect_kvcr_promotion_trace import TRACKER as KVCR_PROMOTION_TRACE_TRACKER
+from .collect_kvcr_rubin_gds import KIND as KVCR_RUBIN_GDS, TRACKER as KVCR_RUBIN_GDS_TRACKER
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING
 from .kvcr_loaded_restore import RATES as KVCR_LOAD_RATES
 
@@ -197,6 +198,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups[KVCR_BUDGET] = [kvcr_loaded_tracker(rate, True, budget=True).removesuffix(".json") for rate in KVCR_LOAD_RATES]
     groups[KVCR_PROMOTION_TRACE] = [KVCR_PROMOTION_TRACE_TRACKER.removesuffix(".json")]
     groups[KVCR_OUTPUT_ISOLATION] = [KVCR_OUTPUT_ISOLATION_TRACKER.removesuffix(".json")]
+    groups[KVCR_RUBIN_GDS] = [KVCR_RUBIN_GDS]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -339,6 +341,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g3-native-nvme.json",
         "kvcr-g3-nvme-depth.json",
         "kvcr-g3-nvme-locality.json",
+        "kvcr-sglang-g3-reachability.json",
         "kvcr-g2-single-slot.json",
         "kvcr-vllm-deposit-pressure.json",
         "kvcr-eviction-claim.json",
@@ -363,7 +366,8 @@ def review_inputs(state: Path) -> list[Path]:
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
                     "kvcr-loaded-primary-capacity-*.json", "kvcr-loaded-response-diagnostic-*.json",
-                    f"{KVCR_PROMOTION_TRACE}-*.json", f"{KVCR_BUDGET}-*.json", f"{KVCR_OUTPUT_ISOLATION}-*.json"):
+                    f"{KVCR_PROMOTION_TRACE}-*.json", f"{KVCR_BUDGET}-*.json", f"{KVCR_OUTPUT_ISOLATION}-*.json",
+                    f"{KVCR_RUBIN_GDS}-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
@@ -444,6 +448,13 @@ def review_inputs(state: Path) -> list[Path]:
         path = state / KVCR_OUTPUT_ISOLATION / job_id / "result.json"
         if (not (tracked / "results" / f"{KVCR_OUTPUT_ISOLATION}-{job_id}.json").is_file() and path.is_file()
                 and hashlib.sha256(path.read_bytes()).hexdigest() == output_isolation.get("resultSha256")):
+            hardware.append(path)
+    gds = campaign_loop.campaign_serving.read(state / KVCR_RUBIN_GDS_TRACKER)
+    job_id = str(gds.get("jobId", ""))
+    if gds.get("collection") in {"checked", "unqualified"} and job_id.isdecimal():
+        path = state / KVCR_RUBIN_GDS / job_id / "result.json"
+        if (not (tracked / "results" / f"{KVCR_RUBIN_GDS}-{job_id}.json").is_file() and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == gds.get("resultSha256")):
             hardware.append(path)
     hardware.extend(sorted((state / "deepseek-v41-routing").glob("*.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
@@ -539,6 +550,17 @@ def receipt_summary(path: Path) -> dict:
             summary["largerWorkingSet"] = {"keys": holdout["keys"], "deliveries": holdout["checkedDeliveries"],
                                            "completion": {arm: {q: holdout["summary"][arm]["deliverToCompletion_" + q]
                                                                 for q in ("p50", "p95")} for arm in ("AA", "AB")}}
+    if record.get("kind") == "kvcr-sglang-g3-reachability":
+        summary.update(scope="Pinned SGLang methods with native O_DIRECT POSIX KVCR, DRAM destinations",
+                       leanVerdict=record["leanVerdict"], verifiedDeliveries=record["verifiedDeliveries"],
+                       reachability=record["rows"], comparisons=[
+                           {arm: {metric: crossover["metrics"][arm][metric]["medianPairedPct"] for metric in
+                                  ("deliverToCompletion_p50", "deliverToCompletion_p95", "verifiedBytesPerSecond")}
+                            for arm in ("AA", "AB")} for crossover in record["depthCrossovers"]])
+    if record.get("kind") == KVCR_RUBIN_GDS:
+        summary.update(scope="Rubin native KVCR GDS backend, one GPU, byte verification", phase=record["phase"],
+                       status=record["status"], layers=record.get("layers"), storage=record["storage"],
+                       nativeGdsStatsCaptured=record["nativeGdsStatsCaptured"])
     if record.get("kind") == "kvcr-g3-nvme-concurrency":
         summary.update(scope=record["scope"], verifiedDeliveries=record["verifiedDeliveries"],
                        physicalReadBytes=record["physicalReadBytes"],

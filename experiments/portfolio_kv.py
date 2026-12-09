@@ -15,7 +15,7 @@ import tarfile
 import tempfile
 from typing import Any
 
-from . import (archive_kvcr_g2_demand, generated_kvcr_journal, kvcr_active_wake_native, kvcr_g2_single_slot,
+from . import (archive_kvcr_g2_demand, archive_kvcr_sglang_g3, generated_kvcr_journal, kvcr_active_wake_native, kvcr_g2_single_slot,
                kvcr_serving_pressure, kvcr_vllm_deposit_pressure)
 from .collect_kvcr_engine_calibration import check_archive as check_native_engine_calibration
 
@@ -170,6 +170,20 @@ def _kvcr_active_wake_check(root: Path) -> dict:
     except (OSError, KeyError, ValueError, ZeroDivisionError, subprocess.SubprocessError) as error:
         return {"status": "failed", "reason": str(error)}
     return {"status": "completed", "verdict": verdict, **timing}
+
+
+def _kvcr_sglang_g3_check(root: Path) -> dict:
+    lean = root / ".lake/build/bin/dyno-lean"
+    receipts = root / "experiments/results"
+    if not lean.is_file():
+        return {"status": "unavailable", "reason": "Lean checker is missing"}
+    try:
+        report = archive_kvcr_sglang_g3.check_archive(receipts / "kvcr-sglang-g3-reachability.json",
+                                                     receipts / "kvcr-sglang-g3-depth-ledgers.jsonl.gz", lean)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": str(error)}
+    return {"status": "completed", "verifiedDeliveries": report["verifiedDeliveries"],
+            "linkerVerdict": report["leanVerdict"]}
 
 
 def _kvcr_g2_check(root: Path) -> dict:
@@ -435,6 +449,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     nvme = _kvcr_nvme_depth_check(root)
     if nvme["status"] == "failed":
         failures.append("Archived KVCR NVMe depth crossover check failed")
+    sglang_g3 = _kvcr_sglang_g3_check(root)
+    if sglang_g3["status"] == "failed":
+        failures.append("SGLang G3 reachability or 64-delivery crossover check failed")
     wake = _kvcr_guard_wake_check(root)
     if wake["status"] == "failed":
         failures.append("Native KVCR Guard wake witness failed")
@@ -501,6 +518,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "native_journal": journal,
         "native_peer_claims": peer_claims,
         "checked_nvme_depth_archive": nvme,
+        "checked_sglang_g3_archive": sglang_g3,
         "native_guard_wake": wake,
         "native_active_wake": active_wake,
         "checked_g2_allocation_archive": g2_allocation,

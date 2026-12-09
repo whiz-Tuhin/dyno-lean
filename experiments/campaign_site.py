@@ -48,6 +48,7 @@ from .collect_kvcr_output_isolation import collect as collect_kvcr_output_isolat
 from .collect_kvcr_promotion_trace import KIND as KVCR_PROMOTION_TRACE
 from .collect_kvcr_promotion_trace import TRACKER as KVCR_PROMOTION_TRACE_TRACKER
 from .collect_kvcr_promotion_trace import collect as collect_kvcr_promotion_trace
+from .collect_kvcr_rubin_gds import KIND as KVCR_RUBIN_GDS, TRACKER as KVCR_RUBIN_GDS_TRACKER, collect as collect_kvcr_rubin_gds
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
@@ -349,9 +350,22 @@ def kvcr_failover_snapshot() -> dict | None:
         followups.append({"title": "Sparse G3 reads with shuffled NVMe slots", "stage": "31-key p50 with 16 in flight",
                           "unit": "ms", "stock": p50["stockMedian"] / 1e6, "candidate": p50["otherMedian"] / 1e6,
                           "change": p50["medianPairedPct"],
-                          "note": f"At the SGLang-sized depth of four, median changes were {shallow[0]:+.1f}% and "
+                          "note": f"At the original linker's depth of four, median changes were {shallow[0]:+.1f}% and "
                                   f"{shallow[1]:+.1f}% across the two layouts.",
                           **recorded_receipt(locality_name)})
+    linker_name = "kvcr-sglang-g3-reachability.json"
+    linker = campaign_dashboard.read_json(campaign_dashboard.RESULTS / linker_name)
+    if (linker.get("kind") == "kvcr-sglang-g3-reachability"
+            and linker.get("leanVerdict", {}).get("status") == "accepted"
+            and not linker["leanVerdict"]["details"]["directEngineG3Qualified"]
+            and len(linker.get("depthCrossovers", [])) == 2
+            and all(run["leanVerdict"]["status"] == "accepted" for run in linker["depthCrossovers"])):
+        primary, repeat = [run["metrics"]["AB"]["deliverToCompletion_p50"] for run in linker["depthCrossovers"]]
+        followups.append({"title": "Sparse G3 at the SGLang PR's 64-delivery window", "stage": "Native host NVMe completion p50",
+                          "unit": "ms", "stock": primary["stockMedian"] / 1e6, "candidate": primary["otherMedian"] / 1e6,
+                          "change": primary["medianPairedPct"], "note": f"Repeat {repeat['medianPairedPct']:+.1f}%. "
+                                  "Both SGLang versions skipped SSD-resident pages at lookup in the native replay.",
+                          **recorded_receipt(linker_name)})
     wake_name = "kvcr-guard-wake-screen.json"
     wake = campaign_dashboard.read_json(campaign_dashboard.RESULTS / wake_name)
     if wake.get("kind") == "kvcr-guard-wake-screen" and wake.get("leanVerdict", {}).get("status") == "accepted":
@@ -2214,6 +2228,19 @@ def snapshot(state: Path) -> dict:
                                 "status": "Three pinned builds imported and checked on CUDA" if collection == "checked"
                                 else f"Rhea {kvcr_runtime['state']} · one-node runtime check",
                                 **recorded_receipt(KVCR_SERVING_PACKET)})
+    if gds := cluster_job(state, KVCR_RUBIN_GDS_TRACKER):
+        descriptor = campaign_dashboard.read_json(state / KVCR_RUBIN_GDS_TRACKER)
+        status = f"Rhea {gds['state']} · native GDS byte check"
+        if descriptor.get("collection") in {"checked", "unqualified"}:
+            path = state / KVCR_RUBIN_GDS / gds["jobId"] / "result.json"
+            if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == descriptor.get("resultSha256"):
+                receipt = campaign_dashboard.read_json(path)
+                if receipt.get("status") == "exact-gds-backend-read":
+                    status = "Checked two exact GPU layer reads through GDS_MT"
+                else:
+                    status = f"Unqualified GDS preflight at {receipt['phase']}"
+        hardware_checks.append({"title": "Rubin KVCR sparse SSD-to-GPU read probe", **gds, "status": status,
+                                **recorded_receipt(f"{KVCR_RUBIN_GDS}-{gds['jobId']}.json")})
     if kvcr_calibration := cluster_job(state, f"{KVCR_ENGINE_CALIBRATION}.json"):
         descriptor = campaign_dashboard.read_json(state / f"{KVCR_ENGINE_CALIBRATION}.json")
         collection = descriptor.get("collection", "pending")
@@ -2554,7 +2581,7 @@ def main() -> None:
                       *((f"KVCR promotion budget at {rate} requests/s",
                          partial(collect_kvcr_loaded, rate=rate, drained=True, budget=True)) for rate in KVCR_LOAD_RATES),
                       ("KVCR promotion trace", collect_kvcr_promotion_trace),
-                      ("KVCR output isolation", collect_kvcr_output_isolation),
+                      ("KVCR output isolation", collect_kvcr_output_isolation), ("Rubin KVCR GDS", collect_kvcr_rubin_gds),
                       ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
 

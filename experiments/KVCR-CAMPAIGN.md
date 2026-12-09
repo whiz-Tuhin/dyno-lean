@@ -210,7 +210,33 @@ The current vLLM connector uses whole-row descriptors and supplies a useful cont
 
 We preserved the same logical layer requests and permuted the physical NVMe slots for each key. Each shape used four matched pairs, two layout seeds, and separate stock-versus-stock controls. With 31 keys and four deliveries in flight, completion p50 moved **+4.26%** in the original fixed-stride layout and **−3.15%** with independently shuffled slots per key. The p95 estimates moved **−7.39%** and **−6.62%**. At depth 16, completion p50 improved **38.04%** and **39.32%**. The small depth-four experiment still leaves the serving benefit open. Lean accepted all eight ledgers, covering **4,096 verified deliveries** and **520,093,696 bytes** corroborated by physical read counters. [Locality evidence](results/kvcr-g3-nvme-locality.json)
 
-The pinned SGLang linker permits four outstanding deliveries and its lookup accepts warm DRAM and remote G2. Adding sparse G3 requires more than enabling the disk backend. Its confirmation currently stages other local keys into G2 with a full-layout fetch. A direct disk fixture needs to preserve the local G3 residency through confirmation so that per-layer delivery actually reaches disk. [Linker lookup](https://github.com/linhu-nv/sglang/blob/b671a0a1e306e9da44313dccf36a458ccd304ded/python/sglang/srt/mem_cache/storage/kvcr/kvcr_direct_linker.py#L554-L568) · [Confirmation](https://github.com/linhu-nv/sglang/blob/b671a0a1e306e9da44313dccf36a458ccd304ded/python/sglang/srt/mem_cache/storage/kvcr/kvcr_direct_linker.py#L644-L678) · [Delivery window](https://github.com/linhu-nv/sglang/blob/b671a0a1e306e9da44313dccf36a458ccd304ded/python/sglang/srt/mem_cache/storage/kvcr/kvcr_direct_linker.py#L1018-L1041)
+The quickstart linker permits four outstanding deliveries. The PR head inspected on December 9, `36161d7`, raises the window to **64** and changes how the owner waits for work. Both versions accept warm DRAM and remote G2 at lookup. [Quickstart linker](https://github.com/linhu-nv/sglang/blob/b671a0a1e306e9da44313dccf36a458ccd304ded/python/sglang/srt/mem_cache/storage/kvcr/kvcr_direct_linker.py) · [SGLang PR](https://github.com/sgl-project/sglang/pull/54916) · [Inspected PR head](https://github.com/linhu-nv/sglang/blob/36161d7ed684de5fbbb534db4797cbe4701e24c8/python/sglang/srt/mem_cache/storage/kvcr/kvcr_direct_linker.py)
+
+### Can the SGLang linker reach the sparse SSD path?
+
+The [replay](kvcr_sglang_g3_reachability.py) deposits two pages with distinct layer payloads. The second deposit forces the first page out of G2 through KVCR's real FIFO spill policy. Public `query` reports the first page on disk, the second in DRAM and an unseeded third as missing. Both SGLang lookup implementations find the DRAM page and skip the spilled page. Both runtime constructors reject the `g3` option. The harness runs the selected SGLang methods against a real KVCR client without initializing an SGLang model worker. [Pinned runtime](https://github.com/linhu-nv/sglang/blob/36161d7ed684de5fbbb534db4797cbe4701e24c8/python/sglang/srt/mem_cache/storage/kvcr/runtime.py)
+
+```mermaid
+flowchart LR
+    S[KVCR spills a two-layer page to SSD] --> Q[SGLang lookup skips the page]
+    S --> F[Diagnostic calls SGLang confirmation directly]
+    F --> H[Confirmation reads both layers into DRAM]
+    S --> D[Public KVCR requests one layer]
+    D --> P[KVCR reads one layer and leaves the page on SSD]
+```
+
+Direct public KVCR delivery reads **4,096 bytes** and leaves the page disk-resident. Forcing the unmodified SGLang confirmation to process that same key fetches both labels, reads **8,192 bytes**, and restores the page into DRAM. Both checks verify exact payloads and drain every claim. Lean checks the positive DRAM and negative missing controls, both tiers, the complete confirmation layout, and the byte counters across the two revisions. GPU-direct qualification requires the runtime to expose a compatible G3 backend, lookup to admit the spilled page, and confirmation to retain it on disk until layer delivery. [Lean checker](../DynamoVerification/KvcrSglangG3.lean) · [KVCR GDS documentation](https://github.com/ai-dynamo/kvcr/blob/4efd043359cfa6971125f105cb4a8604c7a28479/docs/dev-guide.md)
+
+The same 31-key host fixture at the new **64-delivery** window reproduced its gain on different cores. Every trial uses NIXL POSIX, physical NVMe, and DRAM destinations. Each run uses eight alternating pairs and eight stock-versus-stock pairs.
+
+| Crossover | Median completion p50 | Paired p50 change | Stock-to-stock p50 change | Verified throughput change |
+| --- | ---: | ---: | ---: | ---: |
+| Primary | 18.77 → 11.71 ms | −37.51% | −1.23% | +80.51% |
+| Fresh files and different cores | 18.45 → 11.81 ms | −36.13% | +0.30% | +80.45% |
+
+All 16 matched p50 pairs improved. Lean accepted **16,384 deliveries** across the matched and stock controls, corroborated by **2.08 GB** of physical reads. SGLang serving latency remains open. The next hardware gate is a spill followed by one exact G3-to-GPU layer read on the target storage and NIXL `GDS_MT` stack, before testing a linker change with a matched model workload. [Checked result](results/kvcr-sglang-g3-reachability.json) · [Raw NVMe ledgers](results/kvcr-sglang-g3-depth-ledgers.jsonl.gz)
+
+Rhea job `270922` isolates the GPU half of that gate. It uses the already checked ARM64 image, installs an exact two-layer disk index, and requests the two layers in reverse order into separate GPU slots. cuFile compatibility mode is disabled. It checks each returned byte, leaves the page disk-resident and records the actual scratch filesystem and any native GDS counters. The host spill above separately qualifies the eviction path. [Rubin launcher](ops/kvcr-serving-arm64/gds_sparse.sbatch) · [Private dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
 
 ```sh
 <kvcr-venv>/bin/python -B experiments/kvcr_g3_sparse_screen.py <stock> <g3-candidate> \

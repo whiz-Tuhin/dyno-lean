@@ -107,7 +107,10 @@ def check_digest(track: str) -> str:
                        "DynamoVerification/KvcrNvmeQueueDepth.lean", "experiments/results/kvcr-g3-nvme-depth.json",
                        "experiments/results/kvcr-g3-nvme-depth-ledgers.jsonl.gz", "DynamoVerification/KvcrActiveWake.lean",
                        "experiments/kvcr_active_wake_replay.py", "experiments/kvcr_active_wake_native.py",
-                       "experiments/results/kvcr-active-wake-replay.json", "experiments/results/kvcr-active-wake-native.json.gz"):
+                       "experiments/results/kvcr-active-wake-replay.json", "experiments/results/kvcr-active-wake-native.json.gz",
+                       "DynamoVerification/KvcrSglangG3.lean", "experiments/kvcr_sglang_g3_reachability.py",
+                       "experiments/archive_kvcr_sglang_g3.py", "experiments/results/kvcr-sglang-g3-reachability.json",
+                       "experiments/results/kvcr-sglang-g3-depth-ledgers.jsonl.gz"):
             digest.update((ROOT / source).read_bytes())
     return digest.hexdigest()
 
