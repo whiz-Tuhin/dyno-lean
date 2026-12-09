@@ -1,0 +1,875 @@
+{
+  "kind": "kvcr-g3-returning-turn",
+  "schemaVersion": 1,
+  "blockBytes": 7340032,
+  "rounds": [
+    {
+      "arm": "restore",
+      "rows": [
+        {
+          "case": 0,
+          "prefixTokens": 256,
+          "setupSha256": "60a98abda7da8fc523d1cb5b7d22d0a1eeee8a85f0062e8e701acad7ef10c441",
+          "start": 0,
+          "seeded": 2,
+          "before": 138,
+          "diskKeys": [
+            "2e1f2b0bd19485f6f245773d9321d7a0f93855ec23e1fe72b174ef2cca6ca55c",
+            "73f01f912e6ec8cb8ec17e5ab922a8168da90b16f7c2b49d61dd9a666ba2ba01",
+            "857b00eb7fa604baaf6ed0dd4b1292851d90e5bba22211033cc02647352e4f35",
+            "9b2fcb5bcd52f7a243e76ec83da5a2e045c5cf82cc7cc0f660d0060f1d3f7423"
+          ],
+          "ttftNs": 33441202,
+          "elapsedNs": 33636158,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            1080,
+            18946
+          ],
+          "usage": {
+            "prompt_tokens": 288,
+            "completion_tokens": 2,
+            "total_tokens": 290,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 256
+            }
+          },
+          "payloadSha256": "a0f26adea2278224e94431e7e9f5da47df370090f2a8df60fc301b438fe0c313",
+          "metrics": {
+            "locallyFilledBlocks": 0,
+            "tierReadBytes": 29360128,
+            "externalPromptTokens": 256,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 32,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 4,
+            "diskDeliveredBytes": 29360128,
+            "diskStoredBlocks": 0
+          }
+        },
+        {
+          "case": 1,
+          "prefixTokens": 768,
+          "setupSha256": "039145322f2dd4d13f59e0ed9b5cac20b8b737c8d4af4dc609e0dd0360f6422c",
+          "start": 138,
+          "seeded": 198,
+          "before": 378,
+          "diskKeys": [
+            "0025c7b54e9e9c58bb34ec7ffb948ee74e8dd9766dcc053c29dd353db52b09f1",
+            "1a0ddf2e8756644deff2733dcc5b71bb31263102ac2620dff8ed51defe8ad98d",
+            "1cfe83396d68d5f15b3bf06cb0a9db8027a9c33bd0551530944c59f37aa20fe3",
+            "3af7851ee637ed9a308f30c2d838e0b2ac50d3fc2dadb21e5ff0fb1eea0f77ec",
+            "71fc5918fd29ecdf51bf9e773243778b78b3771d10660664c9b3cde7956945c9",
+            "7a570b4a311ec7fd1a85d1905f7767418a318d6b8ba5d851490420ae7f958f63",
+            "83d9fc0eca595a9f427764e5265c6dd28b0e6b48a3e777c099fa774403baf07d",
+            "8de316fc177f141af14c01965cf6bee3cb8376a9ef70b9989e7a2865fa1ce766",
+            "a4cec117705196953a29b167add15fa3b07db9a7d09c5ec2033da0a15faa90f7",
+            "a92726ce7ba6bd0d765d58f4b03f7c54476210507b7ced2db67cf1ab5dcdb0bb",
+            "e2ce94880f4bab0a7b5b2669b1b76e26236a59d0549894519ffe53b7dc973522",
+            "e7ff750a7ad8b8814eed424bcb92eaf52198b514b999a1d817f2d0dd874ab579"
+          ],
+          "ttftNs": 32703371,
+          "elapsedNs": 32907281,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            263,
+            13
+          ],
+          "usage": {
+            "prompt_tokens": 800,
+            "completion_tokens": 2,
+            "total_tokens": 802,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 768
+            }
+          },
+          "payloadSha256": "88bc523101db301b81d035b90e2559ddac2b04328bbb8f712f29555a7422a0ea",
+          "metrics": {
+            "locallyFilledBlocks": 0,
+            "tierReadBytes": 88080384,
+            "externalPromptTokens": 768,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 32,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 12,
+            "diskDeliveredBytes": 88080384,
+            "diskStoredBlocks": 0
+          }
+        },
+        {
+          "case": 2,
+          "prefixTokens": 256,
+          "setupSha256": "5c027a1bea65885cf2181678e78eb4e3b81f62ee3192cec75d85e01c744ebc82",
+          "start": 378,
+          "seeded": 398,
+          "before": 578,
+          "diskKeys": [
+            "418f0d43859f75cd16a055da183108a3a26293ccce6ad73818cf1554494a3885",
+            "9532624340f32838d423af0054e8b01d5472330257d8a5955d30ca83e8d47825",
+            "a1ac21791ea9937f1fa66826916e3f64f34b28f8cc275362f780aeb340e8d081",
+            "b958a2f5a579bb7e228774326c5ab02ea88d9d9bd1c50f533524069c03cad376"
+          ],
+          "ttftNs": 32245228,
+          "elapsedNs": 32487860,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            8,
+            197
+          ],
+          "usage": {
+            "prompt_tokens": 288,
+            "completion_tokens": 2,
+            "total_tokens": 290,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 256
+            }
+          },
+          "payloadSha256": "75b5d738790120ee1d3b5becccd30ed601770353bc34302199aaa11340070eef",
+          "metrics": {
+            "locallyFilledBlocks": 0,
+            "tierReadBytes": 29360128,
+            "externalPromptTokens": 256,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 32,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 4,
+            "diskDeliveredBytes": 29360128,
+            "diskStoredBlocks": 0
+          }
+        },
+        {
+          "case": 3,
+          "prefixTokens": 768,
+          "setupSha256": "8f365a5c1e9930d91b3f363c532eeb654354073081f5af9ffe34cec0cad45d19",
+          "start": 578,
+          "seeded": 638,
+          "before": 818,
+          "diskKeys": [
+            "0f78b2292caec066b7922d214cbea7b35d1ab4b1b51bbde88c75d94edec6d0a2",
+            "25f9d6beaf6567703b9dfa4ff1f7c524227c829907009e493747466735874dcc",
+            "50453d4d55ad47f135da8624b580feb391720e752838b8a61d0eb0f6c5e56c36",
+            "69dd1d65effc4e3d400702c23e65cb7d93880b6819d296c509129ed7fdd15d77",
+            "8eea772a03df7d5eceb8dadf401ed95ab738cb3ac4d9a307bcba5301ac557207",
+            "a2434504db263a939d6646122f8ce79d8d2ce66d164ed4dba5d550e7cb8596d1",
+            "a31fbf147e725e9c33a4258c46f8a383379d357e7e96b08fbcddebe6d2b0d63f",
+            "a4ae34e5847348f917831115f9c39e0a471a0b9761ca4bba38252f68fa2bc6be",
+            "afd34008a6b709ef977d94c040a27214212f355418df2efea7a8285dfab84ef2",
+            "c721c7c3a94c7344de325c373598b70b3543976d6a76e23f01fb7cc2f9c673ac",
+            "e08179eb329910fde5729c6c85bbade8bcd54df719cdb085e973e8eee87b43a4",
+            "fa93e1617b3bbd410782181ac4892a06e881f2c17528db326486cb1a3efe167b"
+          ],
+          "ttftNs": 50503203,
+          "elapsedNs": 50779214,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            13,
+            715
+          ],
+          "usage": {
+            "prompt_tokens": 800,
+            "completion_tokens": 2,
+            "total_tokens": 802,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 768
+            }
+          },
+          "payloadSha256": "bb1042cae9a1276bab7505ddb3140d6c8e23fd33725ed42213852f0cd8a74d93",
+          "metrics": {
+            "locallyFilledBlocks": 0,
+            "tierReadBytes": 88080384,
+            "externalPromptTokens": 768,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 32,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 12,
+            "diskDeliveredBytes": 88080384,
+            "diskStoredBlocks": 0
+          }
+        }
+      ]
+    },
+    {
+      "arm": "skip",
+      "rows": [
+        {
+          "case": 0,
+          "prefixTokens": 256,
+          "setupSha256": "60a98abda7da8fc523d1cb5b7d22d0a1eeee8a85f0062e8e701acad7ef10c441",
+          "start": 0,
+          "seeded": 2,
+          "before": 198,
+          "diskKeys": [
+            "2e1f2b0bd19485f6f245773d9321d7a0f93855ec23e1fe72b174ef2cca6ca55c",
+            "73f01f912e6ec8cb8ec17e5ab922a8168da90b16f7c2b49d61dd9a666ba2ba01",
+            "857b00eb7fa604baaf6ed0dd4b1292851d90e5bba22211033cc02647352e4f35",
+            "9b2fcb5bcd52f7a243e76ec83da5a2e045c5cf82cc7cc0f660d0060f1d3f7423"
+          ],
+          "ttftNs": 23178148,
+          "elapsedNs": 23296584,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            1080,
+            18946
+          ],
+          "usage": {
+            "prompt_tokens": 288,
+            "completion_tokens": 2,
+            "total_tokens": 290,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 0
+            }
+          },
+          "payloadSha256": "a0f26adea2278224e94431e7e9f5da47df370090f2a8df60fc301b438fe0c313",
+          "metrics": {
+            "locallyFilledBlocks": 4,
+            "tierReadBytes": 0,
+            "externalPromptTokens": 0,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 288,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 0,
+            "diskDeliveredBytes": 0,
+            "diskStoredBlocks": 4
+          }
+        },
+        {
+          "case": 1,
+          "prefixTokens": 768,
+          "setupSha256": "039145322f2dd4d13f59e0ed9b5cac20b8b737c8d4af4dc609e0dd0360f6422c",
+          "start": 218,
+          "seeded": 278,
+          "before": 451,
+          "diskKeys": [
+            "0025c7b54e9e9c58bb34ec7ffb948ee74e8dd9766dcc053c29dd353db52b09f1",
+            "1a0ddf2e8756644deff2733dcc5b71bb31263102ac2620dff8ed51defe8ad98d",
+            "1cfe83396d68d5f15b3bf06cb0a9db8027a9c33bd0551530944c59f37aa20fe3",
+            "3af7851ee637ed9a308f30c2d838e0b2ac50d3fc2dadb21e5ff0fb1eea0f77ec",
+            "71fc5918fd29ecdf51bf9e773243778b78b3771d10660664c9b3cde7956945c9",
+            "7a570b4a311ec7fd1a85d1905f7767418a318d6b8ba5d851490420ae7f958f63",
+            "83d9fc0eca595a9f427764e5265c6dd28b0e6b48a3e777c099fa774403baf07d",
+            "8de316fc177f141af14c01965cf6bee3cb8376a9ef70b9989e7a2865fa1ce766",
+            "a4cec117705196953a29b167add15fa3b07db9a7d09c5ec2033da0a15faa90f7",
+            "a92726ce7ba6bd0d765d58f4b03f7c54476210507b7ced2db67cf1ab5dcdb0bb",
+            "e2ce94880f4bab0a7b5b2669b1b76e26236a59d0549894519ffe53b7dc973522",
+            "e7ff750a7ad8b8814eed424bcb92eaf52198b514b999a1d817f2d0dd874ab579"
+          ],
+          "ttftNs": 21915133,
+          "elapsedNs": 22122709,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            263,
+            13
+          ],
+          "usage": {
+            "prompt_tokens": 800,
+            "completion_tokens": 2,
+            "total_tokens": 802,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 0
+            }
+          },
+          "payloadSha256": "88bc523101db301b81d035b90e2559ddac2b04328bbb8f712f29555a7422a0ea",
+          "metrics": {
+            "locallyFilledBlocks": 12,
+            "tierReadBytes": 0,
+            "externalPromptTokens": 0,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 800,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 0,
+            "diskDeliveredBytes": 0,
+            "diskStoredBlocks": 12
+          }
+        },
+        {
+          "case": 2,
+          "prefixTokens": 256,
+          "setupSha256": "5c027a1bea65885cf2181678e78eb4e3b81f62ee3192cec75d85e01c744ebc82",
+          "start": 511,
+          "seeded": 531,
+          "before": 672,
+          "diskKeys": [
+            "418f0d43859f75cd16a055da183108a3a26293ccce6ad73818cf1554494a3885",
+            "9532624340f32838d423af0054e8b01d5472330257d8a5955d30ca83e8d47825",
+            "a1ac21791ea9937f1fa66826916e3f64f34b28f8cc275362f780aeb340e8d081",
+            "b958a2f5a579bb7e228774326c5ab02ea88d9d9bd1c50f533524069c03cad376"
+          ],
+          "ttftNs": 20960615,
+          "elapsedNs": 21207293,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            8,
+            197
+          ],
+          "usage": {
+            "prompt_tokens": 288,
+            "completion_tokens": 2,
+            "total_tokens": 290,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 0
+            }
+          },
+          "payloadSha256": "75b5d738790120ee1d3b5becccd30ed601770353bc34302199aaa11340070eef",
+          "metrics": {
+            "locallyFilledBlocks": 4,
+            "tierReadBytes": 0,
+            "externalPromptTokens": 0,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 288,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 0,
+            "diskDeliveredBytes": 0,
+            "diskStoredBlocks": 4
+          }
+        },
+        {
+          "case": 3,
+          "prefixTokens": 768,
+          "setupSha256": "8f365a5c1e9930d91b3f363c532eeb654354073081f5af9ffe34cec0cad45d19",
+          "start": 692,
+          "seeded": 752,
+          "before": 925,
+          "diskKeys": [
+            "0f78b2292caec066b7922d214cbea7b35d1ab4b1b51bbde88c75d94edec6d0a2",
+            "25f9d6beaf6567703b9dfa4ff1f7c524227c829907009e493747466735874dcc",
+            "50453d4d55ad47f135da8624b580feb391720e752838b8a61d0eb0f6c5e56c36",
+            "69dd1d65effc4e3d400702c23e65cb7d93880b6819d296c509129ed7fdd15d77",
+            "8eea772a03df7d5eceb8dadf401ed95ab738cb3ac4d9a307bcba5301ac557207",
+            "a2434504db263a939d6646122f8ce79d8d2ce66d164ed4dba5d550e7cb8596d1",
+            "a31fbf147e725e9c33a4258c46f8a383379d357e7e96b08fbcddebe6d2b0d63f",
+            "a4ae34e5847348f917831115f9c39e0a471a0b9761ca4bba38252f68fa2bc6be",
+            "afd34008a6b709ef977d94c040a27214212f355418df2efea7a8285dfab84ef2",
+            "c721c7c3a94c7344de325c373598b70b3543976d6a76e23f01fb7cc2f9c673ac",
+            "e08179eb329910fde5729c6c85bbade8bcd54df719cdb085e973e8eee87b43a4",
+            "fa93e1617b3bbd410782181ac4892a06e881f2c17528db326486cb1a3efe167b"
+          ],
+          "ttftNs": 22370748,
+          "elapsedNs": 22866215,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            13,
+            715
+          ],
+          "usage": {
+            "prompt_tokens": 800,
+            "completion_tokens": 2,
+            "total_tokens": 802,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 0
+            }
+          },
+          "payloadSha256": "bb1042cae9a1276bab7505ddb3140d6c8e23fd33725ed42213852f0cd8a74d93",
+          "metrics": {
+            "locallyFilledBlocks": 12,
+            "tierReadBytes": 0,
+            "externalPromptTokens": 0,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 800,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 0,
+            "diskDeliveredBytes": 0,
+            "diskStoredBlocks": 12
+          }
+        }
+      ]
+    },
+    {
+      "arm": "skip",
+      "rows": [
+        {
+          "case": 0,
+          "prefixTokens": 256,
+          "setupSha256": "60a98abda7da8fc523d1cb5b7d22d0a1eeee8a85f0062e8e701acad7ef10c441",
+          "start": 0,
+          "seeded": 2,
+          "before": 138,
+          "diskKeys": [
+            "2e1f2b0bd19485f6f245773d9321d7a0f93855ec23e1fe72b174ef2cca6ca55c",
+            "73f01f912e6ec8cb8ec17e5ab922a8168da90b16f7c2b49d61dd9a666ba2ba01",
+            "857b00eb7fa604baaf6ed0dd4b1292851d90e5bba22211033cc02647352e4f35",
+            "9b2fcb5bcd52f7a243e76ec83da5a2e045c5cf82cc7cc0f660d0060f1d3f7423"
+          ],
+          "ttftNs": 22502188,
+          "elapsedNs": 22715420,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            1080,
+            18946
+          ],
+          "usage": {
+            "prompt_tokens": 288,
+            "completion_tokens": 2,
+            "total_tokens": 290,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 0
+            }
+          },
+          "payloadSha256": "a0f26adea2278224e94431e7e9f5da47df370090f2a8df60fc301b438fe0c313",
+          "metrics": {
+            "locallyFilledBlocks": 4,
+            "tierReadBytes": 0,
+            "externalPromptTokens": 0,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 288,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 0,
+            "diskDeliveredBytes": 0,
+            "diskStoredBlocks": 4
+          }
+        },
+        {
+          "case": 1,
+          "prefixTokens": 768,
+          "setupSha256": "039145322f2dd4d13f59e0ed9b5cac20b8b737c8d4af4dc609e0dd0360f6422c",
+          "start": 158,
+          "seeded": 218,
+          "before": 391,
+          "diskKeys": [
+            "0025c7b54e9e9c58bb34ec7ffb948ee74e8dd9766dcc053c29dd353db52b09f1",
+            "1a0ddf2e8756644deff2733dcc5b71bb31263102ac2620dff8ed51defe8ad98d",
+            "1cfe83396d68d5f15b3bf06cb0a9db8027a9c33bd0551530944c59f37aa20fe3",
+            "3af7851ee637ed9a308f30c2d838e0b2ac50d3fc2dadb21e5ff0fb1eea0f77ec",
+            "71fc5918fd29ecdf51bf9e773243778b78b3771d10660664c9b3cde7956945c9",
+            "7a570b4a311ec7fd1a85d1905f7767418a318d6b8ba5d851490420ae7f958f63",
+            "83d9fc0eca595a9f427764e5265c6dd28b0e6b48a3e777c099fa774403baf07d",
+            "8de316fc177f141af14c01965cf6bee3cb8376a9ef70b9989e7a2865fa1ce766",
+            "a4cec117705196953a29b167add15fa3b07db9a7d09c5ec2033da0a15faa90f7",
+            "a92726ce7ba6bd0d765d58f4b03f7c54476210507b7ced2db67cf1ab5dcdb0bb",
+            "e2ce94880f4bab0a7b5b2669b1b76e26236a59d0549894519ffe53b7dc973522",
+            "e7ff750a7ad8b8814eed424bcb92eaf52198b514b999a1d817f2d0dd874ab579"
+          ],
+          "ttftNs": 23777356,
+          "elapsedNs": 23986738,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            263,
+            13
+          ],
+          "usage": {
+            "prompt_tokens": 800,
+            "completion_tokens": 2,
+            "total_tokens": 802,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 0
+            }
+          },
+          "payloadSha256": "88bc523101db301b81d035b90e2559ddac2b04328bbb8f712f29555a7422a0ea",
+          "metrics": {
+            "locallyFilledBlocks": 12,
+            "tierReadBytes": 0,
+            "externalPromptTokens": 0,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 800,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 0,
+            "diskDeliveredBytes": 0,
+            "diskStoredBlocks": 12
+          }
+        },
+        {
+          "case": 2,
+          "prefixTokens": 256,
+          "setupSha256": "5c027a1bea65885cf2181678e78eb4e3b81f62ee3192cec75d85e01c744ebc82",
+          "start": 451,
+          "seeded": 471,
+          "before": 687,
+          "diskKeys": [
+            "418f0d43859f75cd16a055da183108a3a26293ccce6ad73818cf1554494a3885",
+            "9532624340f32838d423af0054e8b01d5472330257d8a5955d30ca83e8d47825",
+            "a1ac21791ea9937f1fa66826916e3f64f34b28f8cc275362f780aeb340e8d081",
+            "b958a2f5a579bb7e228774326c5ab02ea88d9d9bd1c50f533524069c03cad376"
+          ],
+          "ttftNs": 24619966,
+          "elapsedNs": 25090553,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            8,
+            197
+          ],
+          "usage": {
+            "prompt_tokens": 288,
+            "completion_tokens": 2,
+            "total_tokens": 290,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 0
+            }
+          },
+          "payloadSha256": "75b5d738790120ee1d3b5becccd30ed601770353bc34302199aaa11340070eef",
+          "metrics": {
+            "locallyFilledBlocks": 4,
+            "tierReadBytes": 0,
+            "externalPromptTokens": 0,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 288,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 0,
+            "diskDeliveredBytes": 0,
+            "diskStoredBlocks": 4
+          }
+        },
+        {
+          "case": 3,
+          "prefixTokens": 768,
+          "setupSha256": "8f365a5c1e9930d91b3f363c532eeb654354073081f5af9ffe34cec0cad45d19",
+          "start": 707,
+          "seeded": 767,
+          "before": 940,
+          "diskKeys": [
+            "0f78b2292caec066b7922d214cbea7b35d1ab4b1b51bbde88c75d94edec6d0a2",
+            "25f9d6beaf6567703b9dfa4ff1f7c524227c829907009e493747466735874dcc",
+            "50453d4d55ad47f135da8624b580feb391720e752838b8a61d0eb0f6c5e56c36",
+            "69dd1d65effc4e3d400702c23e65cb7d93880b6819d296c509129ed7fdd15d77",
+            "8eea772a03df7d5eceb8dadf401ed95ab738cb3ac4d9a307bcba5301ac557207",
+            "a2434504db263a939d6646122f8ce79d8d2ce66d164ed4dba5d550e7cb8596d1",
+            "a31fbf147e725e9c33a4258c46f8a383379d357e7e96b08fbcddebe6d2b0d63f",
+            "a4ae34e5847348f917831115f9c39e0a471a0b9761ca4bba38252f68fa2bc6be",
+            "afd34008a6b709ef977d94c040a27214212f355418df2efea7a8285dfab84ef2",
+            "c721c7c3a94c7344de325c373598b70b3543976d6a76e23f01fb7cc2f9c673ac",
+            "e08179eb329910fde5729c6c85bbade8bcd54df719cdb085e973e8eee87b43a4",
+            "fa93e1617b3bbd410782181ac4892a06e881f2c17528db326486cb1a3efe167b"
+          ],
+          "ttftNs": 21630495,
+          "elapsedNs": 21868885,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            13,
+            715
+          ],
+          "usage": {
+            "prompt_tokens": 800,
+            "completion_tokens": 2,
+            "total_tokens": 802,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 0
+            }
+          },
+          "payloadSha256": "bb1042cae9a1276bab7505ddb3140d6c8e23fd33725ed42213852f0cd8a74d93",
+          "metrics": {
+            "locallyFilledBlocks": 12,
+            "tierReadBytes": 0,
+            "externalPromptTokens": 0,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 800,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 0,
+            "diskDeliveredBytes": 0,
+            "diskStoredBlocks": 12
+          }
+        }
+      ]
+    },
+    {
+      "arm": "restore",
+      "rows": [
+        {
+          "case": 0,
+          "prefixTokens": 256,
+          "setupSha256": "60a98abda7da8fc523d1cb5b7d22d0a1eeee8a85f0062e8e701acad7ef10c441",
+          "start": 0,
+          "seeded": 2,
+          "before": 138,
+          "diskKeys": [
+            "2e1f2b0bd19485f6f245773d9321d7a0f93855ec23e1fe72b174ef2cca6ca55c",
+            "73f01f912e6ec8cb8ec17e5ab922a8168da90b16f7c2b49d61dd9a666ba2ba01",
+            "857b00eb7fa604baaf6ed0dd4b1292851d90e5bba22211033cc02647352e4f35",
+            "9b2fcb5bcd52f7a243e76ec83da5a2e045c5cf82cc7cc0f660d0060f1d3f7423"
+          ],
+          "ttftNs": 32288236,
+          "elapsedNs": 32382255,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            1080,
+            18946
+          ],
+          "usage": {
+            "prompt_tokens": 288,
+            "completion_tokens": 2,
+            "total_tokens": 290,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 256
+            }
+          },
+          "payloadSha256": "a0f26adea2278224e94431e7e9f5da47df370090f2a8df60fc301b438fe0c313",
+          "metrics": {
+            "locallyFilledBlocks": 0,
+            "tierReadBytes": 29360128,
+            "externalPromptTokens": 256,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 32,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 4,
+            "diskDeliveredBytes": 29360128,
+            "diskStoredBlocks": 0
+          }
+        },
+        {
+          "case": 1,
+          "prefixTokens": 768,
+          "setupSha256": "039145322f2dd4d13f59e0ed9b5cac20b8b737c8d4af4dc609e0dd0360f6422c",
+          "start": 138,
+          "seeded": 198,
+          "before": 378,
+          "diskKeys": [
+            "0025c7b54e9e9c58bb34ec7ffb948ee74e8dd9766dcc053c29dd353db52b09f1",
+            "1a0ddf2e8756644deff2733dcc5b71bb31263102ac2620dff8ed51defe8ad98d",
+            "1cfe83396d68d5f15b3bf06cb0a9db8027a9c33bd0551530944c59f37aa20fe3",
+            "3af7851ee637ed9a308f30c2d838e0b2ac50d3fc2dadb21e5ff0fb1eea0f77ec",
+            "71fc5918fd29ecdf51bf9e773243778b78b3771d10660664c9b3cde7956945c9",
+            "7a570b4a311ec7fd1a85d1905f7767418a318d6b8ba5d851490420ae7f958f63",
+            "83d9fc0eca595a9f427764e5265c6dd28b0e6b48a3e777c099fa774403baf07d",
+            "8de316fc177f141af14c01965cf6bee3cb8376a9ef70b9989e7a2865fa1ce766",
+            "a4cec117705196953a29b167add15fa3b07db9a7d09c5ec2033da0a15faa90f7",
+            "a92726ce7ba6bd0d765d58f4b03f7c54476210507b7ced2db67cf1ab5dcdb0bb",
+            "e2ce94880f4bab0a7b5b2669b1b76e26236a59d0549894519ffe53b7dc973522",
+            "e7ff750a7ad8b8814eed424bcb92eaf52198b514b999a1d817f2d0dd874ab579"
+          ],
+          "ttftNs": 54145573,
+          "elapsedNs": 54378075,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            263,
+            13
+          ],
+          "usage": {
+            "prompt_tokens": 800,
+            "completion_tokens": 2,
+            "total_tokens": 802,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 768
+            }
+          },
+          "payloadSha256": "88bc523101db301b81d035b90e2559ddac2b04328bbb8f712f29555a7422a0ea",
+          "metrics": {
+            "locallyFilledBlocks": 0,
+            "tierReadBytes": 88080384,
+            "externalPromptTokens": 768,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 32,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 12,
+            "diskDeliveredBytes": 88080384,
+            "diskStoredBlocks": 0
+          }
+        },
+        {
+          "case": 2,
+          "prefixTokens": 256,
+          "setupSha256": "5c027a1bea65885cf2181678e78eb4e3b81f62ee3192cec75d85e01c744ebc82",
+          "start": 378,
+          "seeded": 398,
+          "before": 578,
+          "diskKeys": [
+            "418f0d43859f75cd16a055da183108a3a26293ccce6ad73818cf1554494a3885",
+            "9532624340f32838d423af0054e8b01d5472330257d8a5955d30ca83e8d47825",
+            "a1ac21791ea9937f1fa66826916e3f64f34b28f8cc275362f780aeb340e8d081",
+            "b958a2f5a579bb7e228774326c5ab02ea88d9d9bd1c50f533524069c03cad376"
+          ],
+          "ttftNs": 29530767,
+          "elapsedNs": 29745741,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            8,
+            197
+          ],
+          "usage": {
+            "prompt_tokens": 288,
+            "completion_tokens": 2,
+            "total_tokens": 290,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 256
+            }
+          },
+          "payloadSha256": "75b5d738790120ee1d3b5becccd30ed601770353bc34302199aaa11340070eef",
+          "metrics": {
+            "locallyFilledBlocks": 0,
+            "tierReadBytes": 29360128,
+            "externalPromptTokens": 256,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 32,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 4,
+            "diskDeliveredBytes": 29360128,
+            "diskStoredBlocks": 0
+          }
+        },
+        {
+          "case": 3,
+          "prefixTokens": 768,
+          "setupSha256": "8f365a5c1e9930d91b3f363c532eeb654354073081f5af9ffe34cec0cad45d19",
+          "start": 578,
+          "seeded": 638,
+          "before": 818,
+          "diskKeys": [
+            "0f78b2292caec066b7922d214cbea7b35d1ab4b1b51bbde88c75d94edec6d0a2",
+            "25f9d6beaf6567703b9dfa4ff1f7c524227c829907009e493747466735874dcc",
+            "50453d4d55ad47f135da8624b580feb391720e752838b8a61d0eb0f6c5e56c36",
+            "69dd1d65effc4e3d400702c23e65cb7d93880b6819d296c509129ed7fdd15d77",
+            "8eea772a03df7d5eceb8dadf401ed95ab738cb3ac4d9a307bcba5301ac557207",
+            "a2434504db263a939d6646122f8ce79d8d2ce66d164ed4dba5d550e7cb8596d1",
+            "a31fbf147e725e9c33a4258c46f8a383379d357e7e96b08fbcddebe6d2b0d63f",
+            "a4ae34e5847348f917831115f9c39e0a471a0b9761ca4bba38252f68fa2bc6be",
+            "afd34008a6b709ef977d94c040a27214212f355418df2efea7a8285dfab84ef2",
+            "c721c7c3a94c7344de325c373598b70b3543976d6a76e23f01fb7cc2f9c673ac",
+            "e08179eb329910fde5729c6c85bbade8bcd54df719cdb085e973e8eee87b43a4",
+            "fa93e1617b3bbd410782181ac4892a06e881f2c17528db326486cb1a3efe167b"
+          ],
+          "ttftNs": 42696664,
+          "elapsedNs": 42931768,
+          "finish": "length",
+          "completionTokens": 2,
+          "outputIds": [
+            13,
+            715
+          ],
+          "usage": {
+            "prompt_tokens": 800,
+            "completion_tokens": 2,
+            "total_tokens": 802,
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cached_tokens": 768
+            }
+          },
+          "payloadSha256": "bb1042cae9a1276bab7505ddb3140d6c8e23fd33725ed42213852f0cd8a74d93",
+          "metrics": {
+            "locallyFilledBlocks": 0,
+            "tierReadBytes": 88080384,
+            "externalPromptTokens": 768,
+            "localRestoredBlocks": 0,
+            "computedPromptTokens": 32,
+            "gpuCachedPromptTokens": 0,
+            "promotionAllocationFailures": 0,
+            "diskDeliveredBlocks": 12,
+            "diskDeliveredBytes": 88080384,
+            "diskStoredBlocks": 0
+          }
+        }
+      ]
+    }
+  ],
+  "jobId": "271604",
+  "adapterSha256": "25e83867c46121b09d0aef7ad90a05c14b741ebd0eaa89a6cfa159ca169915bb",
+  "filesystem": "lustre",
+  "scope": "isolated real Dynamo/vLLM returning probes with native key history",
+  "phase": "complete",
+  "status": "qualified",
+  "leanVerdict": {
+    "details": {
+      "checkedProbes": 16,
+      "restoredDiskBlocks": 64,
+      "restoredDiskBytes": 469762048
+    },
+    "reason": "same_disk_resident_prefix_output_and_measured_prompt_path",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "comparisons": {
+    "256": {
+      "pairsMs": [
+        [
+          33.441202,
+          23.178148
+        ],
+        [
+          32.245228,
+          20.960615
+        ],
+        [
+          32.288236,
+          22.502188
+        ],
+        [
+          29.530767,
+          24.619966
+        ]
+      ],
+      "restoreMedianMs": 32.266732,
+      "skipMedianMs": 22.840168,
+      "pairedChangeMs": -10.024550999999997,
+      "pairsFasterSkippingDisk": 4
+    },
+    "768": {
+      "pairsMs": [
+        [
+          32.703371,
+          21.915133
+        ],
+        [
+          50.503203,
+          22.370748
+        ],
+        [
+          54.145573,
+          23.777356
+        ],
+        [
+          42.696664,
+          21.630495
+        ]
+      ],
+      "restoreMedianMs": 46.5999335,
+      "skipMedianMs": 22.1429405,
+      "pairedChangeMs": -24.599311999999998,
+      "pairsFasterSkippingDisk": 4
+    }
+  },
+  "nativeArchive": "kvcr-g3-returning-turn-271604-raw.tar.gz",
+  "rawSha256": "8ec2c2d266cf056998145a9ed3e91067c8d6ac2fa6f46b0df2635c2750ba0482",
+  "modelRevision": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "runtimeJobId": "268790",
+  "inputManifestSha256": "0c135e862e54a656f338fb5edc7171e3244ef56dca9693057a4d60644ab6f859",
+  "clusterJob": {
+    "cluster": "rhea",
+    "node": "rhea0082",
+    "state": "COMPLETED",
+    "exitCode": "0:0",
+    "account": "coreai_comparch_inferencex",
+    "partition": "backfill"
+  }
+}

@@ -342,6 +342,15 @@ def kvcr_failover_snapshot() -> dict | None:
                           "candidate": all_layers["otherMedianNs"] / 1e6, "change": all_layers["medianPairedPercent"],
                           "note": note,
                           **recorded_receipt(batched_cuda_name)})
+    disk_return_name = f"{KVCR_G3_RETURN}-271604.json"
+    disk_return = campaign_dashboard.read_json(campaign_dashboard.RESULTS / disk_return_name)
+    if disk_return.get("leanVerdict", {}).get("status") == "accepted":
+        measured = disk_return["comparisons"]["768"]
+        followups.append({"title": "Recompute short prefixes on the KVCR disk tier", "stage": "Dynamo/vLLM 768-token returning turn",
+                          "unit": "ms", "stock": measured["restoreMedianMs"], "candidate": measured["skipMedianMs"],
+                          "change": median((skip / restore - 1) * 100 for restore, skip in measured["pairsMs"]),
+                          "note": f"Median paired TTFT change {measured['pairedChangeMs']:+.2f} ms. Identical outputs in all eight pairs.",
+                          **recorded_receipt(disk_return_name)})
     nvme_name = "kvcr-g3-native-nvme.json"
     nvme = campaign_dashboard.read_json(campaign_dashboard.RESULTS / nvme_name)
     if nvme.get("kind") == "kvcr-g3-native-nvme" and nvme.get("verified") and len(nvme.get("crossovers", [])) >= 2:

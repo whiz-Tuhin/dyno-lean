@@ -20,6 +20,7 @@ from . import (archive_kvcr_g2_demand, archive_kvcr_sglang_g3, generated_kvcr_jo
 from .collect_kvcr_engine_calibration import check_archive as check_native_engine_calibration
 from .collect_kvcr_rubin_staged import verify_archive as verify_staged_gpu_archive
 from .collect_kvcr_sglang_graph import verify_archive as verify_sglang_graph_archive
+from .collect_kvcr_g3_returning import verify_archive as verify_g3_returning_archive
 
 
 def _result(status: str, scope: str, summary: str, metrics: dict, sources: list[str], revisions: dict):
@@ -201,6 +202,8 @@ def _kvcr_rubin_staging_check(root: Path) -> dict:
             checked[receipt["jobId"]] = verify_staged_gpu_archive(receipt, compressed, runtime)
         graph = json.loads((results / "kvcr-sglang-graph-g3-271461.json").read_bytes())
         checked[graph["jobId"]] = verify_sglang_graph_archive(results / "kvcr-sglang-graph-g3-271461-raw.tar.gz", graph, runtime)
+        serving = json.loads((results / "kvcr-g3-returning-turn-271604.json").read_bytes())
+        checked[serving["jobId"]] = verify_g3_returning_archive(results / "kvcr-g3-returning-turn-271604-raw.tar.gz", serving, runtime)
     except (OSError, ValueError, KeyError, TypeError, tarfile.TarError, subprocess.SubprocessError) as error:
         return {"status": "failed", "reason": str(error)}
     return {"status": "completed", "checkedJobs": checked}

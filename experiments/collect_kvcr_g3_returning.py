@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from statistics import median
 import subprocess
+import tarfile
 import tempfile
 
 from .campaign_loop import ROOT
@@ -76,7 +77,7 @@ def inspect_rows(files, name, arm):
 def summarize(rounds):
     measured = {}
     for size in sorted(set(PREFIX_LENGTHS)):
-        pairs = [(rounds[left]["rows"][i]["ttftNs"] / 1e6, rounds[right]["rows"][i]["ttftNs"] / 1e6)
+        pairs = [[rounds[left]["rows"][i]["ttftNs"] / 1e6, rounds[right]["rows"][i]["ttftNs"] / 1e6]
                  for left, right in ((0, 1), (3, 2)) for i, prefix in enumerate(PREFIX_LENGTHS) if prefix == size]
         measured[str(size)] = {"pairsMs": pairs, "restoreMedianMs": median(left for left, _ in pairs),
                                "skipMedianMs": median(right for _, right in pairs),
@@ -125,3 +126,19 @@ def inspect(files, job, runtime):
 def collect(state):
     return collect_probe(state, kind=KIND, tag="serving-g3", output_tag="g3-returning", files_to_collect=FILES,
                          result_name="order.txt", check=inspect, success_status="qualified", max_size=4_194_304)
+
+
+def verify_archive(path, receipt, runtime):
+    if hashlib.sha256(path.read_bytes()).hexdigest() != receipt["rawSha256"]:
+        raise ValueError("The archived disk-serving capture changed")
+    with tarfile.open(path, mode="r:gz") as archive:
+        files = {}
+        for member in archive:
+            if member.name not in FILES or member.name in files or not member.isfile() or member.size > 4_194_304:
+                raise ValueError("Unexpected disk-serving evidence member")
+            files[member.name] = archive.extractfile(member).read()
+    job = {"jobId": receipt["jobId"], "inputManifestSha256": receipt["inputManifestSha256"], **receipt["clusterJob"]}
+    checked_receipt = inspect(files, job, runtime)
+    if checked_receipt["status"] != "qualified" or any(receipt.get(key) != value for key, value in checked_receipt.items()):
+        raise ValueError("The published disk comparison differs from the archived observations")
+    return checked_receipt["leanVerdict"]["details"]

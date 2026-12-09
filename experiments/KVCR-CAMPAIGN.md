@@ -296,6 +296,15 @@ The four rounds keep the same 256- and 768-token prefixes and run in restore, re
 
 Job `271517` loaded the model and published the first seed's four DRAM keys. It exited at the first measurement checkpoint because the packet held an older snapshot helper. Job `271604` uses the corrected helper and the same model, offered requests, and treatment. The launcher now checks that interface before starting the model. [Startup and retry receipt](results/kvcr-g3-returning-turn-271517.json)
 
+Job `271604` completed on Vera Rubin with Lustre-backed G3 and the pinned Dynamo/vLLM stack. Lean accepted all **16 probes**. Both policies started with the same disk-resident prefix and produced identical output token IDs in every pair. Restore read 64 blocks totaling **448 MiB** across eight probes. Recompute read zero G3 blocks and was faster in all eight pairs.
+
+| Disk-resident prefix | Restore median TTFT | Recompute median TTFT | Median paired change |
+| --- | ---: | ---: | ---: |
+| 256 tokens | 32.27 ms | 22.84 ms | −10.02 ms |
+| 768 tokens | 46.60 ms | 22.14 ms | −24.60 ms |
+
+These timings cover isolated returning requests on Qwen3-0.6B with key-history capture enabled. The full comparison under offered load should hold disk residency and cache churn fixed, disable history logging after calibration, and measure whether recompute raises GPU contention or changes SLO-qualified goodput. Prefix length, model size, and storage bandwidth can change the tradeoff. [Checked serving result](results/kvcr-g3-returning-turn-271604.json) · [Native metrics and key history](results/kvcr-g3-returning-turn-271604-raw.tar.gz)
+
 ### KVCR read planning for uniform disk slots
 
 The stock read planner reconstructs the disk slots for every piece in each key, then selects the requested pieces. With one disk slot per piece, the layer's position in the layout is already its position in the slot list. Lean proves this for any valid sequence of selected pieces, including a reordered sequence. KVCR still runs its existing matching logic for repeated or missing labels and retains the general planner when pieces occupy different numbers of slots. [Local candidate patch](patches/kvcr-g3-batched-slots.patch) · [Lean theorem](../DynamoVerification/KvcrG3Slots.lean)
