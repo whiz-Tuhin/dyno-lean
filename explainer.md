@@ -566,7 +566,7 @@ Fault    submit A → B setup fails → wait for A          → release and repo
 
 The third line is the correctness test. On two Vera Rubin GPUs the original code released the buffer while read A was still active, so that read could still write after the pool considered the buffer free. The candidate waited. Lean checked the event order and the hardware test compared the copied bytes. An isolated measurement on the same kind of GPU found that two 1 or 4 MiB reads could finish about **48–49% sooner** at the stock 200 µs polling interval. At 16 MiB, the saving was about **1%**. [Native lease test](experiments/results/glm-nixl-native-drain-1523244.json) · [Transport timing](experiments/results/glm-nixl-native-peer-overlap-1523309.json)
 
-The adapter itself has to sort requests by peer and turn each group into a transfer. Job `1523563` includes that work in the timer, then checks that both arms copied the same bytes. Even a fast result here would still need a GLM serving trace to tell us how often real requests have multiple peers and how much of their first-token delay comes from those reads. [Adapter experiment](experiments/PRIORITY-MODELS.md#transfer-failure-before-a-read-lease-is-released)
+The adapter itself has to sort requests by peer and turn each group into a transfer. Rhea job `262859` includes that work in the timer, then checks that both arms copied the same bytes. Even a fast result here would still need a GLM serving trace to tell us how often real requests have multiple peers and how much of their first-token delay comes from those reads. [Adapter experiment](experiments/PRIORITY-MODELS.md#transfer-failure-before-a-read-lease-is-released)
 
 ### Why check the Kimi warmup on two Rubin runs?
 
