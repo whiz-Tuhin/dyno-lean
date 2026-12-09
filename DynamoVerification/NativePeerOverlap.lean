@@ -68,31 +68,53 @@ def summarize (cell : Cell) : List (String × Json) :=
    ("contrasts", toJson (contrasts.map (·.2))),
    ("gainBeyondControlDriftInBothOrders", toJson (contrasts.all fun (saved, _) => saved > Int.ofNat drift))]
 
+structure BackgroundRead where
+  bytesPerPeer : Nat
+  pendingAfterForegroundSubmissions : List Nat
+  exactBytes : Bool
+  events : List KvReadDrain.Event
+  deriving FromJson
+
+private def BackgroundRead.valid (sample : BackgroundRead) (expectedBytes : Nat) : Bool :=
+  let submit := fun id => ("submitted", some id, none)
+  let terminal := fun id => ("terminal", some id, some false)
+  sample.bytesPerPeer == expectedBytes && expectedBytes > 0 && sample.exactBytes &&
+    (sample.events.map fun e => (e.event, e.transfer, e.failed)) == [submit 1, submit 2, terminal 1, terminal 2] &&
+    (sample.pendingAfterForegroundSubmissions == [] || sample.pendingAfterForegroundSubmissions == [1] ||
+     sample.pendingAfterForegroundSubmissions == [2] || sample.pendingAfterForegroundSubmissions == [1, 2])
+
 structure PollTrial where
   pollUs : Nat
   peerOrder : List Nat
   trial : Trial
+  background : Option BackgroundRead := none
   deriving FromJson
 
 structure PollCell where
   bytesPerPeer : Nat
+  backgroundBytesPerPeer : Option Nat := none
   stockControl : List (List PollTrial)
   contrasts : List (List PollTrial)
   deriving FromJson
 
-private def pollFollows (delays peers : List Nat) (trials : List PollTrial) : Bool :=
+private def pollFollows (delays peers : List Nat) (background : Option Nat) (trials : List PollTrial) : Bool :=
   delays.flatMap (List.replicate 7) == trials.map (·.pollUs) && trials.all fun row =>
-    row.peerOrder == peers && row.trial.mode == "overlap" && row.trial.valid && (row.trial.cpuNs.getD 0 > 0)
+    row.peerOrder == peers && row.trial.mode == "overlap" && row.trial.valid && (row.trial.cpuNs.getD 0 > 0) &&
+      match background, row.background with
+      | none, none => true
+      | some expected, some seen => seen.valid expected
+      | _, _ => false
 
 def PollCell.valid (cell : PollCell) : Bool :=
+  let follows := fun delays peers => pollFollows delays peers cell.backgroundBytesPerPeer
   cell.bytesPerPeer > 0 &&
     (match cell.stockControl with
-     | [forward, reverse] => pollFollows [200, 200] [1, 2] forward && pollFollows [200, 200] [2, 1] reverse
+     | [forward, reverse] => follows [200, 200] [1, 2] forward && follows [200, 200] [2, 1] reverse
      | _ => false) &&
     (match cell.contrasts with
      | [ab, ba, reverseBa, reverseAb] =>
-         pollFollows [200, 0] [1, 2] ab && pollFollows [0, 200] [1, 2] ba &&
-         pollFollows [0, 200] [2, 1] reverseBa && pollFollows [200, 0] [2, 1] reverseAb
+         follows [200, 0] [1, 2] ab && follows [0, 200] [1, 2] ba &&
+         follows [0, 200] [2, 1] reverseBa && follows [200, 0] [2, 1] reverseAb
      | _ => false)
 
 def summarizePoll (cell : PollCell) : List (String × Json) :=
@@ -100,6 +122,9 @@ def summarizePoll (cell : PollCell) : List (String × Json) :=
   let cpu := fun (rows : List PollTrial) => median (rows.filterMap (·.trial.cpuNs))
   let stockDrift := cell.stockControl.map fun rows => ((elapsed (rows.take 7) : Int) - elapsed (rows.drop 7)).natAbs
   let maxDrift := stockDrift.foldl max 0
+  let trials := (cell.stockControl ++ cell.contrasts).flatten
+  let active := trials.countP fun row => row.background.any (! ·.pendingAfterForegroundSubmissions.isEmpty)
+  let backgroundEngaged := cell.backgroundBytesPerPeer.isNone || active == trials.length
   let results := cell.contrasts.map fun rows =>
     let stock := rows.filter (·.pollUs == 200)
     let fast := rows.filter (·.pollUs == 0)
@@ -111,8 +136,12 @@ def summarizePoll (cell : PollCell) : List (String × Json) :=
     let passes := saved > Int.ofNat maxDrift && fastCpu * 100 ≤ stockCpu * 105
     (passes, Json.mkObj [("stockMedianNs", toJson stockNs), ("fastMedianNs", toJson fastNs),
       ("savedNs", toJson saved), ("stockCpuMedianNs", toJson stockCpu), ("fastCpuMedianNs", toJson fastCpu)])
-  [("bytesPerPeer", toJson cell.bytesPerPeer), ("trials", toJson ((cell.stockControl ++ cell.contrasts).map List.length).sum),
+  [("bytesPerPeer", toJson cell.bytesPerPeer), ("trials", toJson trials.length),
    ("stockRepeatDriftNs", toJson stockDrift), ("maxStockRepeatDriftNs", toJson maxDrift),
-   ("contrasts", toJson (results.map (·.2))), ("clearsDriftAndCpuGateInBothOrders", toJson (results.all (·.1)))]
+   ("contrasts", toJson (results.map (·.2))),
+   ("clearsDriftAndCpuGateInBothOrders", toJson (backgroundEngaged && results.all (·.1)))] ++
+  (if cell.backgroundBytesPerPeer.isNone then [] else [
+    ("backgroundBytesPerPeer", toJson cell.backgroundBytesPerPeer), ("backgroundActiveTrials", toJson active),
+    ("backgroundFullyEngaged", toJson backgroundEngaged)])
 
 end DynamoVerification.NativePeerOverlap

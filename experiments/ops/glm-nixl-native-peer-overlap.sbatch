@@ -32,6 +32,11 @@ case "$profile" in
     extra+=(--poll-pair)
     result=pool-poll
     ;;
+  poll-contention)
+    test -d "$stage/overlay"
+    extra+=(--poll-contention)
+    result=pool-poll-contention
+    ;;
   *) exit 2 ;;
 esac
 srun --mpi=none --nodes=1 --ntasks=1 --container-image="$image" --no-container-mount-home \

@@ -26,7 +26,8 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_glm_nixl_native_drain import (
     CROSS_HOST_TRACKER as GLM_CROSS_HOST_OVERLAP, PEER_TRACKER as GLM_NATIVE_PEER_OVERLAP,
-    POLL_TRACKER as GLM_POOL_POLL, POOL_TRACKER as GLM_NATIVE_POOL_OVERLAP, TRACKER as GLM_NATIVE_DRAIN,
+    POLL_CONTENTION_TRACKER as GLM_POOL_POLL_CONTENTION, POLL_TRACKER as GLM_POOL_POLL,
+    POOL_TRACKER as GLM_NATIVE_POOL_OVERLAP, TRACKER as GLM_NATIVE_DRAIN,
     WIDE_POOL_TRACKER as GLM_WIDE_POOL_OVERLAP,
 )
 from .collect_cohort_readiness import NAME as COHORT_READINESS
@@ -551,12 +552,18 @@ def snapshot(state: Path) -> dict:
             probe_status += f" · native peer overlap on {overlap_place}, job {job['jobId']} · {status}"
             hardware_checks.append({"title": f"Native NIXL peer overlap on {overlap_place}", "status": status,
                                     "collection": collection, **job})
-        if poll_job := cluster_job(state, GLM_POOL_POLL + ".json"):
-            tracking = read(state / (GLM_POOL_POLL + ".json"))
+        for poll_track, title in (
+            (GLM_POOL_POLL, "Native NIXL peer overlap with different poll delays on Rubin"),
+            (GLM_POOL_POLL_CONTENTION, "Native NIXL peer overlap polling with shared peers on Rubin"),
+        ):
+            poll_job = cluster_job(state, poll_track + ".json")
+            if not poll_job:
+                continue
+            tracking = read(state / (poll_track + ".json"))
             collection = tracking.get("collection")
             status = f"Slurm {poll_job['state'].lower()} · 200 µs vs 0 µs wait after an incomplete NIXL poll"
             if collection == "checked":
-                path = state / GLM_POOL_POLL / poll_job["jobId"] / "result.json"
+                path = state / poll_track / poll_job["jobId"] / "result.json"
                 raw = path.read_bytes() if path.is_file() else b""
                 if hashlib.sha256(raw).hexdigest() == tracking.get("resultSha256"):
                     native = json.loads(raw)
@@ -566,15 +573,22 @@ def snapshot(state: Path) -> dict:
                         shifts = []
                         for cell in native["cells"]:
                             changes_us = [-pair["savedNs"] / 1000 for pair in cell["contrasts"]]
-                            shifts.append(f"{min(changes_us):+.0f} to {max(changes_us):+.0f} µs at "
-                                          f"{cell['bytesPerPeer'] >> 20} MiB")
-                        status = (f"{passed}/{len(native['cells'])} payload sizes cleared repeat drift and the 5% CPU guard · "
+                            label = f"{cell['bytesPerPeer'] >> 20} MiB"
+                            if poll_track == GLM_POOL_POLL_CONTENTION:
+                                if cell.get("backgroundBytesPerPeer"):
+                                    label = (f"with competing reads active in {cell['backgroundActiveTrials']}/"
+                                             f"{cell['trials']} trials")
+                                else:
+                                    label = "without competing reads"
+                            shifts.append(f"{min(changes_us):+.0f} to {max(changes_us):+.0f} µs {label}")
+                        unit = "load conditions" if poll_track == GLM_POOL_POLL_CONTENTION else "payload sizes"
+                        status = (f"{passed}/{len(native['cells'])} {unit} cleared repeat drift and the 5% CPU guard · "
                                   f"{sum(cell['trials'] for cell in native['cells'])} byte-checked transfer trials · "
                                   "elapsed change " + " · ".join(shifts))
-                        poll_job.update(recorded_receipt(f"{GLM_POOL_POLL}-{poll_job['jobId']}.json"))
+                        poll_job.update(recorded_receipt(f"{poll_track}-{poll_job['jobId']}.json"))
             elif collection in ("job_failed", "check_failed"):
                 status += " · runtime or evidence check failed"
-            hardware_checks.append({**poll_job, "title": "Native NIXL peer overlap with different poll delays on Rubin",
+            hardware_checks.append({**poll_job, "title": title,
                                     "cluster": tracking["cluster"], "status": status, "collection": collection})
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"

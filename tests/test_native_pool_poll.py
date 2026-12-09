@@ -58,3 +58,26 @@ class NativePoolPollingTests(unittest.TestCase):
                 destination[field] = changes
                 code, verdict = self.check(cell)
                 self.assertEqual((code, verdict["reason"]), (1, "invalid_native_pool_poll_pair"))
+
+    def test_contended_gain_requires_inflight_background_in_every_trial(self):
+        cell = self.cell()
+        cell["backgroundBytesPerPeer"] = 64 << 20
+        groups = cell["stockControl"] + cell["contrasts"]
+        for group in groups:
+            for row in group:
+                row["background"] = {"bytesPerPeer": 64 << 20, "exactBytes": True,
+                                     "pendingAfterForegroundSubmissions": [1, 2],
+                                     "events": row["trial"]["events"][:4]}
+        code, verdict = self.check(cell)
+        self.assertEqual(code, 0)
+        self.assertEqual(verdict["details"]["backgroundActiveTrials"], 84)
+        self.assertTrue(verdict["details"]["clearsDriftAndCpuGateInBothOrders"])
+        background = groups[0][0]["background"]
+        background["pendingAfterForegroundSubmissions"] = []
+        code, verdict = self.check(cell)
+        self.assertEqual(code, 0)
+        self.assertEqual(verdict["details"]["backgroundActiveTrials"], 83)
+        self.assertFalse(verdict["details"]["clearsDriftAndCpuGateInBothOrders"])
+        background["exactBytes"] = False
+        code, verdict = self.check(cell)
+        self.assertEqual((code, verdict["reason"]), (1, "invalid_native_pool_poll_pair"))

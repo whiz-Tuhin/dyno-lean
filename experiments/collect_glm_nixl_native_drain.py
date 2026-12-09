@@ -24,9 +24,11 @@ CROSS_HOST_TRACKER = "glm-nixl-cross-host-overlap"
 POOL_TRACKER = "glm-nixl-native-pool-overlap"
 WIDE_POOL_TRACKER = "glm-nixl-wide-pool-overlap"
 POLL_TRACKER = "glm-nixl-pool-poll"
+POLL_CONTENTION_TRACKER = "glm-nixl-pool-poll-contention"
 NATIVE_FILES = {TRACKER: "native-drain.json", PEER_TRACKER: "native-peer-overlap.json",
                 CROSS_HOST_TRACKER: "native-cross-host-overlap.json", POOL_TRACKER: "native-pool-overlap.json",
-                WIDE_POOL_TRACKER: "wide-pool-overlap.json", POLL_TRACKER: "pool-poll.json"}
+                WIDE_POOL_TRACKER: "wide-pool-overlap.json", POLL_TRACKER: "pool-poll.json",
+                POLL_CONTENTION_TRACKER: "pool-poll-contention.json"}
 RUBIN_NAMES = {"NVIDIA VR NVL72", "NVIDIA Vera Rubin NVL72"}
 
 
@@ -72,19 +74,22 @@ def check_native(raw, gpus, stage, lean):
 def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transport="rdma"):
     record = json.loads(raw)
     reference = json.loads((ROOT / "experiments/results/glm-nixl-native-drain-1523244.json").read_bytes())
+    contention = kind == POLL_CONTENTION_TRACKER
+    polling = kind in {POLL_TRACKER, POLL_CONTENTION_TRACKER}
+    expected_devices = 4 if contention else 3
     if (record["kind"] != kind or record["schemaVersion"] != 1
             or record["tensorrtLlmVersion"] != reference["tensorrtLlmVersion"]
             or record["bindingSha256"] != reference["bindingSha256"]
             or record["moverSha256"] != MOVER_SHA256
             or sha256((stage / "nixl.py").read_bytes()) != MOVER_SHA256
-            or not qualified_inventory(record, gpus, 3)):
-        raise ValueError("native peer overlap runtime, binding, mover or three-GPU inventory differs")
+            or not qualified_inventory(record, gpus, expected_devices)):
+        raise ValueError("native peer overlap runtime, binding, mover or GPU inventory differs")
     if kind == CROSS_HOST_TRACKER and (record.get("hostCount") != 3 or record.get("batchJobId") != job_id
             or record.get("computeCapabilities") != [[10, 7]] * 3
             or record.get("transport", "rdma") != transport
             or record.get("ucxTls") != {"rdma": "rc", "tcp": "tcp"}[transport] + ",cuda_copy,cuda_ipc,self,sm"):
         raise ValueError("cross-host receipt lacks the sealed three-host Rubin or UCX identity")
-    if kind in (POOL_TRACKER, WIDE_POOL_TRACKER, POLL_TRACKER) and record.get("overlayManifestSha256") != sha256(
+    if (polling or kind in (POOL_TRACKER, WIDE_POOL_TRACKER)) and record.get("overlayManifestSha256") != sha256(
             (stage / "overlay/manifest.json").read_bytes()):
         raise ValueError("native pool receipt does not identify the submitted adapter and mover overlay")
     cells = record.pop("cells")
@@ -93,15 +98,16 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
         if record.get("regionsPerPeer") != 64:
             raise ValueError("wide-pool observations must use 64 descriptor regions per peer")
         sizes = (64, 256, 1024)
-    if kind == POLL_TRACKER:
+    if polling:
         if record.get("regionsPerPeer") != 1:
             raise ValueError("matched polling uses one descriptor region per peer")
-        expected = [(size << 20, None) for size in sizes]
+        expected = [(16 << 20, None, None), (16 << 20, None, 64 << 20)] if contention else [
+            (size << 20, None, None) for size in sizes]
         check_kind, reason = "native-pool-poll", "native_pool_poll_pair_checked"
     else:
-        expected = [(size << 20, poll) for size in sizes for poll in (0, 200)]
+        expected = [(size << 20, poll, None) for size in sizes for poll in (0, 200)]
         check_kind, reason = "native-peer-overlap", "native_peer_overlap_pair_checked"
-    if [(cell["bytesPerPeer"], cell.get("pollUs")) for cell in cells] != expected:
+    if [(cell["bytesPerPeer"], cell.get("pollUs"), cell.get("backgroundBytesPerPeer")) for cell in cells] != expected:
         raise ValueError("native peer overlap cells do not match the sealed comparison")
     verified = []
     with TemporaryDirectory(prefix="dyno-native-peer-overlap-") as temp:
@@ -118,7 +124,7 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
                     pair.get(key, 0) <= 0 for pair in result["contrasts"]
                     for key in ("serialCpuMedianNs", "overlapCpuMedianNs")):
                 raise ValueError("native peer overlap CPU accounting is incomplete")
-            verified.append(result if kind == POLL_TRACKER else {"pollUs": cell["pollUs"], **result})
+            verified.append(result if polling else {"pollUs": cell["pollUs"], **result})
     return {**record, "cells": verified, "rawSha256": sha256(raw)}
 
 
@@ -168,10 +174,17 @@ def collect(state=DEFAULT_STATE, name=TRACKER):
                     raise ValueError("captured input manifest differs from the submitted digest")
                 if int(nodes) != job.get("allocatedNodes", 1):
                     raise ValueError("measured allocation node count differs from the submitted job")
+                if name == POLL_CONTENTION_TRACKER:
+                    previous = json.loads((state / f"{POLL_TRACKER}.json").read_bytes())
+                    if (previous["collection"], previous["jobId"]) != ("checked", job["referenceJobId"]) or (
+                            previous["cluster"] == cluster and previous["node"] == node):
+                        raise ValueError("polling holdout must use a different node from its checked reference job")
                 inputs = (captured[native_file], captured["gpus.csv"].decode(),
                           Path(job["stage"]), ROOT / ".lake/build/bin/dyno-lean")
                 result = check_native(*inputs) if name == TRACKER else check_overlap(
                     *inputs, kind=name, job_id=identifier, transport=job.get("transport", "rdma"))
+                if name == POLL_CONTENTION_TRACKER:
+                    result.update(referenceJobId=job["referenceJobId"], cluster=cluster, allocationNode=node)
             except (KeyError, ValueError, TypeError, OSError) as error:
                 write_json(directory / "failure.json", {"message": str(error)})
                 job.update(collection="check_failed")
@@ -192,6 +205,7 @@ if __name__ == "__main__":
     tracks.add_argument("--pool-overlap", dest="track", action="store_const", const=POOL_TRACKER)
     tracks.add_argument("--wide-pool", dest="track", action="store_const", const=WIDE_POOL_TRACKER)
     tracks.add_argument("--poll-pair", dest="track", action="store_const", const=POLL_TRACKER)
+    tracks.add_argument("--poll-contention", dest="track", action="store_const", const=POLL_CONTENTION_TRACKER)
     args = parser.parse_args()
     while True:
         try:

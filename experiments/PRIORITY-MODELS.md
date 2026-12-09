@@ -120,6 +120,8 @@ Rhea job `263465` passed the byte and completion checks in all **252** trials on
 | 4 MiB | −767 to +245 µs | −20.1% to +98.1% | Inconsistent elapsed time and CPU |
 | 16 MiB | 280 to 3,168 µs | −55.4% to +2.8% | Cleared both checks on this allocation |
 
+The holdout repeats the 16 MiB case on a different Rubin node. A second destination GPU issues fixed 64 MiB reads to each of the same two source GPUs. The quiet and loaded conditions each run 84 trials with both poll delays, both run orders and both peer orders. The loaded comparison requires a native background handle still in progress after both foreground handles have been submitted in every measured trial. Lean checks that both background handles reach success and checks the destination byte receipts. The timed scope stays at the foreground adapter read, and recorded process CPU includes native background work during that interval. This isolates one reproducible source of transfer contention. [Holdout capture and byte checks](glm_nixl_native_peer_overlap.py) · [Private run status](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/lean#live)
+
 | Payload per peer | 0 µs poll | 200 µs poll |
 | --- | ---: | ---: |
 | 64 MiB | 29.1–30.7% | 28.1–29.7% |

@@ -19,6 +19,8 @@ from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256
 SIZES = (1 << 20, 4 << 20, 16 << 20)
 WIDE_POOL_SIZES = (64 << 20, 256 << 20, 1 << 30)
 WIDE_POOL_REGIONS = 64
+CONTENTION_FOREGROUND = 16 << 20
+CONTENTION_BACKGROUND = 64 << 20
 POLL_US = (0, 200)
 TRIALS = 7
 SERIAL = "serial"
@@ -72,11 +74,53 @@ def read_two(agent, requests, mode, poll_ns):
     return elapsed, cpu_elapsed, events
 
 
-def make_trial(agent, local, layouts, peer_values, size, read_pool):
+def read_background(agent, local, layout, sources, peer_values, foreground):
+    size = CONTENTION_BACKGROUND
+    pending, events, observed = [], [], []
+    binding = agent._b
+    with torch.cuda.device(layout.device):
+        local.zero_()
+        torch.cuda.synchronize(layout.device)
+        requests = [transfer(agent, layout, source, index * size, size) for index, source in enumerate(sources)]
+
+    def observe_outstanding():
+        for identifier, handle in pending:
+            try:
+                state = handle.wait(0)
+                if state == binding.TransferState.IN_PROGRESS:
+                    observed.append(identifier)
+            except Exception:
+                # Record the missing observation without interrupting the foreground handle drain.
+                observed.append(0)
+
+    try:
+        with torch.cuda.device(layout.device):
+            for identifier, request in enumerate(requests, 1):
+                pending.append((identifier, agent.agent.submit_transfer_requests(request)))
+                events.append({"event": "submitted", "transfer": identifier})
+        result = foreground(observe_outstanding)
+    finally:
+        with torch.cuda.device(layout.device):
+            failed = drain(pending, binding, 200_000, events)
+            torch.cuda.synchronize(layout.device)
+    exact_bytes = all(bool(torch.all(local[index * size:(index + 1) * size] == peer_values[source.owner]).item())
+                      for index, source in enumerate(sources))
+    if failed or not exact_bytes:
+        raise ValueError("native background read failed its transfer or destination byte check")
+    return result, {"bytesPerPeer": size, "pendingAfterForegroundSubmissions": observed,
+                    "exactBytes": exact_bytes, "events": events}
+
+
+def make_trial(agent, local, layouts, peer_values, size, read_pool, background=None):
     def trial(mode, sources, poll_us):
         local[:2 * size].zero_()
         torch.cuda.synchronize(0)
-        if read_pool is None:
+        background_receipt = {}
+        if background is not None:
+            (elapsed, cpu_elapsed, events), contention = read_background(
+                *background, sources, peer_values, lambda observe: read_pool(mode, sources, size, poll_us, observe))
+            background_receipt["background"] = contention
+        elif read_pool is None:
             requests = [transfer(agent, layouts[0], source, index * size, size)
                         for index, source in enumerate(sources)]
             elapsed, cpu_elapsed, events = read_two(agent, requests, mode, poll_us * 1000)
@@ -87,7 +131,8 @@ def make_trial(agent, local, layouts, peer_values, size, read_pool):
                       for index, source in enumerate(sources))
         if not correct:
             raise ValueError("one of the two native reads left an incorrect destination byte")
-        return {"mode": mode, "elapsedNs": elapsed, "cpuNs": cpu_elapsed, "exactBytes": correct, "events": events}
+        return {"mode": mode, "elapsedNs": elapsed, "cpuNs": cpu_elapsed, "exactBytes": correct, "events": events,
+                **background_receipt}
 
     return trial
 
@@ -105,8 +150,8 @@ def cell(agent, local, layouts, peer_values, size, poll_us, read_pool=None):
     return {"bytesPerPeer": size, "pollUs": poll_us, "serialControl": controls, "contrasts": contrasts}
 
 
-def poll_cell(agent, local, layouts, peer_values, size, read_pool):
-    trial = make_trial(agent, local, layouts, peer_values, size, read_pool)
+def poll_cell(agent, local, layouts, peer_values, size, read_pool, background=None):
+    trial = make_trial(agent, local, layouts, peer_values, size, read_pool, background)
     peers = layouts[1:]
     controls, contrasts = [], []
     ranks = {layout.owner: index for index, layout in enumerate(peers, 1)}
@@ -116,12 +161,23 @@ def poll_cell(agent, local, layouts, peer_values, size, read_pool):
             trial(OVERLAP, sources, poll_us)
 
         def run_pair(order):
-            return [{"pollUs": poll_us, "peerOrder": rank_order, "trial": trial(OVERLAP, sources, poll_us)}
-                    for poll_us in order for _ in range(TRIALS)]
+            samples = []
+            for poll_us in order:
+                for _ in range(TRIALS):
+                    sample = trial(OVERLAP, sources, poll_us)
+                    contention = sample.pop("background", None)
+                    row = {"pollUs": poll_us, "peerOrder": rank_order, "trial": sample}
+                    if contention is not None:
+                        row["background"] = contention
+                    samples.append(row)
+            return samples
 
         controls.append(run_pair((200, 200)))
         contrasts.extend((run_pair(initial), run_pair(initial[::-1])))
-    return {"bytesPerPeer": size, "stockControl": controls, "contrasts": contrasts}
+    result = {"bytesPerPeer": size, "stockControl": controls, "contrasts": contrasts}
+    if background is not None:
+        result["backgroundBytesPerPeer"] = CONTENTION_BACKGROUND
+    return result
 
 
 def main():
@@ -131,18 +187,22 @@ def main():
     profile = parser.add_mutually_exclusive_group()
     profile.add_argument("--wide-pool", action="store_true", help="time 64-region, 64 MiB to 1 GiB pool reads")
     profile.add_argument("--poll-pair", action="store_true", help="compare the polling delay with overlap held on")
+    profile.add_argument("--poll-contention", action="store_true", help="repeat 16 MiB reads with and without shared peers")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if (args.wide_pool or args.poll_pair) and not args.pool_overlay:
+    if (args.wide_pool or args.poll_pair or args.poll_contention) and not args.pool_overlay:
         parser.error("the selected profile requires --pool-overlay")
     mover_source = args.mover.read_bytes()
-    if sha256(mover_source).hexdigest() != MOVER_SHA256 or torch.cuda.device_count() < 3:
-        raise ValueError("expected the pinned GLM NIXL mover and three distinct visible GPUs")
+    devices = 4 if args.poll_contention else 3
+    if sha256(mover_source).hexdigest() != MOVER_SHA256 or torch.cuda.device_count() < devices:
+        raise ValueError(f"expected the pinned GLM NIXL mover and {devices} distinct visible GPUs")
     from tensorrt_llm import tensorrt_llm_transfer_agent_binding as binding
 
     benchmark = "glm-nixl-native-peer-overlap"
     scope = "three GPUs on one host using a pinned NIXL binding and fixture lease"
     sizes = WIDE_POOL_SIZES if args.wide_pool else SIZES
+    if args.poll_contention:
+        sizes = (CONTENTION_FOREGROUND,)
     regions = WIDE_POOL_REGIONS if args.wide_pool else 1
     manifest_digest = None
     if args.pool_overlay:
@@ -155,16 +215,23 @@ def main():
         scope = "pinned pool adapter and NIXL on three GPUs on one host"
         if args.poll_pair:
             benchmark = "glm-nixl-pool-poll"
+        if args.poll_contention:
+            benchmark = "glm-nixl-pool-poll-contention"
+            scope = "pinned pool adapter on one Rubin host with two readers sharing two NIXL source GPUs"
     mover = source_module(mover_source, "dyno_nixl_peer_overlap")
     tag = uuid4().hex
-    tensors = [torch.full((sizes[-1] * (2 if device == 0 else 1),), value, dtype=torch.uint8, device=f"cuda:{device}")
-               for device, value in enumerate((0, 41, 73))]
+    values = (0, 41, 73, 0) if args.poll_contention else (0, 41, 73)
+    lengths = (2 * sizes[-1], sizes[-1], sizes[-1])
+    if args.poll_contention:
+        lengths = (2 * sizes[-1], CONTENTION_BACKGROUND, CONTENTION_BACKGROUND, 2 * CONTENTION_BACKGROUND)
+    tensors = [torch.full((length,), value, dtype=torch.uint8, device=f"cuda:{device}")
+               for device, (length, value) in enumerate(zip(lengths, values, strict=True))]
     with ExitStack() as stack:
         agents, layouts, descriptions = [], [], []
         for device, tensor in enumerate(tensors):
             torch.cuda.synchronize(device)
             with torch.cuda.device(device):
-                agent = mover.NixlMover(f"dyno-overlap-{tag}-{device}", rank=device, world=3,
+                agent = mover.NixlMover(f"dyno-overlap-{tag}-{device}", rank=device, world=devices,
                                          max_ranges=4096 if args.wide_pool else 1)
                 stack.callback(close_agent, agent, device)
                 size = tensor.numel()
@@ -173,19 +240,28 @@ def main():
                 agents.append(agent)
                 layouts.append(layout)
                 descriptions.append(agent.desc())
-        for index, agent in enumerate(agents[1:], 1):
-            with torch.cuda.device(index):
-                agent.add_peer(agents[0].name, descriptions[0])
+        readers = (0, 3) if args.poll_contention else (0,)
+        for producer in (1, 2):
+            with torch.cuda.device(producer):
+                for reader in readers:
+                    agents[producer].add_peer(agents[reader].name, descriptions[reader])
+        for reader in readers:
+            with torch.cuda.device(reader):
+                for producer in (1, 2):
+                    agents[reader].add_peer(agents[producer].name, descriptions[producer])
         with torch.cuda.device(0):
-            for peer, desc in zip(agents[1:], descriptions[1:], strict=True):
-                agents[0].add_peer(peer.name, desc)
             values = {layouts[1].owner: 41, layouts[2].owner: 73}
             read_pool = pool_reader(adapter_source, mover, layouts, agents[0], regions) if args.pool_overlay else None
             cells = []
             for size in sizes:
-                if args.poll_pair:
-                    cells.append(poll_cell(agents[0], tensors[0], layouts, values, size, read_pool))
+                if args.poll_pair or args.poll_contention:
+                    inputs = (agents[0], tensors[0], layouts[:3], values, size, read_pool)
+                    cells.append(poll_cell(*inputs))
                     print(f"Checked matched polling and native bytes for {size} bytes per peer", flush=True)
+                    if args.poll_contention:
+                        cells.append(poll_cell(*inputs, background=(agents[3], tensors[3], layouts[3])))
+                        print(f"Checked matched polling and native bytes with {CONTENTION_BACKGROUND} background bytes per peer",
+                              flush=True)
                 else:
                     for poll_us in POLL_US:
                         cells.append(cell(agents[0], tensors[0], layouts, values, size, poll_us, read_pool))
@@ -196,7 +272,7 @@ def main():
     args.output.write_bytes(json_bytes({
         "kind": benchmark, "schemaVersion": 1,
         "tensorrtLlmVersion": importlib.metadata.version("tensorrt-llm"), "bindingSha256": binding_sha,
-        "moverSha256": MOVER_SHA256, "devices": [torch.cuda.get_device_name(i) for i in range(3)],
+        "moverSha256": MOVER_SHA256, "devices": [torch.cuda.get_device_name(i) for i in range(devices)],
         "scope": scope, "overlayManifestSha256": manifest_digest, "regionsPerPeer": regions,
         "cells": cells,
     }))

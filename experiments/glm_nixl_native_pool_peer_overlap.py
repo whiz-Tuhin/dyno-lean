@@ -31,7 +31,7 @@ def pool_reader(adapter, mover, layouts, agent, regions=1):
     read = native_method(adapter, "KvPoolAdapter", "_read", scope)
     paired = native_method(adapter, "KvPoolAdapter", "_read_with_peer_overlap", scope)
 
-    def run(mode, sources, size, poll_us):
+    def run(mode, sources, size, poll_us, after_pair_submission=None):
         if size % regions:
             raise ValueError("the payload must divide into equal descriptor regions")
         chunk = size // regions
@@ -57,6 +57,8 @@ def pool_reader(adapter, mover, layouts, agent, regions=1):
             handles.append(handle)
             ident = len(handles)
             events.append({"event": "submitted", "transfer": ident})
+            if ident == 2 and after_pair_submission is not None:
+                after_pair_submission()
 
             def wait(timeout):
                 state = handle.wait(timeout)
