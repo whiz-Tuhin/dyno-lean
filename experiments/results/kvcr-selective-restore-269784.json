@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-selective-restore",
+  "slurmJobId": "269784",
+  "runtimeJobId": "268790",
+  "calibrationJobId": "269310",
+  "inputManifestSha256": "fa3a0839365157a45e0187050f8e134e49621e2ca8d50ef1a3f9019c8051f113",
+  "nativeArchiveSha256": "4959a9257f7b27dab2ddd3629fb0fa2fea494babbab68faac4dcd7b37d5413e0",
+  "leanInputSha256": "b936da1f7b594ce64be0579651cb7cc4ac4492d9282365b296bb483b42f9f23e",
+  "scope": "isolated returning probes after matched cache churn",
+  "g2Slots": 512,
+  "leanVerdict": {
+    "details": {
+      "externalPromptTokens": 10240,
+      "probes": 16
+    },
+    "reason": "kvcr_returning_matches",
+    "reward": 1,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "byPrefixTokens": {
+    "256": {
+      "pairs": [
+        {
+          "controlTtftMs": 33.448749,
+          "selectiveTtftMs": 24.423508
+        },
+        {
+          "controlTtftMs": 35.512431,
+          "selectiveTtftMs": 25.518146
+        }
+      ],
+      "medianControlTtftMs": 34.48059,
+      "medianSelectiveTtftMs": 24.970827,
+      "medianPairedTtftChangeMs": -9.509762999999998
+    },
+    "768": {
+      "pairs": [
+        {
+          "controlTtftMs": 35.314646,
+          "selectiveTtftMs": 26.078615
+        },
+        {
+          "controlTtftMs": 37.788272,
+          "selectiveTtftMs": 24.554896
+        }
+      ],
+      "medianControlTtftMs": 36.551459,
+      "medianSelectiveTtftMs": 25.3167555,
+      "medianPairedTtftChangeMs": -11.234703500000002
+    },
+    "1024": {
+      "pairs": [
+        {
+          "controlTtftMs": 38.200924,
+          "selectiveTtftMs": 35.336082
+        },
+        {
+          "controlTtftMs": 41.36761,
+          "selectiveTtftMs": 42.521936
+        },
+        {
+          "controlTtftMs": 37.007773,
+          "selectiveTtftMs": 41.307434
+        },
+        {
+          "controlTtftMs": 33.787307,
+          "selectiveTtftMs": 41.81556
+        }
+      ],
+      "medianControlTtftMs": 37.6043485,
+      "medianSelectiveTtftMs": 41.561497,
+      "medianPairedTtftChangeMs": 2.726993499999999
+    }
+  },
+  "schedulerSha256": "695804984112565fa2401e6c82a9b82562a6fadcd1ffb3dbaccfa96e3ffbb96a",
+  "maxPromptTokens": 800,
+  "returningJobId": "269606"
+}

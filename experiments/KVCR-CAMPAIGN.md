@@ -468,3 +468,13 @@ The follow-up should seed the **same** prefixes in both arms and use vLLM's per-
 Rhea job `269784` compares stock secondary-tier loading with an experimental vLLM scheduler policy. The policy applies an empty secondary-tier filter to prompts of up to **800 input tokens** when KVCR is the sole secondary tier. It honors an explicit tier filter. vLLM can still use its GPU cache and primary host tier, and it continues writing to KVCR. The cutoff follows the two widths tested in job `269606` and the fixed 32-token tail. The 1,024-token prefix is a holdout above that cutoff and should still restore in both arms. [Policy and scope](kvcr_selective_restore.py) · [Pinned vLLM scheduler](https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/distributed/kv_transfer/kv_connector/v1/offloading/scheduler.py)
 
 Four fresh workers run stock, selective, selective, stock. For each width both arms use the same seed, churn and probe tokens. The collector verifies the imported scheduler source digest and policy mode. Lean requires the short probes to change from full G2 restore to recompute, the long probes to retain G2 reuse, and all paired outputs to match. This is an isolated first-token comparison on Qwen3-0.6B. [Qualification checker](../DynamoVerification/KvcrReturningTurn.lean) · [Live dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
+
+Lean accepted all 16 probes. The policy eliminated the four- and twelve-block reads on the 256- and 768-token prefixes, saving 28 and 84 MiB per probe. All eight 1,024-token probes restored 16 blocks each. The paired outputs matched exactly at all three widths.
+
+| Prefix | Stock median first token | Selective median first token | Median paired change |
+| ---: | ---: | ---: | ---: |
+| 256 tokens | 34.48 ms | 24.97 ms | −9.51 ms |
+| 768 tokens | 36.55 ms | 25.32 ms | −11.23 ms |
+| 1,024 tokens | 37.60 ms | 41.56 ms | +2.73 ms |
+
+The short probes improved in both arm orders. The long holdout shows a small timing increase despite matching native reads, and its four paired changes range from −2.86 to +8.03 ms. This leaves the long-tail impact and overall goodput open. The loaded comparison will keep the cutoff frozen, mix all three widths at fixed offered rates, and measure p90 TTFT by width alongside whole-run goodput. The stock-versus-stock control will establish how much long-prefix timing can move with the same setting. [Checked policy result](results/kvcr-selective-restore-269784.json) · [Native run evidence](results/kvcr-selective-restore-269784-raw.tar.gz)
