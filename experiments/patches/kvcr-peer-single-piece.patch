@@ -1,0 +1,29 @@
+--- a/src/kvcr/backends/local_dram_pools.py
++++ b/src/kvcr/backends/local_dram_pools.py
+@@ -333,13 +333,23 @@
+                         continue
+                     return False
+                 requested = [ref.label for ref in destination]
+-                if residency.layout == tuple(requested):
++                available_layout = residency.layout
++                if available_layout == tuple(requested):
+                     refs = available
+                 else:
++                    label_index = residency.indices_by_label
++                    if (
++                        len(requested) == 1
++                        and label_index is not None
++                        and (piece := label_index.get(requested[0])) is not None
++                    ):
++                        # The published index identifies one unambiguous piece.
++                        claims.append((index, residency, (available[piece],)))
++                        continue
+                     indices = _layout_indices(
+-                        residency.layout,
++                        available_layout,
+                         requested,
+-                        indices_by_label=residency.indices_by_label,
++                        indices_by_label=label_index,
+                     )
+                     if indices is None:
+                         if allow_missing:

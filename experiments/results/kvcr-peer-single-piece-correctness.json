@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "cpu": 22,
+  "selection": "named_piece_with_missing or pinless_write_validates or pinless_source_validates or local_source_starts_inline or local_source_waits_for_declared or local_source_retries_after_reader or malformed_start_write",
+  "variants": {
+    "stock": {
+      "sourceSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1",
+      "actualPeerOutput": "...................................                                      [100%]\n35 passed, 94 deselected in 0.32s\n",
+      "localDramOutput": "........................................................................ [ 98%]\n.                                                                        [100%]\n73 passed in 0.35s\n"
+    },
+    "lookup": {
+      "sourceSha256": "b83c14569e028df6fa8b0a0fc1ca8b693502f89bf90ab446d0a71691ee858179",
+      "actualPeerOutput": "...................................                                      [100%]\n35 passed, 94 deselected in 0.31s\n",
+      "localDramOutput": "........................................................................ [ 98%]\n.                                                                        [100%]\n73 passed in 0.35s\n"
+    },
+    "helper": {
+      "sourceSha256": "143dc5504b0b889ce5d07f77394741d10f6d726c3f3303dad4fb52b99c0d8ef0",
+      "actualPeerOutput": "...................................                                      [100%]\n35 passed, 94 deselected in 0.29s\n",
+      "localDramOutput": "........................................................................ [ 98%]\n.                                                                        [100%]\n73 passed in 0.34s\n"
+    }
+  }
+}

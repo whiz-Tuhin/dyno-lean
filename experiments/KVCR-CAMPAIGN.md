@@ -106,11 +106,28 @@ UCX_TLS=self,tcp <kvcr-venv>/bin/python -B -m experiments.kvcr_guard_failover \
 
 This measures recovery and one post-promotion peer read on one CPU host. A serving trial needs a real engine request, a recovering cache owner, and matched offered load to establish time to first token or goodput.
 
+## Guard layout validation
+
+When the Guard builds the live index, it checks each recovered block against the current pool layout. Thousands of blocks can have the same layout. The [layout-cache candidate](patches/kvcr-guard-validated-layouts.patch) remembers already validated layouts during one adoption while preserving each block's slot checks. It stops caching after the seventeenth distinct layout.
+
+The isolated slot-adoption routine improved by 14.4–14.9% with 1–16 repeating layouts. A 64-layout case was flat. The reviewer matched allocator order, source addresses, eviction rankings, and malformed-input behavior. The same candidate reduced the complete adoption phase by 3.25–3.78% in the real-process crossover. The first warm read improved by 1.02–1.99%, within the range seen in the stock control. This makes the change an adoption improvement with an inconclusive peer-read effect. [Differential and routine timings](results/kvcr-guard-layout-cache-screen.json) · [Native failover pairs](results/kvcr-guard-failover-layout-cache.json)
+
+## Peer lookup for a single layer
+
+When a peer asks for one layer of a cached block, KVCR already has an index from unique layer labels to source slots. The [lookup candidate](patches/kvcr-peer-single-piece.patch) uses that mapping directly and keeps existing fallback and claim handling. [Lean's model](../DynamoVerification/KvcrPeerLayout.lean) shows that the indexed lookup chooses the same bytes when the published index agrees with the layout. Its examples cover slot zero, another valid slot, absent labels, and repeated labels. The native claim and wire replays check that assumption against the Python code and check that mixed misses preserve completion and claim accounting.
+
+For requests covering 31 pages with one requested layer out of 64 available layers, median per-run p95 from peer-handler entry to fake NIXL submission went from 80.57 to 69.84 µs. The median paired improvement was 17.96%, with all ten pairs faster. Source-claim p95 fell from 26.76 to 12.35 µs in a separate fixture. A 41-page full-layout control had an inconclusive handler effect. The measured stage ends at the transport call. A real link and an engine workload are needed to estimate serving impact. [Handler pairs](results/kvcr-peer-single-piece-submit.json) · [Claim pairs and 1,705 differential cases](results/kvcr-peer-single-piece-claims.json) · [Correctness checks](results/kvcr-peer-single-piece-correctness.json)
+
+```sh
+PYTHONPATH=<stock>/src:<stock>/tests/unit <kvcr-venv>/bin/python -B \
+  experiments/peer_one_piece_submit_screen.py --candidate <lookup-candidate>
+```
+
 ## Next experiments
 
 | Experiment | What Dyno-Lean checks | What we measure |
 | --- | --- | --- |
-| Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Compare the adoption phase and one verified peer read, including uniform and mixed-layout cases. |
+| Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Profile the remaining adoption time and track how real deployments distribute layout shapes. |
 | Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | Recovery batches yield to pending control commands. A notified guard cannot miss committed work when it goes to sleep. | Publish-to-mirror delay and guard CPU at idle, with single arrivals, and in bursts. |
 | Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Source-lock hold time and request-to-submit p95 for real one-piece deliveries and multi-part controls. |

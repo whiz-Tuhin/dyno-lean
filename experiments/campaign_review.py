@@ -280,6 +280,10 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-journal-native-promotion.json",
         "kvcr-guard-failover-single-view.json",
         "kvcr-guard-failover-stock-control.json",
+        "kvcr-guard-failover-layout-cache.json",
+        "kvcr-guard-layout-cache-screen.json",
+        "kvcr-peer-single-piece-submit.json",
+        "kvcr-peer-single-piece-correctness.json",
         "generated-kvcr-journal.json",
     )]
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
@@ -389,6 +393,13 @@ def receipt_summary(path: Path) -> dict:
         summary.update(blocks=record["blocks"], pairsPerProfile=record["pairCount"],
                        profiles={name: run["metrics"] for name, run in record["runs"].items()},
                        leanVerdict=record["leanVerdict"]["status"])
+    if path.name == "kvcr-peer-single-piece-submit.json":
+        summary.update(scope=record["timedBoundary"], pairs=record["pairs"],
+                       shapes={name: {case: trial[case]["summary"] for case in ("A_A", "A_B")}
+                               for name, trial in record.items() if isinstance(trial, dict) and "A_A" in trial})
+    if path.name == "kvcr-guard-layout-cache-screen.json":
+        summary.update(fullCoreStateMatches=record["fullCoreStateMatches"],
+                       upstreamUnitTests=record["upstreamUnitTests"])
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
                        workspaceFixtureVerdict=record.get("workspaceFixtureVerdict"),

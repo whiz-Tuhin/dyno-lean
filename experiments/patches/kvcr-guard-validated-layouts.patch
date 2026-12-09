@@ -1,0 +1,36 @@
+diff --git a/src/kvcr/backends/local_dram_pools.py b/src/kvcr/backends/local_dram_pools.py
+index c43e38f..627163d 100644
+--- a/src/kvcr/backends/local_dram_pools.py
++++ b/src/kvcr/backends/local_dram_pools.py
+@@ -439,6 +439,9 @@ class _LocalDramPools:
+         seen every block first.
+         """
+         occupied = {pool_name: set() for pool_name in self._regions}
++        # Pool geometry is fixed during adoption. Bound the cache for heterogeneous workloads.
++        validated_layouts: set[tuple[str, ...]] = set()
++        cache_layouts = True
+         for key, record in records.items():
+             residency = record.local_dram
+             if residency is None:
+@@ -463,10 +466,17 @@ class _LocalDramPools:
+                     raise ValueError("invalid local DRAM recovery slots")
+                 labels.add(label)
+                 occupied[pool_name].add(slot)
+-            declaration = self._kvcr._validate_expected_layout(
+-                list(residency.key_layout)
+-            )
+-            if tuple(declaration) != residency.layout:
++            declaration = tuple(residency.key_layout)
++            cacheable = cache_layouts and all(type(label) is str for label in declaration)
++            if not cacheable or declaration not in validated_layouts:
++                declaration = self._kvcr._validate_expected_layout(list(declaration))
++                if cacheable:
++                    if len(validated_layouts) == 16:
++                        # Many distinct shapes: use the ordinary validation path from now on.
++                        cache_layouts = False
++                    else:
++                        validated_layouts.add(declaration)
++            if declaration != residency.layout:
+                 raise ValueError("invalid local DRAM recovery layout")
+             # Byte counts depend on the receiving core's pool geometry.
+             residency._cached_size = None

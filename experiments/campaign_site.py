@@ -124,8 +124,29 @@ def kvcr_failover_snapshot() -> dict | None:
         runs.append({"label": label, "warmRead": measured["killToWarmReadMs"],
                      "fenceAndDrain": measured["fenceAndDrainMs"],
                      "stockControlWarmReadPercent": stock_control["killToWarmReadMs"]["medianPairedPercent"]})
+    followups = []
+    adoption_name = "kvcr-guard-failover-layout-cache.json"
+    adoption = campaign_dashboard.read_json(campaign_dashboard.RESULTS / adoption_name)
+    if adoption.get("leanVerdict", {}).get("status") == "accepted":
+        measured = adoption["runs"]["full-backlog"]["metrics"]["adoptionMs"]
+        followups.append({"title": "Guard layout cache", "stage": "Full-backlog index adoption",
+                          "unit": "ms", "stock": measured["stockMedianMs"],
+                          "candidate": measured["candidateMedianMs"], "change": measured["medianPairedPercent"],
+                          "note": "First peer read was within the observed stock-control range.",
+                          **recorded_receipt(adoption_name)})
+    submit_name = "kvcr-peer-single-piece-submit.json"
+    peer = campaign_dashboard.read_json(campaign_dashboard.RESULTS / submit_name)
+    correctness = campaign_dashboard.read_json(campaign_dashboard.RESULTS / "kvcr-peer-single-piece-claims.json")
+    if peer.get("pairs") == 10 and correctness.get("differential", {}).get("cases") == 1705:
+        measured = peer["31-page-layer"]["A_B"]["summary"]["p95"]
+        followups.append({"title": "Single-layer peer lookup", "stage": "31-page handler p95",
+                          "unit": "µs", "stock": measured["stockNs"] / 1000,
+                          "candidate": measured["otherNs"] / 1000, "change": measured["pairedMedianPercent"],
+                          "note": "The real handler calls a transport fixture. The 41-page control was inconclusive.",
+                          **recorded_receipt(submit_name)})
     return {"blocks": result["blocks"], "pairsPerProfile": result["pairCount"], "runs": runs,
-            "controlUrl": f"{RECEIPT_ROOT}/{control_name}", **recorded_receipt(result_name)}
+            "controlUrl": f"{RECEIPT_ROOT}/{control_name}", "followups": followups,
+            **recorded_receipt(result_name)}
 
 
 def kvcr_journal_snapshot(state: Path) -> dict | None:

@@ -1,0 +1,512 @@
+{
+  "kind": "kvcr-adopt-layout-local-fixture",
+  "cpu": 23,
+  "stockSourceSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1",
+  "candidateSourceSha256": "c37e8410e8b988f8d2dee4c2b31a8d94902ca025a0e378fd3d9e2626aae7eaa8",
+  "checks": [
+    {
+      "case": "normal",
+      "stateSha256": "b10cce38cb24d6a14788f3262ce661319a48e83b3db2464e823c15cff492468a",
+      "error": null
+    },
+    {
+      "case": "multi-pool",
+      "stateSha256": "a59728b0b3de74613ef69ab2db552e6c3605a978cde49ef9505f31ad883eaa12",
+      "error": null
+    },
+    {
+      "case": "duplicate-bare",
+      "stateSha256": "983b723abae9ff45c03f08439e6ff859bdb99b39336bdb396a0ca38658ca8477",
+      "error": null
+    },
+    {
+      "case": "g3-only",
+      "stateSha256": "b04b7bfe2f948fd08a12927a043014c682f12a3f6fa7689512092ecd728702b4",
+      "error": null
+    },
+    {
+      "case": "no-control",
+      "stateSha256": "441dd4cb4fffceca174cab9f3784e6b49d7e8daca692aba5478d0e907b4db50f",
+      "error": null
+    },
+    {
+      "case": "pending-invalidation",
+      "stateSha256": "8f5a91351b99228e46b3c5a52597f21638dbed5b5520b686e86f2e1ff70e9118",
+      "error": null
+    },
+    {
+      "case": "retiring",
+      "stateSha256": "100b527d9265b57708c3df9a03bbcda0ddf05df98b9918033ab6b86c06d80fd0",
+      "error": null
+    },
+    {
+      "case": "wrong-layout",
+      "stateSha256": "72de8bb7f82aa478b7e2b8557c7c6b6add98f5761192499ee7ade5b6033d5ab7",
+      "error": [
+        "ValueError",
+        "invalid local DRAM recovery layout"
+      ]
+    },
+    {
+      "case": "unknown-pool",
+      "stateSha256": "f5efcc3af40ec24f82ca4b48862ab7f270d39f02412fcce2ea2fe189762e2412",
+      "error": [
+        "ValueError",
+        "expected layout must include configured local pools"
+      ]
+    },
+    {
+      "case": "wild-part",
+      "stateSha256": "6a46a4fcc80f7ffd6ae78a4ffea8cdf2af0ed6ac3b8427dc0402ca36cbea3b97",
+      "error": [
+        "ValueError",
+        "expected layout must include configured local pools"
+      ]
+    },
+    {
+      "case": "empty-layout",
+      "stateSha256": "d9675e6e3420f7251e27aef801827765745f6341773d901ac2c403c07fdb54eb",
+      "error": [
+        "ValueError",
+        "expected layout must include configured local pools"
+      ]
+    },
+    {
+      "case": "empty-part",
+      "stateSha256": "005c987ace17cf1ddb2a856ded6e2f3082156a6918eba2ad1df52df939a2caed",
+      "error": [
+        "ValueError",
+        "expected layout must include configured local pools"
+      ]
+    },
+    {
+      "case": "duplicate-part",
+      "stateSha256": "db72661a8951654e5dc5a970ce54d955cb57219b8a44127df6e74b943bd66727",
+      "error": [
+        "ValueError",
+        "block part labels must be unique"
+      ]
+    },
+    {
+      "case": "lookalike",
+      "stateSha256": "99ca2520c6da673c80e0b3763900e6100325208a71530d4a6c73c07e90b2637d",
+      "error": [
+        "ValueError",
+        "expected layout labels must be strings"
+      ]
+    },
+    {
+      "case": "unhashable",
+      "stateSha256": "5b48eb310184a937ff1f1122f800e94733c17ee05a7e21d379a643aa8046273e",
+      "error": [
+        "ValueError",
+        "expected layout labels must be strings"
+      ]
+    },
+    {
+      "case": "missing",
+      "stateSha256": "49c810cbf83075f6a635b2f8f4ad1c9338cea188b57152d100d0a277dd21c1b8",
+      "error": [
+        "TypeError",
+        "'NoneType' object is not iterable"
+      ]
+    },
+    {
+      "case": "duplicate-slot",
+      "stateSha256": "09f9bbc59550b83fdd454a722e959e4aefd1baf995b92a3b11fc021c4e2eb831",
+      "error": [
+        "ValueError",
+        "invalid local DRAM recovery slots"
+      ]
+    },
+    {
+      "case": "duplicate-slot-label",
+      "stateSha256": "81c3c1fbdd31fbb40f72a4bba526a13edf2764a07f17c922f73ecfab4318d377",
+      "error": [
+        "ValueError",
+        "invalid local DRAM recovery slots"
+      ]
+    },
+    {
+      "case": "out-of-range",
+      "stateSha256": "c2dc1193c02038d4dc3469a78cf5d4ab9b70b49289af0afa5f96c5592ee02b04",
+      "error": [
+        "ValueError",
+        "invalid local DRAM recovery slots"
+      ]
+    },
+    {
+      "case": "boolean-slot",
+      "stateSha256": "c692e5cd9ca7838434254ff03e7e6fae29b1ed0175b502ba6fb9d67ee31e42d4",
+      "error": [
+        "ValueError",
+        "invalid local DRAM recovery slots"
+      ]
+    },
+    {
+      "case": "pending",
+      "stateSha256": "be13b39e5ff577facc96bff8fab5c7fcfed9790eb0f1616a00ad7477467fdd66",
+      "error": [
+        "ValueError",
+        "invalid local DRAM recovery slots"
+      ]
+    },
+    {
+      "case": "filling",
+      "stateSha256": "85e7df7877ce55cc134006a944735307153a5ca68dfc4a8e562c24a830b244dc",
+      "error": [
+        "ValueError",
+        "invalid local DRAM recovery slots"
+      ]
+    },
+    {
+      "case": "8192-1-shapes",
+      "stateSha256": "b749264eadc9ab50bc328c9d89af7718bd2d9b47ee1f1ff7ecceb3f889078187",
+      "error": null
+    },
+    {
+      "case": "8192-2-shapes",
+      "stateSha256": "aaabef3b500878d5c8705cb48cf2db2f6f16f6ee9e47edf18d640c5932c04bff",
+      "error": null
+    },
+    {
+      "case": "8192-8-shapes",
+      "stateSha256": "0ee36e860bd997b3bc7e26ba21d0034a4f28ca7173cb2fba2b634198022c51dd",
+      "error": null
+    },
+    {
+      "case": "8192-16-shapes",
+      "stateSha256": "54eb932df4dd7851b9ceb1889d7028ed85bfd190365cdfcbdaffe2954e53bed1",
+      "error": null
+    },
+    {
+      "case": "8192-64-shapes",
+      "stateSha256": "107f900635a830c5e7cd292dff8030e50a711be84841fc62f43785cdae12dd3c",
+      "error": null
+    }
+  ],
+  "timings": [
+    {
+      "shapes": 1,
+      "recoveredRows": 8192,
+      "pairsStockCandidateMs": [
+        [
+          14.657685,
+          12.612995
+        ],
+        [
+          14.651249,
+          12.587388
+        ],
+        [
+          14.788922,
+          12.634261
+        ],
+        [
+          15.071584,
+          12.521647
+        ],
+        [
+          14.736492,
+          12.534863
+        ],
+        [
+          14.841974,
+          12.326227
+        ],
+        [
+          14.911906,
+          12.755412
+        ],
+        [
+          14.979075,
+          12.77122
+        ],
+        [
+          14.581085,
+          12.669701
+        ],
+        [
+          14.928701,
+          12.821964
+        ],
+        [
+          14.88123,
+          12.273549
+        ],
+        [
+          14.742488,
+          12.820598
+        ]
+      ],
+      "medianStockMs": 14.815448,
+      "medianCandidateMs": 12.623628,
+      "medianPairedPct": -14.5154920587653,
+      "wins": 12
+    },
+    {
+      "shapes": 2,
+      "recoveredRows": 8192,
+      "pairsStockCandidateMs": [
+        [
+          15.104641,
+          12.841344
+        ],
+        [
+          15.000042,
+          12.609366
+        ],
+        [
+          14.88246,
+          12.758507
+        ],
+        [
+          14.780105,
+          12.877879
+        ],
+        [
+          14.915312,
+          13.011517
+        ],
+        [
+          14.847558,
+          12.781545
+        ],
+        [
+          14.825803,
+          13.300515
+        ],
+        [
+          15.087158,
+          12.823399
+        ],
+        [
+          15.099057,
+          12.739139
+        ],
+        [
+          15.132164,
+          12.405947
+        ],
+        [
+          14.788767,
+          12.876799
+        ],
+        [
+          14.994141,
+          12.705457
+        ]
+      ],
+      "medianStockMs": 14.9547265,
+      "medianCandidateMs": 12.802472,
+      "medianPairedPct": -14.627817377580975,
+      "wins": 12
+    },
+    {
+      "shapes": 8,
+      "recoveredRows": 8192,
+      "pairsStockCandidateMs": [
+        [
+          15.233784,
+          13.068031
+        ],
+        [
+          15.070282,
+          13.036663
+        ],
+        [
+          15.061947,
+          13.124437
+        ],
+        [
+          15.078103,
+          12.882343
+        ],
+        [
+          15.089783,
+          12.758867
+        ],
+        [
+          14.893778,
+          12.821158
+        ],
+        [
+          15.327531,
+          12.924766
+        ],
+        [
+          15.046529,
+          12.931181
+        ],
+        [
+          15.149995,
+          12.833355
+        ],
+        [
+          14.927854,
+          12.871451
+        ],
+        [
+          15.040536,
+          12.584667
+        ],
+        [
+          14.94647,
+          12.772155
+        ]
+      ],
+      "medianStockMs": 15.066114500000001,
+      "medianCandidateMs": 12.876897,
+      "medianPairedPct": -14.38206215653312,
+      "wins": 12
+    },
+    {
+      "shapes": 16,
+      "recoveredRows": 8192,
+      "pairsStockCandidateMs": [
+        [
+          15.10064,
+          13.268224
+        ],
+        [
+          15.274029,
+          13.10584
+        ],
+        [
+          15.493285,
+          13.103415
+        ],
+        [
+          14.992942,
+          13.039099
+        ],
+        [
+          15.155339,
+          12.900886
+        ],
+        [
+          15.208402,
+          12.893704
+        ],
+        [
+          15.39414,
+          12.871305
+        ],
+        [
+          15.300254,
+          13.145432
+        ],
+        [
+          15.208467,
+          12.841002
+        ],
+        [
+          15.15061,
+          12.853313
+        ],
+        [
+          15.10358,
+          12.934723
+        ],
+        [
+          15.077021,
+          12.837691
+        ]
+      ],
+      "medianStockMs": 15.181870499999999,
+      "medianCandidateMs": 12.917804499999999,
+      "medianPairedPct": -14.864119044900571,
+      "wins": 12
+    },
+    {
+      "shapes": 64,
+      "recoveredRows": 8192,
+      "pairsStockCandidateMs": [
+        [
+          15.389494,
+          15.467529
+        ],
+        [
+          15.325403,
+          15.296079
+        ],
+        [
+          15.689923,
+          15.279453
+        ],
+        [
+          15.175512,
+          15.449875
+        ],
+        [
+          15.153726,
+          15.411908
+        ],
+        [
+          15.649138,
+          15.444092
+        ],
+        [
+          15.416547,
+          15.367811
+        ],
+        [
+          15.237958,
+          15.626874
+        ],
+        [
+          15.246134,
+          15.344411
+        ],
+        [
+          15.333999,
+          15.418844
+        ],
+        [
+          14.931964,
+          15.363962
+        ],
+        [
+          15.469323,
+          15.342219
+        ]
+      ],
+      "medianStockMs": 15.329701,
+      "medianCandidateMs": 15.3898595,
+      "medianPairedPct": 0.5301898198003419,
+      "wins": 5
+    }
+  ],
+  "fullCoreStateMatches": [
+    {
+      "shapes": 1,
+      "rows": 8192,
+      "collisions": 4096,
+      "digest": "74e6cc4ed6278b0a26b6d99d6aeaef0ae174ea141d52a40e50bf551969ff2ff8"
+    },
+    {
+      "shapes": 2,
+      "rows": 8192,
+      "collisions": 4096,
+      "digest": "25f821cbd76f973f3b7bf11ad195e77b698ff6ce4f1a9d32637d2c74e9e52cc8"
+    },
+    {
+      "shapes": 16,
+      "rows": 8192,
+      "collisions": 4096,
+      "digest": "25cc7392e38b36bbb987807be7bc47f311a870b3e00ab05b878e7b16abec1450"
+    },
+    {
+      "shapes": 64,
+      "rows": 8192,
+      "collisions": 4096,
+      "digest": "b11dc07e1d04e89063a6eb57ac2d74ff5d0915faf27a125b692cd348e77ce408"
+    }
+  ],
+  "upstreamUnitTests": {
+    "tests": 102,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}
