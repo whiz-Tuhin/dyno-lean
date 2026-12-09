@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-engine-warmup",
+  "slurmJobId": "269227",
+  "runtimeJobId": "268790",
+  "scope": "Real Dynamo and vLLM Rubin warmup only",
+  "attentionBackend": "TRITON_ATTN",
+  "completedOffers": 20,
+  "completionTokens": 40,
+  "engineState": {
+    "in_flight_ops": 0,
+    "local_g2_total_slots": 1024,
+    "local_g2_free_slots": 934,
+    "local_g2_allocated_slots": 90
+  },
+  "nativeReadyKeys": 90,
+  "nativeEvictions": 0,
+  "measuredPhaseCompleted": false,
+  "failure": "Dynamo HTTP exposition included duplicate in_flight_ops gauge samples",
+  "captureSha256": {
+    "warmup-offers.json": "75a8d27c23da2b0412286e9f36e8f39c59fe279b77e374baa47f07c2e42d5041",
+    "history.log": "32022d523b315ea38ed5ee3e70aa91c8a4122f7e3d0ea1c747c74d0df9265d00",
+    "prometheus/gauge_mostrecent_1576727.db": "c2d144f492341d78b65aab42c935945f36313dc03cc19badbdc509bef421cf29"
+  }
+}

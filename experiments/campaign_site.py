@@ -2170,6 +2170,12 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "Vera Rubin native Triton kernel", "state": "COMPLETED", "collection": "checked",
                                 "status": "Pinned SM107a assembler and exact GPU outputs checked",
                                 **recorded_receipt(triton_probe_name)})
+    kvcr_warmup_name = "kvcr-engine-warmup-269227.json"
+    kvcr_warmup = campaign_dashboard.read_json(campaign_dashboard.RESULTS / kvcr_warmup_name)
+    if kvcr_warmup.get("kind") == "kvcr-engine-warmup" and kvcr_warmup.get("completedOffers") == 20:
+        hardware_checks.append({"title": "Real Dynamo KVCR serving warmup", "state": "COMPLETED", "collection": "checked",
+                                "status": "20 replies · 90 live G2 keys · measured phase pending",
+                                **recorded_receipt(kvcr_warmup_name)})
     pressure_fixture = "kvcr-serving-pressure-qualification.json"
     pressure = campaign_dashboard.read_json(campaign_dashboard.RESULTS / pressure_fixture)
     if pressure.get("kind") == "kvcr-serving-pressure-qualification":

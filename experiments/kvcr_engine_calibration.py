@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.error import URLError
 
 from .kvcr_serving_pressure import HISTORY, read_history, witness
-from .kvcr_smoke import LABEL, SAMPLE, call, metrics
+from .kvcr_smoke import LABEL, SAMPLE, call
 
 WARMUP = 20
 MEASURED = 32
@@ -81,17 +81,20 @@ def phase(base, model, start, count):
         return list(executor.map(submit, range(start, start + count)))
 
 
-def checkpoint(metrics_url, log, output, slots, pids, min_sequence):
+def checkpoint(metrics_dir, log, output, slots, pids, min_sequence):
+    from prometheus_client import CollectorRegistry, generate_latest, multiprocess
+
+    # Dynamo's merged HTTP registry can expose the same worker gauges twice.
+    # Open the isolated directory created for this arm through one registry.
+    registry = CollectorRegistry()
+    multiprocess.MultiProcessCollector(registry, path=str(metrics_dir))
     deadline = time.monotonic() + 100
     previous = None
     since = None
     while time.monotonic() < deadline:
         alive(pids)
-        try:
-            exposition = metrics(metrics_url)
-        except (URLError, TimeoutError, ConnectionError):
-            time.sleep(1)
-            continue
+        exposition = generate_latest(registry).decode()
+        output.with_suffix(".prom").write_text(exposition)
         gauges = g2_gauges(exposition)
         raw = log.read_text() if log.is_file() else ""
         # A concurrent writer may leave a partial tail line between scrapes.
@@ -108,7 +111,6 @@ def checkpoint(metrics_url, log, output, slots, pids, min_sequence):
             if current != previous:
                 previous, since = current, time.monotonic()
             elif current[1] > min_sequence and not gauges["in_flight_ops"] and time.monotonic() - since >= 4:
-                output.with_suffix(".prom").write_text(exposition)
                 result = {"owner": owner, "through": current[1], "allocated": gauges["local_g2_allocated_slots"]}
                 output.with_suffix(".json").write_text(json.dumps({**result, "gauges": gauges}, indent=2) + "\n")
                 return result, raw
@@ -116,15 +118,15 @@ def checkpoint(metrics_url, log, output, slots, pids, min_sequence):
     raise TimeoutError(f"KVCR did not produce a stable drained snapshot: {previous}")
 
 
-def calibrate(profile, base, metrics_url, log, output, pids):
+def calibrate(profile, base, metrics_dir, log, output, pids):
     slots = SLOTS[profile]
     model = wait_model(base, pids)
     warmup = phase(base, model, 0, WARMUP)
     (output / "warmup-offers.json").write_text(json.dumps(warmup, indent=2) + "\n")
-    before, _ = checkpoint(metrics_url, log, output / "before", slots, pids, 0)
+    before, _ = checkpoint(metrics_dir, log, output / "before", slots, pids, 0)
     measured = phase(base, model, WARMUP, MEASURED)
     (output / "measured-offers.json").write_text(json.dumps(measured, indent=2) + "\n")
-    after, raw = checkpoint(metrics_url, log, output / "after", slots, pids, before["through"])
+    after, raw = checkpoint(metrics_dir, log, output / "after", slots, pids, before["through"])
     if before["owner"] != after["owner"]:
         raise ValueError("Native KVCR restarted between snapshots")
     replay = witness(raw, before["owner"]["agent"], slots, before, after, profile == "steadyEviction")
@@ -135,7 +137,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", choices=tuple(SLOTS))
     parser.add_argument("base")
-    parser.add_argument("metrics")
+    parser.add_argument("metrics", type=Path)
     parser.add_argument("history", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("pids", type=int, nargs="+")

@@ -96,7 +96,7 @@ PY
             > "$directory/worker.log" 2>&1 &
         worker=$!
         python3 -B -m experiments.kvcr_engine_calibration "$profile" http://127.0.0.1:19022 \
-            http://127.0.0.1:19023/metrics "$directory/history.log" "$directory" "$frontend" "$worker"
+            "$directory/prometheus" "$directory/history.log" "$directory" "$frontend" "$worker"
         grep -E 'Using.*TRITON_ATTN.*backend|attention[[:space:]]*\|.*\|[[:space:]]*TRITON_ATTN[[:space:]]*\|' \
             "$directory/worker.log" > "$directory/backend.txt" || true
     )
