@@ -184,6 +184,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-gb300-decode-wait-audit.json", "gb300-archived-decode-submission-gaps.json",
         "gb300-archived-decode-device-activity.json", "gb300-qwen8b-native-forward-cadence.json",
         "ergo-sglang-hybrid-window-reuse.json", "ergo-arm64-native-prefill-trace.json",
+        "ergo-prefill-serving-join.json",
         "gb300-scoped-device-timeline-validation.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "kind": "ergo-prefill-serving-join-qualification",
+  "scope": "Release-pinned Python dispatch hook and scripted loopback HTTP. No GPU serving.",
+  "dynamoRevision": "e0c2d9a0f4a47c39638ed2db7953069757df6822",
+  "handlerSha256": "f3593febaf173d8a864845887a04a37e6af62ff48cddc3d1c073c3b5e0a4b0f1",
+  "stagedHandlerSha256": "5a32b2a83f877aef7b3e40afaf3df5a6b6e8f970a4d56d79e4d18d3bf53ab637",
+  "rejectedMutations": {
+    "wrongWorker": true,
+    "wrongNativeRank": true,
+    "duplicateDispatch": true,
+    "missingNativeAttempt": true
+  },
+  "sources": {
+    "planSha256": "6151732e8c44707cef224403638e376fdfbb8101e4d15a3403a53fb80c34c857",
+    "clientSha256": "ff8ada6c921646f116d650d340226aa3967838908488811bb33562089da57b4e",
+    "workerLogSha256": [
+      "970df7af0f69a1c12e7487f2f208b70b9a686f52a4d22167dc3905fcc8c1d005",
+      "31647e329eeac3cf8977194e176a818dc3ca6855eb20301c8981f5db93fef7cb"
+    ]
+  },
+  "leanVerdict": {
+    "details": {
+      "checkedOffers": 2,
+      "fullHitExceedsDevicePrefix": 2,
+      "offersUsingHost": 2
+    },
+    "reason": "ergo_prefill_trace_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

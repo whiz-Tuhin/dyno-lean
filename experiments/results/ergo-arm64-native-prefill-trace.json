@@ -39,7 +39,7 @@
   "patchedFiles": {
     "python/sglang/srt/managers/req.py": "62d63f29278468c721fdf8845ff56909293e228169f35cbe815df8d473887a30",
     "python/sglang/srt/managers/schedule_batch.py": "712fb93e98259213b3795a107e43000d7b3cf4b91cf0c1a336890afda7a98275",
-    "python/sglang/srt/managers/dyno_lean_ergo_prefill.py": "5e60e63debc658b79cfdf2e770712e12dd2f4011bdcdc7e78b51156d444cece7"
+    "python/sglang/srt/managers/dyno_lean_ergo_prefill.py": "50302e8149b67b4e304a8c94c714a2c755a913d96580ace97b72b4458e9bc22b"
   },
   "cpuHook": {
     "expected": {

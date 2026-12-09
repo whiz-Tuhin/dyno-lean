@@ -107,6 +107,19 @@ The staged recorder puts two observations on one native prefill request. It reco
 
 If using the live runtime as the source, use `/sgl-workspace/sglang` as the source root for the staging CLI and its digest-pinned ARM64 image. Pass the checked result as `--oci-evidence`. `--directory` receives an overlay with two updated SGLang source files and the recorder module. The staging CLI checks the original file hashes before producing it. On a dedicated worker, mount those files into the matching package paths and point `DYNO_LEAN_ERGO_PREFILL_TRACE` at JSON containing `scope`, `cacheSalt`, and `maxRecords`. Only enable the recorder for the prefill workers in the diagnostic. The checked CPU fixture reached the two staged call sites with stubbed rank and request state. A real trace still needs an observer off/on/off comparison, load-back duration, and the serving goodput and latency result. [Staging CLI](stage_ergo_prefill_trace.py)
 
+#### Match the same offer at all three layers
+
+The frontend assigns its own request ID and returns it as a stream annotation. Dynamo carries that ID into the prefill context, then the prefill handler creates a separate SGLang request ID. The release-pinned handler hook records the two IDs and the registered endpoint that handled the request. The reducer matches the handler's worker and rank to the frozen placement, then uses the native request ID and rank to join the cache trace. The source fixture used two offers with the same token input and rejected a wrong worker, a wrong native rank, a duplicate dispatch and a missing native attempt. The fixture uses scripted HTTP and does not measure real serving latency. [Checked loopback join](results/ergo-prefill-serving-join.json)
+
+```text
+Frozen offer ID
+     └── client SSE annotation → Dynamo request ID
+              └── prefill handler → SGLang request ID and registered worker
+                       └── engine log → native rank, cache match and prepared prefill
+```
+
+Use `python3 -m experiments.ergo_trace_join stage-handler --source <release-prefill_handler.py> --output <overlay-prefill_handler.py>` to stage the released Dynamo handler alongside the SGLang overlay. `capture --plan <plan.json> --port <frontend-port> --output <client.json>` sends serial token-ID offers to a local diagnostic frontend and records the canonical IDs and output digests. A version 1 `ergo-prefill-offers` plan declares the `model`, diagnostic `cacheSalt`, and registered `scopes`, with `scope`, `workerId`, `dpRank`, `worldRank`, `replicaRank`, and `attentionDpRank` for each prefill worker. Each `offers` entry binds an `offerId` to a `scope`, token-ID `prompt`, `outputTokens`, and an optional `outputSha256` from a matching reference. Use `reduce --plan <plan.json> --client <client.json> --worker-log <prefill.log> --output <receipt.json>` on the captured records. Repeat `--worker-log` for the other prefill workers. Record the namespace and topology from the actual diagnostic deployment so a failed identity join can be diagnosed before interpreting timing. [Capture and reducer](ergo_trace_join.py)
+
 ## MiniMax M4 and M3.1 Flash
 
 The Dynamo discussion explicitly asks for an M4 routing function using Dynamis. MiniMax describes MSA2 sparse attention and MFlashKV, which loads selected KV pages from SSD ahead of consumption. The official M4 repository still lists weights as forthcoming. Verify checkpoint, engine support, and the cache backend on Grace ARM64 before a serving run. [Dynamis M4 thread](https://nvidia.slack.com/archives/C0BFUJBJ0S3/p1796345272749929?thread_ts=1796072477.825489) · [M4 report](https://arxiv.org/abs/2612.11484) · [M4 release status](https://github.com/MiniMax-AI/MiniMax-M4) · [MFlashKV requirements](https://github.com/MiniMax-AI/MFlashKV)

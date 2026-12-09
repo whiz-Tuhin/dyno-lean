@@ -97,9 +97,10 @@ def payloads(args, model: str, count: int, seed: int) -> list[bytes]:
 
 
 def request(conn: http.client.HTTPConnection, payload: bytes, *, on_tokens=None, on_usage=None,
-            deadline_ns: int | None = None, request_id: str | None = None) -> dict:
+            deadline_ns: int | None = None, request_id: str | None = None,
+            extra_headers: dict[str, str] | None = None, capture_server_id: bool = False) -> dict:
     start = time.perf_counter_ns()
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", **(extra_headers or {})}
     if request_id is not None:
         headers["X-Request-Id"] = request_id
     conn.request("POST", "/v1/completions", body=payload, headers=headers)
@@ -111,10 +112,22 @@ def request(conn: http.client.HTTPConnection, payload: bytes, *, on_tokens=None,
     finish = None
     done = False
     output = None
+    server_id = None
+    server_event = False
     for line in iter(response.readline, b""):
         arrival = time.perf_counter_ns()
         if deadline_ns is not None and arrival >= deadline_ns:
             raise TimeoutError("observation window expired during response")
+        if capture_server_id:
+            if line.startswith(b"event:"):
+                server_event = line[6:].strip() == b"request_id"
+            elif line in (b"\n", b"\r\n"):
+                server_event = False
+            elif server_event and line.startswith(b":"):
+                current = json.loads(line[1:].strip())
+                if not isinstance(current, str) or not current or server_id is not None:
+                    raise RuntimeError("invalid or duplicate Dynamo request_id annotation")
+                server_id = current
         if not line.startswith(b"data:"):
             continue
         data = line[5:].strip()
@@ -139,8 +152,10 @@ def request(conn: http.client.HTTPConnection, payload: bytes, *, on_tokens=None,
     end = time.perf_counter_ns()
     if not done or first is None or finish is None or output is None or output <= 0:
         raise RuntimeError(f"incomplete stream: done={done}, finish={finish}, output={output}")
+    if capture_server_id and server_id is None:
+        raise RuntimeError("missing Dynamo request_id annotation")
     return {"ttftNs": first - start, "elapsedNs": end - start, "finish": finish,
-            "completionTokens": output}
+            "completionTokens": output, **({"serverRequestId": server_id} if capture_server_id else {})}
 
 
 def load(port: int, bodies: list[bytes], concurrency: int) -> tuple[int, list[dict]]:

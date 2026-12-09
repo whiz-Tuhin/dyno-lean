@@ -8,6 +8,7 @@ from time import monotonic_ns
 
 
 MARKER = "DYNO_LEAN_ERGO_PREFILL "
+DISPATCH_MARKER = "DYNO_LEAN_ERGO_DISPATCH "
 LOGGER = logging.getLogger(__name__)
 
 
@@ -20,6 +21,15 @@ class PrefillTrace:
                 or not isinstance(self.salt, str) or not self.salt
                 or type(self.remaining) is not int or not 1 <= self.remaining <= 64):
             raise ValueError("Ergo trace requires a scope, a dedicated cache salt and 1–64 records")
+        self.dispatch_remaining = self.remaining
+
+    def dispatched(self, cache_salt, request_id, engine_request_id, worker_id, dp_rank):
+        if self.dispatch_remaining and cache_salt == self.salt:
+            self.dispatch_remaining -= 1
+            LOGGER.info("%s%s", DISPATCH_MARKER, json.dumps({
+                "schemaVersion": 1, "scope": self.scope, "frontendRequestId": request_id,
+                "engineRequestId": engine_request_id, "workerId": worker_id, "dpRank": dp_rank,
+            }, separators=(",", ":")))
 
     def needs(self, req):
         return bool(self.remaining and req.cache_salt == self.salt and req.extend_batch_idx == 0)

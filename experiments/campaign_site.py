@@ -494,6 +494,15 @@ def snapshot(state: Path) -> dict:
         if hook.get("reason") == "ergo_prefill_trace_checked" and hook.get("status") == "accepted":
             status += " · released ARM64 trace checked at two CPU call sites"
             ergo_receipt = trace_name
+        joined_name = "ergo-prefill-serving-join.json"
+        joined = read(campaign_dashboard.RESULTS / joined_name)
+        verdict = joined.get("leanVerdict", {})
+        if (verdict.get("reason") == "ergo_prefill_trace_checked" and verdict.get("status") == "accepted"
+                and verdict.get("details", {}).get("checkedOffers") == 2
+                and joined.get("rejectedMutations") == {"wrongWorker": True, "wrongNativeRank": True,
+                                                        "duplicateDispatch": True, "missingNativeAttempt": True}):
+            status += " · client-to-prefill join passed two loopback offers"
+            ergo_receipt = joined_name
         hardware_checks.append({"title": "Ergo hybrid-window cache reuse qualification",
                                 "status": f"{status} · serving measurement pending",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(ergo_receipt)})
