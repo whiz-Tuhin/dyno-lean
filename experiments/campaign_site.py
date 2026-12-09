@@ -1574,6 +1574,17 @@ def snapshot(state: Path) -> dict:
             race.update(recorded_receipt(reset_scheduler_name))
         hardware_checks.append({"title": "Idle vLLM prefix clear from the scheduler source", "status": detail,
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(reset_scheduler_name)})
+    reset_port_name = "deepseek-v41-rubin-reset-source-port.json"
+    reset_port = read(campaign_dashboard.RESULTS / reset_port_name)
+    if (reset_port.get("kind") == "rubin-vllm-idle-reset-source-port" and reset_port.get("status") == "passed"
+            and len(reset_port.get("checks", {})) == 10 and all(reset_port["checks"].values())
+            and len(reset_port.get("stagedManifestSha256", "")) == 64):
+        detail = "Both scheduler mounts staged and checksummed on Rhea for the verified Rubin image · source checks passed"
+        race = next((row for row in hardware_checks if row.get("title") == "DeepSeek late affinity dispatch race"), None)
+        if race is not None:
+            race["status"] += " · " + detail
+        hardware_checks.append({"title": "Rubin staging for idle vLLM prefix reset", "status": detail,
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(reset_port_name)})
     home_tracking_receipt = "deepseek-v41-affinity-home-tracker.json"
     home_tracking = read(campaign_dashboard.RESULTS / home_tracking_receipt).get("leanVerdict", {})
     if home_tracking.get("reason") == "home_recovery_reports_the_worker_that_served" and home_tracking.get("status") == "accepted":

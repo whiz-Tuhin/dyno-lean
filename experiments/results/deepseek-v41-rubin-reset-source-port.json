@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "kind": "rubin-vllm-idle-reset-source-port",
+  "status": "passed",
+  "imageSha256": "129e810e29106f3466ccbaab3f5820f7f43d1e36303ed56a5813a0cfa5042caf",
+  "imageBytes": 14643625984,
+  "patchSha256": "b4cd760d51ed22659761c274b1b8d6a9736d6a52d021bd263d7b3df2352ab31c",
+  "imageCheckSha256": "c0b0bfe72699b7fc5ba4fa09c2a332b63e3d023bfa8ec6b169b4b01ca7037f1a",
+  "stockSchedulerSha256": "b61fe4a8599fcafd8f35f644326b3926d36fc5aea1b73e9be754785fc1ff86ae",
+  "candidateSchedulerSha256": "411d4ec4fc805febd299721dd096baea83d5eee6188535bf2f4a0842343e0ab5",
+  "checks": {
+    "stockResetChangesLocalCache": true,
+    "stockResetCallsConnectorSeparately": true,
+    "stockResetLeavesPublicationToSchedulerStep": true,
+    "schedulerStepDrainsLocalQueue": true,
+    "schedulerStepPublishesBatch": true,
+    "blockPoolEmitsClear": true,
+    "asyncSchedulerInheritsReset": true,
+    "onlyExpectedMethodChanges": true,
+    "candidateFlushesOnlyAfterSuccessfulLocalReset": true,
+    "candidateLeavesOriginalResetLogic": true
+  },
+  "stage": "/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-rubin-reset-port-411d4ec4fc80",
+  "stagedManifestSha256": "b0b682d2f5ecd72367e762a0fde17cdfe496936d84ee30f95a7769a4246176f7",
+  "imageVerificationJobId": "267590",
+  "scope": "On-cluster patch application, AST comparison, compilation, and staged-source checksum verification. The running budget experiment uses its independently sealed scheduler instrumentation."
+}
