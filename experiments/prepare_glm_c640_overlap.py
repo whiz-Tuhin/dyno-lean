@@ -1,0 +1,120 @@
+"""Prepare an order-balanced serving comparison from the pinned GLM AgentX recipe."""
+
+import argparse
+from copy import deepcopy
+from hashlib import sha256
+import json
+from pathlib import Path, PurePosixPath
+
+import yaml
+
+from .prepare_glm_c640_capture import BASELINE_SHA, MODEL_REVISION, PROFILE_ROOT, check_mount, read_baseline, seal
+from .stage_glm_peer_overlap import ENABLE, stage
+from .stage_glm_prefill_trace import REVISION
+
+
+MODES = {"serial-before": "0", "overlap-first": "1", "overlap-repeat": "1", "serial-after": "0"}
+SNAPSHOT = f"/hf/hub/models--nvidia--GLM-5.3-NVFP4/snapshots/{MODEL_REVISION}"
+ARM_TIME_LIMIT = "02:15:00"
+REFERENCE_STACK = {"inferencex": "32329f7d7f3d72d0f81adc7f9d1b6c8bf0ef26b6",
+                   "srtSlurm": "e2b674a7c3b1b0d01cef607fdeff823a06253b58", "agentxHarness": "1.0.14"}
+
+
+def prepare(args):
+    check_mount(args.mounted_packet)
+    archived = read_baseline(args.baseline)
+    common = deepcopy(archived)
+    common["model"]["hf_snapshot_path"] = SNAPSHOT
+    common.setdefault("slurm", {})["time_limit"] = ARM_TIME_LIMIT
+    common.setdefault("container_mounts", {})[str(args.mounted_packet)] = PROFILE_ROOT
+    env = common["roles"]["prefill"]["env"]
+    env["PYTHONPATH"] = f"{PROFILE_ROOT}/bootstrap" + (f":{args.pythonpath_tail}" if args.pythonpath_tail else "")
+    env["DYNO_LEAN_GLM_TRACE_SCOPE"] = "glm-c640-overlap"
+    configs = {}
+    for phase, mode in MODES.items():
+        config = deepcopy(common)
+        config["roles"]["prefill"]["env"][ENABLE] = mode
+        configs[phase] = config
+
+    args.output.mkdir(parents=True, exist_ok=False)
+    overlay = stage(args.mover, args.adapter, args.output / "overlay")
+    record = {
+        "schemaVersion": 1,
+        "kind": "glm-c640-overlap-serving-packet",
+        "sourceRevision": REVISION,
+        "archivedConfigSha256": BASELINE_SHA,
+        "identity": archived["identity"],
+        "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640},
+        "armTimeLimit": ARM_TIME_LIMIT,
+        "referenceWorkloadStack": REFERENCE_STACK,
+        "orderedArms": list(configs),
+        "prefillOverlapModeByArm": MODES,
+        "mountedPacket": str(args.mounted_packet),
+        "overlaySha256": overlay["overlaySha256"],
+        "comparison": {
+            "primary": "client p90 time to first token",
+            "controls": ["same physical nodes and GPU inventory", "same realized workload and evaluation inputs",
+                         "same loaded serial and overlap code", "both serial controls"],
+            "servingChecks": ["measured-window candidate engagement", "valid AgentX evaluation", "error and output-quality parity",
+                              "inter-token latency and goodput relative to serial variation"],
+        },
+    }
+    return seal(args.output, configs, record)
+
+
+def check_recipes(packet, baseline_path):
+    manifest = json.loads((packet / "packet.json").read_bytes())
+    if (manifest["kind"] != "glm-c640-overlap-serving-packet" or manifest["orderedArms"] != list(MODES)
+            or manifest["prefillOverlapModeByArm"] != MODES):
+        raise ValueError("unexpected c640 comparison or run order")
+    for name, digest in manifest["fileSha256"].items():
+        if not (packet / name).resolve().is_relative_to(packet.resolve()) or sha256(
+                (packet / name).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"sealed serving input differs: {name}")
+    archived = read_baseline(baseline_path)
+    common = None
+    for phase, expected in MODES.items():
+        config = yaml.safe_load((packet / f"{phase}.yaml").read_bytes())
+        env = config["roles"]["prefill"]["env"]
+        if env.pop(ENABLE) != expected:
+            raise ValueError(f"wrong overlap treatment in {phase}")
+        if common is not None and common != config:
+            raise ValueError("only the prefill overlap flag may differ across arms")
+        common = config
+    if common["container_mounts"].pop(manifest["mountedPacket"]) != PROFILE_ROOT:
+        raise ValueError("unexpected mounted overlay location")
+    if "container_mounts" not in archived and not common["container_mounts"]:
+        common.pop("container_mounts")
+    env = common["roles"]["prefill"]["env"]
+    pythonpath = env.pop("PYTHONPATH")
+    if (pythonpath.split(":", 1)[0] != f"{PROFILE_ROOT}/bootstrap"
+            or env.pop("DYNO_LEAN_GLM_TRACE_SCOPE") != "glm-c640-overlap"):
+        raise ValueError("unexpected prefill bootstrap settings")
+    if "PYTHONPATH" in archived["roles"]["prefill"]["env"]:
+        env["PYTHONPATH"] = archived["roles"]["prefill"]["env"]["PYTHONPATH"]
+    if common["model"].pop("hf_snapshot_path") != SNAPSHOT:
+        raise ValueError("the model snapshot is not pinned to the archived revision")
+    if common["slurm"].pop("time_limit") != ARM_TIME_LIMIT:
+        raise ValueError("the arm time limit would differ from the sealed allocation plan")
+    if "time_limit" in archived.get("slurm", {}):
+        common["slurm"]["time_limit"] = archived["slurm"]["time_limit"]
+    if "slurm" not in archived and not common["slurm"]:
+        common.pop("slurm")
+    if common != archived:
+        raise ValueError("serving or workload configuration changed from the archived recipe")
+    return manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("baseline", "mover", "adapter", "output"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--mounted-packet", type=PurePosixPath, required=True)
+    parser.add_argument("--pythonpath-tail", default="")
+    args = parser.parse_args()
+    prepare(args)
+    print(json.dumps(check_recipes(args.output, args.baseline), sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

@@ -12,7 +12,7 @@ import sys
 
 PACKET = Path(__file__).resolve().parents[1]
 MANIFEST_HASH = "__DYNO_LEAN_MANIFEST_SHA256__"
-PATCHED = {
+TRACE_MODULES = {
     "tensorrt_llm._torch.pyexecutor.py_executor": "tensorrt_llm/_torch/pyexecutor/py_executor.py",
     "tensorrt_llm._torch.pyexecutor.kv_pool_adapter": "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py",
     "tensorrt_llm._torch.pyexecutor.connectors.kv_pool": "tensorrt_llm/_torch/pyexecutor/connectors/kv_pool/__init__.py",
@@ -20,6 +20,12 @@ PATCHED = {
 }
 MARKERS = "tensorrt_llm.dyno_lean_glm_prefill"
 PROBE = "tensorrt_llm/dyno_lean_glm_prefill.py"
+OVERLAP_MODULES = {
+    "kv_pool.mover.nixl": "kv_pool/mover/nixl.py",
+    "tensorrt_llm._torch.pyexecutor.kv_pool_adapter": "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py",
+}
+OVERLAP_MODE = os.environ.get("DYNO_LEAN_GLM_PEER_OVERLAP")
+PATCHED = OVERLAP_MODULES if OVERLAP_MODE is not None else TRACE_MODULES
 
 
 class SealedSource(SourceFileLoader):
@@ -35,20 +41,23 @@ class SealedSource(SourceFileLoader):
 
 class Overlay(MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname not in PATCHED and fullname != MARKERS:
+        markers = fullname == MARKERS and OVERLAP_MODE is None
+        if fullname not in PATCHED and not markers:
             return None
         try:
+            if OVERLAP_MODE not in (None, "0", "1"):
+                raise ValueError("the overlap mode must be 0 or 1")
             raw_manifest = (PACKET / "overlay/manifest.json").read_bytes()
             if sha256(raw_manifest).hexdigest() != MANIFEST_HASH:
                 raise ValueError("the overlay manifest differs from the capture packet")
             manifest = json.loads(raw_manifest)
-            relative = PROBE if fullname == MARKERS else PATCHED[fullname]
+            relative = PROBE if markers else PATCHED[fullname]
             replacement_file = PACKET / "overlay" / relative
             replacement = replacement_file.read_bytes()
             digest = sha256(replacement).hexdigest()
             if digest != manifest["overlaySha256"][relative]:
                 raise ValueError("the overlay file differs from its manifest")
-            if fullname == MARKERS:
+            if markers:
                 loader = SealedSource(fullname, str(replacement_file), replacement)
                 from importlib.util import spec_from_file_location
 
@@ -62,13 +71,15 @@ class Overlay(MetaPathFinder):
         except (KeyError, OSError, ValueError) as error:
             # Raising from a targeted import fails the worker. An exception from sitecustomize itself can be ignored.
             raise ImportError(f"GLM capture rejected {fullname}: {error}") from error
-        print("DYNO_LEAN_GLM_IMPORT " + json.dumps({"module": fullname, "sha256": digest, "pid": os.getpid(),
-                                                  "scope": os.environ["DYNO_LEAN_GLM_TRACE_SCOPE"]}),
-              file=sys.stderr, flush=True)
+        receipt = {"module": fullname, "sha256": digest, "pid": os.getpid(),
+                   "scope": os.environ["DYNO_LEAN_GLM_TRACE_SCOPE"]}
+        if OVERLAP_MODE is not None:
+            receipt["overlapMode"] = int(OVERLAP_MODE)
+        print("DYNO_LEAN_GLM_IMPORT " + json.dumps(receipt), file=sys.stderr, flush=True)
         return spec
 
 
-if os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1":
+if os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" or OVERLAP_MODE is not None:
     # The TRT-LLM MPI launcher can forward role environment as literals. Compute the scope inside the worker.
     prefix = os.environ.get("DYNO_LEAN_GLM_TRACE_SCOPE", "glm-c640")
     job = os.environ.get("SLURM_JOB_ID", "local")

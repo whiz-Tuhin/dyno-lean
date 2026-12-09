@@ -482,6 +482,15 @@ def snapshot(state: Path) -> dict:
         overlap_qualification = "glm-peer-overlap-candidate-qualification.json"
         if qualification := read(campaign_dashboard.RESULTS / overlap_qualification):
             probe_status += f" · adapter byte and lease ordering checked with CPU stand-ins in {len(qualification['cases'])} cases"
+        overlap_packet = "glm-c640-overlap-serving-qualification.json"
+        if serving_packet := read(campaign_dashboard.RESULTS / overlap_packet):
+            probe_status += " · four matched serving recipes rendered locally, cluster preflight pending"
+            hardware_checks.append({
+                "title": "GLM c640 matched KV-overlap serving packet",
+                "status": f"{len(serving_packet['orderedArms'])} rendered arms on the archived 48-GPU topology · "
+                          "same overlay and model snapshot across arms · measured-window checks rehearsed",
+                "state": "PREPARED", "collection": "local qualification", **recorded_receipt(overlap_packet),
+            })
         rdma_failure = "glm-nixl-cross-host-rdma-262997-preflight.json"
         if failure := read(campaign_dashboard.RESULTS / rdma_failure):
             hardware_checks.append({"title": "Native NIXL peer overlap across three Rubin hosts with RC",

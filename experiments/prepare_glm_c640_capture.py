@@ -51,35 +51,44 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail):
     return by_phase
 
 
-def prepare(args):
-    if (not args.mounted_packet.is_absolute() or ".." in args.mounted_packet.parts
-            or args.mounted_packet == PurePosixPath("/") or any(c in str(args.mounted_packet) for c in ":,\r\n")):
+def check_mount(mounted_packet):
+    if (not mounted_packet.is_absolute() or ".." in mounted_packet.parts
+            or mounted_packet == PurePosixPath("/") or any(c in str(mounted_packet) for c in ":,\r\n")):
         raise ValueError("the runtime packet must be a dedicated absolute shared-filesystem path")
-    if args.delay_secs < 0 or args.duration_secs <= 0:
-        raise ValueError("the launch-relative profile window must have nonnegative delay and positive duration")
-    configs = recipes(read_baseline(args.baseline), args.mounted_packet, args.delay_secs, args.duration_secs,
-                      args.pythonpath_tail)
-    args.output.mkdir(parents=True, exist_ok=False)
-    stage(args.source, args.output / "overlay")
-    manifest_hash = sha256((args.output / "overlay/manifest.json").read_bytes()).hexdigest()
-    bootstrap = args.output / "bootstrap"
+
+
+def seal(output, configs, record):
+    manifest_hash = sha256((output / "overlay/manifest.json").read_bytes()).hexdigest()
+    bootstrap = output / "bootstrap"
     bootstrap.mkdir()
     module = Path(__file__).with_name("glm_prefill_bootstrap.py").read_text()
     module = module.replace("__DYNO_LEAN_MANIFEST_SHA256__", manifest_hash)
     compile(module, "sitecustomize.py", "exec")
     (bootstrap / "sitecustomize.py").write_text(module)
     for phase, config in configs.items():
-        (args.output / f"{phase}.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
-    hashes = {path.relative_to(args.output).as_posix(): sha256(path.read_bytes()).hexdigest()
-              for path in sorted(args.output.rglob("*")) if path.is_file()}
-    result = {"schemaVersion": 1, "kind": "glm-c640-capture-packet", "sourceRevision": REVISION,
+        (output / f"{phase}.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
+    hashes = {path.relative_to(output).as_posix(): sha256(path.read_bytes()).hexdigest()
+              for path in sorted(output.rglob("*")) if path.is_file()}
+    result = {**record, "fileSha256": hashes}
+    (output / "packet.json").write_bytes(json_bytes(result))
+    (output / "inputs.sha256").write_text("".join(f"{digest}  {path}\n" for path, digest in hashes.items()))
+    return result
+
+
+def prepare(args):
+    check_mount(args.mounted_packet)
+    if args.delay_secs < 0 or args.duration_secs <= 0:
+        raise ValueError("the launch-relative profile window must have nonnegative delay and positive duration")
+    configs = recipes(read_baseline(args.baseline), args.mounted_packet, args.delay_secs, args.duration_secs,
+                      args.pythonpath_tail)
+    args.output.mkdir(parents=True, exist_ok=False)
+    stage(args.source, args.output / "overlay")
+    record = {"schemaVersion": 1, "kind": "glm-c640-capture-packet", "sourceRevision": REVISION,
               "archivedConfigSha256": BASELINE_SHA, "identity": configs["stock-before"]["identity"],
               "phases": list(PHASES), "mountedPacket": str(args.mounted_packet),
               "profileDelaySecs": args.delay_secs, "profileDurationSecs": args.duration_secs,
-              "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}, "fileSha256": hashes}
-    (args.output / "packet.json").write_bytes(json_bytes(result))
-    (args.output / "inputs.sha256").write_text("".join(f"{digest}  {path}\n" for path, digest in hashes.items()))
-    return result
+              "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}
+    return seal(args.output, configs, record)
 
 
 def main():

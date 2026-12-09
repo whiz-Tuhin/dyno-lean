@@ -1,0 +1,55 @@
+{
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "armTimeLimit": "02:15:00",
+  "changedSourceRejected": true,
+  "kind": "glm-c640-overlap-serving-qualification",
+  "measurementScope": "local recipe render and simulated runtime-readback data",
+  "nativeClusterPreflight": "pending",
+  "orderedArms": [
+    "serial-before",
+    "overlap-first",
+    "overlap-repeat",
+    "serial-after"
+  ],
+  "overlayManifestSha256": "6e4abe01c5d4dc95794663e7ca21b2c143048872145fdc78608e7bd1c4609e5a",
+  "packetInputsSha256": "1429055b85181c90d7a106b828e613de29ca7098a05b9c9845f83329bdd6d148",
+  "readbackFixture": {
+    "candidatePairs": 32,
+    "checkedHosts": 4,
+    "checkedRanks": 16,
+    "serialPairs": 0,
+    "unengagedCandidateRejected": true,
+    "wrongTreatmentRejected": true
+  },
+  "recipeRuntimeIdentity": {
+    "container": {
+      "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4"
+    },
+    "frameworks": {
+      "dynamo": "1.7.0.dev20261030",
+      "tensorrt_llm": "1.4.0rc5.dev202612011737"
+    },
+    "model": {
+      "repo": "nvidia/GLM-5.3-NVFP4",
+      "revision": "e3b8f9f2fad29727dfa95e766c5cac18ea1414bf"
+    }
+  },
+  "referenceWorkloadStack": {
+    "agentxHarness": "1.0.14",
+    "inferencex": "32329f7d7f3d72d0f81adc7f9d1b6c8bf0ef26b6",
+    "srtSlurm": "e2b674a7c3b1b0d01cef607fdeff823a06253b58"
+  },
+  "renderedScriptSha256": {
+    "overlap-first": "4ebd549835dbb6c4baf1de0af97bb2716550b1dab92a6005e1d6804f84aaf049",
+    "overlap-repeat": "8b1a114a50db51b1ee90ec5a8cd9feaddd52cdc49614a1b57d0593f425092ff3",
+    "serial-after": "c5a02444f5d0a5357313d7972e04bf4bcec444d78d7afea09fa6695f80367a4d",
+    "serial-before": "35a0612e4782dcf74a0b6f6d861ff44552d07983b1d1ddc19c5371165b7fdc7a"
+  },
+  "sameOverlayBothModes": true,
+  "schemaVersion": 1,
+  "servingRuns": 0
+}
