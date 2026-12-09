@@ -842,6 +842,18 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    sandbox_receipt = "sandbox-receipt-lean.json"
+    sandbox = read(campaign_dashboard.RESULTS / sandbox_receipt)
+    sandbox_verdict = sandbox.get("proof", {}).get("verdict", {})
+    if sandbox.get("scope") == "CPU fixture" and sandbox_verdict.get("status") == "accepted":
+        details = sandbox_verdict["details"]
+        hardware_checks.append({
+            "title": "Dynamo Sandbox verdict recovery",
+            "state": "COMPLETED", "collection": "Local CPU fixture checked in Lean",
+            "status": (f"{details['operations']} modeled operations matched SQLite · "
+                       f"{details['lostReplies']} lost replies recovered without restarting the verifier"),
+            **recorded_receipt(sandbox_receipt),
+        })
     scala_numa = "scala-rhea-numa-272606.json"
     scala = read(campaign_dashboard.RESULTS / scala_numa)
     if scala.get("leanVerdict", {}).get("reason") == "scala_numa_pair_accounting_checked":

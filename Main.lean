@@ -25,6 +25,7 @@ import DynamoVerification.KvcrOutputIsolation
 import DynamoVerification.AffinityEngineAncestry
 import DynamoVerification.AffinityResetWire
 import DynamoVerification.RubinBudgetCrossover
+import DynamoVerification.SandboxReceipt
 
 open Lean DynamoVerification.Artifact
 
@@ -93,6 +94,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-kvcr-output-isolation <receipt.json>" ++
   " | dyno-lean check-kvcr-eviction-claim <receipt.json>" ++
   " | dyno-lean check-kvcr-tier-metadata <receipt.json>" ++
+  " | dyno-lean generate-sandbox-receipt-tests | dyno-lean check-sandbox-receipt <capture.json>" ++
   " | dyno-lean generate-slot-tests <depth> | dyno-lean generate-slot-routing-tests <depth>"
 
 private def readFile (path : String) : IO (Except String String) := do
@@ -228,6 +230,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkEvictionClaim
   | ["check-kvcr-tier-metadata", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrTierMetadata.check
+  | ["check-sandbox-receipt", path] =>
+    return (← readArtifact path).map DynamoVerification.SandboxReceipt.check
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap
   | ["check-native-pool-poll", path] => return (← readArtifact path).map checkNativePoolPoll
   | ["check-glm-serving-overlap", path] => return (← readArtifact path).map checkGlmServingOverlap
@@ -305,6 +309,9 @@ def main (args : List String) : IO UInt32 := do
     return 0
   if args == ["generate-kvcr-g2-allocation-tests"] then
     IO.println DynamoVerification.KvcrG2Allocation.plans.compress
+    return 0
+  if args == ["generate-sandbox-receipt-tests"] then
+    IO.println (toJson DynamoVerification.SandboxReceipt.plans).compress
     return 0
   if let ["generate-slot-tests", text] := args then
     if let some depth := text.toNat? then

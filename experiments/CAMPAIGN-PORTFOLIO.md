@@ -26,6 +26,17 @@ The registered interface is `python3 -B -m experiments.campaign_portfolio --chec
 
 The shared-resource bound uses `check-resource-floor` to verify the byte and rate arithmetic for the SCALA experiment. The rate ceiling and the workload are explicit inputs. The proof says that moving the declared bytes at or below that rate takes at least the computed time. Reanalyzing the archived runs leaves the physical transfer rate and the attribution of copy wait as empirical questions.
 
+## Dynamo Sandbox verdict recovery
+
+If a tool verifier finishes and the response disappears, submitting the same request can either start the verifier again or recover the result already saved for that run. In the original CPU fixture, response-only retry started verification twice. Both a durable file and a SQLite receipt store completed the same verification once.
+
+The current portfolio check generates two operation sequences in Lean, one for a passing verdict and one for a failing verdict. It runs the sequences against the existing local SQLite prototype and checks all 24 observations against the model, including reads from a fresh process. The checks cover lost replies, another scope using the same run ID, changed inputs, and retry after an evaluator failure before commit. The proof shows that retrying a committed result with the same identity returns that result with zero additional verifier starts in the model. The trace replay checks that the local prototype behaved that way in these sequences. A live Sandbox service and shared-store recovery still need their own measurements. [Model and proof](../DynamoVerification/SandboxReceipt.lean) · [Checked CPU capture](results/sandbox-receipt-lean.json)
+
+```bash
+lake build dyno-lean
+python3 -B -m experiments.campaign_portfolio --check sandbox
+```
+
 ## SCALA locality on Rubin
 
 Rhea job `272606` served Kimi K3 through SGLang and SCALA on the same eight Rubin GPUs across two nodes. The local-placement arm completed first, then the fresh second server deliberately bound SCALA's host memory to the opposite NUMA node. The client measured **2,829 versus 146 output tokens/s** in the window where all 48 requests were decoding. The native engine logged **2,813 versus 146 tokens/s** in its final steady decode windows. Each arm reported 511 full batches and the same **5.48 GB per decode program** of host-to-device transfer from the sampled rank. Lean checked all eight rank placement readbacks, the matched decode accounting, and independent client and engine rates. [Checked diagnostic](results/scala-rhea-numa-272606.json) · [Original run record](../../submissions-context/tasks/research/runs/2026-12-09-scala-k3-rhea/RUN.md)

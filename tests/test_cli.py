@@ -32,6 +32,25 @@ def expiry_trace():
 
 
 class DynoLeanTests(unittest.TestCase):
+    def test_sandbox_receipt_replay_rejects_duplicate_work_and_scope_leaks(self):
+        archive = ROOT / "experiments/results/sandbox-receipt-lean.json"
+        capture = json.loads(archive.read_text())["proof"]["capture"]
+        code, verdict = self.check("check-sandbox-receipt", capture)
+        self.assertEqual((code, verdict["status"], verdict["details"]["operations"]), (0, "accepted", 24))
+
+        run = capture["runs"][0]
+        retry = run["observations"][6]
+        retry["verifierStarts"] = 1
+        code, verdict = self.check("check-sandbox-receipt", capture)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(verdict["status"], "rejected")
+        retry["verifierStarts"] = 0
+
+        run["observations"][3] = retry.copy()
+        code, verdict = self.check("check-sandbox-receipt", capture)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(verdict["status"], "rejected")
+
     def test_hard_affinity_checks_workers_turns_and_completion_accounting(self):
         workers = [2**63 + 3, 2**64 - 1]
         turns = [{"firstWorkerId": worker, "returnWorkerId": worker} for worker in workers] * 2

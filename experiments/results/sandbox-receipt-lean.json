@@ -1,0 +1,508 @@
+{
+  "status": "completed",
+  "scope": "CPU fixture",
+  "summary": "Four local tests passed. Lean matched 24 receipt operations, including reply loss after commit and retry with changed inputs. The captured comparison reports 2 verifier starts for response-only retry and 1 for the receipt store.",
+  "metrics": {
+    "tests_run": [
+      "test_duplicate_local_requests_share_one_verdict",
+      "test_evaluator_exception_leaves_the_run_available_for_retry",
+      "test_failed_verification_is_preserved_and_changed_inputs_are_refused",
+      "test_response_loss_recovers_verdict_without_repeating_evaluator"
+    ],
+    "tests_passed": 4,
+    "tests_skipped": 0,
+    "expected_tests": 4,
+    "captured_verifier_starts_after_response_loss": {
+      "response_only": 2,
+      "durable_file": 1,
+      "receipt_store": 1
+    },
+    "receipt_retry_reuses_committed_verdict": true,
+    "production_integration_measured": false,
+    "lean_receipt_replay": {
+      "lostReplies": 2,
+      "operations": 24,
+      "scenarios": 2,
+      "totalVerifierStarts": 6
+    }
+  },
+  "sources": [
+    "submissions-context/tasks/benchmarks/cross-benchmark/dynamo-agent-showcase/test_verify_receipt.py",
+    "submissions-context/tasks/benchmarks/cross-benchmark/dynamo-agent-showcase/verify_receipt.py",
+    "submissions-context/tasks/benchmarks/cross-benchmark/dynamo-agent-showcase/verify_fixture.py",
+    "submissions-context/tasks/benchmarks/cross-benchmark/dynamo-agent-showcase/evidence/verifier-recovery.json",
+    "dyno-lean/DynamoVerification/SandboxReceipt.lean",
+    "dyno-lean/experiments/sandbox_receipt_capture.py"
+  ],
+  "revisions": {
+    "verify_fixture_sha256": "d05dfb3b53c165fa4d903d20d168c94275c23de771a8360077a7b086611e53ad",
+    "verify_receipt_sha256": "54ce6c7f9d34623a17e213a107fb2717f3708377dc598196c8a6deef63ff2e7d",
+    "test_verify_receipt_sha256": "4f5d0a0fa6bca0cb4082c19e8ca11a1bf7900169716f32c15677dc81b3f89c7c",
+    "verifier_recovery_evidence_sha256": "73de846ec431bae7cefbba6798de85fbd774e9419555987ba305aca103ed98ed"
+  },
+  "proof": {
+    "capture": {
+      "schemaVersion": 1,
+      "kind": "sandbox-receipt",
+      "runs": [
+        {
+          "plan": [
+            {
+              "action": "lookup",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "loseReply",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-b"
+              }
+            },
+            {
+              "action": "submit",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "submit",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "failBeforeCommit",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-2",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-2",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "submit",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-2",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-2",
+                "scope": "tenant-a"
+              }
+            }
+          ],
+          "observations": [
+            {
+              "reply": "missing",
+              "receipt": null,
+              "verifierStarts": 0
+            },
+            {
+              "reply": "lost",
+              "receipt": null,
+              "verifierStarts": 1
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-1"
+                },
+                "candidate": "fix",
+                "status": "verified",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 0
+              },
+              "verifierStarts": 0
+            },
+            {
+              "reply": "missing",
+              "receipt": null,
+              "verifierStarts": 0
+            },
+            {
+              "reply": "conflict",
+              "receipt": null,
+              "verifierStarts": 0
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-1"
+                },
+                "candidate": "fix",
+                "status": "verified",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 0
+              },
+              "verifierStarts": 0
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-1"
+                },
+                "candidate": "fix",
+                "status": "verified",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 0
+              },
+              "verifierStarts": 0
+            },
+            {
+              "reply": "unavailable",
+              "receipt": null,
+              "verifierStarts": 1
+            },
+            {
+              "reply": "missing",
+              "receipt": null,
+              "verifierStarts": 0
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-2"
+                },
+                "candidate": "unchanged",
+                "status": "failed",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 1
+              },
+              "verifierStarts": 1
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-1"
+                },
+                "candidate": "fix",
+                "status": "verified",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 0
+              },
+              "verifierStarts": 0
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-2"
+                },
+                "candidate": "unchanged",
+                "status": "failed",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 1
+              },
+              "verifierStarts": 0
+            }
+          ]
+        },
+        {
+          "plan": [
+            {
+              "action": "lookup",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "loseReply",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-b"
+              }
+            },
+            {
+              "action": "submit",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "submit",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "failBeforeCommit",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-2",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-2",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "submit",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-2",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "unchanged",
+              "key": {
+                "runId": "run-1",
+                "scope": "tenant-a"
+              }
+            },
+            {
+              "action": "lookup",
+              "candidate": "fix",
+              "key": {
+                "runId": "run-2",
+                "scope": "tenant-a"
+              }
+            }
+          ],
+          "observations": [
+            {
+              "reply": "missing",
+              "receipt": null,
+              "verifierStarts": 0
+            },
+            {
+              "reply": "lost",
+              "receipt": null,
+              "verifierStarts": 1
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-1"
+                },
+                "candidate": "unchanged",
+                "status": "failed",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 1
+              },
+              "verifierStarts": 0
+            },
+            {
+              "reply": "missing",
+              "receipt": null,
+              "verifierStarts": 0
+            },
+            {
+              "reply": "conflict",
+              "receipt": null,
+              "verifierStarts": 0
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-1"
+                },
+                "candidate": "unchanged",
+                "status": "failed",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 1
+              },
+              "verifierStarts": 0
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-1"
+                },
+                "candidate": "unchanged",
+                "status": "failed",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 1
+              },
+              "verifierStarts": 0
+            },
+            {
+              "reply": "unavailable",
+              "receipt": null,
+              "verifierStarts": 1
+            },
+            {
+              "reply": "missing",
+              "receipt": null,
+              "verifierStarts": 0
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-2"
+                },
+                "candidate": "fix",
+                "status": "verified",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 0
+              },
+              "verifierStarts": 1
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-1"
+                },
+                "candidate": "unchanged",
+                "status": "failed",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 1
+              },
+              "verifierStarts": 0
+            },
+            {
+              "reply": "returned",
+              "receipt": {
+                "key": {
+                  "scope": "tenant-a",
+                  "runId": "run-2"
+                },
+                "candidate": "fix",
+                "status": "verified",
+                "baselineReproduced": true,
+                "baselineExitCode": 1,
+                "candidateExitCode": 0
+              },
+              "verifierStarts": 0
+            }
+          ]
+        }
+      ]
+    },
+    "verdict": {
+      "details": {
+        "lostReplies": 2,
+        "operations": 24,
+        "scenarios": 2,
+        "totalVerifierStarts": 6
+      },
+      "reason": "Local sandbox receipt traces match the scoped retry model",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "checkerSha256": "6f35d451407e03dd394eb389d3f15ffacdcd43dc1ddab3c4925adfefdcfda9d6"
+  }
+}

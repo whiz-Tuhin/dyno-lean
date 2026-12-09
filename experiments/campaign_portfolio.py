@@ -84,6 +84,19 @@ def check_digest(track: str) -> str:
     if track == "scala":
         for source in ("DynamoVerification/ResourceFloor.lean", "DynamoVerification/Artifact.lean", "Main.lean"):
             digest.update((ROOT / source).read_bytes())
+    if track == "sandbox":
+        from experiments.portfolio_tools import SHOWCASE
+
+        for source in ("DynamoVerification/SandboxReceipt.lean", "DynamoVerification/Artifact.lean",
+                       "Main.lean", "experiments/sandbox_receipt_capture.py"):
+            digest.update((ROOT / source).read_bytes())
+        for name in ("verify_fixture.py", "verify_receipt.py", "test_verify_receipt.py",
+                     "evidence/verifier-recovery.json"):
+            source = ROOT.parent / SHOWCASE / name
+            try:
+                digest.update(source.read_bytes())
+            except FileNotFoundError:
+                digest.update(f"missing:{name}".encode())
     if track == "kvcr":
         for source in ("experiments/generated_kvcr_journal.py", "DynamoVerification/GeneratedKvcrJournal.lean",
                        "experiments/kvcr_peer_partial_claims.py", "DynamoVerification/KvcrPeerPartialClaims.lean",

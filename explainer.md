@@ -748,11 +748,11 @@ flowchart LR
 | --- | --- | --- |
 | SCALA | Several copies share a link with a fixed total byte rate. | The Lean certificate checks a lower bound of **81.252 ms** to move about 28 GB across a 345 GB/s link. One archived client estimate was 84.100 ms. The bound depends on the bytes assigned to that link and its capacity. |
 | Atrium | A directory says who owns the main copy of each cache object as it moves. | A deterministic simulator replay recorded 3,147 main-copy handoffs and 2,735 snapshot hits over 3,031 requests. Those scenario counts describe the tested model, and motivate measuring real memory and latency next. |
-| Dynamo Sandbox | A tool computes a verdict, saves it, and the reply is lost. | In the CPU fixture, a durable receipt let the retry recover the same verdict with **one verifier start**. Response-only retry started it twice. The test checks recovery semantics in the fixture. |
+| Dynamo Sandbox | A tool computes a verdict, saves it, and the reply is lost. | In the CPU fixture, a durable receipt let the retry recover the same verdict with **one verifier start**. Response-only retry started it twice. Lean generated and checked 24 operations against the local SQLite prototype, including same-run recovery and rejection of changed inputs. |
 | ARX | Two tool-placement setups should produce the same observable answers. | Archived Firecracker runs had zero failed sessions and two differing matched outcomes at each of three concurrency levels. Checking the outcome prevents a timing comparison from hiding behavior changes. |
 | KVCR routing | A returning request prefers the worker holding its relevant cache blocks. | Four CPU replay tests passed, including a repeat routed to the owner of two matching blocks and a draining owner becoming ineligible. This gives a testable ownership rule before measuring real transfers. |
 
-The SCALA result uses a Lean certificate. The other rows use the evidence approaches identified in the portfolio and give concrete rules for future Lean models. [Portfolio scope and rerun commands](experiments/CAMPAIGN-PORTFOLIO.md)
+SCALA uses Lean to check a physical lower bound from declared inputs. Dynamo Sandbox uses Lean to describe how a saved verdict should behave when a caller retries, then checks real local operations against that description. [Portfolio scope and rerun commands](experiments/CAMPAIGN-PORTFOLIO.md)
 
 ## Learn Lean by running a small experiment
 

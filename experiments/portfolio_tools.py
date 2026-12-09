@@ -7,11 +7,13 @@ import json
 import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from typing import Any
 
 
 SHOWCASE = Path("submissions-context/tasks/benchmarks/cross-benchmark/dynamo-agent-showcase")
+ROOT = Path(__file__).resolve().parents[1]
 SANDBOX_REPO = Path("submissions-context/repos/dynamo-sandbox")
 ARX_RUN = SANDBOX_REPO / "results/arx/tachyon-firecracker-20261126-1953"
 EXPECTED_TESTS = {
@@ -91,6 +93,8 @@ def run_sandbox(workspace: Path) -> dict[str, Any]:
         (SHOWCASE / "verify_receipt.py").as_posix(),
         (SHOWCASE / "verify_fixture.py").as_posix(),
         (SHOWCASE / "evidence/verifier-recovery.json").as_posix(),
+        "dyno-lean/DynamoVerification/SandboxReceipt.lean",
+        "dyno-lean/experiments/sandbox_receipt_capture.py",
     ]
     if any(not path.is_file() for path in input_files.values()):
         return _result("blocked", "CPU fixture", "The local receipt fixture is incomplete.", sources=sources)
@@ -156,22 +160,45 @@ def run_sandbox(workspace: Path) -> dict[str, Any]:
             metrics["captured_verifier_starts_after_response_loss"] = expected_starts
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         pass
+
+    checker = ROOT / ".lake/build/bin/dyno-lean"
+    runner = ROOT / "experiments/sandbox_receipt_capture.py"
+    try:
+        capture = subprocess.check_output(
+            [sys.executable, "-B", str(runner), str(checker), str(fixture)], text=True, timeout=45,
+        )
+        with TemporaryDirectory(prefix="dyno-lean-sandbox-portfolio-") as directory:
+            path = Path(directory) / "capture.json"
+            path.write_text(capture, encoding="utf-8")
+            checked = subprocess.run([checker, "check-sandbox-receipt", path], capture_output=True,
+                                     text=True, timeout=15)
+        verdict = json.loads(checked.stdout)
+        proof = {"capture": json.loads(capture), "verdict": verdict, "checkerSha256": _sha256(checker)}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return _result("blocked", "CPU fixture", "The generated sandbox receipt replay could not complete.",
+                       metrics=metrics, sources=sources, revisions=revisions)
+    if checked.returncode or verdict.get("status") != "accepted":
+        return {**_result("blocked", "CPU fixture", "Lean rejected the generated sandbox receipt replay.",
+                          metrics=metrics, sources=sources, revisions=revisions), "proof": proof}
+
     metrics["receipt_retry_reuses_committed_verdict"] = True
     metrics["production_integration_measured"] = False
-    summary = "All four named local tests passed without skips; receipt retries reused the committed verdict."
+    metrics["lean_receipt_replay"] = verdict["details"]
+    summary = (f"Four local tests passed. Lean matched {verdict['details']['operations']} receipt operations, "
+               "including reply loss after commit and retry with changed inputs.")
     if captured_starts:
         summary += (
             f" The captured comparison reports {captured_starts['response_only']} verifier starts "
             f"for response-only retry and {captured_starts['receipt_store']} for the receipt store."
         )
-    return _result(
+    return {**_result(
         "completed",
         "CPU fixture",
         summary,
         metrics=metrics,
         sources=sources,
         revisions=revisions,
-    )
+    ), "proof": proof}
 
 
 def run_arx(workspace: Path) -> dict[str, Any]:
