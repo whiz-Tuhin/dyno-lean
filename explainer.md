@@ -54,6 +54,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | The hash change had different effects on AgentX throughput and latency | [Request hashing and AgentX](#example-3-does-cheaper-request-hashing-help-on-gb300) |
 | We checked the queue's behavior at a deadline and learned why controls matter | [Deadline and dispatch](#example-1-what-happens-when-a-slot-opens-at-a-deadline) · [Testing two changes together](#example-4-do-two-individually-measured-changes-work-well-together) |
 | Several hardware paths now have receipts for real work | [KV handoff and peer reuse](#kv-handoff-and-peer-reuse) · [TensorRT-LLM and Vera Rubin](#tensorrt-llm-and-vera-rubin) |
+| A faster KV read helps only when it advances the GPU's last dependency | [GLM transfer timing](#when-does-an-earlier-glm-cache-read-help-the-gpu) |
 | KVCR spent less CPU allocating cache slots under eviction | [How do we know KVCR had to evict?](#how-do-we-know-kvcr-had-to-evict) |
 | KVCR staged the first layer early and restored the rest in one batch | [Can the GPU start before the whole cache page arrives?](#can-the-gpu-start-before-the-whole-cache-page-arrives) |
 | Skipping short KVCR restores cut copies and sped up the first token for those requests | [When is KVCR reuse worth a read?](#when-is-kvcr-reuse-worth-a-read) |
@@ -688,6 +689,20 @@ Fault    submit A → B setup fails → wait for A          → release and repo
 The third line is the correctness test. On two Vera Rubin GPUs the original code released the buffer while read A was still active, so that read could still write after the pool considered the buffer free. The candidate waited. Lean checked the event order and the hardware test compared the copied bytes. An isolated measurement on the same kind of GPU found that two 1 or 4 MiB reads could finish about **48–49% sooner** at the stock 200 µs polling interval. At 16 MiB, the saving was about **1%**. [Native lease test](experiments/results/glm-nixl-native-drain-1523244.json) · [Transport timing](experiments/results/glm-nixl-native-peer-overlap-1523309.json)
 
 The adapter itself has to sort requests by peer and turn each group into a transfer. Rhea job `262859` includes that work in the timer, then checks that both arms copied the same bytes. Even a fast result here would still need a GLM serving trace to tell us how often real requests have multiple peers and how much of their first-token delay comes from those reads. [Adapter experiment](experiments/PRIORITY-MODELS.md#transfer-failure-before-a-read-lease-is-released)
+
+### When does an earlier GLM cache read help the GPU?
+
+The first GPU work for an offer can start only after its inputs are ready, the scheduler releases the batch, and any required earlier GPU work lets it proceed. Think of the start as the latest of these times. If the scheduler already releases the batch after the cache arrives, moving the cache earlier leaves the modeled GPU start where it was.
+
+```mermaid
+flowchart LR
+    A[Cache ready on the last rank] --> D[Latest required time determines readiness]
+    B[Batch released by scheduler] --> D
+    C[Earlier work on the same stream completes] --> D
+    D --> E[First correlated GPU kernel can start]
+```
+
+Lean checks timestamps and byte counts for each peer read, counts overlapping transfer intervals once, and calculates how much the latest required time could move. In the rehearsal, KV originally became ready at **35 ms** and the simulated change moved it to **27 ms**. With a fixed scheduler release at **20 ms**, the modeled start moved **8 ms**. With a release at **38 ms**, it moved **0 ms**. The actual archive supplied all **92,272** measured first-token timings, while the transfer, scheduler, and GPU events were simulated for one offer at the p90 boundary. That one changed offer moved p90 by **0.143 ms** in the first case. A matched GB300 run is needed to measure the effect on serving. [Checked rehearsal](experiments/results/glm-c640-prefill-attribution-qualification.json) · [Lean replay](DynamoVerification/ServingTraceTail.lean)
 
 ### Why check the Kimi warmup on two Rubin runs?
 
