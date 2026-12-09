@@ -396,6 +396,14 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    ranked_receipt = "kimi-k31-ranked-first-decode-validation.json"
+    ranked = read(campaign_dashboard.RESULTS / ranked_receipt)
+    if ranked.get("controlVerdicts") == {"twoCpuProfilesWithInjectedCuda": "accepted",
+                                        "originalCpuProfilesHaveNoCuda": "rejected", "missingExpectedRank": "rejected"}:
+        hardware_checks.append({"title": "Kimi vLLM first-decode trace qualification",
+                                "status": (f"{ranked['workerProcesses']} native CPU profiler processes · synthetic CUDA events · "
+                                           "GB300 capture pending"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(ranked_receipt)})
     kimi_wait_receipt = "kimi-k31-gb300-decode-wait-audit.json"
     kimi_wait = read(campaign_dashboard.RESULTS / kimi_wait_receipt)
     kimi_cohorts = kimi_wait.get("cohorts", [])

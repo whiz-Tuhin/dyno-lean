@@ -1,0 +1,86 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest import TestCase, skipUnless
+
+from experiments import check_ranked_first_decode as check
+from experiments import vllm_ranked_first_decode as trace
+from experiments.vllm_decode_gpu_trace import encode_marker
+
+
+CHECKER = Path(".lake/build/bin/dyno-lean").resolve()
+
+
+def worker_profile(row, rank, same_clock):
+    pid = 20 + rank
+    worker_clock = row["schedulerClock"] if same_clock else "other-boot"
+    forward = row["preparedNs"] + 400 if same_clock else 12
+    payload = {**row, "dpRank": 3, "workerRank": rank, "pid": pid, "workerClock": worker_clock,
+               "forwardNs": forward, "mode": "full" if same_clock else "piecewise"}
+
+    def event(name, category, start, duration, **args):
+        return {"name": name, "cat": category, "ph": "X", "ts": start, "dur": duration,
+                "pid": pid, "tid": 90, "args": args}
+
+    return [event(trace.MARKER + encode_marker(payload), "user_annotation", 100, 10),
+            event("cudaLaunchKernel", "cuda_runtime", 101, 1, correlation=7),
+            event("cudaGraphLaunch", "cuda_runtime", 102, 1, correlation=8),
+            event("setup", "kernel", 103, 1, correlation=7, device=0),
+            event("model", "kernel", 105, 4, correlation=8, device=0)]
+
+
+class RankedFirstDecodeTest(TestCase):
+    def test_failed_repeated_or_preempted_receiver_does_not_claim_readiness(self):
+        def produce(failed=(), repeats=False, preemptions=0):
+            request = SimpleNamespace(request_id="engine-17", num_preemptions=preemptions)
+            trace.remember_request(request, SimpleNamespace(external_req_id="frontend-17", resumable=False))
+            connector = SimpleNamespace(expected_finished_count=2, failed_recving=failed, invalid_block_ids=set())
+            trace.reported_ready(request, connector)
+            if repeats:
+                trace.reported_ready(request, connector)
+            entry = SimpleNamespace(req_id=request.request_id)
+            output = SimpleNamespace(scheduled_new_reqs=[entry], num_scheduled_tokens={entry.req_id: 6})
+            trace.attach_batch(SimpleNamespace(requests={entry.req_id: request}), output)
+            return getattr(output, "dyno_lean_first_decode", None)
+
+        self.assertEqual(produce()["members"][0][:2], ["frontend-17", "engine-17"])
+        self.assertIsNone(produce(failed={"engine-17"}))
+        self.assertIsNone(produce(repeats=True))
+        self.assertIsNone(produce(preemptions=1))
+
+    @skipUnless(CHECKER.is_file(), "build the Lean checker first")
+    def test_rank_reduction_checks_all_expected_ranks_without_subtracting_other_clocks(self):
+        plan = {"schemaVersion": 1, "kind": "ranked-first-decode-workload", "offers": [
+            {"offerId": "offer", "frontendId": "frontend-17",
+             "ranks": [{"dpRank": 3, "workerRank": rank} for rank in range(2)]}]}
+        row = {"epoch": "scheduler-a", "batch": 11, "schedulerClock": "same-boot", "preparedNs": 1200,
+               "members": [["frontend-17", "engine-17", 1000, 2, 6]]}
+        with TemporaryDirectory() as path:
+            root = Path(path)
+            workload = root / "workload.json"
+            workload.write_text(json.dumps(plan))
+            traces = [root / f"rank-{rank}.json" for rank in range(2)]
+            for rank, path in enumerate(traces):
+                path.write_text(json.dumps({"traceEvents": worker_profile(row, rank, same_clock=(rank == 0))}))
+
+            receipt = check.check(workload, traces, CHECKER)
+            self.assertEqual(receipt["leanVerdict"]["status"], "accepted")
+            details = receipt["leanVerdict"]["details"]
+            self.assertEqual(details["rankObservations"], 2)
+            self.assertEqual(details["sameHostClockObservations"], 1)
+            self.assertEqual(details["schedulerPreparedToWorkerForward"]["p90Ns"], 400)
+            self.assertEqual(details["workerForwardToLaunch"]["p90Ns"], 2000)
+            self.assertEqual(check.check(workload, traces[:1], CHECKER)["leanVerdict"]["status"], "rejected")
+
+            traces[1].write_text(json.dumps({"traceEvents": worker_profile({**row, "epoch": "other"}, 1, False)}))
+            self.assertEqual(check.check(workload, traces, CHECKER)["leanVerdict"]["status"], "rejected")
+
+    def test_later_attempt_cannot_replace_a_marker_with_no_device_evidence(self):
+        row = {"epoch": "scheduler-a", "batch": 11, "schedulerClock": "same-boot", "preparedNs": 1200,
+               "members": [["frontend-17", "engine-17", 1000, 2, 6]]}
+        lost, *_ = worker_profile(row, 0, True)
+        lost["ts"] = 50
+        later = worker_profile({**row, "batch": 12}, 0, True)
+        with self.assertRaisesRegex(ValueError, "more than one marked attempt"):
+            check.rank_samples([lost, *later])

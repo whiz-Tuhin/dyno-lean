@@ -57,7 +57,7 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("kimi-k31-gb300-decode-wait-audit", "vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": ("kimi-k31-gb300-decode-wait-audit", "gb300-scoped-device-timeline-validation",
+    "kernels": ("kimi-k31-ranked-first-decode-validation", "kimi-k31-gb300-decode-wait-audit", "gb300-scoped-device-timeline-validation",
                 collect_sglang_graph_smoke.COMPACT_SERVING_PREFIX + "pair-",
                 collect_sglang_graph_smoke.GRAPH_PADDING_PREFIX + "pair-", collect_early_receive.PREFIX,
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
@@ -103,7 +103,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "dsparkFirstTokenDifferences", "noDraftFirstTokenDifferences",
                   "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue",
                   "checkedReplayCases", "committedMoves", "rejectedWrongRank", "liveBookings",
-                  "cohorts", "scopedLeanVerdict", "sharedBatchIds")
+                  "cohorts", "scopedLeanVerdict", "sharedBatchIds", "scope", "controlVerdicts", "checkedRankObservations")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
@@ -164,7 +164,8 @@ def review_inputs(state: Path) -> list[Path]:
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "kimi-k31-decode-affinity-executor-call.json",
-        "kimi-k31-gb300-decode-wait-audit.json", "gb300-scoped-device-timeline-validation.json",
+        "kimi-k31-ranked-first-decode-validation.json", "kimi-k31-gb300-decode-wait-audit.json",
+        "gb300-scoped-device-timeline-validation.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",
         "deepseek-v41-routing-4097436.json",

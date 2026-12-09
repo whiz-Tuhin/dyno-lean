@@ -1,4 +1,4 @@
-import Std
+import Lean.Data.Json
 
 namespace DynamoVerification.DeviceTimeline
 
@@ -49,5 +49,64 @@ def checkScoped (offers : List (String × String)) (samples : List ScopedObserva
       let domainRows := samples.filterMap fun sample =>
         if sample.clockDomain == domain then some sample.row else none
       check domainOffers domainRows)
+
+structure Rank where
+  dpRank : Nat
+  workerRank : Nat
+  deriving BEq, DecidableEq, Lean.FromJson
+
+structure RankedOffer where
+  offerId : String
+  frontendId : String
+  ranks : List Rank
+  deriving Lean.FromJson
+
+structure RankedSample where
+  offerId : String
+  frontendId : String
+  rank : Rank
+  attemptId : String
+  epoch : String
+  batch : Nat
+  receivers : Nat
+  tokens : Nat
+  readyNs : Nat
+  preparedNs : Nat
+  schedulerClock : Option String
+  forwardNs : Nat
+  workerClock : Option String
+  forwardProfilerNs : Nat
+  launchProfilerNs : Nat
+  kernelProfilerNs : Nat
+  kernelEndProfilerNs : Nat
+  deriving Lean.FromJson
+
+def RankedSample.sameHostClock (sample : RankedSample) : Bool :=
+  sample.schedulerClock.isSome && sample.schedulerClock == sample.workerClock
+
+def RankedSample.valid (sample : RankedSample) : Bool :=
+  !sample.epoch.isEmpty && !sample.attemptId.isEmpty &&
+  sample.schedulerClock.all (! ·.isEmpty) && sample.workerClock.all (! ·.isEmpty) &&
+  decide (0 < sample.batch ∧ 0 < sample.receivers ∧ 0 < sample.tokens ∧
+    0 < sample.readyNs ∧ sample.readyNs ≤ sample.preparedNs ∧
+    0 < sample.forwardNs ∧ (sample.sameHostClock → sample.preparedNs ≤ sample.forwardNs) ∧
+    sample.forwardProfilerNs ≤ sample.launchProfilerNs ∧
+    sample.launchProfilerNs ≤ sample.kernelProfilerNs ∧ sample.kernelProfilerNs < sample.kernelEndProfilerNs)
+
+def RankedSample.sameDispatch (first second : RankedSample) : Bool :=
+  first.epoch == second.epoch && first.batch == second.batch && first.attemptId == second.attemptId &&
+  first.rank.dpRank == second.rank.dpRank && first.receivers == second.receivers && first.tokens == second.tokens &&
+  first.readyNs == second.readyNs && first.preparedNs == second.preparedNs && first.schedulerClock == second.schedulerClock
+
+def checkRanked (offers : List RankedOffer) (samples : List RankedSample) : Bool :=
+  let expected := offers.flatMap fun offer => offer.ranks.map fun rank => (offer.offerId, offer.frontendId, rank)
+  !offers.isEmpty && decide ((offers.map RankedOffer.offerId).Nodup ∧ (offers.map RankedOffer.frontendId).Nodup) &&
+  offers.all (fun offer => !offer.offerId.isEmpty && !offer.frontendId.isEmpty &&
+    !offer.ranks.isEmpty && decide offer.ranks.Nodup) &&
+  samples.map (fun sample => (sample.offerId, sample.frontendId, sample.rank)) == expected &&
+  samples.all RankedSample.valid &&
+  decide (samples.Pairwise fun first second =>
+    (first.offerId = second.offerId → first.sameDispatch second) ∧
+    (first.epoch = second.epoch → first.attemptId = second.attemptId → first.offerId = second.offerId))
 
 end DynamoVerification.DeviceTimeline

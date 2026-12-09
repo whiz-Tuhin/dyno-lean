@@ -1082,10 +1082,30 @@ private def checkScopedDeviceTimeline (workload observations : Json) : Except St
   return ⟨.accepted, "scoped_decode_device_timeline_conforms", [("checkedOffers", toJson samples.length),
     ("clockDomains", toJson scopes.length), ("scopes", toJson summaries)], none⟩
 
+private def checkRankedDeviceTimeline (workload observations : Json) : Except String Verdict := do
+  header workload "ranked-first-decode-workload"
+  header observations "ranked-first-decode-observations"
+  let offers : List DeviceTimeline.RankedOffer ← rows workload "offers" fromJson?
+  let samples : List DeviceTimeline.RankedSample ← rows observations "samples" fromJson?
+  if !DeviceTimeline.checkRanked offers samples then
+    return ⟨.rejected, "invalid_ranked_first_decode_timeline", [], none⟩
+  let onePerOffer := (offers.map (·.ranks.length)).foldl
+    (fun (rows, rest) count => (rows ++ (rest.take 1), rest.drop count)) ([], samples) |>.fst
+  let sameClock := samples.filter DeviceTimeline.RankedSample.sameHostClock
+  return ⟨.accepted, "ranked_first_decode_timeline_conforms", [
+    ("checkedOffers", toJson offers.length), ("rankObservations", toJson samples.length),
+    ("sameHostClockObservations", toJson sameClock.length),
+    ("reportToSchedulerPrepared", DecodeWaitAudit.distribution (onePerOffer.map fun row => row.preparedNs - row.readyNs)),
+    ("schedulerPreparedToWorkerForward", DecodeWaitAudit.distribution (sameClock.map fun row => row.forwardNs - row.preparedNs)),
+    ("workerForwardToLaunch", DecodeWaitAudit.distribution (samples.map fun row => row.launchProfilerNs - row.forwardProfilerNs)),
+    ("launchToKernel", DecodeWaitAudit.distribution (samples.map fun row => row.kernelProfilerNs - row.launchProfilerNs))], none⟩
+
 private def checkDeviceTimeline (workload observations : Json) : Except String Verdict := do
   let kind : String ← field workload "kind"
   if kind == "decode-device-scoped-workload" then
     return ← checkScopedDeviceTimeline workload observations
+  if kind == "ranked-first-decode-workload" then
+    return ← checkRankedDeviceTimeline workload observations
   header workload "decode-device-workload"
   header observations "decode-device-observations"
   let offers : List String ← field workload "offerIds"

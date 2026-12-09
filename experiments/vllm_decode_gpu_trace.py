@@ -180,10 +180,10 @@ def decode_batches(events: list[dict], *, require_model_marker: bool = False) ->
             forward, = calls
             low, high = forward["ts"], forward["ts"] + forward["dur"]
             mode = forward["name"][len(MODEL_FORWARD):]
-            if mode not in {"graph", "kernel"} or low >= high:
+            if mode not in {"graph", "kernel", "mixed"} or low >= high:
                 raise ValueError("invalid model-forward annotation")
         batch_launches = ([launch for launch in thread_launches[bisect_left(launch_times, low):bisect_left(launch_times, high)]
-                           if mode is None or ("graph" in launch["name"].lower()) == (mode == "graph")]
+                           if mode in {None, "mixed"} or ("graph" in launch["name"].lower()) == (mode == "graph")]
                           if calls or not scoped else [])
         if scoped and any(launch_correlations[launch["args"]["correlation"]] != 1 for launch in batch_launches):
             raise ValueError("ambiguous CUDA launch correlation in model forward")

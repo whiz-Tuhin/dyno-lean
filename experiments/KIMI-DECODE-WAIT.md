@@ -23,6 +23,31 @@ Pass the expected offer-to-domain mapping from the dispatcher to `dyno-lean chec
 
 The checker accepted 192 archived Qwen diagnostic offers across two actual GB300 allocation captures. Their engines reused 28 numeric batch IDs across the two domains. The single-clock schema rejected the flattened ledger. The scoped version still rejected an event attributed to the wrong domain, a reused attempt within one domain, inconsistent timestamps within a batch and an inverted launch order. These captures validate how to handle worker clocks and batch IDs before applying the check to Kimi or GLM. [Validation receipt](results/gb300-scoped-device-timeline-validation.json) · [Scoped timeline checker](../DynamoVerification/DeviceTimeline.lean)
 
+### Kimi vLLM rank-local capture
+
+The int-96c vLLM scheduler object omits the external request ID even though the engine input carries it. The trace overlay preserves the ID as the request enters the scheduler. After a successful connector completion report, the scheduler packages the exact request and attempt IDs with its first dispatched batch. Each decode worker writes that identity into a profiler marker around its own model forward, after the connector's pre-forward work. It emits a marker only when the request appears in that rank's actual input batch. Failed or repeated completion reports, preempted attempts, and resumable input sessions are outside this capture. The report records the connector's expected completion count separately from the execution ranks required by the workload. [Pinned source overlay](stage_kimi_first_decode.py) · [Runtime markers](vllm_ranked_first_decode.py)
+
+```text
+Independent client/dispatch receipt: offer → frontend ID → expected decode ranks
+                                           │
+Scheduler: successful KV report → first prepared batch with the same frontend ID
+                                           │   serialized SchedulerOutput
+                                           ├─ Rank A: model forward → CUDA API → first correlated kernel
+                                           └─ Rank B: model forward → CUDA API → first correlated kernel
+```
+
+Build the trace overlay from the exact int-96c Python source tree at `2b096412faa28485e8c1c2b9dac8e0ba803927c6`. The command refuses mismatched files and writes a manifest for the five staged files. Apply those files at the matching package paths on the decode workers in an isolated diagnostic allocation. Set `DYNO_LEAN_RANKED_FIRST_DECODE=1` on its decode role and use the existing per-worker Torch profiler with a bounded, warmed capture window. Preserve one raw profiler trace per expected rank. Prepare the `ranked-first-decode-workload` schema version 1 from the frontend/dispatch receipt. Each row in `offers` contains `offerId`, `frontendId` and a list of `ranks` with `dpRank` and `workerRank`. Fix the offers before inspecting the profiler and use the worker-side layout to identify the expected ranks. [Overlay builder](stage_kimi_first_decode.py) · [Profile reducer](check_ranked_first_decode.py)
+
+```sh
+python3 -B -m experiments.stage_kimi_first_decode /path/to/int96c /tmp/kimi-decode-overlay
+python3 -B -m experiments.check_ranked_first_decode workload.json rank-0.json.gz rank-1.json.gz \
+  --output ranked-first-decode-result.json
+```
+
+Lean checks that the expected ranks all saw the same scheduler dispatch and that the CUDA launch and kernel occur in order inside each local timeline. It reports scheduler completion-report to prepared-batch time once per offer. It includes prepared-batch to model-forward time only where the scheduler and worker identify the same Linux monotonic clock. CUDA launch and kernel durations come from each worker's profiler clock. Physical KV completion remains an additional connector-side measurement. Use the timed window for attribution and run the serving A/B without the profiler.
+
+The overlay staged and compiled against all four pinned engine files. Two real CPU PyTorch worker processes exported the same joined offer and distinct rank markers. With synthetic CUDA events added to those captures, Lean accepted both expected ranks. It rejected the original CPU-only traces and a receipt with a missing expected rank. Live CUDA correlation on GB300 remains the hardware qualification step. [Validation receipt](results/kimi-k31-ranked-first-decode-validation.json)
+
 Reproduce the Kimi audit from the two CSV files in the SOLIS source checkout. The runner reads a snapshot of each export, records its digest and saves only the aggregate checked receipt.
 
 ```sh
