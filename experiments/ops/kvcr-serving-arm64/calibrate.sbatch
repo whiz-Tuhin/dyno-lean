@@ -89,6 +89,7 @@ PY
             PYTHONPATH="/runner/observer:$PYTHONPATH" python3 -m dynamo.vllm --model /model \
             --tensor-parallel-size 1 --data-parallel-size 1 --block-size 64 --max-model-len 2048 \
             --enable-prefix-caching --disable-hybrid-kv-cache-manager --enforce-eager \
+            --attention-backend TRITON_ATTN \
             --num-gpu-blocks-override 128 --max-num-seqs 8 --gpu-memory-utilization 0.25 \
             --kv-transfer-config "$config" --kv-events-config \
             '{"publisher":"zmq","topic":"kv-events","endpoint":"tcp://*:20081","enable_kv_cache_events":true}' \
@@ -96,6 +97,7 @@ PY
         worker=$!
         python3 -B -m experiments.kvcr_engine_calibration "$profile" http://127.0.0.1:19022 \
             http://127.0.0.1:19023/metrics "$directory/history.log" "$directory" "$frontend" "$worker"
+        grep -E 'Using.*TRITON_ATTN.*backend' "$directory/worker.log" > "$directory/backend.txt"
     )
 done
 RUN

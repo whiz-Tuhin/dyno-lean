@@ -322,6 +322,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g2-mixed-pressure.json",
         "kvcr-serving-arm64-packet.json",
         "kvcr-serving-arm64-preflight-268790.json",
+        "kvcr-rubin-triton-269113.json",
         "kvcr-serving-pressure-qualification.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
@@ -497,6 +498,8 @@ def receipt_summary(path: Path) -> dict:
                                                      "dynamoCoreSha256", "kvcrWheels", "inputsSha256")})
     if record.get("kind") == "kvcr-serving-arm64-preflight":
         summary.update({key: record[key] for key in ("scope", "slurmJobId", "imageSha256", "observations")})
+    if record.get("kind") == "kvcr-rubin-triton-probe":
+        summary.update({key: record[key] for key in ("slurmJobId", "nativeProbe", "servingCalibrationState", "servingFailure")})
     if record.get("kind") == "kvcr-serving-pressure-qualification":
         summary.update({key: record[key] for key in ("scope", "profiles", "negativeControls")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":

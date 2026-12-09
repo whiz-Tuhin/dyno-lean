@@ -16,7 +16,7 @@ from .kvcr_serving_pressure import HEX, checked, witness
 
 TRACKER = "kvcr-engine-calibration"
 FILES = ("history.log", "before.json", "before.prom", "after.json", "after.prom", "pressure-witness.json",
-         "connector.json", "warmup-offers.json", "measured-offers.json")
+         "connector.json", "backend.txt", "warmup-offers.json", "measured-offers.json")
 
 
 def offload_configuration(record):
@@ -42,6 +42,13 @@ def offer_signature(rows, start, count):
     return signatures
 
 
+def check_triton(triton, assembler):
+    if (not triton["tritonVersion"] or triton["assemblerSha256"] != assembler or triton["gpuCapability"] != [10, 7]
+            or triton["verifiedIntegers"] != 32 or triton["sum"] != 1024):
+        raise ValueError("Native SM107 Triton check did not verify its GPU output")
+    return triton
+
+
 def check_capture(files, runtime, input_digest, job_id):
     if (hashlib.sha256(files["inputs.sha256"]).hexdigest() != input_digest
             or files["image-sha256.txt"].decode().strip() != runtime["imageSha256"]
@@ -51,10 +58,7 @@ def check_capture(files, runtime, input_digest, job_id):
                    if line.split()[1] == "./runner/toolchain/ptxas"]
     if files["ptxas.sha256"].decode().split()[0] != assembler or not files["ptxas-probe.cubin"].startswith(b"\x7fELF"):
         raise ValueError("Native SM107a assembler proof does not match the sealed toolkit")
-    triton = json.loads(files["triton-probe.json"])
-    if (not triton["tritonVersion"] or triton["assemblerSha256"] != assembler or triton["gpuCapability"] != [10, 7]
-            or triton["verifiedIntegers"] != 32 or triton["sum"] != 1024):
-        raise ValueError("Native SM107 Triton check did not verify its GPU output")
+    triton = check_triton(json.loads(files["triton-probe.json"]), assembler)
     results = {}
     controls = []
     for profile, capacity in SLOTS.items():
@@ -64,6 +68,8 @@ def check_capture(files, runtime, input_digest, job_id):
         config = json.loads(read("connector.json"))
         if offload_configuration(config) != capacity:
             raise ValueError("Wrong effective configured G2 size")
+        if not re.search(rb"Using.*TRITON_ATTN.*backend", read("backend.txt")):
+            raise ValueError("The calibration did not select the intended Triton attention backend")
         start, end = (json.loads(read(f"{name}.json")) for name in ("before", "after"))
         for name, checkpoint in (("before", start), ("after", end)):
             gauges = g2_gauges(read(f"{name}.prom").decode())
@@ -86,7 +92,7 @@ def check_capture(files, runtime, input_digest, job_id):
     return {"schemaVersion": 1, "kind": TRACKER, "slurmJobId": job_id, "runtimeJobId": runtime["slurmJobId"],
             "imageSha256": runtime["imageSha256"], "inputManifestSha256": input_digest,
             "assemblerSha256": assembler, "assemblerVersion": files["ptxas-version.txt"].decode().strip(),
-            "tritonProbe": triton,
+            "tritonProbe": triton, "attentionBackend": "TRITON_ATTN",
             "measuredOffersPerProfile": MEASURED, "warmupOffersPerProfile": WARMUP,
             "profiles": results, "qualified": all(row["verdict"]["status"] == "accepted" for row in results.values())}
 
@@ -111,9 +117,14 @@ def collect(state):
         raise ValueError("Calibration job used an unexpected Slurm account or partition")
     status = status.split()[0].rstrip("+")
     job.update(state=status, exitCode=code, node=node, updatedAt=now())
+    location = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-calibration-{digest[:12]}/calibration-{job_id}"
+    if (status == "RUNNING" or status in TERMINAL) and not job.get("tritonProbe") and HEX.fullmatch(job.get("assemblerSha256", "")):
+        path = f"{location}/triton-probe.json"
+        payload = subprocess.check_output([*SSH, f"if test -s {path}; then cat {path}; fi"], timeout=12)
+        if payload.endswith(b"\n"):
+            job["tritonProbe"] = check_triton(json.loads(payload), job["assemblerSha256"])
     if status in TERMINAL:
         if status == "COMPLETED" and code == "0:0":
-            location = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-calibration-{digest[:12]}/calibration-{job_id}"
             names = ["inputs.sha256", "image-sha256.txt", "probe.json", "ptxas.sha256", "ptxas-version.txt",
                      "ptxas-probe.cubin", "triton-probe.json", *(f"{profile}/{file}" for profile in SLOTS for file in FILES)]
             raw = subprocess.check_output([*SSH, f"cd {location} && tar cf - {' '.join(names)}"], timeout=30)
@@ -141,7 +152,7 @@ def collect(state):
             else:
                 result["nativeArchiveSha256"] = hashlib.sha256(raw).hexdigest()
                 write_json(destination / "result.json", result)
-                job.update(collection="checked" if result["qualified"] else "unqualified",
+                job.update(collection="checked" if result["qualified"] else "unqualified", tritonProbe=result["tritonProbe"],
                            resultSha256=hashlib.sha256((destination / "result.json").read_bytes()).hexdigest())
         else:
             job["collection"] = "job_failed"

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-rubin-triton-probe",
+  "slurmJobId": "269113",
+  "runtimeJobId": "268790",
+  "imageSha256": "917c58e01d8210e234451d9cc28cf85a6c4af30d621a7cd68a5a54c1ec3a75ea",
+  "inputsSha256": "168462a0a42f926893c25b3deca6c7919ddd62a9652ddd91c0dea655628c123c",
+  "assemblerVersion": "ptxas: NVIDIA (R) Ptx optimizing assembler\nCopyright (c) 2005-2026 NVIDIA Corporation\nBuilt on Tue_Sep_01_08:47:20_PDT_2026\nCuda compilation tools, release 13.4, V13.4.92\nBuild cuda_13.4.r13.4/compiler.38855100_0",
+  "standaloneCubinSha256": "419c25418e66385a3830aa644886c3e46bf4f3a5402aceb79331287e54d0de4b",
+  "nativeProbe": {
+    "tritonVersion": "3.8.0",
+    "flashinferVersion": "0.7.6.post1",
+    "assemblerPath": "/usr/local/cuda/bin/ptxas",
+    "assemblerSha256": "5a603db15dbc0b048c1fe2f39d97509b6e220f85c6da295b7332be39460ac64b",
+    "gpuCapability": [
+      10,
+      7
+    ],
+    "verifiedIntegers": 32,
+    "sum": 1024
+  },
+  "servingCalibrationState": "FAILED",
+  "servingFailure": "Missing FlashInfer TRTLLM-GEN context kernel at model startup"
+}

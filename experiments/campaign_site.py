@@ -2159,8 +2159,17 @@ def snapshot(state: Path) -> dict:
         collection = descriptor.get("collection", "pending")
         status = "Native GPU vLLM headroom and pressure checked" if collection == "checked" else (
             f"Rhea {kvcr_calibration['state']} · stock cache calibration")
+        if collection != "checked" and descriptor.get("tritonProbe", {}).get("verifiedIntegers") == 32:
+            status += " · native Triton probe passed"
         hardware_checks.append({"title": "Rhea Dynamo/vLLM G2 serving calibration", **kvcr_calibration,
                                 "collection": collection, "status": status})
+    triton_probe_name = "kvcr-rubin-triton-269113.json"
+    triton_probe = campaign_dashboard.read_json(campaign_dashboard.RESULTS / triton_probe_name)
+    if (triton_probe.get("kind") == "kvcr-rubin-triton-probe"
+            and triton_probe.get("nativeProbe", {}).get("verifiedIntegers") == 32):
+        hardware_checks.append({"title": "Vera Rubin native Triton kernel", "state": "COMPLETED", "collection": "checked",
+                                "status": "Pinned SM107a assembler and exact GPU outputs checked",
+                                **recorded_receipt(triton_probe_name)})
     pressure_fixture = "kvcr-serving-pressure-qualification.json"
     pressure = campaign_dashboard.read_json(campaign_dashboard.RESULTS / pressure_fixture)
     if pressure.get("kind") == "kvcr-serving-pressure-qualification":
