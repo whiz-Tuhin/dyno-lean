@@ -76,7 +76,8 @@ AREA_PRIORITY = {
                 "generated-slot-routing",
                 "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
                 "glm-prefill-pool-timing-qualification",
-                "deepseek-v41-affinity-engine-peer-pressure", "deepseek-v41-affinity-engine-bridge",
+                "deepseek-v41-affinity-engine-prefix", "deepseek-v41-affinity-engine-peer-pressure",
+                "deepseek-v41-affinity-engine-bridge",
                 "deepseek-v41-affinity-booking-ancestry",
                 "deepseek-v41-affinity-transport-tcp-delivery",
                 "deepseek-v41-affinity-transport-fence-http-cpu",
@@ -239,6 +240,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-v41-affinity-booking-ancestry.json",
         "deepseek-v41-affinity-engine-bridge.json",
         "deepseek-v41-affinity-engine-peer-pressure.json",
+        "deepseek-v41-affinity-engine-prefix.json",
         "deepseek-v41-affinity-transport-tcp-delivery.json", "deepseek-v41-affinity-transport-fence.json",
         "deepseek-v41-affinity-transport-fence-http-cpu.json",
         "deepseek-v41-affinity-home-recovery.json",
@@ -457,6 +459,12 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "affinity-engine-peer-pressure-qualification":
         summary.update(vllmVersion=record["vllmVersion"], negativeControls=record["negativeControls"],
                        checkedRoutes=[(row["case"], row["leanVerdict"]["details"]) for row in record["runs"]],
+                       engineScope=record["scope"])
+    if record.get("kind") == "affinity-engine-prefix-qualification":
+        summary.update(vllmVersion=record["vllmVersion"], negativeControls=record["negativeControls"],
+                       checkedPrefix=[{"case": row["case"], "worker": row["handoff"]["role"],
+                                       "verdict": row["leanVerdict"]["status"], **row["leanVerdict"]["details"]}
+                                      for row in record["runs"]],
                        engineScope=record["scope"])
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),

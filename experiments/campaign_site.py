@@ -1479,6 +1479,18 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "DeepSeek late affinity dispatch race",
                                 "status": status, "state": "COMPLETED", "collection": "checked",
                                 **recorded_receipt(evidence)})
+    prefix_receipt = "deepseek-v41-affinity-engine-prefix.json"
+    prefix = read(campaign_dashboard.RESULTS / prefix_receipt)
+    prefix_runs = prefix.get("runs", [])
+    if (prefix.get("kind") == "affinity-engine-prefix-qualification"
+            and [(row.get("case"), row.get("leanVerdict", {}).get("status")) for row in prefix_runs] == [
+                ("stable-peer", "accepted"), ("late-peer-busy", "accepted"), ("stale-peer-cache", "rejected"),
+                ("stale-peer-cache", "rejected"), ("late-peer-busy", "accepted"), ("stable-peer", "accepted")]
+            and [row.get("cachedOutputTokens") for row in prefix_runs] == [32, 32, 0, 0, 32, 32]):
+        hardware_checks.append({"title": "DeepSeek affinity prefix reuse on two native CPU vLLM workers",
+                                "status": ("Stable peers and fallback homes reused 32 of 33 prompt tokens · "
+                                           "two withheld peer-clear events forced full prefill with identical outputs"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(prefix_receipt)})
     home_tracking_receipt = "deepseek-v41-affinity-home-tracker.json"
     home_tracking = read(campaign_dashboard.RESULTS / home_tracking_receipt).get("leanVerdict", {})
     if home_tracking.get("reason") == "home_recovery_reports_the_worker_that_served" and home_tracking.get("status") == "accepted":

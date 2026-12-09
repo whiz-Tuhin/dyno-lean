@@ -25,7 +25,7 @@ PRESSURE_PATCH = BRIDGE_PATCH.with_name("affinity-peer-pressure-engine-fixture.p
 
 
 class ObserveEngine:
-    def __init__(self, engine) -> None:
+    def __init__(self, engine, *, observe_prefix: bool = False) -> None:
         from vllm.v1.engine import EngineCoreEventType
 
         self.engine = engine
@@ -37,6 +37,8 @@ class ObserveEngine:
         execute_model = executor.execute_model
         self.pending = {}
         self.events = []
+        self.prefix_lookups = [] if observe_prefix else None
+        self.block_size = core.vllm_config.cache_config.block_size
 
         def add_and_observe(request):
             add_request(request)
@@ -63,6 +65,22 @@ class ObserveEngine:
         self.sources = {name: digest(Path(inspect.getsourcefile(cls))) for name, cls in (
             ("engine", type(core)), ("scheduler", type(scheduler)), ("executor", type(executor)),
         )}
+        if observe_prefix:
+            manager = scheduler.kv_cache_manager
+            lookup = manager.get_computed_blocks
+
+            def record_lookup(request):
+                blocks, cached, boundary = lookup(request)
+                headers = request.trace_headers or {}
+                if OFFER in headers:
+                    self.prefix_lookups.append({
+                        "engineRequestId": request.request_id, "offer": headers[OFFER], "pid": os.getpid(),
+                        "cachedTokens": cached, "blocks": blocks.get_block_ids(),
+                    })
+                return blocks, cached, boundary
+
+            manager.get_computed_blocks = record_lookup
+            self.sources["cacheManager"] = digest(Path(inspect.getsourcefile(type(manager))))
 
     def event(self, request, stage: str, stamp: int, scheduled: int = 0) -> dict:
         headers = request.trace_headers
@@ -75,6 +93,8 @@ class ObserveEngine:
         from vllm.sampling_params import RequestOutputKind
 
         self.events.clear()
+        if self.prefix_lookups is not None:
+            self.prefix_lookups.clear()
         headers = None if parent is None else {OFFER: offer, PARENT: parent}
         params = SamplingParams(temperature=0, max_tokens=2, ignore_eos=True, detokenize=False,
                                 output_kind=RequestOutputKind.FINAL_ONLY)
@@ -87,12 +107,20 @@ class ObserveEngine:
         output, = outputs
         if not output.finished or list(output.prompt_token_ids) != prompt:
             raise RuntimeError("engine did not complete the original prompt")
-        return {"engineEvents": self.events.copy(), "completedOffer": output.request_id,
-                "outputTokens": list(output.outputs[0].token_ids)}
+        result = {"engineEvents": self.events.copy(), "completedOffer": output.request_id,
+                  "outputTokens": list(output.outputs[0].token_ids)}
+        if self.prefix_lookups is not None:
+            result.update(prefixLookups=self.prefix_lookups.copy(), cachedOutputTokens=output.num_cached_tokens)
+        return result
+
+    def serve_handoff(self, handoff: dict) -> dict:
+        worker = handoff["worker"]
+        return self.generate(worker["offer"], handoff["prompt"], worker["parentAttempt"])
 
 
-def engine_for_fixture(model_dir: Path) -> ObserveEngine:
+def engine_for_fixture(model_dir: Path, *, prefix_block_size: int | None = None) -> ObserveEngine:
     from transformers import LlamaConfig
+    from vllm.config import KVEventsConfig
     from vllm.engine.arg_utils import EngineArgs
     from vllm.v1.engine.llm_engine import LLMEngine
 
@@ -101,13 +129,15 @@ def engine_for_fixture(model_dir: Path) -> ObserveEngine:
     LlamaConfig(architectures=["LlamaForCausalLM"], hidden_size=128, intermediate_size=256,
                 num_hidden_layers=1, num_attention_heads=2, num_key_value_heads=1,
                 vocab_size=128, max_position_embeddings=128).save_pretrained(model_dir)
+    kv_events = KVEventsConfig(enable_kv_cache_events=True, publisher="null") if prefix_block_size else None
     arguments = EngineArgs(model=str(model_dir), load_format="dummy", dtype="float32", enforce_eager=True,
                            skip_tokenizer_init=True, max_model_len=128, max_num_seqs=2, disable_log_stats=False,
-                           enable_prefix_caching=False)
-    return ObserveEngine(LLMEngine.from_engine_args(arguments))
+                           enable_prefix_caching=prefix_block_size is not None, block_size=prefix_block_size,
+                           kv_events_config=kv_events)
+    return ObserveEngine(LLMEngine.from_engine_args(arguments), observe_prefix=prefix_block_size is not None)
 
 
-def run_router(binary: Path, model: ObserveEngine, log: Path, stale: bool = False, *, case: str | None = None) -> dict:
+def run_router(binary: Path, serve, log: Path, stale: bool = False, *, case: str | None = None) -> dict:
     with socket.socket() as listener, log.open("wb") as output:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
@@ -128,8 +158,7 @@ def run_router(binary: Path, model: ObserveEngine, log: Path, stale: bool = Fals
                 with peer, peer.makefile("rb") as wire:
                     peer.settimeout(6)
                     handoff = json.loads(wire.readline(65536))
-                    worker = handoff["worker"]
-                    result = model.generate(worker["offer"], handoff["prompt"], worker["parentAttempt"])
+                    result = serve(handoff)
                     peer.sendall(b"1")
                 if child.wait(timeout=12):
                     raise RuntimeError(f"Dynamo bridge fixture failed; see {log}")
@@ -156,7 +185,7 @@ def qualify(args, model: ObserveEngine) -> dict:
     template = json.loads(args.transport_receipt.read_text())
     runs = []
     for number, stale in enumerate((False, True, True, False), 1):
-        row = run_router(args.router, model, args.logs / f"router-{number}.log", stale)
+        row = run_router(args.router, model.serve_handoff, args.logs / f"router-{number}.log", stale)
         runs.append({"case": "staleParent" if stale else "replacementParent", **row})
     first, stale_first, stale_second, last = runs
     if any(row["handoff"]["prompt"] != first["handoff"]["prompt"] or row["outputTokens"] != first["outputTokens"]
@@ -207,7 +236,7 @@ def qualify_pressure(args, model: ObserveEngine) -> dict:
     order = ("stable-peer", "late-peer-busy", "late-peer-busy", "stable-peer")
     kind = "affinity-engine-peer-pressure"
     for number, case in enumerate(order, 1):
-        row = run_router(args.router, model, args.logs / f"router-{number}.log", case=case)
+        row = run_router(args.router, model.serve_handoff, args.logs / f"router-{number}.log", case=case)
         verdict = check_engine(args.lean, scratch, row, kind=kind)
         expected = ("peer", 1) if case == "stable-peer" else ("home", 2)
         if (verdict["status"], verdict["details"].get("selectedRole"), verdict["details"].get("attemptCount")) != (

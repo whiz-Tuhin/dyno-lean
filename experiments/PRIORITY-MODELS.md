@@ -462,6 +462,20 @@ In two starts per condition, each returning turn had one delivery and the follow
 
 For this replay, apply the pressure patch after the engine bridge patch and pass `--peer-pressure` to the same controller with a fresh log directory.
 
+#### Check the selected engine's actual prefix reuse
+
+The next fixture starts two independent CPU vLLM processes and warms both on the same 32-token prefix. Separate probe requests confirm native cache hits on each process. The registered TCP handler identifies its role, and the bridge sends the actual prompt and booking to that role's engine. The pinned CPU attention backend uses a 32-token cache block. The two 16-token router blocks cover that same prefix. [Role handoff patch](ops/deepseek-v41-routing/affinity-engine-cache-roles-fixture.patch)
+
+| Condition | Receiving engine | Cached prefix tokens | Prompt tokens issued in the first batch | Lean |
+| --- | --- | ---: | ---: | --- |
+| Stable peer | Peer | 32 | 1 | Accepted twice |
+| Peer takes another booking before send | Home | 32 | 1 | Accepted twice |
+| Peer cache cleared, router index left unchanged | Peer | 0 | 33 | Rejected twice |
+
+The cold controls capture vLLM's actual `AllBlocksCleared` event and deliberately withhold it from the test router. Dynamo therefore still observes the original indexed prefix. The resulting completions have the same output IDs as the warm runs. Lean joins the cache manager's lookup, the selected engine process, the first issued batch, and the cache count in the native output. An output comparison alone would miss the extra prefill work. This fixture exercises dummy weights on a CPU host. It supplies no estimate of how often the production event feed becomes stale or how much time a guarded dispatch would save. [Native cache receipt](results/deepseek-v41-affinity-engine-prefix.json) · [Lean checker](../DynamoVerification/AffinityEngineAncestry.lean)
+
+Apply the role handoff patch after the pressure fixture patch and rebuild the router test. Run `python3 -B -m experiments.qualify_affinity_engine_cache` from the pinned CPU vLLM environment with the same `--router`, `--transport-receipt`, `--logs`, and `--lean` arguments. In a serving capture, join each candidate dispatch to observed engine reuse before counting it as a cache-equivalent move. Record late clear delivery and recomputed prompt tokens separately from queue wait.
+
 The final build passed the wheel startup controls and the order-balanced HTTP test with stable queues. Across four x86 CPU Mocker pairs, median first-token time was **4,650.3 ms with hard affinity and 22.7 ms with the override**. All four contrasts exceeded the largest stock repeat difference of **3.33 ms**. This serving check uses prescribed outputs and an artificial queue. The ARM64 build and the matched GPU study remain separate gates. [Final wheel and HTTP receipt](results/deepseek-v41-affinity-home-recovery-http-cpu.json)
 
 The rebuilt x86 wheels passed startup and the same HTTP crossover with the load check enabled. For the prescribed queue and output, median first-token time moved from **4,647.3 ms to 23.3 ms** and the next turn still used home. All 7,994 files in the sealed ARM64 source manifest matched the x86 source tree byte for byte. The ARM64 build and natural-output qualification still need the GPU hardware. [Matched HTTP and wheel receipts](results/deepseek-v41-affinity-http-fenced-cpu.json)

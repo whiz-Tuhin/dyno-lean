@@ -193,6 +193,130 @@ private def checkPressure (run : Run) (pressure : Pressure) (queued : QueueBooki
          ("attemptCount", toJson proof.attempts.length)]
   | _, _, _, _ => reject "affinity_pressure_missing_worker_or_offer"
 
+private structure EngineIdentity where
+  role : String
+  pid : Nat
+  rank : Nat
+  blockSize : Nat
+  sourceSha256 : Json
+  deriving BEq, FromJson
+
+private structure EnginePair where
+  home : EngineIdentity
+  peer : EngineIdentity
+  deriving FromJson
+
+private structure PrefixLookup where
+  engineRequestId : String
+  offer : String
+  pid : Nat
+  cachedTokens : Nat
+  blocks : List (List Nat)
+  deriving FromJson
+
+private structure Probe where
+  prompt : List Nat
+  engineEvents : List Event
+  completedOffer : String
+  outputTokens : List Nat
+  prefixLookups : List PrefixLookup
+  cachedOutputTokens : Nat
+  deriving FromJson
+
+private structure Probes where
+  home : Probe
+  peer : Probe
+  deriving FromJson
+
+private structure CacheHandoff where
+  role : String
+  routerBlockSize : Nat
+  deriving FromJson
+
+private structure CacheReset where
+  pid : Nat
+  atNs : Nat
+  cleared : Bool
+  events : List String
+  deriving FromJson
+
+private structure CacheRun where
+  «case» : String
+  handoff : CacheHandoff
+  workerEngines : EnginePair
+  selectedEngine : EngineIdentity
+  probes : Probes
+  peerReset : Option CacheReset
+  prefixLookups : List PrefixLookup
+  cachedOutputTokens : Nat
+  deriving FromJson
+
+private def lookupMatches (lookups : List PrefixLookup) (issued : Event)
+    (cachedTokens blockSize : Nat) : Bool :=
+  match lookups with
+  | [lookup] =>
+    match lookup.blocks with
+    | [ids] => lookup.pid == issued.pid && lookup.offer == issued.offer &&
+        lookup.engineRequestId == issued.engineRequestId && lookup.cachedTokens == cachedTokens &&
+        ids.length * blockSize == cachedTokens && ids.eraseDups.length == ids.length
+    | _ => false
+  | _ => false
+
+private def checkProbe (engine : EngineIdentity) (probe : Probe) (reference : List Nat) (reuse : Nat) : Bool :=
+  match probe.engineEvents with
+  | [queued, issued] =>
+    probe.prompt.take reuse == reference.take reuse && probe.prompt.length == reference.length &&
+      probe.prompt != reference && probe.cachedOutputTokens == reuse && probe.outputTokens.length == 2 &&
+      queued.stage == "enqueue" && issued.stage == "issue" && queued.atNs < issued.atNs &&
+      queued.pid == engine.pid && issued.pid == engine.pid && queued.rank == engine.rank && issued.rank == engine.rank &&
+      issued.offer == probe.completedOffer && issued.offer == queued.offer &&
+      issued.engineRequestId == queued.engineRequestId && issued.parentAttempt == "prefix-probe" &&
+      issued.scheduledTokens + reuse == reference.length && lookupMatches probe.prefixLookups issued reuse engine.blockSize
+  | _ => false
+
+/-- Cache observations come from vLLM's scheduler and its output. Router
+ancestry is checked first, so the observed reuse must belong to the live
+booking and to the engine assigned to the TCP handler's registered role. -/
+private def checkCache (run : Run) (cache : CacheRun) : Verdict :=
+  let home := cache.workerEngines.home
+  let peer := cache.workerEngines.peer
+  let stale := cache.«case» == "stale-peer-cache"
+  let fallback := cache.«case» == "late-peer-busy"
+  let target := if fallback then home else peer
+  let reuse := 2 * cache.handoff.routerBlockSize
+  let prompt := run.handoff.prompt
+  if (!stale && !fallback && cache.«case» != "stable-peer") ||
+      run.handoff.worker.offer != (if fallback then "late-peer-busy" else "busy-control") ||
+      cache.handoff.role != target.role || cache.selectedEngine != target ||
+      home.role != "home" || peer.role != "peer" || home.pid == 0 || peer.pid == 0 || home.pid == peer.pid ||
+      home.rank != 0 || peer.rank != 0 || cache.handoff.routerBlockSize != 16 ||
+      home.blockSize != reuse || peer.blockSize != home.blockSize ||
+      home.sourceSha256 != peer.sourceSha256 || prompt.length != reuse + 1 then
+    reject "affinity_engine_cache_worker_does_not_match_dispatch"
+  else if !checkProbe home cache.probes.home prompt reuse || !checkProbe peer cache.probes.peer prompt reuse then
+    reject "affinity_engine_prefix_warm_probe_does_not_match"
+  else match run.engineEvents, cache.probes.peer.engineEvents with
+    | [queued, issued], [_, peerProbe] =>
+      let reported := cache.cachedOutputTokens
+      if issued.pid != target.pid || issued.scheduledTokens + reported != prompt.length ||
+          !lookupMatches cache.prefixLookups issued reported target.blockSize then
+        reject "affinity_engine_cache_lookup_does_not_match_issue_or_output"
+      else match stale, cache.peerReset with
+      | true, some reset =>
+        if reset.cleared && reset.events == ["AllBlocksCleared"] && reset.pid == peer.pid &&
+            peerProbe.atNs < reset.atNs && reset.atNs < queued.atNs && reported == 0 then
+          ⟨.rejected, "affinity_engine_peer_cache_cleared_while_router_still_matched",
+            [("cachedTokens", toJson reported), ("firstIssueTokens", toJson issued.scheduledTokens)], none⟩
+        else reject "affinity_engine_expected_cold_peer_after_reset"
+      | false, none =>
+        if reported == reuse then
+          ⟨.accepted, "affinity_engine_equivalent_prefix_reaches_selected_worker",
+            [("cachedTokens", toJson reported), ("firstIssueTokens", toJson issued.scheduledTokens),
+             ("selectedRole", toJson target.role)], none⟩
+        else reject "affinity_engine_selected_worker_does_not_have_equivalent_prefix"
+      | _, _ => reject "affinity_engine_unexpected_peer_reset"
+    | _, _ => reject "affinity_engine_cache_capture_missing_native_events"
+
 def check (json : Json) : Verdict :=
   match fromJson? json with
   | .error reason => invalidInput reason
@@ -200,7 +324,7 @@ def check (json : Json) : Verdict :=
     if receipt.schemaVersion != 1 then
       invalidInput "expected an affinity-engine-ancestry receipt"
     else if receipt.kind == "affinity-engine-ancestry" then checkRun receipt.run
-    else if receipt.kind == "affinity-engine-peer-pressure" then
+    else if receipt.kind == "affinity-engine-peer-pressure" || receipt.kind == "affinity-engine-prefix-equivalence" then
       let raw : Except String (Pressure × QueueBooking) := do
         let run ← json.getObjVal? "run"
         let pressure ← run.getObjValAs? Pressure "router"
@@ -208,7 +332,16 @@ def check (json : Json) : Verdict :=
         return (pressure, queued)
       match raw with
       | .error reason => invalidInput reason
-      | .ok (pressure, queued) => checkPressure receipt.run pressure queued
+      | .ok (pressure, queued) =>
+        let dispatch := checkPressure receipt.run pressure queued
+        if receipt.kind == "affinity-engine-peer-pressure" then dispatch
+        else
+          match dispatch.status with
+          | .accepted =>
+            match json.getObjValAs? CacheRun "run" with
+            | .error reason => invalidInput reason
+            | .ok cache => checkCache receipt.run cache
+          | _ => dispatch
     else invalidInput "expected an affinity engine ancestry or peer pressure receipt"
 
 end DynamoVerification.AffinityEngineAncestry
