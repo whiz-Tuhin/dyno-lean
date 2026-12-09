@@ -24,6 +24,10 @@ DEVICE, HOST, MISSING = ({"device": True, "host": False}, {"device": False, "hos
 
 def load_validator(checkout):
     source = subprocess.check_output(["git", "show", f"{SGLANG_REVISION}:{SOURCE}"], cwd=checkout)
+    return validator_from_source(source)
+
+
+def validator_from_source(source):
     module = ast.parse(source, filename=SOURCE)
     component, = [node for node in module.body if isinstance(node, ast.ClassDef) and node.name == "SWAComponent"]
     method, = [node for node in component.body

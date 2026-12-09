@@ -487,9 +487,15 @@ def snapshot(state: Path) -> dict:
             and ergo.get("rejectedOverrides") and set(ergo["rejectedOverrides"].values()) == {"rejected"}):
         layouts = sum(row["details"]["checkedOffers"] for row in ergo_sweeps)
         rejected = len(ergo["rejectedOverrides"])
+        status = f"{layouts:,} synthetic layouts matched the pinned SGLang validator · {rejected} invalid cases rejected"
+        trace_name = "ergo-arm64-native-prefill-trace.json"
+        trace = read(campaign_dashboard.RESULTS / trace_name)
+        hook = trace.get("cpuHook", {}).get("leanVerdict", {})
+        if hook.get("reason") == "ergo_prefill_trace_checked" and hook.get("status") == "accepted":
+            status += " · released ARM64 trace checked at two CPU call sites"
+            ergo_receipt = trace_name
         hardware_checks.append({"title": "Ergo hybrid-window cache reuse qualification",
-                                "status": (f"{layouts:,} synthetic layouts matched the pinned SGLang validator · "
-                                           f"{rejected} invalid cases rejected · serving measurement pending"),
+                                "status": f"{status} · serving measurement pending",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(ergo_receipt)})
     dispatch_receipt = "gb300-ranked-dispatch-validation.json"
     dispatch = read(campaign_dashboard.RESULTS / dispatch_receipt)

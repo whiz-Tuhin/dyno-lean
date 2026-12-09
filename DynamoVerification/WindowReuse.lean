@@ -111,4 +111,73 @@ theorem olderPeerGenerationKeepsHome (offer : Opportunity) (observed : Observati
     simp [Probe.current, peer, changed]
   cases home : offer.home.current offer maxAgeNs <;> simp [Opportunity.preferPeer, stale, home]
 
+structure TraceKey where
+  scope : String
+  engineRequestId : String
+  worldRank : Nat
+  replicaRank : Option Nat
+  attentionDpRank : Nat
+  deriving BEq, DecidableEq, FromJson
+
+structure ExpectedTrace extends TraceKey where
+  offerId : String
+  attemptId : String
+  inputTokens : Nat
+  deriving FromJson
+
+structure WindowHostHit where
+  group : String
+  tokens : Nat
+  deriving FromJson
+
+structure BeforeLoad where
+  matchedNs : Nat
+  inputTokens : Nat
+  prefixLimit : Nat
+  fullHitTokens : Nat
+  fullDeviceMatchTokens : Option Nat
+  devicePrefixTokens : Nat
+  hostFullHitTokens : Nat
+  windowHostHitTokens : List WindowHostHit
+  deriving FromJson
+
+structure FirstPrepared where
+  preparedNs : Nat
+  prefixTokens : Nat
+  sequenceTokens : Nat
+  scheduledExtendTokens : Nat
+  residentDeviceTokens : Nat
+  loadedHostTokens : Nat
+  loadedStorageTokens : Nat
+  breakdownComputed : Bool
+  deriving FromJson
+
+structure NativeTrace extends TraceKey where
+  beforeLoad : BeforeLoad
+  firstPrepared : FirstPrepared
+  deriving FromJson
+
+def NativeTrace.valid (row : NativeTrace) (expected : ExpectedTrace) : Bool :=
+  let before := row.beforeLoad
+  let prepared := row.firstPrepared
+  row.toTraceKey == expected.toTraceKey && before.inputTokens == expected.inputTokens &&
+    before.prefixLimit < expected.inputTokens && before.fullHitTokens ≤ before.prefixLimit &&
+    before.fullDeviceMatchTokens.all (· ≤ before.fullHitTokens) &&
+    before.devicePrefixTokens + before.hostFullHitTokens ≤ before.fullHitTokens &&
+    decide ((before.windowHostHitTokens.map (·.group)).Nodup) &&
+    before.windowHostHitTokens.all (fun hit => !hit.group.isEmpty && hit.tokens ≤ before.prefixLimit) &&
+    before.matchedNs ≤ prepared.preparedNs && prepared.breakdownComputed &&
+    prepared.sequenceTokens ≤ expected.inputTokens && prepared.scheduledExtendTokens > 0 &&
+    prepared.prefixTokens + prepared.scheduledExtendTokens == prepared.sequenceTokens &&
+    prepared.residentDeviceTokens + prepared.loadedHostTokens + prepared.loadedStorageTokens == prepared.prefixTokens
+
+def checkedNativeTraces (expected : List ExpectedTrace) (observed : List NativeTrace) : Bool :=
+  !expected.isEmpty && expected.length == observed.length &&
+    decide ((expected.map (·.offerId)).Nodup) && decide ((expected.map (·.attemptId)).Nodup) &&
+    decide ((expected.map (·.toTraceKey)).Nodup) &&
+    expected.all (fun entry =>
+      !entry.offerId.isEmpty && !entry.attemptId.isEmpty && !entry.scope.isEmpty && !entry.engineRequestId.isEmpty &&
+      (observed.filter (fun candidate => candidate.toTraceKey == entry.toTraceKey)).length == 1 &&
+      observed.any (·.valid entry))
+
 end DynamoVerification.WindowReuse

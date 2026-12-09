@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "kind": "ergo-sglang-prefill-trace-qualification",
+  "scope": "Released ARM64 source readback and CPU hook fixture. No GPU serving.",
+  "oci": {
+    "image": "lmsysorg/sglang",
+    "indexDigest": "sha256:9ee14efcc12302596731874c7a6624efc350ea80a764a87b7aa8ce1df6b4ac28",
+    "arm64Manifest": "sha256:2bbb1c9c8748a0693c4630c3033fa3693430e6d08fbefa057960f5d406b17863",
+    "configDigest": "sha256:ef1fe6a7bc8df1882327a3e59814f5dea9909cdd288065a81102ea4bd1cf2096",
+    "effectiveSource": "f27c133cb24dbfc9c139628b81582212ff533d83",
+    "verifiedOverlayLayers": [
+      "sha256:e1885e97e00c7c3708fea4c9a65057560f73d8f2e69233fc78fec2b00d69c1e6",
+      "sha256:ecf382fb83f686a8ee09e497115a4274b4752e6a7b14309506bb500be44f562f",
+      "sha256:54faada3c1105d449c83c5a6de689819d524be26bdc42b83ee1a556f9bc81b31",
+      "sha256:9d5016cd0572949d7d10902c7f58fb321fe832a9761428ed83575360ee4e8e75",
+      "sha256:f730fba91448708442cf5f890ce998f7f0c0761c0b0fd6734f6b40fdba6e7e99",
+      "sha256:41c444f64ca25e045b97eda3c0356fe5a10be143966e93f722a7f2828ef6c064",
+      "sha256:677fcbc0fcbcffc96349ba1eafb01d4016a18552ecc21812a4c87cd19613606b",
+      "sha256:7a600b0b29296f8c5149b186e94a3d4e22c415bc258b9b3247f8eac9171b46d4",
+      "sha256:d5577f87ee9bfdb567606204d43b2acb217244fb84745881aa066e75617c8e42",
+      "sha256:5512ff98eb9e2b0fe753e60eda5cd9c7e877086be4c83f87510e272d15a61575",
+      "sha256:66a0a70b272b8dd351db7149f1090da0a047c5de9e772bf672c0b7e69e7f22c9",
+      "sha256:f7f154d064d291ddc2da9f756a048a51f5fe222ee3f714420512cbb5898aa6aa",
+      "sha256:648339e67df7e9f93ca5df4e2465f84a5aafba2ebe87d7395048d1d739e2e702",
+      "sha256:543aef8fae9b178dc0ffa542b518d03af4c1349268ada56b6450fd6cc056d3bb",
+      "sha256:e7cf6df6e7f0285006a489e01b2257897b54acb924640f1d1cc1ec6cbdc02bb2",
+      "sha256:3ca4412f7a166972b94fdd3f1652a57ef13b89cc99f756a42bae98d01429774b",
+      "sha256:12aebf1c1ec37b1ae8e53ff324f69ad11fd8a7ec8fa63861d03fa27b47f57e90",
+      "sha256:742213a385a5da9261c786f4b6106e3f1def74644f47759112747cd3f3ad8a51"
+    ],
+    "files": {
+      "python/sglang/srt/mem_cache/unified_cache/components/swa.py": "68afed0580dbe0fabae10548697453c6b9b4819a162773d1efe3a6234cc91274",
+      "python/sglang/srt/managers/req.py": "dedf80b55b753b803de105bb43a15740f81bd1328317c28467a9d34466ea7632",
+      "python/sglang/srt/managers/schedule_batch.py": "8f89088fc58c99ee9ab07462e07c7d8bea619a907b920e97d50419c4657b8a08",
+      "python/sglang/srt/mem_cache/common.py": "d3730f58ff7bb5f5e3040d7e1aed9570771f88bb82de6744677597726f1f385b",
+      "python/sglang/srt/managers/scheduler.py": "9890c306fe068df6fe26889fb5cb7ffbe7b575d6debef04c7cfd1607ccf992fa"
+    }
+  },
+  "patchedFiles": {
+    "python/sglang/srt/managers/req.py": "62d63f29278468c721fdf8845ff56909293e228169f35cbe815df8d473887a30",
+    "python/sglang/srt/managers/schedule_batch.py": "712fb93e98259213b3795a107e43000d7b3cf4b91cf0c1a336890afda7a98275",
+    "python/sglang/srt/managers/dyno_lean_ergo_prefill.py": "5e60e63debc658b79cfdf2e770712e12dd2f4011bdcdc7e78b51156d444cece7"
+  },
+  "cpuHook": {
+    "expected": {
+      "offerId": "offer-7",
+      "attemptId": "attempt-21",
+      "inputTokens": 1025,
+      "scope": "ergo-test-worker",
+      "engineRequestId": "native-prefill-7",
+      "worldRank": 8,
+      "replicaRank": 1,
+      "attentionDpRank": 0
+    },
+    "observed": {
+      "schemaVersion": 1,
+      "scope": "ergo-test-worker",
+      "engineRequestId": "native-prefill-7",
+      "worldRank": 8,
+      "replicaRank": 1,
+      "attentionDpRank": 0,
+      "beforeLoad": {
+        "matchedNs": 20,
+        "inputTokens": 1025,
+        "prefixLimit": 1024,
+        "fullHitTokens": 1024,
+        "fullDeviceMatchTokens": 1024,
+        "devicePrefixTokens": 512,
+        "hostFullHitTokens": 384,
+        "windowHostHitTokens": [
+          {
+            "group": "swa",
+            "tokens": 128
+          }
+        ]
+      },
+      "firstPrepared": {
+        "preparedNs": 25,
+        "prefixTokens": 896,
+        "sequenceTokens": 1025,
+        "scheduledExtendTokens": 129,
+        "residentDeviceTokens": 512,
+        "loadedHostTokens": 384,
+        "loadedStorageTokens": 0,
+        "breakdownComputed": true
+      }
+    },
+    "leanVerdict": {
+      "details": {
+        "checkedOffers": 1,
+        "fullHitExceedsDevicePrefix": 1,
+        "offersUsingHost": 1
+      },
+      "reason": "ergo_prefill_trace_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "rejectedMutations": {
+      "wrongRank": "rejected",
+      "wrongRequest": "rejected",
+      "duplicate": "rejected",
+      "invertedClock": "rejected",
+      "inflatedMaterializedHost": "rejected"
+    }
+  },
+  "windowSweeps": [
+    {
+      "pageTokens": 128,
+      "pagesPerPrefix": 6,
+      "inputSha256": "c9482867cd4f6c1c036cc3c797ba41a1435859a2ab7349f55ea6d4b3c6c6075c",
+      "verdict": {
+        "details": {
+          "checkedObservations": 1458,
+          "checkedOffers": 729,
+          "hostExpandedBoundary": 434,
+          "preferredPeer": 286
+        },
+        "reason": "hybrid_window_reuse_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "pageTokens": 256,
+      "pagesPerPrefix": 4,
+      "inputSha256": "95477b0a6fcf876511d56184e631cfc577c710a89fcfa4f134bf452deb340ef4",
+      "verdict": {
+        "details": {
+          "checkedObservations": 162,
+          "checkedOffers": 81,
+          "hostExpandedBoundary": 50,
+          "preferredPeer": 22
+        },
+        "reason": "hybrid_window_reuse_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  ],
+  "rejectedOverrides": {
+    "missingObservation": "rejected",
+    "staleGeneration": "rejected",
+    "wrongRank": "rejected",
+    "wrongOffer": "rejected",
+    "wrongPrefix": "rejected",
+    "probeTooOld": "rejected",
+    "futureReply": "rejected",
+    "replyPrecedesProbe": "rejected",
+    "inflatedDeviceBoundary": "rejected",
+    "unpricedHostCopy": "rejected",
+    "unequalFullPrefix": "rejected"
+  }
+}

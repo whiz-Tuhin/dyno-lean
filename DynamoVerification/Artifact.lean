@@ -1414,6 +1414,21 @@ def checkHybridWindowReuse (input : Json) : Verdict :=
         ("hostExpandedBoundary", toJson (observations.countP fun observed =>
           observed.reported.deviceTokens < observed.reported.includingHostTokens))], none⟩
 
+def checkErgoPrefillTrace (input : Json) : Verdict :=
+  let decoded : Except String (List WindowReuse.ExpectedTrace × List WindowReuse.NativeTrace) := do
+    header input "ergo-prefill-trace"
+    return (← field input "expected", ← field input "observed")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (expected, observed) =>
+    if WindowReuse.checkedNativeTraces expected observed then
+      ⟨.accepted, "ergo_prefill_trace_checked", [
+        ("checkedOffers", toJson expected.length),
+        ("fullHitExceedsDevicePrefix", toJson (observed.countP (fun row =>
+          row.beforeLoad.devicePrefixTokens < row.beforeLoad.fullHitTokens))),
+        ("offersUsingHost", toJson (observed.countP (fun row => row.firstPrepared.loadedHostTokens > 0)))], none⟩
+    else ⟨.rejected, "invalid_ergo_prefill_trace", [], none⟩
+
 def checkNativeForwardCadence (input : Json) : Verdict :=
   let decoded : Except String (List String × Nat × DeviceTimeline.NativeForwardCadenceArm ×
       DeviceTimeline.NativeForwardCadenceArm) := do
