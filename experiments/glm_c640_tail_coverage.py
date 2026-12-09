@@ -13,6 +13,9 @@ from . import audit_glm_c640 as audit
 from .glm_c640_profile_window import NS, REFERENCE
 
 
+P90_TARGET_NS = 8_110_000_000
+
+
 def maximum_intersections(intervals, duration_ns):
     # A window beginning at t can touch [start, end] exactly when start-duration <= t <= end.
     return maximum_starts((start - duration_ns, end) for start, end in intervals)[0]
@@ -119,7 +122,7 @@ def audit_coverage(archive, threshold_ns, durations):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
-    parser.add_argument("--threshold-ns", type=int, default=8_110_000_000)
+    parser.add_argument("--threshold-ns", type=int, default=P90_TARGET_NS)
     parser.add_argument("--duration-secs", type=int, nargs="+", default=(15, 30, 45, 60, 90, 120, 180, 240))
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()

@@ -18,6 +18,9 @@ structure ReportedPrompt where
   cacheReadTokens : Nat
   deriving FromJson
 
+private def ReportedPrompt.eligibleForPeerOverlap (prompt : ReportedPrompt) : Bool :=
+  prompt.tokens ≥ 65536 && 2 * prompt.cacheReadTokens ≥ prompt.tokens
+
 structure Row where
   clientTtftNs : Nat
   stages : Option Stages
@@ -80,7 +83,7 @@ private def summarizeLongPromptHeadroom (rows : List Row) : List (String × Json
   return [("reportedPromptOffers", toJson (rows.countP (·.reportedPrompt.isSome))),
     ("wholeRunP99Ns", toJson (percentile 99 (rows.map (·.clientTtftNs)).mergeSort)),
     ("longPromptPrefillHeadroom", Json.mkObj [
-      ("halfOrMoreCacheRead", byCohort (fun r => r.tokens ≥ 65536 && 2 * r.cacheReadTokens ≥ r.tokens)),
+      ("halfOrMoreCacheRead", byCohort ReportedPrompt.eligibleForPeerOverlap),
       ("lessThanHalfCacheRead", byCohort (fun r => r.tokens ≥ 65536 && 2 * r.cacheReadTokens < r.tokens))])]
 
 private def maxNat (values : List Nat) : Nat := values.foldl max 0
@@ -109,6 +112,76 @@ private def transferReplay (ranks : List PrefillPoolTiming.Row) : Option Transfe
 
 private def TransferReplay.advance (replay : TransferReplay) (floor : Nat) : Nat :=
   max replay.before floor - max replay.after floor
+
+private structure P90Credit where
+  modeledConservative : Nat := 0
+  modeledOptimistic : Nat := 0
+  allowanceWithoutCoverage : Nat := 0
+  covered : Bool := false
+  possible : Bool := false
+
+/-- For an uncovered offer, full measured prefill is the optimistic allowance. If
+the prefill span is absent, the whole client interval is the only available cap. -/
+private def Row.p90Credit (row : Row) : P90Credit :=
+  if row.reportedPrompt.any (fun prompt => !prompt.eligibleForPeerOverlap) then {}
+  else
+    let prefillBudget := (row.stages.map (·.prefillGenerateNs)).getD row.clientTtftNs
+    let observed := do
+      let ranks ← row.prefillNative
+      let replay ← transferReplay ranks
+      let (lowerFloor, upperFloor) ← replay.readerDependency
+      return (min prefillBudget (replay.advance (max replay.schedule upperFloor)),
+              min prefillBudget (replay.advance (max replay.schedule lowerFloor)))
+    match observed, row.reportedPrompt with
+    | some (conservative, optimistic), some _ => ⟨conservative, optimistic, 0, true, true⟩
+    | _, _ => {allowanceWithoutCoverage := prefillBudget, possible := true}
+
+theorem uncertaintyWidensReplay (ttft budget conservative optimistic : Nat)
+    (ordered : conservative ≤ optimistic) :
+    ttft - min budget optimistic ≤ ttft - min budget conservative := by omega
+
+/-- If every offer gets an optimistic individual bound, the count at the target
+is itself an upper bound. A missing offer cannot be dropped from this argument. -/
+theorem crossings_le_optimistic_count (offers : List α) (target : Nat) (actual optimistic : α → Nat)
+    (bound : ∀ offer ∈ offers, optimistic offer ≤ actual offer) :
+    offers.countP (fun offer => decide (actual offer ≤ target)) ≤
+      offers.countP (fun offer => decide (optimistic offer ≤ target)) := by
+  apply List.countP_mono_left
+  intro offer present crossed
+  exact decide_eq_true (Nat.le_trans (bound offer present) (of_decide_eq_true crossed))
+
+/-- Keep all client offers in the order statistic. The last scenario gives the
+uncovered offers every possible saving in the targeted prefill stage. -/
+def peerOverlapP90Decision (rows : List Row) (target : Nat) : Json :=
+  let values := rows.map fun row => (row.clientTtftNs, row.p90Credit)
+  let needed := (90 * rows.length + 99) / 100
+  let withoutSavings := values.countP (fun (ttft, _) => ttft ≤ target)
+  let apply (saved : P90Credit → Nat) := values.map fun (ttft, credit) => ttft - saved credit
+  let conservative := apply (·.modeledConservative)
+  let optimistic := apply (·.modeledOptimistic)
+  let fullAllowance := apply (fun credit => credit.modeledOptimistic + credit.allowanceWithoutCoverage)
+  let reaches (samples : List Nat) := samples.countP (· ≤ target)
+  let projected := reaches conservative
+  let modeledBest := reaches optimistic
+  let possibleBest := reaches fullAllowance
+  let classification :=
+    if needed ≤ withoutSavings then "baseline_meets_target"
+    else if needed ≤ projected then "covered_model_reaches_target"
+    else if possibleBest < needed then "optimistic_ceiling_misses_target"
+    else "unresolved_by_capture"
+  let covered := values.countP (fun (_, credit) => credit.covered)
+  Json.mkObj [("targetNs", toJson target), ("offers", toJson rows.length),
+    ("classification", toJson classification), ("offersRequiredAtOrBelowTarget", toJson needed),
+    ("baselineAtOrBelowTarget", toJson withoutSavings),
+    ("additionalCrossingsRequired", toJson (needed - withoutSavings)),
+    ("coveredEligibleOffers", toJson covered),
+    ("uncoveredPossiblyEligibleOffers", toJson (values.countP (fun (_, credit) => credit.possible) - covered)),
+    ("coveredCrossingsAtConservativeEstimate", toJson (projected - withoutSavings)),
+    ("coveredCrossingsAtOptimisticEstimate", toJson (modeledBest - withoutSavings)),
+    ("additionalCrossingsAllowedForUncoveredOffers", toJson (possibleBest - modeledBest)),
+    ("coveredConservativeP90Ns", toJson (p90 conservative)),
+    ("coveredOptimisticP90Ns", toJson (p90 optimistic)),
+    ("optimisticP90WithUncoveredAllowanceNs", toJson (p90 fullAllowance))]
 
 private def summarizeTransferReplay (rows : List Row) (tailCut : Nat) : List (String × Json) := Id.run do
   let estimates := rows.map fun row => (row.clientTtftNs, row.prefillNative.bind transferReplay)

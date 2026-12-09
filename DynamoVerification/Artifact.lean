@@ -146,18 +146,21 @@ def checkPrefillPoolTiming (input : Json) : Verdict :=
       ⟨.accepted, "prefill_pool_timing_checked", PrefillPoolTiming.summarize measurements, none⟩
 
 def checkServingTraceTail (input : Json) : Verdict :=
-  let decoded : Except String (List ServingTraceTail.Row) := do
+  let decoded : Except String (List ServingTraceTail.Row × Option Nat) := do
     header input "serving-trace-tail"
-    field input "rows"
+    return (← field input "rows", ← optionalField input "p90TargetNs")
   match decoded with
   | .error message => invalidInput message
-  | .ok measurements =>
-    if measurements.isEmpty || !(measurements.all ServingTraceTail.Row.valid) then
+  | .ok (measurements, target) =>
+    if target == some 0 || measurements.isEmpty || !(measurements.all ServingTraceTail.Row.valid) then
       ⟨.rejected, "invalid_serving_trace_intervals", [], none⟩
-    else if !(measurements.any (·.stages.isSome)) then
-      ⟨.inconclusive, "no_joined_serving_trace", ServingTraceTail.summarize measurements, none⟩
     else
-      ⟨.accepted, "serving_trace_tail_checked", ServingTraceTail.summarize measurements, none⟩
+      let details := ServingTraceTail.summarize measurements ++
+        (target.map (fun cutoff => [("peerOverlapP90Decision", ServingTraceTail.peerOverlapP90Decision measurements cutoff)])).getD []
+      if !(measurements.any (·.stages.isSome)) then
+        ⟨.inconclusive, "no_joined_serving_trace", details, none⟩
+      else
+        ⟨.accepted, "serving_trace_tail_checked", details, none⟩
 
 def checkPrefillWorkspace (input : Json) : Verdict :=
   let decoded : Except String (List PrefillWorkspace.Sample) := do

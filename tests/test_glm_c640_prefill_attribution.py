@@ -18,6 +18,7 @@ from experiments.glm_c640_tail_coverage import crossing_window, maximum_intersec
 from experiments.glm_nsys_prefill import PREFIX, collect_by_marker
 from experiments.glm_phase_profile_control import checked_window
 from experiments.qualify_glm_kv_reader import qualify as qualify_kv_reader
+from experiments.qualify_glm_c640_transfer_replay import simulated_ranks
 from experiments.qualify_glm_nsys_prefill import write_fixture
 from experiments.stage_glm_prefill_trace import MOVER
 
@@ -280,6 +281,47 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         result = qualify_kv_reader(LEAN)
         self.assertEqual(result["earliestGraphChildAdvanceNs"], 15)
         self.assertEqual(result["attestedKvReaderAdvanceNs"], 0)
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_p90_target_does_not_treat_uncovered_or_unknown_offers_as_zero_opportunity(self):
+        ms = 1_000_000
+        stages = {"serverTtftNs": 105 * ms, "prefillGenerateNs": 60 * ms,
+                  "decodeGenerateNs": 12 * ms, "decodeAdmissionNs": 2 * ms}
+        known = {"clientTtftNs": 105 * ms, "stages": stages,
+                 "reportedPrompt": {"tokens": 65536, "cacheReadTokens": 32768},
+                 "prefillNative": simulated_ranks(20)}
+        fast = {"clientTtftNs": 80 * ms, "stages": None}
+        unknown = {"clientTtftNs": 108 * ms, "stages": None}
+        short = {**unknown, "reportedPrompt": {"tokens": 65535, "cacheReadTokens": 32768}}
+
+        def decision(target, rows):
+            payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": rows,
+                       "p90TargetNs": target * ms}
+            return check(LEAN, payload, "accepted")["details"]["peerOverlapP90Decision"]
+
+        covered = decision(100, [known, fast])
+        self.assertEqual(covered["classification"], "covered_model_reaches_target")
+        self.assertEqual(covered["additionalCrossingsRequired"], 1)
+        self.assertEqual(covered["coveredConservativeP90Ns"], 97 * ms)
+
+        unresolved = decision(100, [known, fast, unknown])
+        self.assertEqual(unresolved["classification"], "unresolved_by_capture")
+        self.assertEqual(unresolved["additionalCrossingsRequired"], 2)
+        self.assertEqual(unresolved["coveredCrossingsAtConservativeEstimate"], 1)
+        self.assertEqual(unresolved["additionalCrossingsAllowedForUncoveredOffers"], 1)
+        self.assertEqual(unresolved["optimisticP90WithUncoveredAllowanceNs"], 97 * ms)
+
+        infeasible = decision(100, [known, fast, short])
+        self.assertEqual(infeasible["classification"], "optimistic_ceiling_misses_target")
+        self.assertEqual(infeasible["optimisticP90WithUncoveredAllowanceNs"], 108 * ms)
+        self.assertEqual(decision(105, [known, fast])["classification"], "baseline_meets_target")
+
+        partial = deepcopy(known)
+        del partial["prefillNative"][-1]["gpuIssue"]["profiler"]["sameStreamPredecessor"]
+        no_credit = decision(100, [partial, fast])
+        self.assertEqual(no_credit["coveredEligibleOffers"], 0)
+        self.assertEqual(no_credit["coveredConservativeP90Ns"], 105 * ms)
+        self.assertEqual(no_credit["classification"], "unresolved_by_capture")
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_only_correlated_nsys_forward_markers_contribute_device_issue_bounds(self):

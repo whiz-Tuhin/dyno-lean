@@ -13,6 +13,7 @@ from . import audit_glm_c640 as audit
 from .check_glm_c640_serving_result import read_json
 from .check_glm_pair_witness import LEAN
 from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events
+from .glm_c640_tail_coverage import P90_TARGET_NS
 from .glm_nsys_prefill import attested_symbols, collect_by_marker
 from .glm_phase_profile_control import NS, checked_window
 from .prepare_glm_c640_overlap import REFERENCE_STACK
@@ -196,6 +197,8 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": [
         {key: row.get(key) for key in ("clientTtftNs", "reportedPrompt", "stages", "prefillNative")}
         for row in outcomes.values()]}
+    if profiles and consumer_symbols and planned.get("nativeTransferObservations"):
+        payload["p90TargetNs"] = P90_TARGET_NS
     verdict = audit.check(lean, payload, "accepted")
     details = verdict["details"]
     if (details["joinedRequests"] != coverage.get("joined", 0)
@@ -224,7 +227,10 @@ def main():
     result = qualify(args.packet, args.job, args.benchmark, args.client, args.trace, args.prefill_log,
                      fingerprints, args.lean, profiles=args.nsys, window_receipt=args.profile_window_receipt)
     args.output.write_bytes(json_bytes(result))
-    checked = result["leanVerdict"]["details"].get("nativePrefill", {})
+    details = result["leanVerdict"]["details"]
+    if decision := details.get("peerOverlapP90Decision"):
+        return int(decision["classification"] == "unresolved_by_capture")
+    checked = details.get("nativePrefill", {})
     if args.nsys and result.get("kvReaderSymbolCatalogSha256"):
         deps = checked.get("nativeTransferDependencyReplay", {})
         return 0 if deps.get("offersWithAllFourObservedReaderDependencies") else 1

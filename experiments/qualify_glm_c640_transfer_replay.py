@@ -7,6 +7,7 @@ from pathlib import Path
 from dynosim.capture import json_bytes
 from . import audit_glm_c640 as audit
 from .check_glm_pair_witness import LEAN
+from .glm_c640_tail_coverage import P90_TARGET_NS
 
 ROOT = Path(__file__).resolve().parent
 REFERENCE = ROOT / "results/glm-c640-prefill-attribution-qualification.json"
@@ -31,7 +32,7 @@ def simulated_ranks(schedule_ms):
                  "markerStartNs": 1000 * MILLISECOND, "markerEndNs": 1010 * MILLISECOND,
                  "apiStartNs": 1001 * MILLISECOND, "apiEndNs": 1004 * MILLISECOND,
                  "kernelStartNs": 1005 * MILLISECOND, "kernelEndNs": 1012 * MILLISECOND,
-                 "graphLaunch": False, "sameStreamPredecessor": {
+                 "graphLaunch": False, "kvReader": {"symbol": "fixture_reader"}, "sameStreamPredecessor": {
                      "startNs": 900 * MILLISECOND, "endNs": 978 * MILLISECOND}}}} for rank in range(4)]
 
 
@@ -58,13 +59,15 @@ def qualify(archive, lean):
                    and (prompt := row["reportedPrompt"]) and prompt["tokens"] >= 65536
                    and prompt["cacheReadTokens"] * 2 >= prompt["tokens"]]
     selected, = at_boundary
-    payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": list(outcomes.values())}
+    payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": list(outcomes.values()),
+               "p90TargetNs": P90_TARGET_NS}
     cases = {}
     for key, schedule_ms, expected_ms in (("kvLimited", 20, 8), ("fixedScheduleHolds", 38, 0)):
         selected["prefillNative"] = simulated_ranks(schedule_ms)
         verdict = audit.check(lean, payload, "accepted")["details"]
         native = verdict["nativePrefill"]
         replay = native["nativeTransferDependencyReplay"]
+        decision = verdict["peerOverlapP90Decision"]
         advance, p90 = replay["advanceWithObservedScheduleFixedNs"]["p90Ns"], replay["p90WithObservedScheduleFixedNs"]
         if ((verdict["clientP90Ns"], verdict["profiledRequests"], native["offersWithoutAllFourRanks"],
              replay["offersWithCompleteFourRankTransferCoverage"], replay["offersWithAllFourStreamPredecessors"],
@@ -72,10 +75,14 @@ def qualify(archive, lean):
                 (baseline, len(outcomes), len(outcomes) - 1, 1, 1, 8 * MILLISECOND, expected_ms * MILLISECOND)
                 or p90 > baseline or (p90 == baseline) != (expected_ms == 0)
                 or (replay["p90LowerWithFixedScheduleAndStreamNs"], replay["p90UpperWithFixedScheduleAndStreamNs"])
-                != (p90, p90)):
+                != (p90, p90)
+                or decision["classification"] != "unresolved_by_capture"
+                or decision["coveredEligibleOffers"] != 1
+                or decision["additionalCrossingsRequired"] != reference["profileTailCoverageAudit"]["additionalOffersRequired"]):
             raise ValueError(f"conditional replay misattributed {key}")
         cases[key] = {"scheduleNs": schedule_ms * MILLISECOND, "latestPollAdvanceNs": 8 * MILLISECOND,
-                      "advanceWithFixedScheduleAndStreamNs": advance, "wholeWorkloadP90Ns": p90}
+                      "advanceWithFixedScheduleAndStreamNs": advance, "wholeWorkloadP90Ns": p90,
+                      "peerOverlapP90Decision": decision}
     return {"scope": "measured archived client and OTel timings with synthetic transfer, schedule, and stream events on one offer",
             "archivedJobId": reference["archivedJobId"], "archivedProfiledRequests": len(outcomes),
             "archivedWarmups": phases["warmup"], "archiveAttemptBindings": coverage["joined"],

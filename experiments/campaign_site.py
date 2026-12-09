@@ -1040,6 +1040,9 @@ def snapshot(state: Path) -> dict:
                 kv = cases["kvLimited"]["advanceWithFixedScheduleAndStreamNs"] / 1_000_000
                 held = cases["fixedScheduleHolds"]["advanceWithFixedScheduleAndStreamNs"] / 1_000_000
                 fixture = f"simulated rank events credit {kv:g} ms with KV limiting and {held:g} ms with fixed scheduling limiting"
+                if tail_decision := cases["kvLimited"].get("peerOverlapP90Decision"):
+                    fixture += (f" · archive needs {tail_decision['additionalCrossingsRequired']:,} more offers at "
+                                f"{tail_decision['targetNs'] / 1e9:.3f} s · one simulated offer leaves the target unresolved")
             if rehearsal.get("profileWindowQualification"):
                 fixture += " · profiler delay checked against measured archive traffic"
             if reader := rehearsal.get("kvReaderTargetQualification"):
