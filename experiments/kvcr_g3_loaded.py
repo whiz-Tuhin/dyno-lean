@@ -17,6 +17,7 @@ from .kvcr_returning_turn import (BLOCK_TOKENS, CHURN_COUNT, CHURN_TOKENS, TAIL_
 from .live_http_ab import offered_load
 
 RATE = 96
+RATES = (32, RATE, 192)
 OFFERS = 120
 G3_SLOTS = 1536
 ARMS = ("restore", "restore", "restore", "skip", "skip", "restore")
@@ -67,7 +68,7 @@ def disk_seeds(rows, primed, widths, after_churn):
     return result
 
 
-def capture(base, port, metrics_dir, output, pids, arm):
+def capture(base, port, metrics_dir, output, pids, arm, rate=RATE):
     from prometheus_client import CollectorRegistry, multiprocess
 
     registry = CollectorRegistry()
@@ -105,8 +106,8 @@ def capture(base, port, metrics_dir, output, pids, arm):
                                                         "setupSha256": setup, "historyThrough": ack["through"]}) + "\n")
 
     requests = [payload(model, tokens) for tokens in offers]
-    wall, rows = offered_load(port, requests, MAX_CLIENTS, RATE, token_digests=True, capture_token_ids=True)
-    (output / "loaded-offers.json").write_text(json.dumps({"arm": arm, "model": model, "offeredRps": RATE,
+    wall, rows = offered_load(port, requests, MAX_CLIENTS, rate, token_digests=True, capture_token_ids=True)
+    (output / "loaded-offers.json").write_text(json.dumps({"arm": arm, "model": model, "offeredRps": rate,
         "prefixWidths": widths, "wallNs": wall, "requestSha256": [hashlib.sha256(row).hexdigest() for row in requests],
         "observations": rows}) + "\n")
     expected = None if any("error" in row for row in rows) else prompt_tokens + sum(map(len, offers))
@@ -123,5 +124,6 @@ if __name__ == "__main__":
     parser.add_argument("metrics_dir", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("pids", type=int, nargs="+")
+    parser.add_argument("--rate", type=int, choices=RATES, default=RATE)
     args = parser.parse_args()
-    capture(args.base, args.port, args.metrics_dir, args.output, args.pids, args.arm)
+    capture(args.base, args.port, args.metrics_dir, args.output, args.pids, args.arm, args.rate)

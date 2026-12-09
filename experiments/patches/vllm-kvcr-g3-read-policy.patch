@@ -1,0 +1,62 @@
+From 6ea11bedfff42e03784b2a0138aba9b9cb530312 Mon Sep 17 00:00:00 2001
+From: whiz-Tuhin <15214065+whiz-Tuhin@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 10:22:07 -0800
+Subject: [PATCH] Apply KVCR disk read policy to lookup and delivery
+
+---
+ vllm/v1/kv_offload/tiering/kvcr/manager.py | 20 ++++++++++++++++++--
+ 1 file changed, 18 insertions(+), 2 deletions(-)
+
+diff --git a/vllm/v1/kv_offload/tiering/kvcr/manager.py b/vllm/v1/kv_offload/tiering/kvcr/manager.py
+index 58963e5..cad5b29 100644
+--- a/vllm/v1/kv_offload/tiering/kvcr/manager.py
++++ b/vllm/v1/kv_offload/tiering/kvcr/manager.py
+@@ -8,6 +8,7 @@ import socket
+ import time
+ import uuid
+ from collections.abc import Collection, Iterable
++from inspect import signature
+ from pathlib import Path
+ from typing import TYPE_CHECKING, Any, ClassVar, cast
+
+@@ -323,7 +324,18 @@ class KVCRSecondaryTierManager(SecondaryTierManager):
+         remote_fw_dram_backend: str = "UCX",
+         backpressure_detector: "BackpressureDetector | None" = None,
+         access_mode: OffloadAccessMode | str = OffloadAccessMode.READWRITE,
++        allow_g3_reads: bool = True,
+     ) -> None:
++        if type(allow_g3_reads) is not bool:
++            raise ValueError("KVCR allow_g3_reads must be a boolean")
++        self._kvcr_read_options = {}
++        if not allow_g3_reads:
++            if any(
++                "allow_g3" not in signature(method).parameters
++                for method in (KVCR.query, KVCR.deliver)
++            ):
++                raise ValueError("KVCR allow_g3_reads requires tier-selective reads")
++            self._kvcr_read_options = {"allow_g3": False}
+         super().__init__(
+             offloading_spec,
+             primary_kv_view,
+@@ -501,7 +513,9 @@ class KVCRSecondaryTierManager(SecondaryTierManager):
+     @override
+     def lookup(self, key: OffloadKey, req_context: ReqContext) -> LookupResult:
+         block_key = self._key_adapter.decode_from_framework(key)
+-        status, _ = self._kvcr.query((block_key,), req_context.req_id)[0]
++        status, _ = self._kvcr.query(
++            (block_key,), req_context.req_id, **self._kvcr_read_options
++        )[0]
+         if status is QueryStatus.FETCHING:
+             return LookupResult.RETRY
+         if status in (QueryStatus.HIT, QueryStatus.FETCHABLE):
+@@ -525,7 +539,9 @@ class KVCRSecondaryTierManager(SecondaryTierManager):
+             return
+
+         op_handle = self._kvcr.deliver(
+-            blocks, request_id=job_metadata.req_context.req_id
++            blocks,
++            request_id=job_metadata.req_context.req_id,
++            **self._kvcr_read_options,
+         )
+         self._jobs_by_op[op_handle] = (
+             job_metadata,

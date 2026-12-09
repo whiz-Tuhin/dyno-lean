@@ -1,0 +1,54 @@
+From b9f5e18830dfe2c2f9fddd2399e530475bf5bbc9 Mon Sep 17 00:00:00 2001
+From: whiz-Tuhin <15214065+whiz-Tuhin@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 10:22:07 -0800
+Subject: [PATCH] Keep disk exclusion through KVCR delivery
+
+---
+ src/kvcr/api.py          | 10 ++++++++--
+ src/kvcr/runtime/core.py |  4 +++-
+ 2 files changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/src/kvcr/api.py b/src/kvcr/api.py
+index b1db3c2..c3bc231 100644
+--- a/src/kvcr/api.py
++++ b/src/kvcr/api.py
+@@ -174,9 +174,15 @@ class KVCR:
+         self,
+         blocks: Mapping[BlockKey, list[MemoryRef]],
+         request_id: str | None = None,
++        *,
++        allow_g3: bool = True,
+     ) -> OpHandle:
+-        """Asynchronously deliver whole blocks or named parts to caller destinations."""
+-        return self._core.deliver(blocks, request_id)
++        """Asynchronously deliver blocks or named parts to caller destinations.
++
++        Set allow_g3=False to keep a lookup's disk exclusion during delivery
++        if its local cache residency has since changed.
++        """
++        return self._core.deliver(blocks, request_id, allow_g3=allow_g3)
+
+     def deposit(
+         self,
+diff --git a/src/kvcr/runtime/core.py b/src/kvcr/runtime/core.py
+index 0657a48..3ce1f86 100644
+--- a/src/kvcr/runtime/core.py
++++ b/src/kvcr/runtime/core.py
+@@ -633,6 +633,8 @@ class _KVCRCore:
+         self,
+         blocks: Mapping[BlockKey, list[MemoryRef]],
+         request_id: str | None = None,
++        *,
++        allow_g3: bool = True,
+     ) -> OpHandle:
+         op_handle = self._next_op_handle
+         self._next_op_handle += 1
+@@ -668,7 +670,7 @@ class _KVCRCore:
+                         remote_blocks[key] = destination
+                     elif self._is_local_resident(key):
+                         local_blocks[key] = destination
+-                    elif self._g3 is not None and self._g3.is_ready(key):
++                    elif allow_g3 and self._g3 is not None and self._g3.is_ready(key):
+                         g3_blocks[key] = destination
+                     else:
+                         remote_blocks[key] = destination

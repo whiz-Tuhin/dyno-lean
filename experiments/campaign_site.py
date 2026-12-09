@@ -59,6 +59,7 @@ from .collect_kvcr_sglang_graph import KIND as KVCR_SGLANG_GRAPH, TRACKER as KVC
 from .collect_kvcr_g3_returning import KIND as KVCR_G3_RETURN, TRACKER as KVCR_G3_RETURN_TRACKER, collect as collect_kvcr_g3_return
 from .collect_kvcr_g3_loaded import KIND as KVCR_G3_LOADED, TRACKER as KVCR_G3_LOADED_TRACKER, collect as collect_kvcr_g3_loaded
 from .collect_kvcr_g3_loaded import (BATCH_INVARIANT_KIND as KVCR_G3_BATCH_INVARIANT,
+                                    BATCH_INVARIANT_RUNS as KVCR_G3_BATCH_INVARIANT_RUNS,
                                     BATCH_INVARIANT_TRACKER as KVCR_G3_BATCH_INVARIANT_TRACKER,
                                     collect_batch_invariant as collect_kvcr_g3_batch_invariant)
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
@@ -2370,29 +2371,44 @@ def snapshot(state: Path) -> dict:
             status = f"Rhea {disk_return['state']} · disk serving comparison unqualified"
         hardware_checks.append({"title": "Dynamo/vLLM disk restore versus recompute", **disk_return, "status": status,
                                 **recorded_receipt(f"{KVCR_G3_RETURN}-{disk_return['jobId']}.json")})
+    read_policy_name = "kvcr-vllm-g3-read-policy.json"
+    read_policy = read(campaign_dashboard.RESULTS / read_policy_name)
+    if read_policy.get("leanVerdict", {}).get("status") == "accepted":
+        hardware_checks.append({"title": "vLLM and KVCR preserve disk exclusion through delivery", "state": "COMPLETED",
+                                "collection": "checked",
+                                "status": "Native POSIX and UCX replay · peer bytes verified · failed loads preserved the destination",
+                                **recorded_receipt(read_policy_name)})
     for kind, tracker, title in (
         (KVCR_G3_LOADED, KVCR_G3_LOADED_TRACKER, "Dynamo/vLLM G3 bypass under fixed offered load"),
         (KVCR_G3_BATCH_INVARIANT, KVCR_G3_BATCH_INVARIANT_TRACKER, "Dynamo/vLLM G3 bypass with batch invariance"),
+        *((kind, f"{kind}.json", f"Dynamo/vLLM G3 bypass at {rate} requests/s")
+          for rate, kind in KVCR_G3_BATCH_INVARIANT_RUNS.items() if kind != KVCR_G3_BATCH_INVARIANT),
     ):
         disk_load = cluster_job(state, tracker)
         if not disk_load:
             continue
         descriptor = campaign_dashboard.read_json(state / tracker)
         path = state / kind / disk_load["jobId"] / "result.json"
-        status = f"Rhea {disk_load['state']} · 96 requests/s · 60 cold offers and 60 disk-resident prefixes per arm"
+        status = (f"Rhea {disk_load['state']} · {descriptor.get('offeredRps', 96)} requests/s"
+                  " · 60 cold offers and 60 disk-resident prefixes per arm")
         if (descriptor.get("collection") in ("checked", "unqualified") and path.is_file()
                 and hashlib.sha256(path.read_bytes()).hexdigest() == descriptor.get("resultSha256")):
             measured = campaign_dashboard.read_json(path)
             if measured["status"] == "qualified":
                 comparisons = measured["comparisons"]
                 paired_metrics = []
+                paired_counts = []
                 for pair in comparisons["pairs"]:
                     before, after = (comparisons["rounds"][pair[key] - 1]
                                      for key in ("referenceRound", "candidateRound"))
                     stock, skip = (arm["goodputPerAllocatedGpuSecond"] for arm in (before, after))
                     paired_metrics.append(f"{stock:.2f} → {skip:.2f}")
+                    paired_counts.append(f"{before['onTime']} → {after['onTime']}")
                 status = "On-time goodput per allocated GPU-second · " + " · ".join(paired_metrics)
-                if measured["leanVerdict"]["details"]["goodputGainBeyondControlDrift"]:
+                details = measured["leanVerdict"]["details"]
+                if "onTimeCountGainBeyondControlDrift" in details:
+                    status += " · matched on-time counts " + " / ".join(paired_counts)
+                if details["goodputGainBeyondControlDrift"] and details.get("onTimeCountGainBeyondControlDrift", True):
                     status += " · gain passed Lean and stock drift checks"
             elif measured["status"] == "diagnostic":
                 comparisons = measured["comparisons"]
@@ -2771,7 +2787,8 @@ def main() -> None:
                       ("Rubin SGLang graph G3", collect_kvcr_sglang_graph),
                       ("Rubin KVCR disk returning turn", collect_kvcr_g3_return),
                       ("Rubin KVCR disk bypass at fixed load", collect_kvcr_g3_loaded),
-                      ("Rubin KVCR disk bypass with batch invariance", collect_kvcr_g3_batch_invariant),
+                      *((f"Rubin KVCR disk bypass with batch invariance at {rate} requests/s",
+                         partial(collect_kvcr_g3_batch_invariant, rate=rate)) for rate in KVCR_G3_BATCH_INVARIANT_RUNS),
                       ("Rubin KVCR staged CUDA", collect_kvcr_rubin_staged),
                       ("Rubin KVCR batched tail CUDA", collect_kvcr_rubin_batched),
                       ("Rubin KVCR batched tail repeat", partial(collect_kvcr_rubin_batched, kind=KVCR_RUBIN_BATCHED_REPEAT)),

@@ -39,8 +39,7 @@ from .collect_kvcr_rubin_staged import (
 from .collect_kvcr_sglang_graph import KIND as KVCR_SGLANG_GRAPH, TRACKER as KVCR_SGLANG_GRAPH_TRACKER
 from .collect_kvcr_g3_returning import KIND as KVCR_G3_RETURN, TRACKER as KVCR_G3_RETURN_TRACKER
 from .collect_kvcr_g3_loaded import KIND as KVCR_G3_LOADED, TRACKER as KVCR_G3_LOADED_TRACKER
-from .collect_kvcr_g3_loaded import (BATCH_INVARIANT_KIND as KVCR_G3_BATCH_INVARIANT,
-                                    BATCH_INVARIANT_TRACKER as KVCR_G3_BATCH_INVARIANT_TRACKER)
+from .collect_kvcr_g3_loaded import BATCH_INVARIANT_RUNS as KVCR_G3_BATCH_INVARIANT_RUNS
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING
 from .kvcr_loaded_restore import RATES as KVCR_LOAD_RATES
 
@@ -213,7 +212,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups[KVCR_RUBIN_BATCHED] = [KVCR_RUBIN_BATCHED, KVCR_RUBIN_BATCHED_REPEAT]
     groups[KVCR_SGLANG_GRAPH] = [KVCR_SGLANG_GRAPH]
     groups[KVCR_G3_RETURN] = [KVCR_G3_RETURN]
-    groups[KVCR_G3_LOADED] = [KVCR_G3_LOADED, KVCR_G3_BATCH_INVARIANT]
+    groups[KVCR_G3_LOADED] = [KVCR_G3_LOADED, *KVCR_G3_BATCH_INVARIANT_RUNS.values()]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -358,6 +357,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g3-nvme-depth.json",
         "kvcr-g3-batched-nvme.json",
         "kvcr-g3-query-admission.json",
+        "kvcr-vllm-g3-read-policy.json",
         "kvcr-g3-posix-coalesce-experimental.json",
         "kvcr-g3-posix-coalesce-one-file.json",
         "kvcr-g3-posix-coalesce-mixed.json",
@@ -478,7 +478,7 @@ def review_inputs(state: Path) -> list[Path]:
                           (KVCR_RUBIN_BATCHED_REPEAT, KVCR_RUBIN_BATCHED_REPEAT_TRACKER),
                           (KVCR_SGLANG_GRAPH, KVCR_SGLANG_GRAPH_TRACKER), (KVCR_G3_RETURN, KVCR_G3_RETURN_TRACKER),
                           (KVCR_G3_LOADED, KVCR_G3_LOADED_TRACKER),
-                          (KVCR_G3_BATCH_INVARIANT, KVCR_G3_BATCH_INVARIANT_TRACKER)):
+                          *((kind, f"{kind}.json") for kind in KVCR_G3_BATCH_INVARIANT_RUNS.values())):
         storage = campaign_loop.campaign_serving.read(state / tracker)
         job_id = str(storage.get("jobId", ""))
         if storage.get("collection") in {"checked", "unqualified"} and job_id.isdecimal():
@@ -618,6 +618,9 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-g3-query-admission":
         summary.update(scope="KVCR API and request-scoped hint replay with controlled transport",
                        source=record["source"], leanVerdict=record["leanVerdict"])
+    if record.get("kind") == "kvcr-vllm-g3-read-policy":
+        summary.update(scope="Pinned vLLM adapter replay with native KVCR POSIX and UCX loopback",
+                       sources=record["sources"], leanVerdict=record["leanVerdict"], scenarios=record["scenarios"])
     if record.get("kind") == "kvcr-g3-posix-coalesce":
         summary.update(scope=record["scope"], sourceSha256=record["sourceSha256"],
                        leanVerdict=record["leanVerdict"], comparisons=record["comparisons"])

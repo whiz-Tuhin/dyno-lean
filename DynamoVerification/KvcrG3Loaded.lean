@@ -98,16 +98,24 @@ private def checkRows (receipt : Receipt) : Except String Verdict := do
   let rates := receipt.rounds.mapIdx (fun i r => counts[i]! * 1_000_000_000_000_000 / (r.wallNs * receipt.allocatedGpus))
   let drift := max rates[0]! rates[1]! - min rates[0]! rates[1]!
   let gain := quality && engaged && reused && rates[3]! > rates[2]! + drift && rates[4]! > rates[5]! + drift
+  let countDrift := max counts[0]! counts[1]! - min counts[0]! counts[1]!
+  let countGain := quality && engaged && reused &&
+    counts[3]! > counts[2]! + countDrift && counts[4]! > counts[5]! + countDrift
+  -- Preserve the historical 96 requests/s verdict. The new holdouts also
+  -- distinguish an increase in on-time completions from a shorter drain.
+  let holdoutDetails := if receipt.offeredRps != 96 then
+    [("onTimeCountGainBeyondControlDrift", toJson countGain), ("sameBuildOnTimeCountDrift", toJson countDrift)]
+    else []
   return ⟨.accepted, "fixed_g3_offers_and_native_storage_path_checked",
-    [("onTimeByRound", toJson counts), ("onTimeByPrefixWidth", toJson byWidth),
+    ([("onTimeByRound", toJson counts), ("onTimeByPrefixWidth", toJson byWidth),
      ("qualityMatches", toJson quality), ("storageEngaged", toJson engaged), ("creditedReuseInEveryRestore", toJson reused),
-     ("goodputGainBeyondControlDrift", toJson gain)], none⟩
+     ("goodputGainBeyondControlDrift", toJson gain)] ++ holdoutDetails), none⟩
 
 def check (json : Json) : Verdict :=
   match fromJson? json with
   | .error reason => invalidInput reason
   | .ok (receipt : Receipt) =>
-    if receipt.schemaVersion != 1 || receipt.kind != "kvcr-g3-loaded" || receipt.offeredRps != 96 ||
+    if receipt.schemaVersion != 1 || receipt.kind != "kvcr-g3-loaded" || ![32, 96, 192].contains receipt.offeredRps ||
         receipt.blockBytes != 7340032 || receipt.allocatedGpus == 0 || receipt.ttftSloNs != 100000000 ||
         receipt.completionSloNs != 250000000 then
       invalidInput "expected the pinned fixed-offer G3 load comparison"

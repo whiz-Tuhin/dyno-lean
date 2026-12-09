@@ -8,7 +8,7 @@ runtime=${3:?checked Rhea preflight output directory}
 image_digest=${4:?checked squashfs SHA256}
 model=${5:?pinned calibration checkpoint}
 mode=${6:-calibration}
-case "$mode" in calibration|abba|baab|returning|selective|g3-returning|g3-loaded|g3-loaded-batch-invariant|loaded-32|loaded-96|capacity-96|capacity-trace-96|retry-32|retry-96|output-isolation) ;; *) exit 2 ;; esac
+case "$mode" in calibration|abba|baab|returning|selective|g3-returning|g3-loaded|g3-loaded-batch-invariant|g3-loaded-batch-invariant-32|g3-loaded-batch-invariant-192|loaded-32|loaded-96|capacity-96|capacity-trace-96|retry-32|retry-96|output-isolation) ;; *) exit 2 ;; esac
 image="$runtime/vllm-v035-arm64.sqsh"
 test "$(uname -m)" = aarch64
 test "$(sha256sum "$stage/inputs.sha256" | cut -d' ' -f1)" = "$expected"
@@ -28,10 +28,18 @@ srun --nodes=1 --ntasks=1 --mpi=none --container-image="$image" --no-container-m
 set -euo pipefail
 mode=$1
 batch_invariant=0
-if [[ $mode == g3-loaded-batch-invariant ]]; then
-    mode=g3-loaded
-    batch_invariant=1
-fi
+g3_offer_rate=96
+case "$mode" in
+    g3-loaded-batch-invariant-32|g3-loaded-batch-invariant-192)
+        g3_offer_rate=${mode##*-}
+        batch_invariant=1
+        mode=g3-loaded
+        ;;
+    g3-loaded-batch-invariant)
+        batch_invariant=1
+        mode=g3-loaded
+        ;;
+esac
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONHASHSEED=0
 export CUDA_VISIBLE_DEVICES=0 DYN_DISCOVERY_BACKEND=file DYN_REQUEST_PLANE=tcp DYN_EVENT_PLANE=zmq
 export DYN_HOST_IP=127.0.0.1 DYN_EVENT_PLANE_HOST=127.0.0.1 DYN_SYSTEM_HOST=127.0.0.1
@@ -46,7 +54,7 @@ fi
 if [[ $mode == g3-* ]]; then
     export UCX_TLS=self,tcp,cuda_copy UCX_NET_DEVICES=lo
     findmnt -J -T /output -o SOURCE,TARGET,FSTYPE > /output/storage.json
-    python3 -B - "$mode" <<'PY'
+    python3 -B - "$mode" "$g3_offer_rate" <<'PY'
 from inspect import signature
 import sys
 from experiments.kvcr_g3_returning_turn import snapshot
@@ -55,7 +63,12 @@ from experiments.live_http_ab import offered_load
 if "slots" not in signature(snapshot).parameters:
     raise RuntimeError("The packet contains the old returning-turn snapshot helper")
 if sys.argv[1] == "g3-loaded":
-    signature(offered_load).bind(0, [], 1, 96, token_digests=True, capture_token_ids=True)
+    from experiments.kvcr_g3_loaded import RATES
+
+    rate = int(sys.argv[2])
+    if rate not in RATES:
+        raise RuntimeError("The packet does not support the assigned offer rate")
+    signature(offered_load).bind(0, [], 1, rate, token_digests=True, capture_token_ids=True)
 PY
 fi
 
@@ -308,7 +321,7 @@ PY
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
             grep '^DYNO_LEAN_KVCR_G3_ADMISSION ' "$directory/worker.log" > "$directory/g3-admission.txt"
         elif [[ $mode == g3-loaded ]]; then
-            python3 -B -m experiments.kvcr_g3_loaded "$test_arm" http://127.0.0.1:19022 19022 \
+            python3 -B -m experiments.kvcr_g3_loaded --rate "$g3_offer_rate" "$test_arm" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
             grep '^DYNO_LEAN_KVCR_G3_ADMISSION ' "$directory/worker.log" > "$directory/g3-admission.txt"
         elif [[ $mode == output-isolation ]]; then

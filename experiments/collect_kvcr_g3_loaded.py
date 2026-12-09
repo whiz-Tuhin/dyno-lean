@@ -13,7 +13,7 @@ from .collect_kvcr_loaded_restore import response_tokens
 from .collect_kvcr_rubin_gds import collect_probe
 from .kvcr_engine_calibration import g2_gauges
 from .kvcr_g3_loaded import (ARMS, COMPLETION_SLO_NS, G2_SLOTS, G3_SLOTS, GATE_REQUEST, LARGE_PRIMARY_BYTES,
-                             OFFERS, RATE, TTFT_SLO_NS, disk_seeds, inputs)
+                             OFFERS, RATE, RATES, TTFT_SLO_NS, disk_seeds, inputs)
 from .kvcr_g3_returning_turn import BLOCK_BYTES, case_metrics
 from .kvcr_returning_turn import payload
 from .kvcr_serving_pressure import HEX, read_history
@@ -24,6 +24,8 @@ KIND = "kvcr-g3-loaded"
 TRACKER = f"{KIND}.json"
 BATCH_INVARIANT_KIND = f"{KIND}-batch-invariant"
 BATCH_INVARIANT_TRACKER = f"{BATCH_INVARIANT_KIND}.json"
+BATCH_INVARIANT_RUNS = {rate: BATCH_INVARIANT_KIND if rate == RATE else f"{BATCH_INVARIANT_KIND}-{rate}"
+                        for rate in RATES}
 ROUNDS = tuple(f"{arm}-{i}" for i, arm in enumerate(ARMS, 1))
 DISK_OPERATIONS = {"diskCompletedOperations": ("vllm:kvcr_duration_seconds_count", "scope", "g3_deliver")}
 FILES = ("order.txt", "inputs.sha256", "image-sha256.txt", "storage.json", "gpus.csv", "batch-invariant.json",
@@ -48,7 +50,7 @@ def hash_request(tokens):
     return hashlib.sha256(payload("/model", tokens)).hexdigest()
 
 
-def assess_round(files, name, arm, widths, seeds, churn, offers):
+def assess_round(files, name, arm, widths, seeds, churn, offers, rate):
     milestone = json.loads(files[f"{name}/priming.json"])
     ack = json.loads(files[f"{name}/end-history.ack"])
     owner, history = read_history(files[f"{name}/history.log"].decode(), ack["agent"])
@@ -66,7 +68,7 @@ def assess_round(files, name, arm, widths, seeds, churn, offers):
         raise ValueError("Disk residency or seeded request identity changed")
     data = json.loads(files[f"{name}/loaded-offers.json"])
     hashes = [hash_request(tokens) for tokens in offers]
-    if (data["arm"] != arm or data["model"] != "/model" or data["offeredRps"] != RATE or data["prefixWidths"] != widths
+    if (data["arm"] != arm or data["model"] != "/model" or data["offeredRps"] != rate or data["prefixWidths"] != widths
             or data["requestSha256"] != hashes or len(data["observations"]) != OFFERS):
         raise ValueError("A measured round changed its engine, intended offers, or treatment")
     ledger = []
@@ -128,6 +130,10 @@ def summarize(capture, verdict):
                 "delta": {name: new[name] - base[name] if new[name] is not None and base[name] is not None else None
                           for name in metrics}}
 
+    if capture["offeredRps"] != RATE:
+        per_offer_second = capture["offeredRps"] / (OFFERS * capture["allocatedGpus"])
+        for row in rows:
+            row["onTimeRateInFixedOfferWindow"] = row["onTime"] * per_offer_second
     return {"sameBuildControl": compare(0, 1), "pairs": [compare(2, 3), compare(5, 4)], "rounds": rows}
 
 
@@ -141,6 +147,9 @@ def inspect(files, job, runtime):
     if files["order.txt"].decode().splitlines() != [f"{name}:stock" for name in ROUNDS]:
         raise ValueError("The loaded disk comparison changed its arm order")
     invariant = job.get("batchInvariant") is True
+    rate = job.get("offeredRps", RATE)
+    if type(rate) is not int or rate not in RATES or (rate != RATE and not invariant):
+        raise ValueError("Unexpected fixed-load experiment rate")
     if invariant:
         if json.loads(files["batch-invariant.json"]) != {
                 "enabled": True, "attentionBackend": "TRITON_ATTN", "backendSupportsBatchInvariance": True}:
@@ -171,13 +180,13 @@ def inspect(files, job, runtime):
         if not hooks or any(item["mode"] != arm or not HEX.fullmatch(item["adapterSha256"]) for item in hooks):
             raise ValueError("The worker did not load the expected G3-only treatment")
         adapters.update(item["adapterSha256"] for item in hooks)
-        rounds.append(assess_round(files, name, arm, widths, seeds, churn, offers))
+        rounds.append(assess_round(files, name, arm, widths, seeds, churn, offers, rate))
     if len(adapters) != 1 or any(config != configs[0] for config in configs):
         raise ValueError("Source or serving configuration changed across treatment arms")
     gpus = [line for line in files["gpus.csv"].decode().splitlines() if line.strip()]
     if not gpus or len(set(gpus)) != len(gpus):
         raise ValueError("The allocation did not record distinct GPU identities")
-    capture = {"kind": KIND, "schemaVersion": 1, "offeredRps": RATE, "blockBytes": BLOCK_BYTES,
+    capture = {"kind": KIND, "schemaVersion": 1, "offeredRps": rate, "blockBytes": BLOCK_BYTES,
                "ttftSloNs": TTFT_SLO_NS, "completionSloNs": COMPLETION_SLO_NS, "allocatedGpus": len(gpus),
                "prefixWidths": widths, "rounds": rounds}
     verdict = checked(capture)
@@ -196,9 +205,10 @@ def collect(state):
                          result_name="order.txt", check=inspect, success_status="qualified", max_size=4_194_304)
 
 
-def collect_batch_invariant(state):
-    return collect_probe(state, kind=BATCH_INVARIANT_KIND, tag="serving-g3-loaded-batch-invariant",
-                         output_tag="g3-loaded-batch-invariant", files_to_collect=FILES,
+def collect_batch_invariant(state, rate=RATE):
+    kind = BATCH_INVARIANT_RUNS[rate]
+    tag = f"serving-{kind}" if rate == RATE else "g3-load-holdout"
+    return collect_probe(state, kind=kind, tag=tag, output_tag=kind, files_to_collect=FILES,
                          result_name="order.txt", check=inspect, success_status="qualified", max_size=4_194_304)
 
 
@@ -212,6 +222,7 @@ def verify_archive(path, receipt, runtime):
                 raise ValueError("Unexpected fixed-offer disk evidence member")
             files[member.name] = archive.extractfile(member).read()
     job = {"jobId": receipt["jobId"], "inputManifestSha256": receipt["inputManifestSha256"], **receipt["clusterJob"]}
+    job["offeredRps"] = receipt["offeredRps"]
     if receipt.get("batchInvariant") is True:
         job["batchInvariant"] = True
     observed = inspect(files, job, runtime)

@@ -526,6 +526,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     query_admission = _kvcr_g3_query_check(root)
     if query_admission["status"] == "failed":
         failures.append("Archived KVCR disk bypass query check failed")
+    vllm_read_policy = _kvcr_g3_query_check(root, "kvcr-vllm-g3-read-policy")
+    if vllm_read_policy["status"] == "failed":
+        failures.append("Archived vLLM KVCR disk exclusion check failed")
     hicache = _kvcr_g3_query_check(root, "kvcr-hicache-g3-checkpoints")
     if hicache["status"] == "failed":
         failures.append("Archived SGLang HiCache disk checkpoint check failed")
@@ -612,6 +615,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "checked_nvme_depth_archive": nvme,
         "checked_batched_nvme_archive": batched_nvme,
         "checked_g3_query_admission": query_admission,
+        "checked_vllm_g3_read_policy": vllm_read_policy,
         "checked_hicache_g3_checkpoint_archive": hicache,
         "checked_posix_coalescing": coalesce,
         "checked_g3_loaded_archive": loaded_g3,

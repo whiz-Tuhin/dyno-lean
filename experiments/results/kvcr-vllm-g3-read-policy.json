@@ -1,0 +1,61 @@
+{
+  "claimsDrained": true,
+  "constructorChecks": [
+    "KVCR allow_g3_reads must be a boolean",
+    "KVCR allow_g3_reads must be a boolean",
+    "KVCR allow_g3_reads requires tier-selective reads"
+  ],
+  "diskOnlyLookup": "miss",
+  "kind": "kvcr-vllm-g3-read-policy",
+  "pageBytes": 4096,
+  "scenarios": [
+    {
+      "case": "g2HitThenSpill",
+      "destination": "sentinel",
+      "diskBytes": 0,
+      "lookup": "hit",
+      "success": false,
+      "uniformDestination": true
+    },
+    {
+      "case": "defaultDisk",
+      "destination": "disk",
+      "diskBytes": 4096,
+      "lookup": "hit",
+      "success": true,
+      "uniformDestination": true
+    },
+    {
+      "case": "eligiblePeer",
+      "destination": "peer",
+      "diskBytes": 0,
+      "lookup": "hit",
+      "success": true,
+      "uniformDestination": true
+    },
+    {
+      "case": "expiredPeer",
+      "destination": "sentinel",
+      "diskBytes": 0,
+      "lookup": "hit",
+      "success": false,
+      "uniformDestination": true
+    }
+  ],
+  "schemaVersion": 1,
+  "sources": {
+    "kvcrApi": "cf3aaa0b310e5d273a5d55bb1e671a74c5ffefd5023f47e69bd94c84beb07db4",
+    "kvcrCore": "a2964957cbb410abd6aa39b15ccb2774df3415c39c9dbd10f052048c9eef6224",
+    "vllmAdapter": "5242173c98ee2e0548692d5ed445d1c205e4f031a829b0416d386f54905f4906"
+  },
+  "leanVerdict": {
+    "details": {
+      "configurationChecks": 3,
+      "deliveryScenarios": 4
+    },
+    "reason": "vLLM preserved the KVCR tier choice through delivery",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

@@ -326,6 +326,8 @@ The batch-invariant repeat passed the exact-output and goodput gates. All 720 of
 
 Lean verified the paired workload, native tier accounting, exact output IDs, and improvement in both orders beyond the stock drift. This result uses Qwen3-0.6B at 96 requests/s on one Vera Rubin node with batch invariance and Lustre-backed G3. The serving worker used one GPU on a four-GPU allocation. [Checked result](results/kvcr-g3-loaded-batch-invariant-272277.json) · [Raw offers and native counters](results/kvcr-g3-loaded-batch-invariant-272277-raw.tar.gz)
 
+Jobs `272429` and `272431` repeat that six-round comparison at 32 and 192 requests/s. The low-rate holdout tests whether a latency improvement still recovers on-time responses when the worker has spare capacity. The higher-rate holdout tests whether recomputing competes with other requests for GPU time. Lean checks both on-time counts over the fixed offers and drain-inclusive goodput, so a shorter tail after the last offer alone cannot qualify as more on-time work. [Live status](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
+
 #### Excluding disk from lookup inside KVCR
 
 The adapter experiment treats a disk result as a miss. A worker can have a disk copy and a peer hint for the same key. Stock KVCR returns the disk copy before considering a fresh hint, so a caller that rejects that result can recompute a prefix it could still fetch from the peer.
@@ -340,6 +342,23 @@ flowchart LR
 ```
 
 The local KVCR candidate `d0033f5` adds an opt-in `query(..., allow_g3=False)` keyword. The policy skips the disk branch before source selection. Lean proves that excluding disk never selects disk and preserves every default decision that already selects another outcome for the same starting state. It generates 64 cases covering local hits and fills, disk residency, pending invalidation, fresh and previously selected hints, and expired hints. The fixture runs real KVCR lookup and hint handling with a controlled transport. In the one case where the adapter would hide an eligible peer, the candidate kept that choice. A peer choice persists for that request. If the hint then fails, delivering in the same scope fails without touching the destination. Discarding the hint lets a default lookup see disk again. An unscoped explicit disk request delivered the expected bytes after a veto. The KVCR unit suite passed 951 tests with one skipped. A serving comparison of the new API needs a workload with remote hints and disk residency. [KVCR patch](patches/kvcr-g3-query-admission.patch) · [Lean model](../DynamoVerification/KvcrG3QueryAdmission.lean) · [Observed cases](results/kvcr-g3-query-admission.json)
+
+#### Carry the disk exclusion through vLLM delivery
+
+A key can hit in DRAM during lookup and move to disk before vLLM submits the load. The local vLLM branch `6ea11be` sets `allow_g3_reads` once and passes the same choice to both KVCR calls. KVCR branch `b9f5e18` applies that choice when it selects the actual source for delivery. Default reads still use disk. Deposits can still spill to G3.
+
+```mermaid
+sequenceDiagram
+    participant V as vLLM
+    participant K as KVCR
+    V->>K: Lookup with disk excluded
+    K-->>V: Key is in DRAM
+    Note over K: Capacity pressure moves the key to disk
+    V->>K: Deliver with the same exclusion
+    K-->>V: No eligible source, destination untouched
+```
+
+The local replay drove the actual vLLM methods and a real KVCR client over POSIX and UCX loopback. It verified exact bytes from disk in the default arm and from a valid peer in the opt-in arm. The post-lookup spill and an expired peer both returned a failed delivery without a disk read or a change to the destination. Lean checked four delivery cases and three constructor checks. The KVCR suite passed 951 tests with one skipped. The next serving comparison must verify how the full scheduler handles a failed late load. [KVCR delivery patch](patches/kvcr-g3-read-policy.patch) · [vLLM adapter patch](patches/vllm-kvcr-g3-read-policy.patch) · [Native replay](results/kvcr-vllm-g3-read-policy.json)
 
 ### KVCR read planning for uniform disk slots
 
