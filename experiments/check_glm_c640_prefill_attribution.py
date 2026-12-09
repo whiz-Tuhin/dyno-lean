@@ -14,6 +14,7 @@ from .check_glm_c640_serving_result import read_json
 from .check_glm_pair_witness import LEAN
 from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events
 from .glm_nsys_prefill import attested_symbols, collect_by_marker
+from .glm_phase_profile_control import NS, checked_window
 from .prepare_glm_c640_overlap import REFERENCE_STACK
 from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRPC, MOVER, PROBE, REVISION
 
@@ -90,7 +91,25 @@ def attach_device_issues(profiles, anchors, linked, *, consumer_symbols=()):
     return coverage
 
 
-def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean, *, profiles=()):
+def prefill_capture_sessions(workers, hosts, job):
+    sessions = set()
+    marker = re.compile(r"DYNO_LEAN_GLM_CUDA_PROFILE (\d+) (\S+) --session-new=(srtctl-[\w-]+)")
+    for worker, path in workers.items():
+        worker_sessions = set()
+        with path.open(errors="replace") as stream:
+            for line in stream:
+                if capture := marker.search(audit.ANSI.sub("", line)):
+                    identity, host, session = capture.groups()
+                    if identity != job or host != hosts[worker] or session in sessions or session in worker_sessions:
+                        raise ValueError("a CUDA profile session was stale, duplicated or came from another worker")
+                    worker_sessions.add(session)
+        if not worker_sessions:
+            raise ValueError(f"{worker} did not launch the sealed CUDA graph-node profiler")
+        sessions.update(worker_sessions)
+    return sessions
+
+
+def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean, *, profiles=(), window_receipt=None):
     planned = read_json(packet / "packet.json")
     overlay_path = packet / "overlay/manifest.json"
     overlay_sha = audit.sha256(overlay_path)
@@ -143,6 +162,19 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
         raise ValueError("expected four native prefill worker logs")
     endpoints = audit.prefill_endpoints(workers)
     hosts = {worker: host for worker, host in endpoints.values()}
+    profile_window = None
+    if profiles and planned.get("profileWindowBasis") == "agentx-profiling-phase":
+        if window_receipt is None or len(set(hosts.values())) != 4 or {host for host, _ in profiles} != set(hosts.values()):
+            raise ValueError("the phase-relative trace needs a window receipt and profiler input from all four prefill hosts")
+        window_check = checked_window(read_json(window_receipt), job_id, planned["profileDelaySecs"] * NS,
+                                      planned["profileDurationSecs"] * NS, measured=(round(start * NS), round(end * NS)))
+        prefill_sessions = prefill_capture_sessions(workers, hosts, job_id)
+        if not prefill_sessions <= set(window_check["acknowledgedSessions"]):
+            raise ValueError("at least one prefill CUDA session did not acknowledge the common window")
+        profile_window = {**window_check, "sha256": audit.sha256(window_receipt),
+                          "prefillCudaSessions": sorted(prefill_sessions)}
+    elif window_receipt is not None:
+        raise ValueError("the profiler window receipt requires a phase-relative GPU capture packet")
     groups, _ = audit.traces(trace, outcomes)
     attempts = {}
     coverage, placement = audit.correlate(groups, outcomes, endpoints, attempts=attempts)
@@ -158,6 +190,8 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
                     "profileInputs": [{"host": host, "sha256": audit.sha256(path)} for host, path in profiles]}
         if catalog_sha is not None:
             profiler["kvReaderSymbolCatalogSha256"] = catalog_sha
+        if profile_window is not None:
+            profiler["acknowledgedPhaseWindow"] = profile_window
     rank_coverage = link_ranks(outcomes, linked)
     payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": [
         {key: row.get(key) for key in ("clientTtftNs", "reportedPrompt", "stages", "prefillNative")}
@@ -183,11 +217,12 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--prefill-log", type=Path, action="append", required=True)
     parser.add_argument("--nsys", type=profile_path, action="append", default=[], metavar="HOST=SQLITE")
+    parser.add_argument("--profile-window-receipt", type=Path, help="bench-side acknowledged Nsight window")
     parser.add_argument("--lean", type=Path, default=LEAN)
     args = parser.parse_args()
     fingerprints = {"prefillFingerprint": args.prefill_fingerprint, "decodeFingerprint": args.decode_fingerprint}
     result = qualify(args.packet, args.job, args.benchmark, args.client, args.trace, args.prefill_log,
-                     fingerprints, args.lean, profiles=args.nsys)
+                     fingerprints, args.lean, profiles=args.nsys, window_receipt=args.profile_window_receipt)
     args.output.write_bytes(json_bytes(result))
     checked = result["leanVerdict"]["details"].get("nativePrefill", {})
     if args.nsys and result.get("kvReaderSymbolCatalogSha256"):

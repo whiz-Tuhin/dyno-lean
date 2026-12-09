@@ -83,7 +83,7 @@ def install_preconnect(transport, health_path):
     transport._init_aiohttp_client = initialize
 
 
-def install(output, job_id, preconnect_path=None):
+def install(output, job_id, preconnect_path=None, *, capture_http=True):
     from aiperf.timing.phase import publisher
     from aiperf.transports import aiohttp_client, aiohttp_trace
 
@@ -112,7 +112,8 @@ def install(output, job_id, preconnect_path=None):
         with os.fdopen(fd, "wb", buffering=0) as journal:
             journal.write(line)
 
-    aiohttp_client.create_aiohttp_trace_config = capture_factory(aiohttp_trace.create_aiohttp_trace_config, emit)
+    if capture_http:
+        aiohttp_client.create_aiohttp_trace_config = capture_factory(aiohttp_trace.create_aiohttp_trace_config, emit)
     original_publish = publisher.PhasePublisher.publish_phase_start
 
     async def publish_phase_start(self, config, stats):

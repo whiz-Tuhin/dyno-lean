@@ -9,12 +9,14 @@ import unittest
 from experiments.audit_glm_c640 import check
 from experiments.check_glm_c640_prefill_attribution import (
     IMPORT_MARKER, MODULES, RANK_MODULES, RPC_MODULES, attach_device_issues, checked_events, link_ranks,
+    prefill_capture_sessions,
 )
 from experiments.check_glm_pair_witness import LEAN
 from experiments.check_glm_prefill_trace import MARKER, join
 from experiments.glm_c640_profile_window import NS, check_profile_window
 from experiments.glm_c640_tail_coverage import crossing_window, maximum_intersections
 from experiments.glm_nsys_prefill import PREFIX, collect_by_marker
+from experiments.glm_phase_profile_control import checked_window
 from experiments.qualify_glm_kv_reader import qualify as qualify_kv_reader
 from experiments.qualify_glm_nsys_prefill import write_fixture
 from experiments.stage_glm_prefill_trace import MOVER
@@ -70,6 +72,32 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(crossing_window(targets, 7, measured, contain=True),
                          {"offers": 1, "startRelativeToMeasuredNs": 25})
         self.assertEqual(crossing_window(targets, 3, (0, 24)), {"offers": 0, "startRelativeToMeasuredNs": None})
+
+    def test_phase_relative_capture_does_not_credit_startup_or_unacknowledged_time(self):
+        record = {"schemaVersion": 1, "kind": "glm-phase-profile-window", "jobId": "123", "participants": 4,
+                  "acknowledgedSessions": [f"srtctl-test-{i}" for i in range(4)],
+                  "phaseOriginUnixNs": 100 * NS, "startRequestedUnixNs": 400 * NS,
+                  "startAcknowledgedUnixNs": 401 * NS, "stopRequestedUnixNs": 581 * NS,
+                  "stopAcknowledgedUnixNs": 582 * NS, "commonMonotonicCaptureNs": 180 * NS}
+        self.assertEqual(checked_window(record, "123", 300 * NS, 180 * NS, measured=(101 * NS, 700 * NS)), record)
+        for key, value in (("jobId", "122"), ("stopRequestedUnixNs", 580 * NS),
+                           ("startAcknowledgedUnixNs", 406 * NS), ("commonMonotonicCaptureNs", 181 * NS)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                checked_window({**record, key: value}, "123", 300 * NS, 180 * NS)
+        with self.assertRaisesRegex(ValueError, "outside measured"):
+            checked_window(record, "123", 300 * NS, 180 * NS, measured=(101 * NS, 580 * NS))
+
+    def test_prefill_trace_requires_the_cuda_wrapper_on_each_host(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            hosts = {f"prefillWorker{i}": f"host{i}" for i in range(4)}
+            workers = {worker: root / f"{host}.out" for worker, host in hosts.items()}
+            for worker, host in hosts.items():
+                workers[worker].write_text(f"DYNO_LEAN_GLM_CUDA_PROFILE 123 {host} --session-new=srtctl-{host}-0\n")
+            self.assertEqual(prefill_capture_sessions(workers, hosts, "123"), {f"srtctl-host{i}-0" for i in range(4)})
+            workers["prefillWorker2"].write_text("DYNO_LEAN_GLM_CUDA_PROFILE 123 host1 --session-new=srtctl-host1-0\n")
+            with self.assertRaisesRegex(ValueError, "another worker"):
+                prefill_capture_sessions(workers, hosts, "123")
 
     def test_marker_selection_preserves_external_predecessors_and_launch_aliases(self):
         first, second = PREFIX + "first", PREFIX + "second"

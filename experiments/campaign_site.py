@@ -1037,6 +1037,9 @@ def snapshot(state: Path) -> dict:
                 memory = scale["medianPeakRssKiB"]
                 fixture += (f" · sparse collector uses {memory['selected'] / 1024:,.0f} MiB vs "
                             f"{memory['baseline'] / 1024:,.0f} MiB peak RSS on simulated CUDA rows")
+            if phase_profile := rehearsal.get("phaseRelativeControlQualification"):
+                fixture += (f" · phase-relative capture acknowledged by {phase_profile['participants']} simulated "
+                            "workers using the pinned SRT controller")
             if tail := rehearsal.get("profileTailCoverageAudit"):
                 short = next(row for row in tail["rows"] if row["profileSecondsPerWorker"] == 45)
                 if "longCacheRichJoinedFullPrefill" in short:

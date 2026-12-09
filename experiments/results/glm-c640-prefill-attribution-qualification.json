@@ -285,6 +285,47 @@
   },
   "offersRetainedWithoutSimulatedNativeEvents": 92271,
   "overlayManifestSha256": "726bd1eb1e747d568188c96220d8106bdd8cd2e234c9b83dbe98b4320b3aa675",
+  "phaseRelativeControlQualification": {
+    "checkedNativeGlmGpuCaptures": 0,
+    "cudaLaunchOptions": [
+      "--trace=cuda,nvtx",
+      "--cuda-graph-trace=node",
+      "--cuda-event-trace=true"
+    ],
+    "durationNs": 200000000,
+    "measuredFixtureCommonCaptureNs": 272256499,
+    "offsetNs": 250000000,
+    "participants": 4,
+    "profileDelaySecs": 300,
+    "profileDurationSecs": 180,
+    "receipt": {
+      "acknowledgedSessions": [
+        "srtctl-prefill-0",
+        "srtctl-prefill-1",
+        "srtctl-prefill-2",
+        "srtctl-prefill-3"
+      ],
+      "commonMonotonicCaptureNs": 200164673,
+      "jobId": "501",
+      "kind": "glm-phase-profile-window",
+      "participants": 4,
+      "phaseOriginUnixNs": 1796854218187078824,
+      "schemaVersion": 1,
+      "startAcknowledgedUnixNs": 1796854218538021900,
+      "startRequestedUnixNs": 1796854218437224789,
+      "stopAcknowledgedUnixNs": 1796854218838967148,
+      "stopRequestedUnixNs": 1796854218738186811
+    },
+    "renderedScriptSha256": {
+      "gpu-profile": "18979331f2257be60a9b3d224972e2a2eadee1bd3a56167666cfbc80d53f8fe3",
+      "host-trace": "4b84881c599f450077e95399b19e12ab652ee70ecb8dba3261517bfe52d38b50",
+      "stock-after": "eb37095fa9e9843e452e3dda5679a26bd4de5daf04949ae554aa904dc46d5649",
+      "stock-before": "d48b7c57fdbf40ccb54d13a0922cf98502f5f17701414da0746463a3d8fb6496"
+    },
+    "scope": "pinned SRT start/stop acknowledgments with staggered CPU fixture workers and recorded phase timestamps",
+    "sealedPacketInputsSha256": "ce9ba19ca533f10ee4810e8e8583c0fd0697ae65940a70adf086fdc4d7e39cae",
+    "srtControllerSha256": "8d4da9ec6f4764b4b4f900ea1d80cbb151415d3835e71d49b431b593ff45808a"
+  },
   "placementCoverage": {
     "joined": 92178
   },
