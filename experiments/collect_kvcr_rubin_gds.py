@@ -41,7 +41,7 @@ def inspect(files, job, runtime):
     return payload
 
 
-def collect_probe(state, *, kind, tag, files_to_collect, result_name, check, success_status, max_size=262_144):
+def collect_probe(state, *, kind, tag, files_to_collect, result_name, check, success_status, max_size=262_144, output_tag=None):
     tracker = state / f"{kind}.json"
     if not tracker.is_file():
         return
@@ -63,7 +63,7 @@ def collect_probe(state, *, kind, tag, files_to_collect, result_name, check, suc
     write_json(tracker, job)
     if job["state"] not in TERMINAL:
         return
-    remote = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-{tag}-{digest[:12]}/{tag}-{job_id}"
+    remote = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-{tag}-{digest[:12]}/{output_tag or tag}-{job_id}"
     command = f"if cd {remote}; then items=(); for f in {' '.join(files_to_collect)}; do [[ ! -f $f ]] || items+=(\"$f\"); done; tar cf - \"${{items[@]}}\"; else exit 42; fi"
     capture = subprocess.run([*SSH, command], timeout=20, capture_output=True)
     if capture.returncode == 42:

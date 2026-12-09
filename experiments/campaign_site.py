@@ -56,6 +56,7 @@ from .collect_kvcr_rubin_staged import (
     collect as collect_kvcr_rubin_staged, collect_batched as collect_kvcr_rubin_batched,
 )
 from .collect_kvcr_sglang_graph import KIND as KVCR_SGLANG_GRAPH, TRACKER as KVCR_SGLANG_GRAPH_TRACKER, collect as collect_kvcr_sglang_graph
+from .collect_kvcr_g3_returning import KIND as KVCR_G3_RETURN, TRACKER as KVCR_G3_RETURN_TRACKER, collect as collect_kvcr_g3_return
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
@@ -2297,6 +2298,19 @@ def snapshot(state: Path) -> dict:
         receipt = recorded_receipt(f"{KVCR_SGLANG_GRAPH}-{graph['jobId']}.json")
         hardware_checks.append({"title": "SGLang KVCR graph waits for out-of-order layers", **graph, "status": status,
                                 **(receipt or recorded_receipt(f"{KVCR_SGLANG_GRAPH}-cpu.json"))})
+    if disk_return := cluster_job(state, KVCR_G3_RETURN_TRACKER):
+        descriptor = campaign_dashboard.read_json(state / KVCR_G3_RETURN_TRACKER)
+        path = state / KVCR_G3_RETURN / disk_return["jobId"] / "result.json"
+        status = f"Rhea {disk_return['state']} · fixed Dynamo/vLLM offers with G3 restore or recompute"
+        if (descriptor.get("collection") == "checked" and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == descriptor.get("resultSha256")):
+            compared = campaign_dashboard.read_json(path)["comparisons"]
+            status = "Isolated client TTFT with disk bypass · " + " · ".join(
+                f"{length} tokens {row['pairedChangeMs']:+.2f} ms" for length, row in compared.items())
+        elif descriptor.get("collection") in ("unqualified", "job_failed"):
+            status = f"Rhea {disk_return['state']} · disk serving comparison unqualified"
+        hardware_checks.append({"title": "Dynamo/vLLM disk restore versus recompute", **disk_return, "status": status,
+                                **recorded_receipt(f"{KVCR_G3_RETURN}-{disk_return['jobId']}.json")})
     for tracker, kind, comparison, title in (
         (KVCR_RUBIN_STAGED_TRACKER, KVCR_RUBIN_STAGED, "AB", "Rubin KVCR host-staged SSD to CUDA"),
         (KVCR_RUBIN_BATCHED_TRACKER, KVCR_RUBIN_BATCHED, "AC", "Rubin KVCR early layer with batched tail"),
@@ -2661,6 +2675,7 @@ def main() -> None:
                       ("KVCR promotion trace", collect_kvcr_promotion_trace),
                       ("KVCR output isolation", collect_kvcr_output_isolation), ("Rubin KVCR GDS", collect_kvcr_rubin_gds),
                       ("Rubin SGLang graph G3", collect_kvcr_sglang_graph),
+                      ("Rubin KVCR disk returning turn", collect_kvcr_g3_return),
                       ("Rubin KVCR staged CUDA", collect_kvcr_rubin_staged),
                       ("Rubin KVCR batched tail CUDA", collect_kvcr_rubin_batched),
                       ("Rubin KVCR batched tail repeat", partial(collect_kvcr_rubin_batched, kind=KVCR_RUBIN_BATCHED_REPEAT)),

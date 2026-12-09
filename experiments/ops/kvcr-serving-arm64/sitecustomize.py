@@ -23,3 +23,8 @@ if mode := os.environ.get("DYNO_LEAN_KVCR_BUDGET"):
     from experiments.kvcr_promotion_budget import install
 
     install(mode)
+
+if mode := os.environ.get("DYNO_LEAN_KVCR_G3_ADMISSION"):
+    from experiments.kvcr_g3_admission import install
+
+    install(mode)

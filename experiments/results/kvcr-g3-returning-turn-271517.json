@@ -1,0 +1,16 @@
+{
+  "kind": "kvcr-g3-returning-turn",
+  "jobId": "271517",
+  "phase": "serving",
+  "status": "unqualified",
+  "exitCode": "1:0",
+  "startedRounds": [
+    "restore-1:stock"
+  ],
+  "nativeArchive": "kvcr-g3-returning-turn-271517-raw.tar.gz",
+  "rawSha256": "375efd33eab2228cde37793e263a4f7cdd7fc84c96c601632b00a5321a54d31d",
+  "inputManifestSha256": "29aeeb537d7dbd3c01ad729183bf52fe58b7e4a6e1757e84991a878c9377e35b",
+  "error": "TypeError: snapshot() got an unexpected keyword argument 'slots'",
+  "disposition": "Worker generated its first seed and published four DRAM keys. The older staged helper failed at the first checkpoint, before disk churn or measured returning requests.",
+  "retryJobId": "271604"
+}
