@@ -45,6 +45,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | Two latency counters measured too short or too long an interval | [First-token reporting](#first-token-reporting) · [Inter-token reporting](#inter-token-reporting) |
 | Decode readiness gave us a way to locate one part of a wait | [Where a request waits after prefill](#example-5-where-does-a-request-wait-after-prefill) |
 | Archived Kimi requests waited much longer for the KV completion report than for admission after it | [Which wait can move Kimi's p90?](#which-wait-can-move-kimis-p90) |
+| Kimi's prefill burst concentrated work in requests that reused no prefix tokens | [What happens if we move only cold requests?](experiments/KIMI-COLD-PREFILL.md) |
 | Earlier cache notification and more active decode slots addressed two separate waits | [Early receive and decode slots](#early-receive-and-decode-slots) |
 | CUDA graphs accelerated decode and exposed a context-sensitive token difference | [CUDA graphs and exact output](#cuda-graphs-and-exact-output) |
 | A returning turn used a less busy peer in the native replay while keeping its original session binding | [One-turn session routing](#one-turn-session-routing) |

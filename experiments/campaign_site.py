@@ -396,6 +396,15 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    cold_receipt = "kimi-k31-gb300-cold-prefill-replay.json"
+    cold_prefill = read(campaign_dashboard.RESULTS / cold_receipt)
+    if cold_prefill.get("leanVerdict", {}).get("reason") == "cold_prefill_replay_checked":
+        summary = cold_prefill["prefillReplaySummary"]
+        hardware_checks.append({"title": "Archived GB300 Kimi prefill burst and cold placement replay",
+                                "status": (f"{summary['coldUncachedShare']:.1%} of uncached work from zero-reuse offers · "
+                                           f"{summary['observedPrefillP90Ns'] / 1e9:.2f} s observed prefill p90 · "
+                                           "placement replay awaits live calibration"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(cold_receipt)})
     ranked_receipt = "kimi-k31-ranked-worker-scope-validation.json"
     ranked = read(campaign_dashboard.RESULTS / ranked_receipt)
     if ranked.get("controlVerdicts") == {"withSyntheticCuda": "accepted", "nativeCpuOnly": "rejected",

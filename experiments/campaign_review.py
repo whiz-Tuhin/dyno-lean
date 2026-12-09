@@ -29,7 +29,7 @@ SOLIS_CORE = "compute/solis/solis-auto-core@056347cb3f542370b8bcd24a182e2e9d1609
 AREAS = {
     "modelling": (
         {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md", "VERA-RUBIN.md", "PRIORITY-MODELS.md",
-         "KIMI-DECODE-WAIT.md"},
+         "KIMI-DECODE-WAIT.md", "KIMI-COLD-PREFILL.md"},
         """From the supplied traces or comparisons, name the workload, the measured floor at its operating
 point, and a quantitative ceiling or gap with explicit assumptions and units. Keep simulation and
 component evidence at their own scope. Reassess one parked avenue using its own best configuration
@@ -47,7 +47,7 @@ A/B that would distinguish the causes and what signal it must collect.""",
     "serving": (
         {"DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md",
          "CONDITIONAL-LENGTH-HOLDOUT.md", "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md",
-         "PRIORITY-MODELS.md"},
+         "PRIORITY-MODELS.md", "KIMI-COLD-PREFILL.md"},
         """Choose one measurable prefill/decode, admission, routing, or KV transfer question. Tie it
 to the verified request and attempt events and name where coverage is missing. Propose the smallest
 matched baseline/candidate comparison with fixed offers, same runtime and allocation, engagement,
@@ -56,7 +56,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("kimi-k31-gb300-decode-wait-audit", "vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
+    "modelling": ("kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
+                  "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("kimi-k31-ranked-worker-scope-validation", "gb300-ranked-dispatch-validation",
                 "kimi-k31-ranked-first-decode-validation", "kimi-k31-gb300-decode-wait-audit", "gb300-scoped-device-timeline-validation",
                 collect_sglang_graph_smoke.COMPACT_SERVING_PREFIX + "pair-",
@@ -105,7 +106,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue",
                   "checkedReplayCases", "committedMoves", "rejectedWrongRank", "liveBookings",
                   "cohorts", "scopedLeanVerdict", "sharedBatchIds", "scope", "controlVerdicts", "checkedRankObservations",
-                  "checkedOffers", "checkedArms", "decodeWorkerScopes")
+                  "checkedOffers", "checkedArms", "decodeWorkerScopes", "prefillReplaySummary")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
@@ -162,10 +163,11 @@ def review_inputs(state: Path) -> list[Path]:
                                          "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md",
                                          "SGLANG-GRAPH-PADDING.md", "SGLANG-COMPACT-SERVING.md",
                                          "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md",
-                                         "PRIORITY-MODELS.md", "SGLANG-FLASH-ASSET-READINESS.md", "KIMI-DECODE-WAIT.md")]
+                                         "PRIORITY-MODELS.md", "SGLANG-FLASH-ASSET-READINESS.md", "KIMI-DECODE-WAIT.md",
+                                         "KIMI-COLD-PREFILL.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
-        "kimi-k31-decode-affinity-executor-call.json",
+        "kimi-k31-decode-affinity-executor-call.json", "kimi-k31-gb300-cold-prefill-replay.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
         "kimi-k31-ranked-first-decode-validation.json", "kimi-k31-gb300-decode-wait-audit.json",
         "gb300-scoped-device-timeline-validation.json",

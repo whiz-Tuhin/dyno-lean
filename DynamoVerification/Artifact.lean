@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import DynamoVerification.ColdPrefillReplay
 import DynamoVerification.DecodeReadiness
 import DynamoVerification.DecodeWaitAudit
 import DynamoVerification.DeviceTimeline
@@ -101,6 +102,19 @@ def checkDecodeWaitAudit (input : Json) : Verdict :=
       ⟨.inconclusive, "no_witnessed_decode_copy", DecodeWaitAudit.summarize measurements, none⟩
     else
       ⟨.accepted, "archived_decode_wait_arithmetic_checked", DecodeWaitAudit.summarize measurements, none⟩
+
+def checkColdPrefillReplay (input : Json) : Verdict :=
+  let decoded : Except String (String × Nat × List ColdPrefillReplay.Window × List ColdPrefillReplay.Offer) := do
+    header input "cold-prefill-replay"
+    return (← field input "sourceSha256", ← field input "ranks", ← rows input "windows" fromJson?,
+      ← rows input "offers" fromJson?)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (digest, ranks, windows, offers) =>
+    if RouteCalibration.isDigest digest && ColdPrefillReplay.valid offers windows ranks then
+      ⟨.accepted, "cold_prefill_replay_checked", ColdPrefillReplay.summarize offers windows ranks, none⟩
+    else
+      ⟨.rejected, "invalid_cold_prefill_replay_inputs", [], none⟩
 
 private def checkHardAffinitySmoke (input : Json) : Verdict :=
   let decoded : Except String SessionRouting.HardAffinityReceipt := do
