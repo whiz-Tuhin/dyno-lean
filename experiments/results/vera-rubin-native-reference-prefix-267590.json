@@ -1,0 +1,69 @@
+{
+  "job": "267590",
+  "referenceJob": "1509525",
+  "seed": 42,
+  "outputLength": 8,
+  "rheaGpuMetadata": [
+    [
+      "NVIDIA VR NVL72",
+      "10.7",
+      "620.70.10"
+    ]
+  ],
+  "hecateGpuMetadata": [
+    [
+      "NVIDIA VR NVL72",
+      "10.7",
+      null
+    ]
+  ],
+  "arms": {
+    "control-before": {
+      "firstDifferenceAgainstArchivedSeed42": 2,
+      "firstDifferenceAgainstArchivedDefaultSeed": null,
+      "checkedNativeCaptureSha256": "dca118a45378793871fe6f9942a2aef7b73ab8f053ff4292b619147571c83b5f",
+      "firstTextMs": 24732.710992,
+      "workerOutputSteps": 126,
+      "maxIssued": 8187,
+      "scheduleSha256": "dcbf9fc84a30f42e7f81b4acd983922f6a0fb194da9eabf75f559767121390a5",
+      "leanSchedulerBudget": {
+        "details": {
+          "cap": 8192,
+          "issuedTokens": 983075,
+          "minimumPositiveReturns": 121,
+          "observedPositiveReturns": 126
+        },
+        "reason": "scheduler_budget_conforms",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    "candidate": {
+      "firstDifferenceAgainstArchivedSeed42": null,
+      "firstDifferenceAgainstArchivedDefaultSeed": 2,
+      "checkedNativeCaptureSha256": "c25266bf551d3a453a2f7d0c9a31fb2c916fd7833fae0f0b8ed63627356149d0",
+      "firstTextMs": 20124.795514,
+      "workerOutputSteps": 66,
+      "maxIssued": 16379,
+      "scheduleSha256": "413ce02aa4ebeca1202ad194ef9026b21e5721cfd6e9dbc5a161728fb3ffd738",
+      "leanSchedulerBudget": {
+        "details": {
+          "cap": 16384,
+          "issuedTokens": 983075,
+          "minimumPositiveReturns": 61,
+          "observedPositiveReturns": 66
+        },
+        "reason": "scheduler_budget_conforms",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  },
+  "schemaVersion": 1,
+  "kind": "rubin-native-reference-prefix-diagnostic",
+  "scope": "Two completed arms of a fixed-seed crossover that Slurm preempted during the final control. Archive mismatch and the missing control prevent a qualified timing claim. Token prefix comparisons used ephemeral keyed fingerprints and returned indices only.",
+  "comparisonGate": "archived_seed42_reference_failed",
+  "referenceReceiptSha256": "ee66d87777d5346f2e87a1f8b7e53171f9e7f3eb383f5fff080817bab73ef58e"
+}

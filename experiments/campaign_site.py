@@ -1791,6 +1791,11 @@ def snapshot(state: Path) -> dict:
                                              for mode in labels if mode in live)
                 if any(arm.get("nativeReferenceMatches") is False for arm in live.values()):
                     status += " · archived native token parity failed"
+        prefix_name = f"vera-rubin-native-reference-prefix-{job['jobId']}.json"
+        prefix = read(campaign_dashboard.RESULTS / prefix_name)
+        if (prefix.get("kind") == "rubin-native-reference-prefix-diagnostic"
+                and prefix.get("job") == job["jobId"]):
+            job.update(recorded_receipt(prefix_name))
         collection = tracker.get("collection")
         if collection in {"checked", "checked_partial"}:
             path = state / RUBIN_BUDGET_CROSSOVER / job["jobId"] / "result.json"

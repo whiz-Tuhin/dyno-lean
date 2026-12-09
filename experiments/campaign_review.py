@@ -510,6 +510,11 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "rubin-vllm-idle-reset-source-port":
         summary.update({key: record[key] for key in ("scope", "imageSha256", "imageVerificationJobId",
                                                     "candidateSchedulerSha256", "stagedManifestSha256", "checks")})
+    if record.get("kind") == "rubin-native-reference-prefix-diagnostic":
+        summary.update(scope=record["scope"], comparisonGate=record["comparisonGate"], nativePrefixArms={
+            mode: {key: arm[key] for key in ("firstTextMs", "workerOutputSteps", "maxIssued",
+                                            "firstDifferenceAgainstArchivedSeed42", "firstDifferenceAgainstArchivedDefaultSeed")}
+            for mode, arm in record["arms"].items()})
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
                        workspaceFixtureVerdict=record.get("workspaceFixtureVerdict"),
