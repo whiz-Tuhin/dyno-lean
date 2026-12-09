@@ -1,7 +1,9 @@
 from copy import deepcopy
+import hashlib
 import json
 from pathlib import Path
 import subprocess
+import tarfile
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -82,3 +84,20 @@ class ScalaNumaTest(unittest.TestCase):
             pages["1"] -= 1
             with self.assertRaisesRegex(ValueError, "full host-buffer coverage"):
                 copy_case(lambda name, workers: result, 4 << 30, "one_gpu0_opposite", [0], [1, 1, 0, 0])
+
+    def test_archived_rubin_copy_receipt_replays_from_raw_output(self):
+        root = RECEIPT.parent
+        receipt = json.loads((root / "scala-rubin-copy-273915.json").read_bytes())
+        archive_path = root / receipt["rawArchive"]
+        self.assertEqual(hashlib.sha256(archive_path.read_bytes()).hexdigest(), receipt["rawArchiveSha256"])
+        with tarfile.open(archive_path) as archive:
+            for name, digest in receipt["rawFileSha256"].items():
+                self.assertEqual(hashlib.sha256(archive.extractfile(name).read()).hexdigest(), digest)
+            artifact = copy_artifact(archive.extractfile("copy.jsonl").read())
+        self.assertEqual(artifact, receipt["leanInput"])
+        self.assertEqual(self.verify(artifact, "accepted", "check-scala-copy-concurrency"),
+                         receipt["leanVerdict"]["details"])
+        comparison = receipt["independentKimiComparison"]
+        self.assertEqual(hashlib.sha256(RECEIPT.read_bytes()).hexdigest(), comparison["servingReceiptSha256"])
+        self.assertEqual(self.verify(comparison["leanInput"], "accepted", "check-resource-floor"),
+                         comparison["leanVerdict"]["details"])

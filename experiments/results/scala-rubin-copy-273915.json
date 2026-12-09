@@ -1,0 +1,142 @@
+{
+  "collectorResultSha256": "0a614cc5dffd59ff7c71d4070d77a291a021ccdb507f8208e871077fd7c0db0c",
+  "independentKimiComparison": {
+    "leanInput": {
+      "bytes": 5478202205,
+      "claimedFloorNs": 326083464,
+      "elapsedNs": 328701087,
+      "kind": "resource-floor",
+      "peakBytesPerSecond": 16800000000,
+      "schemaVersion": 1
+    },
+    "leanVerdict": {
+      "details": {
+        "elapsedNs": 328701087,
+        "floorNs": 326083464
+      },
+      "reason": "resource_floor_conforms",
+      "reward": 1,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "oppositeGpuMedianSamples": 16,
+    "outputTokenParityChecked": false,
+    "productionGoodputMeasured": false,
+    "scope": "conditional comparison across two jobs using the measured opposite-socket copy rate as an assumed ceiling",
+    "servingAndCopyMeasuredTogether": false,
+    "servingJobId": "272606",
+    "servingReceipt": "scala-rhea-numa-272606.json",
+    "servingReceiptSha256": "b0ec39b90401dac6b2c7b589d121d30b7acb6f82dcb695ff7d10c8c14f5e858d"
+  },
+  "inputsManifestSha256": "28f43d3118d09946bfcc546e1b99d109f160e432967747cc29f41ac3e006a289",
+  "kind": "scala-rhea-copy-concurrency",
+  "leanInput": {
+    "fourLocal": [
+      [
+        1386782,
+        1391710,
+        1395032
+      ],
+      [
+        1415747,
+        1414813,
+        1418699
+      ],
+      [
+        1417164,
+        1419657,
+        1419277
+      ],
+      [
+        1414435,
+        1413273,
+        1418456
+      ]
+    ],
+    "fourOpposite": [
+      [
+        67171,
+        67130,
+        67125
+      ],
+      [
+        67099,
+        67084,
+        67158
+      ],
+      [
+        67150,
+        67080,
+        67191
+      ],
+      [
+        67121,
+        67121,
+        67135
+      ]
+    ],
+    "kind": "scala-copy-concurrency",
+    "schemaVersion": 1,
+    "soloOpposite": [
+      [
+        39194,
+        39192,
+        39187
+      ],
+      [
+        39211,
+        39186,
+        39186
+      ]
+    ]
+  },
+  "leanVerdict": {
+    "details": {
+      "allOppositeBelowAllLocal": true,
+      "fourLocalMilliGBps": [
+        1391710,
+        1415747,
+        1419277,
+        1414435
+      ],
+      "fourOppositeMilliGBps": [
+        67130,
+        67099,
+        67150,
+        67121
+      ],
+      "fourOppositeNoSharingProjectionMilliGBps": 156756,
+      "oppositeFractionOfProjectionPermille": [
+        428,
+        428,
+        428,
+        428
+      ],
+      "soloOppositeMilliGBps": [
+        39192,
+        39186
+      ]
+    },
+    "reason": "scala_copy_concurrency_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "node": "rhea0161",
+  "priorFailedJobs": [
+    "273809",
+    "273862"
+  ],
+  "rawArchive": "scala-rubin-copy-273915-raw.tar.gz",
+  "rawArchiveSha256": "fc92f4eb5667f2fe673e63622cf15088e8c4c22704a8c95289c4ecd7f10c2912",
+  "rawFileSha256": {
+    "copy.jsonl": "ee5a80ce4fbca741fab0397749adf432e379c9638afc03cfc21a2765fe29a167",
+    "gpus.csv": "e4e1eb3e6bd373bd2962ff80163c8fc5f432fbef65713e714fc74e643a4d16d3",
+    "input-check.txt": "0d6c6a939c76e0ef12fbdc0fba7471e2fe5ff159c47fd47f27d5c6e69d17abc1",
+    "inputs.sha256": "28f43d3118d09946bfcc546e1b99d109f160e432967747cc29f41ac3e006a289",
+    "results.sha256": "1ee2381ca077bf9e6392e8ddc03955e5f6b878055247901f0c24d3b2857b9223"
+  },
+  "schemaVersion": 1,
+  "scope": "one Rubin tray, CUDA host-to-device copy engine",
+  "slurmJobId": "273915"
+}

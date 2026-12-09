@@ -55,6 +55,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | We checked the queue's behavior at a deadline and learned why controls matter | [Deadline and dispatch](#example-1-what-happens-when-a-slot-opens-at-a-deadline) · [Testing two changes together](#example-4-do-two-individually-measured-changes-work-well-together) |
 | Several hardware paths now have receipts for real work | [KV handoff and peer reuse](#kv-handoff-and-peer-reuse) · [TensorRT-LLM and Vera Rubin](#tensorrt-llm-and-vera-rubin) |
 | A faster KV read helps only when it advances the GPU's last dependency | [GLM transfer timing](#when-does-an-earlier-glm-cache-read-help-the-gpu) |
+| Four Rubin GPUs shared a much slower path when reading the other CPU socket's memory | [SCALA memory placement](#why-does-scala-care-which-cpu-socket-holds-its-memory) |
 | KVCR spent less CPU allocating cache slots under eviction | [How do we know KVCR had to evict?](#how-do-we-know-kvcr-had-to-evict) |
 | KVCR staged the first layer early and restored the rest in one batch | [Can the GPU start before the whole cache page arrives?](#can-the-gpu-start-before-the-whole-cache-page-arrives) |
 | Skipping short KVCR restores cut copies and sped up the first token for those requests | [When is KVCR reuse worth a read?](#when-is-kvcr-reuse-worth-a-read) |
@@ -716,6 +717,19 @@ flowchart LR
 ```
 
 The Hecate run with transfer errors logged registrations for eight ranks promptly and the other eight 12 minutes 38 seconds after the first. The clean Rhea run logged all 16 within 26 seconds. Lean checked that every expected rank appeared exactly once and calculated the spreads from the saved observations. The clean-run result makes it cheaper to test the placement idea. First confirm a skew in actual decode assignments or GPU issue on a healthy run before launching a full benchmark. [Checked logs](experiments/results/kimi-k31-rubin-peer-registration.json)
+
+### Why does SCALA care which CPU socket holds its memory?
+
+SCALA keeps some model state in host memory and moves it to the GPU when needed. On a Rubin tray, two GPUs are closer to each Grace CPU socket. If all four read from the other socket, those transfers compete for the path between sockets.
+
+```mermaid
+flowchart LR
+    M[Host memory on socket A] --> A[Local GPU pair]
+    M --> L[Shared path between sockets]
+    L --> B[GPU pair on socket B]
+```
+
+One GPU copying from the opposite socket measured **39.2 GB/s**. Four simultaneous copies from opposite sockets totaled about **67.1 GB/s**, or about **16.8 GB/s per GPU**. Four simultaneous copies from local memory totaled **1.39–1.42 TB/s**. Lean checked the repeated rates after the collector confirmed the placement of every buffer. At the observed **16.8 GB/s**, transferring the **5.48 GB** reported by a sampled rank in a separate Kimi run would take about **326 ms**, close to the **329 ms** estimated per step with forced opposite placement. The comparison explains why checking actual page placement matters before attributing a throughput loss to the engine. [Matched copy benchmark](experiments/results/scala-rubin-copy-273915.json) · [Separate Kimi measurement](experiments/results/scala-rhea-numa-272606.json)
 
 ## Related system checks
 

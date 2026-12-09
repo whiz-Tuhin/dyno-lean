@@ -870,9 +870,12 @@ def snapshot(state: Path) -> dict:
                     rates = verdict["details"]
                     local = rates["fourLocalMilliGBps"]
                     opposite = rates["fourOppositeMilliGBps"]
+                    fractions = rates["oppositeFractionOfProjectionPermille"]
+                    sharing = (f"{min(fractions) / 10:.1f}%" if min(fractions) == max(fractions)
+                               else f"{min(fractions) / 10:.1f}–{max(fractions) / 10:.1f}%")
                     status = (f"{min(local) / 1000:,.1f}–{max(local) / 1000:,.1f} local vs "
-                              f"{min(opposite) / 1000:,.1f}–{max(opposite) / 1000:,.1f} opposite NUMA GB/s · "
-                              "four concurrent GPUs · synthetic copy traffic")
+                              f"{min(opposite) / 1000:,.1f}–{max(opposite) / 1000:,.1f} opposite-socket GB/s · "
+                              f"four concurrent GPUs · {sharing} of the independent-copy projection")
                     copy_job.update(recorded_receipt(f"{SCALA_RUBIN_COPY}-{copy_job['jobId']}.json"))
         hardware_checks.append({"title": "SCALA concurrent host-to-GPU copies on Rubin", "status": status,
                                 "collection": collection, **copy_job})

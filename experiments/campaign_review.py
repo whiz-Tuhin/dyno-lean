@@ -394,7 +394,7 @@ def review_inputs(state: Path) -> list[Path]:
     )]
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
                     "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json",
-                    "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json",
+                    "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json", "scala-rubin-copy-*.json",
                     "gb300-cohort-readiness-step-audit-*.json", "kvcr-journal-arm64-*.json",
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
@@ -426,7 +426,8 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER).glob("*/result.json"))[-3:])
-    hardware.extend(sorted((state / "scala-rubin-copy").glob("*/result.json"))[-3:])
+    hardware.extend(path for path in sorted((state / "scala-rubin-copy").glob("*/result.json"))[-3:]
+                    if not (tracked / "results" / f"scala-rubin-copy-{path.parent.name}.json").is_file())
     primer = campaign_loop.campaign_serving.read(state / "vera-rubin-agentx-primer-budget.json")
     if primer.get("collection") in {"checked", "inconclusive"} and str(primer.get("jobId", "")).isdigit():
         path = state / "vera-rubin-agentx-primer-budget" / str(primer["jobId"]) / "result.json"
@@ -845,7 +846,8 @@ def receipt_summary(path: Path) -> dict:
                        productionGoodputMeasured=record["productionGoodputMeasured"])
     if record.get("kind") == "scala-rhea-copy-concurrency":
         summary.update(scope=record["scope"], slurmJobId=record["slurmJobId"],
-                       copyRate=record["leanVerdict"]["details"])
+                       copyRate=record["leanVerdict"]["details"],
+                       independentKimiComparison=record.get("independentKimiComparison"))
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
         timings = record["leanVerdict"]["details"]
