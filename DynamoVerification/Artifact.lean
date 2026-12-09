@@ -547,10 +547,63 @@ private structure AffinityTransportBoundaryCase where
   trackerMatches : Bool
   deriving BEq, FromJson
 
+private structure AffinityTcpBinding where
+  instanceId : Nat
+  address : String
+  deriving FromJson
+
+private structure AffinityTcpSend where
+  offer : String
+  address : String
+  rank : Nat
+  deriving FromJson
+
+private structure AffinityTcpReceive where
+  offer : String
+  instanceId : Nat
+  rank : Nat
+  deriving FromJson
+
+private structure AffinityTcpDelivery where
+  bindings : List AffinityTcpBinding
+  sends : List AffinityTcpSend
+  received : List AffinityTcpReceive
+  deriving FromJson
+
 private structure AffinityTransportBoundaryRun where
   cases : List AffinityTransportBoundaryCase
   recoveryControls : Option (List AffinityTransportBoundaryCase)
-  deriving BEq, FromJson
+  nativeDelivery : Option AffinityTcpDelivery
+  deriving FromJson
+
+private def AffinityTransportBoundaryRun.tcpMatches (run : AffinityTransportBoundaryRun) : Bool :=
+  match run.nativeDelivery with
+  | some trace =>
+    match trace.bindings with
+    | [home, peer] =>
+      let listener := (home.address.splitOn "/").head?
+      let cases := run.cases ++ run.recoveryControls.getD []
+      home.instanceId > 0 && peer.instanceId > 0 && home.instanceId != peer.instanceId &&
+      home.address != peer.address && (home.address.splitOn "/").length > 1 &&
+      (peer.address.splitOn "/").length > 1 && listener.any (·.startsWith "127.0.0.1:") &&
+      listener == (peer.address.splitOn "/").head? &&
+      trace.sends.length == (cases.map (·.sendCount)).sum &&
+      trace.received.length == cases.countP (! ·.tokens.isEmpty) &&
+      cases.all (fun row =>
+        let sent := trace.sends.filter (·.offer == row.offer)
+        let received := trace.received.filter (·.offer == row.offer)
+        match row.sendTarget, sent with
+        | [], [] => received.isEmpty
+        | [target, rank], [wire] =>
+          let binding := if target == 1 then home else peer
+          wire.address == binding.address && wire.rank == rank &&
+          if row.tokens.isEmpty then received.isEmpty
+          else match received with
+            | [worker] => worker.instanceId == binding.instanceId && worker.rank == rank
+            | _ => false
+        | _, _ => false)
+    | _ => false
+  | none => false
 
 private def affinityTransportExpected (offer : String) (selected sent : Nat)
     (counts : Option (List Nat × List Nat)) (originalBookingHeld : Bool) :
@@ -559,12 +612,14 @@ private def affinityTransportExpected (offer : String) (selected sent : Nat)
     originalBookingHeld, true, [0, 0], true, true⟩
 
 def checkAffinityTransportBoundary (input : Json) : Verdict :=
-  let decoded : Except String (Bool × Bool × List AffinityTransportBoundaryRun) := do
+  let decoded : Except String (Bool × Bool × Bool × Option String × List AffinityTransportBoundaryRun) := do
     header input "native-affinity-transport-boundary"
     let revision : String ← field input "dynamoSourceRevision"
     let arch : String ← field input "architecture"
     let stackSha : String ← field input "baseSourceManifestSha256"
     let fixtureSha : String ← field input "fixturePatchSha256"
+    let scope : Option String ← optionalField input "scope"
+    let tcpFixture : Option String ← optionalField input "tcpDeliveryFixturePatchSha256"
     let patched ← match input.getObjVal? "candidatePatchSha256" with
       | .ok value => do
         let digest : String ← fromJson? value
@@ -573,10 +628,11 @@ def checkAffinityTransportBoundary (input : Json) : Verdict :=
       | .error _ => pure false
     return (revision == "e78fed08a42ecde86725f316bb15991086b98f75" && arch == "x86_64" &&
       RouteCalibration.isDigest stackSha && RouteCalibration.isDigest fixtureSha, patched,
+      scope == some "native-router-scheduler-shared-tcp-with-scripted-workers", tcpFixture,
       ← rows input "runs" fromJson?)
   match decoded with
   | .error message => invalidInput message
-  | .ok (true, patched, [first, second]) =>
+  | .ok (true, patched, requireTcp, tcpFixture, [first, second]) =>
     let controls := [affinityTransportExpected "busy-control" 2 2 none true]
     let following := [affinityTransportExpected "next-turn" 1 1 none true]
     let loadChange := some ([1, 1], [0, 1])
@@ -587,13 +643,18 @@ def checkAffinityTransportBoundary (input : Json) : Verdict :=
       ⟨"late-cancel", 33, [2, 2], 2, [], 0, "", [], loadChange, false, true, [0, 0], true, true⟩,
       ⟨"ambiguous-send-error", 33, [2, 2], 2, [2, 0], 1, "ambiguous-send-error", [],
         none, false, true, [0, 0], true, true⟩]
-    if !patched && first == second && first.cases == observed 2 true
-        && first.recoveryControls.isNone then
+    let sameCases := first.cases == second.cases && first.recoveryControls == second.recoveryControls
+    let usesTcp := requireTcp || tcpFixture.isSome || first.nativeDelivery.isSome || second.nativeDelivery.isSome
+    if usesTcp && !(tcpFixture.any RouteCalibration.isDigest && first.tcpMatches && second.tcpMatches) then
+      ⟨.rejected, "affinity_tcp_address_or_receiving_handler_mismatch", [], none⟩
+    else if !patched && sameCases && first.cases == observed 2 true && first.recoveryControls.isNone then
       ⟨.accepted, "stale_affinity_peer_send_reproduced_after_response_association",
         [("freshStarts", toJson (2 : Nat)), ("stalePeerSends", toJson (2 : Nat))], none⟩
-    else if patched && first == second && first.cases == observed 1 false
+    else if patched && sameCases && first.cases == observed 1 false
         && first.recoveryControls == some recoveryControls then
-      ⟨.accepted, "late_affinity_home_dispatch_reproduced_after_response_association",
+      let reason := if usesTcp then "late_affinity_home_delivery_checked_on_shared_tcp"
+        else "late_affinity_home_dispatch_reproduced_after_response_association"
+      ⟨.accepted, reason,
         [("freshStarts", toJson (2 : Nat)), ("homeSendsAfterLateDrain", toJson (2 : Nat)),
          ("cancelledWithoutSending", toJson (2 : Nat)), ("ambiguousSendsWithoutHomeRetry", toJson (2 : Nat)),
          ("unsupportedTransportHomeSends", toJson (2 : Nat))], none⟩

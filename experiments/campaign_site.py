@@ -966,6 +966,15 @@ def snapshot(state: Path) -> dict:
                     and http_affinity.get("candidatePatchSha256") == transport_fence["candidatePatchSha256"]):
                 status += f" · CPU Mocker median first token {stock_ms:,.1f} → {profiled_ms:,.1f} ms under scripted load"
             evidence = transport_fence_receipt
+            tcp_receipt = "deepseek-v41-affinity-transport-tcp-delivery.json"
+            tcp = read(campaign_dashboard.RESULTS / tcp_receipt)
+            tcp_verdict = tcp.get("leanVerdict", {})
+            if (tcp_verdict.get("reason") == "late_affinity_home_delivery_checked_on_shared_tcp"
+                    and tcp_verdict.get("status") == "accepted"
+                    and tcp.get("candidatePatchSha256") == transport_fence["candidatePatchSha256"]
+                    and "actualPeerPathWithHomeMetadata" in tcp.get("rejectedControls", [])):
+                status += " · native TCP confirmed the receiving handler and rejected the peer-path control"
+                evidence = tcp_receipt
         else:
             status = (f"{details['stalePeerSends']} stale peer sends in {details['freshStarts']} native fixture starts "
                       "· home became idle after stream association · live frequency unknown")

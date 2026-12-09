@@ -1,0 +1,179 @@
+diff --git a/lib/router/host/src/routing_host/tests/late_affinity_send.rs b/lib/router/host/src/routing_host/tests/late_affinity_send.rs
+--- a/lib/router/host/src/routing_host/tests/late_affinity_send.rs
++++ b/lib/router/host/src/routing_host/tests/late_affinity_send.rs
+@@ -12,0 +13 @@
++use dynamo_runtime::pipeline::error::PipelineError;
+@@ -14 +15 @@
+-    ConnectionInfo, NetworkStreamWrapper, RequestPlanePayloadCodec,
++    ConnectionInfo, NetworkStreamWrapper, PushWorkHandler, RequestPlanePayloadCodec,
+@@ -19,0 +21 @@
++        tcp_client::TcpRequestClient,
+@@ -38,0 +41 @@
++    address: String,
+@@ -41 +43,0 @@
+-#[derive(Default)]
+@@ -42,0 +45 @@
++    client: TcpRequestClient,
+@@ -43,0 +47,24 @@
++    peer_address: String,
++    mutate_late_drain_path: bool,
++}
++
++#[derive(serde::Serialize)]
++#[serde(rename_all = "camelCase")]
++struct Delivery {
++    offer: String,
++    instance_id: u64,
++    rank: u32,
++}
++
++struct WorkerHandler {
++    instance: u64,
++    delivered: Arc<Mutex<Vec<Delivery>>>,
++}
++
++fn rank_from_payload(request: &PreprocessedRequest) -> anyhow::Result<u32> {
++    anyhow::ensure!(request.token_ids.as_slice() == [11; 33]);
++    request
++        .routing
++        .as_ref()
++        .and_then(|hints| hints.dp_rank)
++        .ok_or_else(|| anyhow::anyhow!("missing rank on serialized request"))
+@@ -50 +77 @@
+-        _address: String,
++        address: String,
+@@ -54 +81 @@
+-        let message = TwoPartCodec::default().decode_message(payload)?;
++        let message = TwoPartCodec::default().decode_message(payload.clone())?;
+@@ -58 +85,5 @@
+-        anyhow::ensure!(request.token_ids.as_slice() == [11; 33]);
++        let address = if self.mutate_late_drain_path && control.id == "late-home-drain" {
++            self.peer_address.clone()
++        } else {
++            address
++        };
+@@ -62,5 +93,2 @@
+-            rank: request
+-                .routing
+-                .as_ref()
+-                .and_then(|hints| hints.dp_rank)
+-                .unwrap(),
++            rank: rank_from_payload(&request)?,
++            address: address.clone(),
+@@ -70,0 +99,23 @@
++        self.client.send_request(address, payload, headers).await
++    }
++
++    fn transport_name(&self) -> &'static str {
++        self.client.transport_name()
++    }
++
++    fn is_healthy(&self) -> bool {
++        self.client.is_healthy()
++    }
++}
++
++impl WorkerHandler {
++    async fn respond(&self, payload: Bytes, id: Option<String>) -> anyhow::Result<()> {
++        let message = TwoPartCodec::default().decode_message(payload)?;
++        let control: WorkerEnvelope = serde_json::from_slice(&message.header)?;
++        anyhow::ensure!(id.as_deref() == Some(control.id.as_str()));
++        let request: PreprocessedRequest = control.payload_codec.decode(&message.data)?;
++        self.delivered.lock().unwrap().push(Delivery {
++            offer: control.id.clone(),
++            instance_id: self.instance,
++            rank: rank_from_payload(&request)?,
++        });
+@@ -94 +145 @@
+-        Ok(Bytes::new())
++        Ok(())
+@@ -95,0 +147 @@
++}
+@@ -97,2 +149,10 @@
+-    fn transport_name(&self) -> &'static str {
+-        "fixture"
++#[async_trait::async_trait]
++impl PushWorkHandler for WorkerHandler {
++    async fn handle_payload(
++        &self,
++        payload: Bytes,
++        id: Option<String>,
++    ) -> Result<(), PipelineError> {
++        self.respond(payload, id)
++            .await
++            .map_err(|error| PipelineError::Generic(error.to_string()))
+@@ -101,2 +161,6 @@
+-    fn is_healthy(&self) -> bool {
+-        true
++    fn add_metrics(
++        &self,
++        _: &dynamo_runtime::component::Endpoint,
++        _: Option<&[(&str, &str)]>,
++    ) -> anyhow::Result<()> {
++        Ok(())
+@@ -178 +242,46 @@
+-    let plane = Arc::new(RequestPlane::default());
++    let client = chooser.client().clone();
++    let instances = client.instance_source.borrow().clone();
++    let addresses = pair.map(|rank| {
++        let instance = instances
++            .iter()
++            .find(|instance| instance.id() == rank.worker_id)
++            .unwrap();
++        instance.transport.address().to_string()
++    });
++    let (listener, home_path) = addresses[0].split_once('/').unwrap();
++    let (peer_listener, peer_path) = addresses[1].split_once('/').unwrap();
++    assert_eq!(listener, peer_listener);
++    assert!(
++        listener
++            .parse::<std::net::SocketAddr>()
++            .unwrap()
++            .ip()
++            .is_loopback()
++    );
++    assert_ne!(home_path, peer_path);
++    let delivered = Arc::new(Mutex::new(Vec::new()));
++    let drt = client.endpoint.drt();
++    let endpoint = client.endpoint.id();
++    let request_server = drt.request_plane_server().await.unwrap();
++    for worker in pair {
++        request_server
++            .register_endpoint(
++                endpoint.name.clone(),
++                Arc::new(WorkerHandler {
++                    instance: worker.worker_id,
++                    delivered: delivered.clone(),
++                }),
++                worker.worker_id,
++                endpoint.namespace.clone(),
++                endpoint.component.clone(),
++                drt.system_health(),
++            )
++            .await
++            .unwrap();
++    }
++    let plane = Arc::new(RequestPlane {
++        client: TcpRequestClient::new().unwrap(),
++        sends: Mutex::new(Vec::new()),
++        peer_address: addresses[1].clone(),
++        mutate_late_drain_path: std::env::var_os("DYNO_LEAN_MUTATE_LATE_DRAIN_PATH").is_some(),
++    });
+@@ -184 +292,0 @@
+-    let client = chooser.client().clone();
+@@ -468 +576,14 @@
+-        serde_json::json!({ "cases": rows, "recoveryControls": controls })
++        serde_json::json!({
++            "cases": rows,
++            "recoveryControls": controls,
++            "nativeDelivery": {
++                "bindings": [
++                    {"instanceId": home.worker_id, "address": addresses[0]},
++                    {"instanceId": peer.worker_id, "address": addresses[1]},
++                ],
++                "sends": plane.sends.lock().unwrap().iter().map(|send| serde_json::json!({
++                    "offer": send.offer, "address": send.address, "rank": send.rank,
++                })).collect::<Vec<_>>(),
++                "received": *delivered.lock().unwrap(),
++            },
++        })

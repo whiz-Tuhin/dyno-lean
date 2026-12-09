@@ -4,6 +4,7 @@ import argparse
 from copy import deepcopy
 from hashlib import file_digest
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -20,9 +21,15 @@ def digest(path: Path) -> str:
         return file_digest(data, "sha256").hexdigest()
 
 
-def checked_run(binary: Path, log_path: Path) -> dict:
+def checked_run(binary: Path, log_path: Path, *, native_tcp=False, mutate_path=False) -> dict:
+    environment = os.environ.copy()
+    if native_tcp:
+        environment["DYN_TCP_RPC_HOST"] = "127.0.0.1"
+        environment.pop("DYNO_LEAN_MUTATE_LATE_DRAIN_PATH", None)
+        if mutate_path:
+            environment["DYNO_LEAN_MUTATE_LATE_DRAIN_PATH"] = "1"
     run = subprocess.run([str(binary), "--exact", FIXTURE, "--nocapture"], capture_output=True,
-                         text=True, timeout=45)
+                         text=True, timeout=45, env=environment)
     log_path.write_text(run.stdout + run.stderr)
     rows = [line.split(MARKER, 1)[1] for line in run.stdout.splitlines() if MARKER in line]
     if run.returncode or len(rows) != 1:
@@ -38,7 +45,7 @@ def verify(checker: Path, path: Path, receipt: dict) -> dict:
 
 
 def qualify(binary: Path, packet: Path, checker: Path, logs: Path, fixture: Path,
-            candidate: Path | None) -> dict:
+            candidate: Path | None, tcp_fixture: Path | None = None) -> dict:
     logs.mkdir(exist_ok=False, parents=True)
     captures = [logs / f"native-{start}.log" for start in (1, 2)]
     receipt = {
@@ -50,11 +57,14 @@ def qualify(binary: Path, packet: Path, checker: Path, logs: Path, fixture: Path
         "baseSourceManifestSha256": digest(packet / "source.sha256"),
         "fixturePatchSha256": digest(fixture),
         "testBinarySha256": digest(binary),
-        "runs": [checked_run(binary, log) for log in captures],
+        "runs": [checked_run(binary, log, native_tcp=tcp_fixture is not None) for log in captures],
         "nativeLogSha256": [digest(log) for log in captures],
     }
     if candidate is not None:
         receipt["candidatePatchSha256"] = digest(candidate)
+    if tcp_fixture is not None:
+        receipt["scope"] = "native-router-scheduler-shared-tcp-with-scripted-workers"
+        receipt["tcpDeliveryFixturePatchSha256"] = digest(tcp_fixture)
     with TemporaryDirectory(prefix="affinity-transport-lean-") as temp:
         data = Path(temp) / "receipt.json"
         verdict = verify(checker, data, receipt)
@@ -83,6 +93,34 @@ def qualify(binary: Path, packet: Path, checker: Path, logs: Path, fixture: Path
             if verify(checker, data, altered)["status"] != "rejected":
                 raise ValueError("Lean accepted an extra send after an ambiguous outcome")
             rejected.append("retryAfterAmbiguousSend")
+        if tcp_fixture is not None:
+            if verdict["reason"] != "late_affinity_home_delivery_checked_on_shared_tcp":
+                raise ValueError("native TCP fixture was not checked at delivery scope")
+            log = logs / "wrong-endpoint-path.log"
+            mutant = checked_run(binary, log, native_tcp=True, mutate_path=True)
+            clean = receipt["runs"][0]
+            delivery = mutant["nativeDelivery"]
+            peer = delivery["bindings"][1]
+            label = "late-home-drain"
+            if (mutant["cases"] != clean["cases"] or mutant["recoveryControls"] != clean["recoveryControls"]
+                    or [row for row in delivery["sends"] if row["offer"] == label] !=
+                    [{"offer": label, "address": peer["address"], "rank": 0}]
+                    or [row for row in delivery["received"] if row["offer"] == label] !=
+                    [{"offer": label, "instanceId": peer["instanceId"], "rank": 0}]):
+                raise ValueError("wrong-path control did not reach the peer with unchanged logical results")
+            changed = {**receipt, "runs": [clean, mutant]}
+            if verify(checker, data, changed)["reason"] != "affinity_tcp_address_or_receiving_handler_mismatch":
+                raise ValueError("Lean accepted delivery to the peer with home metadata")
+            rejected.append("actualPeerPathWithHomeMetadata")
+            altered = deepcopy(receipt)
+            for run in altered["runs"]:
+                trace = run["nativeDelivery"]
+                delivered = next(row for row in trace["received"] if row["offer"] == label)
+                delivered["instanceId"] = trace["bindings"][1]["instanceId"]
+            if verify(checker, data, altered)["reason"] != "affinity_tcp_address_or_receiving_handler_mismatch":
+                raise ValueError("Lean accepted the wrong receiving handler at a valid address")
+            rejected.append("wrongReceivingHandler")
+            receipt["nativeWrongPathControl"] = {"run": mutant, "logSha256": digest(log)}
     return {**receipt, "leanVerdict": verdict, "rejectedControls": rejected}
 
 
@@ -95,9 +133,12 @@ def main():
     parser.add_argument("--checker", type=Path, default=Path(".lake/build/bin/dyno-lean"))
     parser.add_argument("--fixture-patch", type=Path, default=PATCH)
     parser.add_argument("--candidate-patch", type=Path)
+    parser.add_argument("--tcp-delivery-fixture", type=Path)
     args = parser.parse_args()
+    if args.tcp_delivery_fixture is not None and args.candidate_patch is None:
+        parser.error("--tcp-delivery-fixture requires --candidate-patch")
     receipt = qualify(args.test_binary.resolve(), args.packet, args.checker.resolve(), args.logs,
-                      args.fixture_patch, args.candidate_patch)
+                      args.fixture_patch, args.candidate_patch, args.tcp_delivery_fixture)
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
 
