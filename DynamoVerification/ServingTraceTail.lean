@@ -1,4 +1,5 @@
 import DynamoVerification.DecodeWaitAudit
+import DynamoVerification.PrefillPoolTiming
 
 namespace DynamoVerification.ServingTraceTail
 
@@ -21,11 +22,16 @@ structure Row where
   clientTtftNs : Nat
   stages : Option Stages
   reportedPrompt : Option ReportedPrompt := none
+  prefillNative : Option (List PrefillPoolTiming.Row) := none
   deriving FromJson
 
 def Row.valid (row : Row) : Bool :=
   row.clientTtftNs > 0 &&
     row.reportedPrompt.all (fun usage => 0 < usage.tokens && usage.cacheReadTokens ≤ usage.tokens) &&
+    row.prefillNative.all (fun ranks =>
+      ranks.length == 4 && row.stages.any fun s =>
+        ranks.all fun rank => rank.valid && rank.peerReads.isSome &&
+          rank.forwardNs - rank.queuedNs ≤ s.prefillGenerateNs) &&
     row.stages.all fun s =>
     let total := s.prefillGenerateNs + s.decodeGenerateNs + s.decodeAdmissionNs +
       s.prefillAdmissionNs.getD 0
@@ -62,6 +68,26 @@ private def summarizeLongPromptHeadroom (rows : List Row) : List (String × Json
       ("halfOrMoreCacheRead", byCohort (fun r => r.tokens ≥ 65536 && 2 * r.cacheReadTokens ≥ r.tokens)),
       ("lessThanHalfCacheRead", byCohort (fun r => r.tokens ≥ 65536 && 2 * r.cacheReadTokens < r.tokens))])]
 
+private def summarizeNative (rows : List Row) : List (String × Json) := Id.run do
+  let observed := rows.filterMap (·.prefillNative)
+  if observed.isEmpty then return []
+  let maxRank (ranks : List PrefillPoolTiming.Row) (interval : PrefillPoolTiming.Row → Nat) :=
+    (ranks.map interval).foldl max 0
+  let dist (interval : PrefillPoolTiming.Row → Nat) :=
+    DecodeWaitAudit.distribution (observed.map (maxRank · interval))
+  let replay (interval : PrefillPoolTiming.Row → Nat) :=
+    p90 (rows.map fun row => row.clientTtftNs - (row.prefillNative.map (maxRank · interval)).getD 0)
+  let readyWait (rank : PrefillPoolTiming.Row) := rank.forwardNs - rank.polledNs
+  return [("nativePrefill", Json.mkObj [
+    ("offersWithAllFourRanks", toJson observed.length),
+    ("offersWithoutAllFourRanks", toJson (rows.length - observed.length)),
+    ("maxRankReadNs", dist (fun rank => rank.readFinishedNs - rank.slotReadyNs)),
+    ("maxRankSlotFenceNs", dist (fun rank => rank.slotReadyNs - rank.dequeuedNs)),
+    ("maxRankHostReadyToForwardNs", dist readyWait),
+    ("maxRankIdealPeerOverlapNs", dist PrefillPoolTiming.Row.peerOverlapBound),
+    ("p90RemovingObservedIdealPeerOverlapNs", toJson (replay PrefillPoolTiming.Row.peerOverlapBound)),
+    ("p90RemovingObservedHostReadyToForwardNs", toJson (replay readyWait))])]
+
 def summarize (rows : List Row) : List (String × Json) :=
   let matched := rows.filterMap (·.stages)
   let total := p90 (rows.map (·.clientTtftNs))
@@ -77,6 +103,7 @@ def summarize (rows : List Row) : List (String × Json) :=
    ("p90WithoutDecodeGenerateNs", toJson (withoutStage (·.decodeGenerateNs))),
    ("p90WithoutDecodeAdmissionNs", toJson (withoutStage (·.decodeAdmissionNs)))] ++
   summarizeLongPromptHeadroom rows ++
+  summarizeNative rows ++
   (if observedPrefillAdmission.isEmpty then [] else
     [("prefillAdmissionRequests", toJson observedPrefillAdmission.length),
      ("prefillAdmissionNs", DecodeWaitAudit.distribution observedPrefillAdmission),

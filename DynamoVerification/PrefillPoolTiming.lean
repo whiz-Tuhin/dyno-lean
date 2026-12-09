@@ -59,6 +59,10 @@ private def PeerReads.remotePeerDurations (reads : PeerReads) : List Nat :=
   peers.map fun peer =>
     ((remote.filter (·.peer == peer)).map fun g => g.endNs - g.startNs).sum
 
+def Row.peerOverlapBound (row : Row) : Nat :=
+  let durations := (row.peerReads.map PeerReads.remotePeerDurations).getD []
+  durations.sum - durations.foldl max 0
+
 /-- At fixed per-peer service times, overlap can remove at most the work outside one longest peer. -/
 theorem max_peer_overlap_saving (serialized longest actual : Nat) (lower : longest ≤ actual) :
     serialized - actual ≤ serialized - longest := by omega

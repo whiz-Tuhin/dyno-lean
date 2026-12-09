@@ -941,6 +941,13 @@ def snapshot(state: Path) -> dict:
                 "state": "PREPARED", "collection": "verifier qualification", **recorded_receipt(serving_verifier),
             })
         witness_packet = "glm-c640-pair-witness-qualification.json"
+        attribution = "glm-c640-prefill-attribution-qualification.json"
+        if rehearsal := read(campaign_dashboard.RESULTS / attribution):
+            hardware_checks.append({"title": "GLM stock prefill attribution",
+                                    "state": "PREPARED", "collection": "archive and simulated rank events",
+                                    "status": (f"{rehearsal['archiveAttemptBindings']:,} archived attempt bindings · "
+                                               "collector checked on simulated rank events · awaiting native GB300 capture"),
+                                    **recorded_receipt(attribution)})
         if read(campaign_dashboard.RESULTS / witness_packet).get("readbackFixture", {}).get("submittedButAlreadyCompleteRejected"):
             hardware_checks.append({"title": "GLM c640 serving packet checks native peer overlap",
                                     "state": "PREPARED", "collection": "local qualification",

@@ -1,0 +1,157 @@
+"""Attribute GLM c640 stock prefill time to independently joined native rank events."""
+
+import argparse
+from collections import Counter, defaultdict
+from datetime import datetime
+import json
+from pathlib import Path
+import re
+from zipfile import ZipFile
+
+from dynosim.capture import json_bytes
+from . import audit_glm_c640 as audit
+from .check_glm_c640_serving_result import read_json
+from .check_glm_pair_witness import LEAN
+from .check_glm_prefill_trace import RANK_EVENTS, join, read_events
+from .prepare_glm_c640_overlap import REFERENCE_STACK
+from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRPC, PROBE, REVISION
+
+
+IMPORT_MARKER = "DYNO_LEAN_GLM_IMPORT "
+MODULES = {file: file.removesuffix(".py").replace("/", ".") for file in (PROBE, GRPC, ADAPTER, EXECUTOR)}
+RANK_MODULES = {MODULES[file] for file in (PROBE, ADAPTER, EXECUTOR)}
+RPC_MODULES = {MODULES[file] for file in (PROBE, GRPC)}
+
+
+def checked_events(path, host, job, overlay):
+    scope = f"glm-c640/{job}/{host}"
+    imports = defaultdict(set)
+    digests = {name: overlay[file] for file, name in MODULES.items()}
+    with path.open(errors="replace") as stream:
+        for line in stream:
+            if IMPORT_MARKER not in line:
+                continue
+            line = audit.ANSI.sub("", line).strip()
+            if line.startswith("{"):
+                line = json.loads(line).get("message", "")
+            row = json.JSONDecoder().raw_decode(line.split(IMPORT_MARKER, 1)[1])[0]
+            module = row["module"]
+            if (row["scope"] != scope or "overlapMode" in row
+                    or module in digests and row["sha256"] != digests[module]):
+                raise ValueError(f"unexpected import identity in {path.name}")
+            imports[row["pid"]].add(module)
+    for row in read_events((path,)):
+        native = row["event"]
+        required = {MODULES[PROBE]}
+        if native == "rpc":
+            required = RPC_MODULES
+        elif native in RANK_EVENTS:
+            required = RANK_MODULES
+        if row["scope"] != scope or row["hostname"] != host or not required <= imports[row["pid"]]:
+            raise ValueError(f"native event lacks a verified worker import in {path.name}")
+        yield row
+
+
+def link_ranks(outcomes, linked):
+    by_offer = defaultdict(lambda: defaultdict(list))
+    for request, rank, timing in linked:
+        by_offer[request][rank].append(timing)
+    coverage = Counter(offersWithAnyRank=len(by_offer))
+    for request, ranks in by_offer.items():
+        if set(ranks) != set(range(4)) or any(len(rows) != 1 for rows in ranks.values()):
+            coverage["missingOrRepeatedRank"] += 1
+            continue
+        native = [ranks[rank][0] for rank in range(4)]
+        outcome = outcomes[request]
+        if any(row["forwardNs"] - row["queuedNs"] > outcome["stages"]["prefillGenerateNs"] for row in native):
+            coverage["outsidePrefillTimeBudget"] += 1
+            continue
+        outcome["prefillNative"] = native
+        coverage["offersWithAllFourRanks"] += 1
+    return dict(coverage)
+
+
+def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean):
+    planned = read_json(packet / "packet.json")
+    overlay_path = packet / "overlay/manifest.json"
+    overlay_sha = audit.sha256(overlay_path)
+    if (planned.get("kind") != "glm-c640-capture-packet" or planned.get("sourceRevision") != REVISION
+            or planned["allocation"] != {"nodes": 12, "gpus": 48, "concurrency": 640}
+            or overlay_sha != planned["fileSha256"]["overlay/manifest.json"]):
+        raise ValueError("expected a sealed stock c640 capture packet")
+    overlay = read_json(overlay_path)["overlaySha256"]
+    job, benchmark = read_json(job_path), read_json(benchmark_path)
+    job_id = str(job["slurm_job_id"])
+    versions = job["versions"]
+    identity = planned["identity"]
+    if (not re.fullmatch(r"[0-9]+", job_id) or job["outcome"] != "success" or job["conc"] != 640
+            or benchmark["conc"] != 640 or benchmark["num_gpus"] != 48
+            or job["recipe_fingerprint"] != benchmark["recipe_fingerprint"]
+            or versions["image_digest"] != identity["container"]["image"].split("@", 1)[1]
+            or [versions[key] for key in ("inferencex_sha", "srt_slurm_sha", "agentx_harness")]
+            != [REFERENCE_STACK[key] for key in ("inferencex", "srtSlurm", "agentxHarness")]):
+        raise ValueError("job and benchmark reports must identify the measured c640 stack")
+    for file in fingerprints.values():
+        fingerprint = read_json(file)
+        if (fingerprint["model"]["hf_revision"] != identity["model"]["revision"]
+                or fingerprint["frameworks"] != identity["frameworks"]):
+            raise ValueError(f"checkpoint or framework versions drifted in {file.name}")
+    outcomes, phases = audit.clients(client)
+    accounting = benchmark["request_accounting"]
+    with ZipFile(client) as archive:
+        window = json.loads(archive.read(audit.PROFILE_WINDOW))
+    start, end = window["benchmark_start_time_unix"], window["benchmark_end_time_unix"]
+    slurm_start = datetime.fromisoformat(job["slurm_started_at"]).timestamp()
+    slurm_end = datetime.fromisoformat(job["slurm_ended_at"]).timestamp()
+    if (window["max_concurrency"] != 640 or window["completed"] != len(outcomes)
+            or (len(outcomes), phases["warmup"], sum(phases.values())) != (
+                accounting["records_profiled"], accounting["records_warmup_dropped"], accounting["records_total"])
+            or not slurm_start <= start < end <= slurm_end):
+        raise ValueError("the completed client ledger must match the Slurm benchmark window")
+    worker_zero, = (path for path in logs if path.name.endswith("_prefill_w0.out"))
+    workers = audit.prefill_logs(worker_zero, [path for path in logs if path != worker_zero])
+    if len(workers) != 4 or len(logs) != 4:
+        raise ValueError("expected four native prefill worker logs")
+    endpoints = audit.prefill_endpoints(workers)
+    hosts = {worker: host for worker, host in endpoints.values()}
+    groups, _ = audit.traces(trace, outcomes)
+    attempts = {}
+    coverage, placement = audit.correlate(groups, outcomes, endpoints, attempts=attempts)
+    del groups
+    events = (row for worker, path in workers.items() for row in checked_events(path, hosts[worker], job_id, overlay))
+    linked = []
+    _, native = join(events, attempts=attempts, linked_rows=linked)
+    rank_coverage = link_ranks(outcomes, linked)
+    payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": [
+        {key: row.get(key) for key in ("clientTtftNs", "reportedPrompt", "stages", "prefillNative")}
+        for row in outcomes.values()]}
+    verdict = audit.check(lean, payload, "accepted")
+    details = verdict["details"]
+    if (details["joinedRequests"] != coverage.get("joined", 0)
+            or details.get("nativePrefill", {}).get("offersWithAllFourRanks", 0) != rank_coverage.get("offersWithAllFourRanks", 0)
+            or abs(details["clientP90Ns"] - benchmark["request_metrics"]["latency"]["ttft"]["p90"] * 1e9) > audit.NS_PER_MS):
+        raise ValueError("Lean and native benchmark reports disagree about the joined window")
+    return {"schemaVersion": 1, "kind": "glm-c640-prefill-attribution", "slurmJobId": job_id,
+            "measurementScope": "stock client and native prefill host timings",
+            "clientCoverage": coverage, "placementCoverage": placement, "nativeCoverage": native,
+            "rankCoverage": rank_coverage, "leanVerdict": verdict, "overlayManifestSha256": overlay_sha,
+            "inputSha256": {name: audit.sha256(path) for name, path in (
+                ("job", job_path), ("benchmark", benchmark_path), ("client", client), ("trace", trace),
+                *workers.items(), *fingerprints.items())}}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("packet", "job", "benchmark", "client", "trace", "prefill-fingerprint", "decode-fingerprint", "output"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--prefill-log", type=Path, action="append", required=True)
+    parser.add_argument("--lean", type=Path, default=LEAN)
+    args = parser.parse_args()
+    fingerprints = {"prefillFingerprint": args.prefill_fingerprint, "decodeFingerprint": args.decode_fingerprint}
+    result = qualify(args.packet, args.job, args.benchmark, args.client, args.trace, args.prefill_log, fingerprints, args.lean)
+    args.output.write_bytes(json_bytes(result))
+    return 0 if result["rankCoverage"].get("offersWithAllFourRanks") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

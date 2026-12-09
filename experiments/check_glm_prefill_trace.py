@@ -17,6 +17,7 @@ MARKER = "DYNO_LEAN_GLM_PREFILL "
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 ROOT = Path(__file__).resolve().parents[1]
 RANK_EVENTS = ("poolLoad", "poolPolled", "scheduled", "forward")
+TRACEPARENT = re.compile(r"00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}")
 
 
 def read_events(paths):
@@ -43,8 +44,8 @@ def workspace_samples(windows, rpc, expected_requests):
             continue
         sample = budgets[0]
         client_ids = {row["clientId"] for row in sample["candidates"] if row["clientId"] is not None}
-        matched = {servers[0] for client in client_ids
-                   if len(servers := rpc[(scope, client)]) == 1 and servers[0] in expected_requests}
+        matched = {servers[0]["requestId"] for client in client_ids
+                   if len(servers := rpc[(scope, client)]) == 1 and servers[0]["requestId"] in expected_requests}
         if not matched:
             coverage["noMeasuredRequest"] += 1
             continue
@@ -61,7 +62,8 @@ def workspace_samples(windows, rpc, expected_requests):
     return rows, dict(coverage)
 
 
-def join(events, expected_requests=None, *, marker_identities=None, workspace_rows=None):
+def join(events, expected_requests=None, *, marker_identities=None, workspace_rows=None,
+         attempts=None, linked_rows=None):
     sequence_by_process = defaultdict(set)
     rpc = defaultdict(list)
     rank_requests = defaultdict(lambda: defaultdict(list))
@@ -77,7 +79,7 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
         event = row["event"]
         event_counts[event] += 1
         if event == "rpc":
-            rpc[(scope, row["clientId"])].append(row["requestId"])
+            rpc[(scope, row["clientId"])].append(row)
         if workspace_rows is not None and event in ("workspace", "workspaceForward"):
             windows[(*process, row["rank"], row["iteration"])][event].append(row)
         if event in ("poolLoad", "poolPolled"):
@@ -95,7 +97,7 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
     seen_requests = set()
     reasons = Counter()
     profiled_markers = set()
-    for (scope, _, _, _, _, _), group in rank_requests.items():
+    for (scope, host, _, _, rank, _), group in rank_requests.items():
         # Batches can include requests that use only local cache or compute their entire prefix.
         if "poolLoad" not in group:
             continue
@@ -114,12 +116,21 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
         if poll["failed"] or schedule["iteration"] != forward["iteration"] or schedule["clientId"] != forward["clientId"]:
             reasons["pollOrScheduleMismatch"] += 1
             continue
-        matching_rpc = rpc[(scope, forward["clientId"])]
-        if len(matching_rpc) != 1 or not matching_rpc[0] or (
-                expected_requests is not None and matching_rpc[0] not in expected_requests):
+        candidates = rpc[(scope, forward["clientId"])]
+        if len(candidates) != 1 or not candidates[0]["requestId"] or (
+                expected_requests is not None and candidates[0]["requestId"] not in expected_requests):
             reasons["rpcJoinUnavailable"] += 1
             continue
-        seen_requests.add(matching_rpc[0])
+        rpc_event = candidates[0]
+        request = rpc_event["requestId"]
+        if attempts is not None:
+            header = TRACEPARENT.fullmatch(rpc_event.get("traceparent") or "")
+            offer = attempts.get((header[1], request)) if header else None
+            if (offer is None or header[2] != offer["prefillSpanId"]
+                    or rpc_event["hostname"] != host or offer["host"] != host):
+                reasons["independentAttemptUnavailable"] += 1
+                continue
+        seen_requests.add(request)
         if marker := forward.get("marker"):
             if not isinstance(marker, str) or not marker.startswith(PREFIX):
                 raise ValueError("unexpected GLM profiler marker")
@@ -135,6 +146,8 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
         if "peerGroups" in load:
             accepted[-1]["peerReads"] = {"localPeer": load["localPeer"], "bytes": load["bytes"],
                                         "groups": load["peerGroups"]}
+        if linked_rows is not None and attempts is not None:
+            linked_rows.append((offer["externalId"], rank, accepted[-1]))
     summary = {"events": dict(event_counts), "rankLoadCoverage": dict(reasons), "joinedRequests": len(seen_requests),
                "nvtxMarkers": len(profiled_markers),
                "expectedRequestsWithoutJoinedLoad": (len(expected_requests - seen_requests)

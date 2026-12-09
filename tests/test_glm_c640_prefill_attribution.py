@@ -1,0 +1,90 @@
+from copy import deepcopy
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from experiments.audit_glm_c640 import check
+from experiments.check_glm_c640_prefill_attribution import (
+    IMPORT_MARKER, MODULES, RANK_MODULES, RPC_MODULES, checked_events, link_ranks,
+)
+from experiments.check_glm_pair_witness import LEAN
+from experiments.check_glm_prefill_trace import MARKER, join
+
+
+HOST = "node1"
+TRACE = "e" * 32
+
+
+def sample_events(trace_id, span_id="f" * 16):
+    common = {"schemaVersion": 1, "scope": f"glm-c640/501/{HOST}", "hostname": HOST, "processEpoch": 3}
+    yield {**common, "pid": 50, "sequence": 1, "event": "rpc", "requestId": "dynamo-a", "clientId": 91,
+           "traceparent": f"00-{trace_id}-{span_id}-01"}
+    for rank in range(4):
+        process = {**common, "pid": rank + 70, "rank": rank}
+        request = {"nativeId": 33, "clientId": 91}
+        yield {**process, "sequence": 1, "event": "poolLoad", "nativeId": 33, "failed": False, "bytes": 8,
+               "queuedNs": 5, "dequeuedNs": 7, "slotReadyNs": 12, "readFinishedNs": 32, "timestampNs": 33,
+               "localPeer": 0, "peerGroups": [{"peer": 1, "tier": "gpu", "bytes": 4, "startNs": 12, "endNs": 20},
+                                             {"peer": 2, "tier": "gpu", "bytes": 4, "startNs": 20, "endNs": 32}]}
+        yield {**process, "sequence": 2, "event": "poolPolled", "nativeId": 33, "failed": False, "timestampNs": 35}
+        yield {**process, "sequence": 3, "event": "scheduled", "requests": [request], "iteration": 4, "timestampNs": 37}
+        yield {**process, "sequence": 4, "event": "forward", "requests": [request], "iteration": 4, "timestampNs": 42}
+
+
+class GlmPrefillAttributionTest(unittest.TestCase):
+    def setUp(self):
+        self.outcomes = {"offer-a": {"clientTtftNs": 100, "stages": {"serverTtftNs": 100, "prefillGenerateNs": 60,
+                                                                   "decodeGenerateNs": 12, "decodeAdmissionNs": 2}},
+                         "offer-cold": {"clientTtftNs": 90, "stages": None}}
+        self.attempts = {(TRACE, "dynamo-a"): {"externalId": "offer-a", "host": HOST, "prefillSpanId": "f" * 16}}
+
+    def test_ambiguous_or_unrelated_attempt_cannot_contribute_a_rank_wait(self):
+        for trace_id, span_id, host in (("c" * 32, "f" * 16, HOST), (TRACE, "c" * 16, HOST),
+                                        (TRACE, "f" * 16, "wrong-node")):
+            self.attempts[(TRACE, "dynamo-a")]["host"] = host
+            linked = []
+            _, coverage = join(sample_events(trace_id, span_id), attempts=self.attempts, linked_rows=linked)
+            self.assertEqual(linked, [])
+            self.assertEqual(coverage["rankLoadCoverage"]["independentAttemptUnavailable"], 4)
+
+    def test_only_unique_four_rank_coverage_counts(self):
+        linked = []
+        join(sample_events(TRACE), attempts=self.attempts, linked_rows=linked)
+        for failed_link in (linked[:-1], [*linked, linked[0]]):
+            self.assertEqual(link_ranks(self.outcomes, failed_link)["missingOrRepeatedRank"], 1)
+            self.assertNotIn("prefillNative", self.outcomes["offer-a"])
+
+    def test_native_events_require_the_sealed_rank_and_rpc_imports(self):
+        events = list(sample_events(TRACE))
+        overlay = {path: f"digest:{path}" for path in MODULES}
+        digests = {module: overlay[path] for path, module in MODULES.items()}
+        imports = [{"module": module, "sha256": digests[module], "scope": event["scope"], "pid": event["pid"]}
+                   for event in events if event["sequence"] == 1
+                   for module in sorted(RPC_MODULES if event["event"] == "rpc" else RANK_MODULES)]
+        with TemporaryDirectory() as directory:
+            log = Path(directory) / "prefill.out"
+            event_lines = [MARKER + json.dumps(row) for row in events]
+            log.write_text("\n".join([*(IMPORT_MARKER + json.dumps(row) for row in imports), *event_lines]))
+            self.assertEqual(list(checked_events(log, HOST, "501", overlay)), events)
+            imports.pop(0)
+            log.write_text("\n".join([*(IMPORT_MARKER + json.dumps(row) for row in imports), *event_lines]))
+            with self.assertRaisesRegex(ValueError, "lacks a verified worker import"):
+                list(checked_events(log, HOST, "501", overlay))
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_checked_replay_retains_uncovered_offers_and_rejects_invalid_rank_budget(self):
+        linked = []
+        join(sample_events(TRACE), attempts=self.attempts, linked_rows=linked)
+        self.assertEqual(link_ranks(self.outcomes, linked)["offersWithAllFourRanks"], 1)
+        payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": list(self.outcomes.values())}
+        result = check(LEAN, payload, "accepted")["details"]
+        self.assertEqual(result["clientP90Ns"], 100)
+        native = result["nativePrefill"]
+        self.assertEqual(native["offersWithoutAllFourRanks"], 1)
+        self.assertEqual(native["p90RemovingObservedIdealPeerOverlapNs"], 92)
+        self.assertEqual(native["p90RemovingObservedHostReadyToForwardNs"], 93)
+
+        modified = deepcopy(payload)
+        modified["rows"][0]["prefillNative"][0]["forwardNs"] = 70
+        check(LEAN, modified, "rejected")

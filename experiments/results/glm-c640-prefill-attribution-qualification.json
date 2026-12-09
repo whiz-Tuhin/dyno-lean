@@ -1,0 +1,28 @@
+{
+  "archiveAttemptBindings": 92178,
+  "archiveFirstTokenP90Ns": 8816054768,
+  "archivedInputSha256": {
+    "benchmark": "08f88cb103e592deab33e28c4118d3ea50742a950ce90e99a47bdf7ded38e16f",
+    "client": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
+    "decodeFingerprint": "cd8bba1e6cda5fcd5a82c31fe5d19935bcf01c74111a40d0bb9e782f45185824",
+    "job": "124f609ca8f47d4eac41c48ddc9c920ff8bf05cdb58a9a5eed9c73e8a350eb0b",
+    "prefillFingerprint": "fde9dafa79e8ea0efd13bb36e44f5b4f499aa2c84f1ff1c48e1b4ed875443065",
+    "trace": "9c1a08e3896df8b6a500d809037c45568a2db3fadc16b2a9fbb58a01752852d6"
+  },
+  "archivedJobId": "48819",
+  "archivedProfiledRequests": 92272,
+  "checkedNativeServingCaptures": 0,
+  "clientCoverage": {
+    "first_token_anchor_mismatch": 94,
+    "joined": 92178
+  },
+  "kind": "glm-c640-prefill-attribution-qualification",
+  "measurementScope": "real archived client, OTel and runtime identity with simulated native rank log events",
+  "offersRetainedWithoutSimulatedNativeEvents": 92271,
+  "overlayManifestSha256": "726bd1eb1e747d568188c96220d8106bdd8cd2e234c9b83dbe98b4320b3aa675",
+  "placementCoverage": {
+    "joined": 92178
+  },
+  "schemaVersion": 1,
+  "simulatedLinkedOffers": 1
+}

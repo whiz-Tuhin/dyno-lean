@@ -188,11 +188,11 @@ def prefill_placement(group, endpoint_hosts):
     return (worker, dispatch.identity[1], dispatch.identity[0] != node, admission.end - admission.start), "joined"
 
 
-def correlate(groups, outcomes, endpoint_hosts):
+def correlate(groups, outcomes, endpoint_hosts, *, attempts=None):
     links = defaultdict(list)
-    for group in groups.values():
+    for trace_id, group in groups.items():
         for http in group.get("http", ()):
-            links[http.identity[0]].append(group)
+            links[http.identity[0]].append((trace_id, group))
     reasons = Counter()
     placement_reasons = Counter()
     epoch_workers = {}
@@ -200,16 +200,25 @@ def correlate(groups, outcomes, endpoint_hosts):
         matches = links.get(key, ())
         if not matches:
             reasons["missing_http"] += 1
-        elif len(matches) != 1 or len(matches[0]["http"]) != 1:
+        elif len(matches) != 1 or len(matches[0][1]["http"]) != 1:
             reasons["ambiguous_http"] += 1
         else:
-            row["stages"], reason = joined(matches[0], row)
+            trace_id, group = matches[0]
+            row["stages"], reason = joined(group, row)
             reasons[reason] += 1
             if row["stages"] is not None and endpoint_hosts:
-                placement, status = prefill_placement(matches[0], endpoint_hosts)
+                placement, status = prefill_placement(group, endpoint_hosts)
                 placement_reasons[status] += 1
                 if placement is not None:
                     worker, epoch, differs, interval = placement
+                    if attempts is not None:
+                        request = next(iter(group["http"])).request
+                        handler = next(iter(group[("handle_payload", "prefill")]))
+                        prefill = next(iter(group[("engine.generate", "prefill")]))
+                        attempt = {"externalId": key, "host": endpoint_hosts[handler.identity[0]][1],
+                                   "prefillSpanId": prefill.span_id}
+                        if attempts.setdefault((trace_id, request), attempt) != attempt:
+                            raise ValueError("a Dynamo trace and request identify multiple client offers")
                     if epoch_workers.setdefault(epoch, worker) != worker:
                         raise ValueError("one prefill process passed the placement join on multiple physical workers")
                     row.update(prefillWorker=worker, prefillLifecycleLabelDiffers=differs)
