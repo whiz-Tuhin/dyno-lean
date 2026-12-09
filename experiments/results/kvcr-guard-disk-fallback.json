@@ -1,0 +1,779 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-guard-disk-fallback",
+  "repo": {
+    "baseline": "4efd043359cfa6971125f105cb4a8604c7a28479",
+    "candidate": "8a71a6f4d7bc8eab81e2f7bd2e3524c99fe7b094",
+    "branch": "campaign/guard-unverified-g3-fallback"
+  },
+  "patch": {
+    "file": "experiments/patches/kvcr-guard-disk-fallback.patch",
+    "sha256": "e3d2b8a36bb475480d2edb9a2c9ffbd35d94cf65e3d94a85b3949e99147b97fc"
+  },
+  "replay": {
+    "file": "test_guard_disk_fallback_live.py",
+    "sha256": "5b446dc8079f69fc2593a16671a76ee956ad510c56a9e9e4050f4e479f2569de"
+  },
+  "fixture": {
+    "pageBytes": 4096,
+    "nixlVersion": "1.5.0",
+    "fileBackend": "POSIX Linux AIO",
+    "guardPeerBackend": "UCX loopback",
+    "diskSlotPreparation": "public deposit, spill, and fetch created disk-only and dual-resident keys",
+    "diskMutation": "separate KVCR process overwrote slot zero after release or takeover",
+    "handoff": "real service sockets, process death and promotion, handback, clean release, and previous-format snapshot adoption",
+    "hashCollision": "disk-only and dual-resident keys share one hash and remain ambiguous for a hash-only hint",
+    "expectedDigests": {
+      "originalDiskSlot": "6896d9ea3f73a4434f5832bc65714e7d066f177373f36f34dc8a6f735daa41b1",
+      "foreignDiskSlot": "d349a508c76fad12956a99adc3346b607f2309a4e6f546872d04345ba781088c",
+      "retainedHost": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902",
+      "missDestination": "b591329970c973d7f0c085f49a62cb61609170dfc3d966ea2f7b83f6694c771f"
+    }
+  },
+  "modes": {
+    "handback-clean": {
+      "stock": {
+        "scenario": "handback-clean",
+        "variant": "stock",
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6",
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/runtime/core.py": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": false,
+        "guardUCXReads": [
+          "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+        ],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          },
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "FETCHABLE",
+              "G3"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "6896d9ea3f73a4434f5832bc65714e7d066f177373f36f34dc8a6f735daa41b1"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "rawFile": "stock-handback-clean.json",
+        "rawSha256": "319854097e7a8debac37ce832ffb7ab4de3355b62f2839f50820da44caea98f7"
+      },
+      "candidate": {
+        "scenario": "handback-clean",
+        "variant": "candidate",
+        "revision": "8a71a6f4d7bc8eab81e2f7bd2e3524c99fe7b094",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "eeec77626ae891c30d01f4b289887ee9a9e660bdaaebd801e59b3bcac3b9c6b6",
+          "src/kvcr/service/recovery_journal.py": "63456ef513351401233fd73d4a6c54e1716ff62833bd40d512c4fb9d54770d87",
+          "src/kvcr/runtime/core.py": "b251c48b1c37b1b672882cfb0f45ad8f561c7f87de17119389e0dbd7d1ddf2a5"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": false,
+        "guardUCXReads": [
+          "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+        ],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          },
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "MISS",
+              null
+            ],
+            "success": false,
+            "bytes": 4096,
+            "sha256": "b591329970c973d7f0c085f49a62cb61609170dfc3d966ea2f7b83f6694c771f"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "rawFile": "candidate-handback-clean.json",
+        "rawSha256": "c26a0b7f4419d90bfd00a6f9d0add841002eed013d2698d2b2399568def77875"
+      }
+    },
+    "handback-overwrite": {
+      "stock": {
+        "scenario": "handback-overwrite",
+        "variant": "stock",
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6",
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/runtime/core.py": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "b44f61380a37c250e1fbd661f746438c0226c7d7c6f54afe909095c1d2f0376a",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": true,
+        "guardUCXReads": [
+          "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+        ],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          },
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "FETCHABLE",
+              "G3"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "d349a508c76fad12956a99adc3346b607f2309a4e6f546872d04345ba781088c"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "rawFile": "stock-handback-overwrite.json",
+        "rawSha256": "8e8e776239f8b8b1db63c83d5a19226b8d8394b5d968a372065e1b8975c31356"
+      },
+      "candidate": {
+        "scenario": "handback-overwrite",
+        "variant": "candidate",
+        "revision": "8a71a6f4d7bc8eab81e2f7bd2e3524c99fe7b094",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "eeec77626ae891c30d01f4b289887ee9a9e660bdaaebd801e59b3bcac3b9c6b6",
+          "src/kvcr/service/recovery_journal.py": "63456ef513351401233fd73d4a6c54e1716ff62833bd40d512c4fb9d54770d87",
+          "src/kvcr/runtime/core.py": "b251c48b1c37b1b672882cfb0f45ad8f561c7f87de17119389e0dbd7d1ddf2a5"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "b44f61380a37c250e1fbd661f746438c0226c7d7c6f54afe909095c1d2f0376a",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": true,
+        "guardUCXReads": [
+          "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+        ],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          },
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "MISS",
+              null
+            ],
+            "success": false,
+            "bytes": 4096,
+            "sha256": "b591329970c973d7f0c085f49a62cb61609170dfc3d966ea2f7b83f6694c771f"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "rawFile": "candidate-handback-overwrite.json",
+        "rawSha256": "ae0a0d9bc10dbcc50faa3041ce3b47ccbe3c9e03fddea27fe963f46e304a367c"
+      }
+    },
+    "graceful-clean": {
+      "stock": {
+        "scenario": "graceful-clean",
+        "variant": "stock",
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6",
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/runtime/core.py": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": false,
+        "guardUCXReads": [],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          },
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "FETCHABLE",
+              "G3"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "6896d9ea3f73a4434f5832bc65714e7d066f177373f36f34dc8a6f735daa41b1"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "rawFile": "stock-graceful-clean.json",
+        "rawSha256": "9b6e934d45a6911f72b197c95bbd814227b8eb53cca73be378cf05560eef016e"
+      },
+      "candidate": {
+        "scenario": "graceful-clean",
+        "variant": "candidate",
+        "revision": "8a71a6f4d7bc8eab81e2f7bd2e3524c99fe7b094",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "eeec77626ae891c30d01f4b289887ee9a9e660bdaaebd801e59b3bcac3b9c6b6",
+          "src/kvcr/service/recovery_journal.py": "63456ef513351401233fd73d4a6c54e1716ff62833bd40d512c4fb9d54770d87",
+          "src/kvcr/runtime/core.py": "b251c48b1c37b1b672882cfb0f45ad8f561c7f87de17119389e0dbd7d1ddf2a5"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": false,
+        "guardUCXReads": [],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          },
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "MISS",
+              null
+            ],
+            "success": false,
+            "bytes": 4096,
+            "sha256": "b591329970c973d7f0c085f49a62cb61609170dfc3d966ea2f7b83f6694c771f"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "rawFile": "candidate-graceful-clean.json",
+        "rawSha256": "26506726b82d21c25c25799e316e4f144ab1a116f56e645a17a7e1412f756173"
+      }
+    },
+    "graceful-overwrite": {
+      "stock": {
+        "scenario": "graceful-overwrite",
+        "variant": "stock",
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6",
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/runtime/core.py": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "b44f61380a37c250e1fbd661f746438c0226c7d7c6f54afe909095c1d2f0376a",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": true,
+        "guardUCXReads": [],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          },
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "FETCHABLE",
+              "G3"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "d349a508c76fad12956a99adc3346b607f2309a4e6f546872d04345ba781088c"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "rawFile": "stock-graceful-overwrite.json",
+        "rawSha256": "00d2cc862f57388fe0325045a35f29999dea8170392cf58ecf6a5068f842be08"
+      },
+      "candidate": {
+        "scenario": "graceful-overwrite",
+        "variant": "candidate",
+        "revision": "8a71a6f4d7bc8eab81e2f7bd2e3524c99fe7b094",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "eeec77626ae891c30d01f4b289887ee9a9e660bdaaebd801e59b3bcac3b9c6b6",
+          "src/kvcr/service/recovery_journal.py": "63456ef513351401233fd73d4a6c54e1716ff62833bd40d512c4fb9d54770d87",
+          "src/kvcr/runtime/core.py": "b251c48b1c37b1b672882cfb0f45ad8f561c7f87de17119389e0dbd7d1ddf2a5"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "b44f61380a37c250e1fbd661f746438c0226c7d7c6f54afe909095c1d2f0376a",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": true,
+        "guardUCXReads": [],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          },
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "MISS",
+              null
+            ],
+            "success": false,
+            "bytes": 4096,
+            "sha256": "b591329970c973d7f0c085f49a62cb61609170dfc3d966ea2f7b83f6694c771f"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "rawFile": "candidate-graceful-overwrite.json",
+        "rawSha256": "d24d9debf2d2ddc7bbdd4ca689a9dbb2cd3347432ece1297221f106a3224c99d"
+      }
+    },
+    "legacy-overwrite": {
+      "stock": {
+        "scenario": "legacy-overwrite",
+        "variant": "stock",
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6",
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/runtime/core.py": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "b44f61380a37c250e1fbd661f746438c0226c7d7c6f54afe909095c1d2f0376a",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": true,
+        "guardUCXReads": [],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          },
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "FETCHABLE",
+              "G3"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "d349a508c76fad12956a99adc3346b607f2309a4e6f546872d04345ba781088c"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "legacyAddressesPresentBeforeClaim": {
+          "disk-b": 1,
+          "dual-b": 1
+        },
+        "rawFile": "stock-legacy-overwrite.json",
+        "rawSha256": "bbd89dbc9485a946716d796a21a6e3c0d07cffeaffc99620a6a7de5f69290f30"
+      },
+      "candidate": {
+        "scenario": "legacy-overwrite",
+        "variant": "candidate",
+        "revision": "8a71a6f4d7bc8eab81e2f7bd2e3524c99fe7b094",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "eeec77626ae891c30d01f4b289887ee9a9e660bdaaebd801e59b3bcac3b9c6b6",
+          "src/kvcr/service/recovery_journal.py": "63456ef513351401233fd73d4a6c54e1716ff62833bd40d512c4fb9d54770d87",
+          "src/kvcr/runtime/core.py": "b251c48b1c37b1b672882cfb0f45ad8f561c7f87de17119389e0dbd7d1ddf2a5"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "b44f61380a37c250e1fbd661f746438c0226c7d7c6f54afe909095c1d2f0376a",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": true,
+        "guardUCXReads": [],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          },
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "MISS",
+              null
+            ],
+            "success": false,
+            "bytes": 4096,
+            "sha256": "b591329970c973d7f0c085f49a62cb61609170dfc3d966ea2f7b83f6694c771f"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "legacyAddressesPresentBeforeClaim": {
+          "disk-b": 1,
+          "dual-b": 1
+        },
+        "rawFile": "candidate-legacy-overwrite.json",
+        "rawSha256": "53911cdd7ade3ee4695ba19da30322bcf8d53e75fcbb4b73b58311a4b505297a"
+      }
+    },
+    "repeat": {
+      "stock": {
+        "scenario": "repeat",
+        "variant": "stock",
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6",
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/runtime/core.py": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": false,
+        "guardUCXReads": [
+          "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902",
+          "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+        ],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          },
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          },
+          {
+            "disk-b": 1,
+            "dual-b": 1
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "FETCHABLE",
+              "G3"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "6896d9ea3f73a4434f5832bc65714e7d066f177373f36f34dc8a6f735daa41b1"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "rawFile": "stock-repeat.json",
+        "rawSha256": "3e03296c314c87f0cce7ff79604adc7aa5870496bfe84a585a0db062a7250d3d"
+      },
+      "candidate": {
+        "scenario": "repeat",
+        "variant": "candidate",
+        "revision": "8a71a6f4d7bc8eab81e2f7bd2e3524c99fe7b094",
+        "nixlVersion": "1.5.0",
+        "pageBytes": 4096,
+        "posixOptions": {
+          "use_aio": "true"
+        },
+        "sources": {
+          "src/kvcr/service/guard.py": "eeec77626ae891c30d01f4b289887ee9a9e660bdaaebd801e59b3bcac3b9c6b6",
+          "src/kvcr/service/recovery_journal.py": "63456ef513351401233fd73d4a6c54e1716ff62833bd40d512c4fb9d54770d87",
+          "src/kvcr/runtime/core.py": "b251c48b1c37b1b672882cfb0f45ad8f561c7f87de17119389e0dbd7d1ddf2a5"
+        },
+        "onDiskBytesSha256Before": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "onDiskBytesSha256After": "54f624253436dcd5fe656688f7ddb3a314b4524453ce553a5b39a62ce0de4ee5",
+        "sameDeviceInodeAndSize": true,
+        "overwritingProcessWasIndependent": false,
+        "guardUCXReads": [
+          "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902",
+          "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+        ],
+        "persistedDiskAddressFlags": [
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          },
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          },
+          {
+            "disk-b": 0,
+            "dual-b": 0
+          }
+        ],
+        "ambiguousHashStillRefused": true,
+        "deliveries": [
+          {
+            "key": "disk-b",
+            "query": [
+              "MISS",
+              null
+            ],
+            "success": false,
+            "bytes": 4096,
+            "sha256": "b591329970c973d7f0c085f49a62cb61609170dfc3d966ea2f7b83f6694c771f"
+          },
+          {
+            "key": "dual-b",
+            "query": [
+              "HIT",
+              "DRAM"
+            ],
+            "success": true,
+            "bytes": 4096,
+            "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902"
+          }
+        ],
+        "rawFile": "candidate-repeat.json",
+        "rawSha256": "22c1b552b686b5f0a45b6c89164b9a6fee7bf5691263ee0a39f90d8b2ef8619a"
+      }
+    }
+  },
+  "diskOnlyResults": {
+    "stockCorrectDiskHits": 3,
+    "stockWrongDiskHits": 3,
+    "candidateSafeDiskMisses": 6,
+    "candidateDisplacedUntouchedDiskHits": 3
+  },
+  "hostResults": {
+    "exactReplacementReadsPerArm": 6,
+    "exactGuardPeerReadsPerArm": 4
+  },
+  "tests": {
+    "stock": {
+      "result": "6 passed in 8.25s",
+      "file": "native-stock-final.log",
+      "sha256": "f70468d5aa1126865310f48fdec88e02c15760a69a148bd332db26d54264f571"
+    },
+    "candidate": {
+      "result": "6 passed in 8.33s",
+      "file": "native-candidate-final.log",
+      "sha256": "ac4473271723394019d51e8454cdbf3ec4ae158c02ed1ae959d891f41d83cce0"
+    }
+  },
+  "unit": {
+    "result": "953 passed, 1 skipped in 43.54s",
+    "file": "unit-full.log",
+    "sha256": "4294463a4b7361f14286d1cf92b113ea90156d4a0fc5d2e548d809d92f2c658f"
+  },
+  "scope": "Local x86 real KVCR service, NIXL 1.5.0 POSIX and UCX fault and recovery sequences",
+  "rawSha256": "85eec3dbe820186182b4abc0846ccc63b3360e6de09cc5fd8ef2713cf6acafc8",
+  "leanVerdict": {
+    "details": {
+      "displacedValidDiskHits": 3,
+      "exactCandidateGuardPeerReads": 4,
+      "exactCandidateHostReads": 6,
+      "safeDiskMisses": 6,
+      "stockWrongDiskHits": 3
+    },
+    "reason": "Guard fallback drops unverifiable disk addresses and retains valid host data",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

@@ -36,6 +36,7 @@ The Guard and short-read correctness findings apply to the KVCR paths that repro
 | `ed176a9` | Reduce G2 capacity bookkeeping on the claim-safe branch | Pinned vLLM adapter caller CPU and local UCX completion at headroom and full occupancy |
 | `e14f5fd` | Listen for new work while an existing transfer is pending | Local and peer wake semantics, with inconclusive public delivery timing |
 | `a289687` | Retire terminal G3 reads after native release | NIXL 1.5.0 Linux AIO on x86, native deliver and fetch faults plus mixed POSIX and UCX |
+| `8a71a6f` | Discard unverifiable G3 addresses at Guard handback | Six native POSIX and UCX recovery pairs on x86, including legacy snapshots and repeat promotion |
 
 ```mermaid
 sequenceDiagram
@@ -425,7 +426,9 @@ sequenceDiagram
 
 On the stock revision, the same 4,096-byte disk file kept its inode in both runs. With the intervening writer, the replacement reported success for the old key and returned all 4,096 foreign bytes. The host-resident key returned the same correct bytes in both runs. The experiment used real KVCR service processes, leases, promotion and replacement handback, with the upstream file-backed test transport. [Pinned test](kvcr_guard_disk_generation.py) · [Checked byte receipts](results/kvcr-guard-disk-generation.json)
 
-Lean checks the original and foreign byte digests and the unchanged file identity in the two receipts. It also proves a small policy rule for a repair: missing or unequal file generations cannot authorize disk recovery. Implementing a generation protocol, or conservatively dropping unverifiable disk entries while keeping host data, is separate KVCR work. [Lean model](../DynamoVerification/KvcrGuardDiskGeneration.lean)
+Lean checks the original and foreign byte digests and the unchanged file identity in the two receipts. It also proves that missing or unequal file generations cannot authorize recovery under the modeled rule. [Lean model](../DynamoVerification/KvcrGuardDiskGeneration.lean)
+
+The private fallback drops disk addresses after handback or graceful release and when loading an older snapshot. It keeps complete host copies and preserves refusal of a known hash collision. In six matched native runs, stock returned foreign bytes after all three intervening writes. The candidate safely missed on all six disk-only requests and left their destinations untouched. This also displaced three valid disk hits when the file was unchanged. All six replacement host reads and four Guard UCX reads were exact. Lean checked the bytes, persisted addresses, collision behavior and repeated takeover. The candidate suite passed 953 tests with one skipped. The fallback trades disk reuse for integrity until there is a verified generation protocol. Mixed-version rollout and remote inventory refresh still need qualification. [Candidate patch](patches/kvcr-guard-disk-fallback.patch) · [Checked result](results/kvcr-guard-disk-fallback.json) · [Native replay, logs and raw arms](results/kvcr-guard-disk-fallback-raw.tar.gz)
 
 ## When a short disk read leaves KVCR unable to shut down
 

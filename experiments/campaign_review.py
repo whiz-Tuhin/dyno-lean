@@ -361,6 +361,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g3-query-admission.json",
         "kvcr-vllm-g3-read-policy.json",
         "kvcr-guard-disk-generation.json",
+        "kvcr-guard-disk-fallback.json",
         "kvcr-posix-short-read-cleanup.json",
         "kvcr-g3-posix-coalesce-experimental.json",
         "kvcr-g3-posix-coalesce-one-file.json",
@@ -629,6 +630,9 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-guard-disk-generation":
         summary.update(scope=record["scope"], revision=record["revision"], leanVerdict=record["leanVerdict"],
                        scenarios=record["scenarios"])
+    if record.get("kind") == "kvcr-guard-disk-fallback":
+        summary.update(scope=record["scope"], repo=record["repo"], leanVerdict=record["leanVerdict"],
+                       unit=record["unit"], diskOnlyResults=record["diskOnlyResults"], hostResults=record["hostResults"])
     if record.get("kind") == "kvcr-posix-short-read-cleanup":
         summary.update(scope=record["scope"], sources=record["sources"], leanVerdict=record["leanVerdict"],
                        unit=record["unit"], observedReleaseRetry=record["releaseRetry"]["beforeSuccessfulRelease"])

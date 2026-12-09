@@ -2388,6 +2388,13 @@ def snapshot(state: Path) -> dict:
                                 "collection": "checked",
                                 "status": "Reproduced with real KVCR service and Guard processes · host bytes stayed exact",
                                 **recorded_receipt(guard_disk_name)})
+    guard_fallback_name = "kvcr-guard-disk-fallback.json"
+    guard_fallback = read(campaign_dashboard.RESULTS / guard_fallback_name)
+    if guard_fallback.get("leanVerdict", {}).get("status") == "accepted":
+        hardware_checks.append({"title": "KVCR Guard drops disk addresses it cannot verify", "state": "COMPLETED",
+                                "collection": "checked",
+                                "status": "Six native recovery pairs · 3 wrong disk hits prevented, 3 valid disk hits lost, all host bytes preserved",
+                                **recorded_receipt(guard_fallback_name)})
     short_read_name = "kvcr-posix-short-read-cleanup.json"
     short_read = read(campaign_dashboard.RESULTS / short_read_name)
     if short_read.get("leanVerdict", {}).get("status") == "accepted":

@@ -70,6 +70,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean generate-kvcr-active-wake | dyno-lean check-kvcr-active-wake <captures.json>" ++
   " | dyno-lean check-kvcr-guard-failover <receipt.json>" ++
   " | dyno-lean check-kvcr-guard-disk-generation <receipt.json>" ++
+  " | dyno-lean check-kvcr-guard-disk-fallback <receipt.json>" ++
   " | dyno-lean check-kvcr-nvme-depth <receipt.json>" ++
   " | dyno-lean check-kvcr-sglang-g3 <receipt.json>" ++
   " | dyno-lean check-kvcr-staged-gpu <receipt.json>" ++
@@ -190,6 +191,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrVllmReadPolicy.check
   | ["check-kvcr-guard-disk-generation", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrGuardDiskGeneration.check
+  | ["check-kvcr-guard-disk-fallback", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrGuardDiskGeneration.checkFallback
   | ["check-kvcr-peer-partial-claims", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrPeerPartialClaims.checkNative
   | ["check-kvcr-g2-allocation", path] =>

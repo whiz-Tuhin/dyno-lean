@@ -1,0 +1,637 @@
+From 8a71a6f4d7bc8eab81e2f7bd2e3524c99fe7b094 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.invalid>
+Date: Wed, 9 Dec 2026 10:54:50 -0800
+Subject: [PATCH] Discard unverified G3 addresses across Guard handback
+
+The Guard cannot fence disk paths between owners. Publish and replay only complete host residencies, preserving one hash witness per live collision so stale independent hints cannot target a different block. Keep current-owner journal semantics.
+---
+ docs/dev-guide.md                    |   2 +-
+ src/kvcr/runtime/core.py             |   4 +-
+ src/kvcr/service/guard.py            |  66 ++++----------
+ src/kvcr/service/recovery_journal.py | 127 +++++++++++++++++++--------
+ tests/unit/test_guard.py             |  32 +++----
+ tests/unit/test_guard_integration.py |  32 +++----
+ tests/unit/test_recovery_journal.py  |  36 ++++++++
+ 7 files changed, 179 insertions(+), 120 deletions(-)
+
+diff --git a/docs/dev-guide.md b/docs/dev-guide.md
+index a94c407..1124932 100644
+--- a/docs/dev-guide.md
++++ b/docs/dev-guide.md
+@@ -283,7 +283,7 @@ Recovered blocks have no claims or old access timestamps and enter the eviction
+
+ - Any Guard failure stops the service.
+ - Journal overflow disables warm recovery for that group. Watch for `KVCR pool recovery disabled`. The primary stops publishing and the Guard drops its mirrored state; the service continues. The journal is fixed at 100 MiB, so larger blocks, shorter pool names, or fewer pool locations per key can reduce pressure.
+-- Currently, Guards do not serve G3. A replacement primary reopens it, but inherited G3 records are not verified against the files, which remain unlocked while the Guard serves. Sharing G3 paths is unsupported and undetected. Missing files are recreated with zeros, so deleting them can silently produce zero-filled cache hits. To discard a disk cache, restart the service.
++- Guards serve recovered G2. A primary reopens G3 without inherited disk locations after handback or graceful release because the service cannot verify continuity of the unlocked files. Disk-only keys miss until repopulated. A complete G2 copy is still usable, and a retained disk key hash can keep a stale hash-only hint from selecting a different key.
+
+ Service shutdown closes and removes its pool files. Startup reclaims files orphaned by a crashed service; file locks protect pools still used by a live service or attached worker.
+
+diff --git a/src/kvcr/runtime/core.py b/src/kvcr/runtime/core.py
+index 1e27b58..ea62f27 100644
+--- a/src/kvcr/runtime/core.py
++++ b/src/kvcr/runtime/core.py
+@@ -484,7 +484,9 @@ class _KVCRCore:
+             else:
+                 matches, reason = (key,), "source_not_transferable"
+             if self._retained_g3_keys and all(
+-                self._block_record_map[k].local_dram is None for k in matches
++                k in self._retained_g3_keys
++                and self._block_record_map[k].local_dram is None
++                for k in matches
+             ):
+                 reason = "not_found"
+             failures[block_hash] = reason
+diff --git a/src/kvcr/service/guard.py b/src/kvcr/service/guard.py
+index 28c7951..66396e4 100644
+--- a/src/kvcr/service/guard.py
++++ b/src/kvcr/service/guard.py
+@@ -19,7 +19,6 @@ from contextlib import suppress
+ from typing import Any
+
+ from ..api import KVCRBindings
+-from ..backends.local_disk import _G3Residency
+ from ..config import (
+     KVCRBackendConfigs,
+     KVCRConfig,
+@@ -143,36 +142,6 @@ class _PoolLease:
+             raise failure
+
+
+-def _without_g3(
+-    records: dict[BlockKey, _BlockRecord],
+-    g3_records: dict[BlockKey, _G3Residency],
+-) -> dict[BlockKey, _BlockRecord]:
+-    """Detach G3 residency in place, keeping the keys for hash resolution.
+-
+-    In place because the table can hold a tier's worth of blocks and a second
+-    copy of it is exactly what take_records avoids.
+-    """
+-    for key, record in records.items():
+-        if record.g3 is not None:
+-            g3_records[key] = record.g3
+-            record.g3 = None
+-    return records
+-
+-
+-def _with_g3(
+-    records: dict[BlockKey, _BlockRecord],
+-    g3_records: Mapping[BlockKey, _G3Residency],
+-) -> dict[BlockKey, _BlockRecord]:
+-    """Put the kept half back, in place, for the primary that will open G3.
+-
+-    A block the Guard evicted keeps its G3 residency and loses its G2 one, which
+-    is what a returning primary has to be told.
+-    """
+-    for key, g3 in g3_records.items():
+-        records[key].g3 = g3
+-    return records
+-
+-
+ class _RecoveryState:
+     """One pool group's attachment, descriptors, and mutable recovery."""
+
+@@ -189,8 +158,7 @@ class _RecoveryState:
+         self.attachment: KVCRPoolAttachment | None = None
+         self._journal: RecoveryJournal | None = None
+         self.mirror: _RecoveryMirror | None = None
+-        # Recovered half a Guard cannot serve; kept for the next primary, which can.
+-        self._g3_records: dict[BlockKey, _G3Residency] = {}
++        self._retained_g3_keys: set[BlockKey] = set()
+
+     def prepare(self) -> None:
+         """Attach everything that depends only on the pool."""
+@@ -265,23 +233,20 @@ class _RecoveryState:
+     def prepare_to_serve(
+         self, records: dict[BlockKey, _BlockRecord]
+     ) -> dict[BlockKey, _BlockRecord]:
+-        """Keep the unserved G3 half and transfer the G2 half in place."""
+-        self._g3_records = {}
+-        return _without_g3(records, self._g3_records)
++        """Drop G3 addresses and keep their keys for hash resolution."""
++        self._retained_g3_keys = set()
++        for key, record in records.items():
++            if record.g3 is not None or record.local_dram is None:
++                self._retained_g3_keys.add(key)
++                record.g3 = None
++        return records
+
+     def release_snapshot_region(self) -> None:
+         self.attachment.release_snapshot_region()
+
+-    # TODO: Verify the G3 files a handover describes. Nothing holds them while
+-    # this Guard serves -- the exclusive lock lives with the tier, and a Guard
+-    # opens no G3 -- so a second KVCR on the same paths goes unnoticed and the
+-    # replacement serves whatever is in the slots. Refusing two pools that name
+-    # the same paths is the cheap first step; it does not cover a second
+-    # service, or a KVCR using G3 with no pool at all.
+     def hand_back(self, records: dict[BlockKey, _BlockRecord]) -> None:
+         """Write and mirror a closed core's mutable record table in place."""
+         mirror = self.mirror
+-        records = _with_g3(records, self._g3_records)
+         try:
+             self._write_handback(records)
+         except OSError as error:
+@@ -290,8 +255,8 @@ class _RecoveryState:
+             # A truncated snapshot and a retained mirror must never diverge.
+             self._drop_recovery(error)
+         else:
+-            mirror.adopt(records)
+-        self._g3_records = {}
++            mirror.adopt(records, handback=True)
++        self._retained_g3_keys = set()
+
+     def release(self) -> None:
+         """Write the current primary's journal tail, then drop its mirror."""
+@@ -321,7 +286,8 @@ class _RecoveryState:
+         write_recovery_snapshot(
+             self.attachment,
+             canonical_pool_terms(self._compatibility_digest, self.pools, self._spec),
+-            _recovery_frames(records),
++            # The Guard cannot fence the files from other writers between leases.
++            _recovery_frames(records, handback=True),
+         )
+
+     def close(self) -> None:
+@@ -331,7 +297,7 @@ class _RecoveryState:
+             self.attachment = None
+             self._journal = None
+             self.mirror = None
+-            self._g3_records = {}
++            self._retained_g3_keys = set()
+             self.pools = ()
+
+
+@@ -1007,8 +973,8 @@ class _Guard:
+         """Answer on this pool group's endpoint, with whatever came back from it.
+
+         Serving nothing is still serving: answering refuses peers that staying
+-        bound would leave hanging. G2 only, no G3: that half is kept whole for
+-        the replacement. A new NIXL agent name keeps peers off the dead one's.
++        bound would leave hanging. A new NIXL agent name keeps peers off the
++        dead one's.
+         """
+         records = self._recovery.prepare_to_serve(records)
+         recovered_blocks = sum(r.local_dram is not None for r in records.values())
+@@ -1019,7 +985,7 @@ class _Guard:
+         agent_name = core.nixl_agent_name
+         # Shared, not copied: a later confirmed death must reach a serving core.
+         core._remote_fw_dram._dangling_ops.dead_incarnations = self._dead_incarnations
+-        core._retained_g3_keys = self._recovery._g3_records.keys()
++        core._retained_g3_keys = self._recovery._retained_g3_keys
+         core.adopt_recovery_records(records)
+         # A previous handover describes slots this Guard is about to move, and it is
+         # already in the mirror. Leaving it would map keys to overwritten bytes.
+diff --git a/src/kvcr/service/recovery_journal.py b/src/kvcr/service/recovery_journal.py
+index da72c73..ffa0171 100644
+--- a/src/kvcr/service/recovery_journal.py
++++ b/src/kvcr/service/recovery_journal.py
+@@ -100,6 +100,7 @@ class _RecoveryBlock(msgspec.Struct, frozen=True, array_like=True):
+         | None
+     ) = None
+     position: Annotated[int, msgspec.Meta(ge=-1)] = -1
++    # A handback can carry a hash identity without a readable residency.
+     block_hash: int | bytes | None = None
+
+
+@@ -111,42 +112,68 @@ _RECOVERY_DECODER = msgspec.msgpack.Decoder(_RecoveryBlock)
+ # so LRU uses position until first access and their relative recency is lost.
+ # Journaling recency faithfully would cost a write per cache hit, since
+ # last_access changes on every access.
+-def _is_recoverable(record: _BlockRecord) -> bool:
+-    """Whether this record still names bytes a later holder of the pool can use.
+-
+-    Both carriers of recovered state ask this -- the frames written to a
+-    handback region and the records a standing-down Guard keeps -- so that the
+-    two cannot come to describe different pools.
+-    """
++def _recoverable_dram(record: _BlockRecord) -> _LocalDramResidency | None:
+     local_dram = record.local_dram
+-    return record.g3 is not None or (
++    if (
+         local_dram is not None
+         and local_dram.state is _LocalDramState.READY
+         and not local_dram.pending_labels
+-    )
++    ):
++        return local_dram
++    return None
+
+
+-def _project_recovery_record(record: _BlockRecord) -> _RecoveryBlock:
+-    disk = record.g3
+-    local_dram = record.local_dram
+-    complete = (
+-        local_dram is not None
+-        and local_dram.state is _LocalDramState.READY
+-        and not local_dram.pending_labels
+-    )
++def _is_recoverable(record: _BlockRecord) -> bool:
++    """Whether this record still names a complete residency."""
++    return record.g3 is not None or _recoverable_dram(record) is not None
++
++
++def _handback_hash_aliases(records: Mapping[BlockKey, _BlockRecord]) -> set[BlockKey]:
++    """Keep one unservable identity for each hash that collides with live G2."""
++    host_hashes = {
++        record.block_hash
++        for record in records.values()
++        if record.block_hash is not None and _recoverable_dram(record) is not None
++    }
++    aliases = set()
++    for key, record in records.items():
++        block_hash = record.block_hash
++        if (
++            block_hash is not None
++            and block_hash in host_hashes
++            and _recoverable_dram(record) is None
++        ):
++            aliases.add(key)
++            host_hashes.remove(block_hash)
++    return aliases
++
++
++def _project_recovery_record(
++    record: _BlockRecord, *, handback: bool = False
++) -> _RecoveryBlock:
++    disk = None if handback else record.g3
++    local_dram = _recoverable_dram(record)
+     return _RecoveryBlock(
+-        g2=local_dram.slots if complete else None,
++        g2=local_dram.slots if local_dram is not None else None,
+         g3=(disk.layout, disk.slots) if disk is not None else None,
+         position=record.position,
+-        block_hash=record.block_hash if complete or disk is not None else None,
++        block_hash=(
++            record.block_hash
++            if handback or local_dram is not None or disk is not None
++            else None
++        ),
+     )
+
+
+ def _decode_recovery_record(
+-    payload: bytes, pool_names: tuple[str, ...]
++    payload: bytes, pool_names: tuple[str, ...], *, handback: bool = False
+ ) -> _BlockRecord:
+     recovered = _RECOVERY_DECODER.decode(payload)
+-    disk = _G3Residency(*recovered.g3) if recovered.g3 is not None else None
++    disk = (
++        _G3Residency(*recovered.g3)
++        if not handback and recovered.g3 is not None
++        else None
++    )
+     if disk is not None:
+         labels = set()
+         for label in disk.layout:
+@@ -361,33 +388,41 @@ class _RecoveryMirror:
+         self._pool_names = pool_names
+         self._records: dict[BlockKey, _BlockRecord] = {}
+
+-    def apply(self, record_type: int, key: bytes, payload: bytes) -> None:
++    def apply(
++        self, record_type: int, key: bytes, payload: bytes, *, handback: bool = False
++    ) -> None:
+         block_key = BlockKey(key)
+         try:
+             if record_type != _RECORD_BLOCK:
+                 raise ValueError(f"unknown recovery record type: {record_type}")
+-            record = _decode_recovery_record(payload, self._pool_names)
++            record = _decode_recovery_record(
++                payload, self._pool_names, handback=handback
++            )
+         except (TypeError, ValueError, msgspec.DecodeError) as error:
+             raise RecoveryMirrorError("recovery record is malformed") from error
+-        if record.local_dram is None and record.g3 is None:
++        if (
++            record.local_dram is None
++            and record.g3 is None
++            and not (handback and record.block_hash is not None)
++        ):
+             self._records.pop(block_key, None)
+         else:
+             self._records[block_key] = record
+
+-    def adopt(self, records: dict[BlockKey, _BlockRecord]) -> None:
++    def adopt(
++        self, records: dict[BlockKey, _BlockRecord], *, handback: bool = False
++    ) -> None:
+         """Take a closed core's records as this mirror's state, canonicalized in place.
+
+         In place because rebuilding costs a second copy of the set per million
+         blocks. Only complete residencies survive; writer ownership does not.
+         """
++        aliases = _handback_hash_aliases(records) if handback else set()
+         stale = []
+         for key, record in records.items():
+             local_dram = record.local_dram
+             if local_dram is not None:
+-                if (
+-                    local_dram.state is not _LocalDramState.READY
+-                    or local_dram.pending_labels
+-                ):
++                if _recoverable_dram(record) is None:
+                     record.local_dram = None
+                 else:
+                     local_dram.pending_deposits = 0
+@@ -400,14 +435,16 @@ class _RecoveryMirror:
+                     local_dram.retention_claims = 0
+                     # References name the previous agent, unlike the slot layout.
+                     local_dram.refs = {}
+-            if record.g3 is not None:
++            if handback:
++                record.g3 = None
++            elif record.g3 is not None:
+                 record.g3.claim_count = 0
+             record.pending_invalidation = False
+             record.fw_mem = None
+             record.in_flight_ops = None
+             record.access_count = 0
+             record.last_access = None
+-            if not _is_recoverable(record):
++            if not _is_recoverable(record) and key not in aliases:
+                 stale.append(key)
+         for key in stale:
+             del records[key]
+@@ -567,7 +604,17 @@ def adopt_claimed_pool(core: _KVCRCore, claimed: ClaimedPool) -> None:
+     _attach_journal(
+         core._local_dram._pools, RecoveryJournal(hold._attachment), core._g3
+     )
+-    install_recovery_records(core, claimed.recovered.take_records())
++    records = claimed.recovered.take_records()
++    # Retain disk-only hash identities so a stale hash-only hint still cannot
++    # select a different key with the same hash. These keys have no residency.
++    core._retained_g3_keys = {
++        key
++        for key, record in records.items()
++        if record.local_dram is None
++        and record.g3 is None
++        and record.block_hash is not None
++    }
++    install_recovery_records(core, records)
+     hold.hand_listener_to(claimed.adopt_listener)
+
+
+@@ -600,12 +647,20 @@ def _pack_frame(record_type: int, key: bytes, payload: bytes, size: int) -> byte
+
+ def _recovery_frames(
+     records: Mapping[BlockKey, _BlockRecord],
++    *,
++    handback: bool = False,
+ ) -> Iterator[tuple[int, bytes, bytes]]:
+     """Every frame a returning primary needs to rebuild this state."""
++    aliases = _handback_hash_aliases(records) if handback else set()
+     for key, record in records.items():
+-        if not _is_recoverable(record):
++        if handback:
++            if _recoverable_dram(record) is None and key not in aliases:
++                continue
++        elif not _is_recoverable(record):
+             continue
+-        payload = _RECOVERY_ENCODER.encode(_project_recovery_record(record))
++        payload = _RECOVERY_ENCODER.encode(
++            _project_recovery_record(record, handback=handback)
++        )
+         yield _RECORD_BLOCK, bytes(key), payload
+
+
+@@ -748,19 +803,21 @@ def read_handback(
+     mean something is wrong rather than something has moved on. A region whose
+     write never finished is this service's own, and is thrown away -- nothing
+     else ever would, and it would refuse every later claim on this pool too.
++    Even an intact region cannot prove G3 file continuity between leases.
+     """
+     pool_names = tuple(pool.name for pool in pools)
+     mirror = _RecoveryMirror(pool_names)
+     terms = canonical_pool_terms(compatibility_digest, pools, pool._spec)
+     try:
+         for frame in read_recovery_snapshot(pool, terms):
+-            mirror.apply(*frame)
++            mirror.apply(*frame, handback=True)
+     except RecoveryJournalTornError:
+         logger.warning(
+             "KVCR discarding a handback region that was never finished", exc_info=True
+         )
+         pool.release_snapshot_region()
+         return _RecoveryMirror(pool_names)
++    mirror.adopt(mirror.take_records(), handback=True)
+     return mirror
+
+
+diff --git a/tests/unit/test_guard.py b/tests/unit/test_guard.py
+index bb7f8c9..0bdd88b 100644
+--- a/tests/unit/test_guard.py
++++ b/tests/unit/test_guard.py
+@@ -23,7 +23,6 @@ from _kvcr_test_utils import _recovered_record, _wait_until
+
+ from kvcr.backends.dangling_ops import _DanglingOps
+ from kvcr.backends.local_disk import _G3Residency
+-from kvcr.backends.local_dram_pools import _LocalDramState
+ from kvcr.backends.remote_ops import _WriteProbe
+ from kvcr.config import LocalDramOptions
+ from kvcr.runtime.control_channels import KVCRServiceError, ZmqPeerControlChannel
+@@ -417,9 +416,11 @@ def test_guard_lives_out_adopt_promote_and_readopt_in_ownership_order(
+         BlockKey(b"fresh"),
+     )
+     on_disk = _BlockRecord(g3=_G3Residency(("",), (9,)), position=3, block_hash=98)
++    dual = _recovered_record(g2=[("", 0)], g3=7)
++    dual.block_hash = on_disk.block_hash
+     journal = _Journal(
+         [
+-            _frame(first, _recovered_record(g2=[("", 0)], g3=7)),
++            _frame(first, dual),
+             _frame(second, _recovered_record(g2=[("", 1)])),
+             _frame(g3_only, on_disk),
+         ]
+@@ -443,7 +444,7 @@ def test_guard_lives_out_adopt_promote_and_readopt_in_ownership_order(
+             "REMOTE",
+         )
+         assert backends.remote_fw_dram.backend == "REMOTE"
+-        # A Guard serves G2 and holds G3 records for the returning primary.
++        # A Guard serves G2 and remembers G3 keys only for hash resolution.
+         assert backends.g3 is None
+         core = Mock(_local_dram=Mock(), _g3=None, _block_record_map={})
+         core._remote_fw_dram._dangling_ops = _DanglingOps(core._remote_fw_dram)
+@@ -516,7 +517,7 @@ def test_guard_lives_out_adopt_promote_and_readopt_in_ownership_order(
+             "start",
+         ]
+         assert cores[0].adopt_recovery_records.call_args.args[0] is promoted_records
+-        assert set(guard._recovery._g3_records) == {first, g3_only}
++        assert guard._recovery._retained_g3_keys == {first, g3_only}
+         assert promoted_records[g3_only].g3 is None
+         assert promoted_records[g3_only].block_hash == on_disk.block_hash
+
+@@ -539,25 +540,22 @@ def test_guard_lives_out_adopt_promote_and_readopt_in_ownership_order(
+         assert backend._send_control.call_args.args[2].dead_incarnation == "primary"
+
+         # A replacement claims the pool. What is kept must be what a replay
+-        # gives: the half-written G2 slot is dropped and the G3 halves restored.
+-        retained_g3 = guard._recovery._g3_records[first]
++        # gives. Keep ready G2 and the hash identity of the unavailable disk key.
+         records = cores[0]._block_record_map
+         first_residency = records[first].local_dram
+         assert first_residency is not None
+-        first_residency.state = _LocalDramState.FILLING
+         records[first].position = 2
+         write_handback = Mock()
+         guard._recovery._write_handback = write_handback
+         guard._adopt(new_channel(), tier)
+         assert write_handback.call_args.args[0] is records
+         assert guard._recovery.mirror._records is records
+-        assert guard._recovery.mirror._records[first].g3 is retained_g3
+         assert guard._recovery.mirror._records == {
+-            first: _BlockRecord(g3=_G3Residency(("",), (7,)), position=2),
++            first: _BlockRecord(local_dram=first_residency, position=2, block_hash=98),
+             second: _recovered_record(g2=[("", 1)]),
+-            g3_only: on_disk,
++            g3_only: _BlockRecord(position=3, block_hash=98),
+         }
+-        assert guard._recovery._g3_records == {}
++        assert not guard._recovery._retained_g3_keys
+
+         # The replacement dies too, having dropped the first generation's
+         # blocks and spilled a different one into the slot that freed.
+@@ -572,8 +570,8 @@ def test_guard_lives_out_adopt_promote_and_readopt_in_ownership_order(
+             guard._promote()
+
+         assert len(set(agent_names)) == 2
+-        assert set(guard._recovery._g3_records) == {fresh}
+-        assert guard._recovery._g3_records[fresh].slots[0] == 7
++        assert guard._recovery._retained_g3_keys == {fresh}
++        assert cores[1]._block_record_map[fresh].g3 is None
+         assert order[3:] == [("adopt", (second, fresh)), "clear", "start"]
+         events = [
+             message
+@@ -869,9 +867,7 @@ def test_recovery_close_error_stays_first_while_lease_cleanup_continues() -> Non
+     guard = _guard(owner=owner)
+     guard._recovery.attachment = attachment
+     mirror = guard._recovery.mirror = _RecoveryMirror(("",))
+-    g3_records = guard._recovery._g3_records = {
+-        BlockKey(b"g3"): _G3Residency(("",), (0,))
+-    }
++    retained_g3_keys = guard._recovery._retained_g3_keys = {BlockKey(b"g3")}
+     guard._pool_lease.current = holder
+
+     with pytest.raises(RuntimeError) as first:
+@@ -880,7 +876,7 @@ def test_recovery_close_error_stays_first_while_lease_cleanup_continues() -> Non
+     assert first.value is attachment_error
+     assert guard._recovery.attachment is attachment
+     assert guard._recovery.mirror is mirror
+-    assert guard._recovery._g3_records is g3_records
++    assert guard._recovery._retained_g3_keys is retained_g3_keys
+     holder.close.assert_called_once_with()
+     owner.close.assert_not_called()
+
+@@ -888,7 +884,7 @@ def test_recovery_close_error_stays_first_while_lease_cleanup_continues() -> Non
+         guard.close()
+
+     assert guard._recovery.mirror is None
+-    assert guard._recovery._g3_records == {}
++    assert not guard._recovery._retained_g3_keys
+     # Reclamation ran and failed too; the cleanup error above still surfaces.
+     owner.close.assert_called_once_with()
+
+diff --git a/tests/unit/test_guard_integration.py b/tests/unit/test_guard_integration.py
+index 8c34790..de3ada6 100644
+--- a/tests/unit/test_guard_integration.py
++++ b/tests/unit/test_guard_integration.py
+@@ -463,19 +463,20 @@ def test_promoted_guard_serves_real_nixl_transfers(
+     )
+     try:
+         destination = ctypes.addressof(framework) + len(second_payload)
+-        recovered = [(BlockKey(b"resident-b"), second_payload)]
+         if not multi_pool:
+-            recovered.insert(0, (BlockKey(b"resident-a"), b"A" * page_size))
+-        for key, payload in recovered:
+-            ctypes.memset(destination, 0, len(payload))
+-            operation = replacement.deliver(
+-                {key: _real_nixl_refs("real-replacement", layout, element_index=1)}
+-            )
+-            result = dict(
+-                _poll_until(replacement, bool, timeout=_REAL_NIXL_TIMEOUT_SECONDS)
+-            )[operation][key]
+-            assert result.success, key
+-            assert ctypes.string_at(destination, len(payload)) == payload, key
++            assert replacement.query((BlockKey(b"resident-a"),)) == [
++                (QueryStatus.MISS, None)
++            ]
++        key = BlockKey(b"resident-b")
++        ctypes.memset(destination, 0, len(second_payload))
++        operation = replacement.deliver(
++            {key: _real_nixl_refs("real-replacement", layout, element_index=1)}
++        )
++        result = dict(
++            _poll_until(replacement, bool, timeout=_REAL_NIXL_TIMEOUT_SECONDS)
++        )[operation][key]
++        assert result.success
++        assert ctypes.string_at(destination, len(second_payload)) == second_payload
+         assert guard._serving is False
+     finally:
+         replacement.close()
+@@ -780,15 +781,16 @@ def test_replacement_primary_takes_the_cache_back_from_a_guard(
+             primary_incarnation,
+         }
+         for key, payload in (
+-            (BlockKey(b"spilled-b"), b"A" * page_size),
++            (BlockKey(b"spilled-b"), None),
+             (BlockKey(b"resident-b"), b"B" * page_size),
+         ):
++            ctypes.memset(ctypes.addressof(destination), ord("?"), page_size)
+             operation = replacement.deliver(
+                 {key: [_mem_descriptor(end_point_name="replacement")]}
+             )
+             result = dict(_poll_until(replacement, bool))[operation][key]
+-            assert result.success, key
+-            assert destination.raw == payload, key
++            assert result.success == (payload is not None), key
++            assert destination.raw == (payload or b"?" * page_size), key
+     finally:
+         replacement.close()
+
+diff --git a/tests/unit/test_recovery_journal.py b/tests/unit/test_recovery_journal.py
+index 68f797a..48bc366 100644
+--- a/tests/unit/test_recovery_journal.py
++++ b/tests/unit/test_recovery_journal.py
+@@ -343,6 +343,42 @@ def _write_slot(pool: KVCRPoolAttachment, terms: bytes, key: bytes, slot: int) -
+     write_recovery_snapshot(pool, terms, frames)
+
+
++@pytest.mark.parametrize("legacy", [False, True])
++def test_handback_keeps_host_slots_and_hashes_without_disk_addresses(tmp_path, legacy):
++    with _attached(tmp_path, _TEST_JOURNAL_BYTES + 8192) as pool:
++        pools = (_PoolDescriptor("pool0", 8192, 4096, pool._spec.journal_bytes),)
++        terms = canonical_pool_terms(_TEST_DIGEST, pools, pool._spec)
++        host, both, disk, duplicate, unrelated = (
++            BlockKey(key) for key in (b"h", b"b", b"d", b"x", b"u")
++        )
++        records = {
++            host: _recovered_record(g2=[("pool0", 0)]),
++            both: _recovered_record(g2=[("pool0", 1)], g3=9, g3_pool="pool0"),
++            disk: _recovered_record(g3=2, g3_pool="pool0"),
++            duplicate: _recovered_record(g3=3, g3_pool="pool0"),
++            unrelated: _recovered_record(g3=4, g3_pool="pool0"),
++        }
++        records[both].block_hash = records[disk].block_hash = records[
++            duplicate
++        ].block_hash = 7
++        records[unrelated].block_hash = 8
++        expected = {
++            host: records[host],
++            both: _BlockRecord(local_dram=records[both].local_dram, block_hash=7),
++            disk: _BlockRecord(block_hash=7),
++        }
++        write_recovery_snapshot(
++            pool, terms, _recovery_frames(records, handback=not legacy)
++        )
++        written = {
++            BlockKey(key): _decode_recovery_record(payload, ("pool0",))
++            for _, key, payload in read_recovery_snapshot(pool, terms)
++        }
++        assert written == (records if legacy else expected)
++        mirror = read_handback(pool, _TEST_DIGEST, pools)
++        assert mirror.take_records() == expected
++
++
+ @pytest.mark.parametrize(
+     "pool_size_bytes",
+     [8192 + 4096, 4 * mmap.ALLOCATIONGRANULARITY, 4 * mmap.ALLOCATIONGRANULARITY + 1],
