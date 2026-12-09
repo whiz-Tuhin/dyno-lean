@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import DynamoVerification.ColdPrefillReplay
+import DynamoVerification.PrefillReuseShadow
 import DynamoVerification.DecodeReadiness
 import DynamoVerification.DecodeWaitAudit
 import DynamoVerification.DeviceTimeline
@@ -115,6 +116,22 @@ def checkColdPrefillReplay (input : Json) : Verdict :=
       ⟨.accepted, "cold_prefill_replay_checked", ColdPrefillReplay.summarize offers windows ranks, none⟩
     else
       ⟨.rejected, "invalid_cold_prefill_replay_inputs", [], none⟩
+
+def checkPrefillReuseShadow (input : Json) : Verdict :=
+  let decoded : Except String (List PrefillReuseShadow.Row) := do
+    header input "prefill-reuse-shadow"
+    rows input "offers" fromJson?
+  match decoded with
+  | .error message => invalidInput message
+  | .ok offers =>
+    if !PrefillReuseShadow.valid offers then
+      ⟨.rejected, "invalid_prefill_reuse_shadow_evidence", [], none⟩
+    else
+      let summary := PrefillReuseShadow.summarize offers
+      if offers.any (fun row => row.routerSelectedTokens.isSome && row.native.isSome) then
+        ⟨.accepted, "prefill_reuse_shadow_classification_checked", summary, none⟩
+      else
+        ⟨.inconclusive, "prefill_reuse_shadow_no_joined_router_and_native_stats", summary, none⟩
 
 private def checkHardAffinitySmoke (input : Json) : Verdict :=
   let decoded : Except String SessionRouting.HardAffinityReceipt := do

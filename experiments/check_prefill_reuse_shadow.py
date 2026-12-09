@@ -1,0 +1,143 @@
+"""Join Dynamo prefill estimates to native Kimi reuse with fixed offer and worker identity."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from dynosim.capture import sha256
+from .check_handoff_isolation import frontend_trace
+from .live_engine_codesign import load_plan
+from .prepare_ranked_first_decode import nonnegative
+from .vllm_prefill_reuse_shadow import MARKER as NATIVE_MARKER
+
+
+ROUTER_MARKER = "DYNO_LEAN_PREFILL_SHADOW "
+
+
+def events(raw, marker, expected):
+    for line in raw.decode("utf-8").splitlines():
+        if marker not in line:
+            continue
+        if line.lstrip().startswith("{"):
+            block = json.loads(line)
+            line = block.get("fields", {}).get("message", block.get("message", ""))
+        _, sep, body = line.partition(marker)
+        if not sep:
+            continue
+        event, _ = json.JSONDecoder().raw_decode(body)
+        if event["requestId"] in expected:
+            if event["schemaVersion"] != 1:
+                raise ValueError("unexpected prefill shadow record version")
+            yield event
+
+
+def registry(layout):
+    if layout["schemaVersion"] != 1 or layout["kind"] != "prefill-reuse-shadow-topology":
+        raise ValueError("expected a version 1 prefill-reuse-shadow-topology")
+    source, destinations = {}, set()
+    for rank in layout["ranks"]:
+        scope = rank["scope"]
+        key = scope, rank["engineDpRank"]
+        worker = rank["workerId"], rank["dpRank"]
+        if (not isinstance(scope, str) or not scope or not nonnegative(key[1]) or not all(map(nonnegative, worker))
+                or key in source or worker in destinations):
+            raise ValueError("prefill engine ranks must map to distinct Dynamo ranks")
+        source[key] = worker
+        destinations.add(worker)
+    return source
+
+
+def join(frontend, routes, native, layout):
+    expected = {}
+    rows = {}
+    for offer, trace in frontend.items():
+        request = trace["request_id"]
+        placement = trace.get("worker") or {}
+        worker = placement.get("prefill_worker_id"), placement.get("prefill_dp_rank")
+        tokens = trace["input_tokens"]
+        if (not isinstance(request, str) or not request or request in expected or worker not in layout.values()
+                or not all(map(nonnegative, (*worker, tokens))) or not tokens):
+            raise ValueError(f"{offer} lacks a unique frontend context and registered prefill rank")
+        expected[request] = (*worker, tokens)
+        rows[request] = {"offerId": offer, "promptTokens": tokens, "routerSelectedTokens": None,
+                         "routerBestTokens": None, "workerReportedTokens": None, "native": None}
+    seen = set()
+    for event in events(routes, ROUTER_MARKER, expected):
+        request = event["requestId"]
+        evidence = event["evidence"]
+        stage = evidence["stage"]
+        if stage not in {"route", "worker"} or (request, stage) in seen:
+            raise ValueError("duplicate or unexpected router shadow stage")
+        placement = event["workerId"], event["dpRank"], event["promptTokens"]
+        if not all(map(nonnegative, placement)) or placement != expected[request]:
+            raise ValueError("router shadow stage disagrees with frontend prefill dispatch")
+        seen.add((request, stage))
+        if stage == "route":
+            rows[request].update({key: evidence[key] for key in ("routerSelectedTokens", "routerBestTokens")})
+        else:
+            if (request, "route") not in seen:
+                raise ValueError("worker report preceded the captured router decision")
+            rows[request]["workerReportedTokens"] = evidence["workerReportedTokens"]
+    attempts = set()
+    for raw in native:
+        for event in events(raw, NATIVE_MARKER, expected):
+            request = event["requestId"]
+            key = event["scope"], event["engineDpRank"]
+            worker = layout.get(key)
+            attempt = key, event["attemptId"]
+            if (not isinstance(event["attemptId"], str) or not event["attemptId"] or attempt in attempts
+                    or rows[request]["native"] is not None or worker is None or not nonnegative(key[1])
+                    or not nonnegative(event["promptTokens"]) or (*worker, event["promptTokens"]) != expected[request]):
+                raise ValueError("prefill engine shadow does not join to the expected unique native attempt")
+            attempts.add(attempt)
+            rows[request]["native"] = {"localTokens": event["localCachedTokens"],
+                                       "externalTokens": event["externalCachedTokens"]}
+    return list(rows.values()), sum(stage == "route" for _, stage in seen)
+
+
+def check(plan_path, frontend_path, router_path, native_paths, topology_path, count, checker):
+    plan, plan_digest = load_plan(plan_path)
+    if not 0 < count <= len(plan["requests"]):
+        raise ValueError("capture requires a nonempty fixed prefix of the sealed plan")
+    offers = {row["id"]: row for row in plan["requests"][:count]}
+    frontend, trace_digest = frontend_trace(frontend_path, offers)
+    if frontend.keys() != offers.keys():
+        raise ValueError("frontend trace does not cover every selected offer")
+    raw_topology = topology_path.read_bytes()
+    raw_router = router_path.read_bytes()
+    raw_native = [path.read_bytes() for path in native_paths]
+    ordered_frontend = {offer: frontend[offer] for offer in offers}
+    joined, route_rows = join(ordered_frontend, raw_router, raw_native, registry(json.loads(raw_topology)))
+    with TemporaryDirectory(prefix="dyno-prefill-shadow-") as folder:
+        inputs = Path(folder) / "evidence.json"
+        inputs.write_text(json.dumps({"schemaVersion": 1, "kind": "prefill-reuse-shadow", "offers": joined}))
+        result = subprocess.run([str(checker), "check-prefill-reuse-shadow", str(inputs)],
+                                capture_output=True, text=True, timeout=60)
+    verdict = json.loads(result.stdout)
+    return {"kind": "prefill-reuse-shadow-check", "schemaVersion": 1, "matchedRouterRows": route_rows,
+            "sources": {"planSha256": plan_digest, "frontendTraceSha256": trace_digest["sha256"],
+                        "topologySha256": sha256(raw_topology), "routerLogSha256": sha256(raw_router),
+                        "engineLogSha256": [sha256(raw) for raw in raw_native]}, "leanVerdict": verdict}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--count", type=int, required=True)
+    parser.add_argument("--frontend-trace", type=Path, required=True)
+    parser.add_argument("--router-log", type=Path, required=True)
+    parser.add_argument("--native-log", type=Path, action="append", default=[])
+    parser.add_argument("--topology", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--checker", type=Path, default=Path(".lake/build/bin/dyno-lean"))
+    args = parser.parse_args()
+    result = check(args.plan, args.frontend_trace, args.router_log, args.native_log, args.topology, args.count,
+                   args.checker.resolve())
+    args.output.write_text(json.dumps(result, indent=2) + "\n")
+    raise SystemExit(0 if result["leanVerdict"]["status"] == "accepted" else 1)
+
+
+if __name__ == "__main__":
+    main()

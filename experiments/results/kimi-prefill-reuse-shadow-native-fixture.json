@@ -1,0 +1,65 @@
+{
+  "kind": "kimi-prefill-reuse-shadow-native-fixture",
+  "schemaVersion": 1,
+  "scope": "native_dynamo_host_and_pinned_kimi_prefill_stats_with_scripted_input",
+  "dynamoSourceRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "dynamoPatchSha256": "78e67a3071fa039cac24255ca6c283be1d014bceaa3bf15e26e786de2da65bde",
+  "overlayManifest": {
+    "engineRevision": "2b096412faa28485e8c1c2b9dac8e0ba803927c6",
+    "sourceSha256": {
+      "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204",
+      "vllm/v1/core/sched/scheduler.py": "f88ea608b49dd8ca651812e36446e64b61b3e4684d228df766781067a61e09b8"
+    },
+    "overlaySha256": {
+      "vllm/v1/dyno_lean_prefill_reuse_shadow.py": "c512bbe86824a93981306e0f73684a5ca52ae4c42639ab8119bb299b67afd750",
+      "vllm/v1/request.py": "d1762ae6c80e0df54b6ace67d861c41853800c2e3576d87c10f893d432fe88ee",
+      "vllm/v1/core/sched/scheduler.py": "65461e1aceba23d29a4b9bb070d5ad6caf7791a81c82793662b189ae44d70f23"
+    }
+  },
+  "coldPrefillShadow": {
+    "checkedOffers": 3,
+    "nativeStatsPresent": 2,
+    "routeZeroWorkerZeroWithoutNativeStats": 0,
+    "routerEstimateMissing": 1,
+    "routerZeroOffers": 2,
+    "routerZerosWithExternalReuse": 1,
+    "routerZerosWithNativeReuse": 1,
+    "routerZerosWithNativeZero": 0,
+    "routerZerosWithoutNativeStats": 1,
+    "wireReuseDisagreesWithNative": 0,
+    "workerReportsMissing": 1
+  },
+  "leanVerdict": {
+    "details": {
+      "checkedOffers": 3,
+      "nativeStatsPresent": 2,
+      "routeZeroWorkerZeroWithoutNativeStats": 0,
+      "routerEstimateMissing": 1,
+      "routerZeroOffers": 2,
+      "routerZerosWithExternalReuse": 1,
+      "routerZerosWithNativeReuse": 1,
+      "routerZerosWithNativeZero": 0,
+      "routerZerosWithoutNativeStats": 1,
+      "wireReuseDisagreesWithNative": 0,
+      "workerReportsMissing": 1
+    },
+    "reason": "prefill_reuse_shadow_classification_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "controls": {
+    "wrongNativeRankRejected": true,
+    "duplicateRouterStageRejected": true,
+    "wireZeroWithoutNativeIsUnconfirmed": true
+  },
+  "fixtureInputs": {
+    "planSha256": "648ef6946c43a618cf7b97981f1d6b6ed37e7daa8fc2089aa863fbeeed62e38f",
+    "frontendTraceSha256": "642ef9b86d74c4c97d370e6a7bfbd7c87c2fe3b0496f8769951e7c2bfe556ffd",
+    "topologySha256": "6fac32ee99dbe286438074d6888773b8a0005a56b1fc9333cca136d21b8db915",
+    "routerLogSha256": "5313e6c769dcf11fb9367c148b4fa71fb7cb2eb49599bb2d94e481b92b2f6be7",
+    "engineLogSha256": [
+      "2d8890f0ce1fc2e1dccfc1f82eff30d4c2b7e77ff298448c15a8af1e8f03f968"
+    ]
+  }
+}

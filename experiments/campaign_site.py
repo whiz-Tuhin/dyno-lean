@@ -396,6 +396,14 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    prefill_shadow_receipt = "kimi-prefill-reuse-shadow-native-fixture.json"
+    prefill_shadow = read(campaign_dashboard.RESULTS / prefill_shadow_receipt)
+    if prefill_shadow.get("leanVerdict", {}).get("reason") == "prefill_reuse_shadow_classification_checked":
+        summary = prefill_shadow["coldPrefillShadow"]
+        hardware_checks.append({"title": "Kimi prefill reuse shadow fixture",
+                                "status": (f"{summary['checkedOffers']} scripted requests · router zero preserved as unconfirmed "
+                                           "until native reuse is known · live GB300 shadow pending"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(prefill_shadow_receipt)})
     cold_receipt = "kimi-k31-gb300-cold-prefill-replay.json"
     cold_prefill = read(campaign_dashboard.RESULTS / cold_receipt)
     if cold_prefill.get("leanVerdict", {}).get("reason") == "cold_prefill_replay_checked":

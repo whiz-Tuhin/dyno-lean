@@ -1,0 +1,185 @@
+diff --git a/lib/router/host/src/routing_host/request_guard.rs b/lib/router/host/src/routing_host/request_guard.rs
+--- a/lib/router/host/src/routing_host/request_guard.rs
++++ b/lib/router/host/src/routing_host/request_guard.rs
+@@ -81,6 +81,20 @@
+     prompt_tokens: u64,
+     /// Taken by the first valid worker report, so an attempt counts at most once.
+     reused_tokens: Option<IntCounter>,
++}
++
++const PREFILL_SHADOW_TARGET: &str = "dyno_lean::prefill_shadow";
++
++fn emit_prefill_shadow(cleanup: &KvRequestCleanup, prompt_tokens: u64, evidence: serde_json::Value) {
++    let row = serde_json::json!({
++        "schemaVersion": 1,
++        "requestId": cleanup.context_id,
++        "workerId": cleanup.worker.worker_id,
++        "dpRank": cleanup.worker.dp_rank,
++        "promptTokens": prompt_tokens,
++        "evidence": evidence,
++    });
++    tracing::debug!(target: PREFILL_SHADOW_TARGET, "DYNO_LEAN_PREFILL_SHADOW {row}");
+ }
+
+ /// Cache-hit report the worker attaches to its final chunk (`engine_data.kv_cache_hit`).
+@@ -651,6 +665,8 @@
+     prefill_marked: bool,
+     migration_state: Option<MigrationState>,
+     kv_hit: Option<KvHitTracking>,
++    // Set only for opt-in prefill traces, and consumed with the first valid report.
++    prefill_shadow_prompt: Option<u64>,
+     affinity_lease: Option<AffinityLease>,
+     _attempt_lease: Option<LoraDemandLease>,
+ }
+@@ -683,6 +699,19 @@
+         if attempt_id.is_some() {
+             request_metrics.requests_started_total.inc();
+         }
++        let prefill_shadow_prompt = if phase == RequestPhase::Prefill
++            && tracing::enabled!(target: PREFILL_SHADOW_TARGET, tracing::Level::DEBUG)
++        {
++            let prompt_tokens = isl_tokens as u64;
++            emit_prefill_shadow(&cleanup, prompt_tokens, serde_json::json!({
++                "stage": "route",
++                "routerSelectedTokens": kv_route.map(|route| route.selected_router_tokens),
++                "routerBestTokens": kv_route.map(|route| route.best_router_tokens),
++            }));
++            Some(prompt_tokens)
++        } else {
++            None
++        };
+         let kv_hit = kv_route.map(|route| KvHitTracking {
+             prompt_tokens: route.prompt_tokens,
+             reused_tokens: Some(request_metrics.observe_kv_route_estimate(
+@@ -721,6 +750,7 @@
+                 .clone()
+                 .filter(|_| crate::lora_routing::allows_replay(request)),
+             kv_hit,
++            prefill_shadow_prompt,
+             affinity_lease: None,
+             _attempt_lease: None,
+         }
+@@ -755,6 +785,7 @@
+                 .clone()
+                 .filter(|_| crate::lora_routing::allows_replay(request)),
+             kv_hit: None,
++            prefill_shadow_prompt: None,
+             affinity_lease: None,
+             _attempt_lease: attempt_lease,
+         }
+@@ -1001,23 +1032,34 @@
+
+     /// Count a worker report once, even if the stream subsequently fails or is cancelled.
+     fn capture_kv_worker_hit(&mut self, item: &Annotated<LLMEngineOutput>) {
+-        let Some(kv) = self.kv_hit.as_mut() else {
++        let metrics_prompt = self.kv_hit.as_ref().and_then(|kv| {
++            kv.reused_tokens.as_ref().map(|_| kv.prompt_tokens)
++        });
++        if metrics_prompt.is_none() && self.prefill_shadow_prompt.is_none() {
+             return;
+-        };
+-        if kv.reused_tokens.is_none() {
+-            return;
+-        }
+-        let Some(reused) = item
++        }
++        let Some(report) = item
+             .data
+             .as_ref()
+             .and_then(|data| data.engine_data.as_ref())
+             .and_then(|data| data.get("kv_cache_hit"))
+-            .and_then(|value| worker_cache_hit_tokens(kv.prompt_tokens, value))
+         else {
+             return;
+         };
+-        if let Some(counter) = kv.reused_tokens.take() {
++        if let Some(reused) = metrics_prompt.and_then(|prompt| worker_cache_hit_tokens(prompt, report))
++            && let Some(counter) = self.kv_hit.as_mut().and_then(|kv| kv.reused_tokens.take())
++        {
+             counter.inc_by(reused);
++        }
++        if let Some(prompt) = self.prefill_shadow_prompt
++            && let Some(reused) = worker_cache_hit_tokens(prompt, report)
++            && let RequestCleanup::Kv(cleanup) = &self.cleanup
++        {
++            emit_prefill_shadow(cleanup, prompt, serde_json::json!({
++                "stage": "worker",
++                "workerReportedTokens": reused,
++            }));
++            self.prefill_shadow_prompt = None;
+         }
+     }
+ }
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -6180,6 +6180,69 @@
+     }
+ }
+
++#[derive(Clone, Default)]
++struct PrefillShadowCapture(Arc<Mutex<Vec<serde_json::Value>>>);
++
++impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for PrefillShadowCapture {
++    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
++        let mut captured = CapturedEvent::default();
++        event.record(&mut captured);
++        if let Some(row) = captured.message.strip_prefix("DYNO_LEAN_PREFILL_SHADOW ") {
++            self.0.lock().unwrap().push(serde_json::from_str(row).unwrap());
++        }
++    }
++}
++
++#[tokio::test]
++#[serial_test::serial]
++async fn kv_cache_hit_prefill_shadow_preserves_zero_missing_and_duplicate_reports() {
++    use tracing_subscriber::layer::SubscriberExt;
++
++    let (router, runtime) = router(None).await;
++    let capture = PrefillShadowCapture::default();
++    let _subscriber = tracing::subscriber::set_default(tracing_subscriber::registry().with(capture.clone()));
++    let metrics = crate::metrics::RouterRequestMetrics::for_test(&dynamo_runtime::MetricsRegistry::new());
++    let zero = RouteObservation { prompt_tokens: 1, best_router_tokens: 0, selected_router_tokens: 0 };
++    // A real worker about to send no cache metadata is separate from a reported zero.
++    for (id, estimate, reuse, phase) in [
++        ("hidden-hit", Some(zero), Some(1), RequestPhase::Prefill),
++        ("worker-missing", Some(zero), None, RequestPhase::Prefill),
++        ("router-missing", None, Some(0), RequestPhase::Prefill),
++        ("decode", Some(zero), Some(0), RequestPhase::Decode),
++    ] {
++        let mut guard = RequestGuard::new_kv_with_cleanup(
++            metrics.clone(),
++            KvRequestCleanup::new(Arc::clone(router.kv_router()), id.to_string(), WorkerWithDpRank::new(7, 2), None),
++            &request(), phase, estimate, None,
++        );
++        if let Some(tokens) = reuse {
++            for (prompt, reused) in [(2, 1), (1, tokens), (1, 9)] {
++                guard.on_item(&Annotated::from_data(LLMEngineOutput {
++                    engine_data: Some(Box::new(serde_json::json!({
++                        "kv_cache_hit": {"prompt_tokens": prompt, "reused_tokens": reused},
++                    }))),
++                    ..Default::default()
++                })).await;
++            }
++        }
++        guard.abort(None).await;
++    }
++    let events = capture.0.lock().unwrap();
++    assert_eq!(events.len(), 5);
++    assert_eq!(events[0]["requestId"], "hidden-hit");
++    assert_eq!(events[0]["evidence"]["routerSelectedTokens"], 0);
++    assert_eq!(events[1]["evidence"]["workerReportedTokens"], 1);
++    assert_eq!(events[2]["requestId"], "worker-missing");
++    assert_eq!(events[3]["requestId"], "router-missing");
++    assert!(events[3]["evidence"]["routerSelectedTokens"].is_null());
++    assert_eq!(events[4]["evidence"]["workerReportedTokens"], 0);
++    assert!(events.iter().all(|row| row["workerId"] == 7 && row["dpRank"] == 2));
++    println!("PREFILL_SHADOW_NATIVE={}", serde_json::json!(*events));
++    drop(events);
++    drop(router);
++    runtime.shutdown();
++}
++
+ #[tokio::test]
+ #[serial_test::serial]
+ async fn kv_session_affinity_hit_logs_selected_worker_and_records_kv_metrics() {

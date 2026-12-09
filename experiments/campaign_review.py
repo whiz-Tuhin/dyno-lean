@@ -65,7 +65,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("deepseek-v41-affinity-home-tracker", "deepseek-v41-affinity-home-recovery", "deepseek-v41-affinity-dispatch-load",
+    "serving": ("deepseek-v41-affinity-home-tracker", "deepseek-v41-affinity-home-recovery", "kimi-prefill-reuse-shadow-native-fixture",
+                "deepseek-v41-affinity-dispatch-load",
                 "deepseek-v41-affinity-http-fenced-cpu", "deepseek-v41-affinity-http-cpu", "deepseek-v41-routing",
                 "deepseek-v41-affinity-wheel-rehearsal", "deepseek-v41-live-retained-affinity",
                 "deepseek-v41-affinity-calibration-readiness", "deepseek-v41-primary-residency-fence",
@@ -106,7 +107,7 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue",
                   "checkedReplayCases", "committedMoves", "rejectedWrongRank", "liveBookings",
                   "cohorts", "scopedLeanVerdict", "sharedBatchIds", "scope", "controlVerdicts", "checkedRankObservations",
-                  "checkedOffers", "checkedArms", "decodeWorkerScopes", "prefillReplaySummary")
+                  "checkedOffers", "checkedArms", "decodeWorkerScopes", "prefillReplaySummary", "coldPrefillShadow")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
@@ -168,6 +169,7 @@ def review_inputs(state: Path) -> list[Path]:
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "kimi-k31-decode-affinity-executor-call.json", "kimi-k31-gb300-cold-prefill-replay.json",
+        "kimi-prefill-reuse-shadow-native-fixture.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
         "kimi-k31-ranked-first-decode-validation.json", "kimi-k31-gb300-decode-wait-audit.json",
         "gb300-scoped-device-timeline-validation.json",
