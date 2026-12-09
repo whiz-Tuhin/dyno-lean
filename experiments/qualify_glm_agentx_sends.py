@@ -48,9 +48,11 @@ async def exercise(directory, client, url, server_hashes, bodies, offers, plan, 
 
 
 def qualify():
+    from aiperf.timing.phase import publisher
     from aiperf.transports import aiohttp_client, aiohttp_trace
 
     server_hashes = {}
+    original_publish = publisher.PhasePublisher.publish_phase_start
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -89,6 +91,7 @@ def qualify():
                 await client.close()
                 server_hashes.clear()
                 aiohttp_client.create_aiohttp_trace_config = aiohttp_trace.create_aiohttp_trace_config
+                publisher.PhasePublisher.publish_phase_start = original_publish
 
         try:
             accepted = asyncio.run(run(False, "501"))

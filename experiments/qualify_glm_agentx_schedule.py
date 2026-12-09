@@ -1,0 +1,181 @@
+"""Replay a small fixed workload through the native AgentX scheduler and profile exporter."""
+
+import argparse
+from hashlib import sha256
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.metadata import version
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from threading import Thread
+from time import time_ns
+from zipfile import ZipFile
+
+from dynosim.capture import json_bytes, rows_bytes
+from .audit_glm_c640 import PROFILE
+from .glm_agentx_send_capture import HARNESS_VERSION, JOURNAL_DIR
+from .glm_fixed_offers import MAX_SEND_TOLERANCE_NS, check_sends, normalize_journals, profile_metadata, read_plan
+
+
+def inputs(directory):
+    import orjson
+
+    trace = []
+    offers = []
+    for index in range(12):
+        payload = {"model": "mock-model", "messages": [{"role": "user", "content": "one " * (index + 1)}],
+                   "stream": True, "max_tokens": 2, "stream_options": {"include_usage": True}}
+        name, offset = f"offer-{index}", 1000 + index * 90
+        trace.append({"session_id": name, "timestamp": offset, "payload": payload})
+        offers.append({"offerId": name, "phase": "profiling", "scheduledNs": offset * 1_000_000,
+                       "bodySha256": sha256(orjson.dumps(payload)).hexdigest()})
+    data = directory / "offers.jsonl"
+    # AIPerf serializes these raw payloads with orjson and preserves object field order.
+    data.write_bytes(b"\n".join(orjson.dumps(row) for row in trace) + b"\n")
+    plan = json_bytes({"schemaVersion": 1, "kind": "glm-fixed-offer-plan", "sendToleranceNs": MAX_SEND_TOLERANCE_NS,
+                       "offers": offers})
+    (directory / "fixed-offers.json").write_bytes(plan)
+    return data
+
+
+class LoopbackServer(ThreadingHTTPServer):
+    def handle_error(self, request, address):
+        if not isinstance(sys.exception(), (BrokenPipeError, ConnectionResetError)):
+            super().handle_error(request, address)
+
+
+def native_replay(directory, tokenizer):
+    file = inputs(directory)
+    hashes = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *_):
+            pass
+
+        def respond(self, payload, content_type="application/json"):
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def do_GET(self):
+            self.respond(b'{"object":"list","data":[{"id":"mock-model","object":"model"}]}')
+
+        def do_POST(self):
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
+            if request_id := self.headers.get("X-Request-ID"):
+                hashes[request_id] = sha256(raw).hexdigest()
+            frames = [
+                {"choices": [{"index": 0, "delta": {"role": "assistant", "content": "first"}, "finish_reason": None}]},
+                {"choices": [{"index": 0, "delta": {"content": " second"}, "finish_reason": None}]},
+                {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                 "usage": {"prompt_tokens": 6, "completion_tokens": 2, "total_tokens": 8,
+                           "prompt_tokens_details": {"cached_tokens": 0}}},
+            ]
+            common = {"id": "fixture", "object": "chat.completion.chunk", "model": "mock-model", "created": 1}
+            content = b"".join(b"data: " + json.dumps({**common, **frame}).encode() + b"\n\n" for frame in frames)
+            self.respond(content + b"data: [DONE]\n\n", "text/event-stream")
+
+    job = "789"
+    artifacts = directory / "artifacts"
+    journals = directory / JOURNAL_DIR
+    with LoopbackServer(("127.0.0.1", 0), Handler) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        config = {"schemaVersion": "2.0", "randomSeed": 42, "benchmark": {
+            "model": "mock-model", "endpoint": {"url": f"http://127.0.0.1:{server.server_port}/v1/chat/completions",
+                                               "type": "chat", "streaming": True, "use_server_token_count": True},
+            "dataset": {"type": "file", "path": str(file), "format": "mooncake_trace"},
+            "phases": {"type": "fixed_schedule", "autoOffset": False, "concurrency": 4},
+            "runtime": {"workers": 2}, "tokenizer": {"name": str(tokenizer)},
+            "artifacts": {"dir": str(artifacts), "summary": ["json"], "records": ["jsonl"]}}}
+        profile = directory / "profile.json"
+        profile.write_bytes(json_bytes(config))
+        bootstrap = directory / "bootstrap"
+        bootstrap.mkdir()
+        (bootstrap / "sitecustomize.py").write_text(
+            "import os\nfrom experiments.glm_agentx_send_capture import install\n"
+            "install(os.environ['DYNO_AGENTX_SCHEDULE_TEST'], os.environ['SLURM_JOB_ID'])\n")
+        repo = Path(__file__).resolve().parents[1]
+        path = os.pathsep.join((str(bootstrap), str(repo), os.environ.get("PYTHONPATH", "")))
+        env = {**os.environ, "PYTHONPATH": path, "DYNO_AGENTX_SCHEDULE_TEST": str(journals), "SLURM_JOB_ID": job,
+               "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
+               "AIPERF_DATASET_MMAP_CACHE_DIR": str(directory / "dataset-cache")}
+        started = time_ns()
+        try:
+            with (directory / "run.log").open("wb") as log:
+                subprocess.run([sys.executable, "-B", "-m", "agentx_cli", "profile", "--config", str(profile)],
+                               stdout=log, stderr=subprocess.STDOUT, env=env, timeout=60, check=True)
+        finally:
+            server.shutdown()
+            worker.join()
+        ended = time_ns()
+    server_receipt = {"started": started, "ended": ended, "digests": hashes}
+    (directory / "server.json").write_bytes(json_bytes(server_receipt))
+    return summarize(directory)
+
+
+def summarize(directory):
+    plan_path = directory / "fixed-offers.json"
+    plan = read_plan(plan_path.read_bytes())
+    native_export = directory / "artifacts/profile_export.jsonl"
+    client = directory / "client.zip"
+    with ZipFile(client, "w") as archive:
+        archive.write(native_export, PROFILE)
+    server = json.loads((directory / "server.json").read_bytes())
+    receipt = normalize_journals(plan, directory / JOURNAL_DIR, client, "789")
+    sends = receipt["sends"]
+    if {row["requestId"]: row["bodySha256"] for row in sends} != server["digests"]:
+        raise ValueError("the independent receiver read a different HTTP body")
+    by_request = {row["x_request_id"]: row for row in profile_metadata(client)}
+    delays = []
+    for row in sends:
+        phase, offset, digest = plan[2][row["offerId"]]
+        if row["bodySha256"] != digest:
+            raise ValueError("the native scheduler sent a different sealed body")
+        meta = by_request[row["requestId"]]
+        scheduled = receipt["phaseOriginsUnixNs"][phase] + offset
+        delays.append({"offerId": row["offerId"], "workerId": meta["worker_id"],
+                       "creditDeviationNs": meta["credit_issued_ns"] - scheduled,
+                       "requestStartDeviationNs": meta["request_start_ns"] - scheduled,
+                       "bodySendDeviationNs": row["sentUnixNs"] - scheduled})
+    raw = json_bytes(receipt)
+    try:
+        checked = check_sends(plan, raw, client, "789", (server["started"], server["ended"]))
+    except ValueError as error:
+        if "missed its sealed arrival tolerance" not in str(error):
+            raise
+        checked = None
+    ordered = sorted(delays, key=lambda row: row["bodySendDeviationNs"])
+    misses = [row for row in ordered if abs(row["bodySendDeviationNs"]) > MAX_SEND_TOLERANCE_NS]
+    if (checked is None) != bool(misses):
+        raise ValueError("the fixed-arrival gate and the recomputed misses disagree")
+    first_by_worker = {}
+    for row in sorted(delays, key=lambda row: plan[2][row["offerId"]][1]):
+        first_by_worker.setdefault(row["workerId"], row["offerId"])
+    (directory / "observed-sends.json").write_bytes(raw)
+    (directory / "send-delays.jsonl").write_bytes(rows_bytes(delays))
+    return {"source": "AgentX native fixed scheduler and record exporter on localhost", "agentxVersion": HARNESS_VERSION,
+            "bodyDigestsMatched": len(sends), "plannedToleranceNs": MAX_SEND_TOLERANCE_NS,
+            "maxDeviationNs": max(abs(row["bodySendDeviationNs"]) for row in ordered),
+            "lateOffers": misses, "lateFirstSends": sum(row["offerId"] in first_by_worker.values() for row in misses),
+            "fixedArrivalGate": "accepted" if checked is not None else "rejected",
+            "planSha256": plan[0], "sendReceiptSha256": sha256(raw).hexdigest(),
+            "nativeProfileSha256": sha256(native_export.read_bytes()).hexdigest()}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--directory", type=Path, required=True)
+    parser.add_argument("--tokenizer", type=Path, required=True)
+    args = parser.parse_args()
+    if version("agentx-harness") != HARNESS_VERSION:
+        raise ValueError("use the serving packet's pinned AgentX harness")
+    args.directory.mkdir(parents=True, exist_ok=False)
+    result = native_replay(args.directory.resolve(), args.tokenizer.resolve())
+    (args.directory / "result.json").write_bytes(json_bytes(result))

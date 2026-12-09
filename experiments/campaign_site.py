@@ -1001,6 +1001,9 @@ def snapshot(state: Path) -> dict:
                 method += " · fixed HTTP sends required · changed workload rejected in fixture"
                 if loopback := fixed.get("loopbackTransportQualification"):
                     method += f" · {loopback['accepted']['matchedOffers']} real loopback sends matched client and server"
+                if native := fixed.get("nativeScheduleQualification"):
+                    method += (f" · native scheduler {native['acceptedRuns']}/{len(native['runs'])} loopback repeats "
+                               "within the fixed arrival tolerance")
             hardware_checks.append({
                 "title": "GLM c640 Lean serving comparator",
                 "status": f"{archived_baseline['profiledRequests']:,} archived baseline requests reconciled · {method}",

@@ -9,11 +9,10 @@ from zipfile import ZipFile
 
 from dynosim.capture import json_bytes
 from .audit_glm_c640 import PROFILE
-from .glm_agentx_send_capture import KIND as JOURNAL_KIND
+from .glm_agentx_send_capture import KIND as JOURNAL_KIND, PHASE_KIND
 
 
 PLAN_FILE = "fixed-offers.json"
-SEND_FILE = "observed-sends.json"
 MAX_SEND_TOLERANCE_NS = 10_000_000
 PHASES = {"warmup", "profiling"}
 
@@ -54,7 +53,7 @@ def profile_metadata(client):
             yield json.loads(line)["metadata"]
 
 
-def normalize_journals(plan, journals, client, job_id, schedule_origin_ns):
+def normalize_journals(plan, journals, client, job_id, schedule_origin_ns=None):
     """Join each captured body to the one-turn Mooncake session used as its logical offer ID."""
     plan_digest, _, offers = plan
     request_to_offer = {}
@@ -67,21 +66,52 @@ def normalize_journals(plan, journals, client, job_id, schedule_origin_ns):
 
     sends = []
     seen = set()
+    origins = {}
     for path in sorted(journals.glob("*.jsonl")):
         with path.open("rb") as stream:
             for line in stream:
                 row = json.loads(line)
+                if row["jobId"] != job_id:
+                    raise ValueError("HTTP journal belongs to another Slurm job")
+                if row["kind"] == PHASE_KIND:
+                    phase = row["phase"]
+                    if phase not in PHASES or phase in origins:
+                        raise ValueError("HTTP journal has an unexpected or duplicate scheduler phase")
+                    origins[phase] = row["originUnixNs"]
+                    continue
                 request_id = row["requestId"]
                 offer_id = request_to_offer.pop(request_id, None)
-                if row["kind"] != JOURNAL_KIND or row["jobId"] != job_id or offer_id is None or offer_id in seen:
-                    raise ValueError("HTTP journal has a stale, duplicate, or unprofiled send")
+                if row["kind"] != JOURNAL_KIND or offer_id is None or offer_id in seen:
+                    raise ValueError("HTTP journal has a duplicate or unprofiled send")
                 seen.add(offer_id)
                 sends.append({"offerId": offer_id, "requestId": request_id,
                               "sentUnixNs": row["sentUnixNs"], "bodySha256": row["bodySha256"]})
     if request_to_offer or seen != offers.keys():
         raise ValueError("HTTP journals and the native profile do not cover all sealed offers")
+    if schedule_origin_ns is not None:
+        if origins:
+            raise ValueError("use the recorded native scheduler phase origins")
+        clock = {"scheduleOriginUnixNs": schedule_origin_ns}
+    else:
+        clock = {"phaseOriginsUnixNs": origins}
+        phase_origins(clock, offers)
     return {"schemaVersion": 1, "kind": "glm-observed-http-sends", "jobId": job_id, "planSha256": plan_digest,
-            "scheduleOriginUnixNs": schedule_origin_ns, "sends": sorted(sends, key=lambda row: row["offerId"])}
+            **clock, "sends": sorted(sends, key=lambda row: row["offerId"])}
+
+
+def phase_origins(receipt, offers):
+    phases = {phase for phase, _, _ in offers.values()}
+    if "phaseOriginsUnixNs" in receipt:
+        if "scheduleOriginUnixNs" in receipt:
+            raise ValueError("conflicting schedule clock origins")
+        origins = receipt["phaseOriginsUnixNs"]
+    else:
+        origins = dict.fromkeys(phases, receipt["scheduleOriginUnixNs"])
+    if set(origins) != phases or any(type(ns) is not int or ns <= 0 for ns in origins.values()):
+        raise ValueError("each sealed offer phase needs a measured clock origin")
+    if "phaseOriginsUnixNs" in receipt and phases == PHASES and origins["warmup"] >= origins["profiling"]:
+        raise ValueError("the profiling scheduler must start after warmup starts")
+    return origins
 
 
 def check_sends(plan, raw, client, job, allocation):
@@ -92,8 +122,8 @@ def check_sends(plan, raw, client, job, allocation):
             1, "glm-observed-http-sends", job, plan_digest):
         raise ValueError("the observed HTTP sends belong to a different job or offer plan")
     start, end = allocation
-    origin = receipt["scheduleOriginUnixNs"]
-    if type(origin) is not int or not start <= origin < end:
+    origins = phase_origins(receipt, offers)
+    if any(not start <= origin < end for origin in origins.values()):
         raise ValueError("the offer schedule origin is outside the allocation")
     witnessed = set()
     sent_by_request = {}
@@ -109,7 +139,9 @@ def check_sends(plan, raw, client, job, allocation):
         sent = row["sentUnixNs"]
         if type(sent) is not int or not start <= sent <= end:
             raise ValueError("an HTTP send is outside the allocation")
-        deviation = abs(sent - origin - scheduled)
+        if "phaseOriginsUnixNs" in receipt and phase == "warmup" and "profiling" in origins and sent >= origins["profiling"]:
+            raise ValueError("a warmup send occurred after profiling started")
+        deviation = abs(sent - origins[phase] - scheduled)
         if deviation > tolerance:
             raise ValueError(f"HTTP send missed its sealed arrival tolerance for {offer_id}")
         max_deviation = max(max_deviation, deviation)
@@ -135,7 +167,7 @@ if __name__ == "__main__":
     for name in ("packet", "journals", "client", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--job-id", required=True)
-    parser.add_argument("--schedule-origin-ns", type=int, required=True)
+    parser.add_argument("--schedule-origin-ns", type=int, help="manual origin for a standalone transport fixture")
     args = parser.parse_args()
     manifest = json.loads((args.packet / "packet.json").read_bytes())
     plan = sealed_plan(args.packet, manifest)

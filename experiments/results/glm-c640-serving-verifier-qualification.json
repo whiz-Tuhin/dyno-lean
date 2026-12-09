@@ -70,6 +70,114 @@
     },
     "matchedFixtureOffers": 100,
     "mismatchedHttpRequestIdRejected": true,
+    "nativeScheduleQualification": {
+      "acceptedRuns": 4,
+      "bodyDigestsMatched": 72,
+      "clusterPreflight": "pending",
+      "liveMatchedServingRuns": 0,
+      "rejectedRuns": 2,
+      "runs": [
+        {
+          "agentxVersion": "1.0.14",
+          "bodyDigestsMatched": 12,
+          "fixedArrivalGate": "rejected",
+          "lateFirstSends": 1,
+          "lateOffers": [
+            {
+              "bodySendDeviationNs": 10996243,
+              "creditDeviationNs": 1000454,
+              "offerId": "offer-0",
+              "requestStartDeviationNs": 3793687
+            }
+          ],
+          "maxDeviationNs": 10996243,
+          "nativeProfileSha256": "9095378da8d9d7d1988201621a9f64912d88292e58b8f7a741464a921ed117e7",
+          "planSha256": "556af7195764c93eeb483eeca26d3fdd2cf4b5749a208f9a4d251da443255565",
+          "plannedToleranceNs": 10000000,
+          "sendReceiptSha256": "892465336818b965e985d7738b91a0d27bd0b17a8f9c752fbb86668c415fd317",
+          "source": "AgentX native fixed scheduler and record exporter on localhost"
+        },
+        {
+          "agentxVersion": "1.0.14",
+          "bodyDigestsMatched": 12,
+          "fixedArrivalGate": "accepted",
+          "lateFirstSends": 0,
+          "lateOffers": [],
+          "maxDeviationNs": 6027686,
+          "nativeProfileSha256": "717528effb52571af837227c37784306c265fcf3c4cba30975fbc8f799381663",
+          "planSha256": "556af7195764c93eeb483eeca26d3fdd2cf4b5749a208f9a4d251da443255565",
+          "plannedToleranceNs": 10000000,
+          "sendReceiptSha256": "e913bffb3a66aa9fb0b69d77a2369dd9d22108177605d422384254bf5187b68a",
+          "source": "AgentX native fixed scheduler and record exporter on localhost"
+        },
+        {
+          "agentxVersion": "1.0.14",
+          "bodyDigestsMatched": 12,
+          "fixedArrivalGate": "rejected",
+          "lateFirstSends": 2,
+          "lateOffers": [
+            {
+              "bodySendDeviationNs": 10050886,
+              "creditDeviationNs": 600888,
+              "offerId": "offer-0",
+              "requestStartDeviationNs": 3404247
+            },
+            {
+              "bodySendDeviationNs": 10060546,
+              "creditDeviationNs": 1041730,
+              "offerId": "offer-1",
+              "requestStartDeviationNs": 3643969
+            }
+          ],
+          "maxDeviationNs": 10060546,
+          "nativeProfileSha256": "4244e21b778c4a59204b7aa569c017ad37cc216066b2b5e573583c3d34e2a55e",
+          "planSha256": "556af7195764c93eeb483eeca26d3fdd2cf4b5749a208f9a4d251da443255565",
+          "plannedToleranceNs": 10000000,
+          "sendReceiptSha256": "d91d7978bd09e5b9ff2f3213204a146b4da32f76e85a41d07f143b7dcf34a3af",
+          "source": "AgentX native fixed scheduler and record exporter on localhost"
+        },
+        {
+          "agentxVersion": "1.0.14",
+          "bodyDigestsMatched": 12,
+          "fixedArrivalGate": "accepted",
+          "lateFirstSends": 0,
+          "lateOffers": [],
+          "maxDeviationNs": 9588257,
+          "nativeProfileSha256": "7dc87fc70a05f7cf25e422c2be6b5555526f1b0bacb97f96ef060ca9a3c5c02b",
+          "planSha256": "556af7195764c93eeb483eeca26d3fdd2cf4b5749a208f9a4d251da443255565",
+          "plannedToleranceNs": 10000000,
+          "sendReceiptSha256": "9e42d89c33ca5b895d9efde5ec5dbe4cdbd83544b46d0de0e49b41def6caa7a6",
+          "source": "AgentX native fixed scheduler and record exporter on localhost"
+        },
+        {
+          "agentxVersion": "1.0.14",
+          "bodyDigestsMatched": 12,
+          "fixedArrivalGate": "accepted",
+          "lateFirstSends": 0,
+          "lateOffers": [],
+          "maxDeviationNs": 6299678,
+          "nativeProfileSha256": "5bd8f8f1f4e176659333b83c342711567f3dbcc1cc019539dfc5a7f587f764a3",
+          "planSha256": "556af7195764c93eeb483eeca26d3fdd2cf4b5749a208f9a4d251da443255565",
+          "plannedToleranceNs": 10000000,
+          "sendReceiptSha256": "88c7a92b87e85e5681d7f60c95ef5e17fe2b786ce4281b10aaa18a8c37c059b5",
+          "source": "AgentX native fixed scheduler and record exporter on localhost"
+        },
+        {
+          "agentxVersion": "1.0.14",
+          "bodyDigestsMatched": 12,
+          "fixedArrivalGate": "accepted",
+          "lateFirstSends": 0,
+          "lateOffers": [],
+          "maxDeviationNs": 5756292,
+          "nativeProfileSha256": "a5a7c20ffee7665bc457abf894eb01e553c497c9ef086788e687a5b3561487eb",
+          "planSha256": "556af7195764c93eeb483eeca26d3fdd2cf4b5749a208f9a4d251da443255565",
+          "plannedToleranceNs": 10000000,
+          "sendReceiptSha256": "4ddd9ae8bcd8b00fea540f32db1d06ecaaebd6bbb9c36fbb17855b2edf05245b",
+          "source": "AgentX native fixed scheduler and record exporter on localhost"
+        }
+      ],
+      "scope": "Pinned AgentX fixed scheduler and native profile exporter against an independent loopback HTTP server"
+    },
     "nativeSendCaptureQualified": false,
     "scope": "local fixture using 100 planned HTTP bodies and synthetic native request records",
     "substitutedOffersRejected": 12

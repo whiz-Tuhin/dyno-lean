@@ -15,7 +15,8 @@ from dynosim.capture import json_bytes, sha256
 from .audit_glm_c640 import PROFILE, PROFILE_WINDOW, load_one, sha256 as file_sha256
 from .check_glm_c640_overlap import qualify
 from .check_glm_pair_witness import LEAN
-from .glm_fixed_offers import SEND_FILE, check_sends, sealed_plan
+from .glm_agentx_send_capture import JOURNAL_DIR
+from .glm_fixed_offers import check_sends, normalize_journals, sealed_plan
 from .prepare_glm_c640_overlap import MODES
 
 
@@ -145,7 +146,8 @@ def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
                 "runtimeIdentity": identity["runtimeIdentity"], "stack": expected, "dataset": benchmark["dataset"]}
     offer_match = None
     if plan := sealed_plan(packet, planned):
-        offer_match = check_sends(plan, (directory / SEND_FILE).read_bytes(), client, job,
+        sends = normalize_journals(plan, directory / JOURNAL_DIR, client, job)
+        offer_match = check_sends(plan, json_bytes(sends), client, job,
                                   (nanos(allocated, "s"), nanos(released, "s")))
     return {
         "jobId": job, "contractSha256": sha256(json_bytes(contract)), "gpuInventorySha256": sha256(json_bytes(gpus)),

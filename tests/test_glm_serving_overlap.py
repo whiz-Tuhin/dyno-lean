@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 from experiments.audit_glm_c640 import PROFILE
 from experiments.check_glm_c640_serving_result import profile_counts
-from experiments.glm_fixed_offers import check_sends, read_plan
+from experiments.glm_fixed_offers import check_sends, phase_origins, read_plan
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -139,6 +139,14 @@ class GlmServingPairTest(unittest.TestCase):
 
 
 class GlmServingProfileTest(unittest.TestCase):
+    def test_native_warmup_and_profiling_origins_are_independent_and_ordered(self):
+        offers = {"warm": ("warmup", 100, "1" * 64), "measure": ("profiling", 100, "2" * 64)}
+        origins = {"warmup": 1000, "profiling": 2000}
+        self.assertEqual(phase_origins({"phaseOriginsUnixNs": origins}, offers), origins)
+        for invalid in ({"warmup": 1000}, {"warmup": 2000, "profiling": 1000}):
+            with self.assertRaises(ValueError):
+                phase_origins({"phaseOriginsUnixNs": invalid}, offers)
+
     def test_native_profile_recomputes_tokens_quantiles_and_qualified_count(self):
         row = {"metadata": {"x_request_id": "offer-1", "benchmark_phase": "profiling",
                             "was_cancelled": False, "context_overflow_skip": False},
