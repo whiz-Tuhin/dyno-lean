@@ -353,6 +353,15 @@ def kvcr_failover_snapshot() -> dict | None:
                           "note": f"Median paired TTFT change {measured['pairedChangeMs']:+.2f} ms. Identical outputs in all eight pairs.",
                           **recorded_receipt(disk_return_name)})
     nvme_name = "kvcr-g3-native-nvme.json"
+    query_name = "kvcr-g3-query-admission.json"
+    query = campaign_dashboard.read_json(campaign_dashboard.RESULTS / query_name).get("leanVerdict", {})
+    if query.get("status") == "accepted":
+        details = query["details"]
+        followups.append({"title": "KVCR disk bypass preserves eligible peers",
+                          "stage": "Peer choices lost when excluding disk",
+                          "unit": "cases", "stock": details["peerChoicesRecovered"], "candidate": 0, "change": -100,
+                          "note": f"Lean checked {details['cases']} source-selection cases. The comparison is against the adapter's disk veto.",
+                          **recorded_receipt(query_name)})
     batched_nvme_name = "kvcr-g3-batched-nvme.json"
     batched_nvme = campaign_dashboard.read_json(campaign_dashboard.RESULTS / batched_nvme_name)
     if batched_nvme.get("kind") == "kvcr-g3-batched-nvme" and batched_nvme.get("verified"):

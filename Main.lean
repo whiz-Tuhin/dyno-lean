@@ -9,6 +9,7 @@ import DynamoVerification.KvcrStagedGpu
 import DynamoVerification.KvcrSglangGraph
 import DynamoVerification.KvcrG3Returning
 import DynamoVerification.KvcrG3Loaded
+import DynamoVerification.KvcrG3QueryAdmission
 import DynamoVerification.KvcrGuardFailover
 import DynamoVerification.KvcrG2Allocation
 import DynamoVerification.KvcrReturningTurn
@@ -42,6 +43,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-prefill-gpu-timing <receipt.json>" ++
   " | dyno-lean check-prefill-workspace <receipt.json>" ++
   " | dyno-lean check-kv-read-drain <receipt.json>" ++
+  " | dyno-lean generate-kvcr-g3-query-admission | dyno-lean check-kvcr-g3-query-admission <receipt.json>" ++
   " | dyno-lean check-native-peer-overlap <receipt.json> | dyno-lean check-native-pool-poll <receipt.json>" ++
   " | dyno-lean check-glm-serving-overlap <receipt.json>" ++
   " | dyno-lean check-scheduler-budget <receipt.json>" ++
@@ -166,6 +168,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrG3Returning.check
   | ["check-kvcr-g3-loaded", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrG3Loaded.check
+  | ["check-kvcr-g3-query-admission", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrG3QueryAdmission.check
   | ["check-kvcr-peer-partial-claims", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrPeerPartialClaims.checkNative
   | ["check-kvcr-g2-allocation", path] =>
@@ -252,6 +256,9 @@ def main (args : List String) : IO UInt32 := do
     return 2
   if args == ["generate-kvcr-journal-tests"] then
     DynamoVerification.GeneratedKvcrJournal.emit
+    return 0
+  if args == ["generate-kvcr-g3-query-admission"] then
+    IO.println (toJson DynamoVerification.KvcrG3QueryAdmission.plans).compress
     return 0
   if args == ["generate-kvcr-guard-wake-tests"] then
     DynamoVerification.GeneratedKvcrGuardWake.emit

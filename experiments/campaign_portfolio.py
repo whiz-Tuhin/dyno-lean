@@ -106,6 +106,8 @@ def check_digest(track: str) -> str:
                        "experiments/results/kvcr-engine-calibration-269310-raw.tar.gz",
                        "DynamoVerification/KvcrNvmeQueueDepth.lean", "experiments/results/kvcr-g3-nvme-depth.json",
                        "experiments/results/kvcr-g3-batched-nvme.json", "experiments/results/kvcr-g3-batched-nvme-ledgers.jsonl.gz",
+                       "DynamoVerification/KvcrG3QueryAdmission.lean", "experiments/kvcr_g3_query_admission.py",
+                       "experiments/patches/kvcr-g3-query-admission.patch", "experiments/results/kvcr-g3-query-admission.json",
                        "experiments/results/kvcr-g3-nvme-depth-ledgers.jsonl.gz", "DynamoVerification/KvcrActiveWake.lean",
                        "experiments/kvcr_active_wake_replay.py", "experiments/kvcr_active_wake_native.py",
                        "experiments/results/kvcr-active-wake-replay.json", "experiments/results/kvcr-active-wake-native.json.gz",

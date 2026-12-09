@@ -355,6 +355,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g3-native-nvme.json",
         "kvcr-g3-nvme-depth.json",
         "kvcr-g3-batched-nvme.json",
+        "kvcr-g3-query-admission.json",
         "kvcr-g3-nvme-locality.json",
         "kvcr-sglang-g3-reachability.json",
         "kvcr-g2-single-slot.json",
@@ -607,6 +608,9 @@ def receipt_summary(path: Path) -> dict:
                                      "throughputChangePct": run["summary"]["AB"]["verifiedBytesPerSecond"]["medianPairedPct"],
                                      "sameBuildP50ChangePct": run["summary"]["AA"]["deliverToCompletion_p50"]["medianPairedPct"]}
                                     for run in record["crossovers"]])
+    if record.get("kind") == "kvcr-g3-query-admission":
+        summary.update(scope="KVCR API and request-scoped hint replay with controlled transport",
+                       source=record["source"], leanVerdict=record["leanVerdict"])
     if record.get("kind") == KVCR_SGLANG_GRAPH:
         summary.update(scope=record["mode"], leanVerdict=record.get("leanVerdict"), sglangRevision=record["sglangRevision"],
                        outcomes=[{key: row[key] for key in ("case", "implementation", "firstEvent", "landed")}

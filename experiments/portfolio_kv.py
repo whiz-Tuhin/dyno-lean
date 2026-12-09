@@ -135,6 +135,22 @@ def _kvcr_nvme_depth_check(root: Path, stem="kvcr-g3-nvme-depth", kind="kvcr-g3-
             "physicalReadBytes": physical_bytes}
 
 
+def _kvcr_g3_query_check(root: Path) -> dict:
+    lean = root / ".lake/build/bin/dyno-lean"
+    if not lean.is_file():
+        return {"status": "unavailable", "reason": "Lean checker is missing"}
+    path = root / "experiments/results/kvcr-g3-query-admission.json"
+    try:
+        recorded = json.loads(path.read_bytes())["leanVerdict"]
+        verdict = json.loads(subprocess.check_output(
+            [lean, "check-kvcr-g3-query-admission", path], timeout=10))
+        if verdict != recorded or verdict["status"] != "accepted":
+            raise ValueError("Archived KVCR query admission verdict changed")
+    except (OSError, KeyError, ValueError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": str(error)}
+    return {"status": "completed", **verdict["details"]}
+
+
 def _kvcr_guard_wake_check(root: Path) -> dict:
     lean = root / ".lake/build/bin/dyno-lean"
     python = root / ".lake/kvcr-venv/bin/python"
@@ -477,6 +493,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     batched_nvme = _kvcr_nvme_depth_check(root, "kvcr-g3-batched-nvme", "kvcr-g3-batched-nvme")
     if batched_nvme["status"] == "failed":
         failures.append("Archived KVCR multi-piece NVMe crossover check failed")
+    query_admission = _kvcr_g3_query_check(root)
+    if query_admission["status"] == "failed":
+        failures.append("Archived KVCR disk bypass query check failed")
     sglang_g3 = _kvcr_sglang_g3_check(root)
     if sglang_g3["status"] == "failed":
         failures.append("SGLang G3 reachability or 64-delivery crossover check failed")
@@ -550,6 +569,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "native_peer_claims": peer_claims,
         "checked_nvme_depth_archive": nvme,
         "checked_batched_nvme_archive": batched_nvme,
+        "checked_g3_query_admission": query_admission,
         "checked_sglang_g3_archive": sglang_g3,
         "checked_rubin_staging_archive": rubin_staging,
         "native_guard_wake": wake,

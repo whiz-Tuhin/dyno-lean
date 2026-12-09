@@ -1,0 +1,988 @@
+{
+  "kind": "kvcr-g3-query-admission",
+  "leanVerdict": {
+    "details": {
+      "cases": 64,
+      "peerChoicesRecovered": 1
+    },
+    "reason": "G3 admission matches the lookup model",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "rows": [
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "absent",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "absent",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "peer",
+      "candidateVeto": "peer",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "peer",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "absent",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "peer"
+    },
+    {
+      "candidateDefault": "peer",
+      "candidateVeto": "peer",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "peer",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "absent",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "peer"
+    },
+    {
+      "candidateDefault": "disk",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "absent",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "disk"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "absent",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "disk",
+      "candidateVeto": "peer",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "absent",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "disk"
+    },
+    {
+      "candidateDefault": "peer",
+      "candidateVeto": "peer",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "peer",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "absent",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "peer"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "absent",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "absent",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "absent",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "absent",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "absent",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "absent",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "absent",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "absent",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "localHit",
+      "candidateVeto": "localHit",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localHit",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "ready",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "localHit"
+    },
+    {
+      "candidateDefault": "localHit",
+      "candidateVeto": "localHit",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localHit",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "ready",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "localHit"
+    },
+    {
+      "candidateDefault": "localHit",
+      "candidateVeto": "localHit",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localHit",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "ready",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "localHit"
+    },
+    {
+      "candidateDefault": "peer",
+      "candidateVeto": "peer",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "peer",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "ready",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "peer"
+    },
+    {
+      "candidateDefault": "localHit",
+      "candidateVeto": "localHit",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localHit",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "ready",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "localHit"
+    },
+    {
+      "candidateDefault": "localHit",
+      "candidateVeto": "localHit",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localHit",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "ready",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "localHit"
+    },
+    {
+      "candidateDefault": "localHit",
+      "candidateVeto": "localHit",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localHit",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "ready",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "localHit"
+    },
+    {
+      "candidateDefault": "peer",
+      "candidateVeto": "peer",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "peer",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "ready",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "peer"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "ready",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "ready",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "ready",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "ready",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "ready",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "ready",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "ready",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "ready",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "fillingOther",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "fillingOther",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "fillingOther",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "peer",
+      "candidateVeto": "peer",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "peer",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "fillingOther",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "peer"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "fillingOther",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "fillingOther",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "fillingOther",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "peer",
+      "candidateVeto": "peer",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "peer",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "fillingOther",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "peer"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "fillingOther",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "fillingOther",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "fillingOther",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "fillingOther",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "fillingOther",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "fillingOther",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "fillingOther",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "fillingOther",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "fillingSame",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "fillingSame",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "fillingSame",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": false,
+        "localState": "fillingSame",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "fillingSame",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "fillingSame",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "fillingSame",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "localFilling",
+      "candidateVeto": "localFilling",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "localFilling",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": false,
+        "localState": "fillingSame",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "localFilling"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "fillingSame",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "fillingSame",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "fillingSame",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": false,
+        "invalidating": true,
+        "localState": "fillingSame",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "fillingSame",
+        "peerEligible": false,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "fillingSame",
+        "peerEligible": false,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "fillingSame",
+        "peerEligible": true,
+        "peerSelected": false
+      },
+      "stock": "miss"
+    },
+    {
+      "candidateDefault": "miss",
+      "candidateVeto": "miss",
+      "diskClaimsAdded": 0,
+      "naiveVeto": "miss",
+      "operationsAdded": 0,
+      "scenario": {
+        "diskResident": true,
+        "invalidating": true,
+        "localState": "fillingSame",
+        "peerEligible": true,
+        "peerSelected": true
+      },
+      "stock": "miss"
+    }
+  ],
+  "schemaVersion": 1,
+  "source": {
+    "candidate": {
+      "apiSha256": "9a4c2e09f28e9ee01077673096a4803d946ec52b80e59e64021579d663783680",
+      "coreSha256": "6ad4328d9fad38c09c3a441f7a38ce2efe5a4b8adb4c082ca7f66e6bf79e6ab1",
+      "revision": "d0033f557bb48ecded9ec4b29be31138e87ae651"
+    },
+    "stock": {
+      "apiSha256": "2bd695ed0743c66d7c43d2a8929cf0e4c35b6f33d06187dda55256ea9cf3ad97",
+      "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f",
+      "revision": "4efd043359cfa6971125f105cb4a8604c7a28479"
+    }
+  }
+}

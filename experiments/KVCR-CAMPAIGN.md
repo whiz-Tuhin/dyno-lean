@@ -307,9 +307,24 @@ These timings cover isolated returning requests on Qwen3-0.6B with key-history c
 
 #### Disk restore under fixed offered load
 
-Rhea job `271757` offers the same 120 requests at 96 requests/s in each of six rounds. The workload contains 60 cold requests, 30 returns with a 256-token prefix and 30 returns with a 768-token prefix. Each returning offer has a unique seeded prefix. All 480 seed blocks must be present in G3 and absent from G2 before timing. The 448 MiB primary staging tier holds 64 chunks, and each round first serves 180 unrelated churn chunks to displace the seeds from the GPU and primary tier. Two restore rounds establish same-build variation. The remaining four compare both treatment orders.
+Rhea retry `272112` offers the same 120 requests at 96 requests/s in each of six rounds. The workload contains 60 cold requests, 30 returns with a 256-token prefix and 30 returns with a 768-token prefix. Each returning offer has a unique seeded prefix. All 480 seed blocks must be present in G3 and absent from G2 before timing. The 448 MiB primary staging tier holds 64 chunks, and each round first serves 180 unrelated churn chunks to displace the seeds from the GPU and primary tier. Two restore rounds establish same-build variation. The remaining four compare both treatment orders. The original job `271757` stopped before measuring offers because its sealed client lacked the token-ID capture option. The retry contains the corrected helper and checks its signature before launching the worker.
 
 The worker acknowledges that native key-history recording has stopped before the offer clock starts. Lean checks that all arms begin with the same disk keys, that the actual transfer bytes agree with engine token accounting, and that every offer is counted against the fixed 100 ms first-token and 250 ms completion limits. A response error counts as late. The promotion gate requires every offer to complete with matching token IDs, a real restore path in the controls, and goodput improvement beyond the stock-control drift in both directions. [Load driver](kvcr_g3_loaded.py) · [Lean gate](../DynamoVerification/KvcrG3Loaded.lean) · [Live status](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
+
+#### Excluding disk from lookup inside KVCR
+
+The adapter experiment treats a disk result as a miss. A worker can have a disk copy and a peer hint for the same key. Stock KVCR returns the disk copy before considering a fresh hint, so a caller that rejects that result can recompute a prefix it could still fetch from the peer.
+
+```mermaid
+flowchart LR
+    A["Key on disk and available on a peer"]
+    A --> B["Adapter drops the disk result"]
+    B --> C["Miss → recompute"]
+    A --> D["KVCR lookup excludes disk"]
+    D --> E["Eligible peer → reuse"]
+```
+
+The local KVCR candidate `d0033f5` adds an opt-in `query(..., allow_g3=False)` keyword. The policy skips the disk branch before source selection. Lean proves that excluding disk never selects disk and preserves every default decision that already selects another outcome. It generates 64 cases covering local hits and fills, disk residency, pending invalidation, fresh and previously selected hints, and expired hints. The fixture runs the real KVCR lookup and hint handling with a controlled transport. In the one case where the adapter would hide an eligible peer, the candidate kept that choice. It also delivered exact bytes for an explicitly requested disk copy after a disk veto. The KVCR unit suite passed 951 tests with one skipped. A serving comparison of the new API needs a workload with remote hints and disk residency. [KVCR patch](patches/kvcr-g3-query-admission.patch) · [Lean model](../DynamoVerification/KvcrG3QueryAdmission.lean) · [Observed cases](results/kvcr-g3-query-admission.json)
 
 ### KVCR read planning for uniform disk slots
 

@@ -1,0 +1,54 @@
+From d0033f557bb48ecded9ec4b29be31138e87ae651 Mon Sep 17 00:00:00 2001
+From: whiz-Tuhin <15214065+whiz-Tuhin@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 09:51:27 -0800
+Subject: [PATCH] Allow callers to exclude disk during cache lookup
+
+---
+ src/kvcr/api.py          | 10 ++++++++--
+ src/kvcr/runtime/core.py |  4 +++-
+ 2 files changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/src/kvcr/api.py b/src/kvcr/api.py
+index 9ab88bf..b1db3c2 100644
+--- a/src/kvcr/api.py
++++ b/src/kvcr/api.py
+@@ -154,9 +154,15 @@ class KVCR:
+         self,
+         keys: Collection[BlockKey],
+         request_id: str | None = None,
++        *,
++        allow_g3: bool = True,
+     ) -> list[tuple[QueryStatus, CacheTier | None]]:
+-        """Return the best currently known status and tier for each key."""
+-        return self._core.query(keys, request_id)
++        """Return the best eligible tier for each key.
++
++        Set allow_g3=False to exclude disk from lookup for this call. Local
++        memory and request-scoped peers still follow the normal query rules.
++        """
++        return self._core.query(keys, request_id, allow_g3=allow_g3)
+
+     def align_sequence(
+         self, ordered_keys: list[BlockKey], use_current_time: bool = False
+diff --git a/src/kvcr/runtime/core.py b/src/kvcr/runtime/core.py
+index 1e27b58..0657a48 100644
+--- a/src/kvcr/runtime/core.py
++++ b/src/kvcr/runtime/core.py
+@@ -512,6 +512,8 @@ class _KVCRCore:
+         self,
+         keys: Collection[BlockKey],
+         request_id: str | None = None,
++        *,
++        allow_g3: bool = True,
+     ) -> list[tuple[QueryStatus, CacheTier | None]]:
+         """Return the best available local or remote path for each key.
+
+@@ -551,7 +553,7 @@ class _KVCRCore:
+                 statuses.append((QueryStatus.HIT, CacheTier.LOCAL_G2))
+             elif residency is not None and residency.state is _LocalDramState.FILLING:
+                 statuses.append((QueryStatus.FETCHING, CacheTier.LOCAL_G2))
+-            elif record is not None and record.g3 is not None:
++            elif allow_g3 and record is not None and record.g3 is not None:
+                 statuses.append((QueryStatus.FETCHABLE, CacheTier.G3))
+             # Remote hints are request-scoped and advisory, not block residency.
+             elif request_id is not None and self._remote_fw_dram.query(key, request_id):

@@ -38,12 +38,16 @@ unset NATS_SERVER
 if [[ $mode == g3-* ]]; then
     export UCX_TLS=self,tcp,cuda_copy UCX_NET_DEVICES=lo
     findmnt -J -T /output -o SOURCE,TARGET,FSTYPE > /output/storage.json
-    python3 -B - <<'PY'
+    python3 -B - "$mode" <<'PY'
 from inspect import signature
+import sys
 from experiments.kvcr_g3_returning_turn import snapshot
+from experiments.live_http_ab import offered_load
 
 if "slots" not in signature(snapshot).parameters:
     raise RuntimeError("The packet contains the old returning-turn snapshot helper")
+if sys.argv[1] == "g3-loaded":
+    signature(offered_load).bind(0, [], 1, 96, token_digests=True, capture_token_ids=True)
 PY
 fi
 
