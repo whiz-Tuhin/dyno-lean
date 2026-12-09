@@ -8,7 +8,7 @@ structure Event where
   event : String
   transfer : Option Nat := none
   failed : Option Bool := none
-  deriving FromJson
+  deriving BEq, FromJson, ToJson
 
 structure State where
   submitted : List Nat := []

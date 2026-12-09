@@ -1,4 +1,5 @@
 import DynamoVerification
+import DynamoVerification.GeneratedKvRead
 import DynamoVerification.GeneratedLifecycle
 
 open Lean DynamoVerification.Artifact
@@ -30,6 +31,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-device-activity <receipt.json> | dyno-lean check-native-forward-cadence <receipt.json>" ++
   " | dyno-lean check-hybrid-window-reuse <receipt.json> | dyno-lean check-ergo-prefill-trace <receipt.json>" ++
   " | dyno-lean check-affinity-tail <receipt.json> | dyno-lean check-affinity-stock-observation <receipt.json>" ++
+  " | dyno-lean generate-kv-read-tests <max-transfers> | dyno-lean check-generated-kv-read-tests <captures.json>" ++
   " | dyno-lean generate-slot-tests <depth> | dyno-lean generate-slot-routing-tests <depth>"
 
 private def readFile (path : String) : IO (Except String String) := do
@@ -97,6 +99,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-prefill-gpu-timing", path] => return (← readArtifact path).map checkPrefillGpuTiming
   | ["check-prefill-workspace", path] => return (← readArtifact path).map checkPrefillWorkspace
   | ["check-kv-read-drain", path] => return (← readArtifact path).map checkKvReadDrain
+  | ["check-generated-kv-read-tests", path] =>
+    return (← readArtifact path).map DynamoVerification.GeneratedKvRead.checkBatch
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap
   | ["check-native-pool-poll", path] => return (← readArtifact path).map checkNativePoolPoll
   | ["check-glm-serving-overlap", path] => return (← readArtifact path).map checkGlmServingOverlap
@@ -146,6 +150,13 @@ def main (args : List String) : IO UInt32 := do
   if args == ["--help"] || args == ["-h"] then
     IO.println usage
     return 0
+  if let ["generate-kv-read-tests", text] := args then
+    if let some transfers := text.toNat? then
+      if 1 ≤ transfers ∧ transfers ≤ 4 then
+        DynamoVerification.GeneratedKvRead.emit transfers
+        return 0
+    IO.println (invalidInput "generate-kv-read-tests expects a maximum between 1 and 4 transfers").json.compress
+    return 2
   if let ["generate-slot-tests", text] := args then
     if let some depth := text.toNat? then
       if 1 ≤ depth ∧ depth ≤ 8 then

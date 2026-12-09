@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LEAN = ROOT / ".lake/build/bin/dyno-lean"
 DEFAULT_NATIVE = ROOT / "rust-adapter/target/debug/dyno-lean-slot-trace"
 GENERATORS = {"slot-lifecycle": "generate-slot-tests", "slot-routing": "generate-slot-routing-tests"}
+CAPTURE_KINDS = {"slot-lifecycle-test": "router-expiry", "slot-routing-test": "router-expiry-routed"}
+BATCH_EXIT_CODES = {"accepted": 0, "rejected": 1, "invalid_input": 2, "inconclusive": 3}
 
 
 def json_lines(rows):
@@ -28,7 +30,11 @@ def generated_plans(lean, depth, component="slot-lifecycle"):
     result = run_process([lean, GENERATORS[component], depth])
     if result.returncode:
         raise ValueError(f"Lean could not generate the plan: {result.stdout or result.stderr}")
-    return [json.loads(line) for line in result.stdout.splitlines()]
+    plans = [json.loads(line) for line in result.stdout.splitlines()]
+    if not plans or any(plan["schemaVersion"] != 1 or plan["kind"] != f"{component}-test"
+                        or len(plan["actions"]) != depth for plan in plans):
+        raise ValueError("Lean did not generate the requested case family and depth")
+    return plans
 
 
 def check_actions(plan, capture):
@@ -36,6 +42,9 @@ def check_actions(plan, capture):
         if capture.get("caseId") != plan["caseId"]:
             raise ValueError("the native error belongs to a different case")
         return {"status": "adapter_error", "reason": capture["error"]}
+    if capture.get("kind") != CAPTURE_KINDS[plan["kind"]]:
+        return {"status": "adapter_error", "reason": "native_capture_kind_differs_from_generated_plan",
+                "details": {"expectedKind": CAPTURE_KINDS[plan["kind"]], "observedKind": capture.get("kind")}}
     if capture["key"]["requestId"] != plan["caseId"]:
         raise ValueError("a native capture belongs to a different case")
     events = capture["events"]
@@ -72,6 +81,10 @@ def run_suite(lean, native, plans):
     captures = [json.loads(line) for line in native_run.stdout.splitlines()]
     if len(captures) != len(plans):
         raise ValueError("the native adapter returned a different number of cases")
+    provenance = {(capture["capture"]["revision"], capture["capture"].get("trackedChanges"))
+                  for capture in captures if capture.get("kind") != "slot-lifecycle-capture-error"}
+    if len(provenance) > 1:
+        raise ValueError("the native captures have different source identities")
     checked_plans, checked_captures = [], []
     counts = Counter()
     failures = []
@@ -95,16 +108,19 @@ def run_suite(lean, native, plans):
         result = json.loads(replay.stdout)
         if result["reason"] != "batch_checked":
             raise ValueError(f"Lean could not replay the native captures: {result['reason']}")
-        for index, (plan, row) in enumerate(zip(checked_plans, result["details"]["results"], strict=True), 1):
+        rows = result["details"]["results"]
+        batch_counts = Counter(row["verdict"]["status"] for row in rows)
+        batch_status = next((status for status in ("invalid_input", "rejected", "inconclusive")
+                             if batch_counts[status]), "accepted")
+        if (batch_counts.keys() - BATCH_EXIT_CODES.keys() or result["status"] != batch_status
+                or replay.returncode != BATCH_EXIT_CODES[batch_status]):
+            raise ValueError("Lean's batch status or exit code disagrees with its case verdicts")
+        for index, (plan, row) in enumerate(zip(checked_plans, rows, strict=True), 1):
             if row["line"] != index:
                 raise ValueError("Lean's result did not retain the trace order")
             record(plan, row["verdict"])
     failures.sort(key=lambda failure: len(failure["replay"]["actions"]))
     verdict = ("failed" if counts["rejected"] else "inconclusive" if failures else "passed")
-    provenance = {(capture["capture"]["revision"], capture["capture"].get("trackedChanges"))
-                  for capture in checked_captures}
-    if len(provenance) > 1:
-        raise ValueError("the checked native captures have different source identities")
     return {"schemaVersion": 1, "kind": "dyno-lean-test-report", "component": component,
             "status": verdict, "cases": len(plans), "maxActions": max(len(plan["actions"]) for plan in plans),
             "counts": {status: counts[status] for status in ("accepted", "rejected", "inconclusive",

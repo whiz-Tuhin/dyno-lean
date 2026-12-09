@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from experiments.generated_tests import DEFAULT_NATIVE, counterexample, generated_plans, run_suite
+from experiments.generated_tests import DEFAULT_NATIVE, check_actions, counterexample, generated_plans, run_suite
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,6 +105,21 @@ class RustAdapterTests(unittest.TestCase):
                           wrong_worker["publishedFreeWorkers"]), (2, [0, 1], []))
         self.assertEqual((free["bookingWorkerAfter"], free["activeWorkerCounts"], free["publishedFreeWorkers"]),
                          (None, [0, 0], [2]))
+
+    def test_generated_routing_case_cannot_select_the_single_worker_checker(self):
+        run_adapter("--expiry")
+        plan = generated_plans(BIN, 1, "slot-routing")[0]
+        captured = subprocess.run([DEFAULT_NATIVE, "--generated-jsonl"], input=json.dumps(plan) + "\n",
+                                  capture_output=True, text=True, timeout=10, check=True)
+        trace = json.loads(captured.stdout)
+        trace["events"][0]["activeWorkerCounts"] = [0, 0]
+        self.assertIsNone(check_actions(plan, trace))
+        verdict = json.loads(replay_batch([trace]).stdout)
+        self.assertEqual(verdict["details"]["results"][0]["verdict"]["status"], "rejected")
+        trace["kind"] = "router-expiry"
+        verdict = check_actions(plan, trace)
+        self.assertEqual((verdict["status"], verdict["reason"]),
+                         ("adapter_error", "native_capture_kind_differs_from_generated_plan"))
 
     def test_local_expiry_is_attempt_fenced_and_does_not_publish_free(self):
         result = run_adapter("--expiry")

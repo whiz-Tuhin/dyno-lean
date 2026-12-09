@@ -1,0 +1,1836 @@
+{
+  "kind": "dyno-lean-generated-kv-read-drain-qualification",
+  "negativeControls": {
+    "permanent-fixture-poll-error": {
+      "error": "lean-kv-read-1-6 transfer 1 exhausted the CPU fixture poll budget",
+      "eventsBeforeAbort": [
+        {
+          "event": "ready"
+        },
+        {
+          "event": "submitted",
+          "transfer": 1
+        },
+        {
+          "event": "pollInterrupted",
+          "transfer": 1
+        },
+        {
+          "event": "pollInterrupted",
+          "transfer": 1
+        },
+        {
+          "event": "pollInterrupted",
+          "transfer": 1
+        },
+        {
+          "event": "pollInterrupted",
+          "transfer": 1
+        },
+        {
+          "event": "pollInterrupted",
+          "transfer": 1
+        },
+        {
+          "event": "pollInterrupted",
+          "transfer": 1
+        },
+        {
+          "event": "pollInterrupted",
+          "transfer": 1
+        },
+        {
+          "event": "pollInterrupted",
+          "transfer": 1
+        }
+      ],
+      "maxHandlePolls": 8,
+      "source": "c640",
+      "status": "infrastructure_error"
+    },
+    "wrong-lease": {
+      "adapterSha256": "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
+      "done": [
+        {
+          "failed": false,
+          "requestId": 500
+        }
+      ],
+      "mutatedAdapterSha256": "df4d5462613e187e52756e2abe11739ab93dc10fc8c6bde7831eb977b1125f9f",
+      "plan": {
+        "caseId": "lean-kv-read-1-0",
+        "fault": {
+          "stage": "none",
+          "transfer": null
+        },
+        "kind": "kv-read-drain-test",
+        "leaseId": 11000,
+        "pendingPolls": [
+          0
+        ],
+        "requestId": 500,
+        "schemaVersion": 1
+      },
+      "source": "c640",
+      "verdict": {
+        "details": {
+          "expectedLeaseId": 11000,
+          "expectedRequestId": null,
+          "observed": {
+            "event": "leaseReleased",
+            "failed": null,
+            "leaseId": 11123,
+            "requestId": null,
+            "transfer": null
+          },
+          "sequence": 3
+        },
+        "reason": "kv_read_event_identity_mismatch",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "rejected"
+      }
+    },
+    "wrong-request": {
+      "adapterSha256": "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
+      "done": [
+        {
+          "failed": false,
+          "requestId": 623
+        }
+      ],
+      "mutatedAdapterSha256": "7cdea3d10e17ec77a71ff9d0610a2d68d04b60b63fc5419eb540e4eff6e4298a",
+      "plan": {
+        "caseId": "lean-kv-read-1-0",
+        "fault": {
+          "stage": "none",
+          "transfer": null
+        },
+        "kind": "kv-read-drain-test",
+        "leaseId": 11000,
+        "pendingPolls": [
+          0
+        ],
+        "requestId": 500,
+        "schemaVersion": 1
+      },
+      "source": "c640",
+      "verdict": {
+        "details": {
+          "expectedLeaseId": null,
+          "expectedRequestId": 500,
+          "observed": {
+            "event": "published",
+            "failed": false,
+            "leaseId": null,
+            "requestId": 623,
+            "transfer": null
+          },
+          "sequence": 4
+        },
+        "reason": "kv_read_event_identity_mismatch",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "rejected"
+      }
+    }
+  },
+  "replays": {
+    "local-descriptor": {
+      "plan": {
+        "caseId": "lean-kv-read-2-7",
+        "fault": {
+          "stage": "local-descriptor",
+          "transfer": 2
+        },
+        "kind": "kv-read-drain-test",
+        "leaseId": 12007,
+        "pendingPolls": [
+          0,
+          0
+        ],
+        "requestId": 1007,
+        "schemaVersion": 1
+      },
+      "sourceRuns": {
+        "c640": {
+          "descriptor-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "terminal",
+                "failed": false,
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12007
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "verdict": {
+              "details": {},
+              "reason": "kv_read_drained_before_release",
+              "reward": 1,
+              "schemaVersion": 1,
+              "status": "accepted"
+            }
+          },
+          "drain-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "terminal",
+                "failed": false,
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12007
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "verdict": {
+              "details": {},
+              "reason": "kv_read_drained_before_release",
+              "reward": 1,
+              "schemaVersion": 1,
+              "status": "accepted"
+            }
+          },
+          "stock": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12007
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "verdict": {
+              "details": {
+                "observed": {
+                  "event": "leaseReleased",
+                  "failed": null,
+                  "leaseId": 12007,
+                  "requestId": null,
+                  "transfer": null
+                },
+                "pendingTransfers": [
+                  1
+                ],
+                "sequence": 3
+              },
+              "reason": "lease_released_while_transfers_pending",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "rejected"
+            }
+          }
+        },
+        "rubin": {
+          "descriptor-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "terminal",
+                "failed": false,
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12007
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "verdict": {
+              "details": {},
+              "reason": "kv_read_drained_before_release",
+              "reward": 1,
+              "schemaVersion": 1,
+              "status": "accepted"
+            }
+          },
+          "drain-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "terminal",
+                "failed": false,
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12007
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "verdict": {
+              "details": {},
+              "reason": "kv_read_drained_before_release",
+              "reward": 1,
+              "schemaVersion": 1,
+              "status": "accepted"
+            }
+          },
+          "stock": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12007
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "verdict": {
+              "details": {
+                "observed": {
+                  "event": "leaseReleased",
+                  "failed": null,
+                  "leaseId": 12007,
+                  "requestId": null,
+                  "transfer": null
+                },
+                "pendingTransfers": [
+                  1
+                ],
+                "sequence": 3
+              },
+              "reason": "lease_released_while_transfers_pending",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "rejected"
+            }
+          }
+        }
+      }
+    },
+    "poll-interruption": {
+      "plan": {
+        "caseId": "lean-kv-read-1-6",
+        "fault": {
+          "stage": "poll-interruption",
+          "transfer": 1
+        },
+        "kind": "kv-read-drain-test",
+        "leaseId": 11006,
+        "pendingPolls": [
+          0
+        ],
+        "requestId": 506,
+        "schemaVersion": 1
+      },
+      "sourceRuns": {
+        "c640": {
+          "descriptor-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "pollInterrupted",
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 11006
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "verdict": {
+              "details": {
+                "observed": {
+                  "event": "leaseReleased",
+                  "failed": null,
+                  "leaseId": 11006,
+                  "requestId": null,
+                  "transfer": null
+                },
+                "pendingTransfers": [
+                  1
+                ],
+                "sequence": 3
+              },
+              "reason": "lease_released_while_transfers_pending",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "rejected"
+            }
+          },
+          "drain-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "pollInterrupted",
+                "transfer": 1
+              },
+              {
+                "event": "terminal",
+                "failed": false,
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 11006
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "verdict": {
+              "details": {},
+              "reason": "kv_read_drained_before_release",
+              "reward": 1,
+              "schemaVersion": 1,
+              "status": "accepted"
+            }
+          },
+          "stock": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "pollInterrupted",
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 11006
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "verdict": {
+              "details": {
+                "observed": {
+                  "event": "leaseReleased",
+                  "failed": null,
+                  "leaseId": 11006,
+                  "requestId": null,
+                  "transfer": null
+                },
+                "pendingTransfers": [
+                  1
+                ],
+                "sequence": 3
+              },
+              "reason": "lease_released_while_transfers_pending",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "rejected"
+            }
+          }
+        },
+        "rubin": {
+          "descriptor-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "pollInterrupted",
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 11006
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "verdict": {
+              "details": {
+                "observed": {
+                  "event": "leaseReleased",
+                  "failed": null,
+                  "leaseId": 11006,
+                  "requestId": null,
+                  "transfer": null
+                },
+                "pendingTransfers": [
+                  1
+                ],
+                "sequence": 3
+              },
+              "reason": "lease_released_while_transfers_pending",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "rejected"
+            }
+          },
+          "drain-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "pollInterrupted",
+                "transfer": 1
+              },
+              {
+                "event": "terminal",
+                "failed": false,
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 11006
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "verdict": {
+              "details": {},
+              "reason": "kv_read_drained_before_release",
+              "reward": 1,
+              "schemaVersion": 1,
+              "status": "accepted"
+            }
+          },
+          "stock": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "pollInterrupted",
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 11006
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "verdict": {
+              "details": {
+                "observed": {
+                  "event": "leaseReleased",
+                  "failed": null,
+                  "leaseId": 11006,
+                  "requestId": null,
+                  "transfer": null
+                },
+                "pendingTransfers": [
+                  1
+                ],
+                "sequence": 3
+              },
+              "reason": "lease_released_while_transfers_pending",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "rejected"
+            }
+          }
+        }
+      }
+    },
+    "remote-descriptor": {
+      "plan": {
+        "caseId": "lean-kv-read-2-8",
+        "fault": {
+          "stage": "remote-descriptor",
+          "transfer": 2
+        },
+        "kind": "kv-read-drain-test",
+        "leaseId": 12008,
+        "pendingPolls": [
+          0,
+          0
+        ],
+        "requestId": 1008,
+        "schemaVersion": 1
+      },
+      "sourceRuns": {
+        "c640": {
+          "descriptor-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "terminal",
+                "failed": false,
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12008
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "verdict": {
+              "details": {},
+              "reason": "kv_read_drained_before_release",
+              "reward": 1,
+              "schemaVersion": 1,
+              "status": "accepted"
+            }
+          },
+          "drain-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "terminal",
+                "failed": false,
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12008
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "verdict": {
+              "details": {},
+              "reason": "kv_read_drained_before_release",
+              "reward": 1,
+              "schemaVersion": 1,
+              "status": "accepted"
+            }
+          },
+          "stock": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12008
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "verdict": {
+              "details": {
+                "observed": {
+                  "event": "leaseReleased",
+                  "failed": null,
+                  "leaseId": 12008,
+                  "requestId": null,
+                  "transfer": null
+                },
+                "pendingTransfers": [
+                  1
+                ],
+                "sequence": 3
+              },
+              "reason": "lease_released_while_transfers_pending",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "rejected"
+            }
+          }
+        },
+        "rubin": {
+          "descriptor-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "terminal",
+                "failed": false,
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12008
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "verdict": {
+              "details": {},
+              "reason": "kv_read_drained_before_release",
+              "reward": 1,
+              "schemaVersion": 1,
+              "status": "accepted"
+            }
+          },
+          "drain-fixed": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "terminal",
+                "failed": false,
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12008
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "verdict": {
+              "details": {},
+              "reason": "kv_read_drained_before_release",
+              "reward": 1,
+              "schemaVersion": 1,
+              "status": "accepted"
+            }
+          },
+          "stock": {
+            "done": [
+              {
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12008
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "verdict": {
+              "details": {
+                "observed": {
+                  "event": "leaseReleased",
+                  "failed": null,
+                  "leaseId": 12008,
+                  "requestId": null,
+                  "transfer": null
+                },
+                "pendingTransfers": [
+                  1
+                ],
+                "sequence": 3
+              },
+              "reason": "lease_released_while_transfers_pending",
+              "reward": null,
+              "schemaVersion": 1,
+              "status": "rejected"
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": 1,
+  "scope": {
+    "execution": "exact pinned Python pool and mover code with single-peer CPU transport stand-ins",
+    "open": [
+      "recovery from permanent poll exceptions",
+      "native NIXL transport and hardware behavior"
+    ],
+    "pollInterruption": "one thrown poll followed by a terminal response on the next poll",
+    "schedule": "one read, up to four transfer submissions and zero or one in-progress poll per handle"
+  },
+  "sourceRuns": {
+    "c640": {
+      "descriptor-fixed": {
+        "byFault": {
+          "local-descriptor": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "none": {
+            "accepted": 30,
+            "rejected": 0
+          },
+          "poll-interruption": {
+            "accepted": 0,
+            "rejected": 98
+          },
+          "remote-descriptor": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "request": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "submit": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "terminal-failure": {
+            "accepted": 98,
+            "rejected": 0
+          }
+        },
+        "cases": 618,
+        "component": "kv-read-drain",
+        "counterexamples": [
+          {
+            "caseId": "lean-kv-read-1-6",
+            "details": {
+              "observed": {
+                "event": "leaseReleased",
+                "failed": null,
+                "leaseId": 11006,
+                "requestId": null,
+                "transfer": null
+              },
+              "pendingTransfers": [
+                1
+              ],
+              "sequence": 3
+            },
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "pollInterrupted",
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 11006
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "injectedFaults": [
+              {
+                "stage": "poll-interruption",
+                "transfer": 1
+              }
+            ],
+            "reason": "lease_released_while_transfers_pending",
+            "replay": {
+              "caseId": "lean-kv-read-1-6",
+              "fault": {
+                "stage": "poll-interruption",
+                "transfer": 1
+              },
+              "kind": "kv-read-drain-test",
+              "leaseId": 11006,
+              "pendingPolls": [
+                0
+              ],
+              "requestId": 506,
+              "schemaVersion": 1
+            }
+          }
+        ],
+        "counts": {
+          "accepted": 520,
+          "rejected": 98
+        },
+        "kind": "dyno-lean-test-report",
+        "maxTransfers": 4,
+        "schemaVersion": 1,
+        "scope": {
+          "execution": "single-peer pinned Python KV pool and NIXL mover with CPU transport fixtures",
+          "pollInterruption": "one thrown poll per selected handle, followed by a terminal result if polled again"
+        },
+        "source": {
+          "adapterSha256": "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
+          "moverSha256": "f14b24d35aff65baf02b05c6f23227ca80856da3a93d9411298a7b3ce57b9b7e",
+          "pin": "c640",
+          "revision": null,
+          "stockMoverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+          "variant": "descriptor-fixed"
+        },
+        "status": "failed",
+        "totalFailures": 98
+      },
+      "drain-fixed": {
+        "byFault": {
+          "local-descriptor": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "none": {
+            "accepted": 30,
+            "rejected": 0
+          },
+          "poll-interruption": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "remote-descriptor": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "request": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "submit": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "terminal-failure": {
+            "accepted": 98,
+            "rejected": 0
+          }
+        },
+        "cases": 618,
+        "component": "kv-read-drain",
+        "counterexamples": [],
+        "counts": {
+          "accepted": 618,
+          "rejected": 0
+        },
+        "kind": "dyno-lean-test-report",
+        "maxTransfers": 4,
+        "schemaVersion": 1,
+        "scope": {
+          "execution": "single-peer pinned Python KV pool and NIXL mover with CPU transport fixtures",
+          "pollInterruption": "one thrown poll per selected handle, followed by a terminal result if polled again"
+        },
+        "source": {
+          "adapterSha256": "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
+          "moverSha256": "397b6a0198c488a26fa76adcbc0c6c723575e53a791831443de2c72c0152e5d4",
+          "pin": "c640",
+          "revision": null,
+          "stockMoverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+          "variant": "drain-fixed"
+        },
+        "status": "passed",
+        "totalFailures": 0
+      },
+      "stock": {
+        "byFault": {
+          "local-descriptor": {
+            "accepted": 30,
+            "rejected": 68
+          },
+          "none": {
+            "accepted": 30,
+            "rejected": 0
+          },
+          "poll-interruption": {
+            "accepted": 0,
+            "rejected": 98
+          },
+          "remote-descriptor": {
+            "accepted": 30,
+            "rejected": 68
+          },
+          "request": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "submit": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "terminal-failure": {
+            "accepted": 98,
+            "rejected": 0
+          }
+        },
+        "cases": 618,
+        "component": "kv-read-drain",
+        "counterexamples": [
+          {
+            "caseId": "lean-kv-read-1-6",
+            "details": {
+              "observed": {
+                "event": "leaseReleased",
+                "failed": null,
+                "leaseId": 11006,
+                "requestId": null,
+                "transfer": null
+              },
+              "pendingTransfers": [
+                1
+              ],
+              "sequence": 3
+            },
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "pollInterrupted",
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 11006
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "injectedFaults": [
+              {
+                "stage": "poll-interruption",
+                "transfer": 1
+              }
+            ],
+            "reason": "lease_released_while_transfers_pending",
+            "replay": {
+              "caseId": "lean-kv-read-1-6",
+              "fault": {
+                "stage": "poll-interruption",
+                "transfer": 1
+              },
+              "kind": "kv-read-drain-test",
+              "leaseId": 11006,
+              "pendingPolls": [
+                0
+              ],
+              "requestId": 506,
+              "schemaVersion": 1
+            }
+          },
+          {
+            "caseId": "lean-kv-read-2-7",
+            "details": {
+              "observed": {
+                "event": "leaseReleased",
+                "failed": null,
+                "leaseId": 12007,
+                "requestId": null,
+                "transfer": null
+              },
+              "pendingTransfers": [
+                1
+              ],
+              "sequence": 3
+            },
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12007
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "injectedFaults": [
+              {
+                "stage": "local-descriptor",
+                "transfer": 2
+              }
+            ],
+            "reason": "lease_released_while_transfers_pending",
+            "replay": {
+              "caseId": "lean-kv-read-2-7",
+              "fault": {
+                "stage": "local-descriptor",
+                "transfer": 2
+              },
+              "kind": "kv-read-drain-test",
+              "leaseId": 12007,
+              "pendingPolls": [
+                0,
+                0
+              ],
+              "requestId": 1007,
+              "schemaVersion": 1
+            }
+          },
+          {
+            "caseId": "lean-kv-read-2-8",
+            "details": {
+              "observed": {
+                "event": "leaseReleased",
+                "failed": null,
+                "leaseId": 12008,
+                "requestId": null,
+                "transfer": null
+              },
+              "pendingTransfers": [
+                1
+              ],
+              "sequence": 3
+            },
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12008
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "injectedFaults": [
+              {
+                "stage": "remote-descriptor",
+                "transfer": 2
+              }
+            ],
+            "reason": "lease_released_while_transfers_pending",
+            "replay": {
+              "caseId": "lean-kv-read-2-8",
+              "fault": {
+                "stage": "remote-descriptor",
+                "transfer": 2
+              },
+              "kind": "kv-read-drain-test",
+              "leaseId": 12008,
+              "pendingPolls": [
+                0,
+                0
+              ],
+              "requestId": 1008,
+              "schemaVersion": 1
+            }
+          }
+        ],
+        "counts": {
+          "accepted": 384,
+          "rejected": 234
+        },
+        "kind": "dyno-lean-test-report",
+        "maxTransfers": 4,
+        "schemaVersion": 1,
+        "scope": {
+          "execution": "single-peer pinned Python KV pool and NIXL mover with CPU transport fixtures",
+          "pollInterruption": "one thrown poll per selected handle, followed by a terminal result if polled again"
+        },
+        "source": {
+          "adapterSha256": "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
+          "moverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+          "pin": "c640",
+          "revision": null,
+          "stockMoverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+          "variant": "stock"
+        },
+        "status": "failed",
+        "totalFailures": 234
+      }
+    },
+    "rubin": {
+      "descriptor-fixed": {
+        "byFault": {
+          "local-descriptor": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "none": {
+            "accepted": 30,
+            "rejected": 0
+          },
+          "poll-interruption": {
+            "accepted": 0,
+            "rejected": 98
+          },
+          "remote-descriptor": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "request": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "submit": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "terminal-failure": {
+            "accepted": 98,
+            "rejected": 0
+          }
+        },
+        "cases": 618,
+        "component": "kv-read-drain",
+        "counterexamples": [
+          {
+            "caseId": "lean-kv-read-1-6",
+            "details": {
+              "observed": {
+                "event": "leaseReleased",
+                "failed": null,
+                "leaseId": 11006,
+                "requestId": null,
+                "transfer": null
+              },
+              "pendingTransfers": [
+                1
+              ],
+              "sequence": 3
+            },
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "pollInterrupted",
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 11006
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "injectedFaults": [
+              {
+                "stage": "poll-interruption",
+                "transfer": 1
+              }
+            ],
+            "reason": "lease_released_while_transfers_pending",
+            "replay": {
+              "caseId": "lean-kv-read-1-6",
+              "fault": {
+                "stage": "poll-interruption",
+                "transfer": 1
+              },
+              "kind": "kv-read-drain-test",
+              "leaseId": 11006,
+              "pendingPolls": [
+                0
+              ],
+              "requestId": 506,
+              "schemaVersion": 1
+            }
+          }
+        ],
+        "counts": {
+          "accepted": 520,
+          "rejected": 98
+        },
+        "kind": "dyno-lean-test-report",
+        "maxTransfers": 4,
+        "schemaVersion": 1,
+        "scope": {
+          "execution": "single-peer pinned Python KV pool and NIXL mover with CPU transport fixtures",
+          "pollInterruption": "one thrown poll per selected handle, followed by a terminal result if polled again"
+        },
+        "source": {
+          "adapterSha256": "e05f16e0284000d0a04f61d7bd30294efd756318624b9e743e322e74873d8c83",
+          "moverSha256": "95ea7bb851500a461fe2a2f81c3bd4e51b3c36af8a027e4464c11094981a5a1a",
+          "pin": "rubin",
+          "revision": "e3962ebb5f04581625570c6ded90dace3485919a",
+          "stockMoverSha256": "b56c6f5b156d74f2c5264121208f85dae0fe1daed4be0378efde6a0b7a952a20",
+          "variant": "descriptor-fixed"
+        },
+        "status": "failed",
+        "totalFailures": 98
+      },
+      "drain-fixed": {
+        "byFault": {
+          "local-descriptor": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "none": {
+            "accepted": 30,
+            "rejected": 0
+          },
+          "poll-interruption": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "remote-descriptor": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "request": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "submit": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "terminal-failure": {
+            "accepted": 98,
+            "rejected": 0
+          }
+        },
+        "cases": 618,
+        "component": "kv-read-drain",
+        "counterexamples": [],
+        "counts": {
+          "accepted": 618,
+          "rejected": 0
+        },
+        "kind": "dyno-lean-test-report",
+        "maxTransfers": 4,
+        "schemaVersion": 1,
+        "scope": {
+          "execution": "single-peer pinned Python KV pool and NIXL mover with CPU transport fixtures",
+          "pollInterruption": "one thrown poll per selected handle, followed by a terminal result if polled again"
+        },
+        "source": {
+          "adapterSha256": "e05f16e0284000d0a04f61d7bd30294efd756318624b9e743e322e74873d8c83",
+          "moverSha256": "6cdd45823e3170caed2457ad8a89de81b73cd99d434e8372ad09d5a121afe42f",
+          "pin": "rubin",
+          "revision": "e3962ebb5f04581625570c6ded90dace3485919a",
+          "stockMoverSha256": "b56c6f5b156d74f2c5264121208f85dae0fe1daed4be0378efde6a0b7a952a20",
+          "variant": "drain-fixed"
+        },
+        "status": "passed",
+        "totalFailures": 0
+      },
+      "stock": {
+        "byFault": {
+          "local-descriptor": {
+            "accepted": 30,
+            "rejected": 68
+          },
+          "none": {
+            "accepted": 30,
+            "rejected": 0
+          },
+          "poll-interruption": {
+            "accepted": 0,
+            "rejected": 98
+          },
+          "remote-descriptor": {
+            "accepted": 30,
+            "rejected": 68
+          },
+          "request": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "submit": {
+            "accepted": 98,
+            "rejected": 0
+          },
+          "terminal-failure": {
+            "accepted": 98,
+            "rejected": 0
+          }
+        },
+        "cases": 618,
+        "component": "kv-read-drain",
+        "counterexamples": [
+          {
+            "caseId": "lean-kv-read-1-6",
+            "details": {
+              "observed": {
+                "event": "leaseReleased",
+                "failed": null,
+                "leaseId": 11006,
+                "requestId": null,
+                "transfer": null
+              },
+              "pendingTransfers": [
+                1
+              ],
+              "sequence": 3
+            },
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "pollInterrupted",
+                "transfer": 1
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 11006
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 506
+              }
+            ],
+            "injectedFaults": [
+              {
+                "stage": "poll-interruption",
+                "transfer": 1
+              }
+            ],
+            "reason": "lease_released_while_transfers_pending",
+            "replay": {
+              "caseId": "lean-kv-read-1-6",
+              "fault": {
+                "stage": "poll-interruption",
+                "transfer": 1
+              },
+              "kind": "kv-read-drain-test",
+              "leaseId": 11006,
+              "pendingPolls": [
+                0
+              ],
+              "requestId": 506,
+              "schemaVersion": 1
+            }
+          },
+          {
+            "caseId": "lean-kv-read-2-7",
+            "details": {
+              "observed": {
+                "event": "leaseReleased",
+                "failed": null,
+                "leaseId": 12007,
+                "requestId": null,
+                "transfer": null
+              },
+              "pendingTransfers": [
+                1
+              ],
+              "sequence": 3
+            },
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12007
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1007
+              }
+            ],
+            "injectedFaults": [
+              {
+                "stage": "local-descriptor",
+                "transfer": 2
+              }
+            ],
+            "reason": "lease_released_while_transfers_pending",
+            "replay": {
+              "caseId": "lean-kv-read-2-7",
+              "fault": {
+                "stage": "local-descriptor",
+                "transfer": 2
+              },
+              "kind": "kv-read-drain-test",
+              "leaseId": 12007,
+              "pendingPolls": [
+                0,
+                0
+              ],
+              "requestId": 1007,
+              "schemaVersion": 1
+            }
+          },
+          {
+            "caseId": "lean-kv-read-2-8",
+            "details": {
+              "observed": {
+                "event": "leaseReleased",
+                "failed": null,
+                "leaseId": 12008,
+                "requestId": null,
+                "transfer": null
+              },
+              "pendingTransfers": [
+                1
+              ],
+              "sequence": 3
+            },
+            "events": [
+              {
+                "event": "ready"
+              },
+              {
+                "event": "submitted",
+                "transfer": 1
+              },
+              {
+                "event": "submissionFailed"
+              },
+              {
+                "event": "leaseReleased",
+                "leaseId": 12008
+              },
+              {
+                "event": "published",
+                "failed": true,
+                "requestId": 1008
+              }
+            ],
+            "injectedFaults": [
+              {
+                "stage": "remote-descriptor",
+                "transfer": 2
+              }
+            ],
+            "reason": "lease_released_while_transfers_pending",
+            "replay": {
+              "caseId": "lean-kv-read-2-8",
+              "fault": {
+                "stage": "remote-descriptor",
+                "transfer": 2
+              },
+              "kind": "kv-read-drain-test",
+              "leaseId": 12008,
+              "pendingPolls": [
+                0,
+                0
+              ],
+              "requestId": 1008,
+              "schemaVersion": 1
+            }
+          }
+        ],
+        "counts": {
+          "accepted": 384,
+          "rejected": 234
+        },
+        "kind": "dyno-lean-test-report",
+        "maxTransfers": 4,
+        "schemaVersion": 1,
+        "scope": {
+          "execution": "single-peer pinned Python KV pool and NIXL mover with CPU transport fixtures",
+          "pollInterruption": "one thrown poll per selected handle, followed by a terminal result if polled again"
+        },
+        "source": {
+          "adapterSha256": "e05f16e0284000d0a04f61d7bd30294efd756318624b9e743e322e74873d8c83",
+          "moverSha256": "b56c6f5b156d74f2c5264121208f85dae0fe1daed4be0378efde6a0b7a952a20",
+          "pin": "rubin",
+          "revision": "e3962ebb5f04581625570c6ded90dace3485919a",
+          "stockMoverSha256": "b56c6f5b156d74f2c5264121208f85dae0fe1daed4be0378efde6a0b7a952a20",
+          "variant": "stock"
+        },
+        "status": "failed",
+        "totalFailures": 234
+      }
+    }
+  }
+}

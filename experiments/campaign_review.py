@@ -215,6 +215,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-serving-verifier-qualification.json",
         "glm-rubin-pool-port-qualification.json",
         "generated-slot-routing.json",
+        "generated-kv-read-drain.json",
         "glm-nixl-descriptor-drain-qualification.json",
         "glm-nixl-cross-host-rdma-262997-preflight.json",
         "glm-peer-overlap-candidate-qualification.json",

@@ -259,6 +259,9 @@ def snapshot(state: Path) -> dict:
     read = campaign_dashboard.read_json
     active = campaign_dashboard.round_is_active(state)
     slot_routing_tests = read(campaign_dashboard.RESULTS / "generated-slot-routing.json")
+    kv_tests = read(campaign_dashboard.RESULTS / "generated-kv-read-drain.json")
+    kv_test_counts = {source: {variant: receipt["counts"] for variant, receipt in variants.items()}
+                      for source, variants in kv_tests.get("sourceRuns", {}).items()}
     phase = "Campaign waiting for the next round"
     review_status = read(state / "reviews" / "status.json")
     review = None
@@ -1782,6 +1785,7 @@ def snapshot(state: Path) -> dict:
             "phase": phase, "timer": f"{timer} · {next_run}" if next_run else timer,
             "serving": serving, "component": components, "hardware": hardware,
             "slotRoutingTests": slot_routing_tests or None,
+            "generatedKvTests": kv_test_counts or None,
             "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
             "portfolio": portfolio, "review": review, "handoffProbe": handoff or None,
             "kvContinuationGuard": guard or None,

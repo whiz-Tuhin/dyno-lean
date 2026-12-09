@@ -18,12 +18,12 @@ from .stage_glm_peer_overlap import ADAPTER, ENABLE, MOVER
 
 
 @contextmanager
-def mover_module(path):
+def mover_module(path, source=None):
     key = "dyno_glm_peer_overlap_fixture"
     module = ModuleType(key)
     sys.modules[key] = module
     try:
-        exec(compile(path.read_bytes(), path, "exec"), module.__dict__)
+        exec(compile(path.read_bytes() if source is None else source, path, "exec"), module.__dict__)
         yield module
     finally:
         sys.modules.pop(key)
