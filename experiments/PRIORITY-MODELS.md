@@ -410,6 +410,37 @@ The booking replay adds the native TCP queue between send and worker entry. Two 
 
 To reproduce the queue check, apply the [test-only booking patch](ops/deepseek-v41-routing/affinity-booking-ancestry-fixture.patch) after the TCP fixture and rebuild the test executable. Pass the patch as `--booking-ancestry-fixture` to the same runner. This CPU fixture verifies the handoff to the registered TCP handler. The production DSpark quality gate and measured AgentPerf c128 comparison still need the GPU run.
 
+#### Follow the booking into the vLLM scheduler
+
+The TCP handler now forwards the actual fixture prompt and its received booking tag to the CPU vLLM engine. The router keeps the home booking while the engine runs. The fixture checks the booking is still live after vLLM completes and releases it after the router responds. vLLM assigns its own internal request ID. Lean joins that ID between the `QUEUED` event and the first model-executor call, and joins the two events back to the original offer using the booking tag and the engine rank. Queue and issue timestamps come from the same process.
+
+```mermaid
+sequenceDiagram
+    participant D as Dynamo router
+    participant H as Registered TCP handler
+    participant S as vLLM scheduler
+    participant E as vLLM model executor
+    D->>D: Release the declined peer booking and reserve home
+    D->>H: Original offer with replacement booking
+    H->>S: Same prompt and booking tag
+    S->>S: Queue the request under its native vLLM ID
+    S->>E: Issue the first model batch for that ID
+    E-->>H: Complete the two-token fixture
+    H-->>D: Return, then release the home booking
+```
+
+Lean accepted both replacement-parent runs and rejected both runs where the router sent the declined booking ID in the envelope. All four reached the same role and rank, scheduled all 33 prompt tokens on the first issue, and emitted the same two vLLM tokens. Mutating just the issue parent, rank, request ID, or clock process also triggered rejection. The native engine is public vLLM `ac9126e58` on x86 with a small dummy-weight Llama configuration. The TCP fixture uses a test-only bridge and the wire response remains scripted. The production DeepSeek image, GPU issue, cache reuse and matched serving latency require separate qualification. [Engine bridge](qualify_affinity_engine.py) · [Native evidence](results/deepseek-v41-affinity-engine-bridge.json) · [Lean checker](../DynamoVerification/AffinityEngineAncestry.lean)
+
+Apply [the engine bridge patch](ops/deepseek-v41-routing/affinity-engine-bridge-fixture.patch) after the booking patch in the same isolated Dynamo source. Rebuild the fixture with `cargo test --offline --locked -p dynamo-router-host --lib --no-run`. Run the controller with the pinned [vLLM CPU wheel](https://wheels.vllm.ai/ac9126e58aa7bbab1856ba6593ba4d5003fea516/cpu/vllm/) and the Lean executable. The controller opens a loopback listener and writes its trace and verdicts to a new log directory.
+
+```sh
+OMP_NUM_THREADS=2 VLLM_CPU_OMP_THREADS_BIND=auto VLLM_CPU_KVCACHE_SPACE=1 \
+  <vllm-cpu-venv>/bin/python -B -m experiments.qualify_affinity_engine \
+  --router <router-host-test-binary> \
+  --transport-receipt experiments/results/deepseek-v41-affinity-booking-ancestry.json \
+  --logs /tmp/dyno-lean-native-engine --lean .lake/build/bin/dyno-lean
+```
+
 The final build passed the wheel startup controls and the order-balanced HTTP test with stable queues. Across four x86 CPU Mocker pairs, median first-token time was **4,650.3 ms with hard affinity and 22.7 ms with the override**. All four contrasts exceeded the largest stock repeat difference of **3.33 ms**. This serving check uses prescribed outputs and an artificial queue. The ARM64 build and the matched GPU study remain separate gates. [Final wheel and HTTP receipt](results/deepseek-v41-affinity-home-recovery-http-cpu.json)
 
 The rebuilt x86 wheels passed startup and the same HTTP crossover with the load check enabled. For the prescribed queue and output, median first-token time moved from **4,647.3 ms to 23.3 ms** and the next turn still used home. All 7,994 files in the sealed ARM64 source manifest matched the x86 source tree byte for byte. The ARM64 build and natural-output qualification still need the GPU hardware. [Matched HTTP and wheel receipts](results/deepseek-v41-affinity-http-fenced-cpu.json)

@@ -1,0 +1,62 @@
+--- a/lib/router/host/src/routing_host/tests/late_affinity_send.rs
++++ b/lib/router/host/src/routing_host/tests/late_affinity_send.rs
+@@ -27,6 +27,7 @@
+     tcp::{client::TcpClient, server::TcpStreamServer},
+ };
+ use dynamo_slot_tracker::SequenceRequest;
++use tokio::io::{AsyncReadExt, AsyncWriteExt};
+ use tokio::sync::Notify;
+ 
+ const QUEUE_BLOCKER: &str = "fixture-queue-blocker";
+@@ -144,19 +145,40 @@
+         let request: PreprocessedRequest = control.payload_codec.decode(&message.data)?;
+         let rank = rank_from_payload(&request)?;
+         if let Some(parent) = control.metadata.get(TEST_BOOKING_PARENT) {
+-            let bookings = self.booking_trace.lock();
+-            let [declined, replacement] = bookings.as_slice() else {
+-                anyhow::bail!("expected the declined and replacement booking at worker entry");
+-            };
+             let scheduler = self.chooser.selection.scheduler();
+-            let observation = EnqueuedBooking {
+-                offer: control.id.clone(),
+-                instance_id: self.instance,
+-                rank,
+-                parent_attempt: parent.clone(),
+-                declined_live: scheduler.has_booking(declined),
+-                replacement_live: scheduler.has_booking(replacement),
++            let observation = {
++                let bookings = self.booking_trace.lock();
++                let [declined, replacement] = bookings.as_slice() else {
++                    anyhow::bail!("expected the declined and replacement booking at worker entry");
++                };
++                EnqueuedBooking {
++                    offer: control.id.clone(),
++                    instance_id: self.instance,
++                    rank,
++                    parent_attempt: parent.clone(),
++                    declined_live: scheduler.has_booking(declined),
++                    replacement_live: scheduler.has_booking(replacement),
++                }
+             };
++            if let Ok(port) = std::env::var("DYNO_LEAN_TEST_ENGINE_PORT") {
++                let mut engine = tokio::net::TcpStream::connect((
++                    std::net::Ipv4Addr::LOCALHOST,
++                    port.parse::<u16>()?,
++                ))
++                .await?;
++                let payload = serde_json::json!({
++                    "worker": &observation,
++                    "prompt": request.token_ids.as_ref(),
++                });
++                engine.write_all(&serde_json::to_vec(&payload)?).await?;
++                engine.write_all(b"\n").await?;
++                anyhow::ensure!(engine.read_u8().await? == b'1', "engine run failed");
++                let bookings = self.booking_trace.lock();
++                anyhow::ensure!(
++                    !scheduler.has_booking(&bookings[0]) && scheduler.has_booking(&bookings[1]),
++                    "the home booking must still own the request after engine completion"
++                );
++            }
+             anyhow::ensure!(self.enqueue.lock().unwrap().replace(observation).is_none());
+         }
+         self.delivered.lock().unwrap().push(Delivery {

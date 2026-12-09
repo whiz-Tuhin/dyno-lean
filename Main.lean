@@ -3,6 +3,7 @@ import DynamoVerification.GeneratedKvRead
 import DynamoVerification.GeneratedKvcrJournal
 import DynamoVerification.GeneratedLifecycle
 import DynamoVerification.KvcrGuardFailover
+import DynamoVerification.AffinityEngineAncestry
 
 open Lean DynamoVerification.Artifact
 
@@ -20,6 +21,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-affinity-http-crossover <receipt.json> | dyno-lean check-affinity-dispatch-load <receipt.json>" ++
   " | dyno-lean check-affinity-home-recovery <receipt.json> | dyno-lean check-affinity-home-tracking <receipt.json>" ++
   " | dyno-lean check-affinity-transport-boundary <receipt.json>" ++
+  " | dyno-lean check-affinity-engine-ancestry <receipt.json>" ++
   " | dyno-lean check-decode-wait-audit <receipt.json> | dyno-lean check-serving-trace-tail <receipt.json>" ++
   " | dyno-lean check-prefill-pool-timing <receipt.json>" ++
   " | dyno-lean check-prefill-gpu-timing <receipt.json>" ++
@@ -141,6 +143,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-affinity-home-recovery", path] => return (← readArtifact path).map checkAffinityHomeRecovery
   | ["check-affinity-home-tracking", path] => return (← readArtifact path).map checkAffinityHomeTracking
   | ["check-affinity-transport-boundary", path] => return (← readArtifact path).map checkAffinityTransportBoundary
+  | ["check-affinity-engine-ancestry", path] =>
+    return (← readArtifact path).map DynamoVerification.AffinityEngineAncestry.check
   | ["check-affinity-calibration", path] => return (← readArtifact path).map checkAffinityCalibration
   | ["check-affinity-http-crossover", path] => return (← readArtifact path).map checkAffinityHttpCrossover
   | ["check-affinity-wheel-readback", architecture, path] =>

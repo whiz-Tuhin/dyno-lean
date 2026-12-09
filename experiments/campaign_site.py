@@ -1384,6 +1384,17 @@ def snapshot(state: Path) -> dict:
                         and declined.get("reason") == "affinity_replacement_booking_ancestry_mismatch"):
                     status += " · Lean checked the live home booking at TCP queue and worker entry"
                     evidence = ancestry_receipt
+                    engine_receipt = "deepseek-v41-affinity-engine-bridge.json"
+                    engine = read(campaign_dashboard.RESULTS / engine_receipt)
+                    runs = engine.get("runs", [])
+                    if (engine.get("kind") == "affinity-engine-bridge-qualification"
+                            and engine.get("dynamoSourceRevision") == ancestry.get("dynamoSourceRevision")
+                            and [(row.get("case"), row.get("leanVerdict", {}).get("status")) for row in runs]
+                            == [("replacementParent", "accepted"), ("staleParent", "rejected"),
+                                ("staleParent", "rejected"), ("replacementParent", "accepted")]
+                            and all(row.get("outputTokens") == runs[0].get("outputTokens") for row in runs)):
+                        status += " · native CPU vLLM queued and issued both valid bookings · two stale parents rejected with identical tokens"
+                        evidence = engine_receipt
         else:
             status = (f"{details['stalePeerSends']} stale peer sends in {details['freshStarts']} native fixture starts "
                       "· home became idle after stream association · live frequency unknown")

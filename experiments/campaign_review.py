@@ -75,7 +75,8 @@ AREA_PRIORITY = {
                 "generated-slot-routing",
                 "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
                 "glm-prefill-pool-timing-qualification",
-                "deepseek-v41-affinity-booking-ancestry", "deepseek-v41-affinity-transport-tcp-delivery",
+                "deepseek-v41-affinity-engine-bridge", "deepseek-v41-affinity-booking-ancestry",
+                "deepseek-v41-affinity-transport-tcp-delivery",
                 "deepseek-v41-affinity-transport-fence-http-cpu",
                 "deepseek-v41-affinity-transport-fence",
                 "deepseek-v41-affinity-transport-boundary",
@@ -233,6 +234,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-v41-affinity-dispatch-load.json",
         "deepseek-v41-affinity-transport-boundary.json",
         "deepseek-v41-affinity-booking-ancestry.json",
+        "deepseek-v41-affinity-engine-bridge.json",
         "deepseek-v41-affinity-transport-tcp-delivery.json", "deepseek-v41-affinity-transport-fence.json",
         "deepseek-v41-affinity-transport-fence-http-cpu.json",
         "deepseek-v41-affinity-home-recovery.json",
@@ -400,6 +402,10 @@ def receipt_summary(path: Path) -> dict:
     if path.name == "kvcr-guard-layout-cache-screen.json":
         summary.update(fullCoreStateMatches=record["fullCoreStateMatches"],
                        upstreamUnitTests=record["upstreamUnitTests"])
+    if record.get("kind") == "affinity-engine-bridge-qualification":
+        summary.update(vllmVersion=record["vllmVersion"], negativeControls=record["negativeControls"],
+                       bookingChecks=[(row["case"], row["leanVerdict"]["reason"]) for row in record["runs"]],
+                       engineScope=record["scope"])
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
                        workspaceFixtureVerdict=record.get("workspaceFixtureVerdict"),
