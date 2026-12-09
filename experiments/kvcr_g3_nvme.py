@@ -11,6 +11,7 @@ import math
 import mmap
 import os
 import platform
+import random
 import statistics
 import struct
 import subprocess
@@ -31,6 +32,8 @@ parser.add_argument(
 parser.add_argument("--pairs", type=int, default=10)
 parser.add_argument("--keys", type=int, default=31, help="Number of recovered keys read in each delivery")
 parser.add_argument("--queue-depth", type=int, default=1, help="Maximum simultaneous public deliveries")
+parser.add_argument("--slot-order", choices=("linear", "permuted"), default="linear")
+parser.add_argument("--slot-seed", type=int, default=0)
 parser.add_argument(
     "--rounds",
     type=int,
@@ -234,7 +237,10 @@ with (
         multiplier = 53 if math.gcd(53, num_slots) == 1 else num_slots - 1
         for i, key in enumerate(keys):
             # Coprime multiplier permutes all slots, including offsets across stripes.
-            slots = tuple(((i * layers + j) * multiplier) % num_slots for j in range(layers))
+            slots = list(((i * layers + j) * multiplier) % num_slots for j in range(layers))
+            if args.slot_order == "permuted":
+                random.Random(args.slot_seed + i).shuffle(slots)
+            slots = tuple(slots)
             records[key] = _BlockRecord(g3=local_disk._G3Residency(layout, slots))
             for j, slot in enumerate(slots):
                 payload = expected[j][i * page : (i + 1) * page]
@@ -380,6 +386,9 @@ receipt = {
     "oDirectConfirmed": True,
     "pollSleepSeconds": 0.00005,
     "probe": f"{pages} recovered keys; one distinct {page}-byte layer per key, 64 layers per key, three stripes",
+    "slotOrder": args.slot_order,
+    "slotSeed": args.slot_seed,
+    "runnerSha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
     "keys": pages,
     "layers": layers,
     "pageBytes": page,

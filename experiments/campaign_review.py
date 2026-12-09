@@ -294,9 +294,11 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-guard-layout-unique-hashes.json",
         "kvcr-guard-unique-hashes-stock-control.json",
         "kvcr-guard-layout-cache-screen.json",
+        "kvcr-guard-wake-screen.json",
         "kvcr-g3-sparse-read.json",
         "kvcr-g3-native-nvme.json",
         "kvcr-g3-nvme-depth.json",
+        "kvcr-g3-nvme-locality.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
         "kvcr-peer-single-piece-native-ucx.json",
@@ -412,6 +414,9 @@ def receipt_summary(path: Path) -> dict:
                        leanVerdict=record["leanVerdict"]["status"])
         if "routerHashMode" in record:
             summary["routerHashMode"] = record["routerHashMode"]
+    if record.get("kind") == "kvcr-guard-wake-screen":
+        summary.update(leanVerdict=record["leanVerdict"], eventfdRuns=record["eventfdRuns"],
+                       shortWait=record["shortWait"], scope=record["scope"])
     if record.get("kind") == "kvcr-g3-sparse-read":
         summary.update(scope=record["primary"]["boundary"], checks=record["checks"],
                        primary=record["primary"]["summary"], repeat=record["repeat"]["summary"],
@@ -436,6 +441,14 @@ def receipt_summary(path: Path) -> dict:
                                    "stockThroughputDriftPct": run["comparison"]["AA"]["verifiedBytesPerSecond"]["medianPairedPct"]}
                                   for run in record["crossovers"]],
                        negativeControls=list(record["negativeControls"]))
+    if record.get("kind") == "kvcr-g3-nvme-locality-screen":
+        summary.update(scope=record["scope"], totals=record["totals"],
+                       localities={name: {arm: {q: cell[arm]["deliverToCompletion_" + q]["medianPairedPct"]
+                                                  for q in ("p50", "p95")}
+                                          for arm in ("AA", "AB")}
+                                   for name, cell in record["results"].items()},
+                       leanAccepts=sum(row["status"] == "accepted"
+                                       for row in record["validation"]["leanChecker"]["verdicts"]))
     if record.get("kind") == "kvcr-peer-partial-claims-native-comparison":
         summary.update(leanVerdict=record["leanVerdict"]["status"], cases=record["leanVerdict"]["details"],
                        negativeControls=list(record["negativeControls"]))

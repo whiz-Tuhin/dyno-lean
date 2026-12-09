@@ -449,6 +449,8 @@ flowchart TD
 
 **What Lean contributed.** The qualification numbers come from native request, worker-role and counter checks. Lean's request and attempt rules are used in the comparative runs that build on these paths. The smoke answers whether real data moved, which is a prerequisite for testing how much time or recomputation it saves. [NIXL receipt](experiments/results/gb300-nixl-smoke-4081466.json) · [KVCR receipt](experiments/results/gb300-kvcr-smoke-4081304.json)
 
+KVCR also has its own recovery tests. Think of the journal as a list of cache changes and the Guard as the standby that copies that list. It checks the list every millisecond while a worker owns the pool. We measured what happens when the writer rings a Linux notification counter after adding a record. Lean generated a schedule in which a writer decides it can skip the signal just as the Guard finishes its last check. The real journal replay showed that the new record had arrived while the Guard's notification probe still saw nothing. The matched CPU experiment measures how much sooner the Guard can copy that record with a signal. [Sequence diagram and results](experiments/KVCR-CAMPAIGN.md#waking-the-recovery-guard)
+
 ## One-turn session routing
 
 When a conversation returns to the same worker, that worker may still have its prompt cache. A busy worker can make the request wait long enough that a peer would reach the first token sooner. Keep the conversation’s home worker recorded throughout the request. If an exception qualifies, send this turn to the peer and return the following turn to the home worker.

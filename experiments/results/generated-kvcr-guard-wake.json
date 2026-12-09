@@ -1,0 +1,1252 @@
+{
+  "kind": "kvcr-guard-wake-captures",
+  "rows": [
+    {
+      "appliedRecords": [
+        "seed",
+        "gap"
+      ],
+      "duplicateApplications": 0,
+      "eventfdDrains": [
+        1,
+        1
+      ],
+      "events": [
+        {
+          "actor": "resetter",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "reset-journal",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-seed",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "notify-seed",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "seed"
+          ],
+          "consumed": 48,
+          "event": "guard-poll-seed",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "guard-final-drain-empty",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "set-writer-consumed-snapshot-stale",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "publish-gap",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "policy-notify-gap",
+          "eventfdCounter": 1,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "wait-probe",
+          "eventfdCounter": 1,
+          "published": 96,
+          "waitResult": "eventfd"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "gap"
+          ],
+          "consumed": 96,
+          "event": "guard-poll-gap",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        }
+      ],
+      "finalConsumed": 96,
+      "finalEventfdCounter": 0,
+      "finalPublished": 96,
+      "notificationDrops": 0,
+      "notificationWrites": 2,
+      "plan": {
+        "actions": [
+          "reset-journal",
+          "publish-seed",
+          "notify-seed",
+          "drain-eventfd-before-poll",
+          "guard-poll-seed",
+          "guard-final-drain-empty",
+          "set-writer-consumed-snapshot-stale",
+          "publish-gap",
+          "policy-notify-gap",
+          "wait-probe",
+          "drain-eventfd-before-poll",
+          "guard-poll-gap"
+        ],
+        "caseId": "kvcr-guard-wake-final-drain-gap-unconditional-notify",
+        "expectedReject": false,
+        "frameBytes": 48,
+        "kind": "kvcr-guard-wake-test",
+        "notificationPolicy": "unconditional-notify",
+        "scenario": "final-drain-gap",
+        "schemaVersion": 1,
+        "staleWriterConsumedSnapshot": 0
+      },
+      "pollCount": 3
+    },
+    {
+      "appliedRecords": [
+        "seed"
+      ],
+      "duplicateApplications": 0,
+      "eventfdDrains": [
+        1
+      ],
+      "events": [
+        {
+          "actor": "resetter",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "reset-journal",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-seed",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "notify-seed",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "seed"
+          ],
+          "consumed": 48,
+          "event": "guard-poll-seed",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "guard-final-drain-empty",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "set-writer-consumed-snapshot-stale",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "publish-gap",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "policy-notify-gap",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "wait-probe",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "would_block"
+        }
+      ],
+      "finalConsumed": 48,
+      "finalEventfdCounter": 0,
+      "finalPublished": 96,
+      "notificationDrops": 0,
+      "notificationWrites": 1,
+      "plan": {
+        "actions": [
+          "reset-journal",
+          "publish-seed",
+          "notify-seed",
+          "drain-eventfd-before-poll",
+          "guard-poll-seed",
+          "guard-final-drain-empty",
+          "set-writer-consumed-snapshot-stale",
+          "publish-gap",
+          "policy-notify-gap",
+          "wait-probe"
+        ],
+        "caseId": "kvcr-guard-wake-final-drain-gap-cursor-equality-hint",
+        "expectedReject": true,
+        "frameBytes": 48,
+        "kind": "kvcr-guard-wake-test",
+        "notificationPolicy": "cursor-equality-hint",
+        "scenario": "final-drain-gap",
+        "schemaVersion": 1,
+        "staleWriterConsumedSnapshot": 0
+      },
+      "pollCount": 2
+    },
+    {
+      "appliedRecords": [
+        "seed",
+        "gap"
+      ],
+      "duplicateApplications": 0,
+      "eventfdDrains": [
+        1,
+        0
+      ],
+      "events": [
+        {
+          "actor": "resetter",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "reset-journal",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-seed",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "notify-seed",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "seed"
+          ],
+          "consumed": 48,
+          "event": "guard-poll-seed",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "guard-final-drain-empty",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "set-writer-consumed-snapshot-stale",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "publish-gap",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "policy-notify-gap",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "wait-probe",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "timeout"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 48,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "gap"
+          ],
+          "consumed": 96,
+          "event": "guard-poll-gap",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        }
+      ],
+      "finalConsumed": 96,
+      "finalEventfdCounter": 0,
+      "finalPublished": 96,
+      "notificationDrops": 1,
+      "notificationWrites": 1,
+      "plan": {
+        "actions": [
+          "reset-journal",
+          "publish-seed",
+          "notify-seed",
+          "drain-eventfd-before-poll",
+          "guard-poll-seed",
+          "guard-final-drain-empty",
+          "set-writer-consumed-snapshot-stale",
+          "publish-gap",
+          "policy-notify-gap",
+          "wait-probe",
+          "drain-eventfd-before-poll",
+          "guard-poll-gap"
+        ],
+        "caseId": "kvcr-guard-wake-final-drain-gap-dropped-hint-timeout",
+        "expectedReject": false,
+        "frameBytes": 48,
+        "kind": "kvcr-guard-wake-test",
+        "notificationPolicy": "dropped-hint-timeout",
+        "scenario": "final-drain-gap",
+        "schemaVersion": 1,
+        "staleWriterConsumedSnapshot": 0
+      },
+      "pollCount": 3
+    },
+    {
+      "appliedRecords": [
+        "a",
+        "b"
+      ],
+      "duplicateApplications": 0,
+      "eventfdDrains": [
+        3,
+        0
+      ],
+      "events": [
+        {
+          "actor": "resetter",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "reset-journal",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-a",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "notify-a",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-b",
+          "eventfdCounter": 1,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "policy-notify-b",
+          "eventfdCounter": 2,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "inject-stale-notification",
+          "eventfdCounter": 3,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "a",
+            "b"
+          ],
+          "consumed": 96,
+          "event": "guard-poll-batch",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 96,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 96,
+          "event": "guard-poll-empty",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        }
+      ],
+      "finalConsumed": 96,
+      "finalEventfdCounter": 0,
+      "finalPublished": 96,
+      "notificationDrops": 0,
+      "notificationWrites": 3,
+      "plan": {
+        "actions": [
+          "reset-journal",
+          "publish-a",
+          "notify-a",
+          "publish-b",
+          "policy-notify-b",
+          "inject-stale-notification",
+          "drain-eventfd-before-poll",
+          "guard-poll-batch",
+          "drain-eventfd-before-poll",
+          "guard-poll-empty"
+        ],
+        "caseId": "kvcr-guard-wake-coalesced-stale-unconditional-notify",
+        "expectedReject": false,
+        "frameBytes": 48,
+        "kind": "kvcr-guard-wake-test",
+        "notificationPolicy": "unconditional-notify",
+        "scenario": "coalesced-stale",
+        "schemaVersion": 1,
+        "staleWriterConsumedSnapshot": 0
+      },
+      "pollCount": 2
+    },
+    {
+      "appliedRecords": [
+        "a",
+        "b"
+      ],
+      "duplicateApplications": 0,
+      "eventfdDrains": [
+        2,
+        0
+      ],
+      "events": [
+        {
+          "actor": "resetter",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "reset-journal",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-a",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "notify-a",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-b",
+          "eventfdCounter": 1,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "policy-notify-b",
+          "eventfdCounter": 1,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "inject-stale-notification",
+          "eventfdCounter": 2,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "a",
+            "b"
+          ],
+          "consumed": 96,
+          "event": "guard-poll-batch",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 96,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 96,
+          "event": "guard-poll-empty",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        }
+      ],
+      "finalConsumed": 96,
+      "finalEventfdCounter": 0,
+      "finalPublished": 96,
+      "notificationDrops": 0,
+      "notificationWrites": 2,
+      "plan": {
+        "actions": [
+          "reset-journal",
+          "publish-a",
+          "notify-a",
+          "publish-b",
+          "policy-notify-b",
+          "inject-stale-notification",
+          "drain-eventfd-before-poll",
+          "guard-poll-batch",
+          "drain-eventfd-before-poll",
+          "guard-poll-empty"
+        ],
+        "caseId": "kvcr-guard-wake-coalesced-stale-cursor-equality-hint",
+        "expectedReject": false,
+        "frameBytes": 48,
+        "kind": "kvcr-guard-wake-test",
+        "notificationPolicy": "cursor-equality-hint",
+        "scenario": "coalesced-stale",
+        "schemaVersion": 1,
+        "staleWriterConsumedSnapshot": 0
+      },
+      "pollCount": 2
+    },
+    {
+      "appliedRecords": [
+        "a",
+        "b"
+      ],
+      "duplicateApplications": 0,
+      "eventfdDrains": [
+        2,
+        0
+      ],
+      "events": [
+        {
+          "actor": "resetter",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "reset-journal",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-a",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "notify-a",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-b",
+          "eventfdCounter": 1,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "policy-notify-b",
+          "eventfdCounter": 1,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "inject-stale-notification",
+          "eventfdCounter": 2,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "a",
+            "b"
+          ],
+          "consumed": 96,
+          "event": "guard-poll-batch",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 96,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 96,
+          "event": "guard-poll-empty",
+          "eventfdCounter": 0,
+          "published": 96,
+          "waitResult": "none"
+        }
+      ],
+      "finalConsumed": 96,
+      "finalEventfdCounter": 0,
+      "finalPublished": 96,
+      "notificationDrops": 1,
+      "notificationWrites": 2,
+      "plan": {
+        "actions": [
+          "reset-journal",
+          "publish-a",
+          "notify-a",
+          "publish-b",
+          "policy-notify-b",
+          "inject-stale-notification",
+          "drain-eventfd-before-poll",
+          "guard-poll-batch",
+          "drain-eventfd-before-poll",
+          "guard-poll-empty"
+        ],
+        "caseId": "kvcr-guard-wake-coalesced-stale-dropped-hint-timeout",
+        "expectedReject": false,
+        "frameBytes": 48,
+        "kind": "kvcr-guard-wake-test",
+        "notificationPolicy": "dropped-hint-timeout",
+        "scenario": "coalesced-stale",
+        "schemaVersion": 1,
+        "staleWriterConsumedSnapshot": 0
+      },
+      "pollCount": 2
+    },
+    {
+      "appliedRecords": [
+        "new"
+      ],
+      "duplicateApplications": 0,
+      "eventfdDrains": [
+        1,
+        1
+      ],
+      "events": [
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-old",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "notify-old",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "resetter",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "reset-journal",
+          "eventfdCounter": 1,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "guard-poll-empty",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-new",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "policy-notify-new",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "wait-probe",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "eventfd"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "new"
+          ],
+          "consumed": 48,
+          "event": "guard-poll-new",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        }
+      ],
+      "finalConsumed": 48,
+      "finalEventfdCounter": 0,
+      "finalPublished": 48,
+      "notificationDrops": 0,
+      "notificationWrites": 2,
+      "plan": {
+        "actions": [
+          "publish-old",
+          "notify-old",
+          "reset-journal",
+          "drain-eventfd-before-poll",
+          "guard-poll-empty",
+          "publish-new",
+          "policy-notify-new",
+          "wait-probe",
+          "drain-eventfd-before-poll",
+          "guard-poll-new"
+        ],
+        "caseId": "kvcr-guard-wake-reset-unconditional-notify",
+        "expectedReject": false,
+        "frameBytes": 48,
+        "kind": "kvcr-guard-wake-test",
+        "notificationPolicy": "unconditional-notify",
+        "scenario": "reset",
+        "schemaVersion": 1,
+        "staleWriterConsumedSnapshot": 0
+      },
+      "pollCount": 2
+    },
+    {
+      "appliedRecords": [
+        "new"
+      ],
+      "duplicateApplications": 0,
+      "eventfdDrains": [
+        1,
+        1
+      ],
+      "events": [
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-old",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "notify-old",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "resetter",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "reset-journal",
+          "eventfdCounter": 1,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "guard-poll-empty",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-new",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "policy-notify-new",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "wait-probe",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "eventfd"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "new"
+          ],
+          "consumed": 48,
+          "event": "guard-poll-new",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        }
+      ],
+      "finalConsumed": 48,
+      "finalEventfdCounter": 0,
+      "finalPublished": 48,
+      "notificationDrops": 0,
+      "notificationWrites": 2,
+      "plan": {
+        "actions": [
+          "publish-old",
+          "notify-old",
+          "reset-journal",
+          "drain-eventfd-before-poll",
+          "guard-poll-empty",
+          "publish-new",
+          "policy-notify-new",
+          "wait-probe",
+          "drain-eventfd-before-poll",
+          "guard-poll-new"
+        ],
+        "caseId": "kvcr-guard-wake-reset-cursor-equality-hint",
+        "expectedReject": false,
+        "frameBytes": 48,
+        "kind": "kvcr-guard-wake-test",
+        "notificationPolicy": "cursor-equality-hint",
+        "scenario": "reset",
+        "schemaVersion": 1,
+        "staleWriterConsumedSnapshot": 0
+      },
+      "pollCount": 2
+    },
+    {
+      "appliedRecords": [
+        "new"
+      ],
+      "duplicateApplications": 0,
+      "eventfdDrains": [
+        1,
+        0
+      ],
+      "events": [
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-old",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "notify-old",
+          "eventfdCounter": 1,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "resetter",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "reset-journal",
+          "eventfdCounter": 1,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "guard-poll-empty",
+          "eventfdCounter": 0,
+          "published": 0,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "publish-new",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "writer",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "policy-notify-new",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "wait-probe",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "timeout"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [],
+          "consumed": 0,
+          "event": "drain-eventfd-before-poll",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        },
+        {
+          "actor": "guard",
+          "appliedRecords": [
+            "new"
+          ],
+          "consumed": 48,
+          "event": "guard-poll-new",
+          "eventfdCounter": 0,
+          "published": 48,
+          "waitResult": "none"
+        }
+      ],
+      "finalConsumed": 48,
+      "finalEventfdCounter": 0,
+      "finalPublished": 48,
+      "notificationDrops": 1,
+      "notificationWrites": 1,
+      "plan": {
+        "actions": [
+          "publish-old",
+          "notify-old",
+          "reset-journal",
+          "drain-eventfd-before-poll",
+          "guard-poll-empty",
+          "publish-new",
+          "policy-notify-new",
+          "wait-probe",
+          "drain-eventfd-before-poll",
+          "guard-poll-new"
+        ],
+        "caseId": "kvcr-guard-wake-reset-dropped-hint-timeout",
+        "expectedReject": false,
+        "frameBytes": 48,
+        "kind": "kvcr-guard-wake-test",
+        "notificationPolicy": "dropped-hint-timeout",
+        "scenario": "reset",
+        "schemaVersion": 1,
+        "staleWriterConsumedSnapshot": 0
+      },
+      "pollCount": 2
+    }
+  ],
+  "schemaVersion": 1,
+  "source": {
+    "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+    "sources": {
+      "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6",
+      "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a"
+    }
+  }
+}

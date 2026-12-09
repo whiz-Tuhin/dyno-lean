@@ -203,6 +203,12 @@ Set `--queue-depth 4` or `--queue-depth 16` on the NVMe runner. Each line of the
 
 The current vLLM connector uses whole-row descriptors and supplies a useful control. The experimental SGLang direct linker documents layer-wise delivery from DRAM. Reaching this G3 path from the linker requires a test that spills a layer to G3, reads it after G2 eviction, and observes the G3 byte counter. The published quickstart exercises the DRAM path. [KVCR vLLM quickstart](https://github.com/ai-dynamo/kvcr/blob/4efd043359cfa6971125f105cb4a8604c7a28479/docs/quick-start-vllm.md) · [KVCR SGLang quickstart](https://github.com/ai-dynamo/kvcr/blob/4efd043359cfa6971125f105cb4a8604c7a28479/docs/quick-start-sglang.md)
 
+### Does physical locality explain depth four?
+
+We preserved the same logical layer requests and permuted the physical NVMe slots for each key. Each shape used four matched pairs, two layout seeds, and separate stock-versus-stock controls. With 31 keys and four deliveries in flight, completion p50 moved **+4.26%** in the original fixed-stride layout and **−3.15%** with independently shuffled slots per key. The p95 estimates moved **−7.39%** and **−6.62%**. At depth 16, completion p50 improved **38.04%** and **39.32%**. The small depth-four experiment still leaves the serving benefit open. Lean accepted all eight ledgers, covering **4,096 verified deliveries** and **520,093,696 bytes** corroborated by physical read counters. [Locality evidence](results/kvcr-g3-nvme-locality.json)
+
+The pinned SGLang linker permits four outstanding deliveries and its lookup accepts warm DRAM and remote G2. Adding sparse G3 requires more than enabling the disk backend. Its confirmation currently stages other local keys into G2 with a full-layout fetch. A direct disk fixture needs to preserve the local G3 residency through confirmation so that per-layer delivery actually reaches disk. [Linker lookup](https://github.com/linhu-nv/sglang/blob/b671a0a1e306e9da44313dccf36a458ccd304ded/python/sglang/srt/mem_cache/storage/kvcr/kvcr_direct_linker.py#L554-L568) · [Confirmation](https://github.com/linhu-nv/sglang/blob/b671a0a1e306e9da44313dccf36a458ccd304ded/python/sglang/srt/mem_cache/storage/kvcr/kvcr_direct_linker.py#L644-L678) · [Delivery window](https://github.com/linhu-nv/sglang/blob/b671a0a1e306e9da44313dccf36a458ccd304ded/python/sglang/srt/mem_cache/storage/kvcr/kvcr_direct_linker.py#L1018-L1041)
+
 ```sh
 <kvcr-venv>/bin/python -B experiments/kvcr_g3_sparse_screen.py <stock> <g3-candidate> \
   --cpu 14 --comparison AB --output /tmp/kvcr-g3-ab.json
@@ -213,13 +219,54 @@ UCX_TLS=self,tcp UCX_NET_DEVICES=lo <kvcr-venv>/bin/python -B \
   --storage-root <ext4-nvme-scratch> --cpus 14 15 16 --output /tmp/kvcr-g3-nvme.json
 ```
 
+## Waking the recovery Guard
+
+While a primary holds the pool, the standby Guard usually waits up to one millisecond before looking for new journal records. The writer can finish a record just after the Guard starts this wait. An `eventfd` is a Linux counter that a writer can increment after it commits a record. The counter remains readable until the Guard drains it, including when the writer signals just before the Guard enters the wait. Multiple signals can accumulate in one counter read. The shared journal cursor still determines which records are committed.
+
+```mermaid
+sequenceDiagram
+    participant W as Primary writer
+    participant J as Shared journal
+    participant E as Linux eventfd
+    participant G as Recovery Guard
+    W->>J: Publish the complete record
+    W->>E: Increment the counter
+    E-->>G: Wake immediately or stay readable
+    G->>E: Read and clear the counter
+    G->>J: Check and apply committed records
+    Note over J,G: A timeout also checks the journal if the signal is lost
+```
+
+We first tested a smaller [production-code patch](patches/kvcr-guard-short-wait.patch) that polls sooner after a partial drain. Clustered p95 improved **7.25%**, below the **20%** gate, and isolated p95 increased **2.73%**. The candidate stays on its experimental branch. All 80 KVCR Guard, journal, protocol, and integration tests passed on that branch.
+
+The [eventfd fixture](kvcr_guard_poll.py) uses two CPU-pinned processes, actual shared KVCR journal mappings, the production Guard command loop, and its recovery mirror. It signals after every publication and keeps the existing one-millisecond timeout as fallback. The fixture changes the wait primitive and runs without control commands or a live lease. Both runs used the same KVCR revision with six alternating pairs per workload and a stock-versus-stock control. All **64,512 records** across those two runs and their controls were applied exactly once in order, with matching decoded records and drained cursors.
+
+| Arrival pattern | Primary p95 | Repeat p95 | Median paired change across both runs |
+| --- | ---: | ---: | ---: |
+| Isolated records | 1.056 → 0.127 ms | 1.045 → 0.363 ms | −88.15%, −64.67% |
+| Trains of 12 | 1.052 → 0.075 ms | 1.046 → 0.076 ms | −92.95%, −92.73% |
+| Bursts of 64 | 1.205 → 1.010 ms | 1.230 → 1.000 ms | −17.07%, −35.70% |
+
+The timer covers entry to `RecoveryJournal.publish` through application to the Guard's mirror. The paired p95 percentages are the median of changes within each pair. Isolated stock-control p95 moved −6.65% and −4.21%. Bursts had wider variation. Producer wall times were noisy in the stock control, so a sustained matched run must establish syscall cost and throughput before considering a default change. [Recorded pairs and raw ledger digest](results/kvcr-guard-wake-screen.json)
+
+**What Lean contributed.** Lean generated nine schedules and checked real cursor, counter, record-application, and timeout observations. In the problematic schedule, the writer remembers an older consumed cursor, the Guard drains the last record, and the writer commits the next one. A policy that signals only when its remembered cursor says the journal was empty skips that signal. The Guard's notification-only probe blocks even though the journal has a committed record. The same replay showed that timeout polling recovered a commit whose notification was deliberately lost, coalesced signals applied each record once, and a stale signal after a quiescent reset could not make the old record reappear. [Lean oracle](../DynamoVerification/GeneratedKvcrGuardWake.lean) · [Native replay](generated_kvcr_guard_wake.py) · [Raw case captures](results/generated-kvcr-guard-wake.json)
+
+The production protocol still needs a way to hand the descriptor to a compatible writer, service control commands alongside journal events, and retire the descriptor with the correct lease. The next experiment should measure writer thread CPU per published record and exercise real release, peer progress, and promotion while commands and notifications compete.
+
+```sh
+<kvcr-venv>/bin/python -B -m experiments.kvcr_guard_poll <stock> <stock> \
+  --eventfd --cpus 14 15 --pairs 6
+<kvcr-venv>/bin/python -B -m experiments.generated_kvcr_guard_wake \
+  --kvcr-source <stock> --output /tmp/kvcr-wake-captures.json
+```
+
 ## Next experiments
 
 | Experiment | What Dyno-Lean checks | What we measure |
 | --- | --- | --- |
 | Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Profile the remaining index adoption cost after the unique-hash holdout. A ≥5% paired improvement on a caught-up Guard is the bar for a recovery-latency claim. |
 | Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
-| Guard wakeup | Recovery batches yield to pending control commands. A notified guard cannot miss committed work when it goes to sleep. | Publish-to-mirror delay and guard CPU at idle, with single arrivals, and in bursts. |
+| Guard wakeup | The journal remains authoritative across a missed signal, a stale count, and reset. The next production replay must check command priority and per-lease descriptor cleanup. | The local fixture shows lower publish-to-mirror delay. Measure sustained publisher CPU and command, death, and promotion tails with production descriptor handoff. |
 | Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Attribute the local TCP tail to source claim, transport progress, and completion separately. Require ≥5% lower paired p95 on the target workload before a serving trial. |
 | G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. A concurrent delivery owns its destination until its bytes are verified. | Qualify an engine adapter that issues sparse G3 reads, then compare its TTFT and goodput at matched offered load. The SSD comparison now covers up to 16 simultaneous public deliveries. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |

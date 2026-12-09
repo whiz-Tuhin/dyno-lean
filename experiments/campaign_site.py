@@ -202,6 +202,35 @@ def kvcr_failover_snapshot() -> dict | None:
                               "candidate": p50["otherMedianNs"] / 1e6, "change": p50["medianPairedPct"],
                               "note": f"Verified throughput improved {throughput:.1f}% and {repeated:.1f}% in two runs.",
                               **recorded_receipt(depth_name)})
+    locality_name = "kvcr-g3-nvme-locality.json"
+    locality = campaign_dashboard.read_json(campaign_dashboard.RESULTS / locality_name)
+    validation = locality.get("validation", {})
+    verdicts = validation.get("leanChecker", {}).get("verdicts", [])
+    if (locality.get("kind") == "kvcr-g3-nvme-locality-screen"
+            and validation.get("pythonGeometry", {}).get("status") == "passed"
+            and len(verdicts) == 8 and all(row.get("status") == "accepted" for row in verdicts)):
+        layout = locality["results"]
+        p50 = layout["q16_permuted"]["AB"]["deliverToCompletion_p50"]
+        shallow = [layout[cell]["AB"]["deliverToCompletion_p50"]["medianPairedPct"]
+                   for cell in ("q4_linear", "q4_permuted")]
+        followups.append({"title": "Sparse G3 reads with shuffled NVMe slots", "stage": "31-key p50 with 16 in flight",
+                          "unit": "ms", "stock": p50["stockMedian"] / 1e6, "candidate": p50["otherMedian"] / 1e6,
+                          "change": p50["medianPairedPct"],
+                          "note": f"At the SGLang-sized depth of four, median changes were {shallow[0]:+.1f}% and "
+                                  f"{shallow[1]:+.1f}% across the two layouts.",
+                          **recorded_receipt(locality_name)})
+    wake_name = "kvcr-guard-wake-screen.json"
+    wake = campaign_dashboard.read_json(campaign_dashboard.RESULTS / wake_name)
+    if wake.get("kind") == "kvcr-guard-wake-screen" and wake.get("leanVerdict", {}).get("status") == "accepted":
+        primary, repeat = wake["eventfdRuns"]
+        p95 = primary["single"]["AB"]
+        repeated = repeat["single"]["AB"]["medianPairedPct"]
+        followups.append({"title": "Guard wakeup with eventfd", "stage": "Isolated publication to mirror p95",
+                          "unit": "ms", "stock": p95["stockMedian"] / 1e6,
+                          "candidate": p95["otherMedian"] / 1e6, "change": p95["medianPairedPct"],
+                          "note": f"Repeat {repeated:+.1f}%. Lean reproduced the lost wake in the cursor-only hint. "
+                                  "Two-process fixture with normal timeout fallback and no control traffic.",
+                          **recorded_receipt(wake_name)})
     return {"blocks": result["blocks"], "pairsPerProfile": result["pairCount"], "runs": runs,
             "controlUrl": f"{RECEIPT_ROOT}/{control_name}", "followups": followups,
             **recorded_receipt(result_name)}

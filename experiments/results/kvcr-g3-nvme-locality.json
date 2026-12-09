@@ -1,0 +1,804 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-g3-nvme-locality-screen",
+  "scope": "31-key sparse G3 public delivery; SGLang-sized queue depth 4 crossed with queue depth 16 and deterministic versus per-key permuted layer-to-slot mappings",
+  "design": {
+    "queueDepths": [
+      4,
+      16
+    ],
+    "slotOrders": {
+      "linear": "Existing coprime-stride 53 mapping from logical layer to NVMe slot; not a sequential layer-to-offset traversal.",
+      "permuted": "Same per-key physical slot set, shuffled with random.Random(slotSeed + keyIndex).shuffle."
+    },
+    "matchedSeedPairs": [
+      117,
+      919
+    ],
+    "callsPerArm": 64,
+    "pairsPerBlock": 2,
+    "abPairsPerCell": 4,
+    "aaPairsPerCell": 4,
+    "layerSequence": "(pair * 7 + (callIndex mod 64) * 17) mod 64; identical within each matched pair and accepted by Lean checker.",
+    "p95": "ceil-nearest-rank within each 64-call arm (rank 61), then paired candidate/stock percentages across four AB pairs per cell.",
+    "blockOrder": [
+      "pilot-q4-linear-117",
+      "q16-linear-117",
+      "q16-permuted-117",
+      "q4-permuted-117",
+      "q4-linear-919",
+      "q16-linear-919",
+      "q16-permuted-919",
+      "q4-permuted-919"
+    ]
+  },
+  "reproducibility": {
+    "commandTemplate": "taskset -c 20-22 /tmp/dyno-kvcr-upstream-4efd043/.venv/bin/python dyno-lean/experiments/kvcr_g3_nvme.py /tmp/dyno-kvcr-upstream-4efd043 /tmp/kvcr-g3-sparse.x8swbacH/candidate --storage-root /home/tkhare/Inference --cpus 20 21 22 --pairs 2 --keys 31 --queue-depth {depth} --slot-order {order} --slot-seed {seed} --rounds 1 --output {receipt}",
+    "receiptDirectory": "/tmp/kvcr-g3-locality-jN9Toc",
+    "blocks": [
+      {
+        "receipt": "pilot-q4-linear-117.json",
+        "queueDepth": 4,
+        "slotOrder": "linear",
+        "slotSeed": 117
+      },
+      {
+        "receipt": "q16-linear-117.json",
+        "queueDepth": 16,
+        "slotOrder": "linear",
+        "slotSeed": 117
+      },
+      {
+        "receipt": "q16-permuted-117.json",
+        "queueDepth": 16,
+        "slotOrder": "permuted",
+        "slotSeed": 117
+      },
+      {
+        "receipt": "q4-permuted-117.json",
+        "queueDepth": 4,
+        "slotOrder": "permuted",
+        "slotSeed": 117
+      },
+      {
+        "receipt": "q4-linear-919.json",
+        "queueDepth": 4,
+        "slotOrder": "linear",
+        "slotSeed": 919
+      },
+      {
+        "receipt": "q16-linear-919.json",
+        "queueDepth": 16,
+        "slotOrder": "linear",
+        "slotSeed": 919
+      },
+      {
+        "receipt": "q16-permuted-919.json",
+        "queueDepth": 16,
+        "slotOrder": "permuted",
+        "slotSeed": 919
+      },
+      {
+        "receipt": "q4-permuted-919.json",
+        "queueDepth": 4,
+        "slotOrder": "permuted",
+        "slotSeed": 919
+      }
+    ]
+  },
+  "provenance": {
+    "stockRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+    "stockSourceSha256": "dcc57859e23f19a84c461e8639348b56ba12fb551ea43423561bc17dfc3d624a",
+    "candidateSourceSha256": "9e99f6cd538a0e4512198a65b70b75d66329809080fd574518bca26767774e25",
+    "runnerPath": "/home/tkhare/Inference/dyno-lean/experiments/kvcr_g3_nvme.py",
+    "runnerSha256": "a56466e3ab4bf2a9bd89dec6f35690a16b220b01987514325db9f88e5ef00fb5",
+    "python": "3.13.18",
+    "nixlVersion": "1.5.0",
+    "kernel": "7.0.0-44-generic",
+    "storage": {
+      "ext4Device": "252:1",
+      "mountSource": "/dev/mapper/ubuntu--vg-ubuntu--lv",
+      "deviceChain": [
+        "dm-1",
+        "dm-0",
+        "nvme0n1p3",
+        "nvme0n1"
+      ],
+      "drive": {
+        "name": "nvme0n1",
+        "rota": false,
+        "model": "WD_BLACK SN850X 2000GB",
+        "tran": "nvme"
+      }
+    },
+    "cpus": {
+      "caller": 20,
+      "workers": [
+        21,
+        22
+      ]
+    },
+    "publicPath": "KVCR.deliver to matching poll_completed return; exact bytes verified immediately outside timer",
+    "directIO": true
+  },
+  "results": {
+    "q4_linear": {
+      "AB": {
+        "deliverToSubmit_p50": {
+          "unit": "ns",
+          "stockMedian": 329366.5,
+          "otherMedian": 122056.25,
+          "medianPairedPct": -63.061826045560565,
+          "pairedRangePct": [
+            -63.14058539007199,
+            -62.05632956163494
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToSubmit_p95": {
+          "unit": "ns",
+          "stockMedian": 342101.5,
+          "otherMedian": 131196.5,
+          "medianPairedPct": -61.70299449611139,
+          "pairedRangePct": [
+            -62.09199502666776,
+            -61.20004809341854
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p50": {
+          "unit": "ns",
+          "stockMedian": 2170854.75,
+          "otherMedian": 2271170.0,
+          "medianPairedPct": 4.2628853584290365,
+          "pairedRangePct": [
+            1.1776996023723285,
+            16.71889084761615
+          ],
+          "pairsFaster": 0,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p95": {
+          "unit": "ns",
+          "stockMedian": 2757553.0,
+          "otherMedian": 2493430.0,
+          "medianPairedPct": -7.389169612133839,
+          "pairedRangePct": [
+            -15.724050817237767,
+            -3.0358356528407127
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "verifiedBytesPerSecond": {
+          "unit": "bytes_per_second",
+          "stockMedian": 206966303.31012046,
+          "otherMedian": 215013034.31023213,
+          "medianPairedPct": 3.88604860690126,
+          "pairedRangePct": [
+            -2.2329819435191522,
+            6.156441647370947
+          ],
+          "pairsFaster": 1,
+          "pairCount": 4
+        }
+      },
+      "AA": {
+        "deliverToSubmit_p50": {
+          "unit": "ns",
+          "stockMedian": 332357.75,
+          "otherMedian": 331711.75,
+          "medianPairedPct": -0.5276428515596177,
+          "pairedRangePct": [
+            -1.167523693686101,
+            0.8856240768430501
+          ],
+          "pairsFaster": 2,
+          "pairCount": 4
+        },
+        "deliverToSubmit_p95": {
+          "unit": "ns",
+          "stockMedian": 343700.5,
+          "otherMedian": 342991.0,
+          "medianPairedPct": -0.16494598407882366,
+          "pairedRangePct": [
+            -1.5707698215848054,
+            0.3409359817466262
+          ],
+          "pairsFaster": 3,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p50": {
+          "unit": "ns",
+          "stockMedian": 2237648.5,
+          "otherMedian": 2148318.25,
+          "medianPairedPct": -3.754072267700187,
+          "pairedRangePct": [
+            -6.88863474307706,
+            -0.17879631970424414
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p95": {
+          "unit": "ns",
+          "stockMedian": 2551720.0,
+          "otherMedian": 2524693.0,
+          "medianPairedPct": -1.527456573816649,
+          "pairedRangePct": [
+            -4.226344946270011,
+            8.850111639259705
+          ],
+          "pairsFaster": 2,
+          "pairCount": 4
+        },
+        "verifiedBytesPerSecond": {
+          "unit": "bytes_per_second",
+          "stockMedian": 199991655.3336929,
+          "otherMedian": 207938527.68531275,
+          "medianPairedPct": 3.9412364362650054,
+          "pairedRangePct": [
+            -2.4418179912397586,
+            9.39815075246977
+          ],
+          "pairsFaster": 1,
+          "pairCount": 4
+        }
+      },
+      "abPairCount": 4,
+      "aaPairCount": 4
+    },
+    "q4_permuted": {
+      "AB": {
+        "deliverToSubmit_p50": {
+          "unit": "ns",
+          "stockMedian": 332265.25,
+          "otherMedian": 120722.5,
+          "medianPairedPct": -63.66658230460094,
+          "pairedRangePct": [
+            -63.90505466815044,
+            -63.55498236164321
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToSubmit_p95": {
+          "unit": "ns",
+          "stockMedian": 345579.0,
+          "otherMedian": 129741.0,
+          "medianPairedPct": -62.34316591956398,
+          "pairedRangePct": [
+            -62.83140903063311,
+            -62.015127211418
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p50": {
+          "unit": "ns",
+          "stockMedian": 2259680.75,
+          "otherMedian": 2259189.75,
+          "medianPairedPct": -3.152795879247811,
+          "pairedRangePct": [
+            -4.125869118795411,
+            9.00860310059155
+          ],
+          "pairsFaster": 3,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p95": {
+          "unit": "ns",
+          "stockMedian": 2637908.0,
+          "otherMedian": 2512915.0,
+          "medianPairedPct": -6.617014809375476,
+          "pairedRangePct": [
+            -19.800056114699704,
+            0.46059004981509055
+          ],
+          "pairsFaster": 3,
+          "pairCount": 4
+        },
+        "verifiedBytesPerSecond": {
+          "unit": "bytes_per_second",
+          "stockMedian": 200132585.01545814,
+          "otherMedian": 217102181.51860625,
+          "medianPairedPct": 12.182654062265673,
+          "pairedRangePct": [
+            3.1888532443469453,
+            15.526262844366956
+          ],
+          "pairsFaster": 0,
+          "pairCount": 4
+        }
+      },
+      "AA": {
+        "deliverToSubmit_p50": {
+          "unit": "ns",
+          "stockMedian": 335130.25,
+          "otherMedian": 332298.75,
+          "medianPairedPct": -0.5380227187683551,
+          "pairedRangePct": [
+            -1.218650838093105,
+            0.637702079840663
+          ],
+          "pairsFaster": 3,
+          "pairCount": 4
+        },
+        "deliverToSubmit_p95": {
+          "unit": "ns",
+          "stockMedian": 348819.0,
+          "otherMedian": 346194.0,
+          "medianPairedPct": -0.7518594131366296,
+          "pairedRangePct": [
+            -1.1893748048925845,
+            -0.12916196676855396
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p50": {
+          "unit": "ns",
+          "stockMedian": 2200319.75,
+          "otherMedian": 2189759.5,
+          "medianPairedPct": -0.18998054533668762,
+          "pairedRangePct": [
+            -7.544920330103267,
+            8.519156053675236
+          ],
+          "pairsFaster": 2,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p95": {
+          "unit": "ns",
+          "stockMedian": 2626397.5,
+          "otherMedian": 2660453.0,
+          "medianPairedPct": 1.743721668840248,
+          "pairedRangePct": [
+            -6.936003109024269,
+            9.493435080591484
+          ],
+          "pairsFaster": 2,
+          "pairCount": 4
+        },
+        "verifiedBytesPerSecond": {
+          "unit": "bytes_per_second",
+          "stockMedian": 201523544.8089633,
+          "otherMedian": 202545909.57871854,
+          "medianPairedPct": -0.30721508315064705,
+          "pairedRangePct": [
+            -9.579398585747679,
+            4.589491964292147
+          ],
+          "pairsFaster": 2,
+          "pairCount": 4
+        }
+      },
+      "abPairCount": 4,
+      "aaPairCount": 4
+    },
+    "q16_linear": {
+      "AB": {
+        "deliverToSubmit_p50": {
+          "unit": "ns",
+          "stockMedian": 329739.5,
+          "otherMedian": 118852.5,
+          "medianPairedPct": -64.05476651238808,
+          "pairedRangePct": [
+            -64.2190506231659,
+            -63.84161634998312
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToSubmit_p95": {
+          "unit": "ns",
+          "stockMedian": 344262.0,
+          "otherMedian": 128728.5,
+          "medianPairedPct": -62.71727512197843,
+          "pairedRangePct": [
+            -63.45875184045949,
+            -62.152752655995414
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p50": {
+          "unit": "ns",
+          "stockMedian": 4812006.25,
+          "otherMedian": 2918525.0,
+          "medianPairedPct": -38.041188360549334,
+          "pairedRangePct": [
+            -41.26443060774707,
+            -34.4491719458472
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p95": {
+          "unit": "ns",
+          "stockMedian": 7840948.5,
+          "otherMedian": 4317127.5,
+          "medianPairedPct": -48.68059330911557,
+          "pairedRangePct": [
+            -52.362001628389635,
+            -24.93164626583474
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "verifiedBytesPerSecond": {
+          "unit": "bytes_per_second",
+          "stockMedian": 262359414.92543307,
+          "otherMedian": 452312856.9047317,
+          "medianPairedPct": 72.19646285811967,
+          "pairedRangePct": [
+            67.76550039312592,
+            78.2347203729707
+          ],
+          "pairsFaster": 0,
+          "pairCount": 4
+        }
+      },
+      "AA": {
+        "deliverToSubmit_p50": {
+          "unit": "ns",
+          "stockMedian": 330636.0,
+          "otherMedian": 332184.0,
+          "medianPairedPct": 0.41192844387599736,
+          "pairedRangePct": [
+            -0.8975707168881408,
+            1.5592609828179116
+          ],
+          "pairsFaster": 1,
+          "pairCount": 4
+        },
+        "deliverToSubmit_p95": {
+          "unit": "ns",
+          "stockMedian": 346658.5,
+          "otherMedian": 343287.0,
+          "medianPairedPct": -0.6498679520723583,
+          "pairedRangePct": [
+            -1.3600302228938377,
+            -0.4352032352625046
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p50": {
+          "unit": "ns",
+          "stockMedian": 4757606.25,
+          "otherMedian": 4757371.75,
+          "medianPairedPct": -1.4397123745003182,
+          "pairedRangePct": [
+            -2.025781825722539,
+            11.359225858379718
+          ],
+          "pairsFaster": 3,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p95": {
+          "unit": "ns",
+          "stockMedian": 8742379.5,
+          "otherMedian": 7892085.0,
+          "medianPairedPct": -9.407174233885506,
+          "pairedRangePct": [
+            -20.876821380778733,
+            -0.8310565889443233
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "verifiedBytesPerSecond": {
+          "unit": "bytes_per_second",
+          "stockMedian": 258345209.50595653,
+          "otherMedian": 261563340.590703,
+          "medianPairedPct": 1.2872080025115473,
+          "pairedRangePct": [
+            -2.148066319421149,
+            5.028000512780162
+          ],
+          "pairsFaster": 2,
+          "pairCount": 4
+        }
+      },
+      "abPairCount": 4,
+      "aaPairCount": 4
+    },
+    "q16_permuted": {
+      "AB": {
+        "deliverToSubmit_p50": {
+          "unit": "ns",
+          "stockMedian": 334017.5,
+          "otherMedian": 120870.75,
+          "medianPairedPct": -63.768385076425226,
+          "pairedRangePct": [
+            -64.03026965149954,
+            -63.518079409048944
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToSubmit_p95": {
+          "unit": "ns",
+          "stockMedian": 351242.5,
+          "otherMedian": 131693.0,
+          "medianPairedPct": -63.44127019132429,
+          "pairedRangePct": [
+            -63.51684096954418,
+            -61.47741759894573
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p50": {
+          "unit": "ns",
+          "stockMedian": 4858016.75,
+          "otherMedian": 2869632.5,
+          "medianPairedPct": -39.31867683586324,
+          "pairedRangePct": [
+            -49.0184623162486,
+            -36.99636986922673
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p95": {
+          "unit": "ns",
+          "stockMedian": 7517788.5,
+          "otherMedian": 4117782.0,
+          "medianPairedPct": -45.25164627670391,
+          "pairedRangePct": [
+            -47.679618694009996,
+            -30.309750726608453
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "verifiedBytesPerSecond": {
+          "unit": "bytes_per_second",
+          "stockMedian": 259851668.67085072,
+          "otherMedian": 458123316.53904665,
+          "medianPairedPct": 74.68630746887592,
+          "pairedRangePct": [
+            72.4869557192138,
+            94.98728596435404
+          ],
+          "pairsFaster": 0,
+          "pairCount": 4
+        }
+      },
+      "AA": {
+        "deliverToSubmit_p50": {
+          "unit": "ns",
+          "stockMedian": 331925.0,
+          "otherMedian": 333947.25,
+          "medianPairedPct": 0.7790291008446637,
+          "pairedRangePct": [
+            -0.09704178592552237,
+            1.5602274032558983
+          ],
+          "pairsFaster": 1,
+          "pairCount": 4
+        },
+        "deliverToSubmit_p95": {
+          "unit": "ns",
+          "stockMedian": 359428.0,
+          "otherMedian": 358335.0,
+          "medianPairedPct": -0.4715141415531532,
+          "pairedRangePct": [
+            -3.46733477171568,
+            1.1296792746445794
+          ],
+          "pairsFaster": 2,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p50": {
+          "unit": "ns",
+          "stockMedian": 5035552.5,
+          "otherMedian": 4802621.25,
+          "medianPairedPct": -4.464109253194703,
+          "pairedRangePct": [
+            -10.600235132093228,
+            -3.001761736859454
+          ],
+          "pairsFaster": 4,
+          "pairCount": 4
+        },
+        "deliverToCompletion_p95": {
+          "unit": "ns",
+          "stockMedian": 8341282.0,
+          "otherMedian": 8508458.0,
+          "medianPairedPct": -0.17023080586928696,
+          "pairedRangePct": [
+            -18.095752852009518,
+            21.615048480515252
+          ],
+          "pairsFaster": 2,
+          "pairCount": 4
+        },
+        "verifiedBytesPerSecond": {
+          "unit": "bytes_per_second",
+          "stockMedian": 249192391.65094137,
+          "otherMedian": 255380939.78400737,
+          "medianPairedPct": 0.4731631611545384,
+          "pairedRangePct": [
+            -2.2883739991850893,
+            4.386419024965327
+          ],
+          "pairsFaster": 2,
+          "pairCount": 4
+        }
+      },
+      "abPairCount": 4,
+      "aaPairCount": 4
+    }
+  },
+  "totals": {
+    "receipts": 8,
+    "deliveries": 4096,
+    "logicalReadBytes": 520093696,
+    "processReadBytes": 520093696,
+    "nvmeSectorsRead": 1015808,
+    "nvmeSectorBytes": 520093696,
+    "summedReceiptWallSeconds": 6.813008001
+  },
+  "validation": {
+    "pythonGeometry": {
+      "status": "passed",
+      "algorithm": "reconstructed the per-key physical slot map from slotOrder and slotSeed; verified per-key permutation, global bijection, changed mapping, matched q4/q16 maps, exact sample order, destination lifetimes, process bytes, and device sectors",
+      "blocks": {
+        "pilot-q4-linear-117": {
+          "slotMapSha256": "f925f37c94f7fbfd91b8ed925c44f32a643709c2adcff52f2f1db59378229164",
+          "permutedKeys": 0
+        },
+        "q16-linear-117": {
+          "slotMapSha256": "f925f37c94f7fbfd91b8ed925c44f32a643709c2adcff52f2f1db59378229164",
+          "permutedKeys": 0
+        },
+        "q16-permuted-117": {
+          "slotMapSha256": "d5c8737aa54c6eb6d7153ed277dd5f55b34af78e3962e9b95765c1bcbc1b7dea",
+          "permutedKeys": 31
+        },
+        "q4-permuted-117": {
+          "slotMapSha256": "d5c8737aa54c6eb6d7153ed277dd5f55b34af78e3962e9b95765c1bcbc1b7dea",
+          "permutedKeys": 31
+        },
+        "q4-linear-919": {
+          "slotMapSha256": "f925f37c94f7fbfd91b8ed925c44f32a643709c2adcff52f2f1db59378229164",
+          "permutedKeys": 0
+        },
+        "q16-linear-919": {
+          "slotMapSha256": "f925f37c94f7fbfd91b8ed925c44f32a643709c2adcff52f2f1db59378229164",
+          "permutedKeys": 0
+        },
+        "q16-permuted-919": {
+          "slotMapSha256": "03ea94ed1ef20bff8e3a54a94655487aded01cc04ab40ecf286b25a5de7713fb",
+          "permutedKeys": 31
+        },
+        "q4-permuted-919": {
+          "slotMapSha256": "03ea94ed1ef20bff8e3a54a94655487aded01cc04ab40ecf286b25a5de7713fb",
+          "permutedKeys": 31
+        }
+      }
+    },
+    "leanChecker": {
+      "path": "/home/tkhare/Inference/dyno-lean/.lake/build/bin/dyno-lean",
+      "verdicts": [
+        {
+          "block": "pilot-q4-linear-117",
+          "status": "accepted",
+          "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+          "details": {
+            "deliveries": 512,
+            "physicalReadBytes": 65011712,
+            "queueDepth": 4
+          },
+          "slotMapSha256": "f925f37c94f7fbfd91b8ed925c44f32a643709c2adcff52f2f1db59378229164",
+          "permutedKeys": 0
+        },
+        {
+          "block": "q16-linear-117",
+          "status": "accepted",
+          "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+          "details": {
+            "deliveries": 512,
+            "physicalReadBytes": 65011712,
+            "queueDepth": 16
+          },
+          "slotMapSha256": "f925f37c94f7fbfd91b8ed925c44f32a643709c2adcff52f2f1db59378229164",
+          "permutedKeys": 0
+        },
+        {
+          "block": "q16-permuted-117",
+          "status": "accepted",
+          "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+          "details": {
+            "deliveries": 512,
+            "physicalReadBytes": 65011712,
+            "queueDepth": 16
+          },
+          "slotMapSha256": "d5c8737aa54c6eb6d7153ed277dd5f55b34af78e3962e9b95765c1bcbc1b7dea",
+          "permutedKeys": 31
+        },
+        {
+          "block": "q4-permuted-117",
+          "status": "accepted",
+          "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+          "details": {
+            "deliveries": 512,
+            "physicalReadBytes": 65011712,
+            "queueDepth": 4
+          },
+          "slotMapSha256": "d5c8737aa54c6eb6d7153ed277dd5f55b34af78e3962e9b95765c1bcbc1b7dea",
+          "permutedKeys": 31
+        },
+        {
+          "block": "q4-linear-919",
+          "status": "accepted",
+          "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+          "details": {
+            "deliveries": 512,
+            "physicalReadBytes": 65011712,
+            "queueDepth": 4
+          },
+          "slotMapSha256": "f925f37c94f7fbfd91b8ed925c44f32a643709c2adcff52f2f1db59378229164",
+          "permutedKeys": 0
+        },
+        {
+          "block": "q16-linear-919",
+          "status": "accepted",
+          "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+          "details": {
+            "deliveries": 512,
+            "physicalReadBytes": 65011712,
+            "queueDepth": 16
+          },
+          "slotMapSha256": "f925f37c94f7fbfd91b8ed925c44f32a643709c2adcff52f2f1db59378229164",
+          "permutedKeys": 0
+        },
+        {
+          "block": "q16-permuted-919",
+          "status": "accepted",
+          "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+          "details": {
+            "deliveries": 512,
+            "physicalReadBytes": 65011712,
+            "queueDepth": 16
+          },
+          "slotMapSha256": "03ea94ed1ef20bff8e3a54a94655487aded01cc04ab40ecf286b25a5de7713fb",
+          "permutedKeys": 31
+        },
+        {
+          "block": "q4-permuted-919",
+          "status": "accepted",
+          "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+          "details": {
+            "deliveries": 512,
+            "physicalReadBytes": 65011712,
+            "queueDepth": 4
+          },
+          "slotMapSha256": "03ea94ed1ef20bff8e3a54a94655487aded01cc04ab40ecf286b25a5de7713fb",
+          "permutedKeys": 31
+        }
+      ]
+    },
+    "exactContent": "Runner asserted success for all 31 keys and exact expected destination bytes before releasing each slot; every destination was sentinel-poisoned outside the timed interval before each call."
+  },
+  "artifacts": {
+    "rawArchive": "dyno-lean/experiments/results/kvcr-g3-nvme-locality.jsonl.gz",
+    "rawArchiveFormat": "deterministic gzip; one canonical full receipt object per JSONL line",
+    "rawArchiveSha256": "5e81553b9e8c60d612c59a69fae9adeaf5a5c6fac834202b5db61468dfd9653a",
+    "receiptInputs": [
+      "pilot-q4-linear-117.json",
+      "q16-linear-117.json",
+      "q16-permuted-117.json",
+      "q4-permuted-117.json",
+      "q4-linear-919.json",
+      "q16-linear-919.json",
+      "q16-permuted-919.json",
+      "q4-permuted-919.json"
+    ]
+  }
+}

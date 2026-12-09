@@ -1,0 +1,188 @@
+{
+  "correctnessCaptures": "generated-kvcr-guard-wake.json",
+  "cpus": [
+    [
+      12,
+      13
+    ],
+    [
+      14,
+      15
+    ],
+    [
+      16,
+      17
+    ]
+  ],
+  "eventfdRuns": [
+    {
+      "burst": {
+        "AA": {
+          "fasterPairs": 3,
+          "medianPairedPct": 1.2025037659855797,
+          "otherMedian": 1303225.5,
+          "stockMedian": 1213896.0
+        },
+        "AB": {
+          "fasterPairs": 4,
+          "medianPairedPct": -17.068396382217077,
+          "otherMedian": 1010279.5,
+          "stockMedian": 1205147.0
+        }
+      },
+      "single": {
+        "AA": {
+          "fasterPairs": 4,
+          "medianPairedPct": -6.6450274302651104,
+          "otherMedian": 1051767.0,
+          "stockMedian": 1073205.5
+        },
+        "AB": {
+          "fasterPairs": 6,
+          "medianPairedPct": -88.14898939351377,
+          "otherMedian": 126760.5,
+          "stockMedian": 1056412.5
+        }
+      },
+      "train": {
+        "AA": {
+          "fasterPairs": 4,
+          "medianPairedPct": -0.8884931131660889,
+          "otherMedian": 1049843.0,
+          "stockMedian": 1044725.0
+        },
+        "AB": {
+          "fasterPairs": 5,
+          "medianPairedPct": -92.9488988903318,
+          "otherMedian": 74582.0,
+          "stockMedian": 1051754.0
+        }
+      }
+    },
+    {
+      "burst": {
+        "AA": {
+          "fasterPairs": 2,
+          "medianPairedPct": 16.41829088150889,
+          "otherMedian": 1440982.0,
+          "stockMedian": 1258039.5
+        },
+        "AB": {
+          "fasterPairs": 6,
+          "medianPairedPct": -35.70407554896445,
+          "otherMedian": 999936.5,
+          "stockMedian": 1230114.5
+        }
+      },
+      "single": {
+        "AA": {
+          "fasterPairs": 4,
+          "medianPairedPct": -4.209419746252946,
+          "otherMedian": 1059166.0,
+          "stockMedian": 1063800.0
+        },
+        "AB": {
+          "fasterPairs": 6,
+          "medianPairedPct": -64.67363790611617,
+          "otherMedian": 362877.0,
+          "stockMedian": 1045350.5
+        }
+      },
+      "train": {
+        "AA": {
+          "fasterPairs": 1,
+          "medianPairedPct": 0.6028180625095025,
+          "otherMedian": 1056337.0,
+          "stockMedian": 1048900.5
+        },
+        "AB": {
+          "fasterPairs": 6,
+          "medianPairedPct": -92.72804218608914,
+          "otherMedian": 75692.5,
+          "stockMedian": 1045964.5
+        }
+      }
+    }
+  ],
+  "eventfdVerifiedRecords": 64512,
+  "kind": "kvcr-guard-wake-screen",
+  "leanVerdict": {
+    "accepted": 8,
+    "expectedRejected": 1,
+    "invalidInput": 0,
+    "reason": "kvcr_guard_wake_expected_counterexample_checked",
+    "status": "accepted",
+    "unexpectedRejected": 0
+  },
+  "negativeControls": {
+    "counterConsumedOutOfOrder": {
+      "reason": "kvcr_guard_wake_trace_mismatch",
+      "status": "rejected"
+    },
+    "inventedWake": {
+      "reason": "kvcr_guard_wake_trace_mismatch",
+      "status": "rejected"
+    },
+    "missingCase": {
+      "reason": "invalid_input",
+      "status": "invalid_input"
+    },
+    "replayedOldRecord": {
+      "reason": "kvcr_guard_wake_trace_mismatch",
+      "status": "rejected"
+    }
+  },
+  "pairsPerRun": 6,
+  "rawTimingArchive": "kvcr-guard-wake-timings.jsonl.gz",
+  "rawTimingSha256": "2b73b60b1281a32b703a0b20228158f18e9adb2c9138e2bafd569dc5ca09f371",
+  "recordedAt": "2026-12-09",
+  "schemaVersion": 1,
+  "scope": "Two CPU-pinned processes with independent real mmap attachments; writer.publish entry to mirror.apply completion. Stock Guard wait against a short-wait patch or a command-free eventfd fixture with 1 ms fallback. No GPU or serving timing.",
+  "shortWait": {
+    "burst": {
+      "AA": {
+        "fasterPairs": 2,
+        "medianPairedPct": 3.365925276070225,
+        "otherMedian": 1187705.0,
+        "stockMedian": 1165429.0
+      },
+      "AB": {
+        "fasterPairs": 4,
+        "medianPairedPct": -5.312310015571914,
+        "otherMedian": 1303790.5,
+        "stockMedian": 1376610.5
+      }
+    },
+    "single": {
+      "AA": {
+        "fasterPairs": 2,
+        "medianPairedPct": 0.6209042592222436,
+        "otherMedian": 1073753.0,
+        "stockMedian": 1059507.5
+      },
+      "AB": {
+        "fasterPairs": 1,
+        "medianPairedPct": 2.7297832852261172,
+        "otherMedian": 1073822.5,
+        "stockMedian": 1049235.0
+      }
+    },
+    "train": {
+      "AA": {
+        "fasterPairs": 3,
+        "medianPairedPct": -0.008493843464563167,
+        "otherMedian": 1052423.0,
+        "stockMedian": 1066515.5
+      },
+      "AB": {
+        "fasterPairs": 4,
+        "medianPairedPct": -7.247553832666864,
+        "otherMedian": 1000228.0,
+        "stockMedian": 1062247.0
+      }
+    }
+  },
+  "shortWaitCandidateRevision": "83c62d46954e63e06fca334b65c2f421febc4610",
+  "shortWaitUpstreamTestsPassed": 80,
+  "stockRevision": "4efd043359cfa6971125f105cb4a8604c7a28479"
+}

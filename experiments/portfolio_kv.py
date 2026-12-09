@@ -127,6 +127,24 @@ def _kvcr_nvme_depth_check(root: Path) -> dict:
             "physicalReadBytes": physical_bytes}
 
 
+def _kvcr_guard_wake_check(root: Path) -> dict:
+    lean = root / ".lake/build/bin/dyno-lean"
+    python = root / ".lake/kvcr-venv/bin/python"
+    source = root / ".lake/kvcr-lean-campaign"
+    if not all(path.exists() for path in (lean, python, source)):
+        return {"status": "unavailable", "reason": "Pinned KVCR source, dependencies, or Lean checker missing"}
+    try:
+        with tempfile.TemporaryDirectory(prefix="dyno-lean-portfolio-kvcr-wake-") as directory:
+            trial = subprocess.run([str(python), "-B", "-m", "experiments.generated_kvcr_guard_wake",
+                                    "--kvcr-source", str(source), "--lean", str(lean),
+                                    "--output", str(Path(directory) / "wake.json")], cwd=root,
+                                   capture_output=True, text=True, timeout=45, check=True)
+            verdict = json.loads(trial.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": type(error).__name__}
+    return {"status": "completed" if verdict.get("status") == "accepted" else "failed", "verdict": verdict}
+
+
 def run_kvcr(workspace: Path) -> dict[str, Any]:
     """Run Mocker KVCR ownership replays and the native journal witness when available."""
     root = _project_root(workspace)
@@ -217,6 +235,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     nvme = _kvcr_nvme_depth_check(root)
     if nvme["status"] == "failed":
         failures.append("Archived KVCR NVMe depth crossover check failed")
+    wake = _kvcr_guard_wake_check(root)
+    if wake["status"] == "failed":
+        failures.append("Native KVCR Guard wake witness failed")
     completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
     metrics = {
         "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
@@ -232,6 +253,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "native_journal": journal,
         "native_peer_claims": peer_claims,
         "checked_nvme_depth_archive": nvme,
+        "native_guard_wake": wake,
         "test_failures": failures,
     }
     return _result(
