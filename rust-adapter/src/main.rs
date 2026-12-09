@@ -325,8 +325,13 @@ fn capture_sweep() -> Result<Vec<serde_json::Value>, Box<dyn Error>> {
     Ok(artifacts)
 }
 
-fn generated_case(plan: &serde_json::Value, case_id: &str) -> Result<serde_json::Value, Box<dyn Error>> {
-    if plan["schemaVersion"].as_u64() != Some(1) || plan["kind"].as_str() != Some("slot-lifecycle-test") {
+fn generated_case(
+    plan: &serde_json::Value,
+    case_id: &str,
+) -> Result<serde_json::Value, Box<dyn Error>> {
+    if plan["schemaVersion"].as_u64() != Some(1)
+        || plan["kind"].as_str() != Some("slot-lifecycle-test")
+    {
         return Err(io::Error::other("expected a version-1 slot lifecycle test").into());
     }
     let rows = plan["actions"]
@@ -348,7 +353,9 @@ fn generated_case(plan: &serde_json::Value, case_id: &str) -> Result<serde_json:
             }
             Some("expireLocal") if attempt <= issued => ExpiryAction::Expire(attempt - 1),
             Some("free") if attempt <= issued => ExpiryAction::Free(attempt - 1),
-            _ => return Err(io::Error::other("invalid generated action or unissued attempt").into()),
+            _ => {
+                return Err(io::Error::other("invalid generated action or unissued attempt").into());
+            }
         };
         actions.push(action);
     }
@@ -388,9 +395,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             return Ok(());
         }
         _ => {
-            return Err(
-                io::Error::other("usage: dyno-lean-slot-trace [--expiry|--sweep-jsonl|--generated-jsonl]").into(),
-            );
+            return Err(io::Error::other(
+                "usage: dyno-lean-slot-trace [--expiry|--sweep-jsonl|--generated-jsonl]",
+            )
+            .into());
         }
     };
     serde_json::to_writer_pretty(io::stdout().lock(), &artifact)?;
