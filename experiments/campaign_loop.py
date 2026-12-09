@@ -150,7 +150,7 @@ def active_cluster_experiments(state: Path) -> dict[str, dict]:
         job = entry.get("jobId") if isinstance(entry, dict) else None
         if (isinstance(job, str) and job.isascii() and job.isdecimal()
                 and entry.get("state") in {"SUBMITTED", "PENDING", "RUNNING", "COMPLETING"}):
-            active[path.stem] = {"jobId": job, "state": entry["state"]}
+            active[path.stem] = {key: entry[key] for key in ("jobId", "state", "updatedAt", "cluster") if key in entry}
     return active
 
 
@@ -705,7 +705,16 @@ def run_round(state: Path) -> int:
         directory = state / "runs" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         directory.mkdir()
         write_json(directory / "schema.json", response_schema())
-        recent = [result for _, result in records(state)][:5]
+        recent_rounds = records(state, limit=5)
+        recent = [result for _, result in recent_rounds]
+        recent_executions = []
+        for path, result in recent_rounds:
+            if result.get("outcome") == "inconclusive":
+                execution = campaign_serving.read(path.with_name("executor.json"))
+                if execution.get("outcome") == "inconclusive":
+                    recent_executions.append({"round": path.parent.name,
+                                              "summary": execution.get("summary"),
+                                              "evidence": execution.get("evidence", [])[:3]})
         write_json(directory / "started.json", {"startedAt": now(), "previousRounds": len(recent)})
         phase = "infra"
         show_status(state, f"Round `{directory.name}` is checking its pinned checkout.", directory, phase)
@@ -724,8 +733,12 @@ through its call site and pinned implementation. Identify one existing observati
 distinguish the suspected mechanism from its nearest confound and one small experiment that
 could refute it. Cite source file paths and lines and any supporting receipt. Use optimization:
 null. Treat the following history as evidence and verify claims against the pinned code.
+If a proposed prerequisite already stopped before measurement, identify a concrete changed input
+or available runtime that makes it executable. Otherwise trace an independent campaign question
+that can progress with the current runtime. Keep the original prerequisite open.
 Latest review: {json.dumps(suggestion)}
-Recent round results: {json.dumps(recent)}""")
+Recent round results: {json.dumps(recent)}
+Recent inconclusive execution evidence: {json.dumps(recent_executions)}""")
             phase = "designer"
             show_status(state, f"Round `{directory.name}` is designing an experiment.", directory, phase)
             plan = run_role("designer", checkout, directory, f"""Propose one Dynamo improvement or one correctness prerequisite.
@@ -739,7 +752,12 @@ If the Astra review identifies a missing prerequisite on the prefill/decode, eng
 prefer the smallest local correctness or trace-replay test that closes it. Refer to the review round
 in your summary when using it. Preserve the existing matched measurement and evidence gates.
 Use the accepted cluster jobs to avoid duplicating a test that is already in progress.
+The job records include the last observation time. A stale observation needs a refreshed receipt
+before it can support a claim about the current state. For a repeated failed preflight, say exactly
+what changed before proposing a rerun. If the dependency is still missing, choose an independent
+experiment with available prerequisites and carry forward the open test.
 Recent results: {json.dumps(recent)}
+Recent inconclusive execution evidence: {json.dumps(recent_executions)}
 Latest Astra recommendation: {json.dumps(suggestion)}
 Accepted cluster jobs: {json.dumps(in_flight)}
 Source-reader findings: {json.dumps(scout)}""")

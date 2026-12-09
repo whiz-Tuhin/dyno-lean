@@ -23,6 +23,8 @@ The [system portfolio](CAMPAIGN-PORTFOLIO.md) registers bounded checks for KVCR,
 
 An automated component round skips a repeat when an earlier round retained a benchmark with the same resulting source bytes, baseline, case, benchmark sources, and local measurement configuration. The round links the earlier receipt. An independently designed replication can still use the direct paired runner.
 
+The source reader and designer receive the recent executor's evidence when a round ends inconclusively. When the same local preflight has already failed, they look for a changed input or a provisioned runtime before proposing another attempt. An independent experiment can proceed while the prerequisite remains open. Cluster records carry their last observation time so an old state can be checked before a new launch.
+
 These thresholds shortlist local changes for a matched serving run. GPU runs are a separate execution step, where throughput and latency can be measured on real model workers. Each new designer receives recent outcomes and proposed follow-ups.
 
 ## Follow the work
