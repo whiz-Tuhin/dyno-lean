@@ -313,7 +313,9 @@ The worker acknowledges that native key-history recording has stopped before the
 
 The retry completed all 720 offers. Bypassing disk reduced first-token p90 by **30.03 ms** and **28.44 ms** in the two treatment orders. On-time completion went from **118 to 120** and **117 to 120**. Every recovered SLO completion came from the 768-token cohort. The two bypass rounds recorded zero completed G3 deliveries. The paired restore rounds delivered 476 and 500 disk blocks and credited 9,472 and 11,520 external prompt tokens.
 
-The comparison is diagnostic. Every returning request matched output IDs across all six rounds. The second token of one cold offer differed between the same-build controls, and another cold offer differed in one treatment pair. The exact-output gate withheld the serving gain. A repeat with batch invariance would test whether changing the GPU batch explains the baseline drift. [Checked diagnostic](results/kvcr-g3-loaded-272112.json) · [Raw offers and native counters](results/kvcr-g3-loaded-272112-raw.tar.gz) · [vLLM batch invariance](https://docs.vllm.ai/en/latest/features/batch_invariance/)
+The comparison is diagnostic. Every returning request matched output IDs across all six rounds. The second token of one cold offer differed between the same-build controls, and another cold offer differed in one treatment pair. The exact-output gate withheld the serving gain. [Checked diagnostic](results/kvcr-g3-loaded-272112.json) · [Raw offers and native counters](results/kvcr-g3-loaded-272112-raw.tar.gz)
+
+Rhea job `272277` repeats the same prompt mix, cache geometry, offer clock, and arm order with vLLM batch invariance enabled in every worker. The packet verifies the pinned Triton backend supports that mode, and the serving worker records its mode when it seals the priming history. The same full-output and goodput gates apply. This isolates a possible source of output drift. Performance measured in this repeat applies to the batch-invariant runtime. [Launcher](ops/kvcr-serving-arm64/calibrate.sbatch) · [vLLM batch invariance](https://docs.vllm.ai/en/latest/features/batch_invariance/)
 
 #### Excluding disk from lookup inside KVCR
 

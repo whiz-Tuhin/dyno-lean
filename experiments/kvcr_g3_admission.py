@@ -43,8 +43,12 @@ def configure(module, source, skip, audit_gate=None):
             core._key_history_enabled = False
             ack = gate.with_suffix(".ack")
             temporary = gate.with_suffix(".partial")
-            temporary.write_text(json.dumps({"agent": core.nixl_agent_name, "pid": os.getpid(),
-                                             "through": core._key_history_sequence}) + "\n")
+            witness = {"agent": core.nixl_agent_name, "pid": os.getpid(), "through": core._key_history_sequence}
+            if "VLLM_BATCH_INVARIANT" in os.environ:
+                from vllm import envs
+
+                witness["batchInvariant"] = envs.VLLM_BATCH_INVARIANT is True
+            temporary.write_text(json.dumps(witness) + "\n")
             temporary.replace(ack)
             frozen = True
 

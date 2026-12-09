@@ -22,9 +22,11 @@ from .live_http_ab import percentile
 
 KIND = "kvcr-g3-loaded"
 TRACKER = f"{KIND}.json"
+BATCH_INVARIANT_KIND = f"{KIND}-batch-invariant"
+BATCH_INVARIANT_TRACKER = f"{BATCH_INVARIANT_KIND}.json"
 ROUNDS = tuple(f"{arm}-{i}" for i, arm in enumerate(ARMS, 1))
 DISK_OPERATIONS = {"diskCompletedOperations": ("vllm:kvcr_duration_seconds_count", "scope", "g3_deliver")}
-FILES = ("order.txt", "inputs.sha256", "image-sha256.txt", "storage.json", "gpus.csv",
+FILES = ("order.txt", "inputs.sha256", "image-sha256.txt", "storage.json", "gpus.csv", "batch-invariant.json",
          *(f"{name}/{file}" for name in ROUNDS for file in (
              "probe.json", "backend.txt", "connector.json", "g3-admission.txt", "history.log", "end-history.ack",
              "priming.json", "loaded-offers.json", "before.prom", "after.prom", "worker.log")))
@@ -138,6 +140,13 @@ def inspect(files, job, runtime):
                 "startedRounds": files["order.txt"].decode().splitlines()}
     if files["order.txt"].decode().splitlines() != [f"{name}:stock" for name in ROUNDS]:
         raise ValueError("The loaded disk comparison changed its arm order")
+    invariant = job.get("batchInvariant") is True
+    if invariant:
+        if json.loads(files["batch-invariant.json"]) != {
+                "enabled": True, "attentionBackend": "TRITON_ATTN", "backendSupportsBatchInvariance": True}:
+            raise ValueError("The requested batch-invariant backend did not qualify")
+    elif "batch-invariant.json" in files:
+        raise ValueError("Unexpected batch-invariant evidence in the default comparison")
 
     widths, seeds, churn, offers = inputs()
     configs, rounds, adapters = [], [], set()
@@ -145,6 +154,9 @@ def inspect(files, job, runtime):
         if (json.loads(files[f"{name}/probe.json"]) != runtime["observations"]["stock"]
                 or b"TRITON_ATTN" not in files[f"{name}/backend.txt"]):
             raise ValueError("The worker did not use the qualified stack and attention settings")
+        reported_mode = json.loads(files[f"{name}/end-history.ack"]).get("batchInvariant", False)
+        if reported_mode is not invariant:
+            raise ValueError("The priming worker and planned batch-invariant modes differ")
         config = json.loads(files[f"{name}/connector.json"])
         extra = config["kv_connector_extra_config"]
         [kvcr] = extra["secondary_tiers"]
@@ -172,6 +184,7 @@ def inspect(files, job, runtime):
     details = verdict["details"]
     qualified = details["qualityMatches"] and details["storageEngaged"] and details["creditedReuseInEveryRestore"]
     return {**capture, "jobId": job["jobId"], "adapterSha256": adapters.pop(),
+            **({"batchInvariant": True} if invariant else {}),
             "scope": "fixed real Dynamo/vLLM offers with pre-verified disk keys and priming history disabled in the measured window",
             "filesystem": json.loads(files["storage.json"])["filesystems"][0]["fstype"],
             "phase": "complete", "status": "qualified" if qualified else "diagnostic",
@@ -180,6 +193,12 @@ def inspect(files, job, runtime):
 
 def collect(state):
     return collect_probe(state, kind=KIND, tag="serving-g3-loaded", output_tag="g3-loaded", files_to_collect=FILES,
+                         result_name="order.txt", check=inspect, success_status="qualified", max_size=4_194_304)
+
+
+def collect_batch_invariant(state):
+    return collect_probe(state, kind=BATCH_INVARIANT_KIND, tag="serving-g3-loaded-batch-invariant",
+                         output_tag="g3-loaded-batch-invariant", files_to_collect=FILES,
                          result_name="order.txt", check=inspect, success_status="qualified", max_size=4_194_304)
 
 
@@ -193,6 +212,8 @@ def verify_archive(path, receipt, runtime):
                 raise ValueError("Unexpected fixed-offer disk evidence member")
             files[member.name] = archive.extractfile(member).read()
     job = {"jobId": receipt["jobId"], "inputManifestSha256": receipt["inputManifestSha256"], **receipt["clusterJob"]}
+    if receipt.get("batchInvariant") is True:
+        job["batchInvariant"] = True
     observed = inspect(files, job, runtime)
     if any(receipt.get(key) != value for key, value in observed.items()):
         raise ValueError("The published fixed-offer comparison differs from the archive")

@@ -58,6 +58,9 @@ from .collect_kvcr_rubin_staged import (
 from .collect_kvcr_sglang_graph import KIND as KVCR_SGLANG_GRAPH, TRACKER as KVCR_SGLANG_GRAPH_TRACKER, collect as collect_kvcr_sglang_graph
 from .collect_kvcr_g3_returning import KIND as KVCR_G3_RETURN, TRACKER as KVCR_G3_RETURN_TRACKER, collect as collect_kvcr_g3_return
 from .collect_kvcr_g3_loaded import KIND as KVCR_G3_LOADED, TRACKER as KVCR_G3_LOADED_TRACKER, collect as collect_kvcr_g3_loaded
+from .collect_kvcr_g3_loaded import (BATCH_INVARIANT_KIND as KVCR_G3_BATCH_INVARIANT,
+                                    BATCH_INVARIANT_TRACKER as KVCR_G3_BATCH_INVARIANT_TRACKER,
+                                    collect_batch_invariant as collect_kvcr_g3_batch_invariant)
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
@@ -2353,9 +2356,15 @@ def snapshot(state: Path) -> dict:
             status = f"Rhea {disk_return['state']} · disk serving comparison unqualified"
         hardware_checks.append({"title": "Dynamo/vLLM disk restore versus recompute", **disk_return, "status": status,
                                 **recorded_receipt(f"{KVCR_G3_RETURN}-{disk_return['jobId']}.json")})
-    if disk_load := cluster_job(state, KVCR_G3_LOADED_TRACKER):
-        descriptor = campaign_dashboard.read_json(state / KVCR_G3_LOADED_TRACKER)
-        path = state / KVCR_G3_LOADED / disk_load["jobId"] / "result.json"
+    for kind, tracker, title in (
+        (KVCR_G3_LOADED, KVCR_G3_LOADED_TRACKER, "Dynamo/vLLM G3 bypass under fixed offered load"),
+        (KVCR_G3_BATCH_INVARIANT, KVCR_G3_BATCH_INVARIANT_TRACKER, "Dynamo/vLLM G3 bypass with batch invariance"),
+    ):
+        disk_load = cluster_job(state, tracker)
+        if not disk_load:
+            continue
+        descriptor = campaign_dashboard.read_json(state / tracker)
+        path = state / kind / disk_load["jobId"] / "result.json"
         status = f"Rhea {disk_load['state']} · 96 requests/s · 60 cold offers and 60 disk-resident prefixes per arm"
         if (descriptor.get("collection") in ("checked", "unqualified") and path.is_file()
                 and hashlib.sha256(path.read_bytes()).hexdigest() == descriptor.get("resultSha256")):
@@ -2372,8 +2381,8 @@ def snapshot(state: Path) -> dict:
                     status = "Diagnostic · restore path or credited reuse gate open"
                 else:
                     status = f"Diagnostic TTFT p90 {changes} · exact output check failed"
-        hardware_checks.append({"title": "Dynamo/vLLM G3 bypass under fixed offered load", **disk_load, "status": status,
-                                **recorded_receipt(f"{KVCR_G3_LOADED}-{disk_load['jobId']}.json")})
+        hardware_checks.append({"title": title, **disk_load, "status": status,
+                                **recorded_receipt(f"{kind}-{disk_load['jobId']}.json")})
     for tracker, kind, comparison, title in (
         (KVCR_RUBIN_STAGED_TRACKER, KVCR_RUBIN_STAGED, "AB", "Rubin KVCR host-staged SSD to CUDA"),
         (KVCR_RUBIN_BATCHED_TRACKER, KVCR_RUBIN_BATCHED, "AC", "Rubin KVCR early layer with batched tail"),
@@ -2740,6 +2749,7 @@ def main() -> None:
                       ("Rubin SGLang graph G3", collect_kvcr_sglang_graph),
                       ("Rubin KVCR disk returning turn", collect_kvcr_g3_return),
                       ("Rubin KVCR disk bypass at fixed load", collect_kvcr_g3_loaded),
+                      ("Rubin KVCR disk bypass with batch invariance", collect_kvcr_g3_batch_invariant),
                       ("Rubin KVCR staged CUDA", collect_kvcr_rubin_staged),
                       ("Rubin KVCR batched tail CUDA", collect_kvcr_rubin_batched),
                       ("Rubin KVCR batched tail repeat", partial(collect_kvcr_rubin_batched, kind=KVCR_RUBIN_BATCHED_REPEAT)),

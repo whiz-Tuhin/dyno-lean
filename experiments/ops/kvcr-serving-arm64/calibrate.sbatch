@@ -8,7 +8,7 @@ runtime=${3:?checked Rhea preflight output directory}
 image_digest=${4:?checked squashfs SHA256}
 model=${5:?pinned calibration checkpoint}
 mode=${6:-calibration}
-case "$mode" in calibration|abba|baab|returning|selective|g3-returning|g3-loaded|loaded-32|loaded-96|capacity-96|capacity-trace-96|retry-32|retry-96|output-isolation) ;; *) exit 2 ;; esac
+case "$mode" in calibration|abba|baab|returning|selective|g3-returning|g3-loaded|g3-loaded-batch-invariant|loaded-32|loaded-96|capacity-96|capacity-trace-96|retry-32|retry-96|output-isolation) ;; *) exit 2 ;; esac
 image="$runtime/vllm-v035-arm64.sqsh"
 test "$(uname -m)" = aarch64
 test "$(sha256sum "$stage/inputs.sha256" | cut -d' ' -f1)" = "$expected"
@@ -27,6 +27,11 @@ srun --nodes=1 --ntasks=1 --mpi=none --container-image="$image" --no-container-m
     --container-mounts="$stage:/stage:ro,$stage/runner:/runner:ro,$stage/runner/toolchain/ptxas:/usr/local/cuda/bin/ptxas:ro,$stage/runner/toolchain/ptxas:$blackwell:ro,$runtime:/runtime:ro,$model:/model:ro,$out:/output:rw" bash -se -- "$mode" <<'RUN'
 set -euo pipefail
 mode=$1
+batch_invariant=0
+if [[ $mode == g3-loaded-batch-invariant ]]; then
+    mode=g3-loaded
+    batch_invariant=1
+fi
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONHASHSEED=0
 export CUDA_VISIBLE_DEVICES=0 DYN_DISCOVERY_BACKEND=file DYN_REQUEST_PLANE=tcp DYN_EVENT_PLANE=zmq
 export DYN_HOST_IP=127.0.0.1 DYN_EVENT_PLANE_HOST=127.0.0.1 DYN_SYSTEM_HOST=127.0.0.1
@@ -35,6 +40,9 @@ export TRITON_PTXAS_PATH=/usr/local/cuda/bin/ptxas
 export TRITON_PTXAS_BLACKWELL_PATH="$TRITON_PTXAS_PATH"
 export TRITON_CACHE_DIR=/output/triton-cache
 unset NATS_SERVER
+if [[ $mode == g3-loaded ]]; then
+    export VLLM_BATCH_INVARIANT=$batch_invariant
+fi
 if [[ $mode == g3-* ]]; then
     export UCX_TLS=self,tcp,cuda_copy UCX_NET_DEVICES=lo
     findmnt -J -T /output -o SOURCE,TARGET,FSTYPE > /output/storage.json
@@ -67,6 +75,20 @@ test -s /output/ptxas-probe.cubin
 # Verify that the compute job sees the same imported packages as the preflight.
 python3 -B /runner/probe.py /runtime/packet.json stock /runtime/overlay > /output/probe.json
 python3 -B /runner/triton_probe.py "$TRITON_PTXAS_PATH" > /output/triton-probe.json
+if [[ $batch_invariant == 1 ]]; then
+    python3 -B - <<'PY' > /output/batch-invariant.json
+import json
+from vllm import envs
+from vllm.v1.attention.backends.triton_attn import TritonAttentionBackend
+
+enabled = envs.VLLM_BATCH_INVARIANT is True
+supported = TritonAttentionBackend.supports_batch_invariance()
+if not (enabled and supported):
+    raise RuntimeError("Pinned vLLM did not enable batch invariance with Triton attention")
+print(json.dumps({"enabled": enabled, "attentionBackend": TritonAttentionBackend.get_name(),
+                  "backendSupportsBatchInvariance": supported}))
+PY
+fi
 cat > /output/router.yaml <<'EOF'
 worker_selection:
   aggregated:
