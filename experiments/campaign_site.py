@@ -432,12 +432,10 @@ def snapshot(state: Path) -> dict:
             tail = sum(row["requestsAtOrAboveWholeRunP90"] for row in cohorts.values())
             tail_on_pair = sum(row["requestsAtOrAboveWholeRunP90"] for row in with_long_reads)
             on_pair = sum(row["leanVerdict"]["details"]["joinedRequests"] for row in with_long_reads)
-            hardware_checks.append({"title": "GLM-5.3 physical prefill worker audit",
-                                    "status": (f"{mislabeled:,} lifecycle host labels differed from the receiving endpoint · "
-                                               f"the two workers with longest logged KV reads served "
-                                               f"{on_pair / details['joinedRequests']:.1%} of joined traffic and "
-                                               f"{tail_on_pair / tail:.1%} of its first-token tail"),
-                                    "state": "COMPLETED", "collection": "checked", **recorded_receipt(glm_receipt)})
+            probe_status = (f" · {mislabeled:,} lifecycle host labels differed from the receiving endpoint · "
+                            f"the two workers with longest logged KV reads served "
+                            f"{on_pair / details['joinedRequests']:.1%} of joined traffic and "
+                            f"{tail_on_pair / tail:.1%} of its first-token tail{probe_status}")
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"
                                            f"{details['profiledRequests']:,} requests joined · {baseline / 1e9:.3f} s p90 · "
