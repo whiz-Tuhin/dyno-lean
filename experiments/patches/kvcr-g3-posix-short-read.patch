@@ -1,0 +1,287 @@
+From a289687b9291e2b2a225dd7254dc4a4b9e3679e5 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.invalid>
+Date: Wed, 9 Dec 2026 10:43:19 -0800
+Subject: [PATCH] Release terminal G3 Linux AIO read failures
+
+The pinned NIXL Linux AIO backend drains accepted requests before a backend error completes the operation. Allow the normal release path to retire that typed error so a short read can fail without leaking a native handle or G3 claim. Preserve conservative handling for ambiguous submissions and other backends.
+---
+ src/kvcr/backends/local_disk.py | 15 +++++++--
+ src/kvcr/runtime/progress.py    | 15 ++++++++-
+ tests/unit/test_g3.py           | 39 ++++++++++++++++++++++-
+ tests/unit/test_progress.py     | 56 ++++++++++++++++++++++++++++++++-
+ 4 files changed, 120 insertions(+), 5 deletions(-)
+
+diff --git a/src/kvcr/backends/local_disk.py b/src/kvcr/backends/local_disk.py
+index d7e786e..7a86d42 100644
+--- a/src/kvcr/backends/local_disk.py
++++ b/src/kvcr/backends/local_disk.py
+@@ -9,6 +9,7 @@ from collections import deque
+ from collections.abc import Callable, Collection, Mapping
+ from contextlib import closing
+ from dataclasses import dataclass, field, replace
++from importlib.metadata import PackageNotFoundError, version
+ from pathlib import Path
+ from typing import TYPE_CHECKING, Any, Literal
+
+@@ -92,6 +93,7 @@ class _G3TransferOp(_ProgressOp):
+     transfer_id: int | None = None
+     failure_latched: bool = False
+     success: bool = False
++    backend_error_is_terminal: bool = False
+
+     def progress(
+         self, progress: _KVCRProgress, event: object | None
+@@ -109,6 +111,7 @@ class _G3TransferOp(_ProgressOp):
+                     self.file_descriptors,
+                     remote_side_agent=progress.nixl_agent_name,
+                     backend=self.backend,
++                    backend_error_is_terminal=self.backend_error_is_terminal,
+                 )
+             except Exception:
+                 logger.warning("KVCR G3 transfer submission failed", exc_info=True)
+@@ -126,8 +129,7 @@ class _G3TransferOp(_ProgressOp):
+         if self.kind == "fill" and self.failure_latched and observed_work:
+             # Main fails the waiting fetches; the slots stay until the read ends.
+             progress._completed_backlog.append(replace(self))
+-        # TODO shortcut: cached ERR retains G3 resources until process exit,
+-        # handle quiesced GDS_MT errors before enabling full G3 support.
++        # Keep uncertain G3 transfers alive until native access has stopped.
+         result = progress.poll_transfer(
+             transfer_id,
+             require_completion=True,
+@@ -217,6 +219,7 @@ class _G3:
+         self._active: dict[_OpId, _G3TransferOp] = {}
+         self._file_registration: Any | None = None
+         self._nixl_agent: Any | None = None
++        self._read_backend_error_is_terminal = False
+         # A no-op until something attaches: the tiers publish residency
+         # changes unconditionally, and only recovery cares to hear them.
+         self._residency_observer: Callable[[BlockKey, "_BlockRecord"], None] = (
+@@ -320,6 +323,13 @@ class _G3:
+             for key, value in configured.items()
+         ):
+             raise ValueError(f"incompatible options for NIXL backend {backend}")
++        # The pinned Linux AIO backend drains an accepted read before reporting
++        # a backend error. POSIX AIO and GDS do not share that contract.
++        if backend == "POSIX" and configured.get("use_aio") == "true":
++            try:
++                self._read_backend_error_is_terminal = version("nixl") == "1.5.0"
++            except PackageNotFoundError:
++                pass
+         self._file_registration = agent.register_memory(
+             [(0, self._bytes_per_file, fd, "") for fd in self._direct_fds],
+             "FILE",
+@@ -578,6 +588,7 @@ class _G3:
+             ),
+             lifecycle_handle=lifecycle_handle,
+             abandon_deadline=abandon_deadline,
++            backend_error_is_terminal=self._read_backend_error_is_terminal,
+         )
+         self._submit(op)
+         return True
+diff --git a/src/kvcr/runtime/progress.py b/src/kvcr/runtime/progress.py
+index 3a34d56..f296e2b 100644
+--- a/src/kvcr/runtime/progress.py
++++ b/src/kvcr/runtime/progress.py
+@@ -19,7 +19,12 @@ from typing import Annotated, Any
+
+ import msgspec
+ import numpy as np
+-from nixl import nixl_agent, nixl_agent_config, nixlRemoteDisconnectError
++from nixl import (
++    nixl_agent,
++    nixl_agent_config,
++    nixlBackendError,
++    nixlRemoteDisconnectError,
++)
+
+ from .. import _nvtx
+ from ..types import BlockKey, OpEntryResult, OpEntryStatus, Reason, RegionDescriptor
+@@ -110,6 +115,7 @@ class _TransferState:
+     telemetry: Any | None = None
+     next_release_log_at: float = 0.0
+     trace: _nvtx._LifecycleTrace | None = None
++    backend_error_is_terminal: bool = False
+
+
+ @dataclass
+@@ -242,6 +248,11 @@ class _KVCRProgress:
+                     # NIXL keeps this as the handle's final status; releasing it
+                     # cancels any request still queued on the failed endpoint.
+                     require_completion = False
++                elif state.backend_error_is_terminal and isinstance(
++                    error, nixlBackendError
++                ):
++                    # This backend has drained all accesses for this request.
++                    require_completion = False
+                 if state.outcome is not False:
+                     logger.warning("NIXL transfer progress failed", exc_info=True)
+                 xfer_state = "ERR"
+@@ -297,6 +308,7 @@ class _KVCRProgress:
+         notif_msg: bytes = b"",
+         capture_telemetry: bool = False,
+         trace: _nvtx._LifecycleTrace | None = None,
++        backend_error_is_terminal: bool = False,
+     ) -> tuple[int, bool]:
+         """Submit aligned descriptors validated at ingress or constructed internally."""
+         pushed = trace.push("nixl.write.submit") if trace is not None else False
+@@ -361,6 +373,7 @@ class _KVCRProgress:
+                     self._disconnected_remote_agents.add(state.remote_side_agent)
+                 submitted = False
+                 logger.warning("NIXL transfer submission was ambiguous", exc_info=True)
++            state.backend_error_is_terminal = submitted and backend_error_is_terminal
+             if trace is not None:
+                 if submitted:
+                     post_status, post_reason = _nvtx.Status.PENDING, Reason.NONE
+diff --git a/tests/unit/test_g3.py b/tests/unit/test_g3.py
+index 247c779..53c7101 100644
+--- a/tests/unit/test_g3.py
++++ b/tests/unit/test_g3.py
+@@ -4,6 +4,7 @@
+ import ctypes
+ import logging
+ import os
++from importlib.metadata import PackageNotFoundError
+ from unittest.mock import Mock, patch
+
+ import pytest
+@@ -451,6 +452,10 @@ def _metric_totals(stats):
+             {"backend": "POSIX", "backend_options": {"use_uring": "true"}},
+             {"use_uring": "true"},
+         ),
++        (
++            {"backend": "POSIX", "backend_options": {"use_posix_aio": "true"}},
++            {"use_posix_aio": "true"},
++        ),
+         (
+             {"backend": "POSIX", "backend_options": {"use_uring": "false"}},
+             {"use_uring": "false"},
+@@ -462,7 +467,10 @@ def _metric_totals(stats):
+     ],
+ )
+ @pytest.mark.parametrize("existing", [False, True])
+-def test_g3_backend_defaults_and_overrides(tmp_path, settings, expected, existing):
++def test_g3_backend_defaults_and_overrides(
++    tmp_path, settings, expected, existing, monkeypatch
++):
++    monkeypatch.setattr("kvcr.backends.local_disk.version", lambda _: "1.5.0")
+     original = dict(settings.get("backend_options", {}))
+     config = G3Options(
+         paths=(tmp_path / "g3.data",),
+@@ -479,6 +487,9 @@ def test_g3_backend_defaults_and_overrides(tmp_path, settings, expected, existin
+     g3 = _G3(Mock(), config, os.sysconf("SC_PAGE_SIZE"))
+     try:
+         g3.initialize_progress(Mock(nixl_agent=agent))
++        assert g3._read_backend_error_is_terminal == (
++            config.backend == "POSIX" and expected.get("use_aio") == "true"
++        )
+         if existing:
+             agent.create_backend.assert_not_called()
+         else:
+@@ -495,6 +506,32 @@ def test_g3_backend_defaults_and_overrides(tmp_path, settings, expected, existin
+     assert settings.get("backend_options", {}) == original
+
+
++@pytest.mark.parametrize("nixl_version", ["1.5.1", None])
++def test_g3_keeps_conservative_error_handling_with_unknown_nixl(tmp_path, nixl_version):
++    def release_version(name):
++        assert name == "nixl"
++        if nixl_version is None:
++            raise PackageNotFoundError(name)
++        return nixl_version
++
++    page_size = os.sysconf("SC_PAGE_SIZE")
++    config = G3Options(
++        paths=(tmp_path / "g3.data",),
++        capacity_bytes_per_file=page_size,
++        backend="POSIX",
++    )
++    agent = Mock(backends={}, get_plugin_list=Mock(return_value=["POSIX"]))
++    g3 = _G3(Mock(), config, page_size)
++    try:
++        with patch("kvcr.backends.local_disk.version", release_version):
++            g3.initialize_progress(Mock(nixl_agent=agent))
++        agent.create_backend.assert_called_once_with("POSIX", {"use_aio": "true"})
++        assert not g3._read_backend_error_is_terminal
++    finally:
++        g3.close_progress()
++        g3.close_main()
++
++
+ @pytest.mark.parametrize(
+     ("policy", "moved_index"),
+     [(G3FIFOPolicy(), 1), (G3LRUPolicy(), 0), (None, 0)],
+diff --git a/tests/unit/test_progress.py b/tests/unit/test_progress.py
+index 09c0761..0236b0d 100644
+--- a/tests/unit/test_progress.py
++++ b/tests/unit/test_progress.py
+@@ -15,7 +15,7 @@ import numpy as np
+ import pytest
+ import zmq
+ from _kvcr_test_utils import _wait_until, free_port
+-from nixl import nixlRemoteDisconnectError
++from nixl import nixlBackendError, nixlRemoteDisconnectError
+
+ from kvcr.runtime import progress as progress_module
+ from kvcr.runtime.control_channels import ZmqPeerControlChannel
+@@ -201,6 +201,60 @@ def test_typed_disconnect_marks_peer_and_releases_handle(
+         progress.release_prepared("remote-agent")
+
+
++@pytest.mark.parametrize(
++    ("post_status", "poll_error", "allow_backend_error", "terminal"),
++    [
++        ("PROC", nixlBackendError, True, True),
++        ("PROC", RuntimeError, True, False),
++        ("ERR", nixlBackendError, True, False),
++        ("exception", nixlBackendError, True, False),
++        ("PROC", nixlBackendError, False, False),
++    ],
++)
++def test_file_error_retires_only_accepted_transfers_with_a_terminal_backend(
++    monkeypatch, post_status, poll_error, allow_backend_error, terminal
++) -> None:
++    agent = _TransferAgent()
++    if post_status == "exception":
++        monkeypatch.setattr(
++            agent, "transfer", Mock(side_effect=poll_error("post failed"))
++        )
++    else:
++        agent.transfer_result = post_status
++    progress = _transfer_progress(agent, prepare=False)
++    check = Mock(side_effect=poll_error("read failed"))
++    monkeypatch.setattr(agent, "check_xfer_state", check)
++    transfer_id, submitted = progress.submit_transfer(
++        "READ",
++        [_MemDescriptor("DRAM", 128, 128, 0)],
++        [_MemDescriptor("FILE", 0, 128, 4)],
++        remote_side_agent=agent.name,
++        backend="POSIX",
++        backend_error_is_terminal=allow_backend_error,
++    )
++    assert submitted == (post_status == "PROC")
++    if terminal:
++        agent.release_failures = 1
++        assert progress.poll_transfer(transfer_id, require_completion=True) is None
++        assert transfer_id in progress._active_transfers
++        assert progress.poll_transfer(transfer_id, require_completion=True) == (
++            False,
++            None,
++        )
++        assert transfer_id not in progress._active_transfers
++        assert agent.events.count("release-transfer:1") == 2
++    else:
++        assert progress.poll_transfer(transfer_id, require_completion=True) is None
++        assert transfer_id in progress._active_transfers
++        assert "release-transfer:1" not in agent.events
++        check.side_effect = None
++        check.return_value = "DONE"
++        assert progress.poll_transfer(transfer_id, require_completion=True) == (
++            False,
++            None,
++        )
++
++
+ @pytest.mark.parametrize("activate", [False, True])
+ @pytest.mark.parametrize("level", [logging.INFO, logging.DEBUG])
+ def test_prepare_registers_memory_before_backend_activation(

@@ -1,0 +1,487 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-posix-short-read-cleanup",
+  "sources": {
+    "stockKvcr": "4efd043359cfa6971125f105cb4a8604c7a28479",
+    "candidateKvcr": "a289687b9291e2b2a225dd7254dc4a4b9e3679e5",
+    "candidateBranch": "campaign/posix-short-read-cleanup",
+    "formatPatch": {
+      "file": "experiments/patches/kvcr-g3-posix-short-read.patch",
+      "sha256": "8dc2a26c6a273222e8906c8a406316b309b600f02035d5d9be1057ab8152fed4"
+    },
+    "replay": {
+      "file": "experiments/kvcr_posix_short_read.py",
+      "sha256": "1d4fa1e51da210e7357184672865a0e99881afe8128a58021716ff97ed0c7ca4"
+    },
+    "uvLockSha256": "215ec643ef718cc059a92ca1f52faf7ea8f28b8c4db08997184692da14707f15",
+    "nixlVersionsInLock": {
+      "nixl": "1.5.0",
+      "nixl-cu12": "1.5.0",
+      "nixl-cu13": "1.5.0"
+    },
+    "nativePosixPluginSha256": "04adf8c4a8ab34eeaa894d0c1aa7424e8658a548d88384a2d61a2677a0919518",
+    "nativePosixSource": "https://github.com/ai-dynamo/nixl/blob/v1.5.0/src/plugins/posix/posix_backend.cpp",
+    "nativeLinuxAioSource": "https://github.com/ai-dynamo/nixl/blob/v1.5.0/src/plugins/posix/linux_aio_io_queue.cpp"
+  },
+  "fixture": {
+    "architecture": "x86_64",
+    "kernel": "7.0.0-44-generic",
+    "diskFailure": "truncate an isolated backing file after an exact normal read",
+    "cacheAdmission": "install recovered native FILE offsets, then use public deliver/fetch",
+    "mixedLocalBackend": "NIXL UCX (UCX_TLS=self,tcp, UCX_NET_DEVICES=lo)",
+    "networkMetadataListener": false,
+    "destinationReuse": "successful new-pattern read into the same destination or one-slot local pool followed by another byte check",
+    "stockOwnership": "leave quarantined mappings intact through process exit",
+    "candidateOwnership": "retain claims until real native release succeeds, then public failure followed by exact reuse"
+  },
+  "releaseRetry": {
+    "variant": "candidate",
+    "operation": "deliver",
+    "mixed": false,
+    "kvcrRevision": "a289687b9291e2b2a225dd7254dc4a4b9e3679e5",
+    "nixlVersion": "1.5.0",
+    "nixlCu13Version": "1.5.0",
+    "diskSourceSha256": "47fe11edb1066f039d0ee7b784b9a5d03c0b5723aaf31f44025ee6215ffa66e3",
+    "progressSourceSha256": "9449aa076b50637343557ce78723378ac6691280058fbeef79649a75af23d7ab",
+    "pageBytes": 4096,
+    "requestedPages": 64,
+    "filePagesAfterTruncate": 12,
+    "operationTimeoutMs": 100,
+    "abandonTimeoutMs": 300,
+    "closeCleanupTimeoutMs": 400,
+    "posixPluginSha256": "04adf8c4a8ab34eeaa894d0c1aa7424e8658a548d88384a2d61a2677a0919518",
+    "posixOptions": {
+      "use_aio": "true"
+    },
+    "beforeSuccessfulRelease": {
+      "diskClaims": 1,
+      "diskOperations": 1,
+      "nativeHandles": 1,
+      "publicCompletions": 0
+    },
+    "failedCompletions": 1,
+    "failureLatencyNs": 1042410,
+    "claimsAfterFailure": 0,
+    "diskOpsAfterFailure": 0,
+    "liveNativeHandlesAfterFailure": 0,
+    "resilienceEvents": [],
+    "mixedLocalBytesVerified": false,
+    "failedPublicEntry": "FAILED",
+    "expectedShortDigest": "3df2b57dba7ff159477b019fe8ef7961c28b477c7ec09994be01c4010d01b2e0",
+    "exactShortBytes": true,
+    "untouchedShortTail": true,
+    "originalSuccessDigest": "e7077c4cc71a010e079f074bfbca1551846bd1ffba2186eb6370af82656ffed0",
+    "nativeFileEvents": [
+      [
+        "initialized",
+        1,
+        64
+      ],
+      [
+        "posted",
+        1,
+        "PROC"
+      ],
+      [
+        "native-error",
+        1,
+        "nixlBackendError"
+      ],
+      [
+        "release-returned-false",
+        1
+      ],
+      [
+        "released",
+        1,
+        true
+      ]
+    ],
+    "destinationReused": true,
+    "restoredDigest": "6dd358a9777039840da18fb1bc16d51e254eb5df009300732c810cee510b9c7d",
+    "closeOutcome": "clean",
+    "handleCountAfterClose": 0,
+    "rawFile": "final-posix-candidate-release-retry.json",
+    "rawSha256": "cfe4f555db3f31e34f6f241200f6c946804f204c75dc06262920106fad9c557f"
+  },
+  "unit": {
+    "status": "960 passed, 1 skipped in 43.57s",
+    "log": "unit-full.log",
+    "sha256": "83c2655b5d7a90e8978437b30a20f485c33200a37271325334d3c24f4d2344ae"
+  },
+  "scope": "Local x86 native NIXL 1.5.0 Linux AIO and a mixed POSIX/UCX delivery",
+  "filesystems": {
+    "deliver": {
+      "source": "tmpfs",
+      "fstype": "tmpfs",
+      "maj:min": "0:49"
+    },
+    "fetch": {
+      "source": "tmpfs",
+      "fstype": "tmpfs",
+      "maj:min": "0:49"
+    },
+    "mixedDeliver": {
+      "source": "/dev/mapper/ubuntu--vg-ubuntu--lv[/home/tkhare/Inference]",
+      "fstype": "ext4",
+      "maj:min": "252:1"
+    }
+  },
+  "arms": [
+    {
+      "variant": "stock",
+      "operation": "deliver",
+      "mixed": false,
+      "kvcrRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "nixlVersion": "1.5.0",
+      "nixlCu13Version": "1.5.0",
+      "diskSourceSha256": "dcc57859e23f19a84c461e8639348b56ba12fb551ea43423561bc17dfc3d624a",
+      "progressSourceSha256": "67af7cb7f2694b11463f6e16180aafc16364f3418e6d29060d801455620a9989",
+      "pageBytes": 4096,
+      "requestedPages": 64,
+      "filePagesAfterTruncate": 12,
+      "operationTimeoutMs": 100,
+      "abandonTimeoutMs": 300,
+      "closeCleanupTimeoutMs": 400,
+      "posixPluginSha256": "04adf8c4a8ab34eeaa894d0c1aa7424e8658a548d88384a2d61a2677a0919518",
+      "posixOptions": {
+        "use_aio": "true"
+      },
+      "failedCompletions": 1,
+      "failureLatencyNs": 300408806,
+      "claimsAfterFailure": 1,
+      "diskOpsAfterFailure": 1,
+      "liveNativeHandlesAfterFailure": 1,
+      "resilienceEvents": [
+        "uncertain"
+      ],
+      "mixedLocalBytesVerified": false,
+      "failedPublicEntry": "FAILED",
+      "expectedShortDigest": "3df2b57dba7ff159477b019fe8ef7961c28b477c7ec09994be01c4010d01b2e0",
+      "exactShortBytes": true,
+      "untouchedShortTail": true,
+      "originalSuccessDigest": "e7077c4cc71a010e079f074bfbca1551846bd1ffba2186eb6370af82656ffed0",
+      "nativeFileEvents": [
+        [
+          "initialized",
+          1,
+          64
+        ],
+        [
+          "posted",
+          1,
+          "PROC"
+        ],
+        [
+          "native-error",
+          1,
+          "nixlBackendError"
+        ]
+      ],
+      "destinationReused": false,
+      "closeOutcome": "cannot close NIXL with active transfers",
+      "rawFile": "final-posix-stock-deliver.json",
+      "rawSha256": "c0594ebeeeb9b3c7f7999bb291e9a54b12efef948c79aee9b48668a43ccc92fe"
+    },
+    {
+      "variant": "candidate",
+      "operation": "deliver",
+      "mixed": false,
+      "kvcrRevision": "a289687b9291e2b2a225dd7254dc4a4b9e3679e5",
+      "nixlVersion": "1.5.0",
+      "nixlCu13Version": "1.5.0",
+      "diskSourceSha256": "47fe11edb1066f039d0ee7b784b9a5d03c0b5723aaf31f44025ee6215ffa66e3",
+      "progressSourceSha256": "9449aa076b50637343557ce78723378ac6691280058fbeef79649a75af23d7ab",
+      "pageBytes": 4096,
+      "requestedPages": 64,
+      "filePagesAfterTruncate": 12,
+      "operationTimeoutMs": 100,
+      "abandonTimeoutMs": 300,
+      "closeCleanupTimeoutMs": 400,
+      "posixPluginSha256": "04adf8c4a8ab34eeaa894d0c1aa7424e8658a548d88384a2d61a2677a0919518",
+      "posixOptions": {
+        "use_aio": "true"
+      },
+      "failedCompletions": 1,
+      "failureLatencyNs": 947231,
+      "claimsAfterFailure": 0,
+      "diskOpsAfterFailure": 0,
+      "liveNativeHandlesAfterFailure": 0,
+      "resilienceEvents": [],
+      "mixedLocalBytesVerified": false,
+      "failedPublicEntry": "FAILED",
+      "expectedShortDigest": "3df2b57dba7ff159477b019fe8ef7961c28b477c7ec09994be01c4010d01b2e0",
+      "exactShortBytes": true,
+      "untouchedShortTail": true,
+      "originalSuccessDigest": "e7077c4cc71a010e079f074bfbca1551846bd1ffba2186eb6370af82656ffed0",
+      "nativeFileEvents": [
+        [
+          "initialized",
+          1,
+          64
+        ],
+        [
+          "posted",
+          1,
+          "PROC"
+        ],
+        [
+          "native-error",
+          1,
+          "nixlBackendError"
+        ],
+        [
+          "released",
+          1,
+          true
+        ]
+      ],
+      "destinationReused": true,
+      "restoredDigest": "6dd358a9777039840da18fb1bc16d51e254eb5df009300732c810cee510b9c7d",
+      "closeOutcome": "clean",
+      "handleCountAfterClose": 0,
+      "rawFile": "final-posix-candidate-deliver.json",
+      "rawSha256": "150034a9ff953314761ac65806e4be89a6fb599133de1427c2875cc25b6846cb"
+    },
+    {
+      "variant": "stock",
+      "operation": "fetch",
+      "mixed": false,
+      "kvcrRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "nixlVersion": "1.5.0",
+      "nixlCu13Version": "1.5.0",
+      "diskSourceSha256": "dcc57859e23f19a84c461e8639348b56ba12fb551ea43423561bc17dfc3d624a",
+      "progressSourceSha256": "67af7cb7f2694b11463f6e16180aafc16364f3418e6d29060d801455620a9989",
+      "pageBytes": 4096,
+      "requestedPages": 64,
+      "filePagesAfterTruncate": 12,
+      "operationTimeoutMs": 100,
+      "abandonTimeoutMs": 300,
+      "closeCleanupTimeoutMs": 400,
+      "posixPluginSha256": "04adf8c4a8ab34eeaa894d0c1aa7424e8658a548d88384a2d61a2677a0919518",
+      "posixOptions": {
+        "use_aio": "true"
+      },
+      "failedCompletions": 1,
+      "failureLatencyNs": 100717628,
+      "claimsAfterFailure": 1,
+      "diskOpsAfterFailure": 1,
+      "liveNativeHandlesAfterFailure": 1,
+      "resilienceEvents": [],
+      "mixedLocalBytesVerified": false,
+      "failedPublicEntry": "FAILED",
+      "expectedShortDigest": "3df2b57dba7ff159477b019fe8ef7961c28b477c7ec09994be01c4010d01b2e0",
+      "exactShortBytes": true,
+      "untouchedShortTail": true,
+      "originalSuccessDigest": "e7077c4cc71a010e079f074bfbca1551846bd1ffba2186eb6370af82656ffed0",
+      "nativeFileEvents": [
+        [
+          "initialized",
+          1,
+          64
+        ],
+        [
+          "posted",
+          1,
+          "PROC"
+        ],
+        [
+          "native-error",
+          1,
+          "nixlBackendError"
+        ]
+      ],
+      "destinationReused": false,
+      "closeOutcome": "cannot close NIXL with active transfers",
+      "rawFile": "final-posix-stock-fetch.json",
+      "rawSha256": "e8d96a8e8392f6b91abfbed7cfe4a6eb5a9eb5904677307c490233643d8d87ea"
+    },
+    {
+      "variant": "candidate",
+      "operation": "fetch",
+      "mixed": false,
+      "kvcrRevision": "a289687b9291e2b2a225dd7254dc4a4b9e3679e5",
+      "nixlVersion": "1.5.0",
+      "nixlCu13Version": "1.5.0",
+      "diskSourceSha256": "47fe11edb1066f039d0ee7b784b9a5d03c0b5723aaf31f44025ee6215ffa66e3",
+      "progressSourceSha256": "9449aa076b50637343557ce78723378ac6691280058fbeef79649a75af23d7ab",
+      "pageBytes": 4096,
+      "requestedPages": 64,
+      "filePagesAfterTruncate": 12,
+      "operationTimeoutMs": 100,
+      "abandonTimeoutMs": 300,
+      "closeCleanupTimeoutMs": 400,
+      "posixPluginSha256": "04adf8c4a8ab34eeaa894d0c1aa7424e8658a548d88384a2d61a2677a0919518",
+      "posixOptions": {
+        "use_aio": "true"
+      },
+      "failedCompletions": 1,
+      "failureLatencyNs": 1183036,
+      "claimsAfterFailure": 0,
+      "diskOpsAfterFailure": 0,
+      "liveNativeHandlesAfterFailure": 0,
+      "resilienceEvents": [],
+      "mixedLocalBytesVerified": false,
+      "failedPublicEntry": "FAILED",
+      "expectedShortDigest": "3df2b57dba7ff159477b019fe8ef7961c28b477c7ec09994be01c4010d01b2e0",
+      "exactShortBytes": true,
+      "untouchedShortTail": true,
+      "originalSuccessDigest": "e7077c4cc71a010e079f074bfbca1551846bd1ffba2186eb6370af82656ffed0",
+      "nativeFileEvents": [
+        [
+          "initialized",
+          1,
+          64
+        ],
+        [
+          "posted",
+          1,
+          "PROC"
+        ],
+        [
+          "native-error",
+          1,
+          "nixlBackendError"
+        ],
+        [
+          "released",
+          1,
+          true
+        ]
+      ],
+      "destinationReused": true,
+      "restoredDigest": "6dd358a9777039840da18fb1bc16d51e254eb5df009300732c810cee510b9c7d",
+      "closeOutcome": "clean",
+      "handleCountAfterClose": 0,
+      "rawFile": "final-posix-candidate-fetch.json",
+      "rawSha256": "c4af9c230d43a9848b5e0234e261b4109f08e3fa81d1d171d1b23c46fc56cda9"
+    },
+    {
+      "variant": "stock",
+      "operation": "deliver",
+      "mixed": true,
+      "kvcrRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "nixlVersion": "1.5.0",
+      "nixlCu13Version": "1.5.0",
+      "diskSourceSha256": "dcc57859e23f19a84c461e8639348b56ba12fb551ea43423561bc17dfc3d624a",
+      "progressSourceSha256": "67af7cb7f2694b11463f6e16180aafc16364f3418e6d29060d801455620a9989",
+      "pageBytes": 4096,
+      "requestedPages": 64,
+      "filePagesAfterTruncate": 12,
+      "operationTimeoutMs": 100,
+      "abandonTimeoutMs": 300,
+      "closeCleanupTimeoutMs": 400,
+      "posixPluginSha256": "04adf8c4a8ab34eeaa894d0c1aa7424e8658a548d88384a2d61a2677a0919518",
+      "posixOptions": {
+        "use_aio": "true"
+      },
+      "failedCompletions": 1,
+      "failureLatencyNs": 300992926,
+      "claimsAfterFailure": 1,
+      "diskOpsAfterFailure": 1,
+      "liveNativeHandlesAfterFailure": 1,
+      "resilienceEvents": [
+        "uncertain"
+      ],
+      "mixedLocalBytesVerified": true,
+      "failedPublicEntry": "FAILED",
+      "expectedShortDigest": "3df2b57dba7ff159477b019fe8ef7961c28b477c7ec09994be01c4010d01b2e0",
+      "exactShortBytes": true,
+      "untouchedShortTail": true,
+      "originalSuccessDigest": "e7077c4cc71a010e079f074bfbca1551846bd1ffba2186eb6370af82656ffed0",
+      "nativeFileEvents": [
+        [
+          "initialized",
+          1,
+          64
+        ],
+        [
+          "posted",
+          1,
+          "PROC"
+        ],
+        [
+          "native-error",
+          1,
+          "nixlBackendError"
+        ]
+      ],
+      "destinationReused": false,
+      "closeOutcome": "cannot close NIXL with active transfers",
+      "rawFile": "final-mixed-stock-deliver.json",
+      "rawSha256": "36f6b7852376af5b1ab5298844b5b869e5d1090133c1254bb334d2fc5829b0fa"
+    },
+    {
+      "variant": "candidate",
+      "operation": "deliver",
+      "mixed": true,
+      "kvcrRevision": "a289687b9291e2b2a225dd7254dc4a4b9e3679e5",
+      "nixlVersion": "1.5.0",
+      "nixlCu13Version": "1.5.0",
+      "diskSourceSha256": "47fe11edb1066f039d0ee7b784b9a5d03c0b5723aaf31f44025ee6215ffa66e3",
+      "progressSourceSha256": "9449aa076b50637343557ce78723378ac6691280058fbeef79649a75af23d7ab",
+      "pageBytes": 4096,
+      "requestedPages": 64,
+      "filePagesAfterTruncate": 12,
+      "operationTimeoutMs": 100,
+      "abandonTimeoutMs": 300,
+      "closeCleanupTimeoutMs": 400,
+      "posixPluginSha256": "04adf8c4a8ab34eeaa894d0c1aa7424e8658a548d88384a2d61a2677a0919518",
+      "posixOptions": {
+        "use_aio": "true"
+      },
+      "failedCompletions": 1,
+      "failureLatencyNs": 1319037,
+      "claimsAfterFailure": 0,
+      "diskOpsAfterFailure": 0,
+      "liveNativeHandlesAfterFailure": 0,
+      "resilienceEvents": [],
+      "mixedLocalBytesVerified": true,
+      "failedPublicEntry": "FAILED",
+      "expectedShortDigest": "3df2b57dba7ff159477b019fe8ef7961c28b477c7ec09994be01c4010d01b2e0",
+      "exactShortBytes": true,
+      "untouchedShortTail": true,
+      "originalSuccessDigest": "e7077c4cc71a010e079f074bfbca1551846bd1ffba2186eb6370af82656ffed0",
+      "nativeFileEvents": [
+        [
+          "initialized",
+          1,
+          64
+        ],
+        [
+          "posted",
+          1,
+          "PROC"
+        ],
+        [
+          "native-error",
+          1,
+          "nixlBackendError"
+        ],
+        [
+          "released",
+          1,
+          true
+        ]
+      ],
+      "destinationReused": true,
+      "restoredDigest": "6dd358a9777039840da18fb1bc16d51e254eb5df009300732c810cee510b9c7d",
+      "closeOutcome": "clean",
+      "handleCountAfterClose": 0,
+      "rawFile": "final-mixed-candidate-deliver.json",
+      "rawSha256": "69ac1836c2d7d41a17409210ddfd2e8e38e2fce9ef5de933519c9885749195e9"
+    }
+  ],
+  "rawSha256": "a742950f4a68bef17e14ef0981931a6400574981f5026050cea5b05ed39489bf",
+  "leanVerdict": {
+    "details": {
+      "candidateCleanShutdowns": 4,
+      "faultPairs": 3,
+      "releaseRetryHeldClaim": true
+    },
+    "reason": "the checked native POSIX failures retire before destination reuse",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

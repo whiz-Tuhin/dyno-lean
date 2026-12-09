@@ -2388,6 +2388,13 @@ def snapshot(state: Path) -> dict:
                                 "collection": "checked",
                                 "status": "Reproduced with real KVCR service and Guard processes · host bytes stayed exact",
                                 **recorded_receipt(guard_disk_name)})
+    short_read_name = "kvcr-posix-short-read-cleanup.json"
+    short_read = read(campaign_dashboard.RESULTS / short_read_name)
+    if short_read.get("leanVerdict", {}).get("status") == "accepted":
+        hardware_checks.append({"title": "KVCR POSIX short reads retire their native claim", "state": "COMPLETED",
+                                "collection": "checked",
+                                "status": "3 matched fault pairs · candidate recovered reusable buffers and clean shutdown on NIXL 1.5.0 Linux AIO",
+                                **recorded_receipt(short_read_name)})
     for kind, tracker, title in (
         (KVCR_G3_LOADED, KVCR_G3_LOADED_TRACKER, "Dynamo/vLLM G3 bypass under fixed offered load"),
         (KVCR_G3_BATCH_INVARIANT, KVCR_G3_BATCH_INVARIANT_TRACKER, "Dynamo/vLLM G3 bypass with batch invariance"),

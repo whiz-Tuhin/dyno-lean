@@ -17,11 +17,20 @@ private structure Options where
   use_aio : String
   deriving FromJson
 
+private structure ReleaseHold where
+  diskClaims : Nat
+  diskOperations : Nat
+  nativeHandles : Nat
+  publicCompletions : Nat
+  deriving BEq, FromJson
+
 private structure Arm where
   variant : String
   operation : String
   mixed : Bool
   nixlVersion : String
+  kvcrRevision : String
+  posixPluginSha256 : String
   posixOptions : Options
   pageBytes : Nat
   requestedPages : Nat
@@ -39,11 +48,14 @@ private structure Arm where
   closeOutcome : String
   handleCountAfterClose : Option Nat := none
   restoredDigest : Option String := none
+  beforeSuccessfulRelease : Option ReleaseHold := none
   deriving FromJson
 
-private def checkArm (arm : Arm) (operation : String) (mixed candidate : Bool) : Except String Unit := do
+private def checkArm (arm : Arm) (operation : String) (mixed candidate : Bool) (releaseRetry := false) : Except String Unit := do
   let variant := if candidate then "candidate" else "stock"
+  let revision := if candidate then "a289687b9291e2b2a225dd7254dc4a4b9e3679e5" else "4efd043359cfa6971125f105cb4a8604c7a28479"
   if arm.variant != variant || arm.operation != operation || arm.mixed != mixed || arm.nixlVersion != "1.5.0" ||
+      arm.kvcrRevision != revision || arm.posixPluginSha256 != "04adf8c4a8ab34eeaa894d0c1aa7424e8658a548d88384a2d61a2677a0919518" ||
       arm.posixOptions.use_aio != "true" || arm.pageBytes != 4096 || arm.requestedPages != 64 ||
       arm.filePagesAfterTruncate != 12 || arm.failedCompletions != 1 || arm.failedPublicEntry != "FAILED" ||
       !arm.exactShortBytes || !arm.untouchedShortTail || arm.mixedLocalBytesVerified != mixed then
@@ -51,11 +63,15 @@ private def checkArm (arm : Arm) (operation : String) (mixed candidate : Bool) :
   let baseEvents := #[#[toJson "initialized", toJson (1 : Nat), toJson (64 : Nat)],
                       #[toJson "posted", toJson (1 : Nat), toJson "PROC"],
                       #[toJson "native-error", toJson (1 : Nat), toJson "nixlBackendError"]]
+  let baseEvents := if releaseRetry then baseEvents.push #[toJson "release-returned-false", toJson (1 : Nat)] else baseEvents
   let events := if candidate then baseEvents.push #[toJson "released", toJson (1 : Nat), toJson true] else baseEvents
   let outstanding := if candidate then 0 else 1
   if arm.nativeFileEvents != events || arm.claimsAfterFailure != outstanding || arm.diskOpsAfterFailure != outstanding ||
       arm.liveNativeHandlesAfterFailure != outstanding || arm.destinationReused != candidate then
     throw s!"{variant} {operation}: native handle and claim retirement differ"
+  let beforeRelease := if releaseRetry then some (⟨1, 1, 1, 0⟩ : ReleaseHold) else none
+  if arm.beforeSuccessfulRelease != beforeRelease then
+    throw s!"{variant} {operation}: ownership or completion changed before native release"
   if candidate then
     if arm.closeOutcome != "clean" || arm.handleCountAfterClose != some 0 ||
         arm.restoredDigest != some "6dd358a9777039840da18fb1bc16d51e254eb5df009300732c810cee510b9c7d" then
@@ -77,11 +93,13 @@ private def checkCapture (j : Json) : Except String Unit := do
   checkArm fetchCandidate "fetch" false true
   checkArm mixedStock "deliver" true false
   checkArm mixedCandidate "deliver" true true
+  checkArm (← j.getObjValAs? Arm "releaseRetry") "deliver" false true true
 
 def check (j : Json) : Verdict :=
   match checkCapture j with
   | .ok () => ⟨.accepted, "the checked native POSIX failures retire before destination reuse",
-      [("faultPairs", toJson (3 : Nat)), ("candidateCleanShutdowns", toJson (3 : Nat))], none⟩
+      [("faultPairs", toJson (3 : Nat)), ("candidateCleanShutdowns", toJson (4 : Nat)),
+       ("releaseRetryHeldClaim", toJson true)], none⟩
   | .error reason => ⟨.rejected, reason, [], none⟩
 
 end DynamoVerification.KvcrPosixShortRead

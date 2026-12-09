@@ -23,6 +23,7 @@ Each change has a local KVCR branch and a reproducible patch in this repository.
 | `7ed3459` | Take a single free DRAM slot directly | Public deposit CPU and completion with real NIXL UCX on one x86 host |
 | `ed176a9` | Reduce G2 capacity bookkeeping on the claim-safe branch | Pinned vLLM adapter caller CPU and local UCX completion at headroom and full occupancy |
 | `e14f5fd` | Listen for new work while an existing transfer is pending | Local and peer wake semantics, with inconclusive public delivery timing |
+| `a289687` | Retire terminal G3 reads after native release | NIXL 1.5.0 Linux AIO on x86, native deliver and fetch faults plus mixed POSIX and UCX |
 
 ```mermaid
 sequenceDiagram
@@ -406,6 +407,14 @@ sequenceDiagram
 On the stock revision, the same 4,096-byte disk file kept its inode in both runs. With the intervening writer, the replacement reported success for the old key and returned all 4,096 foreign bytes. The host-resident key returned the same correct bytes in both runs. The experiment used real KVCR service processes, leases, promotion and replacement handback, with the upstream file-backed test transport. [Pinned test](kvcr_guard_disk_generation.py) · [Checked byte receipts](results/kvcr-guard-disk-generation.json)
 
 Lean checks the original and foreign byte digests and the unchanged file identity in the two receipts. It also proves a small policy rule for a repair: missing or unequal file generations cannot authorize disk recovery. Implementing a generation protocol, or conservatively dropping unverifiable disk entries while keeping host data, is separate KVCR work. [Lean model](../DynamoVerification/KvcrGuardDiskGeneration.lean)
+
+## When a short disk read leaves KVCR unable to shut down
+
+The reader asked for 64 pages from a disposable file truncated to 12 pages. The kernel copied those 12 pages and left the destination's remaining 52 pages untouched. After the public failure, stock KVCR still held a native transfer and a claim on the disk slot, so shutdown refused to proceed. A caller also needs to know when it can safely reuse the destination buffer because an outstanding I/O operation can still write into it.
+
+The private candidate recognizes a terminal backend error only after NIXL 1.5.0 Linux AIO accepts the read. It waits for native release before retiring the claim. In three matched replays, the candidate reported one failed entry, reused the destination for exact bytes with a different pattern and shut down cleanly. The mixed UCX and POSIX request preserved its successful host-memory result. A fourth targeted replay forced the first release attempt to fail. Lean verified one live handle, one live claim and zero public completions until release succeeded. [Patch](patches/kvcr-g3-posix-short-read.patch) · [Native reproducer](kvcr_posix_short_read.py) · [Lean verdict](results/kvcr-posix-short-read-cleanup.json) · [Raw arms and suite log](results/kvcr-posix-short-read-cleanup-raw.tar.gz)
+
+The full KVCR unit suite passed 960 tests with one skipped. This repair qualifies for the pinned Linux AIO backend on x86. Other NIXL releases and storage backends still take the conservative path. The current Rubin serving runtime uses NIXL 1.5.2, so this repair needs a separate source and native qualification there.
 
 ### KVCR read planning for uniform disk slots
 
