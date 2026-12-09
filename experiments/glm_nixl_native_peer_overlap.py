@@ -70,13 +70,16 @@ def read_two(agent, requests, mode, poll_ns):
     return elapsed, cpu_elapsed, events
 
 
-def cell(agent, local, layouts, peer_values, size, poll_us):
+def cell(agent, local, layouts, peer_values, size, poll_us, read_pool=None):
     def trial(mode, sources):
         local[:2 * size].zero_()
         torch.cuda.synchronize(0)
-        requests = [transfer(agent, layouts[0], source, index * size, size)
-                    for index, source in enumerate(sources)]
-        elapsed, cpu_elapsed, events = read_two(agent, requests, mode, poll_us * 1000)
+        if read_pool is None:
+            requests = [transfer(agent, layouts[0], source, index * size, size)
+                        for index, source in enumerate(sources)]
+            elapsed, cpu_elapsed, events = read_two(agent, requests, mode, poll_us * 1000)
+        else:
+            elapsed, cpu_elapsed, events = read_pool(mode, sources, size, poll_us)
         torch.cuda.synchronize(0)
         correct = all(bool(torch.all(local[index * size:(index + 1) * size] == peer_values[source.owner]).item())
                       for index, source in enumerate(sources))
@@ -98,6 +101,7 @@ def cell(agent, local, layouts, peer_values, size, poll_us):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mover", type=Path, required=True)
+    parser.add_argument("--pool-overlay", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     mover_source = args.mover.read_bytes()
@@ -105,6 +109,17 @@ def main():
         raise ValueError("expected the pinned GLM NIXL mover and three distinct visible GPUs")
     from tensorrt_llm import tensorrt_llm_transfer_agent_binding as binding
 
+    benchmark = "glm-nixl-native-peer-overlap"
+    scope = "three GPUs on one host using a pinned NIXL binding and fixture lease"
+    manifest_digest = None
+    if args.pool_overlay:
+        from .glm_nixl_native_pool_peer_overlap import read_overlay, pool_reader
+        from .stage_glm_peer_overlap import ADAPTER, MOVER
+
+        files, manifest_digest = read_overlay(args.pool_overlay)
+        mover_source, adapter_source = files[MOVER], files[ADAPTER]
+        benchmark = "glm-nixl-native-pool-overlap"
+        scope = "pinned pool adapter and NIXL on three GPUs on one host"
     mover = source_module(mover_source, "dyno_nixl_peer_overlap")
     tag = uuid4().hex
     tensors = [torch.full((SIZES[-1] * (2 if device == 0 else 1),), value, dtype=torch.uint8, device=f"cuda:{device}")
@@ -129,19 +144,20 @@ def main():
             for peer, desc in zip(agents[1:], descriptions[1:], strict=True):
                 agents[0].add_peer(peer.name, desc)
             values = {layouts[1].owner: 41, layouts[2].owner: 73}
+            read_pool = pool_reader(adapter_source, mover, layouts, agents[0]) if args.pool_overlay else None
             cells = []
             for size in SIZES:
                 for poll_us in POLL_US:
-                    cells.append(cell(agents[0], tensors[0], layouts, values, size, poll_us))
+                    cells.append(cell(agents[0], tensors[0], layouts, values, size, poll_us, read_pool))
                     print(f"Checked native bytes for {size} bytes per peer at {poll_us} us polling", flush=True)
     executable = Path(inspect.getfile(binding))
     with executable.open("rb") as stream:
         binding_sha = file_digest(stream, "sha256").hexdigest()
     args.output.write_bytes(json_bytes({
-        "kind": "glm-nixl-native-peer-overlap", "schemaVersion": 1,
+        "kind": benchmark, "schemaVersion": 1,
         "tensorrtLlmVersion": importlib.metadata.version("tensorrt-llm"), "bindingSha256": binding_sha,
         "moverSha256": MOVER_SHA256, "devices": [torch.cuda.get_device_name(i) for i in range(3)],
-        "scope": "three GPUs on one host using a pinned NIXL binding and fixture lease",
+        "scope": scope, "overlayManifestSha256": manifest_digest,
         "cells": cells,
     }))
 

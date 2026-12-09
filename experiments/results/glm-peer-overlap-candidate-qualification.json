@@ -1,0 +1,517 @@
+{
+  "cases": {
+    "alias": {
+      "candidate": {
+        "destinationHex": "3e3e3e3e000000000000000000000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 2
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        },
+        "pairCount": 0,
+        "publishedBytes": 8
+      },
+      "serial": {
+        "destinationHex": "3e3e3e3e000000000000000000000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "pairCount": 0,
+        "publishedBytes": 8
+      }
+    },
+    "descriptor-fault": {
+      "candidate": {
+        "destinationHex": "1f1f1f1f000000000000000000000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submissionFailed"
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": true
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 1
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        },
+        "pairCount": 0,
+        "publishedBytes": 0
+      }
+    },
+    "multi-descriptor": {
+      "candidate": {
+        "destinationHex": "1f1f1f1f3e3e3e3e0000000000000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "submitted",
+            "transfer": 3
+          },
+          {
+            "event": "submitted",
+            "transfer": 4
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 3
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 4
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 4
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        },
+        "pairCount": 0,
+        "publishedBytes": 8
+      },
+      "serial": {
+        "destinationHex": "1f1f1f1f3e3e3e3e0000000000000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "submitted",
+            "transfer": 3
+          },
+          {
+            "event": "submitted",
+            "transfer": 4
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 3
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 4
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "pairCount": 0,
+        "publishedBytes": 8
+      }
+    },
+    "poll-fault": {
+      "candidate": {
+        "destinationHex": "1f1f1f1f3e3e3e3e0000000000000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": true
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 2
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        },
+        "pairCount": 0,
+        "publishedBytes": 0
+      }
+    },
+    "same-peer-tiers": {
+      "candidate": {
+        "destinationHex": "1f1f1f1f1f1f1f1f0000000000000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 2
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        },
+        "pairCount": 0,
+        "publishedBytes": 8
+      },
+      "serial": {
+        "destinationHex": "1f1f1f1f1f1f1f1f0000000000000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "pairCount": 0,
+        "publishedBytes": 8
+      }
+    },
+    "three-peers": {
+      "candidate": {
+        "destinationHex": "1f1f1f1f3e3e3e3e5d5d5d5d00000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "submitted",
+            "transfer": 3
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 3
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 3
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        },
+        "pairCount": 1,
+        "publishedBytes": 12
+      },
+      "serial": {
+        "destinationHex": "1f1f1f1f3e3e3e3e5d5d5d5d00000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "submitted",
+            "transfer": 3
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 3
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "pairCount": 0,
+        "publishedBytes": 12
+      }
+    },
+    "two-peers": {
+      "candidate": {
+        "destinationHex": "1f1f1f1f3e3e3e3e0000000000000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 2
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        },
+        "pairCount": 1,
+        "publishedBytes": 8
+      },
+      "serial": {
+        "destinationHex": "1f1f1f1f3e3e3e3e0000000000000000",
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "pairCount": 0,
+        "publishedBytes": 8
+      }
+    }
+  },
+  "kind": "glm-peer-overlap-candidate-qualification",
+  "measurementScope": "pinned Python adapter and mover with CPU transfer-handle and byte-array stand-ins",
+  "overlayManifestSha256": "6e4abe01c5d4dc95794663e7ca21b2c143048872145fdc78608e7bd1c4609e5a",
+  "schemaVersion": 1
+}

@@ -1,0 +1,78 @@
+"""Time the opt-in GLM pool adapter against its serial control on native NIXL."""
+
+import ast
+import json
+import os
+from pathlib import Path
+from threading import Lock
+import time
+from types import SimpleNamespace as NS
+
+import numpy as np
+
+from dynosim.capture import sha256
+from .qualify_glm_nixl_descriptor_drain import native_method
+from .stage_glm_peer_overlap import ADAPTER, ENABLE, MOVER
+
+
+def read_overlay(path):
+    raw = (path / "manifest.json").read_bytes()
+    manifest = json.loads(raw)
+    files = {name: (path / name).read_bytes() for name in (MOVER, ADAPTER)}
+    if {name: sha256(data) for name, data in files.items()} != manifest["overlaySha256"]:
+        raise ValueError("the candidate sources differ from the manifest")
+    return files, sha256(raw)
+
+
+def pool_reader(adapter, mover, layouts, agent):
+    scope = {"np": np, "time": time, "os": os, "ON_GPU": 1, "ON_HOST": 2, "READ": mover.READ}
+    stats, = [node for node in ast.parse(adapter).body if isinstance(node, ast.ClassDef) and node.name == "_Stats"]
+    exec(compile(ast.Module(body=[stats], type_ignores=[]), "kv_pool_adapter._Stats", "exec"), scope)
+    read = native_method(adapter, "KvPoolAdapter", "_read", scope)
+    paired = native_method(adapter, "KvPoolAdapter", "_read_with_peer_overlap", scope)
+
+    def run(mode, sources, size, poll_us):
+        slot_layout = mover.Layout(mover.VRAM, layouts[0].device, [(layouts[0].regions[0][0], size, size)], 2,
+                                   layouts[0].owner)
+        peer_layouts = {source.device: mover.Layout(
+            mover.VRAM, source.device, [(source.regions[0][0], size, size)], 1, source.owner) for source in sources}
+        grant = NS(n=2, src=np.asarray([source.device for source in sources]),
+                   kind=np.asarray([1, 1]), slot=np.asarray([0, 0]))
+        pool = NS(link=NS(rank=0), gpu=slot_layout, mover=agent, _lock=Lock(),
+                  _stats=scope["_Stats"](), _peer=lambda rank, _tier: peer_layouts[rank])
+        pool._read_with_peer_overlap = paired.__get__(pool)
+        events, handles = [], []
+        underlying = agent.agent
+        binding = agent._b
+
+        def submit(request):
+            handle = underlying.submit_transfer_requests(request)
+            handles.append(handle)
+            ident = len(handles)
+            events.append({"event": "submitted", "transfer": ident})
+
+            def wait(timeout):
+                state = handle.wait(timeout)
+                if state != binding.TransferState.IN_PROGRESS:
+                    events.append({"event": "terminal", "transfer": ident, "failed": state != binding.TransferState.SUCCESS})
+                return state
+
+            return NS(wait=wait)
+
+        agent.agent = NS(submit_transfer_requests=submit)
+        agent.poll_s = poll_us / 1_000_000
+        os.environ[ENABLE] = "1" if mode == "overlap" else "0"
+        try:
+            cpu_start = time.process_time_ns()
+            start = time.perf_counter_ns()
+            received = read(pool, grant, np.arange(2))
+            elapsed = time.perf_counter_ns() - start
+            cpu = time.process_time_ns() - cpu_start
+        finally:
+            agent.agent = underlying
+        if received != 2 * size or pool._stats.overlapped_peer_pairs != int(mode == "overlap"):
+            raise ValueError("native pool did not exercise the intended read order or account for its bytes")
+        events.extend(({"event": "leaseReleased"}, {"event": "published", "failed": False}))
+        return elapsed, cpu, events
+
+    return run

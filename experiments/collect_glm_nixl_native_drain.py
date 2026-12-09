@@ -21,8 +21,9 @@ from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256, pinned_sources
 TRACKER = "glm-nixl-native-drain"
 PEER_TRACKER = "glm-nixl-native-peer-overlap"
 CROSS_HOST_TRACKER = "glm-nixl-cross-host-overlap"
+POOL_TRACKER = "glm-nixl-native-pool-overlap"
 NATIVE_FILES = {TRACKER: "native-drain.json", PEER_TRACKER: "native-peer-overlap.json",
-                CROSS_HOST_TRACKER: "native-cross-host-overlap.json"}
+                CROSS_HOST_TRACKER: "native-cross-host-overlap.json", POOL_TRACKER: "native-pool-overlap.json"}
 RUBIN_NAMES = {"NVIDIA VR NVL72", "NVIDIA Vera Rubin NVL72"}
 
 
@@ -79,6 +80,9 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None):
             or record.get("computeCapabilities") != [[10, 7]] * 3
             or record.get("ucxTls") != "rc,cuda_copy,cuda_ipc,self,sm"):
         raise ValueError("cross-host receipt lacks the sealed three-host Rubin or UCX identity")
+    if kind == POOL_TRACKER and record.get("overlayManifestSha256") != sha256(
+            (stage / "overlay/manifest.json").read_bytes()):
+        raise ValueError("native pool receipt does not identify the submitted adapter and mover overlay")
     cells = record.pop("cells")
     expected = [(size << 20, poll) for size in (1, 4, 16) for poll in (0, 200)]
     if [(cell["bytesPerPeer"], cell["pollUs"]) for cell in cells] != expected:
@@ -94,10 +98,10 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None):
             if run.returncode or verdict["reason"] != "native_peer_overlap_pair_checked":
                 raise ValueError("Lean rejected a native peer overlap comparison")
             result = verdict["details"]
-            if kind == CROSS_HOST_TRACKER and any(
+            if kind in (CROSS_HOST_TRACKER, POOL_TRACKER) and any(
                     pair.get(key, 0) <= 0 for pair in result["contrasts"]
                     for key in ("serialCpuMedianNs", "overlapCpuMedianNs")):
-                raise ValueError("cross-host CPU accounting is incomplete")
+                raise ValueError("native peer overlap CPU accounting is incomplete")
             verified.append({"pollUs": cell["pollUs"], **result})
     return {**record, "cells": verified, "rawSha256": sha256(raw)}
 
@@ -168,6 +172,7 @@ if __name__ == "__main__":
     tracks = parser.add_mutually_exclusive_group()
     tracks.add_argument("--peer-overlap", dest="track", action="store_const", const=PEER_TRACKER)
     tracks.add_argument("--cross-host", dest="track", action="store_const", const=CROSS_HOST_TRACKER)
+    tracks.add_argument("--pool-overlap", dest="track", action="store_const", const=POOL_TRACKER)
     args = parser.parse_args()
     while True:
         try:

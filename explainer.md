@@ -554,6 +554,20 @@ flowchart LR
   The loaded overlap test used those references for four runs of 720 requests. Native iteration counters confirmed the desired scheduler mode in all four arms. Exact outputs within the latency targets went from **720 to 720** in the first off/on pair and from **703 to 693** in the repeat pair. Eight outputs differed from the reference in the repeat with overlap off, and 16 differed with overlap on. Matched p95 first-token latency rose by 25.6 ms and 33.4 ms with overlap. Lean checked the offered workload and timing counts, and the exact token comparison held the candidate. Output drift in the baseline means this run alone cannot explain what caused the token differences. [Checked overlap test](experiments/results/gb300-trtllm-prefill-overlap-4083469.json)
 - **DeepSeek V4.1 Flash on Vera Rubin.** The Hecate smoke served two natural responses with 25 and 64 output tokens on four GPUs at a 32,768-token context limit. On Rhea, the pinned build served a **983,040-token request** and then completed a separate wave of **16 overlapping requests** on four GPUs. The native collector checked the logged context limit, token counts, and overlap using the request timestamps. These qualifications tell us which matched workloads are ready to measure. [Hecate receipt](experiments/results/vera-rubin-deepseek-smoke-1500611.json) · [Rhea receipt](experiments/results/vera-rubin-long-context-253158.json)
 
+### Can GLM read its KV cache from two GPUs at once?
+
+The KV cache stores attention state that the model can reuse instead of recomputing it. When pieces of that state live on two peer GPUs, the pool asks NIXL to copy them into a local buffer. If the peers write to separate areas, the pool can start both reads before waiting. A lease reserves that buffer until each submitted read finishes.
+
+```text
+Serial   submit A → wait for A → submit B → wait for B → release buffer
+Overlap  submit A → submit B → wait for both            → release buffer
+Fault    submit A → B setup fails → wait for A          → release and report failure
+```
+
+The third line is the correctness test. On two Vera Rubin GPUs the original code released the buffer while read A was still active, so that read could still write after the pool considered the buffer free. The candidate waited. Lean checked the event order and the hardware test compared the copied bytes. An isolated measurement on the same kind of GPU found that two 1 or 4 MiB reads could finish about **48–49% sooner** at the stock 200 µs polling interval. At 16 MiB, the saving was about **1%**. [Native lease test](experiments/results/glm-nixl-native-drain-1523244.json) · [Transport timing](experiments/results/glm-nixl-native-peer-overlap-1523309.json)
+
+The adapter itself has to sort requests by peer and turn each group into a transfer. Job `1523563` includes that work in the timer, then checks that both arms copied the same bytes. Even a fast result here would still need a GLM serving trace to tell us how often real requests have multiple peers and how much of their first-token delay comes from those reads. [Adapter experiment](experiments/PRIORITY-MODELS.md#transfer-failure-before-a-read-lease-is-released)
+
 ### Why check the Kimi warmup on two Rubin runs?
 
 A decode rank is one of the engine's destinations for generating the next token. The rank logs a peer registration the first time it establishes that connection to prefill. If a rank registers late, the log helps locate which part of warmup to investigate. To measure idle GPU time, we also need to see when work was offered to the rank and when that rank first issued work on the GPU.
