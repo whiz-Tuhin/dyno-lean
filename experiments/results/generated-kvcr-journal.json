@@ -1,0 +1,672 @@
+{
+  "binaries": {
+    "lean": {
+      "sha256": "6e1453cd9efcffa138c1a678abe8da02cb687b66245e668e22d6a074071905f8",
+      "sha256After": "6e1453cd9efcffa138c1a678abe8da02cb687b66245e668e22d6a074071905f8",
+      "sha256Before": "6e1453cd9efcffa138c1a678abe8da02cb687b66245e668e22d6a074071905f8"
+    },
+    "python": {
+      "sha256": "e74c565bbccaaf3c2ec6527962890418ab6fe740c19129b02ae1b7effc322230",
+      "sha256After": "e74c565bbccaaf3c2ec6527962890418ab6fe740c19129b02ae1b7effc322230",
+      "sha256Before": "e74c565bbccaaf3c2ec6527962890418ab6fe740c19129b02ae1b7effc322230"
+    }
+  },
+  "captureSeconds": 0.23,
+  "captures": [
+    {
+      "events": [
+        {
+          "accepted": true,
+          "actor": "writer",
+          "consumed": 0,
+          "event": "seed-published",
+          "invalid": false,
+          "published": 16,
+          "raised": false
+        },
+        {
+          "accepted": false,
+          "actor": "reader",
+          "consumed": 0,
+          "event": "reader-invalidated",
+          "invalid": true,
+          "published": 16,
+          "raised": true
+        },
+        {
+          "accepted": true,
+          "actor": "writer",
+          "consumed": 0,
+          "event": "post-invalidation-publish",
+          "invalid": true,
+          "published": 32,
+          "publishedBefore": 16,
+          "raised": false
+        }
+      ],
+      "observed": {
+        "invalidatedCursor": 16,
+        "publishAccepted": true,
+        "publishedAfterAttempt": 32,
+        "publishedBeforeAttempt": 16,
+        "seedCursor": 16,
+        "sharedInvalid": true
+      },
+      "plan": {
+        "actions": [
+          "reset-journal",
+          "publish-seed",
+          "corrupt-seed-frame",
+          "reader-consume-corrupt",
+          "publish-after-invalidation"
+        ],
+        "caseId": "kvcr-journal-stock-existing",
+        "corruptRecordType": 65535,
+        "kind": "kvcr-journal-invalidation-test",
+        "publicationPolicy": "stock",
+        "schemaVersion": 1,
+        "writerAttachment": "existing"
+      },
+      "readerError": "journal frame has an unknown type: 65535"
+    },
+    {
+      "events": [
+        {
+          "accepted": true,
+          "actor": "writer",
+          "consumed": 0,
+          "event": "seed-published",
+          "invalid": false,
+          "published": 16,
+          "raised": false
+        },
+        {
+          "accepted": false,
+          "actor": "reader",
+          "consumed": 0,
+          "event": "reader-invalidated",
+          "invalid": true,
+          "published": 16,
+          "raised": true
+        },
+        {
+          "accepted": false,
+          "actor": "writer",
+          "consumed": 0,
+          "event": "post-invalidation-publish",
+          "invalid": true,
+          "published": 16,
+          "publishedBefore": 16,
+          "raised": false
+        }
+      ],
+      "observed": {
+        "invalidatedCursor": 16,
+        "publishAccepted": false,
+        "publishedAfterAttempt": 16,
+        "publishedBeforeAttempt": 16,
+        "seedCursor": 16,
+        "sharedInvalid": true
+      },
+      "plan": {
+        "actions": [
+          "reset-journal",
+          "publish-seed",
+          "corrupt-seed-frame",
+          "reader-consume-corrupt",
+          "attach-writer-after-invalidation",
+          "publish-after-invalidation"
+        ],
+        "caseId": "kvcr-journal-stock-late",
+        "corruptRecordType": 65535,
+        "kind": "kvcr-journal-invalidation-test",
+        "publicationPolicy": "stock",
+        "schemaVersion": 1,
+        "writerAttachment": "late"
+      },
+      "readerError": "journal frame has an unknown type: 65535"
+    },
+    {
+      "events": [
+        {
+          "accepted": true,
+          "actor": "writer",
+          "consumed": 0,
+          "event": "seed-published",
+          "invalid": false,
+          "published": 16,
+          "raised": false
+        },
+        {
+          "accepted": false,
+          "actor": "reader",
+          "consumed": 0,
+          "event": "reader-invalidated",
+          "invalid": true,
+          "published": 16,
+          "raised": true
+        },
+        {
+          "accepted": false,
+          "actor": "writer",
+          "consumed": 0,
+          "event": "post-invalidation-publish",
+          "invalid": true,
+          "published": 16,
+          "publishedBefore": 16,
+          "raised": false
+        }
+      ],
+      "observed": {
+        "invalidatedCursor": 16,
+        "publishAccepted": false,
+        "publishedAfterAttempt": 16,
+        "publishedBeforeAttempt": 16,
+        "seedCursor": 16,
+        "sharedInvalid": true
+      },
+      "plan": {
+        "actions": [
+          "reset-journal",
+          "publish-seed",
+          "corrupt-seed-frame",
+          "reader-consume-corrupt",
+          "publish-after-invalidation"
+        ],
+        "caseId": "kvcr-journal-shared-invalid-check-existing",
+        "corruptRecordType": 65535,
+        "kind": "kvcr-journal-invalidation-test",
+        "publicationPolicy": "shared-invalid-check",
+        "schemaVersion": 1,
+        "writerAttachment": "existing"
+      },
+      "readerError": "journal frame has an unknown type: 65535"
+    },
+    {
+      "events": [
+        {
+          "accepted": true,
+          "actor": "writer",
+          "consumed": 0,
+          "event": "seed-published",
+          "invalid": false,
+          "published": 16,
+          "raised": false
+        },
+        {
+          "accepted": false,
+          "actor": "reader",
+          "consumed": 0,
+          "event": "reader-invalidated",
+          "invalid": true,
+          "published": 16,
+          "raised": true
+        },
+        {
+          "accepted": false,
+          "actor": "writer",
+          "consumed": 0,
+          "event": "post-invalidation-publish",
+          "invalid": true,
+          "published": 16,
+          "publishedBefore": 16,
+          "raised": false
+        }
+      ],
+      "observed": {
+        "invalidatedCursor": 16,
+        "publishAccepted": false,
+        "publishedAfterAttempt": 16,
+        "publishedBeforeAttempt": 16,
+        "seedCursor": 16,
+        "sharedInvalid": true
+      },
+      "plan": {
+        "actions": [
+          "reset-journal",
+          "publish-seed",
+          "corrupt-seed-frame",
+          "reader-consume-corrupt",
+          "attach-writer-after-invalidation",
+          "publish-after-invalidation"
+        ],
+        "caseId": "kvcr-journal-shared-invalid-check-late",
+        "corruptRecordType": 65535,
+        "kind": "kvcr-journal-invalidation-test",
+        "publicationPolicy": "shared-invalid-check",
+        "schemaVersion": 1,
+        "writerAttachment": "late"
+      },
+      "readerError": "journal frame has an unknown type: 65535"
+    }
+  ],
+  "createdAt": "2026-12-09T06:46:53.389731+00:00",
+  "expectedSourceRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+  "holdouts": [
+    {
+      "expected": {
+        "returnedFrame": null,
+        "secondRead": "cursor-invalid-error",
+        "sharedInvalid": true
+      },
+      "name": "retained-reader-after-quiescent-reset",
+      "observed": {
+        "cursorAfterReset": {
+          "consumed": 0,
+          "published": 0
+        },
+        "cursorBeforeReset": {
+          "consumed": 8,
+          "published": 16
+        },
+        "firstRead": {
+          "keyHex": "41",
+          "payloadHex": "41",
+          "recordType": 1
+        },
+        "readerError": "recovery journal cursor is invalid",
+        "readerResult": null,
+        "seedPublishes": [
+          true,
+          true
+        ],
+        "sharedInvalidAfterRead": true
+      },
+      "status": "passed"
+    }
+  ],
+  "infrastructureError": null,
+  "kind": "dyno-lean-kvcr-journal-campaign",
+  "leanReport": {
+    "details": {
+      "accepted": 3,
+      "invalidInput": 0,
+      "rejected": 1,
+      "results": [
+        {
+          "caseId": "kvcr-journal-stock-existing",
+          "verdict": {
+            "details": {
+              "caseId": "kvcr-journal-stock-existing",
+              "events": [
+                {
+                  "accepted": true,
+                  "actor": "writer",
+                  "consumed": 0,
+                  "event": "seed-published",
+                  "invalid": false,
+                  "published": 16,
+                  "raised": false
+                },
+                {
+                  "accepted": false,
+                  "actor": "reader",
+                  "consumed": 0,
+                  "event": "reader-invalidated",
+                  "invalid": true,
+                  "published": 16,
+                  "raised": true
+                },
+                {
+                  "accepted": true,
+                  "actor": "writer",
+                  "consumed": 0,
+                  "event": "post-invalidation-publish",
+                  "invalid": true,
+                  "published": 32,
+                  "raised": false
+                }
+              ],
+              "publicationPolicy": "stock",
+              "readerError": "journal frame has an unknown type: 65535",
+              "writerAttachment": "existing"
+            },
+            "reason": "publication_after_invalidation",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "rejected"
+          }
+        },
+        {
+          "caseId": "kvcr-journal-stock-late",
+          "verdict": {
+            "details": {
+              "caseId": "kvcr-journal-stock-late",
+              "consumedCursor": 0,
+              "publishedCursor": 16
+            },
+            "reason": "publication_rejected_and_cursor_conserved",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          }
+        },
+        {
+          "caseId": "kvcr-journal-shared-invalid-check-existing",
+          "verdict": {
+            "details": {
+              "caseId": "kvcr-journal-shared-invalid-check-existing",
+              "consumedCursor": 0,
+              "publishedCursor": 16
+            },
+            "reason": "publication_rejected_and_cursor_conserved",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          }
+        },
+        {
+          "caseId": "kvcr-journal-shared-invalid-check-late",
+          "verdict": {
+            "details": {
+              "caseId": "kvcr-journal-shared-invalid-check-late",
+              "consumedCursor": 0,
+              "publishedCursor": 16
+            },
+            "reason": "publication_rejected_and_cursor_conserved",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          }
+        }
+      ]
+    },
+    "reason": "kvcr_journal_invalidation_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "rejected"
+  },
+  "plans": [
+    {
+      "actions": [
+        "reset-journal",
+        "publish-seed",
+        "corrupt-seed-frame",
+        "reader-consume-corrupt",
+        "publish-after-invalidation"
+      ],
+      "caseId": "kvcr-journal-stock-existing",
+      "corruptRecordType": 65535,
+      "kind": "kvcr-journal-invalidation-test",
+      "publicationPolicy": "stock",
+      "schemaVersion": 1,
+      "writerAttachment": "existing"
+    },
+    {
+      "actions": [
+        "reset-journal",
+        "publish-seed",
+        "corrupt-seed-frame",
+        "reader-consume-corrupt",
+        "attach-writer-after-invalidation",
+        "publish-after-invalidation"
+      ],
+      "caseId": "kvcr-journal-stock-late",
+      "corruptRecordType": 65535,
+      "kind": "kvcr-journal-invalidation-test",
+      "publicationPolicy": "stock",
+      "schemaVersion": 1,
+      "writerAttachment": "late"
+    },
+    {
+      "actions": [
+        "reset-journal",
+        "publish-seed",
+        "corrupt-seed-frame",
+        "reader-consume-corrupt",
+        "publish-after-invalidation"
+      ],
+      "caseId": "kvcr-journal-shared-invalid-check-existing",
+      "corruptRecordType": 65535,
+      "kind": "kvcr-journal-invalidation-test",
+      "publicationPolicy": "shared-invalid-check",
+      "schemaVersion": 1,
+      "writerAttachment": "existing"
+    },
+    {
+      "actions": [
+        "reset-journal",
+        "publish-seed",
+        "corrupt-seed-frame",
+        "reader-consume-corrupt",
+        "attach-writer-after-invalidation",
+        "publish-after-invalidation"
+      ],
+      "caseId": "kvcr-journal-shared-invalid-check-late",
+      "corruptRecordType": 65535,
+      "kind": "kvcr-journal-invalidation-test",
+      "publicationPolicy": "shared-invalid-check",
+      "schemaVersion": 1,
+      "writerAttachment": "late"
+    }
+  ],
+  "schemaVersion": 1,
+  "source": {
+    "after": {
+      "cleanWorkingTree": true,
+      "expectedRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "matchesExpectedRevision": true,
+      "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "workingTreeChanges": []
+    },
+    "before": {
+      "cleanWorkingTree": true,
+      "expectedRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "matchesExpectedRevision": true,
+      "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "workingTreeChanges": []
+    }
+  },
+  "status": "completed",
+  "summary": {
+    "caseResults": {
+      "kvcr-journal-shared-invalid-check-existing": {
+        "observed": {
+          "invalidatedCursor": 16,
+          "publishAccepted": false,
+          "publishedAfterAttempt": 16,
+          "publishedBeforeAttempt": 16,
+          "seedCursor": 16,
+          "sharedInvalid": true
+        },
+        "reason": "publication_rejected_and_cursor_conserved",
+        "status": "accepted"
+      },
+      "kvcr-journal-shared-invalid-check-late": {
+        "observed": {
+          "invalidatedCursor": 16,
+          "publishAccepted": false,
+          "publishedAfterAttempt": 16,
+          "publishedBeforeAttempt": 16,
+          "seedCursor": 16,
+          "sharedInvalid": true
+        },
+        "reason": "publication_rejected_and_cursor_conserved",
+        "status": "accepted"
+      },
+      "kvcr-journal-stock-existing": {
+        "observed": {
+          "invalidatedCursor": 16,
+          "publishAccepted": true,
+          "publishedAfterAttempt": 32,
+          "publishedBeforeAttempt": 16,
+          "seedCursor": 16,
+          "sharedInvalid": true
+        },
+        "reason": "publication_after_invalidation",
+        "status": "rejected"
+      },
+      "kvcr-journal-stock-late": {
+        "observed": {
+          "invalidatedCursor": 16,
+          "publishAccepted": false,
+          "publishedAfterAttempt": 16,
+          "publishedBeforeAttempt": 16,
+          "seedCursor": 16,
+          "sharedInvalid": true
+        },
+        "reason": "publication_rejected_and_cursor_conserved",
+        "status": "accepted"
+      }
+    },
+    "claimVerdict": "stock_cached_writer_publishes_after_invalidation",
+    "holdout": {
+      "expected": {
+        "returnedFrame": null,
+        "secondRead": "cursor-invalid-error",
+        "sharedInvalid": true
+      },
+      "name": "retained-reader-after-quiescent-reset",
+      "observed": {
+        "cursorAfterReset": {
+          "consumed": 0,
+          "published": 0
+        },
+        "cursorBeforeReset": {
+          "consumed": 8,
+          "published": 16
+        },
+        "firstRead": {
+          "keyHex": "41",
+          "payloadHex": "41",
+          "recordType": 1
+        },
+        "readerError": "recovery journal cursor is invalid",
+        "readerResult": null,
+        "seedPublishes": [
+          true,
+          true
+        ],
+        "sharedInvalidAfterRead": true
+      },
+      "status": "passed"
+    },
+    "interpretation": "The existing writer accepted a post-invalidation frame and advanced the shared cursor. This is wasted publication on an already-invalid recovery journal; the reader continues to reject the invalid journal, so this observation is not evidence of corrupt recovery.",
+    "mismatches": [],
+    "status": "completed"
+  },
+  "singleViewCandidate": {
+    "expectedSourceRevision": "50a18597b5254e511ba8d222076178990882c089",
+    "status": "completed",
+    "holdouts": [
+      {
+        "expected": {
+          "returnedFrame": null,
+          "secondRead": "cursor-invalid-error",
+          "sharedInvalid": true
+        },
+        "name": "retained-reader-after-quiescent-reset",
+        "observed": {
+          "cursorAfterReset": {
+            "consumed": 0,
+            "published": 0
+          },
+          "cursorBeforeReset": {
+            "consumed": 8,
+            "published": 16
+          },
+          "firstRead": {
+            "keyHex": "41",
+            "payloadHex": "41",
+            "recordType": 1
+          },
+          "readerError": "recovery journal cursor is invalid",
+          "readerResult": null,
+          "seedPublishes": [
+            true,
+            true
+          ],
+          "sharedInvalidAfterRead": true
+        },
+        "status": "passed"
+      }
+    ],
+    "summary": {
+      "caseResults": {
+        "kvcr-journal-shared-invalid-check-existing": {
+          "observed": {
+            "invalidatedCursor": 16,
+            "publishAccepted": false,
+            "publishedAfterAttempt": 16,
+            "publishedBeforeAttempt": 16,
+            "seedCursor": 16,
+            "sharedInvalid": true
+          },
+          "reason": "publication_rejected_and_cursor_conserved",
+          "status": "accepted"
+        },
+        "kvcr-journal-shared-invalid-check-late": {
+          "observed": {
+            "invalidatedCursor": 16,
+            "publishAccepted": false,
+            "publishedAfterAttempt": 16,
+            "publishedBeforeAttempt": 16,
+            "seedCursor": 16,
+            "sharedInvalid": true
+          },
+          "reason": "publication_rejected_and_cursor_conserved",
+          "status": "accepted"
+        },
+        "kvcr-journal-stock-existing": {
+          "observed": {
+            "invalidatedCursor": 16,
+            "publishAccepted": true,
+            "publishedAfterAttempt": 32,
+            "publishedBeforeAttempt": 16,
+            "seedCursor": 16,
+            "sharedInvalid": true
+          },
+          "reason": "publication_after_invalidation",
+          "status": "rejected"
+        },
+        "kvcr-journal-stock-late": {
+          "observed": {
+            "invalidatedCursor": 16,
+            "publishAccepted": false,
+            "publishedAfterAttempt": 16,
+            "publishedBeforeAttempt": 16,
+            "seedCursor": 16,
+            "sharedInvalid": true
+          },
+          "reason": "publication_rejected_and_cursor_conserved",
+          "status": "accepted"
+        }
+      },
+      "claimVerdict": "stock_cached_writer_publishes_after_invalidation",
+      "holdout": {
+        "expected": {
+          "returnedFrame": null,
+          "secondRead": "cursor-invalid-error",
+          "sharedInvalid": true
+        },
+        "name": "retained-reader-after-quiescent-reset",
+        "observed": {
+          "cursorAfterReset": {
+            "consumed": 0,
+            "published": 0
+          },
+          "cursorBeforeReset": {
+            "consumed": 8,
+            "published": 16
+          },
+          "firstRead": {
+            "keyHex": "41",
+            "payloadHex": "41",
+            "recordType": 1
+          },
+          "readerError": "recovery journal cursor is invalid",
+          "readerResult": null,
+          "seedPublishes": [
+            true,
+            true
+          ],
+          "sharedInvalidAfterRead": true
+        },
+        "status": "passed"
+      },
+      "interpretation": "The existing writer accepted a post-invalidation frame and advanced the shared cursor. This is wasted publication on an already-invalid recovery journal; the reader continues to reject the invalid journal, so this observation is not evidence of corrupt recovery.",
+      "mismatches": [],
+      "status": "completed"
+    }
+  }
+}

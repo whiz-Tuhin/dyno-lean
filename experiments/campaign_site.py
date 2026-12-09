@@ -6,6 +6,7 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+from math import isfinite
 from pathlib import Path
 from statistics import median
 from urllib.error import HTTPError
@@ -101,6 +102,37 @@ def early_receive_arm_summary(row: dict) -> dict:
 
 def recorded_receipt(name: str) -> dict:
     return {"receiptUrl": f"{RECEIPT_ROOT}/{name}"} if (campaign_dashboard.RESULTS / name).is_file() else {}
+
+
+def kvcr_journal_snapshot() -> dict | None:
+    name = "kvcr-journal-single-view.json"
+    receipt = campaign_dashboard.read_json(campaign_dashboard.RESULTS / name)
+    if (not isinstance(receipt, dict) or receipt.get("schemaVersion") != 1
+            or receipt.get("kind") != "kvcr-journal-single-view"):
+        return None
+    runs = receipt.get("runs")
+    if not isinstance(runs, dict):
+        return None
+    metrics = ("stockMedianNsPerFrame", "candidateMedianNsPerFrame", "medianPairedPercent")
+    rows = []
+    for key, label in (("aligned", "Aligned mapping"), ("alignedRepeat", "Aligned mapping repeat"),
+                       ("plain", "Plain mmap"), ("alignedStockControl", "Aligned stock vs stock")):
+        run = runs.get(key)
+        if not isinstance(run, dict):
+            return None
+        arms = [run.get(workload) for workload in ("burstsOf64", "oneFrameAtATime")]
+        pair_count = run.get("pairCount")
+        if type(pair_count) is not int or pair_count < 2:
+            return None
+        if not all(isinstance(arm, dict) for arm in arms):
+            return None
+        if not all(type(arm.get(metric)) in (float, int) and isfinite(arm[metric])
+                   for arm in arms for metric in metrics):
+            return None
+        rows.append({"label": label, "pairs": pair_count,
+                     "bursts": {metric: arms[0][metric] for metric in metrics},
+                     "single": {metric: arms[1][metric] for metric in metrics}})
+    return {"rows": rows, **recorded_receipt(name)}
 
 
 def conditional_holdout(state: Path, order: str, prefix: str = HOLDOUT_PREFIX) -> dict | None:
@@ -1786,6 +1818,7 @@ def snapshot(state: Path) -> dict:
             "serving": serving, "component": components, "hardware": hardware,
             "slotRoutingTests": slot_routing_tests or None,
             "generatedKvTests": kv_test_counts or None,
+            "kvcrJournal": kvcr_journal_snapshot(),
             "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
             "portfolio": portfolio, "review": review, "handoffProbe": handoff or None,
             "kvContinuationGuard": guard or None,

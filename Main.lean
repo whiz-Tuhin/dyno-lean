@@ -1,5 +1,6 @@
 import DynamoVerification
 import DynamoVerification.GeneratedKvRead
+import DynamoVerification.GeneratedKvcrJournal
 import DynamoVerification.GeneratedLifecycle
 
 open Lean DynamoVerification.Artifact
@@ -32,6 +33,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-hybrid-window-reuse <receipt.json> | dyno-lean check-ergo-prefill-trace <receipt.json>" ++
   " | dyno-lean check-affinity-tail <receipt.json> | dyno-lean check-affinity-stock-observation <receipt.json>" ++
   " | dyno-lean generate-kv-read-tests <max-transfers> | dyno-lean check-generated-kv-read-tests <captures.json>" ++
+  " | dyno-lean generate-kvcr-journal-tests | dyno-lean check-generated-kvcr-journal-tests <captures.json>" ++
   " | dyno-lean generate-slot-tests <depth> | dyno-lean generate-slot-routing-tests <depth>"
 
 private def readFile (path : String) : IO (Except String String) := do
@@ -101,6 +103,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-kv-read-drain", path] => return (← readArtifact path).map checkKvReadDrain
   | ["check-generated-kv-read-tests", path] =>
     return (← readArtifact path).map DynamoVerification.GeneratedKvRead.checkBatch
+  | ["check-generated-kvcr-journal-tests", path] =>
+    return (← readArtifact path).map DynamoVerification.GeneratedKvcrJournal.checkBatch
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap
   | ["check-native-pool-poll", path] => return (← readArtifact path).map checkNativePoolPoll
   | ["check-glm-serving-overlap", path] => return (← readArtifact path).map checkGlmServingOverlap
@@ -157,6 +161,9 @@ def main (args : List String) : IO UInt32 := do
         return 0
     IO.println (invalidInput "generate-kv-read-tests expects a maximum between 1 and 4 transfers").json.compress
     return 2
+  if args == ["generate-kvcr-journal-tests"] then
+    DynamoVerification.GeneratedKvcrJournal.emit
+    return 0
   if let ["generate-slot-tests", text] := args then
     if let some depth := text.toNat? then
       if 1 ≤ depth ∧ depth ≤ 8 then

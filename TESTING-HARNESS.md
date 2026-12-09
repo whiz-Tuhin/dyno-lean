@@ -101,6 +101,16 @@ python3 -B -m experiments.generated_kv_tests --source rubin --variant drain-fixe
   --mover <pinned-nixl.py> --adapter <pinned-kv_pool_adapter.py> --json
 ```
 
+## Generated KVCR recovery faults
+
+The same generate, execute, and check pattern now runs against the pinned KVCR checkout. Lean emits a corrupt-record sequence and varies when the writer attaches and whether it checks the shared invalid flag. Two real mappings observe the same pool file. The checker reports whether each writer obeyed the fail-closed policy and records the cursor values for replay. This witness is part of the KVCR campaign check when its pinned checkout and dependencies are installed.
+
+```sh
+python3 -B -m experiments.generated_kvcr_journal --output .lake/kvcr-journal-test
+```
+
+[KVCR campaign and raw evidence](experiments/KVCR-CAMPAIGN.md)
+
 ## Fit into Dynamo development and operations
 
 Start at component boundaries where the expected behavior can be written down and observed. For example, a decode attempt can start only after the handoff that belongs to it is ready. A model can name the attempts and generate different orders of readiness, cancellation, timeout, and retry. The adapter runs those orders through the real control path and records which attempt actually starts. The same model can guide a deterministic CPU check, a CPU Mocker integration run, and a hardware trace check. Each level checks what its adapter can observe.

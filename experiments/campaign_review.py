@@ -191,7 +191,7 @@ def review_inputs(state: Path) -> list[Path]:
                                          "SGLANG-GRAPH-PADDING.md", "SGLANG-COMPACT-SERVING.md",
                                          "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md",
                                          "PRIORITY-MODELS.md", "SGLANG-FLASH-ASSET-READINESS.md", "KIMI-DECODE-WAIT.md",
-                                         "KIMI-COLD-PREFILL.md")]
+                                         "KIMI-COLD-PREFILL.md", "KVCR-CAMPAIGN.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "kimi-k31-rubin-peer-registration.json", "kimi-k31-decode-affinity-executor-call.json",
@@ -272,6 +272,8 @@ def review_inputs(state: Path) -> list[Path]:
         "gb300-ttft-pair-4081927.json",
         "gb300-kvcr-smoke-4081120.json",
         "gb300-kvcr-smoke-4081304.json",
+        "kvcr-journal-single-view.json",
+        "generated-kvcr-journal.json",
     )]
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
                     "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json",
@@ -356,6 +358,13 @@ def receipt_summary(path: Path) -> dict:
     if not isinstance(record, dict):
         return {}
     summary = {key: record[key] for key in SUMMARY_FIELDS if key in record}
+    if record.get("kind") == "kvcr-journal-single-view":
+        summary["pairedChangesByMapping"] = {
+            name: {workload: trial[workload]["medianPairedPercent"]
+                   for workload in ("burstsOf64", "oneFrameAtATime")}
+            for name, trial in record["runs"].items()
+        }
+        summary["rejectedBoundedCursor"] = record["rejectedBoundedCursor"]
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
                        workspaceFixtureVerdict=record.get("workspaceFixtureVerdict"),

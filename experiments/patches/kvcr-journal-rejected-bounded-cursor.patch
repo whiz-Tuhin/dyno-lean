@@ -1,0 +1,142 @@
+--- a/src/kvcr/service/guard.py
++++ b/src/kvcr/service/guard.py
+@@ -44,6 +44,7 @@
+     RecoveryJournal,
+     RecoveryJournalError,
+     RecoveryMirrorError,
++    _PublishedBound,
+     _recovery_frames,
+     _RecoveryMirror,
+     canonical_pool_terms,
+@@ -228,9 +229,10 @@
+         mirror = self.mirror
+         if mirror is None:
+             return False
++        published_bound = _PublishedBound()
+         try:
+             for _ in range(_POLL_BATCH):
+-                frame = self._journal.read_next()
++                frame = self._journal.read_next(_published_bound=published_bound)
+                 if frame is None:
+                     return False
+                 mirror.apply(*frame)
+--- a/src/kvcr/service/recovery_journal.py
++++ b/src/kvcr/service/recovery_journal.py
+@@ -190,6 +190,13 @@
+     """
+ 
+ 
++@dataclass(slots=True)
++class _PublishedBound:
++    """Acquired publication cursor for one synchronous Guard poll."""
++
++    position: int = 0
++
++
+ class RecoveryJournal:
+     """One-producer, one-consumer ring over a shared pool attachment.
+ 
+@@ -259,7 +266,9 @@
+         self._published.store_release(self._published_local)
+         return True
+ 
+-    def read_next(self) -> tuple[int, bytes, bytes] | None:
++    def read_next(
++        self, *, _published_bound: _PublishedBound | None = None
++    ) -> tuple[int, bytes, bytes] | None:
+         mapping = self._pool._require_mapping()
+         if self._invalid_local:
+             raise RecoveryJournalError("recovery journal is invalid")
+@@ -269,9 +278,14 @@
+                 self._invalid_local = True
+                 raise RecoveryJournalError("recovery journal is invalid")
+             consumed = self._consumed_local = self._consumed.load_acquire()
+-        # Acquire: the frame bytes below must not be hoisted above the cursor that
+-        # says they are there. x86 gives that to any load; ARM does not.
+-        published = self._published.load_acquire()
++        # One acquire orders all bytes within that published prefix. The writer
++        # can reuse a frame only after observing the reader's consumed cursor.
++        if _published_bound is not None and consumed < _published_bound.position:
++            published = _published_bound.position
++        else:
++            published = self._published.load_acquire()
++            if _published_bound is not None:
++                _published_bound.position = published
+         if not self._valid_cursors(published, consumed):
+             raise self._fail("recovery journal cursor is invalid")
+         if published == consumed:
+--- a/tests/unit/test_guard.py
++++ b/tests/unit/test_guard.py
+@@ -118,7 +118,7 @@
+     def reset(self) -> None:
+         self.reset_called = True
+ 
+-    def read_next(self):
++    def read_next(self, *, _published_bound=None):
+         return self.pending.pop(0) if self.pending else None
+ 
+     def drain(self):
+--- a/tests/unit/test_recovery_journal.py
++++ b/tests/unit/test_recovery_journal.py
+@@ -17,6 +17,7 @@
+ from kvcr.backends.local_disk import _G3, _G3Residency
+ from kvcr.runtime.core import _BlockRecord
+ from kvcr.runtime.progress import _TransferRef
++from kvcr.service import guard
+ from kvcr.service.memory import KVCRPoolAttachment, KVCRPoolSpec, _KVCRPoolOwner
+ from kvcr.service.protocol import _PoolDescriptor
+ from kvcr.service.recovery_journal import (
+@@ -24,6 +25,7 @@
+     _JOURNAL_HEADER_BYTES,
+     _MAX_FRAME_SIZE,
+     _RECORD_BLOCK,
++    _RECOVERY_ENCODER,
+     _SNAPSHOT_HEADER,
+     RecoveryJournal,
+     RecoveryJournalError,
+@@ -126,6 +128,45 @@
+         (_RECORD_BLOCK, b"\x02", b"\x05"),
+     ]
+     assert journal._consumed.load_acquire() == published
++
++
++def test_guard_poll_reacquires_after_quiescent_reset(journal_and_mapping, monkeypatch):
++    writer, mapping = journal_and_mapping
++    state = object.__new__(guard._RecoveryState)
++    state._journal = RecoveryJournal(_attachment(mapping, _TEST_JOURNAL_BYTES))
++    state.mirror = mirror = _RecoveryMirror(("pool0",))
++    monkeypatch.setattr(guard, "_POLL_BATCH", 1)
++    record = _recovered_record(g2=[("pool0", 0)])
++    payload = _RECOVERY_ENCODER.encode(_project_recovery_record(record))
++    assert writer.publish(_RECORD_BLOCK, b"first", payload)
++    assert writer.publish(_RECORD_BLOCK, b"old-tail", payload)
++
++    assert state.poll()
++    writer.reset()
++
++    assert not state.poll()
++    assert writer.is_invalid()
++    assert state.mirror is None
++    assert set(mirror.take_records()) == {BlockKey(b"first")}
++
++
++def test_guard_applies_verified_prefix_before_dropping_a_malformed_tail(journal_and_mapping):
++    writer, mapping = journal_and_mapping
++    state = object.__new__(guard._RecoveryState)
++    state._journal = RecoveryJournal(_attachment(mapping, _TEST_JOURNAL_BYTES))
++    state.mirror = mirror = _RecoveryMirror(("pool0",))
++    record = _recovered_record(g2=[("pool0", 0)])
++    payload = _RECOVERY_ENCODER.encode(_project_recovery_record(record))
++    assert writer.publish(_RECORD_BLOCK, b"first", payload)
++    first_end = writer._published.load_acquire()
++    assert writer.publish(_RECORD_BLOCK, b"malformed", payload)
++    struct.pack_into("<H", mapping, _JOURNAL_HEADER_BYTES + first_end, 2)
++
++    assert not state.poll()
++    assert writer.is_invalid()
++    assert state.mirror is None
++    assert mirror.take_records() == {BlockKey(b"first"): record}
++    assert writer._consumed.load_acquire() == first_end
+ 
+ 
+ class _Source:

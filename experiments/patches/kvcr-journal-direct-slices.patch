@@ -1,0 +1,49 @@
+diff --git a/src/kvcr/service/recovery_journal.py b/src/kvcr/service/recovery_journal.py
+index da72c73..e857439 100644
+--- a/src/kvcr/service/recovery_journal.py
++++ b/src/kvcr/service/recovery_journal.py
+@@ -283,9 +283,14 @@ class RecoveryJournal:
+             return None
+ 
+         position = consumed % self._capacity
+-        frame_size, record_type, key_size = _FRAME_HEADER.unpack(
+-            self._read_ring(mapping, position, _FRAME_HEADER.size)
+-        )
++        start = _JOURNAL_HEADER_BYTES + position
++        contiguous = self._capacity - position
++        if contiguous >= _FRAME_HEADER.size:
++            frame_size, record_type, key_size = _FRAME_HEADER.unpack_from(mapping, start)
++        else:
++            frame_size, record_type, key_size = _FRAME_HEADER.unpack(
++                self._read_ring(mapping, position, _FRAME_HEADER.size)
++            )
+         if frame_size < _FRAME_HEADER.size + key_size:
+             raise self._fail("journal frame has an invalid key size")
+         if record_type not in _RECORD_TYPES:
+@@ -294,14 +299,22 @@ class RecoveryJournal:
+         if stored_size > self._capacity or stored_size > published - consumed:
+             raise self._fail("journal frame exceeds the published bytes")
+ 
+-        frame = self._read_ring(mapping, position, stored_size)
+-        if any(frame[frame_size:]):
+-            raise self._fail("journal frame padding is not zero")
+         key_start = _FRAME_HEADER.size
+         key_end = key_start + key_size
++        if stored_size <= contiguous:
++            if any(mapping[start + frame_size : start + stored_size]):
++                raise self._fail("journal frame padding is not zero")
++            key = mapping[start + key_start : start + key_end]
++            payload = mapping[start + key_end : start + frame_size]
++        else:
++            frame = self._read_ring(mapping, position, stored_size)
++            if any(frame[frame_size:]):
++                raise self._fail("journal frame padding is not zero")
++            key, payload = frame[key_start:key_end], frame[key_end:frame_size]
++        # Give the producer space only once key and payload are private copies.
+         self._consumed_local = consumed + stored_size
+         self._consumed.store_release(self._consumed_local)
+-        return record_type, frame[key_start:key_end], frame[key_end:frame_size]
++        return record_type, key, payload
+ 
+     def drain(self) -> Iterator[tuple[int, bytes, bytes]]:
+         """Every frame the producer left behind, for one that cannot add more.

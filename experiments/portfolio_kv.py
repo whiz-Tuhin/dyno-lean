@@ -13,6 +13,8 @@ import sys
 import tempfile
 from typing import Any
 
+from . import generated_kvcr_journal
+
 
 def _result(status: str, scope: str, summary: str, metrics: dict, sources: list[str], revisions: dict):
     return {
@@ -47,8 +49,24 @@ def _project_root(workspace: Path) -> Path:
     return workspace / "dyno-lean"
 
 
+def _kvcr_journal_check(root: Path) -> dict:
+    paths = (generated_kvcr_journal.DEFAULT_KVCR_SOURCE, generated_kvcr_journal.DEFAULT_KVCR_PYTHON,
+             generated_kvcr_journal.DEFAULT_LEAN)
+    if not all(path.exists() for path in paths):
+        return {"status": "unavailable", "reason": "Pinned KVCR checkout, dependencies, or Lean binary missing"}
+    with tempfile.TemporaryDirectory(prefix="dyno-lean-portfolio-kvcr-") as directory:
+        output = Path(directory) / "replay"
+        command = [sys.executable, "-B", "-m", "experiments.generated_kvcr_journal", "--output", str(output)]
+        try:
+            trial = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=130)
+            receipt = json.loads((output / "receipt.json").read_text())
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            return {"status": "failed", "reason": str(error)}
+        return {"status": "completed" if trial.returncode == 0 else "failed", "receipt": receipt}
+
+
 def run_kvcr(workspace: Path) -> dict[str, Any]:
-    """Run focused Mocker KVCR ownership replays and the AgentX G2 guard."""
+    """Run Mocker KVCR ownership replays and the native journal witness when available."""
     root = _project_root(workspace)
     dynamo = root / "vendor/dynamo"
     offline = dynamo / "lib/mocker/src/replay/offline/entrypoints.rs"
@@ -128,6 +146,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     kvcr_ok = passed.get("kvcr_router") == 2
     owner_ok = passed.get("owner_lifecycle") == 1
     guard_ok = passed.get("agentic_g2_guard") == 1
+    journal = _kvcr_journal_check(root)
+    if journal["status"] == "failed":
+        failures.append("Native KVCR journal witness failed")
     completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
     metrics = {
         "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
@@ -140,6 +161,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "draining_owner_remains_fetch_source": False if owner_ok else None,
         "finalized_and_readded_worker_keeps_old_owner_blocks": False if owner_ok else None,
         "agentic_g2_guard_present": guard_present,
+        "native_journal": journal,
         "test_failures": failures,
     }
     return _result(

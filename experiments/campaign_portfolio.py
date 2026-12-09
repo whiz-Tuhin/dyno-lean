@@ -84,6 +84,9 @@ def check_digest(track: str) -> str:
     if track == "scala":
         for source in ("DynamoVerification/ResourceFloor.lean", "DynamoVerification/Artifact.lean", "Main.lean"):
             digest.update((ROOT / source).read_bytes())
+    if track == "kvcr":
+        for source in ("experiments/generated_kvcr_journal.py", "DynamoVerification/GeneratedKvcrJournal.lean"):
+            digest.update((ROOT / source).read_bytes())
     return digest.hexdigest()
 
 

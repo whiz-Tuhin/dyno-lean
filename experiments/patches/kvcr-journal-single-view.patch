@@ -1,0 +1,43 @@
+diff --git a/src/kvcr/service/recovery_journal.py b/src/kvcr/service/recovery_journal.py
+index da72c73..a4768df 100644
+--- a/src/kvcr/service/recovery_journal.py
++++ b/src/kvcr/service/recovery_journal.py
+@@ -283,18 +283,26 @@ class RecoveryJournal:
+             return None
+ 
+         position = consumed % self._capacity
+-        frame_size, record_type, key_size = _FRAME_HEADER.unpack(
+-            self._read_ring(mapping, position, _FRAME_HEADER.size)
+-        )
+-        if frame_size < _FRAME_HEADER.size + key_size:
+-            raise self._fail("journal frame has an invalid key size")
+-        if record_type not in _RECORD_TYPES:
+-            raise self._fail(f"journal frame has an unknown type: {record_type}")
+-        stored_size = frame_size + (-frame_size % _ALIGNMENT)
+-        if stored_size > self._capacity or stored_size > published - consumed:
+-            raise self._fail("journal frame exceeds the published bytes")
+-
+-        frame = self._read_ring(mapping, position, stored_size)
++        start = _JOURNAL_HEADER_BYTES + position
++        contiguous = self._capacity - position
++        with memoryview(mapping) as view:
++            if contiguous >= _FRAME_HEADER.size:
++                frame_size, record_type, key_size = _FRAME_HEADER.unpack_from(view, start)
++            else:
++                frame_size, record_type, key_size = _FRAME_HEADER.unpack(
++                    self._read_ring(view, position, _FRAME_HEADER.size)
++                )
++            if frame_size < _FRAME_HEADER.size + key_size:
++                raise self._fail("journal frame has an invalid key size")
++            if record_type not in _RECORD_TYPES:
++                raise self._fail(f"journal frame has an unknown type: {record_type}")
++            stored_size = frame_size + (-frame_size % _ALIGNMENT)
++            if stored_size > self._capacity or stored_size > published - consumed:
++                raise self._fail("journal frame exceeds the published bytes")
++            if stored_size <= contiguous:
++                frame = view[start : start + stored_size].tobytes()
++            else:
++                frame = self._read_ring(view, position, stored_size)
+         if any(frame[frame_size:]):
+             raise self._fail("journal frame padding is not zero")
+         key_start = _FRAME_HEADER.size
