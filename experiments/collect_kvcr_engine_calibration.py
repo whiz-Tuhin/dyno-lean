@@ -52,7 +52,7 @@ def check_capture(files, runtime, input_digest, job_id):
     if files["ptxas.sha256"].decode().split()[0] != assembler or not files["ptxas-probe.cubin"].startswith(b"\x7fELF"):
         raise ValueError("Native SM107a assembler proof does not match the sealed toolkit")
     triton = json.loads(files["triton-probe.json"])
-    if (not triton["tritonVersion"] or triton["gpuCapability"] != [10, 7]
+    if (not triton["tritonVersion"] or triton["assemblerSha256"] != assembler or triton["gpuCapability"] != [10, 7]
             or triton["verifiedIntegers"] != 32 or triton["sum"] != 1024):
         raise ValueError("Native SM107 Triton check did not verify its GPU output")
     results = {}
