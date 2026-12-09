@@ -11,10 +11,13 @@ from .vllm_nixl_receive_probe import patch_source
 
 REVISION = "2b096412faa28485e8c1c2b9dac8e0ba803927c6"
 PROBE = "vllm/v1/dyno_lean_first_decode.py"
+NATIVE_EVENTS = "vllm/v1/vllm_ranked_forward_events.py"
 REQUEST = "vllm/v1/request.py"
 SCHEDULER = "vllm/v1/core/sched/scheduler.py"
 SCHEDULER_OUTPUT = "vllm/v1/core/sched/output.py"
 MODEL_RUNNER = "vllm/v1/worker/gpu/model_runner.py"
+ENGINE_CORE = "vllm/v1/engine/core.py"
+GPU_WORKER = "vllm/v1/worker/gpu_worker.py"
 NIXL_BASE = "vllm/distributed/kv_transfer/kv_connector/v1/nixl/base_worker.py"
 NIXL_PUSH = "vllm/distributed/kv_transfer/kv_connector/v1/nixl/push_worker.py"
 SOURCE = {
@@ -22,6 +25,8 @@ SOURCE = {
     SCHEDULER: "f88ea608b49dd8ca651812e36446e64b61b3e4684d228df766781067a61e09b8",
     SCHEDULER_OUTPUT: "d0a47e0db274185d08fb2de9d348bba29170bbf91705d2be219eb5c2fbb16e6e",
     MODEL_RUNNER: "d771633e46a5ada43dd2e02878ef5d5f0e6d302e2a4bfcba1bf7d0671c014df6",
+    ENGINE_CORE: "c282ec9bd45035645485307f8a46a196e13221a5fcb7453e3d773b4c6bf07178",
+    GPU_WORKER: "9e95351d6cd7a7a836996ad326a418789c5b2caa4646017c2e64d615546ad118",
     NIXL_BASE: "933d6b6bead21b41d4803a5ffdcfdf676278b321d654af1c7497a20f47e31934",
     NIXL_PUSH: "cc8e777d07b3f16a994cc20654d97acc4664f0e2f4680e2343f0865a80b42d34",
 }
@@ -57,6 +62,9 @@ def stage(source, output):
     push_notifications = "            self._recving_transfers.setdefault(req_id, [])\n"
     begin_receive_processing = "        direct_device_recving = set[str]()\n"
     connector_ready = "        self._sync_device_after_direct_recv(direct_device_recving)\n"
+    rpc_profile = "        self.model_executor.profile(\n            is_start,"
+    profile_check = "        # Check if profiling is enabled\n"
+    core_logger = "from vllm.logger import configure_logging, init_logger\n"
     replacements = {
         REQUEST: (
             ("from vllm.v1.engine import (", "from vllm.v1.dyno_lean_first_decode import (\n"
@@ -84,6 +92,18 @@ def stage(source, output):
             (piecewise, wrap(piecewise, "piecewise")),
             (eager, wrap(eager, "eager")),
         ),
+        ENGINE_CORE: (
+            (core_logger, core_logger + "from vllm.v1.dyno_lean_first_decode import NATIVE_EVENTS_DIR\n"),
+            (rpc_profile, "        if NATIVE_EVENTS_DIR and (self.scheduler.has_unfinished_requests() or self.batch_queue):\n"
+             "            if is_start:\n                raise RuntimeError('native events require a drained decode engine')\n"
+             "            profiler_kwargs = {'dyno_lean_discard': True}\n" + rpc_profile),
+        ),
+        GPU_WORKER: (
+            (logger, logger + "from vllm.v1.dyno_lean_first_decode import NATIVE_EVENTS_DIR, native_profile_control\n"),
+            (profile_check, "        if NATIVE_EVENTS_DIR:\n"
+             "            native_profile_control(self, is_start, profile_prefix, max_iterations, profiler_kwargs)\n"
+             "            return\n" + profile_check),
+        ),
         NIXL_PUSH: (
             (logger, nixl_trace_import),
             (push_notifications, push_notifications + "            if DYNO_LEAN_TRACE:\n"
@@ -97,7 +117,7 @@ def stage(source, output):
              "            record_receive_boundary(direct_device_recving - traced_retries, 'connector-ready')\n"),
         ),
     }
-    files = {PROBE: probe}
+    files = {PROBE: probe, NATIVE_EVENTS: Path(__file__).with_name("vllm_ranked_forward_events.py").read_bytes()}
     for name, edits in replacements.items():
         files[name] = patch_source(originals[name].decode(), edits, name)
     for name, raw in files.items():

@@ -136,6 +136,84 @@ theorem reportWaitPartitions (connectorReady reported prepared : Nat)
     (reported - connectorReady) + (prepared - reported) = prepared - connectorReady := by
   omega
 
+structure ForwardMember where
+  frontendId : String
+  attemptId : String
+  readyNs : Nat
+  receivers : Nat
+  tokens : Nat
+  deriving BEq, Lean.FromJson
+
+structure ForwardDispatch where
+  epoch : String
+  batch : Nat
+  schedulerClock : Option String
+  preparedNs : Nat
+  members : List ForwardMember
+  deriving Lean.FromJson
+
+structure ForwardEvents where
+  ordinal : Nat
+  mode : String
+  dispatch : Option ForwardDispatch
+  forwardBeginNs : Nat
+  forwardEndNs : Nat
+  deviceBeginOffsetNs : Nat
+  deviceEndOffsetNs : Nat
+  deriving Lean.FromJson
+
+structure ForwardEventCapture where
+  rank : Rank
+  workerClock : Option String
+  batches : List ForwardEvents
+  deriving Lean.FromJson
+
+def ForwardEventCapture.valid (capture : ForwardEventCapture) : Bool :=
+  let members := capture.batches.flatMap fun row => row.dispatch.map (·.members) |>.getD []
+  capture.rank.decodeScope.any (! ·.isEmpty) && capture.workerClock.all (! ·.isEmpty) &&
+  !capture.batches.isEmpty &&
+  decide ((members.map (·.frontendId)).Nodup ∧ (members.map (·.attemptId)).Nodup) &&
+  capture.batches.map (·.ordinal) == (List.range capture.batches.length).map (· + 1) &&
+  capture.batches.all (fun row =>
+    ["eager", "piecewise", "full"].contains row.mode && row.forwardBeginNs > 0 &&
+    row.forwardBeginNs ≤ row.forwardEndNs && row.deviceBeginOffsetNs < row.deviceEndOffsetNs &&
+    row.dispatch.all (fun dispatch =>
+      !dispatch.epoch.isEmpty && dispatch.batch > 0 && dispatch.schedulerClock.all (! ·.isEmpty) &&
+      !(dispatch.members.isEmpty) &&
+      (if capture.workerClock.isSome && capture.workerClock == dispatch.schedulerClock
+       then dispatch.preparedNs ≤ row.forwardBeginNs else true) &&
+      dispatch.members.all (fun member => !member.frontendId.isEmpty && !member.attemptId.isEmpty &&
+        member.receivers > 0 && member.tokens > 0 && 0 < member.readyNs && member.readyNs ≤ dispatch.preparedNs))) &&
+  decide (capture.batches.Pairwise fun first second =>
+    first.forwardEndNs ≤ second.forwardBeginNs ∧ first.deviceEndOffsetNs ≤ second.deviceBeginOffsetNs)
+
+structure ForwardClaim where
+  rank : Rank
+  dispatch : ForwardDispatch
+  member : ForwardMember
+
+def ForwardEventCapture.claims (capture : ForwardEventCapture) : List ForwardClaim :=
+  capture.batches.flatMap fun batch =>
+    batch.dispatch.map (fun dispatch => dispatch.members.map (ForwardClaim.mk capture.rank dispatch)) |>.getD []
+
+def ForwardClaim.sameDispatch (first second : ForwardClaim) : Bool :=
+  first.rank.decodeScope == second.rank.decodeScope && first.rank.dpRank == second.rank.dpRank &&
+  first.dispatch.epoch == second.dispatch.epoch && first.dispatch.batch == second.dispatch.batch &&
+  first.dispatch.preparedNs == second.dispatch.preparedNs &&
+  first.dispatch.schedulerClock == second.dispatch.schedulerClock && first.member == second.member
+
+def checkForwardEvents (offers : List RankedOffer) (captures : List ForwardEventCapture) : Bool :=
+  let claims := captures.flatMap ForwardEventCapture.claims
+  let expectedRanks := (offers.flatMap (·.ranks)).eraseDups
+  !offers.isEmpty && decide ((offers.map RankedOffer.offerId).Nodup ∧ (offers.map RankedOffer.frontendId).Nodup) &&
+  decide ((captures.map (·.rank)).Nodup) && captures.all ForwardEventCapture.valid &&
+  captures.length == expectedRanks.length && expectedRanks.all (fun rank => captures.any (·.rank == rank)) &&
+  offers.all (fun offer =>
+    let rows := claims.filter (fun row => row.member.frontendId == offer.frontendId)
+    !offer.offerId.isEmpty && !offer.frontendId.isEmpty && !offer.ranks.isEmpty && decide offer.ranks.Nodup &&
+    rows.length == offer.ranks.length && offer.ranks.all (fun rank => rows.any (·.rank == rank)) &&
+    rows.head?.any (fun first => rows.all (first.sameDispatch ·)))
+
 structure ActivityInterval where
   startNs : Nat
   endNs : Nat

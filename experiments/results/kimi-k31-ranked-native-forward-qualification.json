@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "kind": "kimi-k31-ranked-native-forward-qualification",
+  "scope": "Pinned EngineCore and worker control methods invoked with a CPU CUDA-event stand-in. No real CUDA execution or observer-overhead measurement.",
+  "overlayManifest": {
+    "engineRevision": "2b096412faa28485e8c1c2b9dac8e0ba803927c6",
+    "sourceSha256": {
+      "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204",
+      "vllm/v1/core/sched/scheduler.py": "f88ea608b49dd8ca651812e36446e64b61b3e4684d228df766781067a61e09b8",
+      "vllm/v1/core/sched/output.py": "d0a47e0db274185d08fb2de9d348bba29170bbf91705d2be219eb5c2fbb16e6e",
+      "vllm/v1/worker/gpu/model_runner.py": "d771633e46a5ada43dd2e02878ef5d5f0e6d302e2a4bfcba1bf7d0671c014df6",
+      "vllm/v1/engine/core.py": "c282ec9bd45035645485307f8a46a196e13221a5fcb7453e3d773b4c6bf07178",
+      "vllm/v1/worker/gpu_worker.py": "9e95351d6cd7a7a836996ad326a418789c5b2caa4646017c2e64d615546ad118",
+      "vllm/distributed/kv_transfer/kv_connector/v1/nixl/base_worker.py": "933d6b6bead21b41d4803a5ffdcfdf676278b321d654af1c7497a20f47e31934",
+      "vllm/distributed/kv_transfer/kv_connector/v1/nixl/push_worker.py": "cc8e777d07b3f16a994cc20654d97acc4664f0e2f4680e2343f0865a80b42d34"
+    },
+    "overlaySha256": {
+      "vllm/v1/dyno_lean_first_decode.py": "e64a99f796424417c45b52e1c7dc92351f79e30ff5dc4329d35abd4d2d8edc95",
+      "vllm/v1/vllm_ranked_forward_events.py": "b375ef5e11d694e156ecbf8c179b342a9e74ed502c3f031865509c4e595835d6",
+      "vllm/v1/request.py": "17fc4d495d8d7db7f4ad7aa668b974cd86a899a2f0d02a470aa42fbdf03236b7",
+      "vllm/v1/core/sched/scheduler.py": "287c1798d406d0cc6789995f5896e705a8d64f416eda7404bf8569ad29d9b6fc",
+      "vllm/v1/core/sched/output.py": "79d8fc87c5163b85a2f3dbe29bd14aef1d35cc9ab053db921c4a14360629f140",
+      "vllm/v1/worker/gpu/model_runner.py": "2f726e23775082e31f9bb5cf5ec5e861b03812323376eec8f93df487cb4c8528",
+      "vllm/v1/engine/core.py": "758d252366f43d61edfa60bde58f1bd2892e6571fa09113f60f32188064ac016",
+      "vllm/v1/worker/gpu_worker.py": "ab268f6a95f99e44521ad371eca849cdb4177bac277d01319120efa5f4709747",
+      "vllm/distributed/kv_transfer/kv_connector/v1/nixl/push_worker.py": "e2c33f670c103ced04298029d8b8d9b41a5ae2a52adf1e75013134fe7cfb60e8",
+      "vllm/distributed/kv_transfer/kv_connector/v1/nixl/base_worker.py": "02b949d4f5744bdedebb706e113b286294f31cb8d7989425065d554ebf718a09"
+    }
+  },
+  "controls": {
+    "busyStartRejected": true,
+    "busyStopDiscardedWithoutWait": true,
+    "disabledKeptStockControl": true,
+    "missingRank": "rejected",
+    "differentAttempt": "rejected",
+    "invertedDeviceWindows": "rejected"
+  },
+  "leanFixtureVerdict": {
+    "details": {
+      "betweenDeviceForwards": {
+        "maxNs": 1000000,
+        "p50Ns": 1000000,
+        "p90Ns": 1000000,
+        "p99Ns": 1000000
+      },
+      "betweenHostForwards": {
+        "maxNs": 200,
+        "p50Ns": 200,
+        "p90Ns": 200,
+        "p99Ns": 200
+      },
+      "checkedOfferRanks": 2,
+      "checkedOffers": 1,
+      "deviceForwardSpan": {
+        "maxNs": 3000000,
+        "p50Ns": 3000000,
+        "p90Ns": 3000000,
+        "p99Ns": 3000000
+      },
+      "forwardWindows": 4,
+      "hostForwardCall": {
+        "maxNs": 100,
+        "p50Ns": 100,
+        "p90Ns": 100,
+        "p99Ns": 100
+      },
+      "preparedToHostForward": {
+        "maxNs": 100,
+        "p50Ns": 100,
+        "p90Ns": 100,
+        "p99Ns": 100
+      },
+      "sameHostDispatchWindows": 2
+    },
+    "reason": "ranked_native_forward_windows_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

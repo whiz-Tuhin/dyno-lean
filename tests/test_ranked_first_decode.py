@@ -1,5 +1,7 @@
 import json
+from contextlib import nullcontext
 from pathlib import Path
+from sys import modules
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase, skipUnless
@@ -13,6 +15,55 @@ from experiments.audit_decode_device_activity import activity_windows
 
 
 CHECKER = Path(".lake/build/bin/dyno-lean").resolve()
+
+
+class FakeCudaStream:
+    def __init__(self):
+        self.tick = 0
+        self.synchronizations = 0
+
+    def synchronize(self):
+        self.synchronizations += 1
+
+
+class FakeCudaEvent:
+    def __init__(self, *, enable_timing):
+        assert enable_timing
+
+    def record(self, stream):
+        self.tick = stream.tick
+        stream.tick += 1
+
+    def elapsed_time(self, other):
+        return other.tick - self.tick
+
+
+def native_profile_receipt(directory, scope, rank):
+    stream = FakeCudaStream()
+    cuda = SimpleNamespace(Event=FakeCudaEvent, current_stream=lambda _: stream,
+                           device=lambda _: nullcontext())
+    worker = SimpleNamespace(device=0, model_runner=SimpleNamespace(dp_rank=3), rank=rank,
+                             profiler_config=SimpleNamespace(profiler=None))
+    sent = {
+        "decodeScope": scope, "schedulerClock": trace.clock_domain(),
+        "epoch": f"{scope}-epoch", "batch": 11, "preparedNs": 1200,
+        "members": [["frontend-17", "engine-17", 1000, 2, 6]],
+    }
+    with (patch.dict(modules, {"torch": SimpleNamespace(cuda=cuda)}),
+          patch.object(trace, "NATIVE_EVENTS_DIR", str(directory)),
+          patch.object(trace, "ENABLED", True), patch.object(trace, "DECODE_SCOPE", scope),
+          patch.object(trace, "native_capture", None)):
+        trace.native_profile_control(worker, True, "probe", 2, None)
+        capture = trace.native_capture[0]
+        capture.clock = iter((1300, 1400, 1600, 1700)).__next__
+        for dispatch in (sent, None, None):
+            output = SimpleNamespace(dyno_lean_first_decode=dispatch)
+            with trace.forward_marker(output, SimpleNamespace(req_ids=["engine-17"]), worker, "full"):
+                stream.tick += 2
+        assert stream.synchronizations == 1
+        trace.native_profile_control(worker, False, None, None, None)
+        assert stream.synchronizations == 2
+    return directory / f"probe-{scope}-dp3-rank{rank}.json"
 
 
 def worker_profile(row, rank, same_clock):
@@ -43,6 +94,33 @@ def receive_events(attempt, rank, notifications, ready):
 
 
 class RankedFirstDecodeTest(TestCase):
+    @skipUnless(CHECKER.is_file(), "build the Lean checker first")
+    def test_bounded_native_events_join_each_rank_without_waiting_in_forward(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            scope = "decode-a"
+            left = native_profile_receipt(root, scope, 0)
+            right = native_profile_receipt(root, scope, 1)
+            workload = root / "offers.json"
+            workload.write_text(json.dumps({"schemaVersion": 1, "kind": "ranked-first-decode-workload",
+                                            "offers": [{"offerId": "offer-17", "frontendId": "frontend-17",
+                                                        "ranks": [{"dpRank": 3, "workerRank": rank, "decodeScope": scope}
+                                                                  for rank in (0, 1)]}]}))
+            receipt = check.check_native_events(workload, [left, right], CHECKER)
+            self.assertTrue(all(source["clipped"] for source in receipt["sources"]))
+            self.assertEqual(receipt["leanVerdict"]["status"], "accepted")
+            stats = receipt["leanVerdict"]["details"]
+            self.assertEqual((stats["checkedOfferRanks"], stats["forwardWindows"]), (2, 4))
+            self.assertEqual(stats["hostForwardCall"]["p50Ns"], 100)
+            self.assertEqual(stats["deviceForwardSpan"]["p50Ns"], 3_000_000)
+            self.assertEqual(stats["betweenDeviceForwards"]["p50Ns"], 1_000_000)
+            self.assertEqual(check.check_native_events(workload, [left], CHECKER)["leanVerdict"]["status"], "rejected")
+
+            observed = json.loads(right.read_text())
+            observed["batches"][0]["dispatch"]["members"][0][1] = "other-attempt"
+            right.write_text(json.dumps(observed))
+            self.assertEqual(check.check_native_events(workload, [left, right], CHECKER)["leanVerdict"]["status"], "rejected")
+
     def test_device_activity_uses_the_ranked_model_scope(self):
         row = {"epoch": "fixture", "batch": 11, "schedulerClock": "same-boot", "preparedNs": 1200,
                "members": [["frontend-17", "engine-17", 1000, 2, 6]]}

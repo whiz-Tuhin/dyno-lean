@@ -126,19 +126,45 @@ def check(workload, traces, checker, *, require_push_receive=False):
                 observations.append({"offerId": offer["offerId"], **captured[key]})
             else:
                 missing.append({"offerId": offer["offerId"], **rank})
+    verdict = check_receipt(workload_raw, {"schemaVersion": 1, "kind": "ranked-first-decode-observations",
+                                           "requirePushReceive": require_push_receive,
+                                           "samples": observations}, checker)
+    return {"schemaVersion": 1, "kind": "ranked-first-decode-check", "workloadSha256": sha256(workload_raw).hexdigest(),
+            "sources": sources, "missing": missing, "leanVerdict": verdict}
+
+
+def check_receipt(workload_raw, observed, checker):
     with TemporaryDirectory(prefix="dyno-ranked-first-decode-") as directory:
         sealed = Path(directory) / "workload.json"
         sealed.write_bytes(workload_raw)
         inputs = Path(directory) / "observations.json"
-        inputs.write_text(json.dumps({"schemaVersion": 1, "kind": "ranked-first-decode-observations",
-                                      "requirePushReceive": require_push_receive,
-                                      "samples": observations}))
+        inputs.write_text(json.dumps(observed))
         result = subprocess.run([str(checker), "check-device-timeline", str(sealed), str(inputs)],
                                 capture_output=True, text=True, timeout=60)
-    verdict = json.loads(result.stdout)
-    return {"schemaVersion": 1, "kind": "ranked-first-decode-check", "workloadSha256": sha256(workload_raw).hexdigest(),
-            "sources": sources,
-            "missing": missing, "leanVerdict": verdict}
+    return json.loads(result.stdout)
+
+
+def check_native_events(workload, traces, checker):
+    workload_raw = workload.read_bytes()
+    captures, sources = [], []
+    for path in traces:
+        raw = path.read_bytes()
+        obs = json.loads(raw)
+        if obs.get("kind") != "ranked-native-forward" or obs.get("schemaVersion") != 1 or obs["invalid"] is not None:
+            raise ValueError(f"{path.name} is missing a successful native capture: {obs.get('invalid')}")
+        for batch in obs["batches"]:
+            if (dispatch := batch["dispatch"]) is not None:
+                dispatch["members"] = [
+                    {"frontendId": frontend, "attemptId": attempt, "readyNs": ready, "receivers": receivers,
+                     "tokens": tokens} for frontend, attempt, ready, receivers, tokens in dispatch["members"]
+                ]
+        captures.append(obs)
+        sources.append({**rank_payload(rank_key(obs["rank"])), "sha256": sha256(raw).hexdigest(),
+                        "clipped": obs["clipped"]})
+    verdict = check_receipt(workload_raw, {"schemaVersion": 1, "kind": "ranked-native-forward-observations",
+                                           "captures": captures}, checker)
+    return {"schemaVersion": 1, "kind": "ranked-native-forward-check",
+            "workloadSha256": sha256(workload_raw).hexdigest(), "sources": sources, "leanVerdict": verdict}
 
 
 def main():
@@ -148,10 +174,17 @@ def main():
     parser.add_argument("--checker", type=Path, default=Path(".lake/build/bin/dyno-lean"))
     parser.add_argument("--require-push-receive", action="store_true",
                         help="require the two NIXL push receive markers on every expected decode rank")
+    parser.add_argument("--native-events", action="store_true",
+                        help="check rank-local CUDA event receipts instead of Torch profiler traces")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    result = check(args.workload, args.traces, args.checker.resolve(),
-                   require_push_receive=args.require_push_receive)
+    if args.native_events and args.require_push_receive:
+        parser.error("native event receipts do not contain the NIXL push profiler markers")
+    if args.native_events:
+        result = check_native_events(args.workload, args.traces, args.checker.resolve())
+    else:
+        result = check(args.workload, args.traces, args.checker.resolve(),
+                       require_push_receive=args.require_push_receive)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     raise SystemExit(0 if result["leanVerdict"]["status"] == "accepted" else 1)
 

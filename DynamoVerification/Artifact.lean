@@ -1302,11 +1302,42 @@ private def checkRankedDeviceTimeline (workload observations : Json) : Except St
     ("workerForwardToLaunch", DecodeWaitAudit.distribution (samples.map fun row => row.launchProfilerNs - row.forwardProfilerNs)),
     ("launchToKernel", DecodeWaitAudit.distribution (samples.map fun row => row.kernelProfilerNs - row.launchProfilerNs))], none⟩
 
+private def checkRankedForwardEvents (workload observations : Json) : Except String Verdict := do
+  header workload "ranked-first-decode-workload"
+  header observations "ranked-native-forward-observations"
+  let offers : List DeviceTimeline.RankedOffer ← rows workload "offers" fromJson?
+  let captures : List DeviceTimeline.ForwardEventCapture ← rows observations "captures" fromJson?
+  if !DeviceTimeline.checkForwardEvents offers captures then
+    return ⟨.rejected, "invalid_ranked_native_forward_windows", [], none⟩
+  let batches := captures.flatMap (·.batches)
+  let pairs := captures.flatMap fun capture => capture.batches.zip (capture.batches.drop 1)
+  let preparedToForward := captures.flatMap fun capture => capture.batches.filterMap fun batch => do
+    let dispatch ← batch.dispatch
+    if capture.workerClock.isSome && capture.workerClock == dispatch.schedulerClock then
+      some (batch.forwardBeginNs - dispatch.preparedNs)
+    else none
+  return ⟨.accepted, "ranked_native_forward_windows_checked", [
+    ("checkedOffers", toJson offers.length),
+    ("checkedOfferRanks", toJson ((offers.map (·.ranks.length)).sum)),
+    ("forwardWindows", toJson batches.length),
+    ("sameHostDispatchWindows", toJson preparedToForward.length),
+    ("preparedToHostForward", DecodeWaitAudit.distribution preparedToForward),
+    ("hostForwardCall", DecodeWaitAudit.distribution (batches.map fun row => row.forwardEndNs - row.forwardBeginNs)),
+    ("deviceForwardSpan", DecodeWaitAudit.distribution
+      (batches.map fun row => row.deviceEndOffsetNs - row.deviceBeginOffsetNs)),
+    ("betweenDeviceForwards", DecodeWaitAudit.distribution
+      (pairs.map fun (first, second) => second.deviceBeginOffsetNs - first.deviceEndOffsetNs)),
+    ("betweenHostForwards", DecodeWaitAudit.distribution
+      (pairs.map fun (first, second) => second.forwardBeginNs - first.forwardEndNs))], none⟩
+
 private def checkDeviceTimeline (workload observations : Json) : Except String Verdict := do
   let kind : String ← field workload "kind"
   if kind == "decode-device-scoped-workload" then
     return ← checkScopedDeviceTimeline workload observations
   if kind == "ranked-first-decode-workload" then
+    let evidenceKind : String ← field observations "kind"
+    if evidenceKind == "ranked-native-forward-observations" then
+      return ← checkRankedForwardEvents workload observations
     return ← checkRankedDeviceTimeline workload observations
   header workload "decode-device-workload"
   header observations "decode-device-observations"

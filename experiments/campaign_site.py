@@ -456,6 +456,15 @@ def snapshot(state: Path) -> dict:
                                 "status": ("Pinned vLLM CPU fixture checked partial and failed receives · "
                                            "Lean checked rank and clock joins with synthetic CUDA events · GB300 capture pending"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(push_receipt)})
+    native_forward_receipt = "kimi-k31-ranked-native-forward-qualification.json"
+    native_forward = read(campaign_dashboard.RESULTS / native_forward_receipt)
+    if (native_forward.get("leanFixtureVerdict", {}).get("reason") == "ranked_native_forward_windows_checked"
+            and native_forward.get("controls", {}).get("busyStopDiscardedWithoutWait") is True):
+        hardware_checks.append({"title": "Kimi native CUDA forward capture qualification",
+                                "status": ("Pinned worker control and rank joins passed a CPU fixture · "
+                                           "CUDA event cost and Kimi serving A/A pending"),
+                                "state": "COMPLETED", "collection": "checked",
+                                **recorded_receipt(native_forward_receipt)})
     dispatch_receipt = "gb300-ranked-dispatch-validation.json"
     dispatch = read(campaign_dashboard.RESULTS / dispatch_receipt)
     checked_arms = dispatch.get("checkedArms", 0)

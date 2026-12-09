@@ -36,7 +36,7 @@ Scheduler: successful KV report → first prepared batch with the same frontend 
                                            └─ Rank B: model forward → CUDA API → first correlated kernel
 ```
 
-Build the trace overlay from the exact int-96c Python source tree at `2b096412faa28485e8c1c2b9dac8e0ba803927c6`. The command refuses mismatched files and hashes the seven staged files. Apply them at the matching package paths on the decode workers in an isolated diagnostic allocation. Set `DYNO_LEAN_RANKED_FIRST_DECODE=1` and give each Dynamo decode worker group a unique `DYNO_LEAN_DECODE_SCOPE` inherited by its scheduler and all its engine ranks. Use the worker startup and registration records to create a `ranked-first-decode-topology` schema version 1 with `workers` containing `dynamoWorkerId`, `decodeScope` and `ranks` containing `dpRank` and `workerRank`. Keep that topology independent of profiler output. [Overlay builder](stage_kimi_first_decode.py)
+Build the trace overlay from the exact int-96c Python source tree at `2b096412faa28485e8c1c2b9dac8e0ba803927c6`. The command refuses mismatched files and hashes the staged files. Apply them at the matching package paths on the decode workers in an isolated diagnostic allocation. Set `DYNO_LEAN_RANKED_FIRST_DECODE=1` and give each Dynamo decode worker group a unique `DYNO_LEAN_DECODE_SCOPE` inherited by its scheduler and all its engine ranks. Use the worker startup and registration records to create a `ranked-first-decode-topology` schema version 1 with `workers` containing `dynamoWorkerId`, `decodeScope` and `ranks` containing `dpRank` and `workerRank`. Keep that topology independent of profiler output. [Overlay builder](stage_kimi_first_decode.py)
 
 Enable Dynamo’s `DYN_REQUEST_TRACE_FILE_PATH` on the frontend and send each sealed HTTP offer’s ID as `X-Request-ID`. Start the decode workers with the Torch profiler configured for a bounded capture using `max_iterations`. Warm up the workers, then bracket the diagnostic client with the profiler controller. Preserve one raw profiler trace per participating decode rank. The controller stops all attempted profilers even if somebody cancels the client or one worker fails to start profiling. [Capture controller](capture_ranked_first_decode.py)
 
@@ -100,3 +100,16 @@ Use the same reducer on each Kimi rank's bounded profile. With the ranked marker
 ```sh
 python3 -B -m experiments.audit_decode_device_activity rank-0.pt.trace.json.gz --output /tmp/rank-0-device-activity.json
 ```
+
+### Qualify a lower-overhead Kimi capture
+
+The native event mode brackets successive model forwards on each decode rank's current CUDA stream. It allocates and initializes event handles before issuing offers and reads the device timestamps after the window drains. During serving it records two events and two host timestamps per forward. It retains the original engine attempt on the batch where the workload first appears. The host call time and CUDA stream span stay on their own clocks. In particular, a span can include waits or gaps inside a forward and gives no breakdown of individual kernels. [Pinned recorder](vllm_ranked_forward_events.py) · [PyTorch CUDA event semantics](https://docs.pytorch.org/docs/2.15/generated/torch.cuda.Event.html)
+
+On the staged int-96c overlay, set `DYNO_LEAN_RANKED_EVENTS_DIR` to an allocation-local directory on decode workers, set their `DYNO_LEAN_DECODE_SCOPE`, and leave Torch profiling disabled. The default budget is 128 forward calls per rank. `DYNO_LEAN_RANKED_EVENTS_BUDGET` sets a bound from 1 to 512. Start the existing profile controller after warmup and run the sealed client to completion. EngineCore rejects an active start and discards an early stop before taking a device wait. A stream change or a microbatch forward invalidates the window. Use the existing frontend/worker mapping to build the independent expected rank ledger and pass one native receipt per required rank.
+
+```sh
+python3 -B -m experiments.check_ranked_first_decode workload.json receipts/*.json \
+  --native-events --output native-forward-check.json
+```
+
+Before interpreting a live capture, compare the same staged binary with the recorder off, on, and off in fresh starts. Hold the model, draft, offered load, and decode limit fixed. Require exact outputs, joint rank coverage, and movement in p90 TTFT, p90 ITL and completions within the off/off variation. The CPU stand-in checked the pinned control paths and two rank receipts, including coverage, batch identity and event order. Real event overhead and Kimi serving measurements remain pending. [Checked qualification](results/kimi-k31-ranked-native-forward-qualification.json)
