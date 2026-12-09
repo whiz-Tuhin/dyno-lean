@@ -368,4 +368,24 @@ Lean proves that counting a singleton layout yields one slot in the named pool a
 
 Each figure uses eight alternating pairs. Caller CPU fell in all 32 candidate pairs. Against upstream, the first crossover went from **18.55 to 16.61 µs per stored key**. Same-build CPU controls for full occupancy stayed within 0.61%. The pinned vLLM adapter submits synthetic batches of 16 distinct 64 KiB keys, and actual NIXL UCX moves and verifies the bytes on one x86 host. Against upstream, submission CPU with free slots fell 25.83% and 24.21%.
 
-The free-slot mixed-pool holdout showed **+2.38% and +0.88%** caller CPU and **+13.61% and −1.46%** local completion time against the prior fix. These two runs leave mixed-pool completion open. The candidate stays on the campaign branch while the campaign pursues a mixed-pool pressure comparison and a real serving crossover. The full KVCR unit suite finished with 951 passed and one skipped on an unrestricted repeat. The initial run pinned to three cores failed a Guard service restart test that passed on the repeat. [Raw timings, controls, and native observations](results/kvcr-g2-single-pool-demand-raw.json.gz)
+The free-slot mixed-pool holdout showed **+2.38% and +0.88%** caller CPU and **+13.61% and −1.46%** local completion time against the prior fix. These two runs leave mixed-pool completion open. The full KVCR unit suite finished with 951 passed and one skipped on an unrestricted repeat. The initial run pinned to three cores failed a Guard service restart test that passed on the repeat. [Raw timings, controls, and native observations](results/kvcr-g2-single-pool-demand-raw.json.gz)
+
+### Sustained pressure across both DRAM pools
+
+The follow-up fills two 256-slot pools before timing public `KVCR.deposit` batches. Each new mixed key stores one 4 KiB piece in `swa` and another in `full`. A correct eviction retires the same old key from both pools and reuses its two slots for the new key. Two single-pool shapes check that a busy pool leaves the other one untouched. Both crossovers compared against the prior claim-safe build `8e8fb55` with eight alternating pairs and eight same-build control pairs each.
+
+| Full-pool deposit shape | Paired caller CPU change | Paired local completion change |
+| --- | ---: | ---: |
+| One bare piece | −16.29%, −15.51% | −9.51%, −9.41% |
+| One named piece | −16.49%, −15.50% | −13.20%, −11.20% |
+| Two pieces in distinct pools | −5.51%, −5.58% | −2.11%, −4.34% |
+
+Mixed-pool caller CPU fell in all 16 candidate pairs. The first crossover went from **19.04 to 18.05 µs per key**, and same-build CPU drift was below 0.45%. The same-build completion controls moved −1.81% and −7.64%, leaving the mixed-pool completion effect unresolved. This result justifies carrying the patch into an engine crossover to test whether the CPU savings carry through to serving.
+
+Each native trial checked the exact bytes at the expected storage offsets after every batch and looked for misses on the FIFO victims. Separate untimed captures record free slots in both pools, the chosen output slots, and the evicted key. Lean checked **12,288 allocations and 9,216 evictions** across the two core assignments and rejected a wrong slot in the second pool, a stale victim, and an unexpected change in the unused pool. The timed comparisons and controls verified **196,608 deposits and 1 GiB** of data, including warmup. [Mixed-pressure receipt](results/kvcr-g2-mixed-pressure.json) · [Raw paired timings and Lean observations](results/kvcr-g2-mixed-pressure-raw.json.gz)
+
+```sh
+<kvcr-venv>/bin/python -B -m experiments.kvcr_g2_single_slot <prior-fix> <candidate> \
+  --baseline-revision 8e8fb55e40406de016b1e4333327d210a5ecf46b \
+  --cpus 13 14 --pairs 8 --steady-eviction --output /tmp/kvcr-mixed-primary.json
+```

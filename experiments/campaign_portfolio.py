@@ -97,6 +97,7 @@ def check_digest(track: str) -> str:
                        "experiments/results/kvcr-tier-metadata-raw.json.gz",
                        "experiments/archive_kvcr_g2_demand.py", "experiments/results/kvcr-g2-single-pool-demand.json",
                        "experiments/results/kvcr-g2-single-pool-demand-raw.json.gz",
+                       "experiments/results/kvcr-g2-mixed-pressure.json", "experiments/results/kvcr-g2-mixed-pressure-raw.json.gz",
                        "DynamoVerification/KvcrNvmeQueueDepth.lean", "experiments/results/kvcr-g3-nvme-depth.json",
                        "experiments/results/kvcr-g3-nvme-depth-ledgers.jsonl.gz"):
             digest.update((ROOT / source).read_bytes())

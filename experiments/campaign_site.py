@@ -169,6 +169,20 @@ def kvcr_failover_snapshot() -> dict | None:
                                   "vs upstream. Mixed-pool completion varied. All four claim cases passed. "
                                   "GPU serving remains unmeasured.",
                           **recorded_receipt(demand_name)})
+    mixed_name = "kvcr-g2-mixed-pressure.json"
+    mixed = campaign_dashboard.read_json(campaign_dashboard.RESULTS / mixed_name)
+    if (mixed.get("kind") == "kvcr-g2-mixed-pressure" and mixed.get("checkedEvictions") == 9216
+            and mixed.get("verifiedKeys") == 196608):
+        primary, repeat = (mixed["crossovers"][name]["summary"]["comparison"]["mixed"]
+                           for name in ("primary", "repeat"))
+        metric = "depositCallerCpuNsPerKey"
+        followups.append({"title": "KVCR G2 sustained mixed-pool deposits", "stage": "Public deposit caller CPU vs prior claim fix",
+                          "unit": "µs", "stock": primary[metric]["stock"] / 1000,
+                          "candidate": primary[metric]["candidate"] / 1000,
+                          "change": primary[metric]["pairedPercent"],
+                          "note": f"CPU repeat {repeat[metric]['pairedPercent']:+.2f}%. Local completion stayed within "
+                                  "same-build variation. Lean checked both pool slots and the evicted key.",
+                          **recorded_receipt(mixed_name)})
     g2_name = "kvcr-g2-single-slot.json"
     g2 = campaign_dashboard.read_json(campaign_dashboard.RESULTS / g2_name)
     if (g2.get("kind") == "kvcr-g2-single-slot" and g2.get("leanVerdict", {}).get("status") == "accepted"

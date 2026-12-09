@@ -424,6 +424,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     if tier_metadata["status"] == "failed":
         failures.append("Archived KVCR tier metadata comparison failed")
     g2_demand = {"status": "unavailable", "reason": "Lean checker is missing"}
+    mixed_pressure = g2_demand.copy()
     if (root / ".lake/build/bin/dyno-lean").is_file():
         try:
             receipt = archive_kvcr_g2_demand.check_archive(root)
@@ -432,6 +433,13 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         except (OSError, EOFError, KeyError, TypeError, ValueError, ZeroDivisionError, subprocess.SubprocessError) as error:
             g2_demand = {"status": "failed", "reason": str(error)}
             failures.append("Archived KVCR G2 allocation and claim comparison failed")
+        try:
+            receipt = archive_kvcr_g2_demand.check_group_archive(root)
+            mixed_pressure = {"status": "completed", **{key: receipt[key] for key in
+                               ("checkedAllocations", "checkedEvictions", "verifiedKeys", "verifiedBytes")}}
+        except (OSError, EOFError, KeyError, TypeError, ValueError, ZeroDivisionError, subprocess.SubprocessError) as error:
+            mixed_pressure = {"status": "failed", "reason": str(error)}
+            failures.append("Archived KVCR G2 mixed pressure comparison failed")
     completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
     metrics = {
         "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
@@ -453,6 +461,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "checked_eviction_claim_archive": eviction_claim,
         "checked_tier_metadata_archive": tier_metadata,
         "checked_g2_demand_archive": g2_demand,
+        "checked_g2_mixed_pressure_archive": mixed_pressure,
         "test_failures": failures,
     }
     return _result(

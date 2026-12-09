@@ -79,30 +79,32 @@ def allocation_sample(pools, layout):
     return elapsed
 
 
-def deposit_sample(layout, cpus):
+def deposit_sample(layout, cpus, *, steady_eviction=False, capture=False):
     from kvcr import KVCR, KVCRBindings
     from kvcr.config import KVCRBackendConfigs, KVCRConfig, LocalDramOptions
+    from kvcr.policy import FIFOPolicy
     from kvcr.types import BlockKey, CacheTier, MemoryRef, QueryStatus, RegionDescriptor
 
-    size = BLOCK_BYTES * BATCH * (WARMUP + BATCHES)
-    memory = {name: ctypes.create_string_buffer(size) for name in POOLS}
-    host = {name: ctypes.create_string_buffer(size) for name in POOLS}
+    keys = BATCH * (WARMUP + BATCHES)
+    slots = BATCH * WARMUP if steady_eviction else keys
+    memory = {name: ctypes.create_string_buffer(BLOCK_BYTES * slots) for name in POOLS}
+    host = {name: ctypes.create_string_buffer(BLOCK_BYTES * keys) for name in POOLS}
     pool_layout = [(name, BLOCK_BYTES) for name in POOLS]
     label_by_pool = {label.partition(":")[0]: label for label in layout}
     payloads = {
         name: b"".join((1 + index * len(POOLS) + number).to_bytes(8, "little") * (BLOCK_BYTES // 8)
-                       for index in range(WARMUP * BATCH + BATCHES * BATCH))
+                       for index in range(keys))
         for number, name in enumerate(POOLS) if name in label_by_pool
     }
     for name, payload in payloads.items():
         ctypes.memmove(host[name], payload, len(payload))
     agent = "kvcr-g2-native"
-    regions = [RegionDescriptor(addr=ctypes.addressof(host[name]), size=BLOCK_BYTES,
-                                count=size // BLOCK_BYTES, label=label)
+    regions = [RegionDescriptor(addr=ctypes.addressof(host[name]), size=BLOCK_BYTES, count=keys, label=label)
                for name, label in label_by_pool.items()]
-    bindings = KVCRBindings(key_adapter=SimpleNamespace(encode_to_router=lambda key: int.from_bytes(key, "big")))
+    bindings = KVCRBindings(key_adapter=SimpleNamespace(encode_to_router=lambda key: int.from_bytes(key, "big")),
+                            policy=FIFOPolicy() if steady_eviction else None)
     backends = KVCRBackendConfigs(framework_regions=regions, local_dram=LocalDramOptions(
-        [(name, ctypes.addressof(memory[name]), size) for name in POOLS], backend="UCX"))
+        [(name, ctypes.addressof(memory[name]), BLOCK_BYTES * slots) for name in POOLS], backend="UCX"))
     # Let the new progress thread inherit its own core, then pin the API caller.
     os.sched_setaffinity(0, {cpus[1]})
     runner = KVCR(KVCRConfig(nixl_agent_name=agent, pool_layouts=pool_layout, nixl_listen_port=0),
@@ -110,7 +112,21 @@ def deposit_sample(layout, cpus):
     os.sched_setaffinity(0, {cpus[0]})
     timings = []
     all_keys = []
+    observations = []
     with closing(runner):
+        if capture:
+            pools = runner._core._local_dram._pools
+            allocate = pools._allocate_slots
+
+            def observe(requested, protected, deadline):
+                full, swa = (len(pools._free_slots[name]) for name in POOLS)
+                locations, evicted, waiting = allocate(requested, protected, deadline)
+                observations.append({"freeFull": full, "freeSwa": swa,
+                                     "locations": [{"label": label, "slot": slot} for label, slot in locations],
+                                     "evictions": [int.from_bytes(key, "big") for key in evicted], "waiting": waiting})
+                return locations, evicted, waiting
+
+            pools._allocate_slots = observe
         for batch in range(WARMUP + BATCHES):
             deposits = {
                 BlockKey((index + 1).to_bytes(8, "big")): [
@@ -135,18 +151,36 @@ def deposit_sample(layout, cpus):
                 raise ValueError("Native G2 deposit membership or status changed")
             if batch >= WARMUP:
                 timings.append({"callerCpuNs": caller_ns, "completionWallNs": wall_ns})
+            if steady_eviction:
+                start = batch * BATCH
+                length = BATCH * BLOCK_BYTES
+                for pool in label_by_pool:
+                    original = start * BLOCK_BYTES
+                    destination = (start % slots) * BLOCK_BYTES
+                    actual = ctypes.string_at(ctypes.addressof(memory[pool]) + destination, length)
+                    if actual != payloads[pool][original:original + length]:
+                        raise ValueError("NIXL deposit reused a slot out of FIFO order or copied the wrong bytes")
+                if runner.query(list(deposits)) != [(QueryStatus.HIT, CacheTier.LOCAL_G2)] * BATCH:
+                    raise ValueError("The new G2 deposit is not resident")
+                if start >= slots and runner.query(all_keys[start - slots:start - slots + BATCH]) != [
+                    (QueryStatus.MISS, None)
+                ] * BATCH:
+                    raise ValueError("The oldest G2 blocks did not leave all pools")
             all_keys.extend(deposits)
-        if runner.query(all_keys) != [(QueryStatus.HIT, CacheTier.LOCAL_G2)] * len(all_keys):
+        resident = all_keys[-slots:]
+        if runner.query(resident) != [(QueryStatus.HIT, CacheTier.LOCAL_G2)] * len(resident):
             raise ValueError("KVCR lost a committed deposit")
-        if any(memory[name].raw != payload for name, payload in payloads.items()):
+        if not steady_eviction and any(memory[name].raw != payload for name, payload in payloads.items()):
             raise ValueError("NIXL deposit copied the wrong bytes or slot order")
-        if any(memory[name].raw != bytes(size) for name in POOLS if name not in payloads):
+        if any(memory[name].raw != bytes(BLOCK_BYTES * slots) for name in POOLS if name not in payloads):
             raise ValueError("NIXL deposit touched unrelated memory")
+    if capture:
+        return observations
     return {"batches": timings, "verifiedKeys": len(all_keys),
             "verifiedBytes": sum(map(len, payloads.values()))}
 
 
-def worker(checkout, cases_path, cpus, replay_only):
+def worker(checkout, cases_path, cpus, replay_only, steady_eviction=False):
     sys.path.insert(0, str(checkout / "src"))
     from kvcr.backends import local_dram_pools
     from kvcr.config import LocalDramOptions
@@ -165,14 +199,20 @@ def worker(checkout, cases_path, cpus, replay_only):
     if not replay_only:
         data["nixlVersion"] = version("nixl")
         for name, layout in PROFILES.items():
+            if steady_eviction:
+                data[name] = {"native": deposit_sample(layout, cpus, steady_eviction=True)}
+                continue
             # Warm the Python branch before opening the timed allocation window.
             allocation_sample(pools, list(layout))
             data[name] = {"allocationCpuNs": allocation_sample(pools, list(layout)),
                           "native": deposit_sample(layout, cpus)}
+        if steady_eviction and cases_path:
+            data["pressureWitness"] = {name: deposit_sample(layout, cpus, steady_eviction=True, capture=True)
+                                       for name, layout in PROFILES.items()}
     print(PREFIX + json.dumps(data))
 
 
-def crossover(stock, candidate, cpus, pairs, replay_only, baseline_revision=STOCK_REVISION):
+def crossover(stock, candidate, cpus, pairs, replay_only, baseline_revision=STOCK_REVISION, *, steady_eviction=False):
     sources = {"stock": identity(stock), "candidate": identity(candidate)}
     if sources["stock"]["revision"] != baseline_revision or git(candidate, "diff", "--name-only", baseline_revision) != str(SOURCE):
         raise ValueError("Expected the pinned KVCR baseline and a candidate changing only the pool allocator file")
@@ -184,6 +224,8 @@ def crossover(stock, candidate, cpus, pairs, replay_only, baseline_revision=STOC
             command += ["--cases", str(cases_path)]
         if replay_only:
             command += ["--replay-only"]
+        if steady_eviction:
+            command += ["--steady-eviction"]
         env = dict(os.environ, UCX_TLS="self,tcp", UCX_NET_DEVICES="lo", PYTHONHASHSEED="0")
         trial = subprocess.run(command, cwd=ROOT, env=env, text=True, capture_output=True, timeout=45, check=False)
         if trial.returncode:
@@ -200,8 +242,17 @@ def crossover(stock, candidate, cpus, pairs, replay_only, baseline_revision=STOC
         replay = {"cases": cases, **{arm: row.pop("cases") for arm, row in first.items()}}
         replay_path.write_text(json.dumps(replay))
         verdict = json.loads(subprocess.check_output([CHECKER, "check-kvcr-g2-allocation", replay_path], timeout=10))
+        if steady_eviction:
+            pressure_witnesses = {}
+            for arm, sample in first.items():
+                observations = sample.pop("pressureWitness")
+                replay_path.write_text(json.dumps(observations))
+                checked = subprocess.check_output([CHECKER, "check-kvcr-g2-group-pressure", replay_path], timeout=10)
+                pressure_witnesses[arm] = {"observations": observations, "leanVerdict": json.loads(checked)}
     receipt = {"schemaVersion": 1, "kind": "kvcr-g2-single-slot", "sources": sources,
                "architecture": platform.machine(), "cpus": cpus, "leanVerdict": verdict, "replay": replay}
+    if steady_eviction:
+        receipt.update(occupancy="steady-fifo-eviction", slotsPerPool=BATCH * WARMUP, pressureWitnesses=pressure_witnesses)
     if replay_only:
         return receipt
     runs = {"comparison": [], "stockControl": []}
@@ -219,12 +270,15 @@ def crossover(stock, candidate, cpus, pairs, replay_only, baseline_revision=STOC
                     raise ValueError("KVCR source changed during crossover")
             if pair["stock"]["nixlVersion"] != pair["candidate"]["nixlVersion"]:
                 raise ValueError("NIXL version changed during crossover")
-    return {**receipt, "allocationCallsPerSample": ALLOCATIONS, "blockBytes": BLOCK_BYTES,
+    if not steady_eviction:
+        receipt["allocationCallsPerSample"] = ALLOCATIONS
+    return {**receipt, "blockBytes": BLOCK_BYTES,
             "keysPerBatch": BATCH, "warmupBatches": WARMUP, "timedBatches": BATCHES, "runs": runs,
-            "summary": {name: summarize(comparisons) for name, comparisons in runs.items()}}
+            "summary": {name: summarize(comparisons, steady_eviction=steady_eviction)
+                        for name, comparisons in runs.items()}}
 
 
-def summarize(comparisons, allocation_count=ALLOCATIONS, keys_per_batch=BATCH):
+def summarize(comparisons, allocation_count=ALLOCATIONS, keys_per_batch=BATCH, *, steady_eviction=False):
     summary = {}
     for name in PROFILES:
         samples = {
@@ -232,6 +286,8 @@ def summarize(comparisons, allocation_count=ALLOCATIONS, keys_per_batch=BATCH):
             "depositCallerCpuNsPerKey": lambda row: median(x["callerCpuNs"] for x in row["native"]["batches"]) / keys_per_batch,
             "depositCompletionWallNsPerKey": lambda row: median(x["completionWallNs"] for x in row["native"]["batches"]) / keys_per_batch,
         }
+        if steady_eviction:
+            del samples["allocatorCpuNsPerKey"]
         summary[name] = {}
         for metric, sample in samples.items():
             values = [(sample(pair["stock"][name]), sample(pair["candidate"][name])) for pair in comparisons]
@@ -251,19 +307,22 @@ def main():
     parser.add_argument("--baseline-revision", default=STOCK_REVISION,
                         help="full commit of the comparison baseline, defaulting to pinned upstream KVCR")
     parser.add_argument("--replay-only", action="store_true")
+    parser.add_argument("--steady-eviction", action="store_true", help="fill each pool during warmup, then time FIFO eviction")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--cases", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if len(set(args.cpus)) != 2 or not set(args.cpus) <= os.sched_getaffinity(0) or not 1 <= args.pairs <= 40:
         parser.error("Pass two available CPUs and 1–40 pairs")
+    if args.replay_only and args.steady_eviction:
+        parser.error("Use steady eviction for a timed run with native pressure witnesses")
     logging.basicConfig(level=logging.ERROR)
     if args.worker:
-        worker(args.stock.resolve(), args.cases, args.cpus, args.replay_only)
+        worker(args.stock.resolve(), args.cases, args.cpus, args.replay_only, args.steady_eviction)
     else:
         if args.candidate is None or args.output is None:
             parser.error("Candidate and output are required")
         result = crossover(args.stock.resolve(), args.candidate.resolve(), args.cpus, args.pairs,
-                           args.replay_only, args.baseline_revision)
+                           args.replay_only, args.baseline_revision, steady_eviction=args.steady_eviction)
         with args.output.open("x") as output:
             json.dump(result, output, indent=2, allow_nan=False)
             output.write("\n")

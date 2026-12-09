@@ -156,6 +156,43 @@ theorem shortage_refresh_eq (pools : List String) (required free : String → Na
   | nil => rfl
   | cons pool rest ih => simp only [List.foldr_cons, List.filter_cons, ih, decide_eq_true_eq]
 
+structure GroupAllocation where
+  freeFull : Nat
+  freeSwa : Nat
+  locations : List Location
+  evictions : List Nat
+  waiting : Bool
+  deriving DecidableEq, FromJson
+
+structure GroupPressureReplay where
+  bare : List GroupAllocation
+  named : List GroupAllocation
+  mixed : List GroupAllocation
+  deriving FromJson
+
+private def expectedGroupPressure (layout : List String) (index : Nat) : GroupAllocation :=
+  let capacity := 256
+  let free (pool : String) := if (layout.map poolName).contains pool then capacity - index else capacity
+  ⟨free "full", free "swa", layout.map fun label => ⟨label, index % capacity⟩,
+    if index < capacity then [] else [index - capacity + 1], false⟩
+
+/-- A two-pool deposit replaces the same old key in both pools. A one-pool
+deposit leaves the other pool full of free slots through the whole run. -/
+def checkGroupPressure (input : Json) : Verdict :=
+  match fromJson? input with
+  | .error message => invalidInput message
+  | .ok (record : GroupPressureReplay) =>
+    let indices := List.range 1024
+    let profiles := [("bare", ["full"], record.bare), ("named", ["swa:l1"], record.named),
+      ("mixed", ["swa:l1", "full"], record.mixed)]
+    let mismatches := profiles.filterMap fun (name, layout, observed) =>
+      if observed == indices.map (expectedGroupPressure layout) then none else some name
+    if mismatches.isEmpty then
+      ⟨.accepted, "kvcr_g2_group_pressure_matches",
+        [("checkedAllocations", toJson (3072 : Nat)), ("checkedEvictions", toJson (2304 : Nat))], some 1⟩
+    else
+      ⟨.rejected, "kvcr_g2_group_pressure_differs", [("profiles", toJson mismatches)], some 0⟩
+
 structure ClaimOutcome where
   victimsConsidered : List Nat
   removalCallbacks : List Nat
