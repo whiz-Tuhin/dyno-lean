@@ -17,6 +17,8 @@ from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256
 
 
 SIZES = (1 << 20, 4 << 20, 16 << 20)
+WIDE_POOL_SIZES = (64 << 20, 256 << 20, 1 << 30)
+WIDE_POOL_REGIONS = 64
 POLL_US = (0, 200)
 TRIALS = 7
 SERIAL = "serial"
@@ -102,8 +104,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mover", type=Path, required=True)
     parser.add_argument("--pool-overlay", type=Path)
+    parser.add_argument("--wide-pool", action="store_true", help="time 64-region, 64 MiB to 1 GiB pool reads")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.wide_pool and not args.pool_overlay:
+        parser.error("--wide-pool requires --pool-overlay")
     mover_source = args.mover.read_bytes()
     if sha256(mover_source).hexdigest() != MOVER_SHA256 or torch.cuda.device_count() < 3:
         raise ValueError("expected the pinned GLM NIXL mover and three distinct visible GPUs")
@@ -111,6 +116,8 @@ def main():
 
     benchmark = "glm-nixl-native-peer-overlap"
     scope = "three GPUs on one host using a pinned NIXL binding and fixture lease"
+    sizes = WIDE_POOL_SIZES if args.wide_pool else SIZES
+    regions = WIDE_POOL_REGIONS if args.wide_pool else 1
     manifest_digest = None
     if args.pool_overlay:
         from .glm_nixl_native_pool_peer_overlap import read_overlay, pool_reader
@@ -118,18 +125,19 @@ def main():
 
         files, manifest_digest = read_overlay(args.pool_overlay)
         mover_source, adapter_source = files[MOVER], files[ADAPTER]
-        benchmark = "glm-nixl-native-pool-overlap"
+        benchmark = "glm-nixl-wide-pool-overlap" if args.wide_pool else "glm-nixl-native-pool-overlap"
         scope = "pinned pool adapter and NIXL on three GPUs on one host"
     mover = source_module(mover_source, "dyno_nixl_peer_overlap")
     tag = uuid4().hex
-    tensors = [torch.full((SIZES[-1] * (2 if device == 0 else 1),), value, dtype=torch.uint8, device=f"cuda:{device}")
+    tensors = [torch.full((sizes[-1] * (2 if device == 0 else 1),), value, dtype=torch.uint8, device=f"cuda:{device}")
                for device, value in enumerate((0, 41, 73))]
     with ExitStack() as stack:
         agents, layouts, descriptions = [], [], []
         for device, tensor in enumerate(tensors):
             torch.cuda.synchronize(device)
             with torch.cuda.device(device):
-                agent = mover.NixlMover(f"dyno-overlap-{tag}-{device}", rank=device, world=3, max_ranges=1)
+                agent = mover.NixlMover(f"dyno-overlap-{tag}-{device}", rank=device, world=3,
+                                         max_ranges=4096 if args.wide_pool else 1)
                 stack.callback(close_agent, agent, device)
                 size = tensor.numel()
                 layout = mover.Layout(mover.VRAM, device, [(tensor.data_ptr(), size, size)], 1, agent.name)
@@ -144,9 +152,9 @@ def main():
             for peer, desc in zip(agents[1:], descriptions[1:], strict=True):
                 agents[0].add_peer(peer.name, desc)
             values = {layouts[1].owner: 41, layouts[2].owner: 73}
-            read_pool = pool_reader(adapter_source, mover, layouts, agents[0]) if args.pool_overlay else None
+            read_pool = pool_reader(adapter_source, mover, layouts, agents[0], regions) if args.pool_overlay else None
             cells = []
-            for size in SIZES:
+            for size in sizes:
                 for poll_us in POLL_US:
                     cells.append(cell(agents[0], tensors[0], layouts, values, size, poll_us, read_pool))
                     print(f"Checked native bytes for {size} bytes per peer at {poll_us} us polling", flush=True)
@@ -157,7 +165,7 @@ def main():
         "kind": benchmark, "schemaVersion": 1,
         "tensorrtLlmVersion": importlib.metadata.version("tensorrt-llm"), "bindingSha256": binding_sha,
         "moverSha256": MOVER_SHA256, "devices": [torch.cuda.get_device_name(i) for i in range(3)],
-        "scope": scope, "overlayManifestSha256": manifest_digest,
+        "scope": scope, "overlayManifestSha256": manifest_digest, "regionsPerPeer": regions,
         "cells": cells,
     }))
 

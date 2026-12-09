@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-nixl-cross-host-rdma-preflight",
+  "cluster": "rhea",
+  "jobId": "262997",
+  "state": "FAILED",
+  "phase": "load remote NIXL agent metadata",
+  "transport": "RC with local CUDA and shared-memory transports",
+  "measuredTransferTrials": 0,
+  "error": "UCX found no usable cross-host active-message transport",
+  "manifestSha256": "23489e8b9bb736cb1ed900b8025a45b82fae7223e1dc2c44cfd4ba60d43f62ab",
+  "collectedLogSha256": "61172db2c5952e1c0f6a431398ffb19300db0d6d7c47a66a75d8958acc92581b"
+}

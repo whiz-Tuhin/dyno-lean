@@ -59,7 +59,8 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("glm53-c640-serving-trace-tail", "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": ("glm-nixl-native-pool-overlap", "glm-nixl-cross-host-overlap", "glm-nixl-native-peer-overlap",
+    "kernels": ("glm-nixl-wide-pool-overlap", "glm-nixl-native-pool-overlap", "glm-nixl-cross-host-overlap",
+                "glm-nixl-native-peer-overlap",
                 "glm-peer-overlap-candidate-qualification",
                 "glm-nixl-descriptor-drain-qualification", "glm-prefill-nsys-qualification",
                 "kimi-k31-ranked-worker-scope-validation", "gb300-ranked-dispatch-validation",
@@ -156,6 +157,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups[collect_glm_nixl_native_drain.PEER_TRACKER] = [collect_glm_nixl_native_drain.PEER_TRACKER]
     groups[collect_glm_nixl_native_drain.CROSS_HOST_TRACKER] = [collect_glm_nixl_native_drain.CROSS_HOST_TRACKER]
     groups[collect_glm_nixl_native_drain.POOL_TRACKER] = [collect_glm_nixl_native_drain.POOL_TRACKER]
+    groups[collect_glm_nixl_native_drain.WIDE_POOL_TRACKER] = [collect_glm_nixl_native_drain.WIDE_POOL_TRACKER]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -204,6 +206,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-prefill-nsys-qualification.json",
         "glm-c640-capture-packet-qualification.json",
         "glm-nixl-descriptor-drain-qualification.json",
+        "glm-nixl-cross-host-rdma-262997-preflight.json",
         "glm-peer-overlap-candidate-qualification.json",
         "gb300-scoped-device-timeline-validation.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
@@ -281,6 +284,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.PEER_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.CROSS_HOST_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.POOL_TRACKER).glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / collect_glm_nixl_native_drain.WIDE_POOL_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "deepseek-v41-routing").glob("*.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
@@ -361,9 +365,11 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["measurementScope"], overlayManifestSha256=record["overlayManifestSha256"],
                        transferDrainCases={name: case["candidate"]["leanVerdict"]["reason"]
                                            for name, case in record["cases"].items()})
+    if record.get("kind") == "glm-nixl-cross-host-rdma-preflight":
+        summary.update({key: record[key] for key in ("jobId", "phase", "transport", "measuredTransferTrials", "error")})
     if record.get("kind") in (collect_glm_nixl_native_drain.PEER_TRACKER,
                               collect_glm_nixl_native_drain.CROSS_HOST_TRACKER,
-                              collect_glm_nixl_native_drain.POOL_TRACKER):
+                              collect_glm_nixl_native_drain.POOL_TRACKER, collect_glm_nixl_native_drain.WIDE_POOL_TRACKER):
         summary.update(scope=record["scope"], bindingSha256=record["bindingSha256"], cells=record["cells"])
     if record.get("kind") == "glm53-c640-serving-trace-tail":
         summary["prefillPlacementCoverage"] = record.get("prefillPlacementCoverage")

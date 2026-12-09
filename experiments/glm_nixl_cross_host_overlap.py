@@ -19,7 +19,7 @@ from .glm_nixl_native_peer_overlap import POLL_US, SIZES, cell
 from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256
 
 
-UCX_TLS = "rc,cuda_copy,cuda_ipc,self,sm"
+TRANSPORTS = {"rdma": "rc,cuda_copy,cuda_ipc,self,sm", "tcp": "tcp,cuda_copy,cuda_ipc,self,sm"}
 PATTERNS = (0, 41, 73)
 
 
@@ -42,7 +42,8 @@ def wait_for(path, directory, deadline):
 def run_rank(args, rank):
     if not 0 <= rank < 3 or os.environ["SLURM_NTASKS"] != "3" or os.environ["SLURM_LOCALID"] != "0":
         raise ValueError("expected one process on each of three Slurm nodes")
-    if os.environ.get("UCX_TLS") != UCX_TLS:
+    ucx_tls = TRANSPORTS[args.transport]
+    if os.environ.get("UCX_TLS") != ucx_tls:
         raise ValueError("expected the sealed UCX transport selection")
     pinned = args.mover.read_bytes()
     if sha256(pinned).hexdigest() != MOVER_SHA256:
@@ -100,7 +101,8 @@ def run_rank(args, rank):
             "batchJobId": os.environ["SLURM_JOB_ID"], "bindingSha256": binding_sha, "tensorrtLlmVersion": version,
             "hostCount": len({row["host"] for row in records}), "devices": [row["device"] for row in records],
             "computeCapabilities": [row["computeCapability"] for row in records],
-            "ucxTls": UCX_TLS, "scope": "three Rubin hosts with two remote producers and one NIXL reader",
+            "ucxTls": ucx_tls, "transport": args.transport,
+            "scope": "three Rubin hosts with two remote producers and one NIXL reader",
             "cells": cells,
         })
         store(done, {"status": "copied-and-checked"})
@@ -112,6 +114,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mover", type=Path, required=True)
     parser.add_argument("--directory", type=Path, required=True)
+    parser.add_argument("--transport", choices=TRANSPORTS, default="rdma")
     args = parser.parse_args()
     rank = int(os.environ["SLURM_PROCID"])
     try:

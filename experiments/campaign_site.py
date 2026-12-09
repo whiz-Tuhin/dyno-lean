@@ -26,7 +26,7 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_glm_nixl_native_drain import (
     CROSS_HOST_TRACKER as GLM_CROSS_HOST_OVERLAP, PEER_TRACKER as GLM_NATIVE_PEER_OVERLAP,
-    POOL_TRACKER as GLM_NATIVE_POOL_OVERLAP, TRACKER as GLM_NATIVE_DRAIN,
+    POOL_TRACKER as GLM_NATIVE_POOL_OVERLAP, TRACKER as GLM_NATIVE_DRAIN, WIDE_POOL_TRACKER as GLM_WIDE_POOL_OVERLAP,
 )
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
@@ -482,9 +482,16 @@ def snapshot(state: Path) -> dict:
         overlap_qualification = "glm-peer-overlap-candidate-qualification.json"
         if qualification := read(campaign_dashboard.RESULTS / overlap_qualification):
             probe_status += f" · adapter byte and lease ordering checked with CPU stand-ins in {len(qualification['cases'])} cases"
+        rdma_failure = "glm-nixl-cross-host-rdma-262997-preflight.json"
+        if failure := read(campaign_dashboard.RESULTS / rdma_failure):
+            hardware_checks.append({"title": "Native NIXL peer overlap across three Rubin hosts with RC",
+                                    "jobId": failure["jobId"], "cluster": failure["cluster"], "state": failure["state"],
+                                    "status": f"{failure['error']} before the first read",
+                                    "collection": "job_failed", **recorded_receipt(rdma_failure)})
         for overlap_name, overlap_place in ((GLM_NATIVE_PEER_OVERLAP, "one Rubin tray"),
                                             (GLM_CROSS_HOST_OVERLAP, "three Rubin hosts"),
-                                            (GLM_NATIVE_POOL_OVERLAP, "one Rubin tray through the GLM pool adapter")):
+                                            (GLM_NATIVE_POOL_OVERLAP, "one Rubin tray through the GLM pool adapter"),
+                                            (GLM_WIDE_POOL_OVERLAP, "one Rubin tray through the GLM pool adapter with 64 regions per peer")):
             job = cluster_job(state, overlap_name + ".json")
             if not job:
                 continue
@@ -503,21 +510,24 @@ def snapshot(state: Path) -> dict:
                         job["cells"] = native["cells"]
                         cleared = sum(c["gainBeyondControlDriftInBothOrders"] for c in native["cells"])
                         status = f"{cleared}/{len(native['cells'])} matched transfer cells beat serial repeat drift"
-                        small = next(c for c in native["cells"] if c["pollUs"] == 200 and c["bytesPerPeer"] == 1 << 20)
-                        large = next(c for c in native["cells"] if c["pollUs"] == 200 and c["bytesPerPeer"] == 16 << 20)
+                        stock_poll = sorted((c for c in native["cells"] if c["pollUs"] == 200),
+                                            key=lambda c: c["bytesPerPeer"])
+                        small, large = stock_poll[0], stock_poll[-1]
                         elapsed_changes = [
                             [-100 * row["savedNs"] / row["serialMedianNs"] for row in cell["contrasts"]]
                             for cell in (small, large)
                         ]
                         small_change, large_change = elapsed_changes
                         status += (f" · elapsed time at 200 µs polling changed "
-                                   f"{min(small_change):+.1f}% to {max(small_change):+.1f}% at 1 MiB per peer and "
-                                   f"{min(large_change):+.1f}% to {max(large_change):+.1f}% at 16 MiB")
+                                   f"{min(small_change):+.1f}% to {max(small_change):+.1f}% at {small['bytesPerPeer'] >> 20} MiB per peer and "
+                                   f"{min(large_change):+.1f}% to {max(large_change):+.1f}% at {large['bytesPerPeer'] >> 20} MiB")
                         job.update(recorded_receipt(f"{overlap_name}-{job['jobId']}.json"))
             elif collection in ("job_failed", "check_failed"):
                 status += " · waiting for a qualified receipt"
             if "cluster" in job:
                 status += f" · {cluster.capitalize()}"
+            if transport := tracking.get("transport"):
+                status += f" · {transport.upper()}"
             probe_status += f" · native peer overlap on {overlap_place}, job {job['jobId']} · {status}"
             hardware_checks.append({"title": f"Native NIXL peer overlap on {overlap_place}", "status": status,
                                     "collection": collection, **job})

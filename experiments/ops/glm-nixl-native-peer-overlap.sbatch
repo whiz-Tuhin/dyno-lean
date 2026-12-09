@@ -5,6 +5,7 @@ umask 077
 stage=${1:?sealed private stage}
 image=${2:?pinned TensorRT-LLM OCI image}
 manifest=${3:?input manifest SHA-256}
+profile=${4:-standard}
 test "$(uname -m)" = aarch64
 test "${SLURM_JOB_NUM_NODES:?}" = 1
 out="$stage/job-${SLURM_JOB_ID:?}"
@@ -19,6 +20,15 @@ if test -d "$stage/overlay"; then
   extra=(--pool-overlay /input/overlay)
   result=native-pool-overlap
 fi
+case "$profile" in
+  standard) ;;
+  wide-pool)
+    test -d "$stage/overlay"
+    extra+=(--wide-pool)
+    result=wide-pool-overlap
+    ;;
+  *) exit 2 ;;
+esac
 srun --mpi=none --nodes=1 --ntasks=1 --container-image="$image" --no-container-mount-home \
   --container-mounts="$stage:/input:ro,$out:/output:rw" --container-workdir=/input \
   python3 -B -m experiments.glm_nixl_native_peer_overlap --mover /input/nixl.py \

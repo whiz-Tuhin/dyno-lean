@@ -24,7 +24,7 @@ def read_overlay(path):
     return files, sha256(raw)
 
 
-def pool_reader(adapter, mover, layouts, agent):
+def pool_reader(adapter, mover, layouts, agent, regions=1):
     scope = {"np": np, "time": time, "os": os, "ON_GPU": 1, "ON_HOST": 2, "READ": mover.READ}
     stats, = [node for node in ast.parse(adapter).body if isinstance(node, ast.ClassDef) and node.name == "_Stats"]
     exec(compile(ast.Module(body=[stats], type_ignores=[]), "kv_pool_adapter._Stats", "exec"), scope)
@@ -32,11 +32,18 @@ def pool_reader(adapter, mover, layouts, agent):
     paired = native_method(adapter, "KvPoolAdapter", "_read_with_peer_overlap", scope)
 
     def run(mode, sources, size, poll_us):
-        slot_layout = mover.Layout(mover.VRAM, layouts[0].device, [(layouts[0].regions[0][0], size, size)], 2,
-                                   layouts[0].owner)
-        peer_layouts = {source.device: mover.Layout(
-            mover.VRAM, source.device, [(source.regions[0][0], size, size)], 1, source.owner) for source in sources}
-        grant = NS(n=2, src=np.asarray([source.device for source in sources]),
+        if size % regions:
+            raise ValueError("the payload must divide into equal descriptor regions")
+        chunk = size // regions
+
+        def slots(layout, count):
+            base = layout.regions[0][0]
+            ranges = [(base + index * chunk, size, chunk) for index in range(regions)]
+            return mover.Layout(mover.VRAM, layout.device, ranges, count, layout.owner)
+
+        slot_layout = slots(layouts[0], 2)
+        peer_layouts = {rank: slots(source, 1) for rank, source in enumerate(sources, 1)}
+        grant = NS(n=2, src=np.asarray([1, 2]),
                    kind=np.asarray([1, 1]), slot=np.asarray([0, 0]))
         pool = NS(link=NS(rank=0), gpu=slot_layout, mover=agent, _lock=Lock(),
                   _stats=scope["_Stats"](), _peer=lambda rank, _tier: peer_layouts[rank])
@@ -62,6 +69,7 @@ def pool_reader(adapter, mover, layouts, agent):
         agent.agent = NS(submit_transfer_requests=submit)
         agent.poll_s = poll_us / 1_000_000
         os.environ[ENABLE] = "1" if mode == "overlap" else "0"
+        previous_ranges = agent.stats["ranges"]
         try:
             cpu_start = time.process_time_ns()
             start = time.perf_counter_ns()
@@ -70,7 +78,8 @@ def pool_reader(adapter, mover, layouts, agent):
             cpu = time.process_time_ns() - cpu_start
         finally:
             agent.agent = underlying
-        if received != 2 * size or pool._stats.overlapped_peer_pairs != int(mode == "overlap"):
+        if (received != 2 * size or pool._stats.overlapped_peer_pairs != int(mode == "overlap")
+                or agent.stats["ranges"] - previous_ranges != 2 * regions):
             raise ValueError("native pool did not exercise the intended read order or account for its bytes")
         events.extend(({"event": "leaseReleased"}, {"event": "published", "failed": False}))
         return elapsed, cpu, events
