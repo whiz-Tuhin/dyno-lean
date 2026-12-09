@@ -1496,6 +1496,21 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "DeepSeek affinity prefix reuse on two native CPU vLLM workers",
                                 "status": detail,
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(prefix_receipt)})
+    clear_receipt = "deepseek-v41-affinity-engine-cache-clear.json"
+    cache_clear = read(campaign_dashboard.RESULTS / clear_receipt)
+    clear_runs = cache_clear.get("runs", [])
+    if (cache_clear.get("kind") == "affinity-engine-cache-clear-qualification"
+            and [(row.get("case"), row.get("leanVerdict", {}).get("status"), row.get("cachedOutputTokens"))
+                 for row in clear_runs] == [("withheld-peer-clear", "rejected", 0), ("applied-peer-clear", "accepted", 32),
+                                           ("applied-peer-clear", "accepted", 32), ("withheld-peer-clear", "rejected", 0)]):
+        detail = ("Both delivered peer clears sent the request once to warm home and reused 32 tokens · "
+                  "both withheld clears sent to the cold peer and issued all 33 · fixed CPU replay load and identical outputs")
+        race = next((row for row in hardware_checks if row.get("title") == "DeepSeek late affinity dispatch race"), None)
+        if race is not None:
+            race["status"] = "Native TCP checked late-drain recovery and booking ownership · " + detail
+            race.update(recorded_receipt(clear_receipt))
+        hardware_checks.append({"title": "DeepSeek peer cache clear at the send boundary", "status": detail,
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(clear_receipt)})
     home_tracking_receipt = "deepseek-v41-affinity-home-tracker.json"
     home_tracking = read(campaign_dashboard.RESULTS / home_tracking_receipt).get("leanVerdict", {})
     if home_tracking.get("reason") == "home_recovery_reports_the_worker_that_served" and home_tracking.get("status") == "accepted":

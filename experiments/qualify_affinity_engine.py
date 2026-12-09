@@ -137,7 +137,8 @@ def engine_for_fixture(model_dir: Path, *, prefix_block_size: int | None = None)
     return ObserveEngine(LLMEngine.from_engine_args(arguments), observe_prefix=prefix_block_size is not None)
 
 
-def run_router(binary: Path, serve, log: Path, stale: bool = False, *, case: str | None = None) -> dict:
+def run_router(binary: Path, serve, log: Path, stale: bool = False, *, case: str | None = None,
+               before_send=None) -> dict:
     with socket.socket() as listener, log.open("wb") as output:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
@@ -154,6 +155,12 @@ def run_router(binary: Path, serve, log: Path, stale: bool = False, *, case: str
         with subprocess.Popen([binary, "--exact", FIXTURE, "--nocapture"], stdout=output,
                               stderr=subprocess.STDOUT, env=env) as child:
             try:
+                if before_send is not None:
+                    control, _ = listener.accept()
+                    with control, control.makefile("rb") as wire:
+                        control.settimeout(6)
+                        event = before_send(json.loads(wire.readline(65536)))
+                        control.sendall(json.dumps(event).encode() + b"\n")
                 peer, _ = listener.accept()
                 with peer, peer.makefile("rb") as wire:
                     peer.settimeout(6)

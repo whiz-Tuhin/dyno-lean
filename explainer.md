@@ -553,6 +553,21 @@ flowchart LR
 
 **What Lean contributed.** It joined the scheduler's live booking, the queued request, and the attempt ID that arrived at the worker. A test changed just the received attempt ID from 5 to 4. The same home worker still returned the same two tokens, but Lean rejected the mismatched owner. This test adds an ownership check to the CPU transport replay. [Native receipts](experiments/results/deepseek-v41-affinity-booking-ancestry.json)
 
+### What if the peer clears its cache before the send?
+
+The router keeps an index of the prefix blocks a worker has reported. A worker can clear its own cache while that index still shows the old blocks. We used two CPU vLLM processes and cleared the peer just before the router sent the request. The queue stayed the same in both arms.
+
+```mermaid
+flowchart LR
+    R[Peer already has a booking] --> C[Peer clears its cache]
+    C -->|Router receives the clear| H[Release peer booking and send once to warm home]
+    C -->|Clear is withheld| P[Send to peer using the old index]
+    H --> L[Home issues 1 prompt token]
+    P --> F[Peer issues all 33 prompt tokens]
+```
+
+**What Lean contributed.** It checked that the clear belonged to the peer, the delivered event changed the peer's index version, and the original request reached the correct engine once. Both arms produced identical output tokens. The engine's reuse count exposed the extra work in the withheld arm. The test bridge controls delivery timing. A live GPU run still has to measure how often events lag and what that does to latency. [Paired cache-clear receipt](experiments/results/deepseek-v41-affinity-engine-cache-clear.json)
+
 ## TensorRT-LLM and Vera Rubin
 
 To compare optimizations safely on another engine, first make sure the right runtime serves the model, then record a reference for that engine's own outputs. A deterministic response can be compared by token ID. Practical benchmarks with variable output use their own quality rules.

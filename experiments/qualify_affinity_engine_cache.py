@@ -22,8 +22,11 @@ ENGINE_BLOCK_SIZE = 32
 PREFIX = [11] * ENGINE_BLOCK_SIZE
 PROMPT = PREFIX + [11]
 KINDS = ("stable-peer", "late-peer-busy", "stale-peer-cache")
+CLEAR_CASES = ("withheld-peer-clear", "applied-peer-clear")
 CHECK = "affinity-engine-prefix-equivalence"
+CLEAR_CHECK = "affinity-engine-cache-clear-delivery"
 PATCH = BRIDGE_PATCH.with_name("affinity-engine-cache-roles-fixture.patch")
+CLEAR_PATCH = BRIDGE_PATCH.with_name("affinity-engine-cache-clear-boundary-fixture.patch")
 
 
 def engine_process(role, channel, model_dir, log):
@@ -96,6 +99,14 @@ def run_case(args, workers, case, index):
 
     cleared = workers["peer"][1]("reset") if case == "stale-peer-cache" else None
 
+    def clear_at_boundary(request):
+        nonlocal cleared
+        if (request.get("operation"), request.get("offer"), request.get("rank")) != (
+                "reset-peer-cache", "peer-cache-clear", workers["peer"][0]["rank"]):
+            raise ValueError(f"Unexpected native cache-clear request {request}")
+        cleared = workers["peer"][1]("reset")
+        return {"offer": request["offer"], "instanceId": request["instanceId"], "rank": request["rank"], **cleared}
+
     def serve(handoff):
         if handoff["prompt"] != PROMPT or handoff["routerBlockSize"] != ROUTER_BLOCK_SIZE:
             raise RuntimeError(f"Fixture sent a different prompt or block size: {handoff}")
@@ -104,7 +115,8 @@ def run_case(args, workers, case, index):
         return {"selectedEngine": identity, **call("generate", request["offer"], PROMPT, request["parentAttempt"])}
 
     router_case = "stable-peer" if case == "stale-peer-cache" else case
-    run = run_router(args.router, serve, args.logs / f"router-{index}.log", case=router_case)
+    run = run_router(args.router, serve, args.logs / f"router-{index}.log", case=router_case,
+                     before_send=clear_at_boundary if case in CLEAR_CASES else None)
     return {"case": case, "workerEngines": {role: identity for role, (identity, _) in workers.items()},
             "probes": probes, "peerReset": cleared, **run}
 
@@ -113,19 +125,22 @@ def qualify(args):
     template = json.loads(args.transport_receipt.read_text())
     scratch = args.logs / "checker-input.json"
     rows = []
-    for sweep, order in enumerate((KINDS, KINDS[::-1]), start=1):
+    cases = CLEAR_CASES if args.clear_boundary else KINDS
+    checker_kind = CLEAR_CHECK if args.clear_boundary else CHECK
+    for sweep, order in enumerate((cases, cases[::-1]), start=1):
         with TemporaryDirectory(prefix="dyno-lean-prefix-engine-") as directory, ExitStack() as stack:
             root = Path(directory)
             workers = {role: stack.enter_context(worker(role, root / role, args.logs / f"{role}-{sweep}.log"))
                        for role in ("home", "peer")}
             for case in order:
                 row = run_case(args, workers, case, len(rows) + 1)
-                ancestry = check_engine(args.lean, scratch, row, kind="affinity-engine-peer-pressure")
-                if ancestry["status"] != "accepted":
-                    raise ValueError(f"Existing ancestry check failed for {case}: {ancestry}")
-                row["leanVerdict"] = check_engine(args.lean, scratch, row, kind=CHECK)
+                if not args.clear_boundary:
+                    ancestry = check_engine(args.lean, scratch, row, kind="affinity-engine-peer-pressure")
+                    if ancestry["status"] != "accepted":
+                        raise ValueError(f"Existing ancestry check failed for {case}: {ancestry}")
+                row["leanVerdict"] = check_engine(args.lean, scratch, row, kind=checker_kind)
                 expected = (("rejected", "affinity_engine_peer_cache_cleared_while_router_still_matched")
-                            if case == "stale-peer-cache" else
+                            if case in ("stale-peer-cache", "withheld-peer-clear") else
                             ("accepted", "affinity_engine_equivalent_prefix_reaches_selected_worker"))
                 if (row["leanVerdict"]["status"], row["leanVerdict"]["reason"]) != expected:
                     raise ValueError(f"Incorrect equivalence verdict for {case}: {row['leanVerdict']}")
@@ -133,24 +148,36 @@ def qualify(args):
     if any(row["outputTokens"] != rows[0]["outputTokens"] for row in rows):
         raise ValueError("Routing or prefix state changed the native output")
 
-    stable = rows[0]
-    false_worker, false_cache, false_probe = (deepcopy(stable) for _ in range(3))
-    false_worker["selectedEngine"] = false_worker["workerEngines"]["home"]
-    false_cache["cachedOutputTokens"] = 16
-    false_probe["probes"]["home"]["prompt"][0] = 10
+    controls = {}
+    if args.clear_boundary:
+        applied = rows[1]
+        controls = {label: deepcopy(applied) for label in ("wrongClearRank", "changedNativeEvent", "unchangedPeerVersion")}
+        controls["wrongClearRank"]["router"]["cacheBoundary"]["event"]["instanceId"] = applied["handoff"]["worker"]["instanceId"]
+        controls["changedNativeEvent"]["router"]["cacheBoundary"]["event"]["pid"] = applied["workerEngines"]["home"]["pid"]
+        boundary = controls["unchangedPeerVersion"]["router"]["cacheBoundary"]
+        boundary["afterVersions"][1] = boundary["beforeVersions"][1]
+    else:
+        stable = rows[0]
+        controls = {label: deepcopy(stable) for label in ("wrongWorkerProcess", "wrongReuseCount", "differentWarmPrefix")}
+        controls["wrongWorkerProcess"]["selectedEngine"] = stable["workerEngines"]["home"]
+        controls["wrongReuseCount"]["cachedOutputTokens"] = 16
+        controls["differentWarmPrefix"]["probes"]["home"]["prompt"][0] = 10
     rejected = {}
-    for label, changed in (("wrongWorkerProcess", false_worker), ("wrongReuseCount", false_cache),
-                           ("differentWarmPrefix", false_probe)):
-        verdict = check_engine(args.lean, scratch, changed, kind=CHECK)
+    for label, changed in controls.items():
+        verdict = check_engine(args.lean, scratch, changed, kind=checker_kind)
         if verdict["status"] != "rejected":
             raise ValueError(f"Lean accepted the {label} corruption")
         rejected[label] = verdict["reason"]
-    return {"schemaVersion": 1, "kind": "affinity-engine-prefix-qualification",
+    kind = "affinity-engine-cache-clear-qualification" if args.clear_boundary else "affinity-engine-prefix-qualification"
+    result = {"schemaVersion": 1, "kind": kind,
             "scope": "Test-only Dynamo TCP fixture bridged by registered role to two independent vLLM CPU processes",
             "dynamoSourceRevision": template["dynamoSourceRevision"], "routerBinarySha256": digest(args.router),
             "bridgePatchSha256": digest(BRIDGE_PATCH), "pressurePatchSha256": digest(PRESSURE_PATCH),
             "cachePatchSha256": digest(PATCH), "vllmVersion": version("vllm"), "torchVersion": version("torch"),
             "runs": rows, "negativeControls": rejected}
+    if args.clear_boundary:
+        result["cacheBoundaryPatchSha256"] = digest(CLEAR_PATCH)
+    return result
 
 
 def main():
@@ -159,6 +186,7 @@ def main():
     parser.add_argument("--transport-receipt", type=Path, required=True)
     parser.add_argument("--logs", type=Path, required=True)
     parser.add_argument("--lean", type=Path, required=True)
+    parser.add_argument("--clear-boundary", action="store_true", help="compare delivered and withheld native cache clears")
     args = parser.parse_args()
     args.logs.mkdir(parents=True, exist_ok=False)
     os.environ.update(VLLM_ENABLE_V1_MULTIPROCESSING="0", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")

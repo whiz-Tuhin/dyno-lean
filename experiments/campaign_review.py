@@ -76,7 +76,8 @@ AREA_PRIORITY = {
                 "generated-slot-routing",
                 "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
                 "glm-prefill-pool-timing-qualification",
-                "deepseek-v41-affinity-engine-prefix", "deepseek-v41-affinity-engine-peer-pressure",
+                "deepseek-v41-affinity-engine-cache-clear", "deepseek-v41-affinity-engine-prefix",
+                "deepseek-v41-affinity-engine-peer-pressure",
                 "deepseek-v41-affinity-engine-bridge",
                 "deepseek-v41-affinity-booking-ancestry",
                 "deepseek-v41-affinity-transport-tcp-delivery",
@@ -241,6 +242,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-v41-affinity-engine-bridge.json",
         "deepseek-v41-affinity-engine-peer-pressure.json",
         "deepseek-v41-affinity-engine-prefix.json",
+        "deepseek-v41-affinity-engine-cache-clear.json",
         "deepseek-v41-affinity-transport-tcp-delivery.json", "deepseek-v41-affinity-transport-fence.json",
         "deepseek-v41-affinity-transport-fence-http-cpu.json",
         "deepseek-v41-affinity-home-recovery.json",
@@ -465,6 +467,14 @@ def receipt_summary(path: Path) -> dict:
                        checkedPrefix=[{"case": row["case"], "worker": row["handoff"]["role"],
                                        "verdict": row["leanVerdict"]["status"], **row["leanVerdict"]["details"]}
                                       for row in record["runs"]],
+                       engineScope=record["scope"])
+    if record.get("kind") == "affinity-engine-cache-clear-qualification":
+        summary.update(vllmVersion=record["vllmVersion"], negativeControls=record["negativeControls"],
+                       eventDelivery=record["cacheEventTransport"],
+                       cacheClearRuns=[{"case": row["case"], "worker": row["handoff"]["role"],
+                                        "verdict": row["leanVerdict"]["status"],
+                                        "peerBlocksAtSend": row["router"]["cacheBoundary"]["afterBlocks"][1],
+                                        **row["leanVerdict"]["details"]} for row in record["runs"]],
                        engineScope=record["scope"])
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),

@@ -1,0 +1,277 @@
+--- a/lib/router/host/src/routing_host/tests/late_affinity_send.rs
++++ b/lib/router/host/src/routing_host/tests/late_affinity_send.rs
+@@ -27,7 +27,7 @@
+     tcp::{client::TcpClient, server::TcpStreamServer},
+ };
+ use dynamo_slot_tracker::SequenceRequest;
+-use tokio::io::{AsyncReadExt, AsyncWriteExt};
++use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+ use tokio::sync::Notify;
+ 
+ const QUEUE_BLOCKER: &str = "fixture-queue-blocker";
+@@ -91,6 +91,100 @@
+     replacement_live: bool,
+ }
+ 
++#[derive(serde::Deserialize, serde::Serialize)]
++#[serde(rename_all = "camelCase")]
++struct NativePeerClear {
++    offer: String,
++    instance_id: u64,
++    rank: u32,
++    pid: u32,
++    at_ns: u64,
++    cleared: bool,
++    events: Vec<String>,
++}
++
++async fn clear_peer_after_association(
++    chooser: &Arc<KvRouter>,
++    pair: [WorkerWithDpRank; 2],
++    tokens: Arc<Vec<u32>>,
++    offer: &str,
++    deliver: bool,
++) -> anyhow::Result<serde_json::Value> {
++    let peer = pair[1];
++    let query = crate::live_route_observation::RouteObservationRequest {
++        request_id: offer.to_owned(),
++        attempt: 0,
++        tokens,
++        cache_namespace: None,
++        lora_name: None,
++    };
++    let before = chooser
++        .observe_route_pair(query.clone(), pair)
++        .await?
++        .ok_or_else(|| anyhow::anyhow!("the boundary needs a stable primary cache observation"))?;
++    let before = *before.ranks();
++    anyhow::ensure!(before.map(|rank| rank.device_blocks) == [2, 2]);
++
++    let mut engine = tokio::net::TcpStream::connect((
++        std::net::Ipv4Addr::LOCALHOST,
++        std::env::var("DYNO_LEAN_TEST_ENGINE_PORT")?.parse::<u16>()?,
++    ))
++    .await?;
++    let control = serde_json::json!({
++        "operation": "reset-peer-cache", "offer": offer, "instanceId": peer.worker_id,
++        "rank": peer.dp_rank,
++    });
++    engine.write_all(&serde_json::to_vec(&control)?).await?;
++    engine.write_all(b"\n").await?;
++    let mut line = String::new();
++    BufReader::new(engine).read_line(&mut line).await?;
++    let event: NativePeerClear = serde_json::from_str(&line)?;
++    anyhow::ensure!(
++        event.offer == offer && event.instance_id == peer.worker_id && event.rank == peer.dp_rank
++    );
++    anyhow::ensure!(event.cleared && event.events == ["AllBlocksCleared"]);
++
++    if deliver {
++        // The fixture translates the native engine event at the router's normal
++        // index ingress. Its test bridge deliberately controls when that occurs.
++        chooser
++            .indexer()
++            .try_apply_event(RouterEvent::new(
++                peer.worker_id,
++                KvCacheEvent {
++                    event_id: 2,
++                    dp_rank: peer.dp_rank,
++                    data: KvCacheEventData::Cleared,
++                },
++            ))
++            .await?;
++    }
++    let expected = [2, if deliver { 0 } else { 2 }];
++    let after = tokio::time::timeout(Duration::from_secs(2), async {
++        loop {
++            if let Some(observed) = chooser.observe_route_pair(query.clone(), pair).await?
++                && observed.ranks().map(|rank| rank.device_blocks) == expected
++            {
++                return Ok::<_, anyhow::Error>(*observed.ranks());
++            }
++            tokio::task::yield_now().await;
++        }
++    })
++    .await??;
++    let versions = |ranks: [crate::live_route_observation::RankRouteObservation; 2]| {
++        ranks.map(|rank| [rank.residency_version.rank, rank.residency_version.worker])
++    };
++    let before_versions = versions(before);
++    let after_versions = versions(after);
++    anyhow::ensure!(after_versions[0] == before_versions[0]);
++    anyhow::ensure!((after_versions[1] != before_versions[1]) == deliver);
++    Ok(serde_json::json!({
++        "event": event, "appliedEventId": deliver.then_some(2u64),
++        "beforeBlocks": before.map(|rank| rank.device_blocks), "afterBlocks": expected,
++        "beforeVersions": before_versions, "afterVersions": after_versions,
++    }))
++}
++
+ fn rank_from_payload(request: &PreprocessedRequest) -> anyhow::Result<u32> {
+     anyhow::ensure!(request.token_ids.as_slice() == [11; 33]);
+     request
+@@ -180,7 +274,8 @@
+                 let bookings = self.booking_trace.lock();
+                 let (active, prior) = bookings.split_last().unwrap();
+                 anyhow::ensure!(
+-                    scheduler.has_booking(active) && prior.iter().all(|old| !scheduler.has_booking(old)),
++                    scheduler.has_booking(active)
++                        && prior.iter().all(|old| !scheduler.has_booking(old)),
+                     "the active booking must still own the request after engine completion"
+                 );
+             }
+@@ -340,10 +435,16 @@
+     let queue_gate = Arc::new(QueueGate::default());
+     let verify_queue = std::env::var_os("DYNO_LEAN_REQUIRE_BOOKING_QUEUE").is_some();
+     let engine_case = std::env::var("DYNO_LEAN_TEST_ENGINE_CASE").ok();
++    let cache_delivery = match engine_case.as_deref() {
++        Some("applied-peer-clear") => Some(true),
++        Some("withheld-peer-clear") => Some(false),
++        _ => None,
++    };
+     let traced = match engine_case.as_deref() {
+         None => "late-home-drain",
+         Some("stable-peer") => "busy-control",
+         Some("late-peer-busy") => "late-peer-busy",
++        Some("applied-peer-clear" | "withheld-peer-clear") => "peer-cache-clear",
+         Some(case) => panic!("unknown engine bridge case {case}"),
+     };
+     let mut addresses = Vec::new();
+@@ -489,6 +590,7 @@
+     let mut rows = Vec::new();
+     let mut controls = Vec::new();
+     let mut queue_boundary = None;
++    let cache_boundary = Arc::new(Mutex::new(None));
+     for label in [
+         "busy-control",
+         "late-home-drain",
+@@ -496,11 +598,13 @@
+         "transport-without-fence",
+         "late-cancel",
+         "ambiguous-send-error",
++        "peer-cache-clear",
+         "next-turn",
+     ] {
+-        if label == "late-peer-busy" && traced != label {
++        if matches!(label, "late-peer-busy" | "peer-cache-clear") && traced != label {
+             continue;
+         }
++        let cache_case = cache_delivery.filter(|_| label == "peer-cache-clear");
+         supports_guard.store(label != "transport-without-fence", Ordering::Relaxed);
+         let added_load = label != "next-turn";
+         if added_load {
+@@ -527,16 +631,19 @@
+             offer.insert_unique(TEST_BOOKING_TRACE, booking_trace.clone());
+         }
+         let at_boundary = Arc::new(Mutex::new(None));
+-        if matches!(label, "late-home-drain" | "late-cancel" | "late-peer-busy")
+-            || label == traced
++        if matches!(label, "late-home-drain" | "late-cancel" | "late-peer-busy") || label == traced
+         {
+             let at_boundary = at_boundary.clone();
++            let cache_boundary = cache_boundary.clone();
++            let tokens = tokens.clone();
+             let chooser = chooser.clone();
+             let plane = plane.clone();
+             let controller = offer.context();
+             let injection: AfterResponseAssociationProbe = Box::new(move || {
+                 let chooser = chooser.clone();
+                 let at_boundary = at_boundary.clone();
++                let cache_boundary = cache_boundary.clone();
++                let tokens = tokens.clone();
+                 let plane = plane.clone();
+                 let controller = controller.clone();
+                 Box::pin(async move {
+@@ -568,6 +675,18 @@
+                                 .unwrap();
+                         }
+                         "busy-control" => (),
++                        "peer-cache-clear" => {
++                            let receipt = clear_peer_after_association(
++                                &chooser,
++                                pair,
++                                tokens,
++                                label,
++                                cache_case.unwrap(),
++                            )
++                            .await
++                            .unwrap();
++                            assert!(cache_boundary.lock().unwrap().replace(receipt).is_none());
++                        }
+                         _ => {
+                             scheduler.free("fixture-load").await.unwrap();
+                         }
+@@ -640,7 +759,8 @@
+                     let trace = booking_trace.lock();
+                     let (active, prior) = trace.split_last().unwrap();
+                     assert_eq!(trace.first(), Some(&booking));
+-                    assert_eq!(prior.len(), usize::from(label != "busy-control"));
++                    let kept_peer = label == "busy-control" || cache_case == Some(false);
++                    assert_eq!(prior.len(), usize::from(!kept_peer));
+                     assert!(enqueue.lock().unwrap().is_none());
+                     serde_json::json!({
+                         "depth": 1,
+@@ -681,7 +801,7 @@
+             if !still_booked {
+                 let expected_load = match label {
+                     "late-peer-busy" => [2, 1],
+-                    "transport-without-fence" => [2, 0],
++                    "transport-without-fence" | "peer-cache-clear" => [2, 0],
+                     _ => [1, 0],
+                 };
+                 assert_eq!(active_counts(chooser, pair), expected_load);
+@@ -696,7 +816,11 @@
+         assert!(!scheduler.has_booking(&booking));
+         if matches!(
+             label,
+-            "busy-control" | "transport-without-fence" | "ambiguous-send-error" | "late-peer-busy"
++            "busy-control"
++                | "transport-without-fence"
++                | "ambiguous-send-error"
++                | "late-peer-busy"
++                | "peer-cache-clear"
+         ) {
+             scheduler.free("fixture-load").await.unwrap();
+         }
+@@ -733,16 +857,19 @@
+             .query_target(&session, None)
+             .unwrap();
+         assert_eq!(retained, Some(route_target(home)));
+-        assert_eq!(
+-            versions,
+-            pair.map(|rank| chooser.indexer().primary_residency_version(rank))
+-        );
++        let residency_unchanged =
++            versions == pair.map(|rank| chooser.indexer().primary_residency_version(rank));
++        assert_eq!(residency_unchanged, cache_case != Some(true));
+         let boundary = *at_boundary.lock().unwrap();
+         if matches!(label, "late-home-drain" | "late-cancel") {
+             assert_eq!(boundary, Some(([1, 1], [0, 1])));
+         }
+         if label == traced && engine_case.is_some() {
+-            let after = if label == "busy-control" { [1, 1] } else { [1, 2] };
++            let after = if label == "late-peer-busy" {
++                [1, 2]
++            } else {
++                [1, 1]
++            };
+             assert_eq!(boundary, Some(([1, 1], after)));
+         }
+         let row = serde_json::json!({
+@@ -751,7 +878,7 @@
+             "sendTarget": sent.map_or_else(Vec::new, |send| vec![worker_code(send.worker), send.rank]),
+             "sendCount": sends.len(), "wireOffer": sent.map_or("", |send| &send.offer), "tokens": output,
+             "boundaryLoads": boundary, "originalBookingStillHeldAtResponse": still_booked,
+-            "primaryResidencyUnchanged": true, "remainingBookings": final_load, "boundHome": true,
++            "primaryResidencyUnchanged": residency_unchanged, "remainingBookings": final_load, "boundHome": true,
+             "trackerMatches": true,
+         });
+         match label {
+@@ -778,6 +905,7 @@
+         serde_json::json!({
+             "cases": rows,
+             "recoveryControls": controls,
++            "cacheBoundary": *cache_boundary.lock().unwrap(),
+             "bookingAncestry": {
+                 "attempts": observed_attempts,
+                 "atWorker": *enqueue.lock().unwrap(),

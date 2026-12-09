@@ -476,6 +476,19 @@ The cold controls capture vLLM's actual `AllBlocksCleared` event and deliberatel
 
 Apply the role handoff patch after the pressure fixture patch and rebuild the router test. Run `python3 -B -m experiments.qualify_affinity_engine_cache` from the pinned CPU vLLM environment with the same `--router`, `--transport-receipt`, `--logs`, and `--lean` arguments. In a serving capture, join each candidate dispatch to observed engine reuse before counting it as a cache-equivalent move. Record late clear delivery and recomputed prompt tokens separately from queue wait.
 
+#### Deliver the peer clear before the final send
+
+In the matched follow-up, the peer vLLM process clears its cache after the response stream is associated and before the first TCP send. The test bridge delivers the native `AllBlocksCleared` event to Dynamo's ordinary index ingress in one arm and withholds it in the other. Home and peer keep the same active request counts at the boundary in all four runs. At the router, the delivered clear removes the peer's two indexed blocks and advances its rank-specific residency version. Home's version stays fixed.
+
+| Replay arm | Router's peer blocks at send | Single receiving engine | Prompt tokens issued in the first batch | Lean |
+| --- | ---: | --- | ---: | --- |
+| Clear withheld | 2 | Cold peer | 33 | Cache equivalence rejected twice |
+| Clear delivered | 0 | Warm home | 1 | Home recovery accepted twice |
+
+The delivered arm released the provisional peer booking and created one home booking. The original offer reached home once, and the next ordinary turn still used home. Both arms returned the same two tokens. Lean checked the event against the native peer reset, matched the version change to the peer, and rejected controls with the event assigned to home, a changed native PID, or an unchanged peer residency version. This test uses dummy-weight CPU workers and a test bridge into the router index. Production event-transport delay and the frequency of late clears still need the serving capture. [Paired boundary receipt](results/deepseek-v41-affinity-engine-cache-clear.json) · [Test bridge patch](ops/deepseek-v41-routing/affinity-engine-cache-clear-boundary-fixture.patch)
+
+Apply the boundary patch after the role handoff patch, rebuild the native router test, and add `--clear-boundary` to the same controller. The GPU experiment should measure whether a clear was visible in the router before send and join the actual engine reuse independently.
+
 The final build passed the wheel startup controls and the order-balanced HTTP test with stable queues. Across four x86 CPU Mocker pairs, median first-token time was **4,650.3 ms with hard affinity and 22.7 ms with the override**. All four contrasts exceeded the largest stock repeat difference of **3.33 ms**. This serving check uses prescribed outputs and an artificial queue. The ARM64 build and the matched GPU study remain separate gates. [Final wheel and HTTP receipt](results/deepseek-v41-affinity-home-recovery-http-cpu.json)
 
 The rebuilt x86 wheels passed startup and the same HTTP crossover with the load check enabled. For the prescribed queue and output, median first-token time moved from **4,647.3 ms to 23.3 ms** and the next turn still used home. All 7,994 files in the sealed ARM64 source manifest matched the x86 source tree byte for byte. The ARM64 build and natural-output qualification still need the GPU hardware. [Matched HTTP and wheel receipts](results/deepseek-v41-affinity-http-fenced-cpu.json)
