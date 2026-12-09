@@ -60,5 +60,19 @@
     "joined": 92178
   },
   "schemaVersion": 1,
-  "simulatedLinkedOffers": 1
+  "simulatedLinkedOffers": 1,
+  "streamOrderingQualification": {
+    "checkedNativeGlmGpuCaptures": 0,
+    "observedLaterKernelDifferentStream": {
+      "modeledAdvanceAfterPriorKernelNs": 8,
+      "modeledPollAdvanceNs": 8
+    },
+    "observedLaterKernelSameStream": {
+      "modeledAdvanceAfterPriorKernelNs": 0,
+      "modeledPollAdvanceNs": 8
+    },
+    "predecessorEndingAfterTheObservedFirstKernelRejected": true,
+    "scope": "simulated CUPTI SQLite events and four request-rank timings",
+    "tailCoverageReported": true
+  }
 }

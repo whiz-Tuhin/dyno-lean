@@ -944,8 +944,11 @@ def snapshot(state: Path) -> dict:
         witness_packet = "glm-c640-pair-witness-qualification.json"
         attribution = "glm-c640-prefill-attribution-qualification.json"
         if rehearsal := read(campaign_dashboard.RESULTS / attribution):
-            fixture = ("clock bracket and later-rank controls checked" if rehearsal.get("deviceTimingQualification")
-                       else "collector checked on simulated rank events")
+            fixture = "collector checked on simulated rank events"
+            if rehearsal.get("deviceTimingQualification"):
+                fixture = "clock bracket and later-rank controls checked"
+            if rehearsal.get("streamOrderingQualification"):
+                fixture = "clock, rank, and same-stream controls checked"
             hardware_checks.append({"title": "GLM stock prefill attribution",
                                     "state": "PREPARED", "collection": "archive and simulated rank events",
                                     "status": (f"{rehearsal['archiveAttemptBindings']:,} archived attempt bindings · "

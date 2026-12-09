@@ -1,6 +1,8 @@
 from copy import deepcopy
+from contextlib import closing
 import json
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -103,13 +105,7 @@ class GlmPrefillAttributionTest(unittest.TestCase):
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_only_correlated_nsys_forward_markers_contribute_device_issue_bounds(self):
-        events = list(sample_events(TRACE))
-        for row in events:
-            if row["event"] == "forward":
-                row.update(marker=f"dyno_lean.glm_prefill/{row['scope']}/{row['pid']}/4",
-                           markerPushedNs=44, threadId=row["pid"] + 100)
-        linked, anchors = [], {}
-        join(events, attempts=self.attempts, linked_rows=linked, device_anchors=anchors)
+        linked, anchors = self.device_anchors()
         with TemporaryDirectory() as directory:
             profiler = Path(directory) / "nsys.sqlite"
             write_fixture(profiler, {marker: identity[:3] for marker, identity in list(anchors.items())[:-1]})
@@ -126,3 +122,40 @@ class GlmPrefillAttributionTest(unittest.TestCase):
 
         payload["rows"][0]["prefillNative"][0]["gpuIssue"]["markerPushedNs"] = 41
         check(LEAN, payload, "rejected")
+
+    def device_anchors(self):
+        events = list(sample_events(TRACE))
+        for row in events:
+            if row["event"] == "forward":
+                row.update(marker=f"dyno_lean.glm_prefill/{row['scope']}/{row['pid']}/4",
+                           markerPushedNs=44, threadId=row["pid"] + 100)
+        linked, anchors = [], {}
+        join(events, attempts=self.attempts, linked_rows=linked, device_anchors=anchors)
+        return linked, anchors
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_only_an_observed_predecessor_on_the_same_stream_can_hide_the_modeled_gain(self):
+        for stream, expected_gain in ((7, 0), (8, 8)):
+            with self.subTest(stream=stream), TemporaryDirectory() as directory:
+                linked, anchors = self.device_anchors()
+                profiler = Path(directory) / "nsys.sqlite"
+                write_fixture(profiler, {marker: timing[:3] for marker, timing in anchors.items()}, graph_first=False)
+                first_pid = next(iter(anchors.values()))[1]
+                with closing(sqlite3.connect(profiler)) as db:
+                    # One early predecessor on stream 7. A later one moves between streams 7 and 8.
+                    db.executemany("INSERT INTO CUPTI_ACTIVITY_KIND_KERNEL VALUES (?, ?, ?, ?, 0, 1, ?)", [
+                        (970, 978, first_pid << 24, 40, 7), (990, 1010, first_pid << 24, 41, stream),
+                    ])
+                    db.commit()
+                self.assertEqual(attach_device_issues([(HOST, profiler)], anchors, linked)["joined"], 4)
+                outcomes = deepcopy(self.outcomes)
+                link_ranks(outcomes, linked)
+                payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": list(outcomes.values())}
+                native = check(LEAN, payload, "accepted")["details"]["nativePrefill"]
+                self.assertEqual(native["tailOffersWithObservedSameStreamWork"], 1)
+                self.assertEqual(native["advanceAfterObservedSameStreamWorkNs"]["p90Ns"], expected_gain)
+                self.assertEqual(native["p90ApplyingIdealOverlapAfterSameStreamWorkNs"], 100 - expected_gain)
+
+                lower_rank = payload["rows"][0]["prefillNative"][0]
+                lower_rank["gpuIssue"]["profiler"]["sameStreamPredecessor"]["endNs"] = 1061
+                check(LEAN, payload, "rejected")

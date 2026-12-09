@@ -18,6 +18,11 @@ structure PeerReads where
   groups : List PeerGroup
   deriving FromJson
 
+structure KernelInterval where
+  startNs : Nat
+  endNs : Nat
+  deriving FromJson
+
 /-- All six profiler timestamps use one capture. A kernel can start before the API returns. -/
 structure GpuRow where
   markerStartNs : Nat
@@ -27,11 +32,14 @@ structure GpuRow where
   kernelStartNs : Nat
   kernelEndNs : Nat
   graphLaunch : Bool
+  sameStreamPredecessor : Option KernelInterval := none
   deriving FromJson
 
 def GpuRow.valid (r : GpuRow) : Bool :=
   r.markerStartNs ≤ r.apiStartNs && r.apiStartNs < r.apiEndNs && r.apiEndNs ≤ r.markerEndNs &&
-  r.apiStartNs ≤ r.kernelStartNs && r.kernelStartNs < r.kernelEndNs
+  r.apiStartNs ≤ r.kernelStartNs && r.kernelStartNs < r.kernelEndNs &&
+  r.sameStreamPredecessor.all (fun prior =>
+    !r.graphLaunch && prior.startNs < prior.endNs && prior.endNs ≤ r.kernelStartNs)
 
 structure AnchoredGpuIssue where
   markerPushedNs : Nat
@@ -75,6 +83,12 @@ def Row.pollToKernelBounds (row : Row) : Option (Nat × Nat) :=
   row.gpuIssue.map fun issue =>
     let markerToKernel := issue.profiler.kernelStartNs - issue.profiler.markerStartNs
     (row.forwardNs - row.polledNs + markerToKernel, issue.markerPushedNs - row.polledNs + markerToKernel)
+
+/-- Earliest possible end of recorded work on the same stream in the host clock. -/
+def Row.sameStreamFloor (row : Row) : Option Nat := do
+  let issue ← row.gpuIssue
+  let prior ← issue.profiler.sameStreamPredecessor
+  return (Int.ofNat row.forwardNs + Int.ofNat prior.endNs - Int.ofNat issue.profiler.markerStartNs).toNat
 
 /-- Translate the profiler duration from a marker whose host timestamp is known only within a bracket. -/
 theorem pollToKernel_bounds (poll before marker after delta : Nat) (hp : poll ≤ before)

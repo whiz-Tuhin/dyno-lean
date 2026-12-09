@@ -51,6 +51,13 @@ theorem removable (ttft stage : Nat) : ttft - (ttft - stage) ≤ stage := by ome
 theorem unchanged_last_poll (last others advanced : Nat) (previous : others ≤ last)
     (faster : advanced ≤ others) : max last others - max last advanced = 0 := by omega
 
+/-- With earlier work held fixed, the observed stream floor can only reduce modeled savings. -/
+theorem stream_floor_caps_advance (before after floor : Nat) :
+    max before floor - max after floor ≤ before - after := by omega
+
+theorem stream_floor_hides_advance (before after floor : Nat) (fixed : before ≤ floor) :
+    max before floor - max after floor = 0 := by omega
+
 private def summarizeLongPromptHeadroom (rows : List Row) : List (String × Json) := Id.run do
   if !(rows.any (·.reportedPrompt.isSome)) then return []
   let byCohort (isLongPrompt : ReportedPrompt → Bool) :=
@@ -82,8 +89,24 @@ private def summarizeNative (rows : List Row) : List (String × Json) := Id.run 
   let replay (advance : List PrefillPoolTiming.Row → Nat) :=
     p90 (rows.map fun row => row.clientTtftNs - (row.prefillNative.map advance).getD 0)
   let readyWait (rank : PrefillPoolTiming.Row) := rank.forwardNs - rank.polledNs
+  let earlierPoll (rank : PrefillPoolTiming.Row) := rank.polledNs - rank.peerOverlapBound
   let advanceLatestPoll (ranks : List PrefillPoolTiming.Row) :=
-    maxRank ranks (·.polledNs) - maxRank ranks (fun rank => rank.polledNs - rank.peerOverlapBound)
+    maxRank ranks (·.polledNs) - maxRank ranks earlierPoll
+  let checkedStreamWork (ranks : List PrefillPoolTiming.Row) :=
+    ranks.all (·.gpuIssue.isSome) && ranks.any (·.sameStreamFloor.isSome)
+  let afterStreamFloor (ranks : List PrefillPoolTiming.Row) :=
+    let floor := maxRank ranks (fun rank => rank.sameStreamFloor.getD 0)
+    max (maxRank ranks (·.polledNs)) floor - max (maxRank ranks earlierPoll) floor
+  let streamRows := observed.filter checkedStreamWork
+  let streamDetails := if streamRows.isEmpty then [] else
+    [("offersWithObservedSameStreamWork", toJson streamRows.length),
+     ("offersWithAllModeledPollSavingsHiddenBySameStreamWork", toJson (streamRows.countP fun ranks =>
+       advanceLatestPoll ranks > 0 && afterStreamFloor ranks == 0)),
+     ("advanceAfterObservedSameStreamWorkNs", DecodeWaitAudit.distribution (streamRows.map afterStreamFloor)),
+     ("p90ApplyingIdealOverlapAfterSameStreamWorkNs", toJson (replay fun ranks =>
+       if checkedStreamWork ranks then afterStreamFloor ranks else 0))]
+  let tailCut := (p90 (rows.map (·.clientTtftNs))).getD 0
+  let tail := rows.filter fun row => row.clientTtftNs ≥ tailCut
   let device := observed.flatMap (fun ranks => ranks.filterMap PrefillPoolTiming.Row.pollToKernelBounds)
   let deviceDetails := if device.isEmpty then [] else [
     ("rankLoadsWithDeviceIssue", toJson device.length),
@@ -95,13 +118,16 @@ private def summarizeNative (rows : List Row) : List (String × Json) := Id.run 
   return [("nativePrefill", Json.mkObj ([
     ("offersWithAllFourRanks", toJson observed.length),
     ("offersWithoutAllFourRanks", toJson (rows.length - observed.length)),
+    ("offersAtOrAboveClientP90", toJson tail.length),
+    ("tailOffersWithAllFourRanks", toJson (tail.countP (·.prefillNative.isSome))),
+    ("tailOffersWithObservedSameStreamWork", toJson (tail.countP fun row => row.prefillNative.any checkedStreamWork)),
     ("maxRankReadNs", dist (fun rank => rank.readFinishedNs - rank.slotReadyNs)),
     ("maxRankSlotFenceNs", dist (fun rank => rank.slotReadyNs - rank.dequeuedNs)),
     ("maxRankHostReadyToForwardNs", dist readyWait),
     ("maxRankIdealPeerOverlapNs", dist PrefillPoolTiming.Row.peerOverlapBound),
     ("latestPollAdvanceWithIdealPeerOverlapNs", DecodeWaitAudit.distribution (observed.map advanceLatestPoll)),
     ("p90ApplyingIdealPeerOverlapToLatestPollNs", toJson (replay advanceLatestPoll)),
-    ("p90RemovingObservedHostReadyToForwardNs", toJson (replay (maxRank · readyWait)))] ++ deviceDetails))]
+    ("p90RemovingObservedHostReadyToForwardNs", toJson (replay (maxRank · readyWait)))] ++ deviceDetails ++ streamDetails))]
 
 def summarize (rows : List Row) : List (String × Json) :=
   let matched := rows.filterMap (·.stages)

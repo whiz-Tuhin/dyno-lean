@@ -16,7 +16,7 @@ from .qualify_glm_prefill_trace import build_adapter, clock, drive, probe_module
 from .stage_glm_prefill_trace import ADAPTER, PROBE
 
 
-def write_fixture(path, markers):
+def write_fixture(path, markers, *, graph_first=True):
     with closing(sqlite3.connect(path)) as db:
         db.executescript("""
             CREATE TABLE StringIds (id INTEGER PRIMARY KEY, value TEXT);
@@ -26,12 +26,13 @@ def write_fixture(path, markers):
                                                       correlationId INTEGER, nameId INTEGER, returnValue INTEGER);
             CREATE TABLE CUPTI_ACTIVITY_KIND_DRIVER AS SELECT * FROM CUPTI_ACTIVITY_KIND_RUNTIME;
             CREATE TABLE CUPTI_ACTIVITY_KIND_KERNEL (start INTEGER, end INTEGER, globalPid INTEGER,
-                                                     correlationId INTEGER, deviceId INTEGER, contextId INTEGER);
+                                                     correlationId INTEGER, deviceId INTEGER, contextId INTEGER,
+                                                     streamId INTEGER);
             INSERT INTO StringIds VALUES (10, 'cudaGraphLaunch_v10000'), (11, 'cudaLaunchKernel_v7000'),
                                          (12, 'cuLaunchKernelEx');
         """)
         for ordinal, (name, (_, pid, tid)) in enumerate(markers.items(), 1):
-            when, thread, graph = 1000 * ordinal, pid << 24 | tid, ordinal == 1
+            when, thread, graph = 1000 * ordinal, pid << 24 | tid, graph_first and ordinal == 1
             db.execute("INSERT INTO NVTX_EVENTS VALUES (?, NULL, ?, ?, ?, ?, 59)",
                        (name, when, when + 40, thread, thread))
             db.execute("INSERT INTO CUPTI_ACTIVITY_KIND_RUNTIME VALUES (?, ?, ?, ?, ?, 0)",
@@ -40,7 +41,7 @@ def write_fixture(path, markers):
                 db.execute("INSERT INTO CUPTI_ACTIVITY_KIND_DRIVER VALUES (?, ?, ?, ?, 12, 0)",
                            (when + 8, when + 17, thread, ordinal))
             # The graph's first child begins before the API returns. The eager kernel starts after the host range.
-            db.execute("INSERT INTO CUPTI_ACTIVITY_KIND_KERNEL VALUES (?, ?, ?, ?, 0, 1)",
+            db.execute("INSERT INTO CUPTI_ACTIVITY_KIND_KERNEL VALUES (?, ?, ?, ?, 0, 1, 7)",
                        (when + (17 if graph else 60), when + 75, pid << 24, ordinal))
         db.commit()
 

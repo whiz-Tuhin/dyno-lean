@@ -40,6 +40,8 @@ class Kernel:
     end: int
     device: int
     context: int
+    process: int
+    stream: int | None
 
 
 def ranges(db, prefix=PREFIX):
@@ -79,12 +81,41 @@ class Timeline:
             calls.sort(key=lambda row: row.start)
             self.api_starts[thread] = [row.start for row in calls]
         self.kernels = defaultdict(list)
-        for pid, correlation, start, end, device, context in db.execute(
-                """SELECT globalPid,correlationId,start,end,deviceId,contextId FROM CUPTI_ACTIVITY_KIND_KERNEL
-                   WHERE globalPid IS NOT NULL AND correlationId>0"""):
+        self.by_stream = defaultdict(list)
+        self.stream_order = {}
+        columns = {row[1] for row in db.execute("PRAGMA table_info(CUPTI_ACTIVITY_KIND_KERNEL)")}
+        stream_column = "streamId" if "streamId" in columns else "NULL"
+        for pid, correlation, start, end, device, context, stream in db.execute(
+                f"""SELECT globalPid,correlationId,start,end,deviceId,contextId,{stream_column}
+                    FROM CUPTI_ACTIVITY_KIND_KERNEL WHERE globalPid IS NOT NULL"""):
+            kernel = Kernel(start, end, device, context, pid >> 24, stream)
             key = pid >> 24, correlation
             if key in self.by_correlation:
-                self.kernels[key].append(Kernel(start, end, device, context))
+                self.kernels[key].append(kernel)
+            if device is not None and context is not None and stream is not None:
+                self.by_stream[self.stream_key(kernel)].append(kernel)
+
+    @staticmethod
+    def stream_key(kernel):
+        return kernel.process, kernel.device, kernel.context, kernel.stream
+
+    def stream_predecessor(self, kernel):
+        if kernel.device is None or kernel.context is None or kernel.stream is None:
+            return None
+        key = self.stream_key(kernel)
+        if key not in self.stream_order:
+            ordered = sorted(self.by_stream[key], key=lambda row: row.start)
+            if (any(row.start >= row.end for row in ordered)
+                    or any(left.end > right.start for left, right in zip(ordered, ordered[1:]))):
+                self.stream_order[key] = ([], [])
+            else:
+                self.stream_order[key] = ([row.start for row in ordered], ordered)
+        starts, ordered = self.stream_order[key]
+        index = bisect_left(starts, kernel.start)
+        if index and index < len(ordered) and ordered[index] == kernel:
+            previous = ordered[index - 1]
+            return {"startNs": previous.start, "endNs": previous.end}
+        return None
 
     def first_kernel(self, marker):
         if (marker.start >= marker.end or marker.end_thread not in (None, 0, marker.thread)):
@@ -119,9 +150,12 @@ class Timeline:
         kernel, call = min(matches, key=lambda pair: (pair[0].start, pair[1].start, pair[0].end))
         if any(start <= kernel.start for start, _ in unavailable):
             return None, "possible_earlier_unresolved_launch"
-        return {"markerStartNs": marker.start, "markerEndNs": marker.end,
-                "apiStartNs": call.start, "apiEndNs": call.end,
-                "kernelStartNs": kernel.start, "kernelEndNs": kernel.end, "graphLaunch": call.graph}, "joined"
+        result = {"markerStartNs": marker.start, "markerEndNs": marker.end,
+                  "apiStartNs": call.start, "apiEndNs": call.end,
+                  "kernelStartNs": kernel.start, "kernelEndNs": kernel.end, "graphLaunch": call.graph}
+        if not call.graph and (previous := self.stream_predecessor(kernel)) is not None:
+            result["sameStreamPredecessor"] = previous
+        return result, "joined"
 
 
 def collect_by_marker(profiles, expected):
