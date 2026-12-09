@@ -1,11 +1,11 @@
 """Bounded diagnostic events installed only in the pinned GLM prefill image."""
 
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from hashlib import blake2b
 import json
 import os
 import socket
-from threading import Lock
+from threading import Lock, get_native_id
 from time import monotonic_ns, time_ns
 
 from tensorrt_llm.logger import logger
@@ -65,14 +65,23 @@ def scheduled(executor, batch):
              timestampNs=monotonic_ns(), requests=rows)
 
 
+@contextmanager
 def forward(executor, batch):
     if not (rows := context_rows(batch)):
-        return nullcontext()
-    key = f"{NS_RANGE}/{SCOPE}/{os.getpid()}/{executor.global_rank}/{executor.iter_counter}"
-    emit("forward", rank=executor.global_rank, iteration=executor.iter_counter,
-         timestampNs=monotonic_ns(), marker=key if NVTX else None, requests=rows)
+        yield
+        return
+    marker = None
+    enclosing = nullcontext()
     if NVTX:
         from torch.cuda import nvtx
 
-        return nvtx.range(key)
-    return nullcontext()
+        marker = f"{NS_RANGE}/{SCOPE}/{os.getpid()}/{executor.global_rank}/{executor.iter_counter}/{monotonic_ns()}"
+        enclosing = nvtx.range(marker)
+    tid, started = get_native_id(), monotonic_ns()
+    try:
+        with enclosing:
+            yield
+    finally:
+        # Keep logging outside the measured range and preserve the pre-forward host timestamp.
+        emit("forward", rank=executor.global_rank, iteration=executor.iter_counter,
+             timestampNs=started, threadId=tid, marker=marker, requests=rows)

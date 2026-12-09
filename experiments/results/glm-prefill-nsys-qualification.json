@@ -1,0 +1,138 @@
+{
+  "archive": {
+    "joinedNativeScanMarkers": 12,
+    "nativeMarkerLeanVerdict": {
+      "details": {
+        "checkedForwardMarkers": 12,
+        "firstKernelSpan": {
+          "maxNs": 6432,
+          "p50Ns": 864,
+          "p90Ns": 4384,
+          "p99Ns": 6432
+        },
+        "graphLaunches": 0,
+        "kernelBeganBeforeApiReturn": 0,
+        "launchCall": {
+          "maxNs": 15861,
+          "p50Ns": 5185,
+          "p90Ns": 7675,
+          "p99Ns": 15861
+        },
+        "launchEntryToKernel": {
+          "maxNs": 19188224,
+          "p50Ns": 5553477,
+          "p90Ns": 19134756,
+          "p99Ns": 19188224
+        },
+        "markerToLaunchEntry": {
+          "maxNs": 26760,
+          "p50Ns": 13380,
+          "p90Ns": 25658,
+          "p99Ns": 26760
+        }
+      },
+      "reason": "prefill_gpu_timing_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "nativeScanMarkers": 48,
+    "realGraphApiWithConstructedRangeLeanVerdict": {
+      "details": {
+        "checkedForwardMarkers": 1,
+        "firstKernelSpan": {
+          "maxNs": 4704,
+          "p50Ns": 4704,
+          "p90Ns": 4704,
+          "p99Ns": 4704
+        },
+        "graphLaunches": 1,
+        "kernelBeganBeforeApiReturn": 1,
+        "launchCall": {
+          "maxNs": 102252,
+          "p50Ns": 102252,
+          "p90Ns": 102252,
+          "p99Ns": 102252
+        },
+        "launchEntryToKernel": {
+          "maxNs": 69859,
+          "p50Ns": 69859,
+          "p90Ns": 69859,
+          "p99Ns": 69859
+        },
+        "markerToLaunchEntry": {
+          "maxNs": 0,
+          "p50Ns": 0,
+          "p90Ns": 0,
+          "p99Ns": 0
+        }
+      },
+      "reason": "prefill_gpu_timing_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "sha256": "d51041fb0ce3a2597b3a90fa6d913e23840c133be7176ac7306e19aafda236ce"
+  },
+  "fixture": {
+    "controls": {
+      "launch_without_valid_kernel": {
+        "joined": 1,
+        "launch_without_valid_kernel": 1,
+        "missing_nvtx_marker": 0
+      },
+      "possible_earlier_unresolved_launch": {
+        "joined": 1,
+        "missing_nvtx_marker": 0,
+        "possible_earlier_unresolved_launch": 1
+      },
+      "profiler_identity_mismatch": {
+        "joined": 1,
+        "missing_nvtx_marker": 0,
+        "profiler_identity_mismatch": 1
+      }
+    },
+    "invertedDeviceTimeControl": "invalid_prefill_gpu_timing",
+    "leanVerdict": {
+      "details": {
+        "checkedForwardMarkers": 2,
+        "firstKernelSpan": {
+          "maxNs": 58,
+          "p50Ns": 15,
+          "p90Ns": 58,
+          "p99Ns": 58
+        },
+        "graphLaunches": 1,
+        "kernelBeganBeforeApiReturn": 1,
+        "launchCall": {
+          "maxNs": 15,
+          "p50Ns": 15,
+          "p90Ns": 15,
+          "p99Ns": 15
+        },
+        "launchEntryToKernel": {
+          "maxNs": 55,
+          "p50Ns": 12,
+          "p90Ns": 55,
+          "p99Ns": 55
+        },
+        "markerToLaunchEntry": {
+          "maxNs": 5,
+          "p50Ns": 5,
+          "p90Ns": 5,
+          "p99Ns": 5
+        }
+      },
+      "reason": "prefill_gpu_timing_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "profilerCoverage": {
+      "joined": 2,
+      "missing_nvtx_marker": 0
+    }
+  },
+  "kind": "glm-prefill-nsys-qualification",
+  "schemaVersion": 1
+}

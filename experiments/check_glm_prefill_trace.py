@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter, defaultdict
+from hashlib import file_digest
 import json
 from pathlib import Path
 import re
@@ -9,6 +10,7 @@ import subprocess
 import tempfile
 
 from dynosim.capture import json_bytes, sha256
+from .glm_nsys_prefill import PREFIX, collect
 
 
 MARKER = "DYNO_LEAN_GLM_PREFILL "
@@ -30,7 +32,7 @@ def read_events(paths):
                     yield json.JSONDecoder().raw_decode(line.split(MARKER, 1)[1])[0]
 
 
-def join(events, expected_requests=None):
+def join(events, expected_requests=None, *, marker_identities=None):
     sequence_by_process = defaultdict(set)
     rpc = defaultdict(list)
     rank_requests = defaultdict(lambda: defaultdict(list))
@@ -87,7 +89,13 @@ def join(events, expected_requests=None):
             continue
         seen_requests.add(matching_rpc[0])
         if marker := forward.get("marker"):
+            if not isinstance(marker, str) or not marker.startswith(PREFIX):
+                raise ValueError("unexpected GLM profiler marker")
             profiled_markers.add(marker)
+            if marker_identities is not None:
+                identity = forward["hostname"], forward["pid"], forward["threadId"]
+                if marker_identities.setdefault(marker, identity) != identity:
+                    raise ValueError("one marker belongs to more than one host process or thread")
         accepted.append({key: load[key] for key in ("queuedNs", "dequeuedNs", "slotReadyNs", "readFinishedNs")} | {
             "publishedNs": load["timestampNs"], "polledNs": poll["timestampNs"],
             "scheduledNs": schedule["timestampNs"], "forwardNs": forward["timestampNs"],
@@ -98,11 +106,12 @@ def join(events, expected_requests=None):
                                                              if expected_requests is not None else None)}
 
 
-def verify(lean, rows, expected="accepted"):
+def verify(lean, rows, expected="accepted", *, gpu=False):
+    kind = "prefill-gpu-timing" if gpu else "prefill-pool-timing"
     with tempfile.TemporaryDirectory(prefix="dyno-glm-prefill-") as directory:
         capture = Path(directory) / "prefill.json"
-        capture.write_bytes(json_bytes({"schemaVersion": 1, "kind": "prefill-pool-timing", "rows": rows}))
-        result = subprocess.run([str(lean), "check-prefill-pool-timing", str(capture)], text=True,
+        capture.write_bytes(json_bytes({"schemaVersion": 1, "kind": kind, "rows": rows}))
+        result = subprocess.run([str(lean), f"check-{kind}", str(capture)], text=True,
                                 capture_output=True, timeout=60)
     verdict = json.loads(result.stdout)
     if verdict["status"] != expected or (result.returncode == 0) != (expected == "accepted"):
@@ -110,10 +119,23 @@ def verify(lean, rows, expected="accepted"):
     return verdict
 
 
+def profile_path(raw):
+    host, separator, path = raw.partition("=")
+    if not separator or not host or not path:
+        raise argparse.ArgumentTypeError("expected HOST=NSIGHT_SQLITE")
+    return host, Path(path)
+
+
+def digest(path):
+    with path.open("rb") as file:
+        return file_digest(file, "sha256").hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--logs", type=Path, nargs="+", required=True)
     parser.add_argument("--server-ids", type=Path, required=True, help="JSON list from the independent frontend trace")
+    parser.add_argument("--nsys", action="append", type=profile_path, default=[], help="HOST=NSIGHT_SQLITE, repeat as needed")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--lean", type=Path, default=ROOT / ".lake/build/bin/dyno-lean")
     args = parser.parse_args()
@@ -121,10 +143,16 @@ def main():
     if (not isinstance(ids, list) or not ids or any(not isinstance(value, str) or not value for value in ids)
             or len(ids) != len(set(ids))):
         raise ValueError("expected nonempty and unique Dynamo server IDs")
-    rows, summary = join(read_events(args.logs), set(ids))
+    markers = {}
+    rows, summary = join(read_events(args.logs), set(ids), marker_identities=markers)
+    gpu = {}
+    if args.nsys:
+        captured, coverage = collect(args.nsys, markers)
+        gpu = {"profilerCoverage": coverage, "gpuLeanVerdict": verify(args.lean, captured, gpu=True) if captured else None,
+               "nsightExportsSha256": [digest(path) for _, path in args.nsys]}
     args.output.write_bytes(json_bytes({"schemaVersion": 1, "kind": "glm-prefill-pool-timing", **summary,
                                         "leanVerdict": verify(args.lean, rows) if rows else None,
-                                        "logsSha256": [sha256(path.read_bytes()) for path in args.logs],
+                                        **gpu, "logsSha256": [digest(path) for path in args.logs],
                                         "serverIdsSha256": sha256(args.server_ids.read_bytes())}))
 
 

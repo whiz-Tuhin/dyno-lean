@@ -58,7 +58,7 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("glm53-c640-serving-trace-tail", "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": ("kimi-k31-ranked-worker-scope-validation", "gb300-ranked-dispatch-validation",
+    "kernels": ("glm-prefill-nsys-qualification", "kimi-k31-ranked-worker-scope-validation", "gb300-ranked-dispatch-validation",
                 "kimi-k31-ranked-first-decode-validation", "kimi-k31-gb300-decode-wait-audit", "gb300-scoped-device-timeline-validation",
                 collect_sglang_graph_smoke.COMPACT_SERVING_PREFIX + "pair-",
                 collect_sglang_graph_smoke.GRAPH_PADDING_PREFIX + "pair-", collect_early_receive.PREFIX,
@@ -191,6 +191,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-affinity-stock-observer.json",
         "glm53-c640-serving-trace-tail.json",
         "glm-prefill-pool-timing-qualification.json",
+        "glm-prefill-nsys-qualification.json",
         "gb300-scoped-device-timeline-validation.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",
@@ -319,6 +320,13 @@ def receipt_summary(path: Path) -> dict:
     if not isinstance(record, dict):
         return {}
     summary = {key: record[key] for key in SUMMARY_FIELDS if key in record}
+    if record.get("kind") == "glm-prefill-nsys-qualification":
+        archive = record.get("archive", {})
+        fixture = record.get("fixture", {})
+        summary.update(profilerCoverage=fixture.get("profilerCoverage"),
+                       archivedMarkers=archive.get("nativeScanMarkers"),
+                       joinedArchivedMarkers=archive.get("joinedNativeScanMarkers"),
+                       archivedGraphVerdict=archive.get("realGraphApiWithConstructedRangeLeanVerdict"))
     for key in ("cases", "observations", "outputs", "references"):
         if isinstance(record.get(key), (dict, list)):
             summary[f"{key}Count"] = len(record[key])

@@ -90,6 +90,18 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
 
+def checkPrefillGpuTiming (input : Json) : Verdict :=
+  let decoded : Except String (List PrefillPoolTiming.GpuRow) := do
+    header input "prefill-gpu-timing"
+    field input "rows"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok measurements =>
+    if measurements.isEmpty || !(measurements.all PrefillPoolTiming.GpuRow.valid) then
+      ⟨.rejected, "invalid_prefill_gpu_timing", [], none⟩
+    else
+      ⟨.accepted, "prefill_gpu_timing_checked", PrefillPoolTiming.summarizeGpu measurements, none⟩
+
 def checkPrefillPoolTiming (input : Json) : Verdict :=
   let decoded : Except String (List PrefillPoolTiming.Row) := do
     header input "prefill-pool-timing"

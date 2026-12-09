@@ -18,6 +18,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-affinity-transport-boundary <receipt.json>" ++
   " | dyno-lean check-decode-wait-audit <receipt.json> | dyno-lean check-serving-trace-tail <receipt.json>" ++
   " | dyno-lean check-prefill-pool-timing <receipt.json>" ++
+  " | dyno-lean check-prefill-gpu-timing <receipt.json>" ++
   " | dyno-lean check-cold-prefill-replay <receipt.json>" ++
   " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-decode-peer-registration <receipt.json>" ++
   " | dyno-lean check-device-activity <receipt.json> | dyno-lean check-native-forward-cadence <receipt.json>" ++
@@ -84,6 +85,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-decode-wait-audit", path] => return (← readArtifact path).map checkDecodeWaitAudit
   | ["check-serving-trace-tail", path] => return (← readArtifact path).map checkServingTraceTail
   | ["check-prefill-pool-timing", path] => return (← readArtifact path).map checkPrefillPoolTiming
+  | ["check-prefill-gpu-timing", path] => return (← readArtifact path).map checkPrefillGpuTiming
   | ["check-decode-peer-registration", path] =>
     return (← readArtifact path).map checkDecodePeerRegistration
   | ["check-device-activity", path] => return (← readArtifact path).map checkDeviceActivity
