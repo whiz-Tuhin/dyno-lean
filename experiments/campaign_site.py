@@ -480,6 +480,17 @@ def snapshot(state: Path) -> dict:
                                            f"{total[0]:.2f}–{total[-1]:.2f} ms shorter gap fell inside the "
                                            "producing forward's recorded span · observer exceeded A/A variation"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(cadence_receipt)})
+    ergo_receipt = "ergo-sglang-hybrid-window-reuse.json"
+    ergo = read(campaign_dashboard.RESULTS / ergo_receipt)
+    ergo_sweeps = [row.get("verdict", {}) for row in ergo.get("sweeps", [])]
+    if (len(ergo_sweeps) == 2 and all(row.get("reason") == "hybrid_window_reuse_checked" for row in ergo_sweeps)
+            and ergo.get("rejectedOverrides") and set(ergo["rejectedOverrides"].values()) == {"rejected"}):
+        layouts = sum(row["details"]["checkedOffers"] for row in ergo_sweeps)
+        rejected = len(ergo["rejectedOverrides"])
+        hardware_checks.append({"title": "Ergo hybrid-window cache reuse qualification",
+                                "status": (f"{layouts:,} synthetic layouts matched the pinned SGLang validator · "
+                                           f"{rejected} invalid cases rejected · serving measurement pending"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(ergo_receipt)})
     dispatch_receipt = "gb300-ranked-dispatch-validation.json"
     dispatch = read(campaign_dashboard.RESULTS / dispatch_receipt)
     checked_arms = dispatch.get("checkedArms", 0)

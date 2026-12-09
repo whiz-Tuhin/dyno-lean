@@ -78,6 +78,14 @@ Ergo combines 16 full-attention layers with 48 sliding-window layers. The SGLang
 
 The SGLang source separates full-cache hits from the prefix usable by every cache component. Its radix event recorder emits page-level tokens, hashes, and storage medium without the window component's own match result. I exercised the upstream window validator in isolation from the local `4a70f37` checkout. Each control supplied the same four 256-token global-cache pages and used the model's 512-token window. [SGLang validator](https://github.com/sgl-project/sglang/blob/4a70f3760be5f55ae18ecc12fa49aef63b91de01/python/sglang/srt/mem_cache/unified_cache/components/swa.py#L312-L335) · [SGLang radix event recorder](https://github.com/sgl-project/sglang/blob/4a70f3760be5f55ae18ecc12fa49aef63b91de01/python/sglang/srt/mem_cache/events.py#L370-L432)
 
+```text
+Page end, in tokens       256       512       768       1024
+Full-attention cache     [GPU]     [GPU]     [GPU]     [GPU]
+Sliding-window cache     [GPU]     [GPU]     [gap]     [GPU]
+                         └───────────┘       └───────────┘
+                        complete at 512     broken at 1024
+```
+
 | Window fixture | Device-use boundary | Boundary allowing host copies |
 | --- | ---: | ---: |
 | All window pages on device | 1,024 | 1,024 |
@@ -85,7 +93,11 @@ The SGLang source separates full-cache hits from the prefix usable by every cach
 | Page outside the trailing window missing | 1,024 | 1,024 |
 | Page inside the trailing window has a host copy | 512 | 1,024 |
 
-The source-level check isolates the window validator with stubbed nodes. The submitted image's runtime events and actual reuse still need measurement. A candidate Dynamo hint would carry the engine-confirmed reusable boundary, whether a host load is needed, and the age of the observation alongside the existing prefix score. The Lean receipt should tie that observation to the same offer, worker and cache generation, reject stale evidence, and preserve the existing route when evidence is absent. Use the old-page and host-copy rows as controls. They distinguish needless prefills from useful host loads before the campaign evaluates routing speed.
+The source-level check isolates the window validator with stubbed nodes. The Dyno-Lean checker independently walks the same frozen pages and finds the deepest prefix boundary with a complete trailing window. It computes that boundary once for GPU pages and once allowing host copies. The shadow choice can prefer a peer only when both reports are current and address the same offer and prefix, their full-cache coverage agrees, and the peer has more usable device coverage without a host copy extending either boundary. A router-local timestamp taken before asking the engine bounds the possible age of its response without comparing clocks across machines. The check compares each engine reply's cache generation to the corresponding worker's recorded generation at the shadow decision. [Lean rule and proofs](../DynamoVerification/WindowReuse.lean)
+
+Run `python3 -B -m experiments.qualify_hybrid_window_reuse --sglang /path/to/sglang --output /tmp/ergo-window-reuse.json` after `lake build`. The runner reads the exact pinned SGLang method from Git and varies device, host, or absent residency for every page. Lean agreed with the native validator on all **810 layouts** in the two sweeps and checked **1,620 worker observations**. It rejected **11 altered controls**, including an inflated device boundary, a wrong rank, an expired probe, and a peer move that treated a host copy as free. The 810 layouts vary synthetic residency exhaustively for those page counts. They cannot estimate how often a live request encounters the mismatch. [Fixture runner](qualify_hybrid_window_reuse.py) · [Checked results](results/ergo-sglang-hybrid-window-reuse.json)
+
+For the first serving diagnostic, use two eligible SGLang prefill ranks on the submitted stack and pin diagnostic turns to each rank. Prewarm both with the same exact prefix. Apply controlled window pressure to one rank, then read its per-component engine result before any load-back. Retain trials only when both ranks report the same full-prefix coverage and the residency manipulation changed the intended component. Capture the executed match, host bytes and load-back time, uncached prefill tokens, original-offer TTFT, and exact output tokens. Repeat with the rank roles swapped. Include an old-page eviction and a host copy to distinguish false misses from recoverable host reuse. That experiment supplies the magnitude and frequency needed for a proposed routing hint. The fixture has no in-service collector and establishes neither live cache state nor end-to-end latency. A live override would need to revalidate current residence at dispatch and fall back to the existing route when it cannot do so. [SGLang match path](https://github.com/sgl-project/sglang/blob/4a70f3760be5f55ae18ecc12fa49aef63b91de01/python/sglang/srt/mem_cache/unified_radix_cache.py#L690-L736)
 
 ## MiniMax M4 and M3.1 Flash
 

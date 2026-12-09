@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "kind": "sglang-hybrid-window-reuse-qualification",
+  "scope": "Pinned SGLang window validator with stubbed nodes, no serving.",
+  "revision": "4a70f3760be5f55ae18ecc12fa49aef63b91de01",
+  "sourcePath": "python/sglang/srt/mem_cache/unified_cache/components/swa.py",
+  "sourceSha256": "6cef99f81670858c233b0b9216e41bc0e9bf40b3ffcfb5864f85a930e3a41821",
+  "windowTokens": 512,
+  "namedCases": [
+    {
+      "case": "intactDeviceWindow",
+      "home": {
+        "deviceTokens": 1024,
+        "includingHostTokens": 1024
+      },
+      "peer": {
+        "deviceTokens": 1024,
+        "includingHostTokens": 1024
+      },
+      "prefersPeer": false
+    },
+    {
+      "case": "evictedInsideWindow",
+      "home": {
+        "deviceTokens": 512,
+        "includingHostTokens": 512
+      },
+      "peer": {
+        "deviceTokens": 1024,
+        "includingHostTokens": 1024
+      },
+      "prefersPeer": true
+    },
+    {
+      "case": "evictedOutsideWindow",
+      "home": {
+        "deviceTokens": 1024,
+        "includingHostTokens": 1024
+      },
+      "peer": {
+        "deviceTokens": 1024,
+        "includingHostTokens": 1024
+      },
+      "prefersPeer": false
+    },
+    {
+      "case": "hostCopyInsideWindow",
+      "home": {
+        "deviceTokens": 512,
+        "includingHostTokens": 1024
+      },
+      "peer": {
+        "deviceTokens": 1024,
+        "includingHostTokens": 1024
+      },
+      "prefersPeer": false
+    }
+  ],
+  "controls": {
+    "inputSha256": "ed4ce5d8f121d993415184179323f481a2610ad0a2735e959dd3bbfaa75cca0f",
+    "verdict": {
+      "details": {
+        "checkedObservations": 8,
+        "checkedOffers": 4,
+        "hostExpandedBoundary": 1,
+        "preferredPeer": 1
+      },
+      "reason": "hybrid_window_reuse_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
+  "rejectedOverrides": {
+    "missingObservation": "rejected",
+    "staleGeneration": "rejected",
+    "wrongRank": "rejected",
+    "wrongOffer": "rejected",
+    "wrongPrefix": "rejected",
+    "probeTooOld": "rejected",
+    "futureReply": "rejected",
+    "replyPrecedesProbe": "rejected",
+    "inflatedDeviceBoundary": "rejected",
+    "unpricedHostCopy": "rejected",
+    "unequalFullPrefix": "rejected"
+  },
+  "sweeps": [
+    {
+      "pageTokens": 128,
+      "pagesPerPrefix": 6,
+      "inputSha256": "c9482867cd4f6c1c036cc3c797ba41a1435859a2ab7349f55ea6d4b3c6c6075c",
+      "verdict": {
+        "details": {
+          "checkedObservations": 1458,
+          "checkedOffers": 729,
+          "hostExpandedBoundary": 434,
+          "preferredPeer": 286
+        },
+        "reason": "hybrid_window_reuse_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "pageTokens": 256,
+      "pagesPerPrefix": 4,
+      "inputSha256": "95477b0a6fcf876511d56184e631cfc577c710a89fcfa4f134bf452deb340ef4",
+      "verdict": {
+        "details": {
+          "checkedObservations": 162,
+          "checkedOffers": 81,
+          "hostExpandedBoundary": 50,
+          "preferredPeer": 22
+        },
+        "reason": "hybrid_window_reuse_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  ]
+}

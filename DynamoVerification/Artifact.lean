@@ -22,6 +22,7 @@ import DynamoVerification.ResourceFloor
 import DynamoVerification.RouteCalibration
 import DynamoVerification.SessionRouting
 import DynamoVerification.TransferChoice
+import DynamoVerification.WindowReuse
 
 namespace DynamoVerification.Artifact
 
@@ -1393,6 +1394,25 @@ def checkDeviceActivity (input : Json) : Verdict :=
         ("totalCorrelatedKernelNs", toJson ((coverage.map fun (_, correlated, _) => correlated).sum)),
         ("totalObservedActivityNs", toJson ((coverage.map fun (_, _, observed) => observed).sum))]
         ++ summarizeDeviceSubmission windows), none⟩
+
+def checkHybridWindowReuse (input : Json) : Verdict :=
+  let decoded : Except String (WindowReuse.Setup × List WindowReuse.Opportunity) := do
+    header input "hybrid-window-reuse"
+    return (⟨← field input "pageTokens", ← field input "windowTokens", ← field input "maxAgeNs"⟩,
+      ← field input "offers")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (setup, offers) =>
+    if setup.pageTokens == 0 || setup.windowTokens == 0 || setup.maxAgeNs == 0 || offers.isEmpty ||
+        !decide ((offers.map (·.offerId)).Nodup) || !(offers.all (·.valid setup)) then
+      ⟨.rejected, "invalid_hybrid_window_reuse", [], none⟩
+    else
+      let observations := offers.flatMap fun row => [row.home.observation, row.peer.observation].filterMap id
+      ⟨.accepted, "hybrid_window_reuse_checked", [
+        ("checkedOffers", toJson offers.length), ("checkedObservations", toJson observations.length),
+        ("preferredPeer", toJson (offers.countP (·.preferPeer setup.maxAgeNs))),
+        ("hostExpandedBoundary", toJson (observations.countP fun observed =>
+          observed.reported.deviceTokens < observed.reported.includingHostTokens))], none⟩
 
 def checkNativeForwardCadence (input : Json) : Verdict :=
   let decoded : Except String (List String × Nat × DeviceTimeline.NativeForwardCadenceArm ×
