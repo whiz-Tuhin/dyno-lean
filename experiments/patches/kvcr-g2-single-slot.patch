@@ -1,0 +1,17 @@
+diff --git a/src/kvcr/backends/local_dram_pools.py b/src/kvcr/backends/local_dram_pools.py
+index c43e38f..89445e9 100644
+--- a/src/kvcr/backends/local_dram_pools.py
++++ b/src/kvcr/backends/local_dram_pools.py
+@@ -728,6 +728,12 @@ class _LocalDramPools:
+     def _allocate_slots(
+         self, layout: list[str], protected: frozenset[BlockKey], deadline: float
+     ) -> tuple[list[tuple[str, int]] | None, list[BlockKey], bool]:
++        # A single piece with room needs no multi-pool capacity accounting.
++        if len(layout) == 1:
++            label = layout[0]
++            slots = self._free_slots[label.partition(":")[0]]
++            if slots:
++                return [(label, slots.popleft())], [], False
+         required = Counter(label.partition(":")[0] for label in layout)
+         if all(
+             len(self._free_slots[name]) >= count for name, count in required.items()

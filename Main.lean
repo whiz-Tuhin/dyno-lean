@@ -4,6 +4,7 @@ import DynamoVerification.GeneratedKvcrJournal
 import DynamoVerification.GeneratedKvcrGuardWake
 import DynamoVerification.GeneratedLifecycle
 import DynamoVerification.KvcrGuardFailover
+import DynamoVerification.KvcrG2Allocation
 import DynamoVerification.AffinityEngineAncestry
 import DynamoVerification.AffinityResetWire
 import DynamoVerification.RubinBudgetCrossover
@@ -47,6 +48,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-kvcr-guard-failover <receipt.json>" ++
   " | dyno-lean check-kvcr-nvme-depth <receipt.json>" ++
   " | dyno-lean check-kvcr-peer-partial-claims <receipt.json>" ++
+  " | dyno-lean generate-kvcr-g2-allocation-tests | dyno-lean check-kvcr-g2-allocation <receipt.json>" ++
   " | dyno-lean generate-slot-tests <depth> | dyno-lean generate-slot-routing-tests <depth>"
 
 private def readFile (path : String) : IO (Except String String) := do
@@ -128,6 +130,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrNvmeQueueDepth.check
   | ["check-kvcr-peer-partial-claims", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrPeerPartialClaims.checkNative
+  | ["check-kvcr-g2-allocation", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.check
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap
   | ["check-native-pool-poll", path] => return (← readArtifact path).map checkNativePoolPoll
   | ["check-glm-serving-overlap", path] => return (← readArtifact path).map checkGlmServingOverlap
@@ -194,6 +198,9 @@ def main (args : List String) : IO UInt32 := do
     return 0
   if args == ["generate-kvcr-guard-wake-tests"] then
     DynamoVerification.GeneratedKvcrGuardWake.emit
+    return 0
+  if args == ["generate-kvcr-g2-allocation-tests"] then
+    IO.println DynamoVerification.KvcrG2Allocation.plans.compress
     return 0
   if let ["generate-slot-tests", text] := args then
     if let some depth := text.toNat? then

@@ -310,6 +310,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g3-native-nvme.json",
         "kvcr-g3-nvme-depth.json",
         "kvcr-g3-nvme-locality.json",
+        "kvcr-g2-single-slot.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
         "kvcr-peer-single-piece-native-ucx.json",
@@ -452,6 +453,8 @@ def receipt_summary(path: Path) -> dict:
                                    "stockThroughputDriftPct": run["comparison"]["AA"]["verifiedBytesPerSecond"]["medianPairedPct"]}
                                   for run in record["crossovers"]],
                        negativeControls=list(record["negativeControls"]))
+    if record.get("kind") == "kvcr-g2-single-slot":
+        summary.update({key: record[key] for key in ("scope", "sources", "leanVerdict", "crossovers", "verifiedKeys")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":
         summary.update(scope=record["scope"], totals=record["totals"],
                        localities={name: {arm: {q: cell[arm]["deliverToCompletion_" + q]["medianPairedPct"]
@@ -726,6 +729,9 @@ claims against primary evidence at their actual measurement scope. Slack summari
 agents and current area receipts are leads. Record a failed area's analysis as unavailable.
 Use the archived input paths for evidence. The source index at {directory / 'source-index.json'}
 identifies where each copy originated. Live files may change while this review runs.
+When the input index has a new KVCR candidate benchmark, assess its caller CPU, completion,
+and control separately. Name the engine workload that would actually exercise the path before
+making a serving recommendation.
 Consult {hardware_index} when proposing more hardware work. Jobs in that file are already submitted or
 awaiting collection. Propose a follow-up conditional on their result. Use only checked artifacts to support measured claims.
 Use the checked route-length census when describing which prompts selected a path. Account for

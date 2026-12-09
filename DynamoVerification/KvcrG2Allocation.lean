@@ -1,0 +1,98 @@
+import DynamoVerification.Artifact
+
+namespace DynamoVerification.KvcrG2Allocation
+
+open Lean Artifact
+
+structure Queues where
+  full : List Nat
+  swa : List Nat
+  deriving DecidableEq, FromJson, ToJson
+
+structure Shape where
+  layout : List String
+  before : Queues
+  capacityPending : Bool
+  deriving DecidableEq, FromJson, ToJson
+
+structure Location where
+  label : String
+  slot : Nat
+  deriving DecidableEq, FromJson, ToJson
+
+structure Outcome where
+  locations : Option (List Location)
+  after : Queues
+  evictions : Nat
+  waiting : Bool
+  deriving DecidableEq, FromJson, ToJson
+
+private def useFullPool (label : String) : Bool := (label.splitOn ":").head? == some "full"
+
+private def pop (label : String) (queues : Queues) : Option (Location × Queues) :=
+  if useFullPool label then
+    match queues.full with
+    | [] => none
+    | slot :: remaining => some (⟨label, slot⟩, { queues with full := remaining })
+  else
+    match queues.swa with
+    | [] => none
+    | slot :: remaining => some (⟨label, slot⟩, { queues with swa := remaining })
+
+/-- Models the observable free-slot result. The stock allocator checks capacity
+before any pop. In this immutable model a shortage discards every tentative pop.
+Fixtures deliberately contain no evictable blocks. -/
+private def reserve : List String → Queues → Option (List Location × Queues)
+  | [], queues => some ([], queues)
+  | label :: rest, queues => do
+    let (loc, afterHead) ← pop label queues
+    let (locs, afterTail) ← reserve rest afterHead
+    return (loc :: locs, afterTail)
+
+private def reserveSingle (label : String) (queues : Queues) : Option (List Location × Queues) :=
+  (pop label queues).map fun (loc, after) => ([loc], after)
+
+/-- The candidate's successful direct pop preserves the complete result for a
+singleton, including the original part label and both remaining FIFO queues.
+On a shortage the Python candidate invokes the original allocator. -/
+theorem reserve_single_eq (label : String) (queues : Queues) :
+    reserveSingle label queues = reserve [label] queues := by
+  unfold reserveSingle
+  rw [reserve]
+  cases pop label queues <;> rfl
+
+private def expected (shape : Shape) : Outcome :=
+  match reserve shape.layout shape.before with
+  | some (locations, after) => ⟨some locations, after, 0, false⟩
+  | none => ⟨none, shape.before, 0, shape.capacityPending⟩
+
+private def shapes : List Shape :=
+  let layouts := [[], ["full"], ["full:l0"], ["swa:l1"],
+    ["full:l0", "full:l1"], ["swa:l1", "full:l0"], ["swa", "swa"]]
+  layouts.flatMap fun layout =>
+    [[], [4], [5, 2]].flatMap fun full =>
+      [[], [7], [9, 3]].flatMap fun swa =>
+        [false, true].map fun pending => ⟨layout, ⟨full, swa⟩, pending⟩
+
+def plans : Json := toJson shapes
+
+structure Replay where
+  cases : List Shape
+  stock : List Outcome
+  candidate : List Outcome
+  deriving FromJson
+
+def check (input : Json) : Verdict :=
+  match fromJson? input with
+  | .error message => invalidInput message
+  | .ok (replay : Replay) =>
+    if replay.cases != shapes then
+      ⟨.rejected, "kvcr_g2_allocation_plan_changed", [], some 0⟩
+    else if replay.stock != shapes.map expected then
+      ⟨.rejected, "kvcr_g2_stock_allocation_differs", [], some 0⟩
+    else if replay.candidate != shapes.map expected then
+      ⟨.rejected, "kvcr_g2_candidate_allocation_differs", [], some 0⟩
+    else
+      ⟨.accepted, "kvcr_g2_allocation_matches", [("casesPerArm", toJson shapes.length)], some 1⟩
+
+end DynamoVerification.KvcrG2Allocation

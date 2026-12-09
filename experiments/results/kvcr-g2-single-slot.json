@@ -1,0 +1,303 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-g2-single-slot",
+  "scope": "Same-host x86_64 allocation and public KVCR deposit through NIXL UCX. Tail serving behavior and pool pressure are open.",
+  "sources": {
+    "stock": {
+      "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "allocatorSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1"
+    },
+    "candidate": {
+      "revision": "7ed345999f35b1bdbf3907c3feececd34bd06436",
+      "allocatorSha256": "23de9ef598deda82059e4847ac1666db6e89df53fa6d206160b359b72ffb0bee"
+    }
+  },
+  "architecture": "x86_64",
+  "cpuModel": "Intel(R) Core(TM) Ultra 9 285K",
+  "keysPerBatch": 128,
+  "blockBytes": 4096,
+  "timedBatchesPerTrial": 6,
+  "warmupBatchesPerTrial": 2,
+  "leanVerdict": {
+    "details": {
+      "casesPerArm": 126
+    },
+    "reason": "kvcr_g2_allocation_matches",
+    "reward": 1,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "verifiedKeys": 196608,
+  "verifiedBytes": 1073741824,
+  "upstreamUnitTestsPassedPerArm": 201,
+  "crossovers": {
+    "primary": {
+      "cpus": [
+        20,
+        21
+      ],
+      "pairsPerGroup": 8,
+      "summary": {
+        "comparison": {
+          "bare": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1461.317855834961,
+              "candidate": 815.7396545410156,
+              "pairedPercent": -50.14889674058945,
+              "fasterPairs": 8
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4688.951171875,
+              "candidate": 3500.0546875,
+              "pairedPercent": -25.840416080019157,
+              "fasterPairs": 8
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13913.77734375,
+              "candidate": 12967.81640625,
+              "pairedPercent": -8.849284348835003,
+              "fasterPairs": 6
+            }
+          },
+          "named": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1694.8184967041016,
+              "candidate": 882.7259521484375,
+              "pairedPercent": -50.419055025641626,
+              "fasterPairs": 8
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4894.728515625,
+              "candidate": 3636.341796875,
+              "pairedPercent": -25.166394359743006,
+              "fasterPairs": 8
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13920.5,
+              "candidate": 12628.712890625,
+              "pairedPercent": -8.501816369578012,
+              "fasterPairs": 7
+            }
+          },
+          "mixed": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1676.4320068359375,
+              "candidate": 1919.5293731689453,
+              "pairedPercent": 11.905538761088907,
+              "fasterPairs": 1
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 5635.728515625,
+              "candidate": 5771.5234375,
+              "pairedPercent": 2.8614362521399705,
+              "fasterPairs": 1
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 26639.53515625,
+              "candidate": 26749.58984375,
+              "pairedPercent": -2.452202861745284,
+              "fasterPairs": 4
+            }
+          }
+        },
+        "stockControl": {
+          "bare": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1724.414794921875,
+              "candidate": 1657.2879791259766,
+              "pairedPercent": -3.3972056395743633,
+              "fasterPairs": 5
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4692.0625,
+              "candidate": 4678.078125,
+              "pairedPercent": -0.08943038671719306,
+              "fasterPairs": 4
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 14334.279296875,
+              "candidate": 14243.4296875,
+              "pairedPercent": -0.5844727515736392,
+              "fasterPairs": 5
+            }
+          },
+          "named": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1753.5287628173828,
+              "candidate": 1824.5600280761719,
+              "pairedPercent": 1.8524741089237795,
+              "fasterPairs": 4
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4852.068359375,
+              "candidate": 4878.9453125,
+              "pairedPercent": 0.6627123171385141,
+              "fasterPairs": 2
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13821.677734375,
+              "candidate": 13964.36328125,
+              "pairedPercent": 0.6525322873267125,
+              "fasterPairs": 2
+            }
+          },
+          "mixed": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1740.1735076904297,
+              "candidate": 1772.9972839355469,
+              "pairedPercent": 1.0181432559552395,
+              "fasterPairs": 3
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 5588.259765625,
+              "candidate": 5638.80859375,
+              "pairedPercent": 0.5023065693432804,
+              "fasterPairs": 4
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 25624.138671875,
+              "candidate": 26457.88671875,
+              "pairedPercent": 2.192709394737369,
+              "fasterPairs": 2
+            }
+          }
+        }
+      }
+    },
+    "repeat": {
+      "cpus": [
+        17,
+        18
+      ],
+      "pairsPerGroup": 8,
+      "summary": {
+        "comparison": {
+          "bare": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1692.3097076416016,
+              "candidate": 835.9684143066406,
+              "pairedPercent": -49.403045816395654,
+              "fasterPairs": 8
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4711.873046875,
+              "candidate": 3498.748046875,
+              "pairedPercent": -25.403144643047742,
+              "fasterPairs": 8
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13777.84765625,
+              "candidate": 12544.982421875,
+              "pairedPercent": -10.332633264193275,
+              "fasterPairs": 6
+            }
+          },
+          "named": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1743.9712371826172,
+              "candidate": 951.3925018310547,
+              "pairedPercent": -46.328351574053926,
+              "fasterPairs": 8
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4864.474609375,
+              "candidate": 3661.73046875,
+              "pairedPercent": -24.613055612116785,
+              "fasterPairs": 8
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13970.39453125,
+              "candidate": 12689.60546875,
+              "pairedPercent": -9.46514047352031,
+              "fasterPairs": 7
+            }
+          },
+          "mixed": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1706.4699249267578,
+              "candidate": 1758.8827667236328,
+              "pairedPercent": 4.838002624073134,
+              "fasterPairs": 2
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 5618.689453125,
+              "candidate": 5802.888671875,
+              "pairedPercent": 2.9205984927124784,
+              "fasterPairs": 1
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 26069.779296875,
+              "candidate": 26242.310546875,
+              "pairedPercent": 1.4693092437737865,
+              "fasterPairs": 3
+            }
+          }
+        },
+        "stockControl": {
+          "bare": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1700.926254272461,
+              "candidate": 1705.193862915039,
+              "pairedPercent": 0.22521527736297786,
+              "fasterPairs": 4
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4707.18359375,
+              "candidate": 4780.09765625,
+              "pairedPercent": 0.9293457960273921,
+              "fasterPairs": 2
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13811.3515625,
+              "candidate": 13789.01171875,
+              "pairedPercent": 0.08107437461025158,
+              "fasterPairs": 4
+            }
+          },
+          "named": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1795.1628723144531,
+              "candidate": 1821.5150909423828,
+              "pairedPercent": 0.7606132843344104,
+              "fasterPairs": 3
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 4825.6015625,
+              "candidate": 4860.212890625,
+              "pairedPercent": 0.5938305116614973,
+              "fasterPairs": 2
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 13814.923828125,
+              "candidate": 13849.484375,
+              "pairedPercent": 0.881120127471291,
+              "fasterPairs": 3
+            }
+          },
+          "mixed": {
+            "allocatorCpuNsPerKey": {
+              "stock": 1737.7277374267578,
+              "candidate": 1749.3203735351562,
+              "pairedPercent": -0.13901276923122263,
+              "fasterPairs": 5
+            },
+            "depositCallerCpuNsPerKey": {
+              "stock": 5594.57421875,
+              "candidate": 5589.94140625,
+              "pairedPercent": 0.2488270952843208,
+              "fasterPairs": 3
+            },
+            "depositCompletionWallNsPerKey": {
+              "stock": 25851.69140625,
+              "candidate": 26312.99609375,
+              "pairedPercent": 0.3663458734692593,
+              "fasterPairs": 4
+            }
+          }
+        }
+      }
+    }
+  },
+  "rawArchive": "kvcr-g2-single-slot-raw.json.gz",
+  "rawSha256": "2b519041a645221e368862edb8fa59153c76c05a6ed239b5105eb28eaf2253a0"
+}

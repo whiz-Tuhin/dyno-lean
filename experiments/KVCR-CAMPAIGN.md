@@ -11,6 +11,7 @@ Each change has a local KVCR branch and a reproducible patch in this repository.
 | `f32d46c` | Reuse validation of repeated layouts during index adoption | CPU adoption and first warm read over NIXL UCX loopback |
 | `18ab64c` | Read one named source piece through the published index | Peer handler through simulated submission, and separate correctness replays |
 | `35b6b5d` | Select one uniform disk piece by its slot index | CPU planning, plus exact bytes over real NIXL POSIX |
+| `7ed3459` | Take a single free DRAM slot directly | Public deposit CPU and completion with real NIXL UCX on one x86 host |
 
 ```mermaid
 sequenceDiagram
@@ -264,9 +265,35 @@ The production protocol still needs a way to hand the descriptor to a compatible
 
 | Experiment | What Dyno-Lean checks | What we measure |
 | --- | --- | --- |
+| G2 deposit | A single piece takes the first slot in its own pool and retains its full label. When the pool is full, the existing allocator still decides how to evict or wait. | Count single-piece admissions and pool shortages in a real engine. Address the mixed-pool CPU increase before a serving comparison at matched load. |
 | Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Profile the remaining index adoption cost after the unique-hash holdout. A ≥5% paired improvement on a caught-up Guard is the bar for a recovery-latency claim. |
 | Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | The journal remains authoritative across a missed signal, a stale count, and reset. The next production replay must check command priority and per-lease descriptor cleanup. | The local fixture shows lower publish-to-mirror delay. Measure sustained publisher CPU and command, death, and promotion tails with production descriptor handoff. |
 | Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Attribute the local TCP tail to source claim, transport progress, and completion separately. Require ≥5% lower paired p95 on the target workload before a serving trial. |
 | G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. A concurrent delivery owns its destination until its bytes are verified. | Qualify an engine adapter that issues sparse G3 reads, then compare its TTFT and goodput at matched offered load. The SSD comparison now covers up to 16 simultaneous public deliveries. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |
+
+## G2 slots for one-piece deposits
+
+G2 is KVCR's host-memory tier. Each pool keeps a queue of empty slots. A deposit such as `swa:l1` needs the next slot in `swa`, while a deposit that spans several pools must check that every pool can satisfy its share before taking any slots. [Public KVCR baseline](https://github.com/ai-dynamo/kvcr/tree/4efd043359cfa6971125f105cb4a8604c7a28479)
+
+```mermaid
+flowchart LR
+    D[Deposit names a set of pieces] --> C{One piece with a free slot in its pool?}
+    C -->|Yes| F[Take the first slot and keep the piece label]
+    C -->|Other cases| P[Check the needed slots and run eviction if required]
+    F --> N[NIXL copies the bytes]
+    P --> N
+```
+
+The [candidate](patches/kvcr-g2-single-slot.patch) skips multi-pool accounting for the first case. [Lean's allocation model](../DynamoVerification/KvcrG2Allocation.lean) proves that the direct pop returns the same label, slot, and remaining FIFO queues as the general free-slot model. It generates 126 cases per arm covering bare and named pieces, different queue contents, empty and mixed layouts, and a pending capacity operation. Both native implementations matched those cases. Stock and candidate also passed all 201 focused KVCR tests per arm, including capacity eviction.
+
+The [runner](kvcr_g2_single_slot.py) measured the caller's CPU from entry to return of public `KVCR.deposit`, and wall time from entry to observing completion. Each trial used six timed batches of 128 new keys after two warmup batches. Both eight-pair crossovers alternated arm order and included separate stock-versus-stock controls. NIXL UCX copied 4 KiB per piece. The runner checked all results, expected bytes in FIFO slot order, and untouched memory in the unused pool. This covered **196,608 deposits and 1 GiB** of checked data across both comparisons and their controls. [Summary](results/kvcr-g2-single-slot.json) · [Raw captures and timings](results/kvcr-g2-single-slot-raw.json.gz)
+
+| Deposit shape | Caller CPU per key, paired change | Completion wall time, paired change |
+| --- | ---: | ---: |
+| One bare piece | −25.84%, −25.40% | −8.85%, −10.33% |
+| One named piece | −25.17%, −24.61% | −8.50%, −9.47% |
+| Two pieces in distinct pools | +2.86%, +2.92% | −2.45%, +1.47% |
+
+One bare piece went from **4.69 to 3.50 µs of caller CPU per key** in the first crossover. All 16 candidate pairs used less caller CPU for both one-piece shapes. The largest median caller-CPU drift in the one-piece stock controls was 0.93%. The mixed-pool increase repeated, so the patch stays on its campaign branch. The timed fixture uses free slots throughout. An engine comparison needs both the real admission mix and measurements after pools reach steady occupancy.

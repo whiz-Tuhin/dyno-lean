@@ -125,6 +125,23 @@ def kvcr_failover_snapshot() -> dict | None:
                      "fenceAndDrain": measured["fenceAndDrainMs"],
                      "stockControlWarmReadPercent": stock_control["killToWarmReadMs"]["medianPairedPercent"]})
     followups = []
+    g2_name = "kvcr-g2-single-slot.json"
+    g2 = campaign_dashboard.read_json(campaign_dashboard.RESULTS / g2_name)
+    if (g2.get("kind") == "kvcr-g2-single-slot" and g2.get("leanVerdict", {}).get("status") == "accepted"
+            and set(g2.get("crossovers", {})) == {"primary", "repeat"}):
+        primary = g2["crossovers"]["primary"]["summary"]["comparison"]
+        repeat = g2["crossovers"]["repeat"]["summary"]["comparison"]
+        cpu = "depositCallerCpuNsPerKey"
+        wall = "depositCompletionWallNsPerKey"
+        measured = primary["bare"][cpu]
+        followups.append({"title": "Single-piece G2 deposit", "stage": "Public deposit caller CPU per key",
+                          "unit": "µs", "stock": measured["stock"] / 1000,
+                          "candidate": measured["candidate"] / 1000, "change": measured["pairedPercent"],
+                          "note": f"Bare repeat {repeat['bare'][cpu]['pairedPercent']:+.1f}% caller CPU. "
+                                  f"Local NIXL completion {primary['bare'][wall]['pairedPercent']:+.1f}% and "
+                                  f"{repeat['bare'][wall]['pairedPercent']:+.1f}%. "
+                                  "128 keys per batch, free G2 slots. Serving remains unmeasured.",
+                          **recorded_receipt(g2_name)})
     adoption_name = "kvcr-guard-failover-layout-cache.json"
     adoption = campaign_dashboard.read_json(campaign_dashboard.RESULTS / adoption_name)
     if adoption.get("leanVerdict", {}).get("status") == "accepted":

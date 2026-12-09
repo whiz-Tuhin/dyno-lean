@@ -2,7 +2,7 @@
 
 The existing desk campaign now takes one registered local check from this portfolio after ready serving work and before a new component optimization round. Each check retains its input revision or hashes and an independently produced receipt. A replay, a CPU fixture, analysis of an archived hardware run, and a new hardware measurement each support different claims.
 
-The [KVCR recovery campaign](KVCR-CAMPAIGN.md) also runs directly against KVCR's repository. It covers recovery correctness and CPU cost alongside the Dynamo Mocker integration checks.
+The [KVCR campaign](KVCR-CAMPAIGN.md) also runs directly against KVCR's repository. It covers recovery, peer transfers, G2 deposits, and G3 reads alongside the Dynamo Mocker integration checks. The registered KVCR check replays the archived G2 allocation cases in Lean and recomputes the resulting benchmark summaries from raw timings.
 
 ## Where to improve
 

@@ -14,7 +14,7 @@ import sys
 import tempfile
 from typing import Any
 
-from . import generated_kvcr_journal
+from . import generated_kvcr_journal, kvcr_g2_single_slot
 
 
 def _result(status: str, scope: str, summary: str, metrics: dict, sources: list[str], revisions: dict):
@@ -145,6 +145,46 @@ def _kvcr_guard_wake_check(root: Path) -> dict:
     return {"status": "completed" if verdict.get("status") == "accepted" else "failed", "verdict": verdict}
 
 
+def _kvcr_g2_check(root: Path) -> dict:
+    lean = root / ".lake/build/bin/dyno-lean"
+    if not lean.is_file():
+        return {"status": "unavailable", "reason": "Lean checker is missing"}
+    results = root / "experiments/results"
+    try:
+        receipt = json.loads((results / "kvcr-g2-single-slot.json").read_bytes())
+        archive = (results / "kvcr-g2-single-slot-raw.json.gz").read_bytes()
+        if receipt["kind"] != "kvcr-g2-single-slot" or hashlib.sha256(archive).hexdigest() != receipt["rawSha256"]:
+            raise ValueError("KVCR G2 receipt kind or archive digest changed")
+        raw = json.loads(gzip.decompress(archive))
+        counts = {}
+        with tempfile.TemporaryDirectory(prefix="dyno-lean-portfolio-g2-") as directory:
+            replay = Path(directory) / "replay.json"
+            for name, run in raw.items():
+                crossover = receipt["crossovers"][name]
+                if run["sources"] != receipt["sources"] or run["cpus"] != crossover["cpus"]:
+                    raise ValueError("KVCR G2 source or CPU pin changed")
+                if any(len(pairs) != crossover["pairsPerGroup"] for pairs in run["runs"].values()):
+                    raise ValueError("KVCR G2 pair count changed")
+                summary = {
+                    kind: kvcr_g2_single_slot.summarize(pairs, run["allocationCallsPerSample"], run["keysPerBatch"])
+                    for kind, pairs in run["runs"].items()
+                }
+                if summary != crossover["summary"]:
+                    raise ValueError("KVCR G2 summaries disagree with raw timings")
+                replay.write_text(json.dumps(run["replay"]))
+                trial = subprocess.run([str(lean), "check-kvcr-g2-allocation", str(replay)],
+                                       capture_output=True, check=True, timeout=10)
+                verdict = json.loads(trial.stdout)
+                if verdict["status"] != "accepted" or verdict != receipt["leanVerdict"]:
+                    raise ValueError("KVCR G2 Lean replay changed")
+                counts[name] = verdict["details"]["casesPerArm"]
+        if set(counts) != set(receipt["crossovers"]) or set(counts) != {"primary", "repeat"}:
+            raise ValueError("KVCR G2 crossover missing")
+    except (OSError, EOFError, KeyError, TypeError, ValueError, ZeroDivisionError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": str(error)}
+    return {"status": "completed", "casesPerArm": counts}
+
+
 def run_kvcr(workspace: Path) -> dict[str, Any]:
     """Run Mocker KVCR ownership replays and the native journal witness when available."""
     root = _project_root(workspace)
@@ -238,6 +278,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     wake = _kvcr_guard_wake_check(root)
     if wake["status"] == "failed":
         failures.append("Native KVCR Guard wake witness failed")
+    g2_allocation = _kvcr_g2_check(root)
+    if g2_allocation["status"] == "failed":
+        failures.append("Archived KVCR G2 allocation comparison failed")
     completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
     metrics = {
         "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
@@ -254,6 +297,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "native_peer_claims": peer_claims,
         "checked_nvme_depth_archive": nvme,
         "native_guard_wake": wake,
+        "checked_g2_allocation_archive": g2_allocation,
         "test_failures": failures,
     }
     return _result(
