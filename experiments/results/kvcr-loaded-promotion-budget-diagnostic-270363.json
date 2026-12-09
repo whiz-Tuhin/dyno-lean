@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-loaded-promotion-budget-diagnostic",
+  "slurmJobId": "270363",
+  "offeredRps": 96,
+  "limit": 2,
+  "sourcePromotionTraceJobId": "270223",
+  "qualificationFailure": "Output token digests or the matched study order changed",
+  "rounds": [
+    {
+      "round": "control-1",
+      "arm": "control",
+      "primaryBytes": 134217728,
+      "offered": 120,
+      "errors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 8910798848,
+        "externalPromptTokens": 12544,
+        "localRestoredBlocks": 1214,
+        "computedPromptTokens": 73216,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 172,
+        "successfulVllmPromotions": 172,
+        "successfulKvcrDeliveries": 172
+      }
+    },
+    {
+      "round": "control-2",
+      "arm": "control",
+      "primaryBytes": 134217728,
+      "offered": 120,
+      "errors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 8074035200,
+        "externalPromptTokens": 14848,
+        "localRestoredBlocks": 1100,
+        "computedPromptTokens": 70912,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 169,
+        "successfulVllmPromotions": 169,
+        "successfulKvcrDeliveries": 169
+      }
+    },
+    {
+      "round": "control-3",
+      "arm": "control",
+      "primaryBytes": 134217728,
+      "offered": 120,
+      "errors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 7633633280,
+        "externalPromptTokens": 16128,
+        "localRestoredBlocks": 1040,
+        "computedPromptTokens": 69632,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 159,
+        "successfulVllmPromotions": 155,
+        "successfulKvcrDeliveries": 155
+      }
+    },
+    {
+      "round": "bounded-4",
+      "arm": "bounded",
+      "primaryBytes": 134217728,
+      "offered": 120,
+      "errors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 6752829440,
+        "externalPromptTokens": 21376,
+        "localRestoredBlocks": 920,
+        "computedPromptTokens": 64384,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 125,
+        "successfulVllmPromotions": 139,
+        "successfulKvcrDeliveries": 139
+      }
+    },
+    {
+      "round": "bounded-5",
+      "arm": "bounded",
+      "primaryBytes": 134217728,
+      "offered": 120,
+      "errors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 7310671872,
+        "externalPromptTokens": 21248,
+        "localRestoredBlocks": 996,
+        "computedPromptTokens": 64512,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 110,
+        "successfulVllmPromotions": 148,
+        "successfulKvcrDeliveries": 148
+      }
+    },
+    {
+      "round": "control-6",
+      "arm": "control",
+      "primaryBytes": 134217728,
+      "offered": 120,
+      "errors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 12742295552,
+        "externalPromptTokens": 1536,
+        "localRestoredBlocks": 1736,
+        "computedPromptTokens": 84224,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 223,
+        "successfulVllmPromotions": 243,
+        "successfulKvcrDeliveries": 243
+      }
+    }
+  ],
+  "pairs": [
+    {
+      "controlRound": "control-1",
+      "comparisonRound": "control-2",
+      "differentOutputs": [
+        {
+          "ordinal": 97,
+          "prefixTokens": 768,
+          "controlOutputIds": [
+            11,
+            220
+          ],
+          "comparisonOutputIds": [
+            11,
+            6326
+          ]
+        }
+      ]
+    },
+    {
+      "controlRound": "control-3",
+      "comparisonRound": "bounded-4",
+      "differentOutputs": [
+        {
+          "ordinal": 97,
+          "prefixTokens": 768,
+          "controlOutputIds": [
+            11,
+            6326
+          ],
+          "comparisonOutputIds": [
+            11,
+            220
+          ]
+        }
+      ]
+    },
+    {
+      "controlRound": "control-6",
+      "comparisonRound": "bounded-5",
+      "differentOutputs": [
+        {
+          "ordinal": 33,
+          "prefixTokens": 1024,
+          "controlOutputIds": [
+            13,
+            17
+          ],
+          "comparisonOutputIds": [
+            13,
+            715
+          ]
+        },
+        {
+          "ordinal": 97,
+          "prefixTokens": 768,
+          "controlOutputIds": [
+            11,
+            6326
+          ],
+          "comparisonOutputIds": [
+            11,
+            220
+          ]
+        }
+      ]
+    }
+  ],
+  "nativeArchiveSha256": "677990db7b1cf01209cc190ab90cfeeaa973c3b102e9644fe279c5846485ba9c",
+  "inputManifestSha256": "5c331e2ceabedefa2ddd58751c06d7de364b1dc78c3a551de9eae5c2315ae224"
+}

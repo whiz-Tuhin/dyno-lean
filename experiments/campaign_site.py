@@ -2248,6 +2248,12 @@ def snapshot(state: Path) -> dict:
                     diagnostic = {}
                 if diagnostic.get("slurmJobId") == job["jobId"]:
                     row["diagnostic"] = diagnostic
+                    native = {item["round"]: item["native"]["localRestoredBlocks"] for item in diagnostic["rounds"]}
+                    pairs = diagnostic["pairs"]
+                    if all(not item["errors"] for item in diagnostic["rounds"]) and any(pair["differentOutputs"] for pair in pairs):
+                        status = "All offers completed · exact outputs differed"
+                        if all(native[pair["comparisonRound"]] < native[pair["controlRound"]] for pair in pairs[1:]):
+                            status += " · fewer KVCR blocks copied in both run orders"
             elif descriptor.get("reason") == "The native worker did not retain the full priming and churn ledger":
                 status = "The warm cache did not retain every priming block"
                 name = f"kvcr-loaded-priming-diagnostic-{job['jobId']}.json"
