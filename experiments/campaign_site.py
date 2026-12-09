@@ -9,6 +9,8 @@ import json
 from math import isfinite
 from pathlib import Path
 from statistics import median
+import subprocess
+import sys
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -32,6 +34,7 @@ from .collect_glm_nixl_native_drain import (
     WIDE_POOL_TRACKER as GLM_WIDE_POOL_OVERLAP,
 )
 from .collect_cohort_readiness import NAME as COHORT_READINESS
+from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_sglang_graph_smoke import COMPACT_SERVING_PREFIX as SGLANG_COMPACT_SERVING
 from .collect_sglang_graph_smoke import PREFIX as SGLANG_GRAPH
@@ -104,7 +107,7 @@ def recorded_receipt(name: str) -> dict:
     return {"receiptUrl": f"{RECEIPT_ROOT}/{name}"} if (campaign_dashboard.RESULTS / name).is_file() else {}
 
 
-def kvcr_journal_snapshot() -> dict | None:
+def kvcr_journal_snapshot(state: Path) -> dict | None:
     name = "kvcr-journal-single-view.json"
     receipt = campaign_dashboard.read_json(campaign_dashboard.RESULTS / name)
     if (not isinstance(receipt, dict) or receipt.get("schemaVersion") != 1
@@ -132,7 +135,25 @@ def kvcr_journal_snapshot() -> dict | None:
         rows.append({"label": label, "pairs": pair_count,
                      "bursts": {metric: arms[0][metric] for metric in metrics},
                      "single": {metric: arms[1][metric] for metric in metrics}})
-    return {"rows": rows, **recorded_receipt(name)}
+    native = None
+    if job := cluster_job(state, f"{KVCR_ARM64}.json"):
+        native = {"jobId": job["jobId"], "state": job["state"]}
+        receipt_name = f"{KVCR_ARM64}-{job['jobId']}.json"
+        details = campaign_dashboard.read_json(state / f"{KVCR_ARM64}.json")
+        arm64 = {}
+        if details.get("collection") == "checked":
+            result = state / KVCR_ARM64 / job["jobId"] / "result.json"
+            if result.is_file():
+                payload = result.read_bytes()
+                if hashlib.sha256(payload).hexdigest() == details.get("resultSha256"):
+                    arm64 = json.loads(payload)
+        if (arm64.get("kind"), arm64.get("architecture"), arm64.get("edgeParity")) == (KVCR_ARM64, "aarch64", True):
+            native.update(rows=[{"label": label, "bursts": arm64["runs"][key]["burstsOf64"],
+                                 "single": arm64["runs"][key]["oneFrameAtATime"]}
+                                for key, label in (("aligned", "Aligned mapping"), ("aligned-repeat", "Aligned mapping repeat"),
+                                                   ("plain", "Plain mmap"), ("aligned-stock-control", "Aligned stock vs stock"))],
+                          **recorded_receipt(receipt_name))
+    return {"rows": rows, "arm64": native, **recorded_receipt(name)}
 
 
 def conditional_holdout(state: Path, order: str, prefix: str = HOLDOUT_PREFIX) -> dict | None:
@@ -1818,7 +1839,7 @@ def snapshot(state: Path) -> dict:
             "serving": serving, "component": components, "hardware": hardware,
             "slotRoutingTests": slot_routing_tests or None,
             "generatedKvTests": kv_test_counts or None,
-            "kvcrJournal": kvcr_journal_snapshot(),
+            "kvcrJournal": kvcr_journal_snapshot(state),
             "hardwarePairs": hardware_pairs[:12], "hardwareStatus": hardware_status,
             "portfolio": portfolio, "review": review, "handoffProbe": handoff or None,
             "kvContinuationGuard": guard or None,
@@ -1885,6 +1906,11 @@ def main() -> None:
     parser.add_argument("--state", type=Path, default=campaign_dashboard.DEFAULT_STATE)
     parser.add_argument("--credential", type=Path, help="owner-only Sites service credential file")
     args = parser.parse_args()
+    if args.credential:
+        try:
+            collect_kvcr_arm64(args.state)
+        except (subprocess.SubprocessError, OSError, ValueError, KeyError) as error:
+            print(f"KVCR ARM64 observation deferred ({type(error).__name__})", file=sys.stderr)
     data = snapshot(args.state)
     if args.credential:
         publish(data, args.credential)

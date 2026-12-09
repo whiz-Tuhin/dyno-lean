@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-journal-native-promotion",
+  "scope": "x86 CPU loopback with the real KVCR service, primary subprocess, Guard, NIXL UCX and exact payloads",
+  "transports": [
+    "self",
+    "tcp"
+  ],
+  "measurement": "Correctness only",
+  "casesPerArm": 2,
+  "runs": {
+    "stock": {
+      "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "sourceSha256": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+      "junitSha256": "aca7c147c32370dc3ec65f1bfb101fc7c00a100b57ecb7fcc298655a8353cf35",
+      "cases": [
+        "test_promoted_guard_serves_real_nixl_transfers[1-False]",
+        "test_promoted_guard_serves_real_nixl_transfers[2-True]"
+      ],
+      "verification": "passed"
+    },
+    "candidate": {
+      "revision": "50a18597b5254e511ba8d222076178990882c089",
+      "sourceSha256": "bf661518ef364a195a87ae2787088cb32e75a78a3c8dc29a8dcaaf129ecceea0",
+      "junitSha256": "d29cf3c5e17aebe355b3986952fa0147820af3ac74b9b766eb9cd7dbbe5db0fd",
+      "cases": [
+        "test_promoted_guard_serves_real_nixl_transfers[1-False]",
+        "test_promoted_guard_serves_real_nixl_transfers[2-True]"
+      ],
+      "verification": "passed"
+    }
+  }
+}

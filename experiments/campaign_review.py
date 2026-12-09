@@ -273,12 +273,13 @@ def review_inputs(state: Path) -> list[Path]:
         "gb300-kvcr-smoke-4081120.json",
         "gb300-kvcr-smoke-4081304.json",
         "kvcr-journal-single-view.json",
+        "kvcr-journal-native-promotion.json",
         "generated-kvcr-journal.json",
     )]
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
                     "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json",
                     "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json",
-                    "gb300-cohort-readiness-step-audit-*.json"):
+                    "gb300-cohort-readiness-step-audit-*.json", "kvcr-journal-arm64-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]

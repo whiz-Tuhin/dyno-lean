@@ -19,7 +19,6 @@ JOURNAL_FILE = "src/kvcr/service/recovery_journal.py"
 GUARD_FILE = "src/kvcr/service/guard.py"
 FRAMES = 8192
 JOURNAL_BYTES = 16384
-MAPPING_BYTES = 2 << 20
 
 
 def fixture(source):
@@ -92,10 +91,13 @@ def read_worker_line(child: subprocess.Popen, timeout: float) -> bytes:
 def sample(checkout: Path, burst: int, cpus: tuple[int, int], base_pages: bool) -> dict:
     sys.path.insert(0, str(checkout / "src"))
     from kvcr.service import recovery_journal as source
+    from kvcr.service.memmap import thp_page_size
 
     chunks = list(chunks_for(source, list(fixture(source)), burst))
+    page_bytes = os.sysconf("SC_PAGE_SIZE")
+    mapping_bytes = max(2 * JOURNAL_BYTES, page_bytes) if base_pages else thp_page_size()
     fd = os.memfd_create("dyno-lean-kvcr-journal")
-    os.ftruncate(fd, 2 * JOURNAL_BYTES if base_pages else MAPPING_BYTES)
+    os.ftruncate(fd, mapping_bytes)
     os.fchmod(fd, 0o600)
     pool = attach(source, fd)
     try:
@@ -134,7 +136,8 @@ def sample(checkout: Path, burst: int, cpus: tuple[int, int], base_pages: bool) 
                     raise RuntimeError("KVCR consumer failed the exact mirror check")
                 assert published > writer._capacity
                 assert writer._consumed.load_acquire() == writer._published.load_acquire() == published
-                return {"nsPerFrame": (int(timestamp) - begin) / FRAMES, "mapping": mapping}
+                return {"nsPerFrame": (int(timestamp) - begin) / FRAMES, "mapping": mapping,
+                        "mappingBytes": mapping_bytes}
             finally:
                 if child.poll() is None:
                     child.kill()
@@ -159,7 +162,7 @@ def compare(baseline: Path, candidate: Path, pairs: int, cpus: tuple[int, int], 
         if base_pages:
             command.append("--base-pages")
         result = json.loads(subprocess.check_output(command, text=True, timeout=40))
-        mappings.add(result["mapping"])
+        mappings.add((result["mapping"], result["mappingBytes"]))
         if len(mappings) > 1:
             raise ValueError("Both arms must use the same KVCR mapping implementation")
         return result["nsPerFrame"]
@@ -199,8 +202,10 @@ def compare(baseline: Path, candidate: Path, pairs: int, cpus: tuple[int, int], 
         }
     if stock != provenance(baseline) or patched != provenance(candidate):
         raise ValueError("KVCR journal source changed during the benchmark")
+    mapping, mapping_bytes = mappings.pop()
     return {"schemaVersion": 1, "baseline": stock, "candidate": patched, "cpus": cpus,
-            "frames": FRAMES, "journalBytes": JOURNAL_BYTES, "mapping": mappings.pop(),
+            "frames": FRAMES, "journalBytes": JOURNAL_BYTES, "mapping": mapping,
+            "mappingBytes": mapping_bytes, "systemPageBytes": os.sysconf("SC_PAGE_SIZE"),
             "pairCount": pairs, **result}
 
 

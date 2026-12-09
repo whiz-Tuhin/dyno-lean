@@ -53,12 +53,16 @@ Run the comparison from Dyno-Lean with KVCR's locked dependencies installed and 
 <kvcr-venv>/bin/python -B -m experiments.kvcr_journal_bench <stock> <candidate> --cpus 18 19
 ```
 
-Run a stock-versus-stock control by passing the stock checkout twice. `--base-pages` uses a pool smaller than a huge page and records the actual mapping type. The next deployment gate is an ARM64 repeat plus a real KVCR failover. Measure recovery duration and successful resumes while validating equivalent cache state.
+Run a stock-versus-stock control by passing the stock checkout twice. `--base-pages` uses a pool smaller than a huge page and records the actual mapping type. The aligned run sizes its mapping from Linux's reported huge page size, which can vary with the base page size.
+
+The stock and candidate also passed KVCR's two existing real-process failover tests. The test kills its primary, waits for Guard promotion, checks the expected hit and miss, then verifies exact bytes in a real NIXL UCX read. Both one-pool and two-pool cases passed over loopback on x86. This validates the recovery path for those fixtures. Failover latency and serving goodput remain open. [Native failover receipt](results/kvcr-journal-native-promotion.json)
+
+The [ARM64 launcher](ops/kvcr-journal-arm64.sbatch) uses the same source revisions and hash-locked wheels, on one Vera Rubin host. It reruns the edge checks, compares stock with stock, repeats the aligned pair on separate physical cores, and checks the base mapping. [Running job and checked results](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/lean#kvcr)
 
 ## Next experiments
 
 | Experiment | What Dyno-Lean checks | What we measure |
 | --- | --- | --- |
-| ARM64 and native failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
+| Serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | Recovery batches yield to pending control commands. A notified guard cannot miss committed work when it goes to sleep. | Publish-to-mirror delay and guard CPU at idle, with single arrivals, and in bursts. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |
