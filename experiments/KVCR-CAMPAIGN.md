@@ -70,10 +70,48 @@ Rhea job `264243` used the same source revisions and hash-locked wheels in a pre
 
 The primary aligned run went from 3,772 to 3,092 ns/frame in bursts. The test exercises recovery CPU work. It leaves model-serving goodput and the time until a real request can resume for a separate failover experiment. [ARM64 launcher](ops/kvcr-journal-arm64.sbatch) · [Raw benchmark pairs](results/kvcr-journal-arm64-264243.json) · [Live dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/lean#kvcr)
 
+## What a peer sees after the primary dies
+
+KVCR has to do three things before another worker can read a warm block. It confirms the primary has died, finishes reading committed journal records, then builds the live index and starts the backup agent. A faster journal only helps the part where there are unread records.
+
+```mermaid
+sequenceDiagram
+    participant P as Primary KVCR process
+    participant G as KVCR Guard
+    participant R as Peer with a registered buffer
+    P->>G: Deposit 8,192 distinct host blocks
+    Note over P,G: Kill the primary with SIGKILL
+    G->>G: Confirm death and drain outstanding journal records
+    G->>G: Adopt the recovered blocks and start the backup
+    R->>G: Request the final committed block
+    G-->>R: Deliver its 4 KiB through NIXL UCX
+```
+
+The [runner](kvcr_guard_failover.py) uses actual KVCR deposits, the real Guard, and a real NIXL UCX loopback transfer. It pre-registers the destination before the kill and issues the read on the Guard's serving event. The peer starts with a sentinel in its destination. After timing ends, the harness checks every committed key, the absence of an extra key, and the exact transferred payload. The caught-up arm waits for the journal reader to reach the writer. The full-backlog arm deliberately holds the background mirror before the kill and leaves the production promotion drain active. These scenarios bracket two journal states and do not estimate how often either occurs in production.
+
+[The Lean checker](../DynamoVerification/KvcrGuardFailover.lean) reads the observed events and returned bytes. It requires death before recovery, adoption before serving, and serving before a successful peer read. It checks the expected journal cursor relationship and block count, verifies every word in the probe buffer, and rejects unmatched pair order or journal workload. Injecting an early completion timestamp, a stale word, a wrong backlog cursor, or a false hit causes rejection.
+
+| Journal at primary death | Time from kill to first verified peer read | Median paired change | Stock-versus-stock drift |
+| --- | ---: | ---: | ---: |
+| Already caught up | 105.66 → 103.66 ms | −1.51% | −1.10% |
+| All records pending | 185.30 → 174.61 ms | −5.41% | −0.88% |
+
+Each row has ten AB/BA pairs and ten stock-versus-stock pairs on the same x86 host. In the full-backlog case, the fence-and-drain phase fell from 80.94 to 68.28 ms, with a median paired improvement of 14.99%. Making the cache index available to serve still took about 72 ms. In the caught-up case, the first-read difference was close to control drift. Lean accepted 40 native candidate-comparison observations and 40 stock-control observations. [Candidate raw pairs](results/kvcr-guard-failover-single-view.json) · [Stock control](results/kvcr-guard-failover-stock-control.json)
+
+```sh
+UCX_TLS=self,tcp <kvcr-venv>/bin/python -B -m experiments.kvcr_guard_failover \
+  <stock> <candidate> --cpus 17 18 19 --output /tmp/kvcr-failover.json
+.lake/build/bin/dyno-lean check-kvcr-guard-failover /tmp/kvcr-failover.json
+```
+
+This measures recovery and one post-promotion peer read on one CPU host. A serving trial needs a real engine request, a recovering cache owner, and matched offered load to establish time to first token or goodput.
+
 ## Next experiments
 
 | Experiment | What Dyno-Lean checks | What we measure |
 | --- | --- | --- |
-| Serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
+| Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Compare the adoption phase and one verified peer read, including uniform and mixed-layout cases. |
+| Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | Recovery batches yield to pending control commands. A notified guard cannot miss committed work when it goes to sleep. | Publish-to-mirror delay and guard CPU at idle, with single arrivals, and in bursts. |
+| Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Source-lock hold time and request-to-submit p95 for real one-piece deliveries and multi-part controls. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |

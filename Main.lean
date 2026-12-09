@@ -2,6 +2,7 @@ import DynamoVerification
 import DynamoVerification.GeneratedKvRead
 import DynamoVerification.GeneratedKvcrJournal
 import DynamoVerification.GeneratedLifecycle
+import DynamoVerification.KvcrGuardFailover
 
 open Lean DynamoVerification.Artifact
 
@@ -35,6 +36,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-affinity-tail <receipt.json> | dyno-lean check-affinity-stock-observation <receipt.json>" ++
   " | dyno-lean generate-kv-read-tests <max-transfers> | dyno-lean check-generated-kv-read-tests <captures.json>" ++
   " | dyno-lean generate-kvcr-journal-tests | dyno-lean check-generated-kvcr-journal-tests <captures.json>" ++
+  " | dyno-lean check-kvcr-guard-failover <receipt.json>" ++
   " | dyno-lean generate-slot-tests <depth> | dyno-lean generate-slot-routing-tests <depth>"
 
 private def readFile (path : String) : IO (Except String String) := do
@@ -106,6 +108,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.GeneratedKvRead.checkBatch
   | ["check-generated-kvcr-journal-tests", path] =>
     return (← readArtifact path).map DynamoVerification.GeneratedKvcrJournal.checkBatch
+  | ["check-kvcr-guard-failover", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrGuardFailover.check
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap
   | ["check-native-pool-poll", path] => return (← readArtifact path).map checkNativePoolPoll
   | ["check-glm-serving-overlap", path] => return (← readArtifact path).map checkGlmServingOverlap

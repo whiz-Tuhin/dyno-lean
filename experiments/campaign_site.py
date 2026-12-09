@@ -108,6 +108,26 @@ def recorded_receipt(name: str) -> dict:
     return {"receiptUrl": f"{RECEIPT_ROOT}/{name}"} if (campaign_dashboard.RESULTS / name).is_file() else {}
 
 
+def kvcr_failover_snapshot() -> dict | None:
+    result_name = "kvcr-guard-failover-single-view.json"
+    control_name = "kvcr-guard-failover-stock-control.json"
+    result, control = (campaign_dashboard.read_json(campaign_dashboard.RESULTS / name)
+                       for name in (result_name, control_name))
+    for receipt in (result, control):
+        if (not isinstance(receipt, dict) or receipt.get("kind") != "kvcr-guard-failover"
+                or receipt.get("leanVerdict", {}).get("status") != "accepted"):
+            return None
+    runs = []
+    for profile, label in (("caught-up", "Guard caught up"), ("full-backlog", "All records pending")):
+        measured = result["runs"][profile]["metrics"]
+        stock_control = control["runs"][profile]["metrics"]
+        runs.append({"label": label, "warmRead": measured["killToWarmReadMs"],
+                     "fenceAndDrain": measured["fenceAndDrainMs"],
+                     "stockControlWarmReadPercent": stock_control["killToWarmReadMs"]["medianPairedPercent"]})
+    return {"blocks": result["blocks"], "pairsPerProfile": result["pairCount"], "runs": runs,
+            "controlUrl": f"{RECEIPT_ROOT}/{control_name}", **recorded_receipt(result_name)}
+
+
 def kvcr_journal_snapshot(state: Path) -> dict | None:
     name = "kvcr-journal-single-view.json"
     receipt = campaign_dashboard.read_json(campaign_dashboard.RESULTS / name)
@@ -154,7 +174,7 @@ def kvcr_journal_snapshot(state: Path) -> dict | None:
                                 for key, label in (("aligned", "Aligned mapping"), ("aligned-repeat", "Aligned mapping repeat"),
                                                    ("plain", "Plain mmap"), ("aligned-stock-control", "Aligned stock vs stock"))],
                           **recorded_receipt(receipt_name))
-    return {"rows": rows, "arm64": native, **recorded_receipt(name)}
+    return {"rows": rows, "arm64": native, "failover": kvcr_failover_snapshot(), **recorded_receipt(name)}
 
 
 def conditional_holdout(state: Path, order: str, prefix: str = HOLDOUT_PREFIX) -> dict | None:

@@ -278,6 +278,8 @@ def review_inputs(state: Path) -> list[Path]:
         "vera-rubin-agentx-primer-reference-1509346.json",
         "kvcr-journal-single-view.json",
         "kvcr-journal-native-promotion.json",
+        "kvcr-guard-failover-single-view.json",
+        "kvcr-guard-failover-stock-control.json",
         "generated-kvcr-journal.json",
     )]
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
@@ -383,6 +385,10 @@ def receipt_summary(path: Path) -> dict:
         }
         if "rejectedBoundedCursor" in record:
             summary["rejectedBoundedCursor"] = record["rejectedBoundedCursor"]
+    if record.get("kind") == "kvcr-guard-failover":
+        summary.update(blocks=record["blocks"], pairsPerProfile=record["pairCount"],
+                       profiles={name: run["metrics"] for name, run in record["runs"].items()},
+                       leanVerdict=record["leanVerdict"]["status"])
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
                        workspaceFixtureVerdict=record.get("workspaceFixtureVerdict"),
