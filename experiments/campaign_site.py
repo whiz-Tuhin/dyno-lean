@@ -2237,6 +2237,13 @@ def snapshot(state: Path) -> dict:
             else:
                 status = "The loaded comparison did not pass its evidence checks"
                 name = f"kvcr-loaded-response-diagnostic-{job['jobId']}.json"
+                if capacity and descriptor.get("reason") == "Output token digests or the matched study order changed":
+                    diagnostic = campaign_dashboard.read_json(campaign_dashboard.RESULTS / name)
+                    if diagnostic.get("slurmJobId") == job["jobId"]:
+                        row["diagnostic"] = diagnostic
+                        pairs = diagnostic.get("digestComparisons", [])
+                        if pairs and pairs[0].get("differentOutputDigests"):
+                            status = "All offers completed · output digests differed even between stock runs"
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
     for track, title in ((KVCR_RETURNING, "Rhea KVCR returning-turn restore"),
                          (KVCR_SELECTIVE, "Rhea KVCR selective restore")):

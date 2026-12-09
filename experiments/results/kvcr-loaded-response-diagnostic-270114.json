@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-loaded-response-diagnostic",
+  "slurmJobId": "270114",
+  "offeredRps": 96,
+  "scope": "Stock primary host staging size crossover",
+  "qualificationFailure": "Output token digests or the matched study order changed",
+  "nativeArchiveSha256": "536a2804e01204aadca8f22b794c1b15946725a7498e7daabbca753a6c6bebde",
+  "inputManifestSha256": "cb530cf271b96c76e2ea6d5013ebb9d3a305ccac701aabbcce818f8528525c4c",
+  "rounds": [
+    {
+      "round": "control-1",
+      "primaryBytes": 134217728,
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "timingOnlySloQualified": 107,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 8940158976,
+      "externalPromptTokens": 9472,
+      "localRestoredBlocks": 1218,
+      "computedPromptTokens": 76288,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 207,
+      "successfulVllmPromotions": 169,
+      "successfulKvcrDeliveries": 169
+    },
+    {
+      "round": "control-2",
+      "primaryBytes": 134217728,
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "timingOnlySloQualified": 113,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 10540285952,
+      "externalPromptTokens": 5120,
+      "localRestoredBlocks": 1436,
+      "computedPromptTokens": 80640,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 221,
+      "successfulVllmPromotions": 202,
+      "successfulKvcrDeliveries": 202
+    },
+    {
+      "round": "control-3",
+      "primaryBytes": 134217728,
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "timingOnlySloQualified": 111,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 10437525504,
+      "externalPromptTokens": 5888,
+      "localRestoredBlocks": 1422,
+      "computedPromptTokens": 79872,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 178,
+      "successfulVllmPromotions": 180,
+      "successfulKvcrDeliveries": 180
+    },
+    {
+      "round": "large-4",
+      "primaryBytes": 469762048,
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "timingOnlySloQualified": 120,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 9277800448,
+      "externalPromptTokens": 80896,
+      "localRestoredBlocks": 1264,
+      "computedPromptTokens": 4864,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 2,
+      "successfulVllmPromotions": 120,
+      "successfulKvcrDeliveries": 120
+    },
+    {
+      "round": "large-5",
+      "primaryBytes": 469762048,
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "timingOnlySloQualified": 120,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 9395240960,
+      "externalPromptTokens": 81920,
+      "localRestoredBlocks": 1280,
+      "computedPromptTokens": 3840,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 0,
+      "successfulVllmPromotions": 120,
+      "successfulKvcrDeliveries": 120
+    },
+    {
+      "round": "control-6",
+      "primaryBytes": 134217728,
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "timingOnlySloQualified": 114,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 12125732864,
+      "externalPromptTokens": 5120,
+      "localRestoredBlocks": 1652,
+      "computedPromptTokens": 80640,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 206,
+      "successfulVllmPromotions": 236,
+      "successfulKvcrDeliveries": 236
+    }
+  ],
+  "digestComparisons": [
+    {
+      "controlRound": "control-1",
+      "comparisonRound": "control-2",
+      "differentOutputDigests": [
+        {
+          "ordinal": 33,
+          "prefixTokens": 1024
+        }
+      ]
+    },
+    {
+      "controlRound": "control-3",
+      "comparisonRound": "large-4",
+      "differentOutputDigests": [
+        {
+          "ordinal": 97,
+          "prefixTokens": 768
+        }
+      ]
+    },
+    {
+      "controlRound": "control-6",
+      "comparisonRound": "large-5",
+      "differentOutputDigests": [
+        {
+          "ordinal": 33,
+          "prefixTokens": 1024
+        },
+        {
+          "ordinal": 97,
+          "prefixTokens": 768
+        }
+      ]
+    }
+  ],
+  "bothLargeOutputLedgersMatch": true
+}

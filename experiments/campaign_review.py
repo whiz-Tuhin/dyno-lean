@@ -569,11 +569,13 @@ def receipt_summary(path: Path) -> dict:
                                        for row in record["rounds"]]
     if record.get("kind") in ("kvcr-loaded-priming-diagnostic", "kvcr-loaded-response-diagnostic"):
         summary.update(offeredRps=record["offeredRps"], qualificationFailure=record["qualificationFailure"],
-                       rounds=[{key: row[key] for key in ("round", "primingAllocatedBlocks", "expectedPrimingBlocks",
+                       rounds=[{key: row[key] for key in ("round", "primaryBytes", "primingAllocatedBlocks", "expectedPrimingBlocks",
                                                          "localRestoredBlocks", "externalPromptTokens",
                                                          "promotionAllocationFailures", "successfulVllmPromotions",
                                                          "successfulKvcrDeliveries", "errors") if key in row}
                                for row in record["rounds"]])
+        if "digestComparisons" in record:
+            summary["digestComparisons"] = record["digestComparisons"]
     if record.get("kind") == "kvcr-serving-pressure-qualification":
         summary.update({key: record[key] for key in ("scope", "profiles", "negativeControls")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":
