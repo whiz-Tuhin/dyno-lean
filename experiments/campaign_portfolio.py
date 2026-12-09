@@ -100,6 +100,10 @@ def check_digest(track: str) -> str:
                        "experiments/results/kvcr-g2-mixed-pressure.json", "experiments/results/kvcr-g2-mixed-pressure-raw.json.gz",
                        "experiments/kvcr_serving_pressure.py", "experiments/results/kvcr-serving-pressure-qualification.json",
                        "experiments/results/kvcr-serving-pressure-qualification-raw.json.gz",
+                       "experiments/collect_kvcr_engine_calibration.py", "experiments/kvcr_engine_calibration.py",
+                       "experiments/results/kvcr-serving-arm64-preflight-268790.json",
+                       "experiments/results/kvcr-engine-calibration-269310.json",
+                       "experiments/results/kvcr-engine-calibration-269310-raw.tar.gz",
                        "DynamoVerification/KvcrNvmeQueueDepth.lean", "experiments/results/kvcr-g3-nvme-depth.json",
                        "experiments/results/kvcr-g3-nvme-depth-ledgers.jsonl.gz"):
             digest.update((ROOT / source).read_bytes())

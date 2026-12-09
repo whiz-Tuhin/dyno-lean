@@ -427,3 +427,13 @@ Job `269310` passed both profiles on Vera Rubin. The two runs returned matching 
 Rhea jobs `269436` and `269437` compare the claim-safe parent `8e8fb55` with the allocator candidate `ed176a9`. They run opposite arm orders on separate allocations. The first job starts with two parent runs to measure same-build variation. Each round starts fresh, fills 32 G2 slots, and sends 256 fixed offers at 32 requests/s. It uses the calibrated Dynamo and vLLM stack with the same Qwen3-0.6B checkpoint. Key-history logging is off for timing. The timed runs still record native cache occupancy and write volume to detect a change in the work each variant performs. [Launcher](ops/kvcr-serving-arm64/calibrate.sbatch) · [Live dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/)
 
 The collector matches the request and ordered output-token digests across all rounds. Lean checks that every scheduled offer completes with the required token count and tallies requests that deliver a first token within 500 ms and finish within 1 second. The report includes p90 first-token and completion times and SLO-qualified requests per allocated GPU-second. The run uses one GPU of a four-GPU allocation. This controlled allocator experiment precedes an AgentX or AgentPerf v2 workload.
+
+Both crossovers finished. Every round recorded **3,070 G2 fills and 22,533,898,240 bytes written** in the measured window. All **2,560 offers** met both latency limits. The request bytes and the ordered output-token IDs matched across both allocations.
+
+| Comparison | First-token p90 change | Completion p90 change | Qualified goodput change |
+| --- | ---: | ---: | ---: |
+| Parent to candidate, ABBA `269436` | +0.04% | −0.28% | −0.03% |
+| Parent to candidate, BAAB `269437` | +0.41% | +0.53% | −0.001% |
+| Same parent build on `269436` | +2.91% | +2.84% | +0.002% |
+
+Latency changes are smaller than the measured same-build drift, and qualified goodput stayed about 8.01 requests per allocated GPU-second. The allocator's measured CPU savings remain a component result. At this load both builds meet the targets for every offer, so the experiment leaves the maximum sustainable load open. The returning-turn experiment targets a different cost by measuring when a cache restore saves enough prefill to improve first-token latency. [ABBA receipt](results/kvcr-engine-timed-269436.json) · [ABBA raw runs](results/kvcr-engine-timed-269436-raw.tar.gz) · [BAAB receipt](results/kvcr-engine-timed-269437.json) · [BAAB raw runs](results/kvcr-engine-timed-269437-raw.tar.gz)

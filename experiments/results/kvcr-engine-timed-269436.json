@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-engine-timed",
+  "slurmJobId": "269436",
+  "mode": "abba",
+  "runtimeJobId": "268790",
+  "calibrationJobId": "269310",
+  "allocatedGpuCount": 4,
+  "observedGpuCount": 1,
+  "offeredRps": 32,
+  "offersPerRound": 256,
+  "ttftSloNs": 500000000,
+  "responseSloNs": 1000000000,
+  "sameBuildControl": {
+    "parentRound": 1,
+    "comparisonRound": 2,
+    "candidateChangePercent": {
+      "offerTtftP90Ms": 2.908738126226429,
+      "offerCompletionP90Ms": 2.8366284621068605,
+      "goodputPerAllocatedGpuSecond": 0.0017808173457645182
+    }
+  },
+  "pairs": [
+    {
+      "parentRound": 3,
+      "comparisonRound": 4,
+      "candidateChangePercent": {
+        "offerTtftP90Ms": -2.550499824862762,
+        "offerCompletionP90Ms": -2.7164854024027574,
+        "goodputPerAllocatedGpuSecond": -0.00030706913144440406
+      }
+    },
+    {
+      "parentRound": 6,
+      "comparisonRound": 5,
+      "candidateChangePercent": {
+        "offerTtftP90Ms": 2.6248010813402223,
+        "offerCompletionP90Ms": 2.1515864740477397,
+        "goodputPerAllocatedGpuSecond": -0.06194747362128217
+      }
+    }
+  ],
+  "medianPairedChangePercent": {
+    "offerTtftP90Ms": 0.037150628238730166,
+    "offerCompletionP90Ms": -0.2824494641775088,
+    "goodputPerAllocatedGpuSecond": -0.031127271376363286
+  },
+  "exactOutputLedgersMatched": true,
+  "matchedNativeWrites": true,
+  "rounds": [
+    {
+      "qualified": 256,
+      "offerTtftP90Ms": 23.539589,
+      "offerCompletionP90Ms": 23.833717,
+      "goodputPerAllocatedGpuSecond": 8.009830802758348,
+      "nativeG2FillBlocks": 3070,
+      "nativeTierWriteBytes": 22533898240,
+      "leanVerdict": {
+        "details": {
+          "offered": 256,
+          "qualified": 256
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 256,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "arm": "parent",
+      "round": 1
+    },
+    {
+      "qualified": 256,
+      "offerTtftP90Ms": 24.224294,
+      "offerCompletionP90Ms": 24.509791,
+      "goodputPerAllocatedGpuSecond": 8.00997344321465,
+      "nativeG2FillBlocks": 3070,
+      "nativeTierWriteBytes": 22533898240,
+      "leanVerdict": {
+        "details": {
+          "offered": 256,
+          "qualified": 256
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 256,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "arm": "parent",
+      "round": 2
+    },
+    {
+      "qualified": 256,
+      "offerTtftP90Ms": 24.278104,
+      "offerCompletionP90Ms": 24.570756,
+      "goodputPerAllocatedGpuSecond": 8.009979522348429,
+      "nativeG2FillBlocks": 3070,
+      "nativeTierWriteBytes": 22533898240,
+      "leanVerdict": {
+        "details": {
+          "offered": 256,
+          "qualified": 256
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 256,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "arm": "parent",
+      "round": 3
+    },
+    {
+      "qualified": 256,
+      "offerTtftP90Ms": 23.658891,
+      "offerCompletionP90Ms": 23.903295,
+      "goodputPerAllocatedGpuSecond": 8.009954926173881,
+      "nativeG2FillBlocks": 3070,
+      "nativeTierWriteBytes": 22533898240,
+      "leanVerdict": {
+        "details": {
+          "offered": 256,
+          "qualified": 256
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 256,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "arm": "candidate",
+      "round": 4
+    },
+    {
+      "qualified": 256,
+      "offerTtftP90Ms": 24.346598,
+      "offerCompletionP90Ms": 24.596914,
+      "goodputPerAllocatedGpuSecond": 8.005624664828341,
+      "nativeG2FillBlocks": 3070,
+      "nativeTierWriteBytes": 22533898240,
+      "leanVerdict": {
+        "details": {
+          "offered": 256,
+          "qualified": 256
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 256,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "arm": "candidate",
+      "round": 5
+    },
+    {
+      "qualified": 256,
+      "offerTtftP90Ms": 23.723893,
+      "offerCompletionP90Ms": 24.078837,
+      "goodputPerAllocatedGpuSecond": 8.010587021110153,
+      "nativeG2FillBlocks": 3070,
+      "nativeTierWriteBytes": 22533898240,
+      "leanVerdict": {
+        "details": {
+          "offered": 256,
+          "qualified": 256
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 256,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "arm": "parent",
+      "round": 6
+    }
+  ],
+  "nativeArchiveSha256": "f9ba04a7d6aa96cc36e6f280275d03bbf6afa2a06103df2f4661c134fddcef17"
+}

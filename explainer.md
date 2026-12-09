@@ -54,6 +54,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | The hash change had different effects on AgentX throughput and latency | [Request hashing and AgentX](#example-3-does-cheaper-request-hashing-help-on-gb300) |
 | We checked the queue's behavior at a deadline and learned why controls matter | [Deadline and dispatch](#example-1-what-happens-when-a-slot-opens-at-a-deadline) · [Testing two changes together](#example-4-do-two-individually-measured-changes-work-well-together) |
 | Several hardware paths now have receipts for real work | [KV handoff and peer reuse](#kv-handoff-and-peer-reuse) · [TensorRT-LLM and Vera Rubin](#tensorrt-llm-and-vera-rubin) |
+| KVCR spent less CPU allocating cache slots under eviction | [How do we know KVCR had to evict?](#how-do-we-know-kvcr-had-to-evict) |
 | The portfolio checked shared-link limits, cache ownership and tool retries | [Related system checks](#related-system-checks) |
 | You want to learn Lean and apply it with AI agents | [Math exercises](LEARN-LEAN.md#2-lean-in-mathematics) · [Capacity lab](LEARN-LEAN.md#5-estimate-the-room-for-improvement) · [Agent experiment loop](LEARN-LEAN.md#6-use-agents-to-explore-and-keep-the-experiment-fixed) |
 
@@ -450,6 +451,33 @@ flowchart TD
 **What Lean contributed.** The qualification numbers come from native request, worker-role and counter checks. Lean's request and attempt rules are used in the comparative runs that build on these paths. The smoke answers whether real data moved, which is a prerequisite for testing how much time or recomputation it saves. [NIXL receipt](experiments/results/gb300-nixl-smoke-4081466.json) · [KVCR receipt](experiments/results/gb300-kvcr-smoke-4081304.json)
 
 KVCR also has its own recovery tests. Think of the journal as a list of cache changes and the Guard as the standby that copies that list. It checks the list every millisecond while a worker owns the pool. We measured what happens when the writer rings a Linux notification counter after adding a record. Lean generated a schedule in which a writer decides it can skip the signal just as the Guard finishes its last check. The real journal replay showed that the new record had arrived while the Guard's notification probe still saw nothing. The matched CPU experiment measures how much sooner the Guard can copy that record with a signal. [Sequence diagram and results](experiments/KVCR-CAMPAIGN.md#waking-the-recovery-guard)
+
+## How do we know KVCR had to evict?
+
+While a model reads a prompt, it computes attention state that it can reuse the next time it sees that prefix. KV Cache Runner can keep a copy in host memory. We call this part of the cache G2. Think of it as a shelf with 32 slots. To add a block to a full shelf, the allocator must find a slot it can safely reuse. If something is still reading from a slot, KVCR has to protect it.
+
+```mermaid
+flowchart LR
+    P[New prompt creates cache blocks] --> S{G2 has a free slot}
+    S -->|Yes| A[Store in the free slot]
+    S -->|No| V[Find a victim and check for active claims]
+    V --> E[Retire the victim and store the new block]
+    A --> L[Record the admitted key]
+    E --> L
+```
+
+Imagine a shelf with two slots holding keys `A` and `B`. The trace records that KVCR retires `A`, then stores `C`. Lean can replay this from the observed starting keys and expect `B` and `C` at the end. A trace that tries to retire `Z` fails because `Z` was absent. This is stronger than checking that occupancy stayed at two. A full shelf can also stay untouched throughout the test.
+
+On Rubin, Lean replayed the native key records and reconciled them with snapshots of the worker's occupancy. With spare capacity, 144 admissions caused zero evictions. With 32 slots and sustained pressure, 162 admissions caused 162 removals. Now the timed comparison can exercise the allocation path with the expensive history logging off. A separate checker verifies that every offered request completed and applies the same time limits to both builds. It takes the timing values from the benchmark, and the collector compares the streamed token IDs. [Calibration receipt](experiments/results/kvcr-engine-calibration-269310.json) · [Lean replay](DynamoVerification/KvcrG2Allocation.lean) · [Live timing comparison](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
+
+**Try it.** Start with `A` and `B` in two slots. You see “add `C`” and then “remove `A`”. The final occupancy looks fine. At which event should the checker reject the trace?
+
+<details>
+<summary>Answer</summary>
+
+The add temporarily requires three slots, so it fails at the first event. The checker follows every event in order. The final occupancy is a separate check.
+
+</details>
 
 ## One-turn session routing
 

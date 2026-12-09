@@ -1,5 +1,6 @@
 """Collect the real vLLM G2 calibration and check the native event windows."""
 
+import gzip
 import hashlib
 import json
 import re
@@ -17,6 +18,8 @@ from .kvcr_serving_pressure import HEX, checked, witness
 TRACKER = "kvcr-engine-calibration"
 FILES = ("history.log", "before.json", "before.prom", "after.json", "after.prom", "pressure-witness.json",
          "connector.json", "backend.txt", "warmup-offers.json", "measured-offers.json")
+NATIVE_FILES = ("inputs.sha256", "image-sha256.txt", "probe.json", "ptxas.sha256", "ptxas-version.txt",
+                "ptxas-probe.cubin", "triton-probe.json", *(f"{profile}/{file}" for profile in SLOTS for file in FILES))
 
 
 def offload_configuration(record):
@@ -97,6 +100,30 @@ def check_capture(files, runtime, input_digest, job_id):
             "profiles": results, "qualified": all(row["verdict"]["status"] == "accepted" for row in results.values())}
 
 
+def native_files(raw):
+    files = {}
+    with tarfile.open(fileobj=BytesIO(raw), mode="r:") as archive:
+        for name in NATIVE_FILES:
+            entry = archive.getmember(name)
+            if not entry.isfile() or entry.size > 4 * 1024 * 1024:
+                raise ValueError("Unexpected native calibration artifact type or size")
+            files[name] = archive.extractfile(entry).read()
+    return files
+
+
+def check_archive(results, job_id):
+    receipt = json.loads((results / f"{TRACKER}-{job_id}.json").read_bytes())
+    raw = gzip.decompress((results / f"{TRACKER}-{job_id}-raw.tar.gz").read_bytes())
+    digest = hashlib.sha256(raw).hexdigest()
+    if receipt["nativeArchiveSha256"] != digest or not re.fullmatch(r"\d+", receipt["runtimeJobId"]):
+        raise ValueError("Archived Rubin calibration changed its native data or runtime identity")
+    runtime = json.loads((results / f"{RUNTIME_TRACKER}-{receipt['runtimeJobId']}.json").read_bytes())
+    replayed = check_capture(native_files(raw), runtime, receipt["inputManifestSha256"], job_id)
+    if replayed | {"nativeArchiveSha256": digest} != receipt or not replayed["qualified"]:
+        raise ValueError("Archived Rubin calibration no longer reproduces its qualified receipt")
+    return receipt
+
+
 def collect(state):
     tracker = state / f"{TRACKER}.json"
     if not tracker.is_file():
@@ -127,16 +154,8 @@ def collect(state):
             job["tritonProbe"] = check_triton(json.loads(payload), job["assemblerSha256"])
     if status in TERMINAL:
         if status == "COMPLETED" and code == "0:0":
-            names = ["inputs.sha256", "image-sha256.txt", "probe.json", "ptxas.sha256", "ptxas-version.txt",
-                     "ptxas-probe.cubin", "triton-probe.json", *(f"{profile}/{file}" for profile in SLOTS for file in FILES)]
-            raw = subprocess.check_output([*SSH, f"cd {location} && tar cf - {' '.join(names)}"], timeout=30)
-            with tarfile.open(fileobj=BytesIO(raw), mode="r:") as archive:
-                files = {}
-                for name in names:
-                    entry = archive.getmember(name)
-                    if not entry.isfile() or entry.size > 4 * 1024 * 1024:
-                        raise ValueError("Unexpected native calibration artifact type or size")
-                    files[name] = archive.extractfile(entry).read()
+            raw = subprocess.check_output([*SSH, f"cd {location} && tar cf - {' '.join(NATIVE_FILES)}"], timeout=30)
+            files = native_files(raw)
             destination = state / TRACKER / job_id
             destination.mkdir(parents=True, exist_ok=True)
             raw_path = destination / "native.tar"
