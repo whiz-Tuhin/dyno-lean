@@ -150,7 +150,7 @@ def main():
     parser.add_argument("--input-manifest-sha256", required=True)
     parser.add_argument("--output", required=True, type=Path)
     options = parser.parse_args()
-    if not re.fullmatch(r"d+", options.job_id):
+    if not re.fullmatch(r"[0-9]+", options.job_id):
         parser.error("expected a numeric Slurm job id")
     receipt = check_capture(options.folder, options.input_manifest_sha256, options.job_id)
     with options.output.open("x") as report:

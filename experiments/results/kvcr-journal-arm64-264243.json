@@ -1,0 +1,516 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-journal-arm64",
+  "architecture": "aarch64",
+  "slurmJobId": "264243",
+  "scope": "Vera Rubin ARM64 CPU and exact KVCR recovery fixture",
+  "inputManifestSha256": "f5b0ba2ddc1a09e4ef8e39fc3d5671e4982a254a10dbe60170ef29b1cf5a0f4d",
+  "clusterResultsManifestSha256": "c319311ce9b1fe2a769978cb7bb7ee4273bfd388dd7f4a39701eeb015c4e6f3f",
+  "environment": {
+    "architecture": "aarch64",
+    "kernel": "7.0.0-2024-nvidia-bos-64k",
+    "python": "3.12.3",
+    "dependencies": {
+      "msgspec": "0.21.1",
+      "nixl": "1.5.0",
+      "nixl-cu13": "1.5.0",
+      "pyzmq": "27.2.0"
+    },
+    "bindingSha256": "8cc0e0abd677a087023e6cc2295d09a19c8d2086722fa5d9415cfe69e137d1e2",
+    "physicalCpus": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "pageBytes": 65536
+  },
+  "imageSha256": "129e810e29106f3466ccbaab3f5820f7f43d1e36303ed56a5813a0cfa5042caf",
+  "edgeParity": true,
+  "runs": {
+    "aligned-stock-control": {
+      "schemaVersion": 1,
+      "baseline": {
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "sources": {
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6"
+        }
+      },
+      "candidate": {
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "sources": {
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6"
+        }
+      },
+      "cpus": [
+        0,
+        1
+      ],
+      "frames": 8192,
+      "journalBytes": 16384,
+      "mapping": "AlignedSharedMapping",
+      "mappingBytes": 536870912,
+      "systemPageBytes": 65536,
+      "pairCount": 10,
+      "burstsOf64": {
+        "stockMedianNsPerFrame": 3777.37,
+        "candidateMedianNsPerFrame": 3773.16,
+        "medianPairedPercent": -0.13,
+        "pairsNsPerFrame": [
+          [
+            3993.84,
+            4021.11
+          ],
+          [
+            3760.51,
+            3749.95
+          ],
+          [
+            3768.7,
+            3766.04
+          ],
+          [
+            4060.58,
+            3760.29
+          ],
+          [
+            3808.79,
+            3775.55
+          ],
+          [
+            3777.96,
+            3770.76
+          ],
+          [
+            3752.58,
+            3781.57
+          ],
+          [
+            3787.49,
+            3760.69
+          ],
+          [
+            3759.85,
+            3797.8
+          ],
+          [
+            3776.79,
+            3792.63
+          ]
+        ]
+      },
+      "oneFrameAtATime": {
+        "stockMedianNsPerFrame": 5343.54,
+        "candidateMedianNsPerFrame": 5358.39,
+        "medianPairedPercent": 0.14,
+        "pairsNsPerFrame": [
+          [
+            5433.65,
+            5367.72
+          ],
+          [
+            5328.64,
+            5360.56
+          ],
+          [
+            5325.49,
+            5339.12
+          ],
+          [
+            5352.67,
+            5342.71
+          ],
+          [
+            5338.1,
+            5324.87
+          ],
+          [
+            5390.03,
+            5391.24
+          ],
+          [
+            5388.47,
+            5331.51
+          ],
+          [
+            5323.91,
+            5377.37
+          ],
+          [
+            5348.99,
+            5364.08
+          ],
+          [
+            5331.6,
+            5356.21
+          ]
+        ]
+      }
+    },
+    "aligned": {
+      "schemaVersion": 1,
+      "baseline": {
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "sources": {
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6"
+        }
+      },
+      "candidate": {
+        "revision": "50a18597b5254e511ba8d222076178990882c089",
+        "sources": {
+          "src/kvcr/service/recovery_journal.py": "bf661518ef364a195a87ae2787088cb32e75a78a3c8dc29a8dcaaf129ecceea0",
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6"
+        }
+      },
+      "cpus": [
+        0,
+        1
+      ],
+      "frames": 8192,
+      "journalBytes": 16384,
+      "mapping": "AlignedSharedMapping",
+      "mappingBytes": 536870912,
+      "systemPageBytes": 65536,
+      "pairCount": 10,
+      "burstsOf64": {
+        "stockMedianNsPerFrame": 3771.59,
+        "candidateMedianNsPerFrame": 3092.41,
+        "medianPairedPercent": -17.95,
+        "pairsNsPerFrame": [
+          [
+            3750.7,
+            3107.78
+          ],
+          [
+            3758.27,
+            3078.75
+          ],
+          [
+            3775.11,
+            3327.54
+          ],
+          [
+            3779.02,
+            3077.78
+          ],
+          [
+            3768.07,
+            3159.11
+          ],
+          [
+            3980.2,
+            3092.71
+          ],
+          [
+            3891.72,
+            3092.11
+          ],
+          [
+            3764.54,
+            3083.98
+          ],
+          [
+            3777.29,
+            3110.61
+          ],
+          [
+            3753.33,
+            3084.43
+          ]
+        ]
+      },
+      "oneFrameAtATime": {
+        "stockMedianNsPerFrame": 5359.27,
+        "candidateMedianNsPerFrame": 4702.25,
+        "medianPairedPercent": -12.14,
+        "pairsNsPerFrame": [
+          [
+            5383.07,
+            4678.65
+          ],
+          [
+            5337.79,
+            4688.31
+          ],
+          [
+            5339.02,
+            4735.6
+          ],
+          [
+            5384.19,
+            4732.53
+          ],
+          [
+            5367.34,
+            4700.73
+          ],
+          [
+            5328.17,
+            4703.78
+          ],
+          [
+            5392.23,
+            4703.89
+          ],
+          [
+            5307.02,
+            4682.04
+          ],
+          [
+            5351.2,
+            4685.77
+          ],
+          [
+            5392.71,
+            4916.26
+          ]
+        ]
+      }
+    },
+    "aligned-repeat": {
+      "schemaVersion": 1,
+      "baseline": {
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "sources": {
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6"
+        }
+      },
+      "candidate": {
+        "revision": "50a18597b5254e511ba8d222076178990882c089",
+        "sources": {
+          "src/kvcr/service/recovery_journal.py": "bf661518ef364a195a87ae2787088cb32e75a78a3c8dc29a8dcaaf129ecceea0",
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6"
+        }
+      },
+      "cpus": [
+        2,
+        3
+      ],
+      "frames": 8192,
+      "journalBytes": 16384,
+      "mapping": "AlignedSharedMapping",
+      "mappingBytes": 536870912,
+      "systemPageBytes": 65536,
+      "pairCount": 10,
+      "burstsOf64": {
+        "stockMedianNsPerFrame": 3770.94,
+        "candidateMedianNsPerFrame": 3089.97,
+        "medianPairedPercent": -17.97,
+        "pairsNsPerFrame": [
+          [
+            3752.26,
+            3087.41
+          ],
+          [
+            3785.3,
+            3086.73
+          ],
+          [
+            3768.52,
+            3081.2
+          ],
+          [
+            3773.35,
+            3182.03
+          ],
+          [
+            3754.21,
+            3088.84
+          ],
+          [
+            3745.84,
+            3120.66
+          ],
+          [
+            3793.9,
+            3096.8
+          ],
+          [
+            3758.64,
+            3078.52
+          ],
+          [
+            3782.26,
+            3107.59
+          ],
+          [
+            3921.2,
+            3091.1
+          ]
+        ]
+      },
+      "oneFrameAtATime": {
+        "stockMedianNsPerFrame": 5348.33,
+        "candidateMedianNsPerFrame": 4685.0,
+        "medianPairedPercent": -12.45,
+        "pairsNsPerFrame": [
+          [
+            5389.43,
+            4686.0
+          ],
+          [
+            5326.06,
+            4667.09
+          ],
+          [
+            5349.13,
+            4703.41
+          ],
+          [
+            5347.53,
+            4676.23
+          ],
+          [
+            5343.2,
+            4687.84
+          ],
+          [
+            5326.34,
+            4866.84
+          ],
+          [
+            5364.23,
+            4702.67
+          ],
+          [
+            5322.43,
+            4655.6
+          ],
+          [
+            5371.04,
+            4684.0
+          ],
+          [
+            5361.71,
+            4680.49
+          ]
+        ]
+      }
+    },
+    "plain": {
+      "schemaVersion": 1,
+      "baseline": {
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "sources": {
+          "src/kvcr/service/recovery_journal.py": "166c8311f19fce9ad72c4aa277ce393a6ee227f86a059ced134769fdaa4a576a",
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6"
+        }
+      },
+      "candidate": {
+        "revision": "50a18597b5254e511ba8d222076178990882c089",
+        "sources": {
+          "src/kvcr/service/recovery_journal.py": "bf661518ef364a195a87ae2787088cb32e75a78a3c8dc29a8dcaaf129ecceea0",
+          "src/kvcr/service/guard.py": "dcab61fe517a2f8073f13664fcb268cae195ffd13398a8156005c2bc444253d6"
+        }
+      },
+      "cpus": [
+        0,
+        1
+      ],
+      "frames": 8192,
+      "journalBytes": 16384,
+      "mapping": "mmap",
+      "mappingBytes": 65536,
+      "systemPageBytes": 65536,
+      "pairCount": 10,
+      "burstsOf64": {
+        "stockMedianNsPerFrame": 3043.24,
+        "candidateMedianNsPerFrame": 2883.75,
+        "medianPairedPercent": -5.44,
+        "pairsNsPerFrame": [
+          [
+            3031.84,
+            2879.53
+          ],
+          [
+            3284.75,
+            2979.54
+          ],
+          [
+            3048.35,
+            3106.15
+          ],
+          [
+            3035.48,
+            2887.97
+          ],
+          [
+            3037.27,
+            2853.74
+          ],
+          [
+            3050.97,
+            2861.08
+          ],
+          [
+            3072.59,
+            2851.04
+          ],
+          [
+            3045.55,
+            2867.12
+          ],
+          [
+            3040.26,
+            3133.25
+          ],
+          [
+            3040.93,
+            2901.75
+          ]
+        ]
+      },
+      "oneFrameAtATime": {
+        "stockMedianNsPerFrame": 4363.37,
+        "candidateMedianNsPerFrame": 4197.89,
+        "medianPairedPercent": -3.78,
+        "pairsNsPerFrame": [
+          [
+            4309.34,
+            4202.02
+          ],
+          [
+            4400.47,
+            4214.88
+          ],
+          [
+            4388.4,
+            4241.37
+          ],
+          [
+            4362.31,
+            4140.77
+          ],
+          [
+            4365.15,
+            4179.05
+          ],
+          [
+            4364.43,
+            4154.24
+          ],
+          [
+            4318.78,
+            4206.7
+          ],
+          [
+            4334.03,
+            4193.76
+          ],
+          [
+            4349.43,
+            4255.9
+          ],
+          [
+            4464.47,
+            4164.81
+          ]
+        ]
+      }
+    }
+  }
+}

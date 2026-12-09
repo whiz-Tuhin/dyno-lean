@@ -154,7 +154,8 @@ def hardware_in_flight(state: Path) -> dict:
                  "deepseek-v41-routing", "deepseek-v41-1017-crossover", "deepseek-v41-1017-event-residency",
                  "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire", "deepseek-v41-1017-event-ipc",
                  "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover",
-                 "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build"):
+                 "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build",
+                 "kvcr-journal-arm64"):
         groups[name] = [name]
     groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
     groups[collect_glm_nixl_native_drain.PEER_TRACKER] = [collect_glm_nixl_native_drain.PEER_TRACKER]
@@ -302,6 +303,13 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.POLL_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER).glob("*/result.json"))[-3:])
+    kvcr_arm64 = campaign_loop.campaign_serving.read(state / "kvcr-journal-arm64.json")
+    if kvcr_arm64.get("collection") == "checked" and str(kvcr_arm64.get("jobId", "")).isdigit():
+        job_id = str(kvcr_arm64["jobId"])
+        path = state / "kvcr-journal-arm64" / job_id / "result.json"
+        if (not (tracked / "results" / f"kvcr-journal-arm64-{job_id}.json").is_file() and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == kvcr_arm64.get("resultSha256")):
+            hardware.append(path)
     hardware.extend(sorted((state / "deepseek-v41-routing").glob("*.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
@@ -359,13 +367,14 @@ def receipt_summary(path: Path) -> dict:
     if not isinstance(record, dict):
         return {}
     summary = {key: record[key] for key in SUMMARY_FIELDS if key in record}
-    if record.get("kind") == "kvcr-journal-single-view":
+    if record.get("kind") in ("kvcr-journal-single-view", "kvcr-journal-arm64"):
         summary["pairedChangesByMapping"] = {
             name: {workload: trial[workload]["medianPairedPercent"]
                    for workload in ("burstsOf64", "oneFrameAtATime")}
             for name, trial in record["runs"].items()
         }
-        summary["rejectedBoundedCursor"] = record["rejectedBoundedCursor"]
+        if "rejectedBoundedCursor" in record:
+            summary["rejectedBoundedCursor"] = record["rejectedBoundedCursor"]
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
                        workspaceFixtureVerdict=record.get("workspaceFixtureVerdict"),

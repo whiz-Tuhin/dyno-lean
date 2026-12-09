@@ -57,7 +57,18 @@ Run a stock-versus-stock control by passing the stock checkout twice. `--base-pa
 
 The stock and candidate also passed KVCR's two existing real-process failover tests. The test kills its primary, waits for Guard promotion, checks the expected hit and miss, then verifies exact bytes in a real NIXL UCX read. Both one-pool and two-pool cases passed over loopback on x86. This validates the recovery path for those fixtures. Failover latency and serving goodput remain open. [Native failover receipt](results/kvcr-journal-native-promotion.json)
 
-The [ARM64 launcher](ops/kvcr-journal-arm64.sbatch) uses the same source revisions and hash-locked wheels, on one Vera Rubin host. It reruns the edge checks, compares stock with stock, repeats the aligned pair on separate physical cores, and checks the base mapping. [Running job and checked results](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/lean#kvcr)
+### Vera Rubin ARM64 repeat
+
+Rhea job `264243` used the same source revisions and hash-locked wheels in a prebuilt ARM64 image. Linux reported 64 KiB base pages and KVCR used a 512 MiB aligned mapping for the aligned comparison. Each row used ten AB/BA pairs of 8,192 records and verified the full recovered index. The aligned repeat used a different pair of physical cores on the same host. Stock and candidate also matched in the reset, corrupt-frame, and buffer-lifetime replays.
+
+| Mapping and trial | 64-frame bursts | One frame at a time |
+| --- | ---: | ---: |
+| Aligned mapping, primary | −17.95% | −12.14% |
+| Aligned mapping, repeat | −17.97% | −12.45% |
+| Aligned mapping, stock versus stock | −0.13% | +0.14% |
+| Base-page mmap | −5.44% | −3.78% |
+
+The primary aligned run went from 3,772 to 3,092 ns/frame in bursts. The test exercises recovery CPU work. It leaves model-serving goodput and the time until a real request can resume for a separate failover experiment. [ARM64 launcher](ops/kvcr-journal-arm64.sbatch) · [Raw benchmark pairs](results/kvcr-journal-arm64-264243.json) · [Live dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/lean#kvcr)
 
 ## Next experiments
 
