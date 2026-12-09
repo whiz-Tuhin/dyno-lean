@@ -1445,6 +1445,19 @@ def snapshot(state: Path) -> dict:
                                 "status": ("Lean checked the whole-run p90 screen and retained missing first tokens · "
                                            "controlled fixtures · c128 serving measurement pending"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(tail_receipt)})
+    native_tail_name = "deepseek-affinity-native-tail-qualification.json"
+    native_tail = read(campaign_dashboard.RESULTS / native_tail_name)
+    if (native_tail.get("kind") == "deepseek-affinity-native-tail-qualification"
+            and native_tail.get("stockJoin", {}).get("qualified") and len(native_tail.get("warmCases", [])) == 2
+            and all(case["leanVerdict"]["reason"] == "affinity_native_tail_screen_checked"
+                    for case in native_tail["warmCases"])):
+        hardware_checks.append({"title": "DeepSeek native queue evidence for stock-tail screening",
+                                "status": "CPU vLLM enqueue, cache reuse and first issue joined to the same booking · "
+                                          "two warm captures checked · c128 serving capture pending" + (
+                                              " · stock observer source packet sealed"
+                                              if native_tail.get("stockObserverSourcePacket", {}).get("state") ==
+                                              "local_source_packet_verified" else ""),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(native_tail_name)})
     observer_receipt = "deepseek-affinity-stock-observer.json"
     observer = read(campaign_dashboard.RESULTS / observer_receipt)
     if (observer.get("leanVerdict", {}).get("reason") == "affinity_stock_observations_checked"

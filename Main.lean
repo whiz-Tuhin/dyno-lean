@@ -42,6 +42,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-device-activity <receipt.json> | dyno-lean check-native-forward-cadence <receipt.json>" ++
   " | dyno-lean check-hybrid-window-reuse <receipt.json> | dyno-lean check-ergo-prefill-trace <receipt.json>" ++
   " | dyno-lean check-affinity-tail <receipt.json> | dyno-lean check-affinity-stock-observation <receipt.json>" ++
+  " | dyno-lean check-affinity-native-tail <receipt.json>" ++
   " | dyno-lean generate-kv-read-tests <max-transfers> | dyno-lean check-generated-kv-read-tests <captures.json>" ++
   " | dyno-lean generate-kvcr-journal-tests | dyno-lean check-generated-kvcr-journal-tests <captures.json>" ++
   " | dyno-lean generate-kvcr-guard-wake-tests | dyno-lean check-generated-kvcr-guard-wake-tests <captures.json>" ++
@@ -152,6 +153,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-hybrid-window-reuse", path] => return (← readArtifact path).map checkHybridWindowReuse
   | ["check-ergo-prefill-trace", path] => return (← readArtifact path).map checkErgoPrefillTrace
   | ["check-affinity-tail", path] => return (← readArtifact path).map checkAffinityTail
+  | ["check-affinity-native-tail", path] => return (← readArtifact path).map (checkAffinityTail · true)
   | ["check-affinity-stock-observation", path] => return (← readArtifact path).map checkAffinityStockObservation
   | ["check-cold-prefill-replay", path] => return (← readArtifact path).map checkColdPrefillReplay
   | ["check-prefill-reuse-shadow", path] => return (← readArtifact path).map checkPrefillReuseShadow

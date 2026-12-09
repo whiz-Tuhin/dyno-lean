@@ -3,19 +3,19 @@
 from __future__ import annotations
 
 import argparse
-from copy import deepcopy
-from importlib.metadata import version
 import inspect
 import json
 import os
-from pathlib import Path
 import socket
 import subprocess
+from copy import deepcopy
+from importlib.metadata import version
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic_ns
+from uuid import uuid4
 
 from .qualify_deepseek_affinity_transport import FIXTURE, MARKER, digest, verify
-
 
 OFFER = "x-dyno-lean-offer"
 PARENT = "x-dyno-lean-parent-attempt"
@@ -29,6 +29,7 @@ class ObserveEngine:
         from vllm.v1.engine import EngineCoreEventType
 
         self.engine = engine
+        self.clock_domain = uuid4().hex
         core = engine.engine_core.engine_core
         self.rank = core.vllm_config.parallel_config.data_parallel_rank
         scheduler = core.scheduler
@@ -75,6 +76,8 @@ class ObserveEngine:
                 if OFFER in headers:
                     self.prefix_lookups.append({
                         "engineRequestId": request.request_id, "offer": headers[OFFER], "pid": os.getpid(),
+                        "parentAttempt": headers[PARENT], "rank": self.rank,
+                        "clockDomain": self.clock_domain, "atNs": monotonic_ns(),
                         "cachedTokens": cached, "blocks": blocks.get_block_ids(),
                     })
                 return blocks, cached, boundary
@@ -85,6 +88,7 @@ class ObserveEngine:
     def event(self, request, stage: str, stamp: int, scheduled: int = 0) -> dict:
         headers = request.trace_headers
         return {"stage": stage, "atNs": stamp, "pid": os.getpid(), "rank": self.rank,
+                "clockDomain": self.clock_domain,
                 "offer": headers[OFFER], "parentAttempt": headers[PARENT],
                 "engineRequestId": request.request_id, "scheduledTokens": scheduled}
 
@@ -183,7 +187,7 @@ def run_router(binary: Path, serve, log: Path, stale: bool = False, *, case: str
 def check_engine(checker: Path, scratch: Path, row: dict, *, kind: str = "affinity-engine-ancestry") -> dict:
     scratch.write_text(json.dumps({"schemaVersion": 1, "kind": kind, "run": row}))
     result = subprocess.run([checker, "check-affinity-engine-ancestry", scratch], capture_output=True,
-                            text=True, timeout=20)
+                            text=True, timeout=20, check=False)
     report = json.loads(result.stdout)
     if (result.returncode, report["status"]) not in ((0, "accepted"), (1, "rejected")):
         raise ValueError(f"Unexpected Lean result for native engine bridge: {report}")

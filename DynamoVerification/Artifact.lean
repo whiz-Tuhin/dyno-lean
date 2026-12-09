@@ -366,24 +366,27 @@ private def decodeGuardDecision (json : Json) : Except String SessionRouting.Dec
     ← field json "explicitlyPinned", ← field json "preferred" >>= decodeGuardTarget,
     ← field json "alternative" >>= decodeGuardTarget⟩
 
-def checkAffinityTail (input : Json) : Verdict :=
+def checkAffinityTail (input : Json) (requireNativeQueue : Bool := false) : Verdict :=
   let decoded : Except String AffinityTail.Cohort := do
-    header input "affinity-tail-screen"
+    header input (if requireNativeQueue then "affinity-native-tail-screen" else "affinity-tail-screen")
     let observations ← rows input "observations" fun row => do
       let home : Option Json ← field row "homeCost"
       let peer : Option Json ← field row "peerCost"
+      let exposed ← if requireNativeQueue then pure none else field row "exposedQueueNs"
+      let native ← if requireNativeQueue then field row "nativeQueue" else pure none
       return AffinityTail.Replay.mk (← nonemptyField row "offerId") (← field row "returning")
         (← field row "promptTokens") (← field row "homeCachedTokens") (← field row "peerCachedTokens")
         (← field row "decision" >>= decodeGuardDecision) (← home.mapM decodeGuardObservation)
         (← peer.mapM decodeGuardObservation) (← field row "lookupStartedNs") (← field row "homeLoad")
         (← field row "peerLoad") (← field row "homeCacheVersion") (← field row "peerCacheVersion")
-        (← field row "fence") (← field row "exposedQueueNs")
+        (← field row "fence") exposed native
     return ⟨← field input "offers", ← field input "stock", ← field input "repeatStock", observations⟩
   match decoded with
   | .error message => invalidInput message
   | .ok cohort =>
-    if cohort.valid then
-      ⟨.accepted, "affinity_tail_screen_checked", cohort.assess, none⟩
+    if cohort.valid && (!requireNativeQueue || cohort.nativeQueueDistinct) then
+      ⟨.accepted, if requireNativeQueue then "affinity_native_tail_screen_checked" else "affinity_tail_screen_checked",
+        cohort.assess requireNativeQueue, none⟩
     else ⟨.rejected, "affinity_tail_cohort_not_matched", [], none⟩
 
 def checkAffinityStockObservation (input : Json) : Verdict :=

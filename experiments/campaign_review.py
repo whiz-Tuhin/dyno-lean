@@ -224,6 +224,7 @@ def review_inputs(state: Path) -> list[Path]:
         "ergo-sglang-hybrid-window-reuse.json", "ergo-arm64-native-prefill-trace.json",
         "ergo-prefill-serving-join.json",
         "deepseek-affinity-tail-qualification.json",
+        "deepseek-affinity-native-tail-qualification.json",
         "deepseek-affinity-stock-observer.json",
         "glm53-c640-serving-trace-tail.json",
         "glm-prefill-pool-timing-qualification.json",
@@ -418,6 +419,10 @@ def receipt_summary(path: Path) -> dict:
     if not isinstance(record, dict):
         return {}
     summary = {key: record[key] for key in SUMMARY_FIELDS if key in record}
+    if record.get("kind") == "deepseek-affinity-native-tail-qualification":
+        summary.update(scope=record["scope"], nativeQueueNs=[r["nativeQueueNs"] for r in record["warmCases"]],
+                       coldCases=record["coldCases"], negativeControls=record["negativeControls"],
+                       stockJoin=record["stockJoin"], stockObserverSourcePacket=record.get("stockObserverSourcePacket"))
     if record.get("kind") in ("kvcr-journal-single-view", "kvcr-journal-arm64"):
         summary["pairedChangesByMapping"] = {
             name: {workload: trial[workload]["medianPairedPercent"]

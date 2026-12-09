@@ -39,6 +39,43 @@ structure Fence where
   peerCacheVersion : Nat
   deriving FromJson
 
+structure StockBooking where
+  offerId : String
+  serverRequestId : String
+  requestKey : Nat
+  worker : Nat
+  rank : Nat
+  parentAttempt : String
+  deriving FromJson
+
+structure EngineIdentity where
+  offer : String
+  worker : Nat
+  rank : Nat
+  parentAttempt : String
+  engineRequestId : String
+  pid : Nat
+  clockDomain : String
+  deriving BEq, FromJson
+
+structure EngineQueueEvent extends EngineIdentity where
+  stage : String
+  atNs : Nat
+  scheduledTokens : Nat
+  deriving FromJson
+
+structure EngineReuse extends EngineIdentity where
+  atNs : Nat
+  cachedTokens : Nat
+  deriving FromJson
+
+structure NativeQueue where
+  booking : StockBooking
+  enqueue : EngineQueueEvent
+  firstIssue : EngineQueueEvent
+  reuse : EngineReuse
+  deriving FromJson
+
 structure Replay where
   offerId : String
   returning : Bool
@@ -55,6 +92,29 @@ structure Replay where
   peerCacheVersion : Nat
   fence : Option Fence
   exposedQueueNs : Option Nat
+  nativeQueue : Option NativeQueue
+
+/-- The stock engine interval uses its own clock. Client TTFT independently
+bounds the duration, so no absolute times are subtracted across these clocks. -/
+def Replay.nativeQueueDuration (row : Replay) (capture : NativeQueue) : Option Nat :=
+  let booking := capture.booking
+  let queued := capture.enqueue
+  let issued := capture.firstIssue
+  let reuse := capture.reuse
+  let identity := queued.toEngineIdentity
+  if booking.offerId == row.offerId && booking.requestKey == row.route.requestKey &&
+      booking.worker == row.route.preferred.worker && booking.rank == row.route.preferred.rank &&
+      !booking.serverRequestId.isEmpty && !booking.parentAttempt.isEmpty &&
+      identity.offer == booking.serverRequestId && identity.parentAttempt == booking.parentAttempt &&
+      identity.worker == booking.worker && identity.rank == booking.rank && identity.pid != 0 &&
+      !identity.engineRequestId.isEmpty && !identity.clockDomain.isEmpty &&
+      identity == issued.toEngineIdentity && identity == reuse.toEngineIdentity &&
+      queued.stage == "enqueue" && issued.stage == "issue" && queued.scheduledTokens == 0 &&
+      0 < issued.scheduledTokens && issued.scheduledTokens ≤ row.promptTokens &&
+      0 < queued.atNs && queued.atNs ≤ reuse.atNs && reuse.atNs ≤ issued.atNs && queued.atNs < issued.atNs &&
+      0 < reuse.cachedTokens && some reuse.cachedTokens == row.homeCachedTokens then
+    some (issued.atNs - queued.atNs)
+  else none
 
 def Replay.fencePasses (row : Replay) (fence : Fence) : Bool :=
   fence.sameRouter && fence.bookingPresent && fence.bookingRequestKey == row.route.requestKey &&
@@ -64,7 +124,7 @@ def Replay.fencePasses (row : Replay) (fence : Fence) : Bool :=
     fence.homeLoad == row.homeLoad && fence.peerActiveRequests == 1 &&
     fence.homeCacheVersion == row.homeCacheVersion && fence.peerCacheVersion == row.peerCacheVersion
 
-def Replay.reason (row : Replay) (waitBound : Option Nat) : String :=
+def Replay.reason (row : Replay) (waitBound : Option Nat) (queueDecline : Option String := none) : String :=
   if !row.returning then "first_turn"
   else if row.route.explicitlyPinned then "pinned"
   else if !row.homeCachedTokens.any (fun cached => 0 < cached && cached ≤ row.promptTokens &&
@@ -74,6 +134,7 @@ def Replay.reason (row : Replay) (waitBound : Option Nat) : String :=
   else if !row.route.shouldOverride row.homeCost row.peerCost then "cost_guard_declined"
   else if row.fence.isNone then "missing_send_observation"
   else if !row.fence.any row.fencePasses then "send_fence_declined"
+  else if let some refusal := queueDecline then refusal
   else if !(waitBound.any (0 < ·)) then "unmeasured_or_zero_queue"
   else "eligible"
 
@@ -112,15 +173,27 @@ def Cohort.valid (cohort : Cohort) : Bool :=
     decide ((cohort.observations.map (·.route.requestKey)).Nodup) &&
     cohort.observations.all (fun row => cohort.offers.any (fun offer => offer.offerId == row.offerId))
 
-def Cohort.assess (cohort : Cohort) : List (String × Json) :=
+def Cohort.nativeQueueDistinct (cohort : Cohort) : Bool :=
+  let queues := cohort.observations.filterMap (·.nativeQueue)
+  decide ((queues.map (·.booking.serverRequestId)).Nodup) &&
+    decide ((queues.map (fun queue => (queue.enqueue.clockDomain, queue.enqueue.engineRequestId))).Nodup)
+
+def Cohort.assess (cohort : Cohort) (requireNativeQueue : Bool := false) : List (String × Json) :=
   let tail := frozenTail cohort.stock
   let checks := cohort.stock.map fun outcome =>
     if !tail.contains outcome.offerId then (outcome.ttft, "outside_frozen_tail", 0)
     else match cohort.observations.find? (·.offerId == outcome.offerId) with
       | none => (outcome.ttft, "missing_route_observation", 0)
       | some row =>
-        let wait := row.exposedQueueNs.filter fun ns => outcome.ttft.any (ns ≤ ·)
-        let reason := row.reason wait
+        let nativeDuration := row.nativeQueue.bind row.nativeQueueDuration
+        let source := if requireNativeQueue then nativeDuration else row.exposedQueueNs
+        let decline :=
+          if !requireNativeQueue then none
+          else if row.nativeQueue.isNone then some "missing_native_queue_evidence"
+          else if nativeDuration.isNone then some "native_queue_evidence_does_not_join"
+          else none
+        let wait := source.filter fun ns => outcome.ttft.any (ns ≤ ·)
+        let reason := row.reason wait decline
         let removed := if reason == "eligible" then wait.getD 0 else 0
         (outcome.ttft.map (· - removed), reason, removed)
   let baseline := p90 (cohort.stock.map (·.ttft))

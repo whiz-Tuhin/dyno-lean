@@ -1,0 +1,947 @@
+{
+  "coldCases": [
+    {
+      "engineCachedTokens": 0,
+      "reason": "native_queue_evidence_does_not_join"
+    },
+    {
+      "engineCachedTokens": 0,
+      "reason": "native_queue_evidence_does_not_join"
+    }
+  ],
+  "kind": "deepseek-affinity-native-tail-qualification",
+  "negativeControls": {
+    "differentClockSamePid": "native_queue_evidence_does_not_join",
+    "invalidReuse": "native_queue_evidence_does_not_join",
+    "longerThanClientTtft": "unmeasured_or_zero_queue",
+    "reuseAfterIssue": "native_queue_evidence_does_not_join",
+    "reusedEngineRequest": "affinity_tail_cohort_not_matched",
+    "standaloneDuration": "missing_native_queue_evidence",
+    "wrongEngineRequest": "native_queue_evidence_does_not_join",
+    "wrongParent": "native_queue_evidence_does_not_join",
+    "wrongStockPlacement": "native_queue_evidence_does_not_join"
+  },
+  "schemaVersion": 1,
+  "scope": "Native Dynamo TCP booking and vLLM CPU enqueue, reuse and first issue in a synthetic client cohort.",
+  "sourceArchiveSha256": "8490998c1c588d789c0c9134d6903db9b30af5a3ea53b18f215307c0bbb7817f",
+  "sourceSha256": "3976077601bd451d2582bbbd06580d2b2d2f843269a789d32066aff550149f6a",
+  "stockJoin": {
+    "qualified": true,
+    "rejectedControls": [
+      "wrongClientRequest",
+      "changedOpeningCacheVersion"
+    ]
+  },
+  "stockObserverSourcePacket": {
+    "inputManifestSha256": "1f94d306af16fa8085ece68e986a40f885400de161f8e6ccd43cfa63d6cc00fa",
+    "observerPatchSha256": "3d3a12a3e719ed8f382d20e0e5952c2f89e124b7fde44c9bc881b0d19440f3e0",
+    "path": ".lake/deepseek-affinity-arm64-build-stock-observer",
+    "pureWheel": {
+      "file": "ai_dynamo-1.8.0-py3-none-any.whl",
+      "sha256": "f0420144454e3fde0da554437bf1a8f4f3dac7fd94cc112105e21042e504f5aa"
+    },
+    "sourceRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "sourceTarSha256": "10687740358dbf5fb22fe2c0be6716575f79eb13939eb488da33507d5ab2fdca",
+    "state": "local_source_packet_verified"
+  },
+  "warmCases": [
+    {
+      "cohort": {
+        "kind": "affinity-native-tail-screen",
+        "observations": [
+          {
+            "decision": {
+              "alternative": {
+                "generation": 11,
+                "rank": 0,
+                "worker": 3625766595372338500
+              },
+              "explicitlyPinned": false,
+              "maxAgeNs": 100,
+              "minSavingsNs": 5000000,
+              "nowNs": 36,
+              "preferred": {
+                "generation": 11,
+                "rank": 0,
+                "worker": 3625766595372338499
+              },
+              "requestKey": 51
+            },
+            "exposedQueueNs": 0,
+            "fence": {
+              "bookingPresent": true,
+              "bookingRank": 0,
+              "bookingRequestKey": 51,
+              "bookingWorker": 3625766595372338500,
+              "checkedNs": 59,
+              "homeCacheVersion": 38,
+              "homeLoad": {
+                "activeRequests": 18,
+                "decodeBlocks": 2048,
+                "prefillTokens": 4096
+              },
+              "peerActiveRequests": 1,
+              "peerCacheVersion": 42,
+              "sameRouter": true
+            },
+            "homeCacheVersion": 38,
+            "homeCachedTokens": 32,
+            "homeCost": {
+              "lowerNs": 73000000,
+              "requestKey": 51,
+              "residencyVerified": true,
+              "sampledNs": 25,
+              "target": {
+                "generation": 11,
+                "rank": 0,
+                "worker": 3625766595372338499
+              },
+              "upperNs": 99000000
+            },
+            "homeLoad": {
+              "activeRequests": 18,
+              "decodeBlocks": 2048,
+              "prefillTokens": 4096
+            },
+            "lookupStartedNs": 22,
+            "nativeQueue": {
+              "booking": {
+                "offerId": "turn-20",
+                "parentAttempt": "15",
+                "rank": 0,
+                "requestKey": 51,
+                "serverRequestId": "peer-cache-clear",
+                "worker": 3625766595372338499
+              },
+              "enqueue": {
+                "atNs": 141423681746895,
+                "clockDomain": "aedfc9b1f2154c02b5142376f509d6f8",
+                "engineRequestId": "peer-cache-clear-b0fd9e1f",
+                "offer": "peer-cache-clear",
+                "parentAttempt": "15",
+                "pid": 833949,
+                "rank": 0,
+                "scheduledTokens": 0,
+                "stage": "enqueue",
+                "worker": 3625766595372338499
+              },
+              "firstIssue": {
+                "atNs": 141423681883138,
+                "clockDomain": "aedfc9b1f2154c02b5142376f509d6f8",
+                "engineRequestId": "peer-cache-clear-b0fd9e1f",
+                "offer": "peer-cache-clear",
+                "parentAttempt": "15",
+                "pid": 833949,
+                "rank": 0,
+                "scheduledTokens": 1,
+                "stage": "issue",
+                "worker": 3625766595372338499
+              },
+              "reuse": {
+                "atNs": 141423681797654,
+                "blocks": [
+                  [
+                    2
+                  ]
+                ],
+                "cachedTokens": 32,
+                "clockDomain": "aedfc9b1f2154c02b5142376f509d6f8",
+                "engineRequestId": "peer-cache-clear-b0fd9e1f",
+                "offer": "peer-cache-clear",
+                "parentAttempt": "15",
+                "pid": 833949,
+                "rank": 0,
+                "worker": 3625766595372338499
+              }
+            },
+            "offerId": "turn-20",
+            "peerCacheVersion": 42,
+            "peerCachedTokens": 32,
+            "peerCost": {
+              "lowerNs": 12000000,
+              "requestKey": 51,
+              "residencyVerified": true,
+              "sampledNs": 25,
+              "target": {
+                "generation": 11,
+                "rank": 0,
+                "worker": 3625766595372338500
+              },
+              "upperNs": 25000000
+            },
+            "peerLoad": {
+              "activeRequests": 0,
+              "decodeBlocks": 0,
+              "prefillTokens": 0
+            },
+            "promptTokens": 33,
+            "returning": true
+          }
+        ],
+        "offers": [
+          {
+            "offerId": "turn-01",
+            "scheduledNs": 5000000
+          },
+          {
+            "offerId": "turn-02",
+            "scheduledNs": 10000000
+          },
+          {
+            "offerId": "turn-03",
+            "scheduledNs": 15000000
+          },
+          {
+            "offerId": "turn-04",
+            "scheduledNs": 20000000
+          },
+          {
+            "offerId": "turn-05",
+            "scheduledNs": 25000000
+          },
+          {
+            "offerId": "turn-06",
+            "scheduledNs": 30000000
+          },
+          {
+            "offerId": "turn-07",
+            "scheduledNs": 35000000
+          },
+          {
+            "offerId": "turn-08",
+            "scheduledNs": 40000000
+          },
+          {
+            "offerId": "turn-09",
+            "scheduledNs": 45000000
+          },
+          {
+            "offerId": "turn-10",
+            "scheduledNs": 50000000
+          },
+          {
+            "offerId": "turn-11",
+            "scheduledNs": 55000000
+          },
+          {
+            "offerId": "turn-12",
+            "scheduledNs": 60000000
+          },
+          {
+            "offerId": "turn-13",
+            "scheduledNs": 65000000
+          },
+          {
+            "offerId": "turn-14",
+            "scheduledNs": 70000000
+          },
+          {
+            "offerId": "turn-15",
+            "scheduledNs": 75000000
+          },
+          {
+            "offerId": "turn-16",
+            "scheduledNs": 80000000
+          },
+          {
+            "offerId": "turn-17",
+            "scheduledNs": 85000000
+          },
+          {
+            "offerId": "turn-18",
+            "scheduledNs": 90000000
+          },
+          {
+            "offerId": "turn-19",
+            "scheduledNs": 95000000
+          },
+          {
+            "offerId": "turn-20",
+            "scheduledNs": 100000000
+          }
+        ],
+        "repeatStock": [
+          {
+            "firstTokenNs": 5051090,
+            "offerId": "turn-01",
+            "scheduledNs": 5000000
+          },
+          {
+            "firstTokenNs": 10085150,
+            "offerId": "turn-02",
+            "scheduledNs": 10000000
+          },
+          {
+            "firstTokenNs": 15119210,
+            "offerId": "turn-03",
+            "scheduledNs": 15000000
+          },
+          {
+            "firstTokenNs": 20153270,
+            "offerId": "turn-04",
+            "scheduledNs": 20000000
+          },
+          {
+            "firstTokenNs": 25187330,
+            "offerId": "turn-05",
+            "scheduledNs": 25000000
+          },
+          {
+            "firstTokenNs": 30221390,
+            "offerId": "turn-06",
+            "scheduledNs": 30000000
+          },
+          {
+            "firstTokenNs": 35255450,
+            "offerId": "turn-07",
+            "scheduledNs": 35000000
+          },
+          {
+            "firstTokenNs": 40289510,
+            "offerId": "turn-08",
+            "scheduledNs": 40000000
+          },
+          {
+            "firstTokenNs": 45323570,
+            "offerId": "turn-09",
+            "scheduledNs": 45000000
+          },
+          {
+            "firstTokenNs": 50357630,
+            "offerId": "turn-10",
+            "scheduledNs": 50000000
+          },
+          {
+            "firstTokenNs": 55391690,
+            "offerId": "turn-11",
+            "scheduledNs": 55000000
+          },
+          {
+            "firstTokenNs": 60425750,
+            "offerId": "turn-12",
+            "scheduledNs": 60000000
+          },
+          {
+            "firstTokenNs": 65459810,
+            "offerId": "turn-13",
+            "scheduledNs": 65000000
+          },
+          {
+            "firstTokenNs": 70493870,
+            "offerId": "turn-14",
+            "scheduledNs": 70000000
+          },
+          {
+            "firstTokenNs": 75527930,
+            "offerId": "turn-15",
+            "scheduledNs": 75000000
+          },
+          {
+            "firstTokenNs": 80561990,
+            "offerId": "turn-16",
+            "scheduledNs": 80000000
+          },
+          {
+            "firstTokenNs": 85596050,
+            "offerId": "turn-17",
+            "scheduledNs": 85000000
+          },
+          {
+            "firstTokenNs": 90630110,
+            "offerId": "turn-18",
+            "scheduledNs": 90000000
+          },
+          {
+            "firstTokenNs": 95664170,
+            "offerId": "turn-19",
+            "scheduledNs": 95000000
+          },
+          {
+            "firstTokenNs": 100698230,
+            "offerId": "turn-20",
+            "scheduledNs": 100000000
+          }
+        ],
+        "schemaVersion": 1,
+        "stock": [
+          {
+            "firstTokenNs": 5034060,
+            "offerId": "turn-01",
+            "scheduledNs": 5000000
+          },
+          {
+            "firstTokenNs": 10068120,
+            "offerId": "turn-02",
+            "scheduledNs": 10000000
+          },
+          {
+            "firstTokenNs": 15102180,
+            "offerId": "turn-03",
+            "scheduledNs": 15000000
+          },
+          {
+            "firstTokenNs": 20136240,
+            "offerId": "turn-04",
+            "scheduledNs": 20000000
+          },
+          {
+            "firstTokenNs": 25170300,
+            "offerId": "turn-05",
+            "scheduledNs": 25000000
+          },
+          {
+            "firstTokenNs": 30204360,
+            "offerId": "turn-06",
+            "scheduledNs": 30000000
+          },
+          {
+            "firstTokenNs": 35238420,
+            "offerId": "turn-07",
+            "scheduledNs": 35000000
+          },
+          {
+            "firstTokenNs": 40272480,
+            "offerId": "turn-08",
+            "scheduledNs": 40000000
+          },
+          {
+            "firstTokenNs": 45306540,
+            "offerId": "turn-09",
+            "scheduledNs": 45000000
+          },
+          {
+            "firstTokenNs": 50340600,
+            "offerId": "turn-10",
+            "scheduledNs": 50000000
+          },
+          {
+            "firstTokenNs": 55374660,
+            "offerId": "turn-11",
+            "scheduledNs": 55000000
+          },
+          {
+            "firstTokenNs": 60408720,
+            "offerId": "turn-12",
+            "scheduledNs": 60000000
+          },
+          {
+            "firstTokenNs": 65442780,
+            "offerId": "turn-13",
+            "scheduledNs": 65000000
+          },
+          {
+            "firstTokenNs": 70476840,
+            "offerId": "turn-14",
+            "scheduledNs": 70000000
+          },
+          {
+            "firstTokenNs": 75510900,
+            "offerId": "turn-15",
+            "scheduledNs": 75000000
+          },
+          {
+            "firstTokenNs": 80544960,
+            "offerId": "turn-16",
+            "scheduledNs": 80000000
+          },
+          {
+            "firstTokenNs": 85579020,
+            "offerId": "turn-17",
+            "scheduledNs": 85000000
+          },
+          {
+            "firstTokenNs": 90613080,
+            "offerId": "turn-18",
+            "scheduledNs": 90000000
+          },
+          {
+            "firstTokenNs": 95647140,
+            "offerId": "turn-19",
+            "scheduledNs": 95000000
+          },
+          {
+            "firstTokenNs": 100681200,
+            "offerId": "turn-20",
+            "scheduledNs": 100000000
+          }
+        ]
+      },
+      "leanVerdict": {
+        "details": {
+          "frozenTailOfferIds": [
+            "turn-20",
+            "turn-19"
+          ],
+          "missingRepeatFirstTokens": 0,
+          "missingStockFirstTokens": 0,
+          "offered": 20,
+          "optimisticHeadroomExceedsAa": true,
+          "optimisticHeadroomNs": 34060,
+          "optimisticP90Ns": 579020,
+          "reasonCounts": {
+            "eligible": 1,
+            "missing_route_observation": 1,
+            "outside_frozen_tail": 18
+          },
+          "repeatStockP90Ns": 630110,
+          "stockAaMovementNs": 17030,
+          "stockP90Ns": 613080
+        },
+        "reason": "affinity_native_tail_screen_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "nativeQueueNs": 136243
+    },
+    {
+      "cohort": {
+        "kind": "affinity-native-tail-screen",
+        "observations": [
+          {
+            "decision": {
+              "alternative": {
+                "generation": 11,
+                "rank": 0,
+                "worker": 4184577274546343244
+              },
+              "explicitlyPinned": false,
+              "maxAgeNs": 100,
+              "minSavingsNs": 5000000,
+              "nowNs": 36,
+              "preferred": {
+                "generation": 11,
+                "rank": 0,
+                "worker": 4184577274546343243
+              },
+              "requestKey": 51
+            },
+            "exposedQueueNs": 0,
+            "fence": {
+              "bookingPresent": true,
+              "bookingRank": 0,
+              "bookingRequestKey": 51,
+              "bookingWorker": 4184577274546343244,
+              "checkedNs": 59,
+              "homeCacheVersion": 38,
+              "homeLoad": {
+                "activeRequests": 18,
+                "decodeBlocks": 2048,
+                "prefillTokens": 4096
+              },
+              "peerActiveRequests": 1,
+              "peerCacheVersion": 42,
+              "sameRouter": true
+            },
+            "homeCacheVersion": 38,
+            "homeCachedTokens": 32,
+            "homeCost": {
+              "lowerNs": 73000000,
+              "requestKey": 51,
+              "residencyVerified": true,
+              "sampledNs": 25,
+              "target": {
+                "generation": 11,
+                "rank": 0,
+                "worker": 4184577274546343243
+              },
+              "upperNs": 99000000
+            },
+            "homeLoad": {
+              "activeRequests": 18,
+              "decodeBlocks": 2048,
+              "prefillTokens": 4096
+            },
+            "lookupStartedNs": 22,
+            "nativeQueue": {
+              "booking": {
+                "offerId": "turn-20",
+                "parentAttempt": "15",
+                "rank": 0,
+                "requestKey": 51,
+                "serverRequestId": "peer-cache-clear",
+                "worker": 4184577274546343243
+              },
+              "enqueue": {
+                "atNs": 141435801768383,
+                "clockDomain": "6902bc5b93a44e5ca98b54c74e94b8a5",
+                "engineRequestId": "peer-cache-clear-acb04f34",
+                "offer": "peer-cache-clear",
+                "parentAttempt": "15",
+                "pid": 834149,
+                "rank": 0,
+                "scheduledTokens": 0,
+                "stage": "enqueue",
+                "worker": 4184577274546343243
+              },
+              "firstIssue": {
+                "atNs": 141435801901637,
+                "clockDomain": "6902bc5b93a44e5ca98b54c74e94b8a5",
+                "engineRequestId": "peer-cache-clear-acb04f34",
+                "offer": "peer-cache-clear",
+                "parentAttempt": "15",
+                "pid": 834149,
+                "rank": 0,
+                "scheduledTokens": 1,
+                "stage": "issue",
+                "worker": 4184577274546343243
+              },
+              "reuse": {
+                "atNs": 141435801817425,
+                "blocks": [
+                  [
+                    1
+                  ]
+                ],
+                "cachedTokens": 32,
+                "clockDomain": "6902bc5b93a44e5ca98b54c74e94b8a5",
+                "engineRequestId": "peer-cache-clear-acb04f34",
+                "offer": "peer-cache-clear",
+                "parentAttempt": "15",
+                "pid": 834149,
+                "rank": 0,
+                "worker": 4184577274546343243
+              }
+            },
+            "offerId": "turn-20",
+            "peerCacheVersion": 42,
+            "peerCachedTokens": 32,
+            "peerCost": {
+              "lowerNs": 12000000,
+              "requestKey": 51,
+              "residencyVerified": true,
+              "sampledNs": 25,
+              "target": {
+                "generation": 11,
+                "rank": 0,
+                "worker": 4184577274546343244
+              },
+              "upperNs": 25000000
+            },
+            "peerLoad": {
+              "activeRequests": 0,
+              "decodeBlocks": 0,
+              "prefillTokens": 0
+            },
+            "promptTokens": 33,
+            "returning": true
+          }
+        ],
+        "offers": [
+          {
+            "offerId": "turn-01",
+            "scheduledNs": 5000000
+          },
+          {
+            "offerId": "turn-02",
+            "scheduledNs": 10000000
+          },
+          {
+            "offerId": "turn-03",
+            "scheduledNs": 15000000
+          },
+          {
+            "offerId": "turn-04",
+            "scheduledNs": 20000000
+          },
+          {
+            "offerId": "turn-05",
+            "scheduledNs": 25000000
+          },
+          {
+            "offerId": "turn-06",
+            "scheduledNs": 30000000
+          },
+          {
+            "offerId": "turn-07",
+            "scheduledNs": 35000000
+          },
+          {
+            "offerId": "turn-08",
+            "scheduledNs": 40000000
+          },
+          {
+            "offerId": "turn-09",
+            "scheduledNs": 45000000
+          },
+          {
+            "offerId": "turn-10",
+            "scheduledNs": 50000000
+          },
+          {
+            "offerId": "turn-11",
+            "scheduledNs": 55000000
+          },
+          {
+            "offerId": "turn-12",
+            "scheduledNs": 60000000
+          },
+          {
+            "offerId": "turn-13",
+            "scheduledNs": 65000000
+          },
+          {
+            "offerId": "turn-14",
+            "scheduledNs": 70000000
+          },
+          {
+            "offerId": "turn-15",
+            "scheduledNs": 75000000
+          },
+          {
+            "offerId": "turn-16",
+            "scheduledNs": 80000000
+          },
+          {
+            "offerId": "turn-17",
+            "scheduledNs": 85000000
+          },
+          {
+            "offerId": "turn-18",
+            "scheduledNs": 90000000
+          },
+          {
+            "offerId": "turn-19",
+            "scheduledNs": 95000000
+          },
+          {
+            "offerId": "turn-20",
+            "scheduledNs": 100000000
+          }
+        ],
+        "repeatStock": [
+          {
+            "firstTokenNs": 5049969,
+            "offerId": "turn-01",
+            "scheduledNs": 5000000
+          },
+          {
+            "firstTokenNs": 10083282,
+            "offerId": "turn-02",
+            "scheduledNs": 10000000
+          },
+          {
+            "firstTokenNs": 15116595,
+            "offerId": "turn-03",
+            "scheduledNs": 15000000
+          },
+          {
+            "firstTokenNs": 20149908,
+            "offerId": "turn-04",
+            "scheduledNs": 20000000
+          },
+          {
+            "firstTokenNs": 25183221,
+            "offerId": "turn-05",
+            "scheduledNs": 25000000
+          },
+          {
+            "firstTokenNs": 30216534,
+            "offerId": "turn-06",
+            "scheduledNs": 30000000
+          },
+          {
+            "firstTokenNs": 35249847,
+            "offerId": "turn-07",
+            "scheduledNs": 35000000
+          },
+          {
+            "firstTokenNs": 40283160,
+            "offerId": "turn-08",
+            "scheduledNs": 40000000
+          },
+          {
+            "firstTokenNs": 45316473,
+            "offerId": "turn-09",
+            "scheduledNs": 45000000
+          },
+          {
+            "firstTokenNs": 50349786,
+            "offerId": "turn-10",
+            "scheduledNs": 50000000
+          },
+          {
+            "firstTokenNs": 55383099,
+            "offerId": "turn-11",
+            "scheduledNs": 55000000
+          },
+          {
+            "firstTokenNs": 60416412,
+            "offerId": "turn-12",
+            "scheduledNs": 60000000
+          },
+          {
+            "firstTokenNs": 65449725,
+            "offerId": "turn-13",
+            "scheduledNs": 65000000
+          },
+          {
+            "firstTokenNs": 70483038,
+            "offerId": "turn-14",
+            "scheduledNs": 70000000
+          },
+          {
+            "firstTokenNs": 75516351,
+            "offerId": "turn-15",
+            "scheduledNs": 75000000
+          },
+          {
+            "firstTokenNs": 80549664,
+            "offerId": "turn-16",
+            "scheduledNs": 80000000
+          },
+          {
+            "firstTokenNs": 85582977,
+            "offerId": "turn-17",
+            "scheduledNs": 85000000
+          },
+          {
+            "firstTokenNs": 90616290,
+            "offerId": "turn-18",
+            "scheduledNs": 90000000
+          },
+          {
+            "firstTokenNs": 95649603,
+            "offerId": "turn-19",
+            "scheduledNs": 95000000
+          },
+          {
+            "firstTokenNs": 100682916,
+            "offerId": "turn-20",
+            "scheduledNs": 100000000
+          }
+        ],
+        "schemaVersion": 1,
+        "stock": [
+          {
+            "firstTokenNs": 5033313,
+            "offerId": "turn-01",
+            "scheduledNs": 5000000
+          },
+          {
+            "firstTokenNs": 10066626,
+            "offerId": "turn-02",
+            "scheduledNs": 10000000
+          },
+          {
+            "firstTokenNs": 15099939,
+            "offerId": "turn-03",
+            "scheduledNs": 15000000
+          },
+          {
+            "firstTokenNs": 20133252,
+            "offerId": "turn-04",
+            "scheduledNs": 20000000
+          },
+          {
+            "firstTokenNs": 25166565,
+            "offerId": "turn-05",
+            "scheduledNs": 25000000
+          },
+          {
+            "firstTokenNs": 30199878,
+            "offerId": "turn-06",
+            "scheduledNs": 30000000
+          },
+          {
+            "firstTokenNs": 35233191,
+            "offerId": "turn-07",
+            "scheduledNs": 35000000
+          },
+          {
+            "firstTokenNs": 40266504,
+            "offerId": "turn-08",
+            "scheduledNs": 40000000
+          },
+          {
+            "firstTokenNs": 45299817,
+            "offerId": "turn-09",
+            "scheduledNs": 45000000
+          },
+          {
+            "firstTokenNs": 50333130,
+            "offerId": "turn-10",
+            "scheduledNs": 50000000
+          },
+          {
+            "firstTokenNs": 55366443,
+            "offerId": "turn-11",
+            "scheduledNs": 55000000
+          },
+          {
+            "firstTokenNs": 60399756,
+            "offerId": "turn-12",
+            "scheduledNs": 60000000
+          },
+          {
+            "firstTokenNs": 65433069,
+            "offerId": "turn-13",
+            "scheduledNs": 65000000
+          },
+          {
+            "firstTokenNs": 70466382,
+            "offerId": "turn-14",
+            "scheduledNs": 70000000
+          },
+          {
+            "firstTokenNs": 75499695,
+            "offerId": "turn-15",
+            "scheduledNs": 75000000
+          },
+          {
+            "firstTokenNs": 80533008,
+            "offerId": "turn-16",
+            "scheduledNs": 80000000
+          },
+          {
+            "firstTokenNs": 85566321,
+            "offerId": "turn-17",
+            "scheduledNs": 85000000
+          },
+          {
+            "firstTokenNs": 90599634,
+            "offerId": "turn-18",
+            "scheduledNs": 90000000
+          },
+          {
+            "firstTokenNs": 95632947,
+            "offerId": "turn-19",
+            "scheduledNs": 95000000
+          },
+          {
+            "firstTokenNs": 100666260,
+            "offerId": "turn-20",
+            "scheduledNs": 100000000
+          }
+        ]
+      },
+      "leanVerdict": {
+        "details": {
+          "frozenTailOfferIds": [
+            "turn-20",
+            "turn-19"
+          ],
+          "missingRepeatFirstTokens": 0,
+          "missingStockFirstTokens": 0,
+          "offered": 20,
+          "optimisticHeadroomExceedsAa": true,
+          "optimisticHeadroomNs": 33313,
+          "optimisticP90Ns": 566321,
+          "reasonCounts": {
+            "eligible": 1,
+            "missing_route_observation": 1,
+            "outside_frozen_tail": 18
+          },
+          "repeatStockP90Ns": 616290,
+          "stockAaMovementNs": 16656,
+          "stockP90Ns": 599634
+        },
+        "reason": "affinity_native_tail_screen_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "nativeQueueNs": 133254
+    }
+  ]
+}

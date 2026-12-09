@@ -1,16 +1,15 @@
 """Verify the native fixture or join stock router samples to a frozen client cohort."""
 
 import argparse
-from collections import Counter
-from copy import deepcopy
 import json
-from pathlib import Path
 import re
 import subprocess
 import tempfile
+from collections import Counter
+from copy import deepcopy
+from pathlib import Path
 
 from dynosim.capture import json_bytes, sha256
-
 
 ROOT = Path(__file__).resolve().parents[1]
 OPS = ROOT / "experiments/ops/deepseek-v41-routing"
@@ -41,7 +40,7 @@ def lean_check(checker, command, receipt, expected):
     with tempfile.TemporaryDirectory(prefix="dyno-affinity-stock-") as directory:
         path = Path(directory) / "receipt.json"
         path.write_bytes(json_bytes(receipt))
-        result = subprocess.run([str(checker), command, str(path)], text=True, capture_output=True, timeout=30)
+        result = subprocess.run([str(checker), command, str(path)], text=True, capture_output=True, timeout=30, check=False)
     verdict = json.loads(result.stdout)
     if verdict.get("status") != expected or (result.returncode == 0) != (expected == "accepted"):
         raise ValueError(f"unexpected Lean verdict: {verdict}")
@@ -129,6 +128,47 @@ def screen(checker, cohort_raw, ledger_raw, log):
     }
 
 
+def screen_native(checker, cohort_raw, ledger_raw, log, replay_raw):
+    receipt = screen(checker, cohort_raw, ledger_raw, log)
+    cohort = json.loads(cohort_raw)
+    replay = json.loads(replay_raw)
+    if (replay.get("schemaVersion"), replay.get("kind")) != (1, "affinity-native-route-replays"):
+        raise ValueError("unexpected native route replay schema")
+    client_ids = {row["offerId"]: row["serverRequestId"] for row in json.loads(ledger_raw)["offers"]}
+    relevant_ids = {request_id for request_id in client_ids.values() if request_id is not None}
+    stock_rows = [row for row in marked_rows(log, STOCK_MARKER) if row["requestId"] in relevant_ids]
+    if stock_rows:
+        check_rows(checker, stock_rows)
+    by_request = {row["requestId"]: row for row in stock_rows}
+    for row in replay["observations"]:
+        queue = row.get("nativeQueue")
+        if queue is None:
+            continue
+        request_id = client_ids.get(row["offerId"])
+        opening = by_request.get(request_id)
+        if (not request_id or queue["booking"]["serverRequestId"] != request_id or not opening
+                or opening["status"] != "cache_pair_sampled" or opening["equalWarmPrefix"] is not True
+                or row["promptTokens"] != opening["promptTokens"]):
+            raise ValueError("native queue does not join a client offer and stock cache observation")
+        for role, target in (("home", "preferred"), ("peer", "alternative")):
+            placement = row["decision"][target]
+            observed = opening[role]
+            cache = opening[f"{role}Cache"]
+            load = cache["load"]
+            if ((placement["worker"], placement["rank"]) != (observed["worker_id"], observed["dp_rank"])
+                    or row[f"{role}CachedTokens"] != cache["deviceBlocks"] * opening["blockSize"]
+                    or row[f"{role}CacheVersion"] != cache["rankCacheVersion"]
+                    or row[f"{role}Load"] != {"activeRequests": load["activeRequests"],
+                                              "prefillTokens": load["activePrefillTokens"],
+                                              "decodeBlocks": load["activeDecodeBlocks"]}):
+                raise ValueError("native replay changed the sampled rank, cache version or load")
+    verdict = lean_check(checker, "check-affinity-native-tail", {
+        **cohort, "kind": "affinity-native-tail-screen", "observations": replay["observations"],
+    }, "accepted")
+    return {**receipt, "kind": "deepseek-affinity-native-stock-tail-screen", "tailVerdict": verdict,
+            "sources": {**receipt["sources"], "nativeReplaySha256": sha256(replay_raw)}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
@@ -138,6 +178,7 @@ def main():
     stock.add_argument("--stock-cohort", type=Path, required=True)
     stock.add_argument("--client-ledger", type=Path, required=True)
     stock.add_argument("--router-log", type=Path, required=True)
+    stock.add_argument("--native-queue-replay", type=Path, help="also check joined native queue and reuse events")
     for action in (qualification, stock):
         action.add_argument("--lean", type=Path, default=ROOT / ".lake/build/bin/dyno-lean")
         action.add_argument("--output", type=Path, required=True)
@@ -145,8 +186,11 @@ def main():
     if args.action == "qualify":
         receipt = qualify(args.lean, args.native_log.read_bytes())
     else:
-        receipt = screen(args.lean, args.stock_cohort.read_bytes(), args.client_ledger.read_bytes(),
-                         args.router_log.read_bytes())
+        inputs = (args.lean, args.stock_cohort.read_bytes(), args.client_ledger.read_bytes(), args.router_log.read_bytes())
+        if args.native_queue_replay:
+            receipt = screen_native(*inputs, args.native_queue_replay.read_bytes())
+        else:
+            receipt = screen(*inputs)
     args.output.write_bytes(json_bytes(receipt))
 
 
