@@ -1,6 +1,16 @@
 # Dyno-Lean experiments on KVCR
 
-We are testing KVCR's recovery journal in its own repository. The journal records which KV blocks are available in host memory and on disk. If the primary process crashes, a guard can rebuild a small index from those records. The baseline is [KVCR commit `4efd043`](https://github.com/ai-dynamo/kvcr/tree/4efd043359cfa6971125f105cb4a8604c7a28479).
+KV Cache Runner lets an inference worker reuse attention state from host memory, disk, or peers. This campaign tests KVCR's own code separately from Dynamo's router. The recovery journal records which KV blocks are available in host memory and on disk. If the primary process crashes, a Guard can rebuild its index from those records. [KVCR baseline `4efd043`](https://github.com/ai-dynamo/kvcr/tree/4efd043359cfa6971125f105cb4a8604c7a28479)
+
+Each change has a local KVCR branch and a reproducible patch in this repository. Compare each branch against the same stock KVCR revision. Dynamo and the serving engine are separate factors for future serving comparisons.
+
+| KVCR revision | Change | Verified boundary |
+| --- | --- | --- |
+| `4efd043` | Stock checkout | Public `main` verified on December 9, 2026 |
+| `50a1859` | Read a journal record through one scoped view | Recovery CPU on x86 and Rubin ARM64, native Guard promotion and first warm read on x86 |
+| `f32d46c` | Reuse validation of repeated layouts during index adoption | CPU adoption and first warm read over NIXL UCX loopback |
+| `18ab64c` | Read one named source piece through the published index | Peer handler through simulated submission, and separate correctness replays |
+| `35b6b5d` | Select one uniform disk piece by its slot index | CPU planning, plus exact bytes over real NIXL POSIX |
 
 ```mermaid
 sequenceDiagram
@@ -112,23 +122,53 @@ When the Guard builds the live index, it checks each recovered block against the
 
 The isolated slot-adoption routine improved by 14.4–14.9% with 1–16 repeating layouts. A 64-layout case was flat. The reviewer matched allocator order, source addresses, eviction rankings, and malformed-input behavior. The same candidate reduced the complete adoption phase by 3.25–3.78% in the real-process crossover. The first warm read improved by 1.02–1.99%, within the range seen in the stock control. This makes the change an adoption improvement with an inconclusive peer-read effect. [Differential and routine timings](results/kvcr-guard-layout-cache-screen.json) · [Native failover pairs](results/kvcr-guard-failover-layout-cache.json)
 
+The follow-up gives all 8,192 keys distinct router hashes. The earlier fixture used the last key byte and grouped those keys into 256 hash buckets. With unique hashes, the adoption phase improved by 3.61% with a caught-up Guard and 6.14% with a full journal backlog. Kill to first verified warm read improved by 0.56% and 2.06% respectively. Stock-control changes were −0.49% and −1.15% on the same endpoint. Neither warm-read result met the 5% advancement bar. Lean accepted all 80 native observations and rejected a trial that claimed only 256 hash buckets. An initial stock control shared one pinned core with another experiment briefly, so the reported control is the isolated repeat. [Unique-hash candidate pairs](results/kvcr-guard-layout-unique-hashes.json) · [Isolated stock control](results/kvcr-guard-unique-hashes-stock-control.json)
+
 ## Peer lookup for a single layer
 
 When a peer asks for one layer of a cached block, KVCR already has an index from unique layer labels to source slots. The [lookup candidate](patches/kvcr-peer-single-piece.patch) uses that mapping directly and keeps existing fallback and claim handling. [Lean's model](../DynamoVerification/KvcrPeerLayout.lean) shows that the indexed lookup chooses the same bytes when the published index agrees with the layout. Its examples cover slot zero, another valid slot, absent labels, and repeated labels. The native claim and wire replays check that assumption against the Python code and check that mixed misses preserve completion and claim accounting.
 
-For requests covering 31 pages with one requested layer out of 64 available layers, median per-run p95 from peer-handler entry to fake NIXL submission went from 80.57 to 69.84 µs. The median paired improvement was 17.96%, with all ten pairs faster. Source-claim p95 fell from 26.76 to 12.35 µs in a separate fixture. A 41-page full-layout control had an inconclusive handler effect. The measured stage ends at the transport call. A real link and an engine workload are needed to estimate serving impact. [Handler pairs](results/kvcr-peer-single-piece-submit.json) · [Claim pairs and 1,705 differential cases](results/kvcr-peer-single-piece-claims.json) · [Correctness checks](results/kvcr-peer-single-piece-correctness.json)
+For requests covering 31 pages with one requested layer out of 64 available layers, the historical per-run tail estimate from peer-handler entry to fake NIXL submission went from 80.57 to 69.84 µs. The median paired improvement was 17.96%, with all ten pairs faster. The original calculation selected observation 30 of 32. Nearest-rank p95 selects 31. A separate source-claim fixture reported 26.76 to 12.35 µs. The 41-page control requested one bare piece for each page and had an inconclusive handler effect. The next transfer trial uses a genuine multipart control and retains individual latency samples. [Handler pairs](results/kvcr-peer-single-piece-submit.json) · [Claim pairs and 1,705 differential cases](results/kvcr-peer-single-piece-claims.json) · [Correctness checks](results/kvcr-peer-single-piece-correctness.json)
 
 ```sh
 PYTHONPATH=<stock>/src:<stock>/tests/unit <kvcr-venv>/bin/python -B \
   experiments/peer_one_piece_submit_screen.py --candidate <lookup-candidate>
 ```
 
+## G3 sparse read planning
+
+When KVCR stores a block on disk, it divides the block's pieces into slots of a fixed size. Some blocks store many layers, and a request may need only one of them. Stock builds a list of all pieces and their slots, then picks the requested piece. The [candidate](patches/kvcr-g3-sparse-read.patch) can use the matched layer index directly when the block has one slot per piece.
+
+```mermaid
+flowchart LR
+    R[Request one named layer] --> M[Match its index in the stored layout]
+    M --> C{One slot per piece?}
+    C -->|Yes| I[Select the slot at that index]
+    C -->|Other layouts| S[Group slots by each piece width]
+    I --> P[Build the same file and offset descriptor]
+    S --> P
+```
+
+[Lean proves the indexing rule](../DynamoVerification/KvcrG3Slots.lean). Every piece occupies at least one slot. Therefore, if the total slot count equals the piece count, every piece occupies exactly one slot and the preceding pieces occupy exactly as many slots as there are pieces before the requested index. KVCR validates total bytes and slot geometry during recovery. The native tests separately check that the resulting file descriptors lead to the expected bytes and that requests release their claims.
+
+Ten alternating pairs on one x86 core moved median planning time for 31 cached keys and one named layer out of 64 from **323.05 µs to 87.76 µs**, a **72.81% paired improvement**. A second core reproduced **72.32%**. The stock-versus-stock change was **+0.12%**. Planning a full 64-layer read changed by **+0.36%** on both cores, and reordered two-layer requests changed by at most **+0.59%**. Timings stop when KVCR hands off the constructed operation. Both builds passed all 55 upstream G3 tests. [Raw timings and source digests](results/kvcr-g3-sparse-read.json)
+
+A separate public `KVCR.deliver` check used real NIXL POSIX reads from three striped files on tmpfs. Each build returned the same 36,864 bytes across three requests for layers 0, 35, and 63 and released every claim. This qualifies descriptor and byte correctness for the fixture. Physical SSD latency, engine latency, and serving goodput still need matched runs.
+
+```sh
+<kvcr-venv>/bin/python -B experiments/kvcr_g3_sparse_screen.py <stock> <g3-candidate> \
+  --cpu 14 --comparison AB --output /tmp/kvcr-g3-ab.json
+UCX_TLS=self,tcp UCX_NET_DEVICES=lo <kvcr-venv>/bin/python -B \
+  experiments/kvcr_g3_posix_smoke.py <g3-candidate> /tmp/kvcr-g3-posix.json
+```
+
 ## Next experiments
 
 | Experiment | What Dyno-Lean checks | What we measure |
 | --- | --- | --- |
-| Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Profile the remaining adoption time and track how real deployments distribute layout shapes. |
+| Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Repeat with a unique router hash per recovered block and measure kill to first verified read. A ≥5% paired improvement on a caught-up Guard is the bar for a recovery-latency claim. |
 | Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | Recovery batches yield to pending control commands. A notified guard cannot miss committed work when it goes to sleep. | Publish-to-mirror delay and guard CPU at idle, with single arrivals, and in bursts. |
-| Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Source-lock hold time and request-to-submit p95 for real one-piece deliveries and multi-part controls. |
+| Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Time through verified NIXL completion for single-layer and multipart requests. Require ≥5% lower paired p95 on the target workload before a serving trial and check the control for regression. |
+| G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. | The CPU candidate cleared the ≥10% planning improvement and ≤2% full-layout limits. Measure submission-to-verified-completion on physical SSD at controlled queue depths. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |

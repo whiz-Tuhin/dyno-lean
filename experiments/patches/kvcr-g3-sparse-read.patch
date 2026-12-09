@@ -1,0 +1,17 @@
+diff --git a/src/kvcr/backends/local_disk.py b/src/kvcr/backends/local_disk.py
+index d7e786e..dd3d62e 100644
+--- a/src/kvcr/backends/local_disk.py
++++ b/src/kvcr/backends/local_disk.py
+@@ -530,6 +530,12 @@ class _G3:
+                 rejected += (claim.key,)
+                 continue
+             accepted.append(claim)
++            if len(indices) == 1 and len(claim.residency.slots) == len(claim.residency.layout):
++                # Each piece occupies at least one disk slot. Equal counts make
++                # the matched piece index its slot position within this block.
++                memory_descriptors.extend(self._memory_chunks(refs[0]))
++                file_descriptors.append(self._descriptor(claim.residency.slots[indices[0]]))
++                continue
+             pieces = self._piece_slots(claim.residency)
+             for ref, index in zip(refs, indices, strict=True):
+                 memory_descriptors.extend(self._memory_chunks(ref))

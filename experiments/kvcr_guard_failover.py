@@ -31,11 +31,16 @@ MODULE = "experiments.kvcr_guard_failover"
 STAGES = ("death_observed", "records_recovered", "records_adopted", "serving")
 
 
-def load_kvcr(checkout: Path):
+def load_kvcr(checkout: Path, unique_router_hashes: bool):
     sys.path[:0] = [str(checkout / "src"), str(checkout / "tests/unit")]
     import test_guard_integration as native
 
     native.kvcr_progress._STARTUP_TIMEOUT_SECONDS = TIMEOUT
+    if unique_router_hashes:
+        # Multiplication by an odd integer permutes the 63-bit hash space.
+        native._KEY_ADAPTER.encode_to_router = (
+            lambda key: (int.from_bytes(key, "big") * 0x4f1bbcdc676f2d59) & ((1 << 63) - 1)
+        )
     return native
 
 
@@ -95,7 +100,8 @@ def peer(native, destination, layout):
 
 def read_after_promotion(native, target, address, layout, probe: int) -> int:
     served = key(native, probe)
-    target.submit_hint(native._router_hint(address, (served[-1],)), "post-promotion-probe")
+    block_hash = native._KEY_ADAPTER.encode_to_router(served)
+    target.submit_hint(native._router_hint(address, (block_hash,)), "post-promotion-probe")
     operation = target.deliver({served: native._real_nixl_refs(target.config.nixl_agent_name, layout)},
                                request_id="post-promotion-probe")
     deadline = monotonic() + TIMEOUT
@@ -109,7 +115,8 @@ def read_after_promotion(native, target, address, layout, probe: int) -> int:
     raise TimeoutError("Peer failed to receive a completion after promotion")
 
 
-def exercise(native, checkout: Path, service, profile: str, blocks: int, cpus: list[int], stages) -> dict:
+def exercise(native, checkout: Path, service, profile: str, blocks: int, cpus: list[int], stages,
+             unique_router_hashes: bool) -> dict:
     guard = service._registry._guards[0]
     if profile == "full-backlog":
         # Hold just the background mirror. Promotion still uses the production drain.
@@ -122,6 +129,8 @@ def exercise(native, checkout: Path, service, profile: str, blocks: int, cpus: l
     try:
         command = ["taskset", "-c", str(cpus[-1]), sys.executable, "-B", "-m", MODULE,
                    str(checkout), "--primary", str(service.socket_path), str(port), "--blocks", str(blocks)]
+        if unique_router_hashes:
+            command.append("--unique-router-hashes")
         with subprocess.Popen(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
             try:
                 native._await_marker(child, "ready", TIMEOUT)
@@ -149,10 +158,17 @@ def exercise(native, checkout: Path, service, profile: str, blocks: int, cpus: l
                     raise RuntimeError("Guard recovery has missing keys or exposes an uncommitted key")
                 if set(guard._core._block_record_map) != set(keys[:-1]):
                     raise RuntimeError("Guard index differs from the committed set")
+                hash_buckets = len(guard._core._block_hash_map)
+                if unique_router_hashes and (hash_buckets != blocks or any(
+                    guard._core._block_hash_map.get(native._KEY_ADAPTER.encode_to_router(key)) != key
+                    for key in keys[:-1]
+                )):
+                    raise RuntimeError("Guard router hash index differs from the committed set")
                 return {"killedNs": kill_ns, "readNs": read_ns, "stages": stages.stages,
                         "publishedBytes": published, "consumedBytes": consumed,
                         "mapping": type(guard._recovery.attachment._require_mapping()).__name__,
                         "recoveredBlocks": len(guard._core._block_record_map),
+                        "routerHashBuckets": hash_buckets,
                         "absentBlockMissing": query[-1][0] == native.QueryStatus.MISS,
                         "probeBlock": probe, "probeBytes": size,
                         "probeWords": [word for (word,) in struct.iter_unpack("<Q", destination.raw)]}
@@ -163,9 +179,9 @@ def exercise(native, checkout: Path, service, profile: str, blocks: int, cpus: l
         target.close()
 
 
-def sample(checkout: Path, profile: str, blocks: int, cpus: list[int]) -> dict:
+def sample(checkout: Path, profile: str, blocks: int, cpus: list[int], unique_router_hashes: bool) -> dict:
     os.sched_setaffinity(0, set(cpus[:-1]))
-    native = load_kvcr(checkout)
+    native = load_kvcr(checkout, unique_router_hashes)
     logger = logging.getLogger("kvcr.service.guard")
     stages = PromotionStages()
     logger.addHandler(stages)
@@ -178,7 +194,7 @@ def sample(checkout: Path, profile: str, blocks: int, cpus: list[int]) -> dict:
         server = Thread(target=service.serve_forever)
         server.start()
         try:
-            return exercise(native, checkout, service, profile, blocks, cpus, stages)
+            return exercise(native, checkout, service, profile, blocks, cpus, stages, unique_router_hashes)
         finally:
             service.shutdown()
             server.join(timeout=TIMEOUT)
@@ -238,6 +254,8 @@ def compare(args) -> dict:
                 print(f"{profile} pair {pair + 1}/{args.pairs} {arm}", file=sys.stderr, flush=True)
                 command = [sys.executable, "-B", "-m", MODULE, str(arms[arm]), "--sample", profile,
                            "--blocks", str(args.blocks), "--cpus", *map(str, args.cpus)]
+                if args.unique_router_hashes:
+                    command.append("--unique-router-hashes")
                 output = subprocess.check_output(command, text=True, timeout=4 * TIMEOUT)
                 receipt, = (line.removeprefix(RESULT_PREFIX) for line in output.splitlines()
                             if line.startswith(RESULT_PREFIX))
@@ -245,7 +263,9 @@ def compare(args) -> dict:
             if pair < 0:
                 continue
             stock, candidate = (observations[arm] for arm in arms)
-            if any(stock[field] != candidate[field] for field in ("mapping", "publishedBytes", "consumedBytes")):
+            if any(stock[field] != candidate[field] for field in (
+                "mapping", "publishedBytes", "consumedBytes", "routerHashBuckets"
+            )):
                 raise ValueError("The matched arms changed journal workload or mapping")
             trials.extend({"arm": arm, **observations[arm]} for arm in order)
             pairs.append((metrics(stock), metrics(candidate)))
@@ -255,6 +275,7 @@ def compare(args) -> dict:
     return {"schemaVersion": 1, "kind": "kvcr-guard-failover", "architecture": platform.machine(),
             "pythonVersion": platform.python_version(), "nixlVersion": version("nixl"), "sources": sources,
             "blocks": args.blocks, "blockBytes": os.sysconf("SC_PAGE_SIZE"), "journalBytes": JOURNAL_BYTES,
+            "routerHashMode": "unique" if args.unique_router_hashes else "low-byte",
             "ucxTransports": os.environ.get("UCX_TLS"), "cpus": args.cpus, "pairCount": args.pairs, "runs": runs}
 
 
@@ -265,19 +286,22 @@ def main() -> None:
     parser.add_argument("--blocks", type=int, default=8192)
     parser.add_argument("--cpus", type=int, nargs=3)
     parser.add_argument("--pairs", type=int, default=10)
+    parser.add_argument("--unique-router-hashes", action="store_true",
+                        help="use distinct router hashes instead of the upstream test's low-byte collisions")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--sample", choices=("caught-up", "full-backlog"), help=argparse.SUPPRESS)
     parser.add_argument("--primary", nargs=2, metavar=("SOCKET", "PORT"), help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.primary:
         path, port = args.primary
-        primary(load_kvcr(args.stock), path, int(port), args.blocks)
+        primary(load_kvcr(args.stock, args.unique_router_hashes), path, int(port), args.blocks)
     if not args.cpus or len(set(args.cpus)) != 3 or not set(args.cpus) <= os.sched_getaffinity(0):
         parser.error("select three distinct allowed CPUs")
     if args.blocks < 2 or args.pairs < 2:
         parser.error("use at least two blocks and pairs")
     if args.sample:
-        print(RESULT_PREFIX + json.dumps(sample(args.stock, args.sample, args.blocks, args.cpus)))
+        result = sample(args.stock, args.sample, args.blocks, args.cpus, args.unique_router_hashes)
+        print(RESULT_PREFIX + json.dumps(result))
         return
     if not args.candidate or not args.output:
         parser.error("provide a candidate checkout and an output path")

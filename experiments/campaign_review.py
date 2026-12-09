@@ -287,7 +287,10 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-guard-failover-single-view.json",
         "kvcr-guard-failover-stock-control.json",
         "kvcr-guard-failover-layout-cache.json",
+        "kvcr-guard-layout-unique-hashes.json",
+        "kvcr-guard-unique-hashes-stock-control.json",
         "kvcr-guard-layout-cache-screen.json",
+        "kvcr-g3-sparse-read.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
         "generated-kvcr-journal.json",
@@ -399,6 +402,12 @@ def receipt_summary(path: Path) -> dict:
         summary.update(blocks=record["blocks"], pairsPerProfile=record["pairCount"],
                        profiles={name: run["metrics"] for name, run in record["runs"].items()},
                        leanVerdict=record["leanVerdict"]["status"])
+        if "routerHashMode" in record:
+            summary["routerHashMode"] = record["routerHashMode"]
+    if record.get("kind") == "kvcr-g3-sparse-read":
+        summary.update(scope=record["primary"]["boundary"], checks=record["checks"],
+                       primary=record["primary"]["summary"], repeat=record["repeat"]["summary"],
+                       stockControl=record["stockControl"]["summary"])
     if path.name == "kvcr-peer-single-piece-submit.json":
         summary.update(scope=record["timedBoundary"], pairs=record["pairs"],
                        shapes={name: {case: trial[case]["summary"] for case in ("A_A", "A_B")}

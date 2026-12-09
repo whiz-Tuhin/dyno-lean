@@ -24,6 +24,7 @@ private structure Trial where
   consumedBytes : Nat
   mapping : String
   recoveredBlocks : Nat
+  routerHashBuckets : Option Nat := none
   absentBlockMissing : Bool
   probeBlock : Nat
   probeBytes : Nat
@@ -40,8 +41,16 @@ private structure Receipt where
   blocks : Nat
   blockBytes : Nat
   pairCount : Nat
+  routerHashMode : Option String := none
   runs : Json
   deriving FromJson
+
+private def Trial.validHashBuckets (trial : Trial) (receipt : Receipt) : Bool :=
+  match receipt.routerHashMode with
+  | none => trial.routerHashBuckets.isNone
+  | some "low-byte" => trial.routerHashBuckets == some (min receipt.blocks 256)
+  | some "unique" => trial.routerHashBuckets == some receipt.blocks
+  | some _ => false
 
 private def Trial.valid (trial : Trial) (receipt : Receipt) (backlog : Bool) : Bool :=
   let stages := trial.stages
@@ -51,6 +60,7 @@ private def Trial.valid (trial : Trial) (receipt : Receipt) (backlog : Bool) : B
     stages.records_adopted.ns < stages.serving.ns && stages.serving.ns < trial.readNs &&
     trial.publishedBytes > 0 && trial.consumedBytes == (if backlog then 0 else trial.publishedBytes) &&
     !trial.mapping.isEmpty && trial.recoveredBlocks == receipt.blocks && trial.absentBlockMissing &&
+    trial.validHashBuckets receipt &&
     trial.probeBlock + 1 == receipt.blocks && trial.probeBytes == receipt.blockBytes &&
     trial.probeWords.size * 8 == trial.probeBytes && trial.probeWords.all (· == receipt.blocks)
 

@@ -6,7 +6,9 @@ import DynamoVerification.HandoffReplay
 import DynamoVerification.HandoffWake
 import DynamoVerification.HashLayout
 import DynamoVerification.KvcrJournalLayout
+import DynamoVerification.KvcrG3Slots
 import DynamoVerification.KvcrPeerLayout
+import DynamoVerification.KvcrPeerPartialClaims
 import DynamoVerification.Lease
 import DynamoVerification.Pipeline
 import DynamoVerification.Picker

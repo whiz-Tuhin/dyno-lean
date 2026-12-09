@@ -8,6 +8,8 @@ New to proof assistants? [Learn Lean through Dyno-Lean](LEARN-LEAN.md) starts wi
 
 See the [router campaign](experiments/ROUTER-CAMPAIGN.md) for the measured results, candidate branches, and next matched benchmark.
 
+The [KVCR campaign](experiments/KVCR-CAMPAIGN.md) checks recovery and peer data movement directly in the KV Cache Runner repository.
+
 ## Upstream baseline
 
 `vendor/dynamo` pins NVIDIA Dynamo's public `main` at `e78fed08a42ecde86725f316bb15991086b98f75`, verified on December 4, 2026. The Rust adapter links that source directly. The checked-in CPU replay fixture uses Python orchestration from the same commit, the public `1.8.0.dev20261204` Dynamo and runtime wheels, and the AISim version pinned by upstream. The manifest records the exact loaded file hashes. [Upstream commit](https://github.com/ai-dynamo/dynamo/commit/e78fed08a42ecde86725f316bb15991086b98f75) · [Replay manifest](dynosim/manifest.json)

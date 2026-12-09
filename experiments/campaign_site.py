@@ -134,16 +134,38 @@ def kvcr_failover_snapshot() -> dict | None:
                           "candidate": measured["candidateMedianMs"], "change": measured["medianPairedPercent"],
                           "note": "First peer read was within the observed stock-control range.",
                           **recorded_receipt(adoption_name)})
+    unique_name = "kvcr-guard-layout-unique-hashes.json"
+    unique = campaign_dashboard.read_json(campaign_dashboard.RESULTS / unique_name)
+    unique_control = campaign_dashboard.read_json(
+        campaign_dashboard.RESULTS / "kvcr-guard-unique-hashes-stock-control.json")
+    if all(receipt.get("routerHashMode") == "unique" and receipt.get("leanVerdict", {}).get("status") == "accepted"
+           for receipt in (unique, unique_control)):
+        measured = unique["runs"]["caught-up"]["metrics"]["killToWarmReadMs"]
+        drift = unique_control["runs"]["caught-up"]["metrics"]["killToWarmReadMs"]["medianPairedPercent"]
+        followups.append({"title": "Guard layout cache with unique hashes", "stage": "Kill to first warm read",
+                          "unit": "ms", "stock": measured["stockMedianMs"],
+                          "candidate": measured["candidateMedianMs"], "change": measured["medianPairedPercent"],
+                          "note": f"8,192 distinct router hashes. Stock-control change {drift:+.2f}%.",
+                          **recorded_receipt(unique_name)})
     submit_name = "kvcr-peer-single-piece-submit.json"
     peer = campaign_dashboard.read_json(campaign_dashboard.RESULTS / submit_name)
     correctness = campaign_dashboard.read_json(campaign_dashboard.RESULTS / "kvcr-peer-single-piece-claims.json")
     if peer.get("pairs") == 10 and correctness.get("differential", {}).get("cases") == 1705:
         measured = peer["31-page-layer"]["A_B"]["summary"]["p95"]
-        followups.append({"title": "Single-layer peer lookup", "stage": "31-page handler p95",
+        followups.append({"title": "Single-layer peer lookup", "stage": "31-page handler tail estimate",
                           "unit": "µs", "stock": measured["stockNs"] / 1000,
                           "candidate": measured["otherNs"] / 1000, "change": measured["pairedMedianPercent"],
-                          "note": "The real handler calls a transport fixture. The 41-page control was inconclusive.",
+                          "note": "Timed through a transport fixture. The historical estimate used rank 30 of 32 requests.",
                           **recorded_receipt(submit_name)})
+    g3_name = "kvcr-g3-sparse-read.json"
+    g3 = campaign_dashboard.read_json(campaign_dashboard.RESULTS / g3_name)
+    if g3.get("kind") == "kvcr-g3-sparse-read" and g3.get("checks", {}).get("planningGate") == "passed":
+        measured = g3["primary"]["summary"]["layer35-of64-31keys"]
+        followups.append({"title": "G3 sparse read planning", "stage": "One named layer across 31 keys",
+                          "unit": "µs", "stock": measured["stockMedianNs"] / 1000,
+                          "candidate": measured["candidateMedianNs"] / 1000, "change": measured["pairedMedianPct"],
+                          "note": "CPU time to build the disk read plan. Storage throughput and serving remain unmeasured.",
+                          **recorded_receipt(g3_name)})
     return {"blocks": result["blocks"], "pairsPerProfile": result["pairCount"], "runs": runs,
             "controlUrl": f"{RECEIPT_ROOT}/{control_name}", "followups": followups,
             **recorded_receipt(result_name)}
