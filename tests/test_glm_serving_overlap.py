@@ -1,0 +1,110 @@
+import copy
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+from experiments.audit_glm_c640 import PROFILE
+from experiments.check_glm_c640_serving_result import profile_counts
+
+
+ROOT = Path(__file__).resolve().parents[1]
+LEAN = ROOT / ".lake/build/bin/dyno-lean"
+
+
+def comparison():
+    arms = []
+    for index, (mode, ttft) in enumerate(((0, 8500), (1, 8000), (1, 8020), (0, 8550))):
+        arms.append({
+            "jobId": str(index + 1), "overlapMode": mode, "overlappedPeerPairs": mode * 20,
+            "contractSha256": "1" * 64, "gpuInventorySha256": "2" * 64,
+            "overlayManifestSha256": "3" * 64, "clientExportSha256": str(index + 4) * 64,
+            "concurrency": 640, "gpuCount": 48, "completed": 200, "errors": 0, "warmup": 20, "records": 220,
+            "durationNs": 3600 * 10**9, "ttftP90Ns": ttft * 10**6, "itlP90Ns": 5 * 10**6,
+            "outputTokens": 20_000, "qualifiedRequests": 180, "evaluation": [{"id": "case-0", "passed": True}],
+        })
+    return {"schemaVersion": 1, "kind": "glm-serving-overlap", "arms": arms, "goodputContractSha256": "8" * 64}
+
+
+@unittest.skipUnless(LEAN.is_file(), "run lake build to exercise the comparator")
+class GlmServingPairTest(unittest.TestCase):
+    def verify(self, request):
+        with tempfile.TemporaryDirectory(prefix="glm-overlap-test-") as directory:
+            path = Path(directory) / "arms.json"
+            path.write_text(json.dumps(request))
+            run = subprocess.run([str(LEAN), "check-glm-serving-overlap", str(path)], capture_output=True, text=True, timeout=20)
+        return run.returncode, json.loads(run.stdout)
+
+    def test_score_requires_a_gain_in_both_orders(self):
+        request = comparison()
+        code, verdict = self.verify(request)
+        self.assertEqual((code, verdict["reason"]), (0, "glm_overlap_serving_gain_checked"))
+        self.assertEqual(verdict["details"]["serialTtftP90SpreadNs"], 50 * 10**6)
+        self.assertEqual([row["ttftChangeNs"] for row in verdict["details"]["pairs"]], [-500 * 10**6, -530 * 10**6])
+        request["arms"][2]["ttftP90Ns"] = 8520 * 10**6
+        code, verdict = self.verify(request)
+        self.assertEqual((code, verdict["status"]), (3, "inconclusive"))
+        self.assertFalse(verdict["details"]["pairs"][1]["checks"]["ttftBeyondControlSpread"])
+
+    def test_drift_and_ledger_substitution_reject(self):
+        for field, value in (("gpuInventorySha256", "f" * 64), ("contractSha256", "f" * 64),
+                             ("overlayManifestSha256", "f" * 64), ("clientExportSha256", "4" * 64),
+                             ("records", 219), ("overlapMode", 0)):
+            with self.subTest(field=field):
+                request = comparison()
+                request["arms"][1][field] = value
+                code, verdict = self.verify(request)
+                self.assertEqual((code, verdict["status"]), (1, "rejected"))
+
+    def test_latency_gain_cannot_hide_other_changes(self):
+        for field, value, check in (
+                ("overlappedPeerPairs", 0, "overlapEngaged"),
+                ("quality", False, "noAdditionalEvalFailures"),
+                ("outputTokens", 18_900, "outputThroughputWithinControlSpread"),
+                ("qualifiedRequests", 179, "goodputWithinControlSpread"),
+                ("itlP90Ns", 5_100_000, "itlWithinControlSpread")):
+            with self.subTest(field=field):
+                request = comparison()
+                candidate = request["arms"][1]
+                if field == "quality":
+                    candidate["evaluation"][0]["passed"] = value
+                else:
+                    candidate[field] = value
+                code, verdict = self.verify(request)
+                self.assertEqual((code, verdict["status"]), (3, "inconclusive"))
+                self.assertFalse(verdict["details"]["pairs"][0]["checks"][check])
+
+    def test_absent_slo_cannot_produce_a_goodput_verdict(self):
+        request = comparison()
+        request["goodputContractSha256"] = None
+        for arm in request["arms"]:
+            arm["qualifiedRequests"] = None
+        code, verdict = self.verify(request)
+        self.assertEqual((code, verdict["status"]), (3, "inconclusive"))
+        self.assertIsNone(verdict["details"]["serialGoodputSpreadMicroRequestsPerSec"])
+
+
+class GlmServingProfileTest(unittest.TestCase):
+    def test_native_profile_recomputes_tokens_quantiles_and_qualified_count(self):
+        row = {"metadata": {"x_request_id": "offer-1", "benchmark_phase": "profiling",
+                            "was_cancelled": False, "context_overflow_skip": False},
+               "metrics": {"output_token_count": {"value": 3, "unit": "tokens"},
+                           "time_to_first_token": {"value": 500, "unit": "ms"},
+                           "decode_duration": {"value": 10, "unit": "ms"},
+                           "request_latency": {"value": 510, "unit": "ms"}}}
+        second = copy.deepcopy(row)
+        second["metadata"]["x_request_id"] = "offer-2"
+        second["metrics"]["time_to_first_token"]["value"] = 600
+        second["metrics"]["request_latency"]["value"] = 610
+        with tempfile.TemporaryDirectory(prefix="glm-client-test-") as directory:
+            path = Path(directory) / "client.zip"
+            with ZipFile(path, "w") as export:
+                export.writestr(PROFILE, "\n".join(json.dumps(r) for r in (row, second)))
+            counts, tokens, qualified, ttft, itl = profile_counts(path, {"ttftNs": 550_000_000, "responseNs": 600_000_000})
+        self.assertEqual((counts["profiling"], tokens, qualified, ttft, itl), (2, 6, 1, 590_000_000, 5_000_000))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -491,6 +491,15 @@ def snapshot(state: Path) -> dict:
                           "same overlay and model snapshot across arms · measured-window checks rehearsed",
                 "state": "PREPARED", "collection": "local qualification", **recorded_receipt(overlap_packet),
             })
+        serving_verifier = "glm-c640-serving-verifier-qualification.json"
+        if verifier := read(campaign_dashboard.RESULTS / serving_verifier):
+            baseline = verifier["archivedBaseline"]
+            hardware_checks.append({
+                "title": "GLM c640 Lean serving comparator",
+                "status": f"{baseline['profiledRequests']:,} archived baseline requests reconciled · "
+                          "four-arm checker exercised with synthetic controls",
+                "state": "PREPARED", "collection": "verifier qualification", **recorded_receipt(serving_verifier),
+            })
         rdma_failure = "glm-nixl-cross-host-rdma-262997-preflight.json"
         if failure := read(campaign_dashboard.RESULTS / rdma_failure):
             hardware_checks.append({"title": "Native NIXL peer overlap across three Rubin hosts with RC",

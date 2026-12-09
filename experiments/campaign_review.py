@@ -70,7 +70,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-c640-overlap-serving-qualification", "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
+    "serving": ("glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
+                "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
                 "glm-prefill-pool-timing-qualification",
                 "deepseek-v41-affinity-transport-tcp-delivery", "deepseek-v41-affinity-transport-fence-http-cpu",
                 "deepseek-v41-affinity-transport-fence",
@@ -206,6 +207,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-prefill-nsys-qualification.json",
         "glm-c640-capture-packet-qualification.json",
         "glm-c640-overlap-serving-qualification.json",
+        "glm-c640-serving-verifier-qualification.json",
         "glm-nixl-descriptor-drain-qualification.json",
         "glm-nixl-cross-host-rdma-262997-preflight.json",
         "glm-peer-overlap-candidate-qualification.json",
@@ -351,6 +353,10 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-overlap-serving-qualification":
         summary.update({key: record[key] for key in ("orderedArms", "allocation", "sameOverlayBothModes",
                                                       "readbackFixture", "nativeClusterPreflight", "servingRuns")})
+    if record.get("kind") == "glm-c640-serving-verifier-qualification":
+        summary.update(scope=record["measurementScope"], archivedBaseline=record["archivedBaseline"],
+                       syntheticVerdict=record["syntheticLeanVerdict"]["reason"],
+                       liveMatchedServingRuns=record["liveMatchedServingRuns"])
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
         timings = record["leanVerdict"]["details"]

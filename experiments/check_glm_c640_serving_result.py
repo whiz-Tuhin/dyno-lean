@@ -1,0 +1,176 @@
+"""Verify four GLM serving arms from native profiles, then score them with Lean."""
+
+import argparse
+from collections import Counter
+from decimal import Decimal
+import json
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+from dynosim.capture import json_bytes, sha256
+from .audit_glm_c640 import PROFILE, PROFILE_WINDOW, load_one, sha256 as file_sha256
+from .check_glm_c640_overlap import qualify
+from .prepare_glm_c640_overlap import MODES
+
+
+def nanos(value, unit, *, allow_zero=False):
+    magnitude = Decimal(str(value))
+    if not magnitude.is_finite() or magnitude < 0 or (magnitude == 0 and not allow_zero):
+        raise ValueError("invalid measured latency or duration")
+    return round(magnitude * {"ms": 1_000_000, "s": 1_000_000_000}[unit])
+
+
+def p90(values):
+    values.sort()
+    if not values:
+        raise ValueError("expected a nonempty measured latency distribution")
+    lower, remainder = divmod(9 * (len(values) - 1), 10)
+    upper = min(lower + 1, len(values) - 1)
+    return (values[lower] * (10 - remainder) + values[upper] * remainder + 5) // 10
+
+
+def profile_counts(client, slo):
+    counts = Counter()
+    tokens = qualified = 0
+    keys = set()
+    first_token, inter_token = [], []
+    with ZipFile(client) as archive, archive.open(PROFILE) as stream:
+        for line in stream:
+            row = json.loads(line)
+            meta = row["metadata"]
+            request = meta["x_request_id"]
+            phase = meta["benchmark_phase"]
+            if not isinstance(request, str) or not request or request in keys or phase not in ("profiling", "warmup"):
+                raise ValueError("the client export has a missing, repeated, or unclassified request")
+            keys.add(request)
+            metrics = row["metrics"]
+            if meta["was_cancelled"] or meta["context_overflow_skip"] or row.get("error"):
+                counts["error"] += 1
+                continue
+            counts[phase] += 1
+            if phase != "profiling":
+                continue
+            output = metrics["output_token_count"]
+            if output["unit"] != "tokens" or type(output["value"]) is not int or output["value"] < 0:
+                raise ValueError("expected the native output-token count for every successful offer")
+            tokens += output["value"]
+            ttft = metrics["time_to_first_token"]
+            ttft_ns = nanos(ttft["value"], ttft["unit"])
+            first_token.append(ttft_ns)
+            if output["value"] > 1:
+                decode = metrics["decode_duration"]
+                inter_token.append(round(nanos(decode["value"], decode["unit"], allow_zero=True) / (output["value"] - 1)))
+            if slo is not None:
+                total = metrics["request_latency"]
+                if (ttft_ns <= slo["ttftNs"]
+                        and nanos(total["value"], total["unit"]) <= slo["responseNs"]):
+                    qualified += 1
+    return counts, tokens, qualified if slo is not None else None, p90(first_token), p90(inter_token)
+
+
+def read_json(path):
+    return load_one(path) if path.suffix == ".zip" else json.loads(path.read_bytes())
+
+
+def require_digest(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+        raise ValueError("expected a SHA-256 digest from the realized run")
+    return value
+
+
+def normalize_arm(packet, phase, directory, slo, window_path):
+    planned = read_json(packet / "packet.json")
+    native_job = read_json(directory / "job.json")
+    benchmark = read_json(directory / "benchmark.json")
+    identity = read_json(directory / "identity.json")
+    evaluation = read_json(directory / "evaluation.json")
+    client = directory / "client.zip"
+    job = str(native_job["slurm_job_id"])
+    if (native_job["outcome"] != "success" or native_job["conc"] != 640 or benchmark["conc"] != 640
+            or benchmark["num_gpus"] != 48 or native_job["recipe_fingerprint"] != benchmark["recipe_fingerprint"]):
+        raise ValueError(f"the native reports disagree or do not describe GLM c640 in {phase}")
+    versions = native_job["versions"]
+    expected = planned["referenceWorkloadStack"]
+    if (versions["image_digest"] != planned["identity"]["container"]["image"].split("@", 1)[1]
+            or [versions[k] for k in ("inferencex_sha", "srt_slurm_sha", "agentx_harness")]
+            != [expected[k] for k in ("inferencex", "srtSlurm", "agentxHarness")]):
+        raise ValueError(f"the image or workload stack differs from the sealed recipe in {phase}")
+    if (str(identity["jobId"]) != job or str(evaluation["jobId"]) != job or
+            identity["runtimeIdentity"] != planned["identity"] or evaluation["valid"] is not True):
+        raise ValueError(f"missing runtime identity or valid evaluation in {phase}")
+    gpus = identity["gpusByHost"]
+    all_gpus = [gpu for host in gpus.values() for gpu in host]
+    if len(gpus) != 12 or any(len(host) != 4 for host in gpus.values()) or len(set(all_gpus)) != 48:
+        raise ValueError("the allocation must record four distinct GPUs per host on twelve hosts")
+    with ZipFile(client) as archive:
+        window_path.write_bytes(archive.read(PROFILE_WINDOW))
+    readback = qualify(packet, phase, job, window_path, sorted(directory.glob("prefill-*.log")))
+    if not set(readback["measuredLoadsByHost"]) <= set(gpus):
+        raise ValueError("the live prefill readback originates outside the sealed GPU inventory")
+    counts, tokens, qualified, p90_ttft, p90_itl = profile_counts(client, slo)
+    accounting = benchmark["request_accounting"]
+    if (counts["profiling"], counts["warmup"], counts["error"], sum(counts.values())) != tuple(
+            accounting[field] for field in ("records_profiled", "records_warmup_dropped",
+                                             "records_error_dropped", "records_total")):
+        raise ValueError(f"the native client export and request accounting differ in {phase}")
+    if read_json(window_path)["completed"] != counts["profiling"]:
+        raise ValueError("the measured engagement window identifies a different request count")
+    metrics = benchmark["request_metrics"]
+    duration = Decimal(str(metrics["throughput"]["duration_seconds"]))
+    rate = Decimal(str(metrics["throughput"]["output"]["tokens_per_second"]))
+    duration_ns = nanos(duration, "s")
+    if not rate.is_finite() or rate < 0 or abs(tokens - rate * duration) > (
+            (rate + duration) * Decimal("0.00001") + 1):
+        raise ValueError("the independently counted tokens differ from the rounded native rate")
+    # The native export rounds seconds to five decimal places.
+    for name, measured in (("ttft", p90_ttft), ("itl", p90_itl)):
+        if abs(nanos(metrics["latency"][name]["p90"], "s") - measured) > 5_001:
+            raise ValueError(f"the independently measured {name} percentile differs from the rounded native report")
+    contract = {"workloadSha256": require_digest(identity["workloadSha256"]),
+                "evaluationSuiteSha256": require_digest(evaluation["suiteSha256"]),
+                "runtimeIdentity": identity["runtimeIdentity"], "stack": expected, "dataset": benchmark["dataset"]}
+    return {
+        "jobId": job, "contractSha256": sha256(json_bytes(contract)), "gpuInventorySha256": sha256(json_bytes(gpus)),
+        "overlayManifestSha256": readback["overlayManifestSha256"],
+        "nativeBenchmarkSha256": file_sha256(directory / "benchmark.json"),
+        "evaluationReceiptSha256": file_sha256(directory / "evaluation.json"),
+        "identityReceiptSha256": file_sha256(directory / "identity.json"),
+        "clientExportSha256": file_sha256(client), "gpuCount": 48, "concurrency": 640,
+        "overlapMode": readback["overlapMode"], "overlappedPeerPairs": readback["overlappedPeerPairs"],
+        "records": sum(counts.values()), "completed": counts["profiling"], "errors": counts["error"],
+        "warmup": counts["warmup"], "durationNs": duration_ns, "outputTokens": tokens,
+        "ttftP90Ns": p90_ttft, "itlP90Ns": p90_itl,
+        "qualifiedRequests": qualified, "evaluation": evaluation["cases"],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("packet", "arm-root", "output"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--goodput-slo", type=Path)
+    parser.add_argument("--lean", type=Path, default=Path(".lake/build/bin/dyno-lean"))
+    args = parser.parse_args()
+    slo = read_json(args.goodput_slo) if args.goodput_slo else None
+    if slo is not None and (set(slo) != {"ttftNs", "responseNs"} or
+                            not all(type(value) is int and value > 0 for value in slo.values())):
+        raise ValueError("provide the fixed TTFT and response thresholds in nanoseconds")
+    with TemporaryDirectory(prefix="dyno-glm-serving-") as temp:
+        window = Path(temp) / "window.json"
+        arms = [normalize_arm(args.packet, mode, args.arm_root / mode, slo, window) for mode in MODES]
+        payload = {"schemaVersion": 1, "kind": "glm-serving-overlap", "arms": arms,
+                   "goodputContractSha256": sha256(json_bytes(slo)) if slo is not None else None}
+        receipt = Path(temp) / "observations.json"
+        receipt.write_bytes(json_bytes(payload))
+        run = subprocess.run([str(args.lean), "check-glm-serving-overlap", str(receipt)],
+                             capture_output=True, text=True, timeout=45)
+        verdict = json.loads(run.stdout)
+    args.output.write_bytes(json_bytes({**payload, "goodputSlo": slo, "leanVerdict": verdict}))
+    return run.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,67 @@
+{
+  "archivedBaseline": {
+    "clientArtifactSha256": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
+    "errors": 0,
+    "itlP90Ns": 4919663,
+    "outputTokens": 94793301,
+    "profiledRequests": 92272,
+    "slurmJobId": "48819",
+    "ttftP90Ns": 8816040426,
+    "warmupRequests": 7085,
+    "workflowRunId": "47878035294"
+  },
+  "kind": "glm-c640-serving-verifier-qualification",
+  "liveMatchedServingRuns": 0,
+  "measurementScope": "historical baseline re-accounting and synthetic four-arm controls",
+  "schemaVersion": 1,
+  "syntheticLeanVerdict": {
+    "details": {
+      "pairs": [
+        {
+          "checks": {
+            "goodputWithinControlSpread": true,
+            "itlWithinControlSpread": true,
+            "noAdditionalErrors": true,
+            "noAdditionalEvalFailures": true,
+            "outputThroughputWithinControlSpread": true,
+            "overlapEngaged": true,
+            "ttftBeyondControlSpread": true
+          },
+          "goodputChangeMicroRequestsPerSec": 0,
+          "itlChangeNs": 0,
+          "outputThroughputChangeMicroTokensPerGpuSec": 0,
+          "overlapJobId": "8611",
+          "overlapPairs": 32,
+          "serialJobId": "8610",
+          "ttftChangeNs": -80000000
+        },
+        {
+          "checks": {
+            "goodputWithinControlSpread": true,
+            "itlWithinControlSpread": true,
+            "noAdditionalErrors": true,
+            "noAdditionalEvalFailures": true,
+            "outputThroughputWithinControlSpread": true,
+            "overlapEngaged": true,
+            "ttftBeyondControlSpread": true
+          },
+          "goodputChangeMicroRequestsPerSec": 0,
+          "itlChangeNs": 0,
+          "outputThroughputChangeMicroTokensPerGpuSec": 0,
+          "overlapJobId": "8612",
+          "overlapPairs": 32,
+          "serialJobId": "8613",
+          "ttftChangeNs": -80000000
+        }
+      ],
+      "serialGoodputSpreadMicroRequestsPerSec": 0,
+      "serialItlP90SpreadNs": 0,
+      "serialOutputThroughputSpreadMicroTokensPerGpuSec": 0,
+      "serialTtftP90SpreadNs": 5000000
+    },
+    "reason": "glm_overlap_serving_gain_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

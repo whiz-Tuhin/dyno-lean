@@ -24,6 +24,7 @@ import DynamoVerification.ResourceFloor
 import DynamoVerification.PrefillWorkspace
 import DynamoVerification.KvReadDrain
 import DynamoVerification.NativePeerOverlap
+import DynamoVerification.GlmServingOverlap
 import DynamoVerification.RouteCalibration
 import DynamoVerification.SessionRouting
 import DynamoVerification.ServingTraceTail
@@ -166,6 +167,18 @@ def checkNativePeerOverlap (input : Json) : Verdict :=
       ⟨.accepted, "native_peer_overlap_pair_checked", NativePeerOverlap.summarize cell, none⟩
     else
       ⟨.rejected, "invalid_native_peer_overlap_pair", [], none⟩
+
+def checkGlmServingOverlap (input : Json) : Verdict :=
+  let decoded : Except String GlmServingOverlap.Comparison := do
+    header input "glm-serving-overlap"
+    fromJson? input
+  match decoded with
+  | .error message => invalidInput message
+  | .ok comparison =>
+    match GlmServingOverlap.evaluate comparison with
+    | none => ⟨.rejected, "glm_overlap_unmatched_serving_evidence", [], none⟩
+    | some (true, details) => ⟨.accepted, "glm_overlap_serving_gain_checked", details, none⟩
+    | some (false, details) => ⟨.inconclusive, "glm_overlap_serving_gate_held", details, none⟩
 
 def checkDecodeWaitAudit (input : Json) : Verdict :=
   let decoded : Except String (String × List DecodeWaitAudit.Row) := do
