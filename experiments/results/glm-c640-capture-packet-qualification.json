@@ -30,6 +30,8 @@
     "isolatedPatch": true
   },
   "matchedServingAndWorkload": true,
+  "peerGroupFixtureLoads": 2,
+  "peerGroupOverlapControl": "invalid_prefill_pool_timing",
   "phases": [
     "stock-before",
     "host-trace",

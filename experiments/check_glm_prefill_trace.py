@@ -132,6 +132,9 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
             "publishedNs": load["timestampNs"], "polledNs": poll["timestampNs"],
             "scheduledNs": schedule["timestampNs"], "forwardNs": forward["timestampNs"],
         })
+        if "peerGroups" in load:
+            accepted[-1]["peerReads"] = {"localPeer": load["localPeer"], "bytes": load["bytes"],
+                                        "groups": load["peerGroups"]}
     summary = {"events": dict(event_counts), "rankLoadCoverage": dict(reasons), "joinedRequests": len(seen_requests),
                "nvtxMarkers": len(profiled_markers),
                "expectedRequestsWithoutJoinedLoad": (len(expected_requests - seen_requests)

@@ -4,6 +4,20 @@ namespace DynamoVerification.PrefillPoolTiming
 
 open Lean
 
+structure PeerGroup where
+  peer : Nat
+  tier : String
+  startNs : Nat
+  endNs : Nat
+  bytes : Nat
+  deriving FromJson
+
+structure PeerReads where
+  localPeer : Nat
+  bytes : Nat
+  groups : List PeerGroup
+  deriving FromJson
+
 structure Row where
   queuedNs : Nat
   dequeuedNs : Nat
@@ -13,17 +27,50 @@ structure Row where
   polledNs : Nat
   scheduledNs : Nat
   forwardNs : Nat
+  peerReads : Option PeerReads := none
   deriving FromJson
+
+private def sequential : List PeerGroup → Bool
+  | [] | [_] => true
+  | first :: next :: rest => first.endNs ≤ next.startNs && sequential (next :: rest)
+
+private def PeerReads.valid (reads : PeerReads) (start stop : Nat) : Bool :=
+  let ids := reads.groups.map fun g => (g.peer, g.tier)
+  reads.bytes > 0 && (reads.groups.map (·.bytes)).sum == reads.bytes &&
+    ids.eraseDups == ids && sequential reads.groups &&
+    reads.groups.all fun g =>
+      (g.tier == "gpu" || g.tier == "host") && g.bytes > 0 &&
+        start ≤ g.startNs && g.startNs ≤ g.endNs && g.endNs ≤ stop
 
 def Row.valid (r : Row) : Bool :=
   r.queuedNs ≤ r.dequeuedNs && r.dequeuedNs ≤ r.slotReadyNs && r.slotReadyNs ≤ r.readFinishedNs &&
   r.readFinishedNs ≤ r.publishedNs && r.publishedNs ≤ r.polledNs &&
-  r.polledNs ≤ r.forwardNs && r.scheduledNs ≤ r.forwardNs
+  r.polledNs ≤ r.forwardNs && r.scheduledNs ≤ r.forwardNs &&
+  r.peerReads.all (·.valid r.slotReadyNs r.readFinishedNs)
 
 /-- A scheduler may choose the request before the pool is ready. That ordering adds no post-poll scheduling wait. -/
 theorem partitionAfterPoll (polled scheduled forward : Nat) (hp : polled ≤ forward)
     (hs : scheduled ≤ forward) :
     (scheduled - polled) + (forward - max polled scheduled) = forward - polled := by omega
+
+private def PeerReads.remotePeerDurations (reads : PeerReads) : List Nat :=
+  let remote := reads.groups.filter (·.peer != reads.localPeer)
+  let peers := (remote.map (·.peer)).eraseDups
+  peers.map fun peer =>
+    ((remote.filter (·.peer == peer)).map fun g => g.endNs - g.startNs).sum
+
+/-- At fixed per-peer service times, overlap can remove at most the work outside one longest peer. -/
+theorem max_peer_overlap_saving (serialized longest actual : Nat) (lower : longest ≤ actual) :
+    serialized - actual ≤ serialized - longest := by omega
+
+private def summarizePeerReads (samples : List PeerReads) : List (String × Json) :=
+  if samples.isEmpty then [] else
+    let groups := samples.map PeerReads.remotePeerDurations
+    let multi := groups.filter (·.length > 1)
+    [("loadsWithPeerGroups", toJson samples.length),
+     ("loadsWithMultipleRemotePeers", toJson multi.length),
+     ("multiPeerSerialReadTime", DecodeWaitAudit.distribution (multi.map (·.sum))),
+     ("multiPeerIdealOverlapSavings", DecodeWaitAudit.distribution (multi.map fun ds => ds.sum - ds.foldl max 0))]
 
 def summarize (rows : List Row) : List (String × Json) :=
   let distribution := DecodeWaitAudit.distribution
@@ -35,7 +82,8 @@ def summarize (rows : List Row) : List (String × Json) :=
    ("readToPublish", distribution (rows.map fun r => r.publishedNs - r.readFinishedNs)),
    ("publishToPoll", distribution (rows.map fun r => r.polledNs - r.publishedNs)),
    ("pollToSchedule", distribution (rows.map fun r => r.scheduledNs - r.polledNs)),
-   ("readyAndScheduledToHostForward", distribution (rows.map fun r => r.forwardNs - max r.polledNs r.scheduledNs))]
+   ("readyAndScheduledToHostForward", distribution (rows.map fun r => r.forwardNs - max r.polledNs r.scheduledNs))] ++
+  summarizePeerReads (rows.filterMap (·.peerReads))
 
 /-- All six boundary timestamps are from one profiler capture. A kernel can start before the API returns. -/
 structure GpuRow where

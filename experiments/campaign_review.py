@@ -329,9 +329,13 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
                        workspaceFixtureVerdict=record.get("workspaceFixtureVerdict"),
+                       peerGroupFixtureLoads=record.get("peerGroupFixtureLoads"),
                        matchedServingAndWorkload=record.get("matchedServingAndWorkload"))
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
+        timings = record["leanVerdict"]["details"]
+        summary["peerGroupFixture"] = {key: timings[key] for key in (
+            "loadsWithPeerGroups", "loadsWithMultipleRemotePeers", "multiPeerIdealOverlapSavings") if key in timings}
     if record.get("kind") == "glm-nixl-descriptor-drain-qualification":
         summary["scope"] = record["scope"]
         summary["transferDrainCases"] = {

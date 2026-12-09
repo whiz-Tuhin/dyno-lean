@@ -423,6 +423,8 @@ def snapshot(state: Path) -> dict:
             probe_status = " · all four c640 diagnostic and stock recipes rendered, live capture pending"
             if packet.get("workspaceFixtureVerdict") == "prefill_workspace_policy_checked":
                 probe_status += " · compute-budget and workspace-gate probe checked in the CPU fixture"
+            if packet.get("peerGroupFixtureLoads", 0) > 0:
+                probe_status += " · per-peer KV timing and overlap bound checked in the CPU fixture"
             hardware_checks.append({"title": "GLM c640 matched capture packet",
                                     "status": "12-node recipes rendered with the archived SRT revision · allocation pending",
                                     "state": "COMPLETED", "collection": "checked", **recorded_receipt(packet_receipt)})

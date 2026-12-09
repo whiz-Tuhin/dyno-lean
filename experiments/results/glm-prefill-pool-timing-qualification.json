@@ -13,11 +13,25 @@
   "leanVerdict": {
     "details": {
       "checkedRankLoads": 2,
+      "loadsWithMultipleRemotePeers": 1,
+      "loadsWithPeerGroups": 2,
       "moverQueue": {
         "maxNs": 1000000,
         "p50Ns": 1000000,
         "p90Ns": 1000000,
         "p99Ns": 1000000
+      },
+      "multiPeerIdealOverlapSavings": {
+        "maxNs": 5000000,
+        "p50Ns": 5000000,
+        "p90Ns": 5000000,
+        "p99Ns": 5000000
+      },
+      "multiPeerSerialReadTime": {
+        "maxNs": 12000000,
+        "p50Ns": 12000000,
+        "p90Ns": 12000000,
+        "p99Ns": 12000000
       },
       "pollToSchedule": {
         "maxNs": 1000000,
@@ -32,10 +46,10 @@
         "p99Ns": 2000000
       },
       "read": {
-        "maxNs": 2000000,
-        "p50Ns": 2000000,
-        "p90Ns": 2000000,
-        "p99Ns": 2000000
+        "maxNs": 26000000,
+        "p50Ns": 7000000,
+        "p90Ns": 26000000,
+        "p99Ns": 26000000
       },
       "readToPublish": {
         "maxNs": 3000000,
@@ -63,7 +77,8 @@
     "status": "accepted"
   },
   "nvtxMarkers": 0,
-  "overlayManifestSha256": "b08a5c3d7e074f3b74161895422c997b12cdc2c820a47944320117aed5684140",
+  "overlappingPeerGroupControl": "invalid_prefill_pool_timing",
+  "overlayManifestSha256": "726bd1eb1e747d568188c96220d8106bdd8cd2e234c9b83dbe98b4320b3aa675",
   "rankLoadCoverage": {
     "failedOrEmptyRead": 1,
     "recordedNativeLoads": 3

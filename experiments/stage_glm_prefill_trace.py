@@ -30,6 +30,8 @@ WORKSPACE_GATE = ("        scheduled_context_requests = self._cap_context_by_tot
 RPC = "        local_request.bind_engine(result_handle)"
 SLOT_WAIT = "                ready.synchronize()\n                t0 = time.monotonic()"
 POOL_READ = "                nbytes = self._read(grant, dst)"
+PEER_GROUP_START = "                t0 = time.monotonic()\n                if r == me:"
+PEER_GROUP_END = "                part[where][0] += nbytes"
 POOL_PUBLISH = "                    self._load_done[rid] = failed\n                    s = self._stats"
 POOL_LOOKUP = "        grant = pool.acquire(keys[first:last])"
 
@@ -62,6 +64,15 @@ PATCHES = {
                          "                                          new_tensors_device, cache_indirection_buffer)\n"
                          "                else:\n" + "\n".join("    " + line for line in FORWARD.splitlines()))),
     ADAPTER: (("from ...logger import logger\n", "from ...logger import logger\n" + TRACE_IMPORT),
+              ("    def _read(self, grant, dst) -> int:",
+               "    def _read(self, grant, dst, peer_groups=None) -> int:"),
+              (PEER_GROUP_START, "                t0 = time.monotonic()\n"
+                                 "                group_start = time.monotonic_ns() if peer_groups is not None else None\n"
+                                 "                if r == me:"),
+              (PEER_GROUP_END, "                if peer_groups is not None and nbytes:\n"
+                               "                    peer_groups.append(dict(peer=int(r), tier='gpu' if k == ON_GPU else 'host',\n"
+                               "                                            startNs=group_start, endNs=time.monotonic_ns(),\n"
+                               "                                            bytes=int(nbytes)))\n" + PEER_GROUP_END),
               ("    def load_finished(self, started_ids):\n"
                "        \"\"\"Requests whose blocks have arrived (or failed to), among the ones the engine parked.\"\"\"\n"
                "        with self._lock:",
@@ -81,9 +92,11 @@ PATCHES = {
                "            traced = dyno_trace.selected(int(rid))\n"
                "            dequeued = time.monotonic_ns() if traced else None\n"
                "            slot_ready, read_finished = None, None\n"
+               "            peer_groups = [] if traced else None\n"
                "            failed, nbytes = False, 0"),
               (SLOT_WAIT, SLOT_WAIT + "\n                if traced:\n                    slot_ready = time.monotonic_ns()"),
-              (POOL_READ, POOL_READ + "\n                if traced:\n                    read_finished = time.monotonic_ns()"),
+              (POOL_READ, "                nbytes = self._read(grant, dst, peer_groups)\n"
+                          "                if traced:\n                    read_finished = time.monotonic_ns()"),
               (POOL_PUBLISH, "                    self._load_done[rid] = failed\n"
                              "                    published_at = time.monotonic_ns() if traced else None\n"
                              "                    s = self._stats"),
@@ -94,7 +107,8 @@ PATCHES = {
                "                                    queuedNs=round(queued_at * 1_000_000_000),\n"
                "                                    dequeuedNs=dequeued, slotReadyNs=slot_ready,\n"
                "                                    readFinishedNs=read_finished, timestampNs=published_at,\n"
-               "                                    failed=failed, bytes=int(nbytes))\n")),
+               "                                    failed=failed, bytes=int(nbytes), localPeer=int(self.link.rank),\n"
+               "                                    peerGroups=peer_groups)\n")),
 }
 
 

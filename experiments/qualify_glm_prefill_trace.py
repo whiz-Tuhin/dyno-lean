@@ -36,22 +36,22 @@ def probe_module(path, name, pid, source_clock, events):
     return probe
 
 
-def build_adapter(path, probe, source_clock):
+def build_adapter(path, probe, source_clock, np):
     parsed = ast.parse(path.read_bytes())
-    needed = {"start_load", "_put_load", "_drain_loads", "load_finished"}
+    needed = {"start_load", "_put_load", "_read", "_drain_loads", "load_finished"}
     methods = [node for definition in parsed.body if isinstance(definition, ast.ClassDef)
                for node in definition.body if isinstance(node, ast.FunctionDef) and node.name in needed]
     if len(methods) != len(needed):
         raise ValueError("the staged pool methods changed")
     scope = {"dyno_trace": probe, "time": source_clock, "torch": NS(cuda=NS(set_device=lambda _: None)),
              "logger": NS(warning=lambda _: None), "mpi_rank": lambda: 0, "_LOAD": 0, "_ParkJob": type("Park", (), {}),
-             "_LEASE_MARGIN_S": 0, "np": NS(asarray=lambda value, _: value, int64=int),
+             "_LEASE_MARGIN_S": 0, "np": np, "ON_GPU": 1, "ON_HOST": 2, "READ": "read",
              "RuntimeError": RuntimeError}
     exec(compile(ast.Module(body=methods, type_ignores=[]), path, "exec"), scope)
     return type("Pool", (), {name: scope[name] for name in needed})
 
 
-def drive(pool_class, probe, rpc, source_clock, native, client, *, early_schedule=False, failed=False):
+def drive(pool_class, probe, rpc, source_clock, np, native, client, *, early_schedule=False, failed=False):
     pool = pool_class()
     pool._device = 0
     pool._lock = Lock()
@@ -63,21 +63,32 @@ def drive(pool_class, probe, rpc, source_clock, native, client, *, early_schedul
     pool._load_announced = set()
     pool._load_failed = set()
     pool._stats = NS(**dict.fromkeys(("loads", "load_failed", "load_bytes", "loaded_for_check",
+                                    "from_gpu_bytes", "from_gpu_s", "from_host_bytes", "from_host_s",
+                                    "from_self_bytes", "from_self_s", "first_touch", "import_wait_s",
                                     "wait_s", "wait_max", "read_s", "read_max"), 0))
-    pool.link = NS(read_done=lambda _: None)
+    pool.link = NS(rank=0, read_done=lambda _: None)
     pool.check = False
+    pool.gpu = object()
+    pool._peer = lambda peer, tier: (peer, tier)
+    pool._copier = lambda: NS(copy=lambda *_: 4096)
 
-    def read(*_):
-        source_clock.monotonic_ns()
+    def move(_op, _gpu, _dst, location, _slots, *, info):
         if failed:
             raise RuntimeError("fixture transfer failure")
+        ticks = {(1, 1): 2, (1, 2): 3, (2, 1): 4}
+        for _ in range(ticks[location]):
+            source_clock.monotonic_ns()
         return 4096
 
-    pool._read = read
+    pool.mover = NS(move=move)
     rpc.rpc(f"server-{client}", client, {})
     batch = NS(context_requests=[NS(request_id=native, py_client_id=client, is_first_context_chunk=True, is_dummy=False)])
     executor = NS(global_rank=0, iter_counter=native, is_warmup=True)
-    pool.start_load(native, NS(started=False, deadline=1000, lease=1, n=1), [0],
+    locations = ((1, 1),) if early_schedule else ((0, 1), (1, 1), (1, 2), (2, 1))
+    peers, tiers = zip(*locations)
+    grant = NS(started=False, deadline=1000, lease=1, n=len(locations), src=np.asarray(peers),
+               kind=np.asarray(tiers), slot=np.arange(len(locations)))
+    pool.start_load(native, grant, np.arange(len(locations)),
                     ready=NS(synchronize=source_clock.monotonic_ns))
     pool._put_load(1, None)
     pool._drain_loads()
@@ -147,23 +158,32 @@ def workspace_control(path, worker, rpc, events, lean):
 
 
 def qualify(overlay, lean):
+    import numpy as np
+
     os.environ.update(DYNO_LEAN_GLM_TRACE_SCOPE="glm-prefill-fixture", DYNO_LEAN_GLM_PREFILL_TRACE="1",
                       DYNO_LEAN_GLM_PREFILL_NVTX="0")
     source_clock = clock()
     events = []
     worker = probe_module(overlay / PROBE, "prefill_worker_fixture", 701, source_clock, events)
     rpc = probe_module(overlay / PROBE, "prefill_rpc_fixture", 702, source_clock, events)
-    cls = build_adapter(overlay / ADAPTER, worker, source_clock)
+    cls = build_adapter(overlay / ADAPTER, worker, source_clock, np)
     sampled = (native for native in count(1) if worker.selected(native))
-    drive(cls, worker, rpc, source_clock, next(sampled), 100)
-    drive(cls, worker, rpc, source_clock, next(sampled), 101, early_schedule=True)
-    drive(cls, worker, rpc, source_clock, next(sampled), 102, failed=True)
+    drive(cls, worker, rpc, source_clock, np, next(sampled), 100)
+    drive(cls, worker, rpc, source_clock, np, next(sampled), 101, early_schedule=True)
+    drive(cls, worker, rpc, source_clock, np, next(sampled), 102, failed=True)
     expected = {"server-100", "server-101", "server-102"}
     rows, summary = join(events, expected)
     verdict = verify(lean, rows)
     if (verdict["details"]["checkedRankLoads"] != 2 or verdict["details"]["scheduledBeforePoll"] != 1
             or summary["rankLoadCoverage"]["failedOrEmptyRead"] != 1):
         raise ValueError("fixture did not distinguish timing orders and failed loads")
+    if (verdict["details"]["loadsWithPeerGroups"], verdict["details"]["loadsWithMultipleRemotePeers"],
+            verdict["details"]["multiPeerSerialReadTime"]["p90Ns"],
+            verdict["details"]["multiPeerIdealOverlapSavings"]["p90Ns"]) != (2, 1, 12_000_000, 5_000_000):
+        raise ValueError("fixture did not preserve local-copy or same-peer serialization in the overlap bound")
+    damaged = deepcopy(rows[0])
+    damaged["peerReads"]["groups"][-1]["startNs"] = damaged["peerReads"]["groups"][0]["startNs"]
+    crossed_peers = verify(lean, [damaged], "rejected")
 
     foreign = deepcopy(events)
     for row in foreign:
@@ -184,6 +204,7 @@ def qualify(overlay, lean):
             "leanVerdict": verdict, "unrelatedWorkerRejected": True, "unrelatedLedgerRejected": True,
             "wrongForwardRankRejected": True,
             "invertedSlotFenceControl": rejected["reason"],
+            "overlappingPeerGroupControl": crossed_peers["reason"],
             "workspace": workspace,
             "overlayManifestSha256": sha256((overlay / "manifest.json").read_bytes())}
 
