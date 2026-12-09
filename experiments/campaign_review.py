@@ -25,6 +25,8 @@ from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED
 from .collect_kvcr_loaded_restore import CAPACITY as KVCR_CAPACITY
 from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED, tracker_name as kvcr_loaded_tracker
+from .collect_kvcr_promotion_trace import KIND as KVCR_PROMOTION_TRACE
+from .collect_kvcr_promotion_trace import TRACKER as KVCR_PROMOTION_TRACE_TRACKER
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING
 from .kvcr_loaded_restore import RATES as KVCR_LOAD_RATES
 
@@ -78,7 +80,7 @@ AREA_PRIORITY = {
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": ("glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
-                KVCR_CAPACITY, KVCR_LOADED, "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
+                KVCR_CAPACITY, KVCR_LOADED, KVCR_PROMOTION_TRACE, "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
                 KVCR_SELECTIVE, KVCR_RETURNING,
                 "kvcr-engine-timed", "kvcr-engine-calibration",
                 "generated-slot-routing",
@@ -188,6 +190,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups[KVCR_LOADED] = [kvcr_loaded_tracker(rate, drained).removesuffix(".json")
                            for rate in KVCR_LOAD_RATES for drained in (False, True)]
     groups[KVCR_CAPACITY] = [kvcr_loaded_tracker(96, True, capacity=True).removesuffix(".json")]
+    groups[KVCR_PROMOTION_TRACE] = [KVCR_PROMOTION_TRACE_TRACKER.removesuffix(".json")]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -352,7 +355,8 @@ def review_inputs(state: Path) -> list[Path]:
                     "gb300-cohort-readiness-step-audit-*.json", "kvcr-journal-arm64-*.json",
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
-                    "kvcr-loaded-primary-capacity-*.json", "kvcr-loaded-response-diagnostic-*.json"):
+                    "kvcr-loaded-primary-capacity-*.json", "kvcr-loaded-response-diagnostic-*.json",
+                    f"{KVCR_PROMOTION_TRACE}-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
@@ -414,6 +418,13 @@ def review_inputs(state: Path) -> list[Path]:
             if (not (tracked / "results" / f"{track}-{job_id}.json").is_file() and path.is_file()
                     and hashlib.sha256(path.read_bytes()).hexdigest() == run.get("resultSha256")):
                 hardware.append(path)
+    promotion_trace = campaign_loop.campaign_serving.read(state / KVCR_PROMOTION_TRACE_TRACKER)
+    job_id = str(promotion_trace.get("jobId", ""))
+    if promotion_trace.get("collection") == "checked" and job_id.isdigit():
+        path = state / KVCR_PROMOTION_TRACE / job_id / "result.json"
+        if (not (tracked / "results" / f"{KVCR_PROMOTION_TRACE}-{job_id}.json").is_file() and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == promotion_trace.get("resultSha256")):
+            hardware.append(path)
     hardware.extend(sorted((state / "deepseek-v41-routing").glob("*.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
@@ -576,6 +587,8 @@ def receipt_summary(path: Path) -> dict:
                                for row in record["rounds"]])
         if "digestComparisons" in record:
             summary["digestComparisons"] = record["digestComparisons"]
+    if record.get("kind") == KVCR_PROMOTION_TRACE:
+        summary.update({key: record[key] for key in ("offeredRps", "sourceCapacityJobId", "rounds", "pairs")})
     if record.get("kind") == "kvcr-serving-pressure-qualification":
         summary.update({key: record[key] for key in ("scope", "profiles", "negativeControls")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":

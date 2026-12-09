@@ -2,6 +2,7 @@ import unittest
 from collections import Counter
 
 from experiments.collect_kvcr_loaded_restore import checked_serving, summarize
+from experiments.collect_kvcr_promotion_trace import lean_check
 from experiments.kvcr_loaded_restore import ARM_ORDER, G2_SLOTS, OFFERS, inputs
 
 
@@ -39,3 +40,22 @@ class LoadedRestoreTests(unittest.TestCase):
         rounds[-1]["quality"] = ["different"]
         with self.assertRaisesRegex(ValueError, "Output token digests"):
             summarize(rounds)
+
+    def test_promotion_trace_counts_repeated_key_and_rejects_wrong_owner(self):
+        events = [{"event": "offer", "ordinal": i} for i in range(OFFERS)]
+        first = {"ordinal": 7, "job": 11, "keys": ["ab"]}
+        second = {**first, "job": 12}
+        events.extend([
+            {"event": "promotion", **first},
+            {"event": "promotion-completion", **first},
+            {"event": "promotion", **second},
+            {"event": "promotion-completion", **second},
+            {"event": "prepare-load", "ordinal": 7, "keys": ["ab"]},
+            {"event": "batch", "scheduled": [[7, 64], [None, 1]]},
+        ])
+        details = lean_check(events)["details"]
+        self.assertEqual(details["sameOfferRepeatedBlocks"], 1)
+        self.assertEqual(details["distinctPreviouslyPromotedBlocksPreparedForLoad"], 1)
+        events[-3]["ordinal"] = 5
+        with self.assertRaisesRegex(ValueError, "kvcr_trace_promotion_owner_or_key"):
+            lean_check(events)

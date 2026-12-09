@@ -8,7 +8,7 @@ runtime=${3:?checked Rhea preflight output directory}
 image_digest=${4:?checked squashfs SHA256}
 model=${5:?pinned calibration checkpoint}
 mode=${6:-calibration}
-case "$mode" in calibration|abba|baab|returning|selective|loaded-32|loaded-96|capacity-96) ;; *) exit 2 ;; esac
+case "$mode" in calibration|abba|baab|returning|selective|loaded-32|loaded-96|capacity-96|capacity-trace-96) ;; *) exit 2 ;; esac
 image="$runtime/vllm-v035-arm64.sqsh"
 test "$(uname -m)" = aarch64
 test "$(sha256sum "$stage/inputs.sha256" | cut -d' ' -f1)" = "$expected"
@@ -158,14 +158,28 @@ PY
     )
     printf '%s\n' "$config" > "$directory/connector.json"
     (
-        frontend= worker=
+        frontend= worker= trace_dir=
+        trace_options=()
         stop() {
             for pid in "$worker" "$frontend"; do
                 if [[ -n $pid ]]; then kill -TERM -- "-$pid" 2>/dev/null || true; fi
             done
             wait 2>/dev/null || true
+            if [[ -n $trace_dir ]]; then
+                shopt -s nullglob
+                local captures=("$trace_dir"/trace-*.jsonl)
+                if ((${#captures[@]})); then
+                    mv -- "${captures[@]}" "$directory/"
+                fi
+                rmdir "$trace_dir"
+            fi
         }
         trap stop EXIT
+        if [[ $mode == capacity-trace-96 ]]; then
+            trace_dir=$(mktemp -d /dev/shm/dyno-lean-kvcr-trace.XXXXXXXX)
+            observer+=("DYNO_LEAN_KVCR_TRACE=$trace_dir")
+            trace_options+=(--capture-token-ids)
+        fi
         setsid env DYN_SYSTEM_PORT=19021 python3 -m dynamo.frontend --router-mode kv --kv-cache-block-size 64 \
             --http-host 127.0.0.1 --http-port 19022 --router-policy-config /output/router.yaml \
             > "$directory/frontend.log" 2>&1 &
@@ -187,7 +201,7 @@ PY
             python3 -B -m experiments.kvcr_returning_turn "${name%-*}" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
         elif [[ $mode == loaded-* || $mode == capacity-* ]]; then
-            python3 -B -m experiments.kvcr_loaded_restore "${mode##*-}" http://127.0.0.1:19022 19022 \
+            python3 -B -m experiments.kvcr_loaded_restore "${trace_options[@]}" "${mode##*-}" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
         else
             python3 -B -m experiments.kvcr_engine_timed http://127.0.0.1:19022 19022 \

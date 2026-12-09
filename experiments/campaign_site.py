@@ -40,6 +40,9 @@ from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION,
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
 from .collect_kvcr_loaded_restore import CAPACITY as KVCR_CAPACITY
 from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED, collect as collect_kvcr_loaded, tracker_name as kvcr_loaded_tracker
+from .collect_kvcr_promotion_trace import KIND as KVCR_PROMOTION_TRACE
+from .collect_kvcr_promotion_trace import TRACKER as KVCR_PROMOTION_TRACE_TRACKER
+from .collect_kvcr_promotion_trace import collect as collect_kvcr_promotion_trace
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
@@ -2245,6 +2248,26 @@ def snapshot(state: Path) -> dict:
                         if pairs and pairs[0].get("differentOutputDigests"):
                             status = "All offers completed · output digests differed even between stock runs"
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
+    if job := cluster_job(state, KVCR_PROMOTION_TRACE_TRACKER):
+        descriptor = campaign_dashboard.read_json(state / KVCR_PROMOTION_TRACE_TRACKER)
+        collection = descriptor.get("collection", "pending")
+        row = {"title": "Rhea KVCR mixed-prefix at 96 requests/s", **job, "collection": collection, "rate": 96}
+        status = f"Rhea {job['state'].lower()} · exact output tokens, scheduler batches and promotion ownership"
+        if collection == "checked":
+            path = state / KVCR_PROMOTION_TRACE / str(job["jobId"]) / "result.json"
+            try:
+                payload = path.read_bytes()
+                trace = json.loads(payload) if hashlib.sha256(payload).hexdigest() == descriptor.get("resultSha256") else {}
+            except (OSError, ValueError):
+                trace = {}
+            if trace.get("slurmJobId") == job["jobId"]:
+                row["diagnostic"] = trace
+                copies = max(round_["leanVerdict"]["details"]["sameOfferRepeatedBlocks"] for round_ in trace["rounds"])
+                status = f"Lean checked the promotion history · up to {copies:,} repeated same-offer blocks in one round"
+        elif collection == "unqualified":
+            status = "The trace did not pass its observation checks"
+        name = f"{KVCR_PROMOTION_TRACE}-{job['jobId']}.json"
+        hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
     for track, title in ((KVCR_RETURNING, "Rhea KVCR returning-turn restore"),
                          (KVCR_SELECTIVE, "Rhea KVCR selective restore")):
         job = cluster_job(state, f"{track}.json")
@@ -2453,6 +2476,7 @@ def main() -> None:
                          partial(collect_kvcr_loaded, rate=rate, drained=drained))
                         for rate in KVCR_LOAD_RATES for drained in (False, True)),
                       ("KVCR primary host staging", partial(collect_kvcr_loaded, rate=96, drained=True, capacity=True)),
+                      ("KVCR promotion trace", collect_kvcr_promotion_trace),
                       ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
 

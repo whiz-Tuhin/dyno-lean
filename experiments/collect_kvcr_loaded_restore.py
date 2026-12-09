@@ -103,7 +103,7 @@ def native_promotions(before, after):
     return counter_delta(*samples, PROMOTION_COUNTERS)
 
 
-def inspect_round(files, name, rate, allocated_gpus):
+def inspect_workload(files, name, rate, *, allow_failures=False):
     def read(file):
         return files[f"{name}/{file}"]
 
@@ -124,16 +124,23 @@ def inspect_round(files, name, rate, allocated_gpus):
     rows = record["observations"]
     hashes = [hashlib.sha256(payload(model, tokens)).hexdigest() for tokens in returning]
     if (len(rows) != OFFERS or [row["ordinal"] for row in rows] != list(range(OFFERS))
-            or any("error" in row for row in rows) or record["requestSha256"] != hashes
-            or [row["payloadSha256"] for row in rows] != hashes
-            or any(not HEX.fullmatch(row["outputSha256"]) for row in rows)):
+            or (not allow_failures and any("error" in row for row in rows))
+            or record["requestSha256"] != hashes
+            or any(row.get("payloadSha256") != digest or not HEX.fullmatch(row.get("outputSha256", ""))
+                   for row, digest in zip(rows, hashes, strict=True) if "error" not in row)):
         raise ValueError("The matched measured request or output ledger is incomplete")
     wall = record["wallNs"]
     if (type(wall) is not int or wall < (OFFERS - 1) * 1_000_000_000 // rate
             or max(row["dispatchDelayNs"] for row in rows) > 15_000_000):
         raise ValueError("The client did not sustain the fixed offer clock")
 
-    before, after = (read(phase + ".prom").decode() for phase in ("before", "after"))
+    return record, widths, actual, returning
+
+
+def inspect_round(files, name, rate, allocated_gpus):
+    record, widths, actual, returning = inspect_workload(files, name, rate)
+    rows = record["observations"]
+    before, after = (files[f"{name}/{phase}.prom"].decode() for phase in ("before", "after"))
     seeded_blocks = sum(len(tokens) // BLOCK_TOKENS for tokens in actual)
     initial, final = (g2_gauges(scrape) for scrape in (before, after))
     if any(gauges is None or gauges["local_g2_total_slots"] != G2_SLOTS or gauges["in_flight_ops"]
@@ -155,7 +162,7 @@ def inspect_round(files, name, rate, allocated_gpus):
             "p90ByPrefixMs": {str(prefix): percentile(
                 [r["ttftNs"] + r["dispatchDelayNs"] for r, width in zip(rows, widths, strict=True) if width == prefix], .9)
                 for prefix in PREFIXES},
-            "goodputPerAllocatedGpuSecond": verdict["details"]["qualified"] * 1e9 / (wall * allocated_gpus)}
+            "goodputPerAllocatedGpuSecond": verdict["details"]["qualified"] * 1e9 / (record["wallNs"] * allocated_gpus)}
 
 
 def summarize(rounds, capacity=False):
@@ -186,7 +193,7 @@ def summarize(rounds, capacity=False):
             "rounds": [{k: v for k, v in row.items() if k != "quality"} for row in rounds]}
 
 
-def inspect(files, job, runtime, qualification, capacity=False):
+def qualify_inputs(files, job, runtime, qualification, capacity=False):
     names = CAPACITY_ROUNDS if capacity else ROUNDS
     arms = CAPACITY_ARM_ORDER if capacity else ARM_ORDER
     if (hashlib.sha256(files["inputs.sha256"]).hexdigest() != job["inputManifestSha256"]
@@ -213,7 +220,15 @@ def inspect(files, job, runtime, qualification, capacity=False):
                 or b"TRITON_ATTN" not in files[f"{name}/backend.txt"]
                 or scheduler_hashes_from_log(files[f"{name}/policy.txt"], policy_arm) != {qualification["schedulerSha256"]}):
             raise ValueError("A loaded arm used an unqualified vLLM scheduler or policy")
-        row = {"arm": arm, "primaryBytes": actual_bytes, **inspect_round(files, name, job["rate"], devices)}
+        rounds.append((name, arm, actual_bytes))
+    return devices, rounds
+
+
+def inspect(files, job, runtime, qualification, capacity=False):
+    devices, planned = qualify_inputs(files, job, runtime, qualification, capacity)
+    rounds = []
+    for name, arm, primary_bytes in planned:
+        row = {"arm": arm, "primaryBytes": primary_bytes, **inspect_round(files, name, job["rate"], devices)}
         if capacity:
             row["native"].update(native_promotions(*(files[f"{name}/{phase}.prom"].decode()
                                                   for phase in ("before", "after"))))

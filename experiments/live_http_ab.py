@@ -186,7 +186,8 @@ def load(port: int, bodies: list[bytes], concurrency: int) -> tuple[int, list[di
     return wall, sorted(rows, key=lambda row: row["ordinal"])
 
 
-def offered_load(port: int, bodies: list[bytes], concurrency: int, rate: int, *, token_digests=False) -> tuple[int, list[dict]]:
+def offered_load(port: int, bodies: list[bytes], concurrency: int, rate: int, *, token_digests=False,
+                 capture_token_ids=False) -> tuple[int, list[dict]]:
     """Offer every request on the same clock, including when all client lanes are busy."""
     local = threading.local()
     connections = []
@@ -198,7 +199,7 @@ def offered_load(port: int, bodies: list[bytes], concurrency: int, rate: int, *,
             local.connection = http.client.HTTPConnection(LOOPBACK, port, timeout=25)
             connections.append(local.connection)
         try:
-            if token_digests:
+            if token_digests or capture_token_ids:
                 tokens = []
 
                 def receive_tokens(_arrival, ids):
@@ -209,6 +210,8 @@ def offered_load(port: int, bodies: list[bytes], concurrency: int, rate: int, *,
                     raise ValueError("Stream token IDs disagree with the completion usage")
                 row["outputSha256"] = hashlib.sha256(json.dumps(tokens, separators=(",", ":")).encode()).hexdigest()
                 row["payloadSha256"] = hashlib.sha256(bodies[ordinal]).hexdigest()
+                if capture_token_ids:
+                    row["outputIds"] = tokens
             else:
                 row = request(local.connection, bodies[ordinal])
         except (OSError, http.client.HTTPException, RuntimeError, ValueError) as error:

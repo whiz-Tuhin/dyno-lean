@@ -47,7 +47,7 @@ def inputs():
     return order, seeds, churn, returning
 
 
-def capture(base, port, metrics_dir, output, pids, rate):
+def capture(base, port, metrics_dir, output, pids, rate, *, capture_token_ids=False):
     from prometheus_client import CollectorRegistry, multiprocess
 
     registry = CollectorRegistry()
@@ -70,7 +70,8 @@ def capture(base, port, metrics_dir, output, pids, rate):
         connection.close()
     (output / "setup.json").write_text(json.dumps(setup) + "\n")
     requests = [payload(model, tokens) for tokens in returning]
-    wall, rows = offered_load(port, requests, MAX_CLIENTS, rate, token_digests=True)
+    wall, rows = offered_load(port, requests, MAX_CLIENTS, rate, token_digests=True,
+                             capture_token_ids=capture_token_ids)
     (output / "loaded-offers.json").write_text(json.dumps({
         "model": model, "offeredRps": rate, "prefixWidths": widths, "wallNs": wall,
         "requestSha256": [hashlib.sha256(body).hexdigest() for body in requests], "observations": rows,
@@ -81,6 +82,7 @@ def capture(base, port, metrics_dir, output, pids, rate):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--capture-token-ids", action="store_true")
     parser.add_argument("rate", type=int, choices=RATES)
     parser.add_argument("base")
     parser.add_argument("port", type=int)
@@ -88,4 +90,5 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("pids", type=int, nargs="+")
     args = parser.parse_args()
-    capture(args.base, args.port, args.metrics_dir, args.output, args.pids, args.rate)
+    capture(args.base, args.port, args.metrics_dir, args.output, args.pids, args.rate,
+            capture_token_ids=args.capture_token_ids)

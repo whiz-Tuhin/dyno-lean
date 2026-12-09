@@ -13,3 +13,8 @@ if mode := os.environ.get("DYNO_LEAN_KVCR_FILTER"):
     from experiments.kvcr_selective_restore import install
 
     install(mode)
+
+if directory := os.environ.get("DYNO_LEAN_KVCR_TRACE"):
+    from experiments.kvcr_promotion_trace import install
+
+    install(directory)
