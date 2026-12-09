@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import os
@@ -86,6 +87,44 @@ def _kvcr_peer_claims_check(root: Path) -> dict:
             return {"status": "failed", "reason": type(error).__name__}
         return {"status": "completed" if trial.returncode == 0 and verdict.get("status") == "accepted" else "failed",
                 "verdict": verdict, "receipt": receipt}
+
+
+def _kvcr_nvme_depth_check(root: Path) -> dict:
+    lean = root / ".lake/build/bin/dyno-lean"
+    if not lean.is_file():
+        return {"status": "unavailable", "reason": "Lean checker is missing"}
+    results = root / "experiments/results"
+    try:
+        summary = json.loads((results / "kvcr-g3-nvme-depth.json").read_bytes())
+        if summary.get("kind") != "kvcr-g3-nvme-concurrency" or not summary.get("verified"):
+            raise ValueError("Unqualified NVMe summary")
+        archive = (results / "kvcr-g3-nvme-depth-ledgers.jsonl.gz").read_bytes()
+        if hashlib.sha256(archive).hexdigest() != summary["rawLedgerSha256"]:
+            raise ValueError("NVMe archive digest changed")
+        lines = gzip.decompress(archive).splitlines()
+        crossovers = summary["crossovers"]
+        if not lines or len(lines) != len(crossovers):
+            raise ValueError("NVMe archive and summary disagree on count")
+        deliveries = physical_bytes = 0
+        with tempfile.TemporaryDirectory(prefix="dyno-lean-portfolio-nvme-") as directory:
+            output = Path(directory) / "depth.json"
+            for number, (line, crossover) in enumerate(zip(lines, crossovers, strict=True), start=1):
+                if crossover["ledgerLine"] != number or hashlib.sha256(line).hexdigest() != crossover["ledgerSha256"]:
+                    raise ValueError("NVMe ledger digest or position changed")
+                output.write_bytes(line)
+                trial = subprocess.run([str(lean), "check-kvcr-nvme-depth", str(output)],
+                                       capture_output=True, check=True, timeout=10)
+                verdict = json.loads(trial.stdout)
+                if verdict.get("status") != "accepted" or verdict != crossover["leanVerdict"]:
+                    raise ValueError("Lean NVMe verdict changed")
+                deliveries += verdict["details"]["deliveries"]
+                physical_bytes += verdict["details"]["physicalReadBytes"]
+        if (deliveries, physical_bytes) != (summary["verifiedDeliveries"], summary["physicalReadBytes"]):
+            raise ValueError("NVMe verified totals changed")
+    except (OSError, EOFError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": str(error)}
+    return {"status": "completed", "crossovers": len(crossovers), "verifiedDeliveries": deliveries,
+            "physicalReadBytes": physical_bytes}
 
 
 def run_kvcr(workspace: Path) -> dict[str, Any]:
@@ -175,6 +214,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     peer_claims = _kvcr_peer_claims_check(root)
     if peer_claims["status"] == "failed":
         failures.append("Native KVCR peer claims witness failed")
+    nvme = _kvcr_nvme_depth_check(root)
+    if nvme["status"] == "failed":
+        failures.append("Archived KVCR NVMe depth crossover check failed")
     completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
     metrics = {
         "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
@@ -189,6 +231,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "agentic_g2_guard_present": guard_present,
         "native_journal": journal,
         "native_peer_claims": peer_claims,
+        "checked_nvme_depth_archive": nvme,
         "test_failures": failures,
     }
     return _result(

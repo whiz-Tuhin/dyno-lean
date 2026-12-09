@@ -86,7 +86,9 @@ def check_digest(track: str) -> str:
             digest.update((ROOT / source).read_bytes())
     if track == "kvcr":
         for source in ("experiments/generated_kvcr_journal.py", "DynamoVerification/GeneratedKvcrJournal.lean",
-                       "experiments/kvcr_peer_partial_claims.py", "DynamoVerification/KvcrPeerPartialClaims.lean"):
+                       "experiments/kvcr_peer_partial_claims.py", "DynamoVerification/KvcrPeerPartialClaims.lean",
+                       "DynamoVerification/KvcrNvmeQueueDepth.lean", "experiments/results/kvcr-g3-nvme-depth.json",
+                       "experiments/results/kvcr-g3-nvme-depth-ledgers.jsonl.gz"):
             digest.update((ROOT / source).read_bytes())
     return digest.hexdigest()
 

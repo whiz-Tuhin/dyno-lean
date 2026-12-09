@@ -173,7 +173,7 @@ def kvcr_failover_snapshot() -> dict | None:
         followups.append({"title": "G3 sparse read planning", "stage": "One named layer across 31 keys",
                           "unit": "µs", "stock": measured["stockMedianNs"] / 1000,
                           "candidate": measured["candidateMedianNs"] / 1000, "change": measured["pairedMedianPct"],
-                          "note": "CPU time to build the disk read plan. Storage throughput and serving remain unmeasured.",
+                          "note": "CPU time through construction of the disk operation.",
                           **recorded_receipt(g3_name)})
     nvme_name = "kvcr-g3-native-nvme.json"
     nvme = campaign_dashboard.read_json(campaign_dashboard.RESULTS / nvme_name)
