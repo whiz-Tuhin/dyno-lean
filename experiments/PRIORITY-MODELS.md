@@ -449,6 +449,19 @@ OMP_NUM_THREADS=2 VLLM_CPU_OMP_THREADS_BIND=auto VLLM_CPU_KVCACHE_SPACE=1 \
   --logs /tmp/dyno-lean-native-engine --lean .lake/build/bin/dyno-lean
 ```
 
+#### Keep a stable peer and recover if it becomes busy
+
+The follow-up keeps home busy and both KV-prefix observations fixed. At the last transport check the peer already holds the returning turn's provisional booking. In the stable case the peer holds just that booking. In the late-load case the fixture books one more request on the peer after response-stream association and before the send. The test checks the actual TCP address, receiving worker and rank, active booking in the delivery queue, and the vLLM request ID at enqueue and first issue.
+
+| Condition | Home, peer bookings at the send check | Worker that issued the returning turn | Booking attempts |
+| --- | --- | --- | ---: |
+| Peer still available | 1, 1 | Peer | 1 |
+| Peer took another request | 1, 2 | Home | 2 |
+
+In two starts per condition, each returning turn had one delivery and the following turn reached home. The CPU vLLM model issued the exact 33-token prompt and returned identical tokens across the four runs. Lean rejected altered captures with an extra peer send, missing peer load, a leaked booking, or a changed destination for the following turn. The extra peer load was injected in Dynamo's scheduler. Both registered TCP workers connect to one CPU vLLM fixture with dummy weights, so these runs establish routing and booking behavior under a controlled load change. The deployed GB300 image still needs production quality and timing measurements. [Test patch](ops/deepseek-v41-routing/affinity-peer-pressure-engine-fixture.patch) · [Checked pressure cases](results/deepseek-v41-affinity-engine-peer-pressure.json)
+
+For this replay, apply the pressure patch after the engine bridge patch and pass `--peer-pressure` to the same controller with a fresh log directory.
+
 The final build passed the wheel startup controls and the order-balanced HTTP test with stable queues. Across four x86 CPU Mocker pairs, median first-token time was **4,650.3 ms with hard affinity and 22.7 ms with the override**. All four contrasts exceeded the largest stock repeat difference of **3.33 ms**. This serving check uses prescribed outputs and an artificial queue. The ARM64 build and the matched GPU study remain separate gates. [Final wheel and HTTP receipt](results/deepseek-v41-affinity-home-recovery-http-cpu.json)
 
 The rebuilt x86 wheels passed startup and the same HTTP crossover with the load check enabled. For the prescribed queue and output, median first-token time moved from **4,647.3 ms to 23.3 ms** and the next turn still used home. All 7,994 files in the sealed ARM64 source manifest matched the x86 source tree byte for byte. The ARM64 build and natural-output qualification still need the GPU hardware. [Matched HTTP and wheel receipts](results/deepseek-v41-affinity-http-fenced-cpu.json)

@@ -1403,6 +1403,17 @@ def snapshot(state: Path) -> dict:
                             and all(row.get("outputTokens") == runs[0].get("outputTokens") for row in runs)):
                         status += " · native CPU vLLM queued and issued both valid bookings · two stale parents rejected with identical tokens"
                         evidence = engine_receipt
+                        pressure_receipt = "deepseek-v41-affinity-engine-peer-pressure.json"
+                        pressure = read(campaign_dashboard.RESULTS / pressure_receipt)
+                        pressure_runs = pressure.get("runs", [])
+                        stable, busy = ("stable-peer", "peer"), ("late-peer-busy", "home")
+                        if (pressure.get("kind") == "affinity-engine-peer-pressure-qualification"
+                                and pressure.get("dynamoSourceRevision") == engine.get("dynamoSourceRevision")
+                                and [(row.get("case"), row.get("leanVerdict", {}).get("details", {}).get("selectedRole"))
+                                     for row in pressure_runs] == [stable, busy, busy, stable]
+                                and all(row.get("leanVerdict", {}).get("status") == "accepted" for row in pressure_runs)):
+                            status += " · a peer that took another booking before send recovered once at home in both CPU runs"
+                            evidence = pressure_receipt
         else:
             status = (f"{details['stalePeerSends']} stale peer sends in {details['freshStarts']} native fixture starts "
                       "· home became idle after stream association · live frequency unknown")

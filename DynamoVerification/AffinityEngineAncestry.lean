@@ -62,15 +62,14 @@ private structure Receipt where
 
 private def reject (reason : String) : Verdict := ⟨.rejected, reason, [], none⟩
 
-private def checkRun (run : Run) : Verdict :=
+private def checkJoin (run : Run) (active : Booking) (reason : String) (extra : List (String × Json)) : Verdict :=
   let proof := run.router.bookingAncestry
   let worker := run.handoff.worker
-  match proof.attempts, run.engineEvents with
-  | [declined, replacement], [queued, issued] =>
-    if declined.attempt.isEmpty || replacement.attempt.isEmpty || declined.attempt == replacement.attempt ||
-        declined.offer != replacement.offer || declined.instanceId == replacement.instanceId ||
-        !proof.releasedAfterResponse || worker != proof.atWorker || worker.instanceId != replacement.instanceId ||
-        worker.offer.isEmpty || worker.offer != replacement.offer || worker.rank != replacement.rank ||
+  match run.engineEvents with
+  | [queued, issued] =>
+    if active.attempt.isEmpty || !proof.releasedAfterResponse || worker != proof.atWorker ||
+        worker.instanceId != active.instanceId || worker.offer.isEmpty || worker.offer != active.offer ||
+        worker.rank != active.rank ||
         worker.declinedLive || !worker.replacementLive then
       reject "affinity_engine_worker_has_no_replacement_booking"
     else if queued.stage != "enqueue" || issued.stage != "issue" ||
@@ -81,20 +80,135 @@ private def checkRun (run : Run) : Verdict :=
         queued.engineRequestId != issued.engineRequestId || run.completedOffer != worker.offer ||
         run.outputTokens.length != 2 then
       reject "affinity_engine_enqueue_issue_or_output_does_not_join"
-    else if worker.parentAttempt != replacement.attempt || queued.parentAttempt != replacement.attempt ||
-        issued.parentAttempt != replacement.attempt then
+    else if worker.parentAttempt != active.attempt || queued.parentAttempt != active.attempt ||
+        issued.parentAttempt != active.attempt then
       reject "affinity_engine_received_declined_or_wrong_parent"
     else
-      ⟨.accepted, "affinity_replacement_booking_reaches_rank_local_enqueue_and_issue",
+      ⟨.accepted, reason, extra ++
         [("promptTokens", toJson run.handoff.prompt.length), ("issuedTokens", toJson issued.scheduledTokens)], none⟩
-  | _, _ => reject "affinity_engine_expected_two_bookings_and_two_native_events"
+  | _ => reject "affinity_engine_expected_two_native_events"
+
+private def replaces (declined replacement : Booking) : Bool :=
+  !declined.attempt.isEmpty && declined.attempt != replacement.attempt &&
+    declined.offer == replacement.offer && declined.instanceId != replacement.instanceId
+
+private def checkRun (run : Run) : Verdict :=
+  match run.router.bookingAncestry.attempts with
+  | [declined, replacement] =>
+    if replaces declined replacement then
+      checkJoin run replacement "affinity_replacement_booking_reaches_rank_local_enqueue_and_issue" []
+    else reject "affinity_engine_worker_has_no_replacement_booking"
+  | _ => reject "affinity_engine_expected_two_bookings_and_two_native_events"
+
+private structure BoundaryCase where
+  offer : String
+  boundaryLoads : Option (List Nat × List Nat)
+  initiallySelected : Nat
+  sendTarget : List Nat
+  sendCount : Nat
+  wireOffer : String
+  originalBookingStillHeldAtResponse : Bool
+  primaryResidencyUnchanged : Bool
+  remainingBookings : List Nat
+  boundHome : Bool
+  trackerMatches : Bool
+  deriving FromJson
+
+private structure Binding where
+  instanceId : Nat
+  address : String
+  deriving FromJson
+
+private structure WireSend where
+  offer : String
+  address : String
+  rank : Nat
+  deriving FromJson
+
+private structure WireReceipt where
+  offer : String
+  instanceId : Nat
+  rank : Nat
+  deriving FromJson
+
+private structure QueueBooking where
+  depth : Nat
+  offer : String
+  instanceId : Nat
+  rank : Nat
+  activeAttempt : String
+  declinedLive : Bool
+  replacementLive : Bool
+  deriving FromJson
+
+private structure Delivery where
+  bindings : List Binding
+  sends : List WireSend
+  received : List WireReceipt
+  deriving FromJson
+
+private structure Pressure where
+  cases : List BoundaryCase
+  nativeDelivery : Delivery
+  bookingAncestry : Json
+  deriving FromJson
+
+private def caughtAt (delivery : Delivery) (label : String) (binding : Binding) : Bool :=
+  match delivery.sends.filter (·.offer == label), delivery.received.filter (·.offer == label) with
+  | [sent], [seen] => sent.address == binding.address && seen.instanceId == binding.instanceId &&
+      sent.rank == 0 && seen.rank == 0
+  | _, _ => false
+
+private def correctCase (entry : BoundaryCase) (chosen : Nat) : Bool :=
+  entry.sendCount == 1 && entry.sendTarget == [chosen, 0] && entry.wireOffer == entry.offer &&
+    entry.primaryResidencyUnchanged && entry.remainingBookings == [0, 0] && entry.boundHome && entry.trackerMatches
+
+private def checkPressure (run : Run) (pressure : Pressure) (queued : QueueBooking) : Verdict :=
+  let proof := run.router.bookingAncestry
+  let label := run.handoff.worker.offer
+  let stable := label == "busy-control"
+  if !stable && label != "late-peer-busy" then reject "invalid_affinity_pressure_case"
+  else match pressure.nativeDelivery.bindings, pressure.cases.filter (·.offer == label),
+      pressure.cases.filter (·.offer == "next-turn"), proof.attempts.getLast? with
+  | [home, peer], [entry], [next], some active =>
+    let chosen := if stable then peer else home
+    let bookingMatches := match proof.attempts with
+      | [original] => stable && original.instanceId == peer.instanceId
+      | [declined, replacement] => !stable && declined.instanceId == peer.instanceId &&
+          replacement.instanceId == home.instanceId && replaces declined replacement
+      | _ => false
+    if home.instanceId == peer.instanceId || home.address == peer.address ||
+        home.address.isEmpty || peer.address.isEmpty || !bookingMatches || active.rank != 0 ||
+        queued.depth != 1 || queued.offer != label || queued.instanceId != chosen.instanceId ||
+        queued.rank != 0 || queued.activeAttempt != active.attempt || queued.declinedLive || !queued.replacementLive then
+      reject "affinity_pressure_booking_does_not_match_queue"
+    else if entry.boundaryLoads != some ([1, 1], if stable then [1, 1] else [1, 2]) ||
+        entry.initiallySelected != 2 || entry.originalBookingStillHeldAtResponse != stable ||
+        !correctCase entry (if stable then 2 else 1) || !correctCase next 1 ||
+        !caughtAt pressure.nativeDelivery label chosen || !caughtAt pressure.nativeDelivery "next-turn" home then
+      reject "affinity_pressure_dispatch_or_home_binding_mismatch"
+    else
+      checkJoin run active "affinity_pressure_route_reaches_rank_local_enqueue_and_issue"
+        [("selectedRole", toJson (if stable then "peer" else "home")),
+         ("attemptCount", toJson proof.attempts.length)]
+  | _, _, _, _ => reject "affinity_pressure_missing_worker_or_offer"
 
 def check (json : Json) : Verdict :=
   match fromJson? json with
   | .error reason => invalidInput reason
   | .ok (receipt : Receipt) =>
-    if receipt.schemaVersion != 1 || receipt.kind != "affinity-engine-ancestry" then
+    if receipt.schemaVersion != 1 then
       invalidInput "expected an affinity-engine-ancestry receipt"
-    else checkRun receipt.run
+    else if receipt.kind == "affinity-engine-ancestry" then checkRun receipt.run
+    else if receipt.kind == "affinity-engine-peer-pressure" then
+      let raw : Except String (Pressure × QueueBooking) := do
+        let run ← json.getObjVal? "run"
+        let pressure ← run.getObjValAs? Pressure "router"
+        let queued ← pressure.bookingAncestry.getObjValAs? QueueBooking "inQueue"
+        return (pressure, queued)
+      match raw with
+      | .error reason => invalidInput reason
+      | .ok (pressure, queued) => checkPressure receipt.run pressure queued
+    else invalidInput "expected an affinity engine ancestry or peer pressure receipt"
 
 end DynamoVerification.AffinityEngineAncestry

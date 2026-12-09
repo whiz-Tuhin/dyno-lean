@@ -1,0 +1,1598 @@
+{
+  "schemaVersion": 1,
+  "kind": "affinity-engine-peer-pressure-qualification",
+  "scope": "Live Dynamo TCP routing and request issue in a single-rank CPU vLLM fixture",
+  "vllmVersion": "0.30.1rc1.dev493+gac9126e58.cpu",
+  "torchVersion": "2.13.0+cpu",
+  "vllmSources": {
+    "engine": "790a04490c2951c4029b1b7c2da885a7616b51dc3a9c35904580a79837545d57",
+    "scheduler": "47bfad3edfacb0733a27031b6e69832288ac056cf78faa6f04fd1b85787efbc1",
+    "executor": "3cb039b80fe9b03dc1122f93c1f8a4098ef1355104b317ff6df25358f4349494"
+  },
+  "dynamoSourceRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "routerBinarySha256": "0c0e6fc08f24184e4b56fea06d7e4e7274b3c9b63039a50f36061d592740cf0e",
+  "bridgePatchSha256": "191b04c811c0afab096fe3f6c3b63c7c5f76a6ddc74e99d8d6b0d5d08689e683",
+  "pressurePatchSha256": "5478ed01737f947645834cae0c9854c9d7683ebc9bd2ebec73c73feea64c94aa",
+  "runs": [
+    {
+      "case": "stable-peer",
+      "router": {
+        "cases": [
+          {
+            "offer": "busy-control",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              2,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "busy-control",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": true,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "late-home-drain",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "late-home-drain",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "next-turn",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 1,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "next-turn",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": true,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          }
+        ],
+        "recoveryControls": [
+          {
+            "offer": "transport-without-fence",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "transport-without-fence",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "late-cancel",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [],
+            "sendCount": 0,
+            "wireOffer": "",
+            "tokens": [],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "ambiguous-send-error",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              2,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "ambiguous-send-error",
+            "tokens": [],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          }
+        ],
+        "bookingAncestry": {
+          "attempts": [
+            {
+              "offer": "busy-control",
+              "instanceId": 5667989659312732180,
+              "rank": 0,
+              "attempt": "2"
+            }
+          ],
+          "atWorker": {
+            "offer": "busy-control",
+            "instanceId": 5667989659312732180,
+            "rank": 0,
+            "parentAttempt": "2",
+            "declinedLive": false,
+            "replacementLive": true
+          },
+          "inQueue": {
+            "depth": 1,
+            "offer": "busy-control",
+            "instanceId": 5667989659312732180,
+            "rank": 0,
+            "activeAttempt": "2",
+            "declinedLive": false,
+            "replacementLive": true
+          },
+          "releasedAfterResponse": true
+        },
+        "nativeDelivery": {
+          "bindings": [
+            {
+              "instanceId": 1360391644344319815,
+              "address": "127.0.0.1:41979/fixture-worker-1360391644344319815"
+            },
+            {
+              "instanceId": 5667989659312732180,
+              "address": "127.0.0.1:41979/fixture-worker-5667989659312732180"
+            }
+          ],
+          "sends": [
+            {
+              "offer": "busy-control",
+              "address": "127.0.0.1:41979/fixture-worker-5667989659312732180",
+              "rank": 0
+            },
+            {
+              "offer": "late-home-drain",
+              "address": "127.0.0.1:41979/fixture-worker-1360391644344319815",
+              "rank": 0
+            },
+            {
+              "offer": "transport-without-fence",
+              "address": "127.0.0.1:41979/fixture-worker-1360391644344319815",
+              "rank": 0
+            },
+            {
+              "offer": "ambiguous-send-error",
+              "address": "127.0.0.1:41979/fixture-worker-5667989659312732180",
+              "rank": 0
+            },
+            {
+              "offer": "next-turn",
+              "address": "127.0.0.1:41979/fixture-worker-1360391644344319815",
+              "rank": 0
+            }
+          ],
+          "received": [
+            {
+              "offer": "busy-control",
+              "instanceId": 5667989659312732180,
+              "rank": 0
+            },
+            {
+              "offer": "late-home-drain",
+              "instanceId": 1360391644344319815,
+              "rank": 0
+            },
+            {
+              "offer": "transport-without-fence",
+              "instanceId": 1360391644344319815,
+              "rank": 0
+            },
+            {
+              "offer": "next-turn",
+              "instanceId": 1360391644344319815,
+              "rank": 0
+            }
+          ]
+        }
+      },
+      "handoff": {
+        "worker": {
+          "offer": "busy-control",
+          "instanceId": 5667989659312732180,
+          "rank": 0,
+          "parentAttempt": "2",
+          "declinedLive": false,
+          "replacementLive": true
+        },
+        "prompt": [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      "engineEvents": [
+        {
+          "stage": "enqueue",
+          "atNs": 127390996037912,
+          "pid": 434169,
+          "rank": 0,
+          "offer": "busy-control",
+          "parentAttempt": "2",
+          "engineRequestId": "busy-control-818de7a4",
+          "scheduledTokens": 0
+        },
+        {
+          "stage": "issue",
+          "atNs": 127390996171522,
+          "pid": 434169,
+          "rank": 0,
+          "offer": "busy-control",
+          "parentAttempt": "2",
+          "engineRequestId": "busy-control-818de7a4",
+          "scheduledTokens": 33
+        }
+      ],
+      "completedOffer": "busy-control",
+      "outputTokens": [
+        86,
+        11
+      ],
+      "routerLogSha256": "4ee3a94e7382b6dd4e1fc306915bf2b545c2fb26de957e0c307c81868d715b5d",
+      "leanVerdict": {
+        "details": {
+          "attemptCount": 1,
+          "issuedTokens": 33,
+          "promptTokens": 33,
+          "selectedRole": "peer"
+        },
+        "reason": "affinity_pressure_route_reaches_rank_local_enqueue_and_issue",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "case": "late-peer-busy",
+      "router": {
+        "cases": [
+          {
+            "offer": "busy-control",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              2,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "busy-control",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": true,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "late-home-drain",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "late-home-drain",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "late-peer-busy",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "late-peer-busy",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "next-turn",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 1,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "next-turn",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": true,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          }
+        ],
+        "recoveryControls": [
+          {
+            "offer": "transport-without-fence",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "transport-without-fence",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "late-cancel",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [],
+            "sendCount": 0,
+            "wireOffer": "",
+            "tokens": [],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "ambiguous-send-error",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              2,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "ambiguous-send-error",
+            "tokens": [],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          }
+        ],
+        "bookingAncestry": {
+          "attempts": [
+            {
+              "offer": "late-peer-busy",
+              "instanceId": 10525776088086695866,
+              "rank": 0,
+              "attempt": "7"
+            },
+            {
+              "offer": "late-peer-busy",
+              "instanceId": 1797042745721006913,
+              "rank": 0,
+              "attempt": "9"
+            }
+          ],
+          "atWorker": {
+            "offer": "late-peer-busy",
+            "instanceId": 1797042745721006913,
+            "rank": 0,
+            "parentAttempt": "9",
+            "declinedLive": false,
+            "replacementLive": true
+          },
+          "inQueue": {
+            "depth": 1,
+            "offer": "late-peer-busy",
+            "instanceId": 1797042745721006913,
+            "rank": 0,
+            "activeAttempt": "9",
+            "declinedLive": false,
+            "replacementLive": true
+          },
+          "releasedAfterResponse": true
+        },
+        "nativeDelivery": {
+          "bindings": [
+            {
+              "instanceId": 1797042745721006913,
+              "address": "127.0.0.1:38689/fixture-worker-1797042745721006913"
+            },
+            {
+              "instanceId": 10525776088086695866,
+              "address": "127.0.0.1:38689/fixture-worker-10525776088086695866"
+            }
+          ],
+          "sends": [
+            {
+              "offer": "busy-control",
+              "address": "127.0.0.1:38689/fixture-worker-10525776088086695866",
+              "rank": 0
+            },
+            {
+              "offer": "late-home-drain",
+              "address": "127.0.0.1:38689/fixture-worker-1797042745721006913",
+              "rank": 0
+            },
+            {
+              "offer": "late-peer-busy",
+              "address": "127.0.0.1:38689/fixture-worker-1797042745721006913",
+              "rank": 0
+            },
+            {
+              "offer": "transport-without-fence",
+              "address": "127.0.0.1:38689/fixture-worker-1797042745721006913",
+              "rank": 0
+            },
+            {
+              "offer": "ambiguous-send-error",
+              "address": "127.0.0.1:38689/fixture-worker-10525776088086695866",
+              "rank": 0
+            },
+            {
+              "offer": "next-turn",
+              "address": "127.0.0.1:38689/fixture-worker-1797042745721006913",
+              "rank": 0
+            }
+          ],
+          "received": [
+            {
+              "offer": "busy-control",
+              "instanceId": 10525776088086695866,
+              "rank": 0
+            },
+            {
+              "offer": "late-home-drain",
+              "instanceId": 1797042745721006913,
+              "rank": 0
+            },
+            {
+              "offer": "late-peer-busy",
+              "instanceId": 1797042745721006913,
+              "rank": 0
+            },
+            {
+              "offer": "transport-without-fence",
+              "instanceId": 1797042745721006913,
+              "rank": 0
+            },
+            {
+              "offer": "next-turn",
+              "instanceId": 1797042745721006913,
+              "rank": 0
+            }
+          ]
+        }
+      },
+      "handoff": {
+        "worker": {
+          "offer": "late-peer-busy",
+          "instanceId": 1797042745721006913,
+          "rank": 0,
+          "parentAttempt": "9",
+          "declinedLive": false,
+          "replacementLive": true
+        },
+        "prompt": [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      "engineEvents": [
+        {
+          "stage": "enqueue",
+          "atNs": 127391074598764,
+          "pid": 434169,
+          "rank": 0,
+          "offer": "late-peer-busy",
+          "parentAttempt": "9",
+          "engineRequestId": "late-peer-busy-93c86327",
+          "scheduledTokens": 0
+        },
+        {
+          "stage": "issue",
+          "atNs": 127391074718636,
+          "pid": 434169,
+          "rank": 0,
+          "offer": "late-peer-busy",
+          "parentAttempt": "9",
+          "engineRequestId": "late-peer-busy-93c86327",
+          "scheduledTokens": 33
+        }
+      ],
+      "completedOffer": "late-peer-busy",
+      "outputTokens": [
+        86,
+        11
+      ],
+      "routerLogSha256": "3c31092f2b5c8dde48cede811401c4284e9eedc290a61e7b7a241d2a472ab85d",
+      "leanVerdict": {
+        "details": {
+          "attemptCount": 2,
+          "issuedTokens": 33,
+          "promptTokens": 33,
+          "selectedRole": "home"
+        },
+        "reason": "affinity_pressure_route_reaches_rank_local_enqueue_and_issue",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "case": "late-peer-busy",
+      "router": {
+        "cases": [
+          {
+            "offer": "busy-control",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              2,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "busy-control",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": true,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "late-home-drain",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "late-home-drain",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "late-peer-busy",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "late-peer-busy",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "next-turn",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 1,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "next-turn",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": true,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          }
+        ],
+        "recoveryControls": [
+          {
+            "offer": "transport-without-fence",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "transport-without-fence",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "late-cancel",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [],
+            "sendCount": 0,
+            "wireOffer": "",
+            "tokens": [],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "ambiguous-send-error",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              2,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "ambiguous-send-error",
+            "tokens": [],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          }
+        ],
+        "bookingAncestry": {
+          "attempts": [
+            {
+              "offer": "late-peer-busy",
+              "instanceId": 13575253447796626020,
+              "rank": 0,
+              "attempt": "7"
+            },
+            {
+              "offer": "late-peer-busy",
+              "instanceId": 4902754223179099173,
+              "rank": 0,
+              "attempt": "9"
+            }
+          ],
+          "atWorker": {
+            "offer": "late-peer-busy",
+            "instanceId": 4902754223179099173,
+            "rank": 0,
+            "parentAttempt": "9",
+            "declinedLive": false,
+            "replacementLive": true
+          },
+          "inQueue": {
+            "depth": 1,
+            "offer": "late-peer-busy",
+            "instanceId": 4902754223179099173,
+            "rank": 0,
+            "activeAttempt": "9",
+            "declinedLive": false,
+            "replacementLive": true
+          },
+          "releasedAfterResponse": true
+        },
+        "nativeDelivery": {
+          "bindings": [
+            {
+              "instanceId": 4902754223179099173,
+              "address": "127.0.0.1:40489/fixture-worker-4902754223179099173"
+            },
+            {
+              "instanceId": 13575253447796626020,
+              "address": "127.0.0.1:40489/fixture-worker-13575253447796626020"
+            }
+          ],
+          "sends": [
+            {
+              "offer": "busy-control",
+              "address": "127.0.0.1:40489/fixture-worker-13575253447796626020",
+              "rank": 0
+            },
+            {
+              "offer": "late-home-drain",
+              "address": "127.0.0.1:40489/fixture-worker-4902754223179099173",
+              "rank": 0
+            },
+            {
+              "offer": "late-peer-busy",
+              "address": "127.0.0.1:40489/fixture-worker-4902754223179099173",
+              "rank": 0
+            },
+            {
+              "offer": "transport-without-fence",
+              "address": "127.0.0.1:40489/fixture-worker-4902754223179099173",
+              "rank": 0
+            },
+            {
+              "offer": "ambiguous-send-error",
+              "address": "127.0.0.1:40489/fixture-worker-13575253447796626020",
+              "rank": 0
+            },
+            {
+              "offer": "next-turn",
+              "address": "127.0.0.1:40489/fixture-worker-4902754223179099173",
+              "rank": 0
+            }
+          ],
+          "received": [
+            {
+              "offer": "busy-control",
+              "instanceId": 13575253447796626020,
+              "rank": 0
+            },
+            {
+              "offer": "late-home-drain",
+              "instanceId": 4902754223179099173,
+              "rank": 0
+            },
+            {
+              "offer": "late-peer-busy",
+              "instanceId": 4902754223179099173,
+              "rank": 0
+            },
+            {
+              "offer": "transport-without-fence",
+              "instanceId": 4902754223179099173,
+              "rank": 0
+            },
+            {
+              "offer": "next-turn",
+              "instanceId": 4902754223179099173,
+              "rank": 0
+            }
+          ]
+        }
+      },
+      "handoff": {
+        "worker": {
+          "offer": "late-peer-busy",
+          "instanceId": 4902754223179099173,
+          "rank": 0,
+          "parentAttempt": "9",
+          "declinedLive": false,
+          "replacementLive": true
+        },
+        "prompt": [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      "engineEvents": [
+        {
+          "stage": "enqueue",
+          "atNs": 127391151364942,
+          "pid": 434169,
+          "rank": 0,
+          "offer": "late-peer-busy",
+          "parentAttempt": "9",
+          "engineRequestId": "late-peer-busy-849cdba3",
+          "scheduledTokens": 0
+        },
+        {
+          "stage": "issue",
+          "atNs": 127391151478181,
+          "pid": 434169,
+          "rank": 0,
+          "offer": "late-peer-busy",
+          "parentAttempt": "9",
+          "engineRequestId": "late-peer-busy-849cdba3",
+          "scheduledTokens": 33
+        }
+      ],
+      "completedOffer": "late-peer-busy",
+      "outputTokens": [
+        86,
+        11
+      ],
+      "routerLogSha256": "25106b9c5f64b6510e973896cb2c3a4f307820f685b85862678958ad2433a59a",
+      "leanVerdict": {
+        "details": {
+          "attemptCount": 2,
+          "issuedTokens": 33,
+          "promptTokens": 33,
+          "selectedRole": "home"
+        },
+        "reason": "affinity_pressure_route_reaches_rank_local_enqueue_and_issue",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "case": "stable-peer",
+      "router": {
+        "cases": [
+          {
+            "offer": "busy-control",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              2,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "busy-control",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": true,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "late-home-drain",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "late-home-drain",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "next-turn",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 1,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "next-turn",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": true,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          }
+        ],
+        "recoveryControls": [
+          {
+            "offer": "transport-without-fence",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              1,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "transport-without-fence",
+            "tokens": [
+              5,
+              6
+            ],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "late-cancel",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [],
+            "sendCount": 0,
+            "wireOffer": "",
+            "tokens": [],
+            "boundaryLoads": [
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          },
+          {
+            "offer": "ambiguous-send-error",
+            "promptTokens": 33,
+            "indexedBlocks": [
+              2,
+              2
+            ],
+            "initiallySelected": 2,
+            "sendTarget": [
+              2,
+              0
+            ],
+            "sendCount": 1,
+            "wireOffer": "ambiguous-send-error",
+            "tokens": [],
+            "boundaryLoads": null,
+            "originalBookingStillHeldAtResponse": false,
+            "primaryResidencyUnchanged": true,
+            "remainingBookings": [
+              0,
+              0
+            ],
+            "boundHome": true,
+            "trackerMatches": true
+          }
+        ],
+        "bookingAncestry": {
+          "attempts": [
+            {
+              "offer": "busy-control",
+              "instanceId": 6556328506343870119,
+              "rank": 0,
+              "attempt": "2"
+            }
+          ],
+          "atWorker": {
+            "offer": "busy-control",
+            "instanceId": 6556328506343870119,
+            "rank": 0,
+            "parentAttempt": "2",
+            "declinedLive": false,
+            "replacementLive": true
+          },
+          "inQueue": {
+            "depth": 1,
+            "offer": "busy-control",
+            "instanceId": 6556328506343870119,
+            "rank": 0,
+            "activeAttempt": "2",
+            "declinedLive": false,
+            "replacementLive": true
+          },
+          "releasedAfterResponse": true
+        },
+        "nativeDelivery": {
+          "bindings": [
+            {
+              "instanceId": 3267735122383954832,
+              "address": "127.0.0.1:41519/fixture-worker-3267735122383954832"
+            },
+            {
+              "instanceId": 6556328506343870119,
+              "address": "127.0.0.1:41519/fixture-worker-6556328506343870119"
+            }
+          ],
+          "sends": [
+            {
+              "offer": "busy-control",
+              "address": "127.0.0.1:41519/fixture-worker-6556328506343870119",
+              "rank": 0
+            },
+            {
+              "offer": "late-home-drain",
+              "address": "127.0.0.1:41519/fixture-worker-3267735122383954832",
+              "rank": 0
+            },
+            {
+              "offer": "transport-without-fence",
+              "address": "127.0.0.1:41519/fixture-worker-3267735122383954832",
+              "rank": 0
+            },
+            {
+              "offer": "ambiguous-send-error",
+              "address": "127.0.0.1:41519/fixture-worker-6556328506343870119",
+              "rank": 0
+            },
+            {
+              "offer": "next-turn",
+              "address": "127.0.0.1:41519/fixture-worker-3267735122383954832",
+              "rank": 0
+            }
+          ],
+          "received": [
+            {
+              "offer": "busy-control",
+              "instanceId": 6556328506343870119,
+              "rank": 0
+            },
+            {
+              "offer": "late-home-drain",
+              "instanceId": 3267735122383954832,
+              "rank": 0
+            },
+            {
+              "offer": "transport-without-fence",
+              "instanceId": 3267735122383954832,
+              "rank": 0
+            },
+            {
+              "offer": "next-turn",
+              "instanceId": 3267735122383954832,
+              "rank": 0
+            }
+          ]
+        }
+      },
+      "handoff": {
+        "worker": {
+          "offer": "busy-control",
+          "instanceId": 6556328506343870119,
+          "rank": 0,
+          "parentAttempt": "2",
+          "declinedLive": false,
+          "replacementLive": true
+        },
+        "prompt": [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ]
+      },
+      "engineEvents": [
+        {
+          "stage": "enqueue",
+          "atNs": 127391215657924,
+          "pid": 434169,
+          "rank": 0,
+          "offer": "busy-control",
+          "parentAttempt": "2",
+          "engineRequestId": "busy-control-89a7eba7",
+          "scheduledTokens": 0
+        },
+        {
+          "stage": "issue",
+          "atNs": 127391215773889,
+          "pid": 434169,
+          "rank": 0,
+          "offer": "busy-control",
+          "parentAttempt": "2",
+          "engineRequestId": "busy-control-89a7eba7",
+          "scheduledTokens": 33
+        }
+      ],
+      "completedOffer": "busy-control",
+      "outputTokens": [
+        86,
+        11
+      ],
+      "routerLogSha256": "2502f7101bafb5f6c3843c8eb22a579a990fb6f111d573797c8c01f2ffe9862a",
+      "leanVerdict": {
+        "details": {
+          "attemptCount": 1,
+          "issuedTokens": 33,
+          "promptTokens": 33,
+          "selectedRole": "peer"
+        },
+        "reason": "affinity_pressure_route_reaches_rank_local_enqueue_and_issue",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  ],
+  "negativeControls": {
+    "extraPeerSend": "affinity_pressure_dispatch_or_home_binding_mismatch",
+    "missingPeerLoad": "affinity_pressure_dispatch_or_home_binding_mismatch",
+    "leakedBooking": "affinity_engine_worker_has_no_replacement_booking",
+    "lostHomeBinding": "affinity_pressure_dispatch_or_home_binding_mismatch"
+  },
+  "routerHostSuite": {
+    "passed": 427,
+    "failed": 0,
+    "logSha256": "c79d8e0cf76178e86a92878aac90db5cd656702d8454c1148f91979848e2f7ce"
+  },
+  "previousAncestryControls": {
+    "receiptSha256": "0d86c8614cbce39c97df75025344c32b59cab0e222ac8a76319cca250379e64b",
+    "accepted": 2,
+    "rejected": 2
+  }
+}

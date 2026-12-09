@@ -21,6 +21,7 @@ OFFER = "x-dyno-lean-offer"
 PARENT = "x-dyno-lean-parent-attempt"
 ENGINE_VERSION = "0.30.1rc1.dev493+gac9126e58.cpu"
 BRIDGE_PATCH = Path(__file__).parent / "ops/deepseek-v41-routing/affinity-engine-bridge-fixture.patch"
+PRESSURE_PATCH = BRIDGE_PATCH.with_name("affinity-peer-pressure-engine-fixture.patch")
 
 
 class ObserveEngine:
@@ -106,7 +107,7 @@ def engine_for_fixture(model_dir: Path) -> ObserveEngine:
     return ObserveEngine(LLMEngine.from_engine_args(arguments))
 
 
-def run_router(binary: Path, model: ObserveEngine, log: Path, stale: bool) -> dict:
+def run_router(binary: Path, model: ObserveEngine, log: Path, stale: bool = False, *, case: str | None = None) -> dict:
     with socket.socket() as listener, log.open("wb") as output:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
@@ -115,6 +116,9 @@ def run_router(binary: Path, model: ObserveEngine, log: Path, stale: bool) -> di
                "DYNO_LEAN_REQUIRE_BOOKING_QUEUE": "1", "DYNO_LEAN_TEST_ENGINE_PORT": str(listener.getsockname()[1])}
         env.pop("DYNO_LEAN_MUTATE_LATE_DRAIN_PATH", None)
         env.pop("DYNO_LEAN_MUTATE_LATE_DRAIN_PARENT", None)
+        env.pop("DYNO_LEAN_TEST_ENGINE_CASE", None)
+        if case is not None:
+            env["DYNO_LEAN_TEST_ENGINE_CASE"] = case
         if stale:
             env["DYNO_LEAN_MUTATE_LATE_DRAIN_PARENT"] = "1"
         with subprocess.Popen([binary, "--exact", FIXTURE, "--nocapture"], stdout=output,
@@ -138,8 +142,8 @@ def run_router(binary: Path, model: ObserveEngine, log: Path, stale: bool) -> di
     return {"router": receipt, "handoff": handoff, **result, "routerLogSha256": digest(log)}
 
 
-def check_engine(checker: Path, scratch: Path, row: dict) -> dict:
-    scratch.write_text(json.dumps({"schemaVersion": 1, "kind": "affinity-engine-ancestry", "run": row}))
+def check_engine(checker: Path, scratch: Path, row: dict, *, kind: str = "affinity-engine-ancestry") -> dict:
+    scratch.write_text(json.dumps({"schemaVersion": 1, "kind": kind, "run": row}))
     result = subprocess.run([checker, "check-affinity-engine-ancestry", scratch], capture_output=True,
                             text=True, timeout=20)
     report = json.loads(result.stdout)
@@ -196,12 +200,56 @@ def qualify(args, model: ObserveEngine) -> dict:
             "runs": runs, "negativeControls": rejected}
 
 
+def qualify_pressure(args, model: ObserveEngine) -> dict:
+    template = json.loads(args.transport_receipt.read_text())
+    runs = []
+    scratch = args.logs / "checker-input.json"
+    order = ("stable-peer", "late-peer-busy", "late-peer-busy", "stable-peer")
+    kind = "affinity-engine-peer-pressure"
+    for number, case in enumerate(order, 1):
+        row = run_router(args.router, model, args.logs / f"router-{number}.log", case=case)
+        verdict = check_engine(args.lean, scratch, row, kind=kind)
+        expected = ("peer", 1) if case == "stable-peer" else ("home", 2)
+        if (verdict["status"], verdict["details"].get("selectedRole"), verdict["details"].get("attemptCount")) != (
+                "accepted", *expected):
+            raise ValueError(f"Lean did not verify the expected route in {case}: {verdict}")
+        runs.append({"case": case, **row, "leanVerdict": verdict})
+    first, busy, *_ = runs
+    if any(row["handoff"]["prompt"] != first["handoff"]["prompt"] or row["outputTokens"] != first["outputTokens"]
+           for row in runs):
+        raise ValueError("the pressure-only control changed the engine prompt or output")
+
+    extra_send, missing_pressure, leaked_booking, lost_home = (deepcopy(busy) for _ in range(4))
+    delivery = extra_send["router"]["nativeDelivery"]
+    matching_send, = (send for send in delivery["sends"] if send["offer"] == "late-peer-busy")
+    delivery["sends"].append({**matching_send, "address": delivery["bindings"][1]["address"]})
+    busy_case, = (case for case in missing_pressure["router"]["cases"] if case["offer"] == "late-peer-busy")
+    busy_case["boundaryLoads"][1] = [1, 1]
+    leaked_booking["router"]["bookingAncestry"]["releasedAfterResponse"] = False
+    following, = (case for case in lost_home["router"]["cases"] if case["offer"] == "next-turn")
+    following["sendTarget"] = [2, 0]
+    rejected = {}
+    for label, changed in (("extraPeerSend", extra_send), ("missingPeerLoad", missing_pressure),
+                           ("leakedBooking", leaked_booking), ("lostHomeBinding", lost_home)):
+        verdict = check_engine(args.lean, scratch, changed, kind=kind)
+        if verdict["status"] != "rejected":
+            raise ValueError(f"Lean accepted {label} negative control")
+        rejected[label] = verdict["reason"]
+    return {"schemaVersion": 1, "kind": "affinity-engine-peer-pressure-qualification",
+            "scope": "Live Dynamo TCP routing and request issue in a single-rank CPU vLLM fixture",
+            "vllmVersion": version("vllm"), "torchVersion": version("torch"), "vllmSources": model.sources,
+            "dynamoSourceRevision": template["dynamoSourceRevision"], "routerBinarySha256": digest(args.router),
+            "bridgePatchSha256": digest(BRIDGE_PATCH), "pressurePatchSha256": digest(PRESSURE_PATCH),
+            "runs": runs, "negativeControls": rejected}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--router", type=Path, required=True)
     parser.add_argument("--transport-receipt", type=Path, required=True)
     parser.add_argument("--logs", type=Path, required=True)
     parser.add_argument("--lean", type=Path, required=True)
+    parser.add_argument("--peer-pressure", action="store_true")
     args = parser.parse_args()
     args.logs.mkdir(parents=True, exist_ok=False)
     os.environ.update(VLLM_ENABLE_V1_MULTIPROCESSING="0", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
@@ -209,7 +257,7 @@ def main() -> None:
         model = engine_for_fixture(Path(tmp))
         try:
             model.generate("warmup", list(range(12, 45)), None)
-            result = qualify(args, model)
+            result = qualify_pressure(args, model) if args.peer_pressure else qualify(args, model)
             (args.logs / "result.json").write_text(json.dumps(result, indent=2) + "\n")
         finally:
             model.engine.engine_core.shutdown()

@@ -1,0 +1,199 @@
+--- a/lib/router/host/src/routing_host/tests/late_affinity_send.rs
++++ b/lib/router/host/src/routing_host/tests/late_affinity_send.rs
+@@ -148,16 +148,17 @@
+             let scheduler = self.chooser.selection.scheduler();
+             let observation = {
+                 let bookings = self.booking_trace.lock();
+-                let [declined, replacement] = bookings.as_slice() else {
+-                    anyhow::bail!("expected the declined and replacement booking at worker entry");
+-                };
++                let (active, prior) = bookings
++                    .split_last()
++                    .ok_or_else(|| anyhow::anyhow!("missing booking at worker entry"))?;
++                anyhow::ensure!(prior.len() <= 1);
+                 EnqueuedBooking {
+                     offer: control.id.clone(),
+                     instance_id: self.instance,
+                     rank,
+                     parent_attempt: parent.clone(),
+-                    declined_live: scheduler.has_booking(declined),
+-                    replacement_live: scheduler.has_booking(replacement),
++                    declined_live: prior.iter().any(|booking| scheduler.has_booking(booking)),
++                    replacement_live: scheduler.has_booking(active),
+                 }
+             };
+             if let Ok(port) = std::env::var("DYNO_LEAN_TEST_ENGINE_PORT") {
+@@ -174,9 +175,10 @@
+                 engine.write_all(b"\n").await?;
+                 anyhow::ensure!(engine.read_u8().await? == b'1', "engine run failed");
+                 let bookings = self.booking_trace.lock();
++                let (active, prior) = bookings.split_last().unwrap();
+                 anyhow::ensure!(
+-                    !scheduler.has_booking(&bookings[0]) && scheduler.has_booking(&bookings[1]),
+-                    "the home booking must still own the request after engine completion"
++                    scheduler.has_booking(active) && prior.iter().all(|old| !scheduler.has_booking(old)),
++                    "the active booking must still own the request after engine completion"
+                 );
+             }
+             anyhow::ensure!(self.enqueue.lock().unwrap().replace(observation).is_none());
+@@ -334,6 +336,13 @@
+     let enqueue = Arc::new(Mutex::new(None));
+     let queue_gate = Arc::new(QueueGate::default());
+     let verify_queue = std::env::var_os("DYNO_LEAN_REQUIRE_BOOKING_QUEUE").is_some();
++    let engine_case = std::env::var("DYNO_LEAN_TEST_ENGINE_CASE").ok();
++    let traced = match engine_case.as_deref() {
++        None => "late-home-drain",
++        Some("stable-peer") => "busy-control",
++        Some("late-peer-busy") => "late-peer-busy",
++        Some(case) => panic!("unknown engine bridge case {case}"),
++    };
+     let mut addresses = Vec::new();
+     for worker in pair {
+         let instance = instances
+@@ -479,11 +488,15 @@
+     for label in [
+         "busy-control",
+         "late-home-drain",
++        "late-peer-busy",
+         "transport-without-fence",
+         "late-cancel",
+         "ambiguous-send-error",
+         "next-turn",
+     ] {
++        if label == "late-peer-busy" && traced != label {
++            continue;
++        }
+         supports_guard.store(label != "transport-without-fence", Ordering::Relaxed);
+         let added_load = label != "next-turn";
+         if added_load {
+@@ -506,11 +519,13 @@
+         let mut offer = Context::with_id_and_metadata(content, label.into(), Default::default());
+         offer.insert(SESSION_AFFINITY_CONTEXT_KEY, session.clone());
+         offer.insert_unique("fixture-original-offer", label.to_string());
+-        if label == "late-home-drain" {
++        if label == traced {
+             offer.insert_unique(TEST_BOOKING_TRACE, booking_trace.clone());
+         }
+         let at_boundary = Arc::new(Mutex::new(None));
+-        if matches!(label, "late-home-drain" | "late-cancel") {
++        if matches!(label, "late-home-drain" | "late-cancel" | "late-peer-busy")
++            || label == traced
++        {
+             let at_boundary = at_boundary.clone();
+             let chooser = chooser.clone();
+             let plane = plane.clone();
+@@ -533,12 +548,26 @@
+                             .iter()
+                             .any(|send| send.offer == label)
+                     );
+-                    chooser
+-                        .selection
+-                        .scheduler()
+-                        .free("fixture-load")
+-                        .await
+-                        .unwrap();
++                    let scheduler = chooser.selection.scheduler();
++                    match label {
++                        "late-peer-busy" => {
++                            scheduler
++                                .add_request_admitted(SequenceRequest {
++                                    request_id: "fixture-peer-load".into(),
++                                    token_sequence: None,
++                                    track_prefill_tokens: false,
++                                    expected_output_tokens: None,
++                                    prefill_load_hint: None,
++                                    worker: peer,
++                                })
++                                .await
++                                .unwrap();
++                        }
++                        "busy-control" => (),
++                        _ => {
++                            scheduler.free("fixture-load").await.unwrap();
++                        }
++                    };
+                     let after = active_counts(&chooser, pair);
+                     if label == "late-cancel" {
+                         controller.stop_generating();
+@@ -570,7 +599,7 @@
+         let versions = pair.map(|rank| chooser.indexer().primary_residency_version(rank));
+         assert!(versions.iter().all(Option::is_some));
+         let result = tokio::time::timeout(Duration::from_secs(6), async {
+-            if !verify_queue || label != "late-home-drain" {
++            if !verify_queue || label != traced {
+                 return host.dispatch_kv_plan(offer, plan).await;
+             }
+             assert_eq!(WORK_HANDLER_QUEUE_DEPTH.get(), 0);
+@@ -605,19 +634,18 @@
+                 }
+                 let observed = {
+                     let trace = booking_trace.lock();
+-                    let [declined, replacement] = trace.as_slice() else {
+-                        panic!("expected both bookings while the item is queued");
+-                    };
+-                    assert_eq!(declined, &booking);
++                    let (active, prior) = trace.split_last().unwrap();
++                    assert_eq!(trace.first(), Some(&booking));
++                    assert_eq!(prior.len(), usize::from(label != "busy-control"));
+                     assert!(enqueue.lock().unwrap().is_none());
+                     serde_json::json!({
+                         "depth": 1,
+-                        "offer": replacement.request_id,
+-                        "instanceId": replacement.worker.worker_id,
+-                        "rank": replacement.worker.dp_rank,
+-                        "activeAttempt": replacement.attempt_id.to_string(),
+-                        "declinedLive": scheduler.has_booking(declined),
+-                        "replacementLive": scheduler.has_booking(replacement),
++                        "offer": active.request_id,
++                        "instanceId": active.worker.worker_id,
++                        "rank": active.worker.dp_rank,
++                        "activeAttempt": active.attempt_id.to_string(),
++                        "declinedLive": prior.iter().any(|old| scheduler.has_booking(old)),
++                        "replacementLive": scheduler.has_booking(active),
+                     })
+                 };
+                 queue_gate.release.notify_one();
+@@ -647,12 +675,12 @@
+                 "{label} must hold an active booking"
+             );
+             if !still_booked {
+-                let expected_home_load = if label == "transport-without-fence" {
+-                    2
+-                } else {
+-                    1
++                let expected_load = match label {
++                    "late-peer-busy" => [2, 1],
++                    "transport-without-fence" => [2, 0],
++                    _ => [1, 0],
+                 };
+-                assert_eq!(active_counts(chooser, pair), [expected_home_load, 0]);
++                assert_eq!(active_counts(chooser, pair), expected_load);
+             }
+             let output = stream.collect::<Vec<_>>().await;
+             assert_eq!(output.len(), 1);
+@@ -664,10 +692,13 @@
+         assert!(!scheduler.has_booking(&booking));
+         if matches!(
+             label,
+-            "busy-control" | "transport-without-fence" | "ambiguous-send-error"
++            "busy-control" | "transport-without-fence" | "ambiguous-send-error" | "late-peer-busy"
+         ) {
+             scheduler.free("fixture-load").await.unwrap();
+         }
++        if label == "late-peer-busy" {
++            scheduler.free("fixture-peer-load").await.unwrap();
++        }
+         let sends = plane
+             .sends
+             .lock()
+@@ -706,6 +737,10 @@
+         if matches!(label, "late-home-drain" | "late-cancel") {
+             assert_eq!(boundary, Some(([1, 1], [0, 1])));
+         }
++        if label == traced && engine_case.is_some() {
++            let after = if label == "busy-control" { [1, 1] } else { [1, 2] };
++            assert_eq!(boundary, Some(([1, 1], after)));
++        }
+         let row = serde_json::json!({
+             "offer": label, "promptTokens": tokens.len(), "indexedBlocks": [2, 2],
+             "initiallySelected": worker_code(initially_selected.worker_id),
