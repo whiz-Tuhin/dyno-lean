@@ -11,7 +11,7 @@ from .stage_glm_peer_overlap import stage
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = (
     "experiments/check_glm_prefill_trace.py", "experiments/glm_nsys_prefill.py",
-    "experiments/glm_nixl_native_drain.py", "experiments/glm_nixl_native_peer_overlap.py",
+    "experiments/glm_nixl_native_drain.py", "experiments/glm_nixl_native_peer_overlap.py", "experiments/glm_nixl_consumer.py",
     "experiments/glm_nixl_native_pool_peer_overlap.py", "experiments/qualify_glm_nixl_descriptor_drain.py",
     "experiments/stage_glm_peer_overlap.py", "experiments/vllm_nixl_receive_probe.py",
     "dynosim/__init__.py", "dynosim/capture.py",

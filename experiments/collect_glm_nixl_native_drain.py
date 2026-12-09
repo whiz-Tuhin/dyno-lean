@@ -29,11 +29,12 @@ POLL_TRACKER = "glm-nixl-pool-poll"
 POLL_CONTENTION_TRACKER = "glm-nixl-pool-poll-contention"
 RUBIN_PORT_TRACKER = "glm-nixl-rubin-source-overlap"
 PAIR_WITNESS_TRACKER = "glm-nixl-native-pair-witness"
+CONSUMER_TRACKER = "glm-nixl-native-consumer"
 NATIVE_FILES = {TRACKER: "native-drain.json", PEER_TRACKER: "native-peer-overlap.json",
                 CROSS_HOST_TRACKER: "native-cross-host-overlap.json", POOL_TRACKER: "native-pool-overlap.json",
                 WIDE_POOL_TRACKER: "wide-pool-overlap.json", POLL_TRACKER: "pool-poll.json",
                 POLL_CONTENTION_TRACKER: "pool-poll-contention.json", RUBIN_PORT_TRACKER: "rubin-source-overlap.json",
-                PAIR_WITNESS_TRACKER: "pair-witness.json"}
+                PAIR_WITNESS_TRACKER: "pair-witness.json", CONSUMER_TRACKER: "consumer.json"}
 RUBIN_NAMES = {"NVIDIA VR NVL72", "NVIDIA Vera Rubin NVL72"}
 
 
@@ -83,6 +84,7 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
     polling = kind in {POLL_TRACKER, POLL_CONTENTION_TRACKER}
     rubin_port = kind == RUBIN_PORT_TRACKER
     pair_witness = kind == PAIR_WITNESS_TRACKER
+    consumer = kind == CONSUMER_TRACKER
     mover_digest = RUBIN_MOVER_SHA256 if rubin_port else MOVER_SHA256
     expected_devices = 4 if contention else 3
     if (record["kind"] != kind or record["schemaVersion"] != 1
@@ -99,9 +101,20 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
         raise ValueError("cross-host receipt lacks the sealed three-host Rubin or UCX identity")
     if rubin_port and record.get("engineSourceRevision") != RUBIN_SOURCE_REVISION:
         raise ValueError("the native pool receipt does not identify the Rubin AgentX engine source")
-    if (polling or kind in (POOL_TRACKER, WIDE_POOL_TRACKER, RUBIN_PORT_TRACKER, PAIR_WITNESS_TRACKER)) and record.get("overlayManifestSha256") != sha256(
+    if (polling or consumer or kind in (POOL_TRACKER, WIDE_POOL_TRACKER, RUBIN_PORT_TRACKER, PAIR_WITNESS_TRACKER)) and record.get("overlayManifestSha256") != sha256(
             (stage / "overlay/manifest.json").read_bytes()):
         raise ValueError("native pool receipt does not identify the submitted adapter and mover overlay")
+    if consumer:
+        with TemporaryDirectory(prefix="dyno-native-consumer-") as temp:
+            path = Path(temp) / "consumer.json"
+            path.write_bytes(raw)
+            run = subprocess.run([str(lean), "check-native-consumer", str(path)], capture_output=True,
+                                 text=True, timeout=30)
+        verdict = json.loads(run.stdout)
+        if run.returncode or verdict["reason"] != "native_gpu_consumer_pairs_checked":
+            raise ValueError(f"Lean rejected the native GPU consumer comparison: {verdict['reason']}")
+        return {**record, "cells": verdict["details"]["cells"], "timingGuardNs": verdict["details"]["timingGuardNs"],
+                "rawSha256": sha256(raw)}
     cells = record.pop("cells")
     sizes = (1, 4, 16)
     if kind in (WIDE_POOL_TRACKER, RUBIN_PORT_TRACKER, PAIR_WITNESS_TRACKER):
@@ -240,6 +253,7 @@ if __name__ == "__main__":
     tracks.add_argument("--poll-contention", dest="track", action="store_const", const=POLL_CONTENTION_TRACKER)
     tracks.add_argument("--rubin-port", dest="track", action="store_const", const=RUBIN_PORT_TRACKER)
     tracks.add_argument("--pair-witness", dest="track", action="store_const", const=PAIR_WITNESS_TRACKER)
+    tracks.add_argument("--consumer", dest="track", action="store_const", const=CONSUMER_TRACKER)
     args = parser.parse_args()
     while True:
         try:

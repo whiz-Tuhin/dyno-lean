@@ -47,6 +47,11 @@ case "$profile" in
     extra+=(--pair-witness)
     result=pair-witness
     ;;
+  consumer)
+    test -d "$stage/overlay"
+    extra+=(--consumer)
+    result=consumer
+    ;;
   *) exit 2 ;;
 esac
 srun --mpi=none --nodes=1 --ntasks=1 --container-image="$image" --no-container-mount-home \

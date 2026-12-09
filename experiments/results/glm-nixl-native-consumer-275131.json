@@ -1,0 +1,287 @@
+{
+  "bindingSha256": "6803b9ce567333dac1794972a41bfce74b3d576698b84c51dfbb35dab8615d29",
+  "cells": [
+    {
+      "bytesPerPeer": 268435456,
+      "contrasts": [
+        {
+          "consumerAfterPredecessorGainNs": 11383297,
+          "consumerBeforeGainNs": 11381918,
+          "consumerGainNs": 11384129,
+          "firstMode": "serial",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": 832,
+          "readGainNs": 11379449,
+          "readReturnGainNs": 11383364
+        },
+        {
+          "consumerAfterPredecessorGainNs": 7283135,
+          "consumerBeforeGainNs": 7283840,
+          "consumerGainNs": 7282719,
+          "firstMode": "overlap",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": -416,
+          "readGainNs": 7283862,
+          "readReturnGainNs": 7285110
+        },
+        {
+          "consumerAfterPredecessorGainNs": 8793377,
+          "consumerBeforeGainNs": 8795807,
+          "consumerGainNs": 8794497,
+          "firstMode": "overlap",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": -224,
+          "readGainNs": 8792957,
+          "readReturnGainNs": 8796709
+        },
+        {
+          "consumerAfterPredecessorGainNs": 9301152,
+          "consumerBeforeGainNs": 9304960,
+          "consumerGainNs": 9301216,
+          "firstMode": "serial",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": 160,
+          "readGainNs": 9469966,
+          "readReturnGainNs": 9306575
+        }
+      ],
+      "gainMaskedByPredecessor": false,
+      "gateProvenTrials": 36,
+      "gated": false,
+      "maxSerialConsumerDriftNs": 7774018,
+      "maxSerialReadDriftNs": 7775716,
+      "maxSerialTailDriftNs": 7773890,
+      "openStreamCarryThrough": false,
+      "readGainBeyondDrift": false,
+      "trials": 36
+    },
+    {
+      "bytesPerPeer": 268435456,
+      "contrasts": [
+        {
+          "consumerAfterPredecessorGainNs": -214,
+          "consumerBeforeGainNs": -916,
+          "consumerGainNs": -1190,
+          "firstMode": "serial",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": -977,
+          "readGainNs": 7136784,
+          "readReturnGainNs": 7134311
+        },
+        {
+          "consumerAfterPredecessorGainNs": 275,
+          "consumerBeforeGainNs": 5158,
+          "consumerGainNs": 5433,
+          "firstMode": "overlap",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": 5158,
+          "readGainNs": 8546698,
+          "readReturnGainNs": 8545169
+        },
+        {
+          "consumerAfterPredecessorGainNs": -153,
+          "consumerBeforeGainNs": -763,
+          "consumerGainNs": -1007,
+          "firstMode": "overlap",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": -732,
+          "readGainNs": 6607059,
+          "readReturnGainNs": 6615992
+        },
+        {
+          "consumerAfterPredecessorGainNs": 487,
+          "consumerBeforeGainNs": 1190,
+          "consumerGainNs": 1617,
+          "firstMode": "serial",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": 1130,
+          "readGainNs": 9067573,
+          "readReturnGainNs": 8958462
+        }
+      ],
+      "gainMaskedByPredecessor": false,
+      "gateProvenTrials": 36,
+      "gated": true,
+      "maxSerialConsumerDriftNs": 14526,
+      "maxSerialReadDriftNs": 9293141,
+      "maxSerialTailDriftNs": 397,
+      "openStreamCarryThrough": false,
+      "readGainBeyondDrift": false,
+      "trials": 36
+    },
+    {
+      "bytesPerPeer": 1073741824,
+      "contrasts": [
+        {
+          "consumerAfterPredecessorGainNs": -122,
+          "consumerBeforeGainNs": -916,
+          "consumerGainNs": -1373,
+          "firstMode": "serial",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": -915,
+          "readGainNs": 32303064,
+          "readReturnGainNs": 32310972
+        },
+        {
+          "consumerAfterPredecessorGainNs": 183,
+          "consumerBeforeGainNs": -1709,
+          "consumerGainNs": -1648,
+          "firstMode": "overlap",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": -1739,
+          "readGainNs": 53120664,
+          "readReturnGainNs": 53117847
+        },
+        {
+          "consumerAfterPredecessorGainNs": -244,
+          "consumerBeforeGainNs": -3021,
+          "consumerGainNs": -3357,
+          "firstMode": "overlap",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": -3082,
+          "readGainNs": 48361513,
+          "readReturnGainNs": 48345671
+        },
+        {
+          "consumerAfterPredecessorGainNs": 183,
+          "consumerBeforeGainNs": -92,
+          "consumerGainNs": 518,
+          "firstMode": "serial",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": -92,
+          "readGainNs": 52943105,
+          "readReturnGainNs": 52941272
+        }
+      ],
+      "gainMaskedByPredecessor": false,
+      "gateProvenTrials": 36,
+      "gated": true,
+      "maxSerialConsumerDriftNs": 4120,
+      "maxSerialReadDriftNs": 65040746,
+      "maxSerialTailDriftNs": 610,
+      "openStreamCarryThrough": false,
+      "readGainBeyondDrift": false,
+      "trials": 36
+    },
+    {
+      "bytesPerPeer": 1073741824,
+      "contrasts": [
+        {
+          "consumerAfterPredecessorGainNs": 36964770,
+          "consumerBeforeGainNs": 36967110,
+          "consumerGainNs": 36965858,
+          "firstMode": "serial",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": 544,
+          "readGainNs": 36967872,
+          "readReturnGainNs": 36970010
+        },
+        {
+          "consumerAfterPredecessorGainNs": 37191013,
+          "consumerBeforeGainNs": 37195457,
+          "consumerGainNs": 37191269,
+          "firstMode": "overlap",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": 64,
+          "readGainNs": 37193393,
+          "readReturnGainNs": 37196392
+        },
+        {
+          "consumerAfterPredecessorGainNs": 42781064,
+          "consumerBeforeGainNs": 42774758,
+          "consumerGainNs": 42780456,
+          "firstMode": "overlap",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": -448,
+          "readGainNs": 42778198,
+          "readReturnGainNs": 42775957
+        },
+        {
+          "consumerAfterPredecessorGainNs": 48170177,
+          "consumerBeforeGainNs": 48173218,
+          "consumerGainNs": 48171105,
+          "firstMode": "serial",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": 192,
+          "readGainNs": 48177084,
+          "readReturnGainNs": 48175799
+        }
+      ],
+      "gainMaskedByPredecessor": false,
+      "gateProvenTrials": 36,
+      "gated": false,
+      "maxSerialConsumerDriftNs": 12741180,
+      "maxSerialReadDriftNs": 12743036,
+      "maxSerialTailDriftNs": 12741340,
+      "openStreamCarryThrough": true,
+      "readGainBeyondDrift": true,
+      "trials": 36
+    }
+  ],
+  "devices": [
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72"
+  ],
+  "kind": "glm-nixl-native-consumer",
+  "moverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+  "overlayManifestSha256": "50b442f0d30b251f32091b3dcd7a0d2b6dd7d14c595e45fbb30ce97849c363c1",
+  "pollUs": 200,
+  "predecessorCycles": 800000000,
+  "regionsPerPeer": 64,
+  "schemaVersion": 1,
+  "scope": "Pinned GLM c640 pool reads and a CUDA consumer on one Rubin host",
+  "tensorrtLlmVersion": "1.4.0rc5.dev202612011737",
+  "timingGuardNs": 100000,
+  "rawSha256": "5df7e6e5fc3119160816cb076a102689f27680f4abb5609720eb309f5eb43252",
+  "slurmJobId": "275131",
+  "manifestSha256": "d16c81813422f54c1048ef36cecc1694aa853f3ed93823247f9e9f9c808ad256"
+}

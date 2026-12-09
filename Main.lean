@@ -26,6 +26,7 @@ import DynamoVerification.AffinityEngineAncestry
 import DynamoVerification.AffinityResetWire
 import DynamoVerification.RubinBudgetCrossover
 import DynamoVerification.SandboxReceipt
+import DynamoVerification.NativeConsumer
 
 open Lean DynamoVerification.Artifact
 
@@ -59,6 +60,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-kvcr-vllm-g3-read-policy <receipt.json>" ++
   " | dyno-lean check-kvcr-vllm-peer-eligibility <receipt.json>" ++
   " | dyno-lean check-native-peer-overlap <receipt.json> | dyno-lean check-native-pool-poll <receipt.json>" ++
+  " | dyno-lean check-native-consumer <capture.json>" ++
   " | dyno-lean check-glm-serving-overlap <receipt.json>" ++
   " | dyno-lean check-glm-pair-witness <receipt.json>" ++
   " | dyno-lean check-scheduler-budget <receipt.json>" ++
@@ -233,6 +235,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-sandbox-receipt", path] =>
     return (← readArtifact path).map DynamoVerification.SandboxReceipt.check
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap
+  | ["check-native-consumer", path] => return (← readArtifact path).map DynamoVerification.NativeConsumer.check
   | ["check-native-pool-poll", path] => return (← readArtifact path).map checkNativePoolPoll
   | ["check-glm-serving-overlap", path] => return (← readArtifact path).map checkGlmServingOverlap
   | ["check-glm-pair-witness", path] => return (← readArtifact path).map DynamoVerification.GlmPairWitness.check

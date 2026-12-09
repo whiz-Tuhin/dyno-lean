@@ -203,6 +203,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups[collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER] = [collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER]
     groups[collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER] = [collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER]
     groups[collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER] = [collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER]
+    groups[collect_glm_nixl_native_drain.CONSUMER_TRACKER] = [collect_glm_nixl_native_drain.CONSUMER_TRACKER]
     groups[KVCR_ENGINE_TIMED] = [f"{KVCR_ENGINE_TIMED}-{order}" for order in ("abba", "baab")]
     groups[KVCR_RETURNING] = [KVCR_RETURNING]
     groups[KVCR_SELECTIVE] = [KVCR_SELECTIVE]
@@ -430,6 +431,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER).glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / collect_glm_nixl_native_drain.CONSUMER_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(path for path in sorted((state / "scala-rubin-copy").glob("*/result.json"))[-3:]
                     if not (tracked / "results" / f"scala-rubin-copy-{path.parent.name}.json").is_file())
     hardware.extend(path for path in sorted((state / "scala-k3-residency").glob("*/result.json"))[-3:]
@@ -884,6 +886,8 @@ def receipt_summary(path: Path) -> dict:
         summary.update({key: record[key] for key in ("jobId", "phase", "transport", "measuredTransferTrials", "error")})
     if record.get("kind") == collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER:
         summary.update(scope=record["scope"], bindingSha256=record["bindingSha256"], pairWitness=record["pairWitness"])
+    if record.get("kind") == collect_glm_nixl_native_drain.CONSUMER_TRACKER:
+        summary.update(scope=record["scope"], cells=record["cells"], timingGuardNs=record["timingGuardNs"])
     if record.get("kind") in (collect_glm_nixl_native_drain.PEER_TRACKER,
                               collect_glm_nixl_native_drain.CROSS_HOST_TRACKER,
                               collect_glm_nixl_native_drain.POOL_TRACKER, collect_glm_nixl_native_drain.WIDE_POOL_TRACKER,

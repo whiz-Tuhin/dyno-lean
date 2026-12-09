@@ -74,6 +74,11 @@ def read_two(agent, requests, mode, poll_ns):
     return elapsed, cpu_elapsed, events
 
 
+def exact_peer_bytes(local, sources, peer_values, size):
+    return all(bool(torch.all(local[index * size:(index + 1) * size] == peer_values[source.owner]).item())
+               for index, source in enumerate(sources))
+
+
 def read_background(agent, local, layout, sources, peer_values, foreground):
     size = CONTENTION_BACKGROUND
     pending, events, observed = [], [], []
@@ -103,8 +108,7 @@ def read_background(agent, local, layout, sources, peer_values, foreground):
         with torch.cuda.device(layout.device):
             failed = drain(pending, binding, 200_000, events)
             torch.cuda.synchronize(layout.device)
-    exact_bytes = all(bool(torch.all(local[index * size:(index + 1) * size] == peer_values[source.owner]).item())
-                      for index, source in enumerate(sources))
+    exact_bytes = exact_peer_bytes(local, sources, peer_values, size)
     if failed or not exact_bytes:
         raise ValueError("native background read failed its transfer or destination byte check")
     return result, {"bytesPerPeer": size, "pendingAfterForegroundSubmissions": observed,
@@ -127,8 +131,7 @@ def make_trial(agent, local, layouts, peer_values, size, read_pool, background=N
         else:
             elapsed, cpu_elapsed, events = read_pool(mode, sources, size, poll_us)
         torch.cuda.synchronize(0)
-        correct = all(bool(torch.all(local[index * size:(index + 1) * size] == peer_values[source.owner]).item())
-                      for index, source in enumerate(sources))
+        correct = exact_peer_bytes(local, sources, peer_values, size)
         if not correct:
             raise ValueError("one of the two native reads left an incorrect destination byte")
         return {"mode": mode, "elapsedNs": elapsed, "cpuNs": cpu_elapsed, "exactBytes": correct, "events": events,
@@ -190,10 +193,14 @@ def main():
     profile.add_argument("--poll-contention", action="store_true", help="repeat 16 MiB reads with and without shared peers")
     profile.add_argument("--rubin-port", action="store_true", help="qualify the Rubin engine-source port at stock polling")
     profile.add_argument("--pair-witness", action="store_true", help="check native in-progress witnesses at 256 MiB and 1 GiB")
+    profile.add_argument("--consumer", action="store_true", help="time the GPU consumer after a verified native pair")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if (args.wide_pool or args.poll_pair or args.poll_contention or args.rubin_port or args.pair_witness) and not args.pool_overlay:
+    if (args.wide_pool or args.poll_pair or args.poll_contention or args.rubin_port or args.pair_witness
+            or args.consumer) and not args.pool_overlay:
         parser.error("the selected profile requires --pool-overlay")
+    if args.consumer:
+        from .glm_nixl_consumer import PREDECESSOR_CYCLES, consumer_cell
     mover_source = args.mover.read_bytes()
     devices = 4 if args.poll_contention else 3
     mover_digest = RUBIN_MOVER_SHA256 if args.rubin_port else MOVER_SHA256
@@ -203,9 +210,9 @@ def main():
 
     benchmark = "glm-nixl-native-peer-overlap"
     scope = "three GPUs on one host using a pinned NIXL binding and fixture lease"
-    wide = args.wide_pool or args.rubin_port or args.pair_witness
+    wide = args.wide_pool or args.rubin_port or args.pair_witness or args.consumer
     sizes = WIDE_POOL_SIZES if wide else SIZES
-    if args.pair_witness:
+    if args.pair_witness or args.consumer:
         sizes = WIDE_POOL_SIZES[1:]
     if args.poll_contention:
         sizes = (CONTENTION_FOREGROUND,)
@@ -233,6 +240,9 @@ def main():
         if args.pair_witness:
             benchmark = "glm-nixl-native-pair-witness"
             scope = "Pinned GLM c640 Python pool path on one Rubin host with native NIXL and a fixture lease"
+        if args.consumer:
+            benchmark = "glm-nixl-native-consumer"
+            scope = "Pinned GLM c640 pool reads and a CUDA consumer on one Rubin host"
     mover = source_module(mover_source, "dyno_nixl_peer_overlap")
     tag = uuid4().hex
     values = (0, 41, 73, 0) if args.poll_contention else (0, 41, 73)
@@ -269,8 +279,13 @@ def main():
             read_pool = pool_reader(adapter_source, mover, layouts, agents[0], regions,
                                     witnesses=witnesses) if args.pool_overlay else None
             cells = []
-            for size in sizes:
-                if args.poll_pair or args.poll_contention:
+            for index, size in enumerate(sizes):
+                if args.consumer:
+                    for gated in (bool(index), not bool(index)):
+                        cells.append(consumer_cell(tensors[0], layouts[1:], values, size, regions, read_pool,
+                                                   gated, exact_peer_bytes))
+                        print(f"Checked CUDA consumer for {size} bytes per peer with predecessor={gated}", flush=True)
+                elif args.poll_pair or args.poll_contention:
                     inputs = (agents[0], tensors[0], layouts[:3], values, size, read_pool)
                     cells.append(poll_cell(*inputs))
                     print(f"Checked matched polling and native bytes for {size} bytes per peer", flush=True)
@@ -296,6 +311,8 @@ def main():
         record["engineSourceRevision"] = RUBIN_SOURCE_REVISION
     if witnesses is not None:
         record["pairWitnesses"] = witnesses
+    if args.consumer:
+        record.update(pollUs=200, predecessorCycles=PREDECESSOR_CYCLES)
     args.output.write_bytes(json_bytes(record))
 
 
