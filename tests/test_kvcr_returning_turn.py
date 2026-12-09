@@ -3,24 +3,27 @@ import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 from experiments.kvcr_g2_single_slot import CHECKER
 from experiments.kvcr_returning_turn import (
     ARM_ORDER,
     BLOCK_BYTES,
-    PREFIX_LENGTHS,
+    SELECTIVE_ARM_ORDER,
     delta,
     episode,
+    prefix_lengths,
 )
+from experiments.kvcr_selective_restore import qualify
 
 
-def capture():
+def capture(kind="kvcr-returning-turn"):
     rounds = []
-    for arm in ARM_ORDER:
+    for arm in ARM_ORDER if kind == "kvcr-returning-turn" else SELECTIVE_ARM_ORDER:
         cases = []
-        for i, width in enumerate(PREFIX_LENGTHS):
+        for i, width in enumerate(prefix_lengths(arm)):
             seed, _, returning = episode(i, arm)
-            external = width if arm == "restore" else 0
+            external = width if arm in ("restore", "control") or (arm == "selective" and width > 768) else 0
             cases.append({
                 "ordinal": i, "prefixTokens": width, "seedIds": seed, "promptIds": returning,
                 "outputIds": [1, 2], "churnBlocks": 180, "gpuCachedPromptTokens": 0,
@@ -29,7 +32,7 @@ def capture():
                 "ttftNs": 10_000, "elapsedNs": 11_000,
             })
         rounds.append({"arm": arm, "cases": cases})
-    return {"schemaVersion": 1, "kind": "kvcr-returning-turn", "rounds": rounds}
+    return {"schemaVersion": 1, "kind": kind, "rounds": rounds}
 
 
 class ReturningTurnTests(unittest.TestCase):
@@ -69,3 +72,40 @@ class ReturningTurnTests(unittest.TestCase):
         recorded = delta(before, after)
         self.assertEqual(recorded["localRestoredBlocks"], 4)
         self.assertEqual(recorded["locallyFilledBlocks"], 0)
+
+    def test_selective_gate_requires_matching_seeds_and_retained_long_restore(self):
+        artifact = capture("kvcr-selective-restore")
+        self.assertEqual(self.check(artifact)["details"], {"probes": 16, "externalPromptTokens": 10240})
+        heldout = artifact["rounds"][1]["cases"][2]
+        heldout.update(computedPromptTokens=len(heldout["promptIds"]), externalPromptTokens=0,
+                       localRestoredBlocks=0, tierReadBytes=0)
+        self.assertEqual(self.check(artifact)["reason"], "kvcr_returning_restore_accounting")
+        artifact = capture("kvcr-selective-restore")
+        artifact["rounds"][1]["cases"][0]["seedIds"][-1] += 1
+        self.assertEqual(self.check(artifact)["reason"], "kvcr_returning_paired_output")
+
+    def test_policy_applies_only_to_short_requests_on_the_single_kvcr_secondary(self):
+        class Filter:
+            ALL = object()
+
+            def __init__(self, matchers):
+                self.matchers = matchers
+
+        def create(req, _scheduler):
+            return SimpleNamespace(load_tier_filter=Filter.ALL, kv_transfer_params=req.params)
+
+        module = SimpleNamespace(_create_req_context=create, TierFilter=Filter, KV_LOAD_TIERS_KEY="kv_load_tiers")
+        qualify(module, "selective")
+        for prompt_tokens, tiers, params, expected_skip in [
+            (800, ["kvcr"], {}, True),
+            (801, ["kvcr"], {}, False),
+            (288, ["kvcr"], {"kv_load_tiers": [{}]}, False),
+            (288, ["kvcr", "fs"], {}, False),
+            (288, ["fs"], {}, False),
+        ]:
+            req = SimpleNamespace(num_prompt_tokens=prompt_tokens, params=params)
+            scheduler = SimpleNamespace(manager=SimpleNamespace(
+                secondary_tiers=[SimpleNamespace(tier_type=tier) for tier in tiers]))
+            context = module._create_req_context(req, scheduler)
+            self.assertEqual(context.load_tier_filter is not Filter.ALL, expected_skip)
+            self.assertEqual(context.kv_transfer_params, params)

@@ -31,13 +31,13 @@ private structure Capture where
   rounds : Array Round
   deriving FromJson
 
-private def qualifyCase (restore : Bool) (i : Nat) (prefixLength : Nat) (row : Case) : Except String Unit := do
+private def qualifyCase (sameSeed restore : Bool) (i : Nat) (prefixLength : Nat) (row : Case) : Except String Unit := do
   if row.ordinal != i || row.prefixTokens != prefixLength || row.seedIds.size != prefixLength + 32 ||
       row.promptIds.size != prefixLength + 32 || row.outputIds.size != 2 || row.churnBlocks != 180 then
     throw "kvcr_returning_offer_shape"
   let seedPrefix := row.seedIds.extract 0 prefixLength
   let returningPrefix := row.promptIds.extract 0 prefixLength
-  if restore then
+  if sameSeed then
     if seedPrefix != returningPrefix || row.seedIds == row.promptIds then
       throw "kvcr_returning_seed_mismatch"
   else if seedPrefix[0]? == returningPrefix[0]? then
@@ -53,9 +53,11 @@ private def qualifyCase (restore : Bool) (i : Nat) (prefixLength : Nat) (row : C
     throw "kvcr_returning_timing"
 
 private def validate (capture : Capture) : Except String Nat := do
-  let arms := #["cold", "restore", "restore", "cold"]
-  let prefixes := #[256, 768, 256, 768]
-  if capture.schemaVersion != 1 || capture.kind != "kvcr-returning-turn" ||
+  let policy := capture.kind == "kvcr-selective-restore"
+  let arms := if policy then #["control", "selective", "selective", "control"]
+    else #["cold", "restore", "restore", "cold"]
+  let prefixes := if policy then #[256, 768, 1024, 1024] else #[256, 768, 256, 768]
+  if capture.schemaVersion != 1 || (!policy && capture.kind != "kvcr-returning-turn") ||
       capture.rounds.map (·.arm) != arms || capture.rounds.any (fun r => r.cases.size != prefixes.size) then
     throw "kvcr_returning_round_plan"
   let mut restored := 0
@@ -63,8 +65,11 @@ private def validate (capture : Capture) : Except String Nat := do
     for h : i in [:prefixes.size] do
       let row := round.cases[i]!
       let reference := capture.rounds[0]!.cases[i]!
-      qualifyCase (round.arm == "restore") i prefixes[i] row
-      if row.promptIds != reference.promptIds || row.outputIds != reference.outputIds then
+      let restore := round.arm == "restore" || round.arm == "control" ||
+        (round.arm == "selective" && 800 < prefixes[i] + 32)
+      qualifyCase (round.arm != "cold") restore i prefixes[i] row
+      if row.promptIds != reference.promptIds || row.outputIds != reference.outputIds ||
+          (policy && row.seedIds != reference.seedIds) then
         throw "kvcr_returning_paired_output"
       restored := restored + row.externalPromptTokens
   return restored

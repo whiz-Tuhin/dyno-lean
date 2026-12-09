@@ -16,11 +16,13 @@ G2_SLOTS = 512
 BLOCK_TOKENS = 64
 BLOCK_BYTES = 7_340_032
 PREFIX_LENGTHS = (256, 768, 256, 768)
+SELECTIVE_PREFIX_LENGTHS = (256, 768, 1024, 1024)
 CHURN_COUNT = 12
 CHURN_TOKENS = 960
 TAIL_TOKENS = 32
 OUTPUT_TOKENS = 2
 ARM_ORDER = ("cold", "restore", "restore", "cold")
+SELECTIVE_ARM_ORDER = ("control", "selective", "selective", "control")
 OBSERVED_COUNTERS = {
     **{key: COUNTERS[key] for key in ("locallyFilledBlocks", "tierReadBytes", "externalPromptTokens")},
     "localRestoredBlocks": (COUNTERS["locallyFilledBlocks"][0], "operation", "local_deliver"),
@@ -36,13 +38,17 @@ def prompt(case, variant, length):
 
 
 def episode(case, arm):
-    length = PREFIX_LENGTHS[case]
+    length = prefix_lengths(arm)[case]
     prefix = prompt(case, 0, length)
-    seeded = prefix if arm == "restore" else prompt(case, 1, length)
+    seeded = prompt(case, 1, length) if arm == "cold" else prefix
     seed = seeded + prompt(case, 2, TAIL_TOKENS)
     churn = [prompt(case, i + 3, CHURN_TOKENS) for i in range(CHURN_COUNT)]
     returning = prefix + prompt(case, 15, TAIL_TOKENS)
     return seed, churn, returning
+
+
+def prefix_lengths(arm):
+    return SELECTIVE_PREFIX_LENGTHS if arm in SELECTIVE_ARM_ORDER else PREFIX_LENGTHS
 
 
 def delta(before, after):
@@ -103,7 +109,7 @@ def capture(base, port, metrics_dir, output, pids, arm):
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
     total = 0
     try:
-        for case in range(len(PREFIX_LENGTHS)):
+        for case in range(len(prefix_lengths(arm))):
             directory = output / f"case-{case}"
             directory.mkdir()
             seed, churn, returning = episode(case, arm)
@@ -123,7 +129,7 @@ def capture(base, port, metrics_dir, output, pids, arm):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("arm", choices=("cold", "restore"))
+    parser.add_argument("arm", choices=("cold", "restore", "control", "selective"))
     parser.add_argument("base")
     parser.add_argument("port", type=int)
     parser.add_argument("metrics_dir", type=Path)

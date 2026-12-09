@@ -20,27 +20,36 @@ from .kvcr_returning_turn import (
     BLOCK_TOKENS,
     CHURN_TOKENS,
     G2_SLOTS,
-    PREFIX_LENGTHS,
+    SELECTIVE_ARM_ORDER,
     delta,
     episode,
     payload,
+    prefix_lengths,
 )
+from .kvcr_selective_restore import MAX_PROMPT_TOKENS
 from .kvcr_serving_pressure import HEX
 
 TRACKER = "kvcr-returning-turn"
-ROUND_NAMES = tuple(f"{arm}-{i}" for i, arm in enumerate(ARM_ORDER, 1))
-NAMES = (
-    "order.txt", "inputs.sha256", "image-sha256.txt", "gpus.csv",
-    *(f"{name}/{file}" for name in ROUND_NAMES for file in ("probe.json", "backend.txt", "connector.json")),
-    *(f"{name}/case-{i}/{file}" for name in ROUND_NAMES for i in range(len(PREFIX_LENGTHS))
-      for file in ("before.prom", "after.prom", "request.json", "setup.json")),
-)
+SELECTIVE = "kvcr-selective-restore"
+MODES = {TRACKER: ("returning", ARM_ORDER), SELECTIVE: ("selective", SELECTIVE_ARM_ORDER)}
 
 
-def extract(raw):
+def names_for(kind):
+    _, arms = MODES[kind]
+    rounds = [f"{arm}-{index}" for index, arm in enumerate(arms, 1)]
+    round_files = ("probe.json", "backend.txt", "connector.json")
+    if kind == SELECTIVE:
+        round_files += ("policy.txt",)
+    return ("order.txt", "inputs.sha256", "image-sha256.txt", "gpus.csv",
+            *(f"{name}/{file}" for name in rounds for file in round_files),
+            *(f"{name}/case-{i}/{file}" for name in rounds for i in range(len(prefix_lengths(arms[0])))
+              for file in ("before.prom", "after.prom", "request.json", "setup.json")))
+
+
+def extract(raw, kind=TRACKER):
     with tarfile.open(fileobj=BytesIO(raw), mode="r:gz") as archive:
         files = {}
-        for name in NAMES:
+        for name in names_for(kind):
             member = archive.getmember(name)
             if not member.isfile() or member.size > 4 * 1024 * 1024:
                 raise ValueError("Unexpected native returning-turn archive member")
@@ -69,48 +78,69 @@ def inspect_case(files, name, case, arm):
         gauges = g2_gauges(state)
         if gauges is None or gauges["local_g2_total_slots"] != G2_SLOTS or gauges["in_flight_ops"]:
             raise ValueError("The metric window did not isolate one drained G2 worker")
-    return {"ordinal": case, "prefixTokens": PREFIX_LENGTHS[case], "seedIds": seed, "promptIds": returning,
+    return {"ordinal": case, "prefixTokens": prefix_lengths(arm)[case], "seedIds": seed, "promptIds": returning,
             "outputIds": probe["outputIds"], "churnBlocks": len(churn) * (CHURN_TOKENS // BLOCK_TOKENS),
             **delta(before, after), **{field: probe[field] for field in ("ttftNs", "elapsedNs")}}
 
 
-def inspect(files, job, runtime):
+def inspect(files, job, runtime, kind=TRACKER):
+    _, arms = MODES[kind]
+    names = [f"{arm}-{i}" for i, arm in enumerate(arms, 1)]
     if (hashlib.sha256(files["inputs.sha256"]).hexdigest() != job["inputManifestSha256"]
             or files["image-sha256.txt"].decode().strip() != runtime["imageSha256"]
-            or files["order.txt"].decode().splitlines() != [f"{name}:stock" for name in ROUND_NAMES]):
+            or files["order.txt"].decode().splitlines() != [f"{name}:stock" for name in names]):
         raise ValueError("Returning KVCR pilot changed the sealed inputs, runtime or arm order")
-    configs = [files[f"{name}/connector.json"] for name in ROUND_NAMES]
+    configs = [files[f"{name}/connector.json"] for name in names]
     if len(set(configs)) != 1 or offload_configuration(json.loads(configs[0])) != G2_SLOTS:
         raise ValueError("Returning rounds did not use the same 512-slot G2 configuration")
     rounds = []
-    for name, arm in zip(ROUND_NAMES, ARM_ORDER, strict=True):
+    scheduler_hashes = set()
+    for name, arm in zip(names, arms, strict=True):
         if (json.loads(files[f"{name}/probe.json"]) != runtime["observations"]["stock"]
                 or b"TRITON_ATTN" not in files[f"{name}/backend.txt"]):
             raise ValueError("A returning round used an unexpected runtime or attention backend")
-        rounds.append({"arm": arm, "cases": [inspect_case(files, name, case, arm) for case in range(len(PREFIX_LENGTHS))]})
-    return {"schemaVersion": 1, "kind": TRACKER, "rounds": rounds}
+        if kind == SELECTIVE:
+            hooks = [json.loads(line.removeprefix("DYNO_LEAN_KVCR_POLICY "))
+                     for line in files[f"{name}/policy.txt"].decode().splitlines()
+                     if line.startswith("DYNO_LEAN_KVCR_POLICY ")]
+            if not hooks or any(row["mode"] != arm or row["maxPromptTokens"] != MAX_PROMPT_TOKENS
+                                or not HEX.fullmatch(row["schedulerSha256"]) for row in hooks):
+                raise ValueError("Worker did not import the expected selective-restore policy")
+            scheduler_hashes.update(row["schedulerSha256"] for row in hooks)
+        rounds.append({"arm": arm, "cases": [inspect_case(files, name, case, arm)
+                                             for case in range(len(prefix_lengths(arm)))]})
+    record = {"schemaVersion": 1, "kind": kind, "rounds": rounds}
+    if kind == SELECTIVE:
+        if len(scheduler_hashes) != 1:
+            raise ValueError("Policy arms loaded different native offloading scheduler sources")
+        record["schedulerSha256"] = scheduler_hashes.pop()
+    return record
 
 
 def summarize(capture):
     rounds = capture["rounds"]
+    labels = ("Cold", "Restore") if capture["kind"] == TRACKER else ("Control", "Selective")
+    field_a, field_b = (label.lower() + "TtftMs" for label in labels)
+    prefixes = prefix_lengths(rounds[0]["arm"])
     results = {}
-    for prefix in sorted(set(PREFIX_LENGTHS)):
+    for prefix in sorted(set(prefixes)):
         pairs = [(parent["cases"][case], restore["cases"][case])
                  for parent, restore in ((rounds[0], rounds[1]), (rounds[3], rounds[2]))
-                 for case, length in enumerate(PREFIX_LENGTHS) if length == prefix]
-        amounts = [{f"{side}TtftMs": row["ttftNs"] / 1e6 for side, row in zip(("cold", "restore"), pair, strict=True)}
+                 for case, length in enumerate(prefixes) if length == prefix]
+        amounts = [{key: row["ttftNs"] / 1e6 for key, row in zip((field_a, field_b), pair, strict=True)}
                    for pair in pairs]
         results[str(prefix)] = {
             "pairs": amounts,
-            "medianColdTtftMs": median(pair["coldTtftMs"] for pair in amounts),
-            "medianRestoreTtftMs": median(pair["restoreTtftMs"] for pair in amounts),
-            "medianPairedTtftChangeMs": median(pair["restoreTtftMs"] - pair["coldTtftMs"] for pair in amounts),
+            f"median{labels[0]}TtftMs": median(pair[field_a] for pair in amounts),
+            f"median{labels[1]}TtftMs": median(pair[field_b] for pair in amounts),
+            "medianPairedTtftChangeMs": median(pair[field_b] - pair[field_a] for pair in amounts),
         }
     return results
 
 
-def collect(state):
-    path = state / f"{TRACKER}.json"
+def collect(state, kind=TRACKER):
+    mode, _ = MODES[kind]
+    path = state / f"{kind}.json"
     if not path.is_file():
         return
     job = json.loads(path.read_bytes())
@@ -136,14 +166,14 @@ def collect(state):
         job.update(collection="job_failed")
         write_json(path, job)
         return
-    destination = state / TRACKER / job_id
+    destination = state / kind / job_id
     destination.mkdir(parents=True, exist_ok=True)
-    stage = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-returning-{digest[:12]}/returning-{job_id}"
-    archived = subprocess.check_output([*SSH, f"cd {stage} && tar -czf - {' '.join(NAMES)}"], timeout=30)
+    stage = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-{mode}-{digest[:12]}/{mode}-{job_id}"
+    archived = subprocess.check_output([*SSH, f"cd {stage} && tar -czf - {' '.join(names_for(kind))}"], timeout=30)
     (destination / "native.tar.gz").write_bytes(archived)
     runtime = json.loads((state / RUNTIME / job["runtimeJobId"] / "result.json").read_bytes())
     try:
-        capture = inspect(extract(archived), job, runtime)
+        capture = inspect(extract(archived, kind), job, runtime, kind)
         write_json(destination / "lean-input.json", capture)
         run = subprocess.run([CHECKER, "check-kvcr-returning-turn", destination / "lean-input.json"],
                              check=False, text=True, capture_output=True, timeout=15)
@@ -154,12 +184,15 @@ def collect(state):
     except (KeyError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
         job.update(collection="unqualified", reason=str(error))
     else:
-        receipt = {"schemaVersion": 1, "kind": TRACKER, "slurmJobId": job_id, "runtimeJobId": job["runtimeJobId"],
+        receipt = {"schemaVersion": 1, "kind": kind, "slurmJobId": job_id, "runtimeJobId": job["runtimeJobId"],
                    "calibrationJobId": job["calibrationJobId"], "inputManifestSha256": digest,
                    "nativeArchiveSha256": hashlib.sha256(archived).hexdigest(),
                    "leanInputSha256": hashlib.sha256((destination / "lean-input.json").read_bytes()).hexdigest(),
                    "scope": "isolated returning probes after matched cache churn",
                    "g2Slots": G2_SLOTS, "leanVerdict": verdict, "byPrefixTokens": summarize(capture)}
+        if kind == SELECTIVE:
+            receipt.update(schedulerSha256=capture["schedulerSha256"], maxPromptTokens=MAX_PROMPT_TOKENS,
+                           returningJobId=job["returningJobId"])
         write_json(destination / "result.json", receipt)
         job.update(collection="checked", resultSha256=hashlib.sha256((destination / "result.json").read_bytes()).hexdigest())
     write_json(path, job)

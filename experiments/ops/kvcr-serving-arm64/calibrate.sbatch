@@ -8,7 +8,7 @@ runtime=${3:?checked Rhea preflight output directory}
 image_digest=${4:?checked squashfs SHA256}
 model=${5:?pinned calibration checkpoint}
 mode=${6:-calibration}
-case "$mode" in calibration|abba|baab|returning) ;; *) exit 2 ;; esac
+case "$mode" in calibration|abba|baab|returning|selective) ;; *) exit 2 ;; esac
 image="$runtime/vllm-v035-arm64.sqsh"
 test "$(uname -m)" = aarch64
 test "$(sha256sum "$stage/inputs.sha256" | cut -d' ' -f1)" = "$expected"
@@ -61,11 +61,16 @@ EOF
 if [[ $mode != calibration ]]; then
     python3 - "$mode" <<'PY'
 import json
+import sys
 from pathlib import Path
 receipt = json.loads(Path('/stage/qualified-calibration.json').read_bytes())
 assert receipt['kind'] == 'kvcr-engine-calibration' and receipt['qualified'] is True
 assert receipt['attentionBackend'] == 'TRITON_ATTN'
 assert receipt['imageSha256'] == Path('/output/image-sha256.txt').read_text().strip()
+if sys.argv[1] == 'selective':
+    returning = json.loads(Path('/stage/qualified-returning.json').read_bytes())
+    assert returning['kind'] == 'kvcr-returning-turn' and returning['leanVerdict']['status'] == 'accepted'
+    assert returning['runtimeJobId'] == receipt['runtimeJobId']
 PY
 fi
 
@@ -73,6 +78,8 @@ if [[ $mode == calibration ]]; then
     rounds=(headroom:stock steadyEviction:stock)
 elif [[ $mode == returning ]]; then
     rounds=(cold-1:stock restore-2:stock restore-3:stock cold-4:stock)
+elif [[ $mode == selective ]]; then
+    rounds=(control-1:stock selective-2:stock selective-3:stock control-4:stock)
 else
     mapfile -t rounds < <(python3 - "$mode" <<'PY'
 import sys
@@ -93,8 +100,11 @@ for round in "${rounds[@]}"; do
         profile=steadyEviction
         observer=(KVCR_KEY_HISTORY=0)
     fi
-    if [[ $mode == returning ]]; then
+    if [[ $mode == returning || $mode == selective ]]; then
         profile=returning
+    fi
+    if [[ $mode == selective ]]; then
+        observer+=("DYNO_LEAN_KVCR_FILTER=${name%-*}")
     fi
     directory="/output/$name"
     mkdir -p "$directory/discovery" "$directory/prometheus"
@@ -149,7 +159,7 @@ PY
         if [[ $mode == calibration ]]; then
             python3 -B -m experiments.kvcr_engine_calibration "$profile" http://127.0.0.1:19022 \
                 "$directory/prometheus" "$directory/history.log" "$directory" "$frontend" "$worker"
-        elif [[ $mode == returning ]]; then
+        elif [[ $mode == returning || $mode == selective ]]; then
             python3 -B -m experiments.kvcr_returning_turn "${name%-*}" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
         else
@@ -158,6 +168,9 @@ PY
         fi
         grep -E 'Using.*TRITON_ATTN.*backend|attention[[:space:]]*\|.*\|[[:space:]]*TRITON_ATTN[[:space:]]*\|' \
             "$directory/worker.log" > "$directory/backend.txt" || true
+        if [[ $mode == selective ]]; then
+            grep '^DYNO_LEAN_KVCR_POLICY ' "$directory/worker.log" > "$directory/policy.txt"
+        fi
     )
 done
 RUN
