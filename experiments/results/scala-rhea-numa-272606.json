@@ -1,0 +1,161 @@
+{
+  "inputs": {
+    "outputs/logs/coreai_comparch_inferencex-research.scala-k3-numa-272606.out": "0e5cfe308499ea4eb5a7c4ba0032f0b39ef6d13f28343ac845447064e83f5c19",
+    "outputs/out-272606-correct/k3-result-correct.json": "f8eb6a5274caeb3eec31fdb21cae98124d2931be7366e78a2c4373cc32ec40e5",
+    "outputs/out-272606-correct/server-correct-node0.log": "9c2d485b20aa5ab444cfa77f4674fe49e5bb88e475095a05687492d64c84728f",
+    "outputs/out-272606-correct/server-correct-node1.log": "5e86b08d6bd6aa35be05eb2935650f929a7a9c7dc0c8996ef74009eb02975a00",
+    "outputs/out-272606-wrong/k3-result-wrong.json": "f5db8e8cd36907cfc8d3a972d738e6c90e45c244a5226d69ca411df98d01afc5",
+    "outputs/out-272606-wrong/server-wrong-node0.log": "0dd195dd164c04dac7fc88d3a1060f0696fe8cf261060e5ab046f6ceff1cb034",
+    "outputs/out-272606-wrong/server-wrong-node1.log": "a142995f62adf1afabbadd82467820b1bba9b58301debd03b66c3df45270bc08",
+    "scripts/k3.sbatch": "ebdb4e18ac987b433f9540576623b75a8a3d4c6aebc88fc449a5d37fa3657ef2",
+    "scripts/k3_client.py": "df731a6d41c711637cb0fea4e00b2aefa18f72e18b776f784a7b0b4d45504632",
+    "scripts/k3_node.sh": "f124484f6391e7fb2966f74829513744ea50f2c7529ed56da401712248c530dd",
+    "scripts/patch_numa.py": "59f23f2fee9a7f60ef7e30167c267983b78297f7357d4810b827aa7a60bb2d12"
+  },
+  "kind": "scala-rhea-numa-diagnosis",
+  "leanInput": {
+    "kind": "scala-numa-pair",
+    "localArm": {
+      "bindings": [
+        {
+          "host": "rhea0023.rhea.clusters.nvidia.com",
+          "numaNode": 0,
+          "rank": 0
+        },
+        {
+          "host": "rhea0023.rhea.clusters.nvidia.com",
+          "numaNode": 0,
+          "rank": 1
+        },
+        {
+          "host": "rhea0023.rhea.clusters.nvidia.com",
+          "numaNode": 1,
+          "rank": 2
+        },
+        {
+          "host": "rhea0023.rhea.clusters.nvidia.com",
+          "numaNode": 1,
+          "rank": 3
+        },
+        {
+          "host": "rhea0024.rhea.clusters.nvidia.com",
+          "numaNode": 0,
+          "rank": 4
+        },
+        {
+          "host": "rhea0024.rhea.clusters.nvidia.com",
+          "numaNode": 0,
+          "rank": 5
+        },
+        {
+          "host": "rhea0024.rhea.clusters.nvidia.com",
+          "numaNode": 1,
+          "rank": 6
+        },
+        {
+          "host": "rhea0024.rhea.clusters.nvidia.com",
+          "numaNode": 1,
+          "rank": 7
+        }
+      ],
+      "completed": true,
+      "concurrency": 48,
+      "decodePrograms": 511,
+      "decodeTokens": 24434,
+      "engineTokensPerSecMilli": 2813440,
+      "inputTokens": 65536,
+      "outputLimit": 512,
+      "rankD2hBytes": 42467328,
+      "rankH2dBytes": 2799361327104,
+      "windowNs": 8635667143
+    },
+    "oppositeArm": {
+      "bindings": [
+        {
+          "host": "rhea0023.rhea.clusters.nvidia.com",
+          "numaNode": 1,
+          "rank": 0
+        },
+        {
+          "host": "rhea0023.rhea.clusters.nvidia.com",
+          "numaNode": 1,
+          "rank": 1
+        },
+        {
+          "host": "rhea0023.rhea.clusters.nvidia.com",
+          "numaNode": 0,
+          "rank": 2
+        },
+        {
+          "host": "rhea0023.rhea.clusters.nvidia.com",
+          "numaNode": 0,
+          "rank": 3
+        },
+        {
+          "host": "rhea0024.rhea.clusters.nvidia.com",
+          "numaNode": 1,
+          "rank": 4
+        },
+        {
+          "host": "rhea0024.rhea.clusters.nvidia.com",
+          "numaNode": 1,
+          "rank": 5
+        },
+        {
+          "host": "rhea0024.rhea.clusters.nvidia.com",
+          "numaNode": 0,
+          "rank": 6
+        },
+        {
+          "host": "rhea0024.rhea.clusters.nvidia.com",
+          "numaNode": 0,
+          "rank": 7
+        }
+      ],
+      "completed": true,
+      "concurrency": 48,
+      "decodePrograms": 511,
+      "decodeTokens": 24434,
+      "engineTokensPerSecMilli": 146300,
+      "inputTokens": 65536,
+      "outputLimit": 512,
+      "rankD2hBytes": 42467328,
+      "rankH2dBytes": 2799361327104,
+      "windowNs": 167322549244
+    },
+    "schemaVersion": 1
+  },
+  "leanVerdict": {
+    "details": {
+      "local": {
+        "clientDecodeWindowNs": 8635667143,
+        "clientStepEstimateNs": 16964558,
+        "clientTokensPerSecMilli": 2829428,
+        "engineTokensPerSecMilli": 2813440
+      },
+      "localToOppositeDecodeRateRatioMilli": 19375,
+      "matchedDecodePrograms": 511,
+      "matchedDecodeTokensPerArm": 24434,
+      "opposite": {
+        "clientDecodeWindowNs": 167322549244,
+        "clientStepEstimateNs": 328701087,
+        "clientTokensPerSecMilli": 146029,
+        "engineTokensPerSecMilli": 146300
+      },
+      "sampledRankH2dBytesPerArm": 2799361327104,
+      "sampledRankH2dBytesPerProgram": 5478202205,
+      "verifiedRankBindingsPerArm": 8
+    },
+    "reason": "scala_numa_pair_accounting_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "prefillComparable": false,
+  "productionGoodputMeasured": false,
+  "requestOutputIdsChecked": false,
+  "reverseOrderMeasured": false,
+  "schemaVersion": 1,
+  "scope": "one ordered correct-versus-forced-opposite Kimi K3 SGLang+SCALA diagnostic on two Rubin nodes",
+  "slurmJobId": "272606"
+}

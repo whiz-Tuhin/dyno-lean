@@ -22,6 +22,7 @@ import DynamoVerification.Projection
 import DynamoVerification.QualityControls
 import DynamoVerification.ResidencyAudit
 import DynamoVerification.ResourceFloor
+import DynamoVerification.ScalaNuma
 import DynamoVerification.PrefillWorkspace
 import DynamoVerification.KvReadDrain
 import DynamoVerification.NativePeerOverlap
@@ -1216,6 +1217,17 @@ def checkResourceFloorArtifact (input : Json) : Verdict :=
       ⟨.rejected, "observation_exceeds_rate_ceiling", details, none⟩
     else
       ⟨.accepted, "resource_floor_conforms", details, some 1⟩
+
+def checkScalaNumaArtifact (input : Json) : Verdict :=
+  let decoded : Except String ScalaNuma.Pair := do
+    header input "scala-numa-pair"
+    fromJson? input
+  match decoded with
+  | .error message => invalidInput message
+  | .ok pair =>
+    if pair.valid then
+      ⟨.accepted, "scala_numa_pair_accounting_checked", ScalaNuma.summarize pair, none⟩
+    else ⟨.rejected, "scala_numa_pair_accounting_mismatch", [], none⟩
 
 def checkSchedulerBudgetArtifact (input : Json) : Verdict :=
   let decoded : Except String (Nat × Nat × Nat × Array Nat) := do

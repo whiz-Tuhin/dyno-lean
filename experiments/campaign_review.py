@@ -59,7 +59,7 @@ component evidence at their own scope. Reassess one parked avenue using its own 
 and identify a calibration or held-out comparison that would change the ranking.""",
     ),
     "kernels": (
-        {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "VERA-RUBIN.md", "SGLANG-GRAPH-PADDING.md",
+        {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "VERA-RUBIN.md", "CAMPAIGN-PORTFOLIO.md", "SGLANG-GRAPH-PADDING.md",
          "SGLANG-COMPACT-SERVING.md", "SGLANG-FLASH-ASSET-READINESS.md", "PRIORITY-MODELS.md", "KIMI-DECODE-WAIT.md"},
         """Identify one observable kernel, GPU scheduling, or host-to-device bottleneck at a recorded
 shape. Separate instrumented observations from hypotheses about occupancy, launch, memory or
@@ -81,7 +81,7 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("glm53-c640-serving-trace-tail", "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": ("glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
+    "kernels": ("scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
                 "glm-nixl-native-pool-overlap", "glm-nixl-cross-host-overlap",
                 "glm-nixl-native-peer-overlap",
                 "glm-peer-overlap-candidate-qualification",
@@ -246,7 +246,7 @@ def hardware_in_flight(state: Path) -> dict:
 
 def review_inputs(state: Path) -> list[Path]:
     tracked = campaign_loop.ROOT / "experiments"
-    plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md",
+    plans = [tracked / name for name in ("DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md", "CAMPAIGN-PORTFOLIO.md",
                                          "LIVE-SERVING.md", "VERA-RUBIN.md", "CONDITIONAL-LENGTH-HOLDOUT.md",
                                          "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md",
                                          "SGLANG-GRAPH-PADDING.md", "SGLANG-COMPACT-SERVING.md",
@@ -271,6 +271,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-affinity-peer-receipt-and-post-issue-control.json",
         "deepseek-affinity-stock-observer.json",
         "glm53-c640-serving-trace-tail.json",
+        "scala-rhea-numa-272606.json",
         "glm-prefill-pool-timing-qualification.json",
         "glm-prefill-nsys-qualification.json",
         "glm-c640-capture-packet-qualification.json",
@@ -832,6 +833,12 @@ def receipt_summary(path: Path) -> dict:
                        checkedNativeServingCaptures=record["checkedNativeServingCaptures"],
                        deviceTimingQualification=record.get("deviceTimingQualification"),
                        streamOrderingQualification=record.get("streamOrderingQualification"))
+    if record.get("kind") == "scala-rhea-numa-diagnosis":
+        summary.update(scope=record["scope"], slurmJobId=record["slurmJobId"],
+                       placementAndDecode=record["leanVerdict"]["details"],
+                       reverseOrderMeasured=record["reverseOrderMeasured"], prefillComparable=record["prefillComparable"],
+                       requestOutputIdsChecked=record["requestOutputIdsChecked"],
+                       productionGoodputMeasured=record["productionGoodputMeasured"])
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
         timings = record["leanVerdict"]["details"]

@@ -840,6 +840,18 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    scala_numa = "scala-rhea-numa-272606.json"
+    scala = read(campaign_dashboard.RESULTS / scala_numa)
+    if scala.get("leanVerdict", {}).get("reason") == "scala_numa_pair_accounting_checked":
+        rates = scala["leanVerdict"]["details"]
+        local = rates["local"]["clientTokensPerSecMilli"] / 1000
+        opposite = rates["opposite"]["clientTokensPerSecMilli"] / 1000
+        hardware_checks.append({"title": "SCALA Kimi K3 NUMA diagnostic on Rubin",
+                                "state": "COMPLETED", "jobId": scala["slurmJobId"], "cluster": "Rhea",
+                                "collection": "Lean checked decode accounting",
+                                "status": (f"{local:,.0f} local vs {opposite:,.0f} forced-opposite decode tokens/s · "
+                                           "matched bytes on sampled rank · one run order"),
+                                **recorded_receipt(scala_numa)})
     glm_receipt = "glm53-c640-serving-trace-tail.json"
     glm = read(campaign_dashboard.RESULTS / glm_receipt)
     glm_verdict = glm.get("leanVerdict", {})
