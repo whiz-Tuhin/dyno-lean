@@ -1,0 +1,14 @@
+diff --git a/lib/router/slot-tracker/src/multi_worker.rs b/lib/router/slot-tracker/src/multi_worker.rs
+index ea1a935..087f857 100644
+--- a/lib/router/slot-tracker/src/multi_worker.rs
++++ b/lib/router/slot-tracker/src/multi_worker.rs
+@@ -1031,6 +1031,9 @@ impl<P: SequencePublisher + 'static> ActiveSequencesMultiWorker<P> {
+         attempt_id: AttemptId,
+         decay_now: Instant,
+     ) -> Result<LifecycleMutationOutcome, SequenceError> {
++        let attempt_id = self.request_booking(request_id)
++            .filter(|booking| booking.worker == worker)
++            .map_or(attempt_id, |booking| booking.attempt_id);
+         self.release_if_booking(
+             request_id,
+             worker,

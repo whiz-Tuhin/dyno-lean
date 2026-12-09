@@ -26,6 +26,8 @@ python3 -B -m unittest discover -s tests -v
 
 ### Replay real Rust traces
 
+For a test suite generated from the Lean model, run `python3 -B -m experiments.generated_tests --depth 6` after building Lean and the Rust adapter. Use `--json` for automation and `--replay` to rerun a saved counterexample. The existing Python suite runs this generated case family alongside the hand-written tests. [Testing harness](TESTING-HARNESS.md)
+
 ```bash
 cargo run --quiet --locked --manifest-path rust-adapter/Cargo.toml -- --sweep-jsonl > .lake/lifecycle.jsonl
 .lake/build/bin/dyno-lean replay-batch .lake/lifecycle.jsonl

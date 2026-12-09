@@ -1,4 +1,5 @@
 import DynamoVerification
+import DynamoVerification.GeneratedLifecycle
 
 open Lean DynamoVerification.Artifact
 
@@ -27,7 +28,8 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-decode-peer-registration <receipt.json>" ++
   " | dyno-lean check-device-activity <receipt.json> | dyno-lean check-native-forward-cadence <receipt.json>" ++
   " | dyno-lean check-hybrid-window-reuse <receipt.json> | dyno-lean check-ergo-prefill-trace <receipt.json>" ++
-  " | dyno-lean check-affinity-tail <receipt.json> | dyno-lean check-affinity-stock-observation <receipt.json>"
+  " | dyno-lean check-affinity-tail <receipt.json> | dyno-lean check-affinity-stock-observation <receipt.json>" ++
+  " | dyno-lean generate-slot-tests <depth>"
 
 private def readFile (path : String) : IO (Except String String) := do
   try
@@ -142,6 +144,13 @@ def main (args : List String) : IO UInt32 := do
   if args == ["--help"] || args == ["-h"] then
     IO.println usage
     return 0
+  if let ["generate-slot-tests", text] := args then
+    if let some depth := text.toNat? then
+      if 1 ≤ depth ∧ depth ≤ 8 then
+        DynamoVerification.GeneratedLifecycle.emit depth
+        return 0
+    IO.println (invalidInput "generate-slot-tests expects a depth from 1 to 8").json.compress
+    return 2
   let verdict := match ← run args with
     | .ok verdict => verdict
     | .error message => invalidInput message

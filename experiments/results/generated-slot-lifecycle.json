@@ -1,0 +1,88 @@
+{
+  "firstCounterexample": {
+    "caseId": "lean-slot-8-0",
+    "details": {
+      "kind": "router-expiry",
+      "observed": {
+        "booking": null,
+        "outcome": "applied",
+        "publishedFreeCount": 0
+      },
+      "predicted": {
+        "booking": 2,
+        "outcome": "no_change",
+        "publishedFreeCount": 0
+      },
+      "rank": 0,
+      "requestId": "lean-slot-8-0",
+      "revision": "e78fed08a42ecde86725f316bb15991086b98f75",
+      "sequence": 3,
+      "source": "dynamo-slot-tracker",
+      "trackedChanges": true,
+      "workerId": 1
+    },
+    "reason": "expiry_snapshot_mismatch",
+    "replay": {
+      "actions": [
+        {
+          "attempt": 1,
+          "event": "book"
+        },
+        {
+          "attempt": 1,
+          "event": "expireLocal"
+        },
+        {
+          "attempt": 2,
+          "event": "book"
+        },
+        {
+          "attempt": 1,
+          "event": "expireLocal"
+        }
+      ],
+      "caseId": "lean-slot-8-0",
+      "kind": "slot-lifecycle-test",
+      "schemaVersion": 1
+    },
+    "status": "rejected"
+  },
+  "kind": "generated-slot-lifecycle-qualification",
+  "measurementScope": "CPU sequential execution against the native Dynamo slot tracker",
+  "mutantBuild": {
+    "revision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "trackedChanges": true
+  },
+  "mutantCounts": {
+    "accepted": 5206,
+    "adapter_error": 0,
+    "inconclusive": 0,
+    "invalid_input": 0,
+    "rejected": 3066
+  },
+  "mutantReplay": "failed",
+  "mutationPatchSha256": "88020c7da97182883fa01c7233059ca6823b77d54fa9d3580c4729ea65ad81ff",
+  "schemaVersion": 1,
+  "stock": {
+    "cases": 8272,
+    "component": "slot-lifecycle",
+    "counterexamples": [],
+    "counts": {
+      "accepted": 8272,
+      "adapter_error": 0,
+      "inconclusive": 0,
+      "invalid_input": 0,
+      "rejected": 0
+    },
+    "dynamoBuild": {
+      "revision": "e78fed08a42ecde86725f316bb15991086b98f75",
+      "trackedChanges": false
+    },
+    "kind": "dyno-lean-test-report",
+    "maxActions": 8,
+    "schemaVersion": 1,
+    "status": "passed",
+    "totalFailures": 0
+  },
+  "stockReplay": "passed"
+}

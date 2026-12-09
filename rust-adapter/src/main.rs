@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::error::Error;
-use std::io;
+use std::io::{self, BufRead, Write};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
@@ -325,11 +325,61 @@ fn capture_sweep() -> Result<Vec<serde_json::Value>, Box<dyn Error>> {
     Ok(artifacts)
 }
 
+fn generated_case(plan: &serde_json::Value, case_id: &str) -> Result<serde_json::Value, Box<dyn Error>> {
+    if plan["schemaVersion"].as_u64() != Some(1) || plan["kind"].as_str() != Some("slot-lifecycle-test") {
+        return Err(io::Error::other("expected a version-1 slot lifecycle test").into());
+    }
+    let rows = plan["actions"]
+        .as_array()
+        .filter(|rows| (1..=8).contains(&rows.len()))
+        .ok_or_else(|| io::Error::other("expected one to eight generated actions"))?;
+    let mut actions = Vec::with_capacity(rows.len());
+    let mut issued = 0;
+    for row in rows {
+        let attempt = row["attempt"]
+            .as_u64()
+            .and_then(|attempt| usize::try_from(attempt).ok())
+            .filter(|attempt| *attempt > 0)
+            .ok_or_else(|| io::Error::other("expected a positive attempt number"))?;
+        let action = match row["event"].as_str() {
+            Some("book") if attempt == issued + 1 => {
+                issued += 1;
+                ExpiryAction::Admit
+            }
+            Some("expireLocal") if attempt <= issued => ExpiryAction::Expire(attempt - 1),
+            Some("free") if attempt <= issued => ExpiryAction::Free(attempt - 1),
+            _ => return Err(io::Error::other("invalid generated action or unissued attempt").into()),
+        };
+        actions.push(action);
+    }
+    capture_expiry_scenario(case_id.to_owned(), &actions)
+}
+
+fn capture_generated() -> Result<(), Box<dyn Error>> {
+    let mut output = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let plan: serde_json::Value = serde_json::from_str(&line?)?;
+        let case_id = plan["caseId"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| io::Error::other("a generated test needs a caseId"))?;
+        let result = generated_case(&plan, case_id).unwrap_or_else(|error| {
+            json!({"schemaVersion": 1, "kind": "slot-lifecycle-capture-error",
+                   "caseId": case_id, "error": error.to_string()})
+        });
+        serde_json::to_writer(&mut output, &result)?;
+        writeln!(output)?;
+    }
+    output.flush()?;
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let artifact = match args.as_slice() {
         [] => capture_stale_release()?,
         [mode] if mode == "--expiry" => capture_expiry()?,
+        [mode] if mode == "--generated-jsonl" => return capture_generated(),
         [mode] if mode == "--sweep-jsonl" => {
             for artifact in capture_sweep()? {
                 serde_json::to_writer(io::stdout().lock(), &artifact)?;
@@ -339,7 +389,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         _ => {
             return Err(
-                io::Error::other("usage: dyno-lean-slot-trace [--expiry|--sweep-jsonl]").into(),
+                io::Error::other("usage: dyno-lean-slot-trace [--expiry|--sweep-jsonl|--generated-jsonl]").into(),
             );
         }
     };

@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from experiments.generated_tests import DEFAULT_NATIVE, counterexample, generated_plans, run_suite
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "rust-adapter" / "Cargo.toml"
@@ -64,6 +66,21 @@ class RustAdapterTests(unittest.TestCase):
         verdict = json.loads(replay.stdout)
         self.assertEqual((replay.returncode, verdict["status"]), (0, "accepted"))
         self.assertIsNone(verdict["details"]["finalBooking"])
+
+    def test_lean_generated_slot_cases_run_in_the_existing_suite(self):
+        run_adapter("--expiry")
+        plans = generated_plans(BIN, 6)
+        report = run_suite(BIN, DEFAULT_NATIVE, plans)
+        self.assertEqual((report["status"], report["counts"]["accepted"], report["cases"]), ("passed", 328, 328))
+        self.assertEqual(report["dynamoBuild"]["revision"], source_git("rev-parse", "HEAD"))
+        plan = next(plan for plan in plans if plan["actions"][:4] == [
+            {"event": "book", "attempt": 1}, {"event": "expireLocal", "attempt": 1},
+            {"event": "book", "attempt": 2}, {"event": "expireLocal", "attempt": 1},
+        ])
+        verdict = {"status": "rejected", "reason": "expiry_snapshot_mismatch", "details": {"sequence": 3}}
+        replay = counterexample(plan, verdict)["replay"]
+        self.assertEqual(len(replay["actions"]), 4)
+        self.assertEqual(run_suite(BIN, DEFAULT_NATIVE, [replay])["status"], "passed")
 
     def test_local_expiry_is_attempt_fenced_and_does_not_publish_free(self):
         result = run_adapter("--expiry")
