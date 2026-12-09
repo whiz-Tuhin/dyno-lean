@@ -1035,14 +1035,11 @@ def snapshot(state: Path) -> dict:
                 fixture = "clock, rank, and same-stream controls checked"
             if rehearsal.get("nativeTransferTimingQualification"):
                 fixture += " · submit and poll timestamps checked with CPU stand-ins"
-            if dependencies := rehearsal.get("nativeTransferDependencyReplayQualification"):
-                cases = dependencies["controls"]
+            cases = rehearsal.get("nativeTransferDependencyReplayQualification", {}).get("controls", {})
+            if cases:
                 kv = cases["kvLimited"]["advanceWithFixedScheduleAndStreamNs"] / 1_000_000
                 held = cases["fixedScheduleHolds"]["advanceWithFixedScheduleAndStreamNs"] / 1_000_000
                 fixture = f"simulated rank events credit {kv:g} ms with KV limiting and {held:g} ms with fixed scheduling limiting"
-                if tail_decision := cases["kvLimited"].get("peerOverlapP90Decision"):
-                    fixture += (f" · archive needs {tail_decision['additionalCrossingsRequired']:,} more offers at "
-                                f"{tail_decision['targetNs'] / 1e9:.3f} s · one simulated offer leaves the target unresolved")
             if rehearsal.get("profileWindowQualification"):
                 fixture += " · profiler delay checked against measured archive traffic"
             if reader := rehearsal.get("kvReaderTargetQualification"):
@@ -1060,7 +1057,7 @@ def snapshot(state: Path) -> dict:
                 short = next(row for row in tail["rows"] if row["profileSecondsPerWorker"] == 45)
                 if "longCacheRichJoinedFullPrefill" in short:
                     fixture += (f" · archive 45 s windows fully cover at most {short['longCacheRichJoinedFullPrefill']:,} "
-                                f"of {tail['additionalOffersRequired']:,} joined targets needed for p90")
+                                "potential crossings")
                     if shared_row := next((row for row in tail["rows"]
                                            if row.get("longCacheRichJoinedSharedStartFullPrefill", {}).get("offers", 0)
                                            >= tail["additionalOffersRequired"]), None):
@@ -1070,6 +1067,9 @@ def snapshot(state: Path) -> dict:
                 else:
                     fixture += (f" · archive 45 s windows touch at most {short['upperCandidatesIncludingAllUnjoined']:,} "
                                 f"against {tail['additionalOffersRequired']:,} offers needed for p90")
+            if tail_decision := cases.get("kvLimited", {}).get("peerOverlapP90Decision"):
+                fixture += (f" · archive needs {tail_decision['additionalCrossingsRequired']:,} more offers at "
+                            f"{tail_decision['targetNs'] / 1e9:.3f} s · one simulated offer leaves the target unresolved")
             hardware_checks.append({"title": "GLM stock prefill attribution",
                                     "state": "PREPARED", "collection": "archive and simulated rank events",
                                     "status": (f"{rehearsal['archiveAttemptBindings']:,} archived attempt bindings · "
