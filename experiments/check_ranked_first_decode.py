@@ -15,16 +15,25 @@ from .vllm_ranked_first_decode import MARKER
 LAUNCH_MODES = {"full": "graph", "eager": "kernel", "piecewise": "mixed", "ubatch": "mixed"}
 
 
+def rank_key(row):
+    return row.get("decodeScope"), row["dpRank"], row["workerRank"]
+
+
+def rank_payload(key):
+    scope, dp, rank = key
+    return {"dpRank": dp, "workerRank": rank, **({"decodeScope": scope} if scope is not None else {})}
+
+
 def rank_samples(events):
     marks = [(event, decode_marker(event["name"][len(MARKER):])) for event in events
              if event.get("ph") == "X" and event.get("cat") == "user_annotation"
              and event["name"].startswith(MARKER)]
     if not marks:
         raise ValueError("rank profile has no first-decode markers")
-    identities = {(row["dpRank"], row["workerRank"], row["pid"], row["workerClock"]) for _, row in marks}
+    identities = {(rank_key(row), row["pid"], row["workerClock"]) for _, row in marks}
     if len(identities) != 1 or any(event["pid"] != row["pid"] for event, row in marks):
         raise ValueError("rank markers do not identify one profiled worker process")
-    dp, rank, _, _ = next(iter(identities))
+    rank, _, _ = next(iter(identities))
     if len({(row["epoch"], row["batch"]) for _, row in marks}) != len(marks):
         raise ValueError("duplicate first forward on the same rank and batch")
 
@@ -41,14 +50,14 @@ def rank_samples(events):
     for timing in timings:
         _, row = marks[timing["batch"] - 1]
         for frontend, attempt, ready, receivers, tokens in row["members"]:
-            key = frontend, dp, rank
+            key = frontend, rank
             if key in seen:
                 raise ValueError("one frontend request joined more than one marked attempt on a rank")
             seen.add(key)
             if "deviceStartUs" not in timing:
                 continue
             samples[key] = {
-                "frontendId": frontend, "attemptId": attempt, "rank": {"dpRank": dp, "workerRank": rank},
+                "frontendId": frontend, "attemptId": attempt, "rank": rank_payload(rank),
                 "epoch": row["epoch"], "batch": row["batch"], "receivers": receivers, "tokens": tokens,
                 "readyNs": ready, "preparedNs": row["preparedNs"], "forwardNs": row["forwardNs"],
                 "schedulerClock": row["schedulerClock"], "workerClock": row["workerClock"],
@@ -57,38 +66,45 @@ def rank_samples(events):
                 "kernelProfilerNs": round(timing["deviceStartUs"] * 1000),
                 "kernelEndProfilerNs": round(timing["deviceEndUs"] * 1000),
             }
-    return (dp, rank), samples
+    return rank, samples, seen
 
 
 def check(workload, traces, checker):
-    expected = json.loads(workload.read_bytes())
+    workload_raw = workload.read_bytes()
+    expected = json.loads(workload_raw)
+    expected_ranks = {offer["frontendId"]: {rank_key(rank) for rank in offer["ranks"]} for offer in expected["offers"]}
     captured, ranks, sources = {}, set(), []
     for path in traces:
         raw = path.read_bytes()
         trace = json.loads(gzip.decompress(raw) if path.suffix == ".gz" else raw)
-        rank, samples = rank_samples(trace["traceEvents"])
+        rank, samples, seen = rank_samples(trace["traceEvents"])
         if rank in ranks:
             raise ValueError("expected one profiler capture per decode rank")
+        if any(frontend in expected_ranks and observed not in expected_ranks[frontend] for frontend, observed in seen):
+            raise ValueError("a selected frontend request appeared on an unexpected decode rank")
         ranks.add(rank)
         captured.update(samples)
-        sources.append({"dpRank": rank[0], "workerRank": rank[1], "sha256": sha256(raw).hexdigest()})
+        sources.append({**rank_payload(rank), "sha256": sha256(raw).hexdigest()})
     observations = []
     missing = []
     for offer in expected["offers"]:
         for rank in offer["ranks"]:
-            key = offer["frontendId"], rank["dpRank"], rank["workerRank"]
+            key = offer["frontendId"], rank_key(rank)
             if key in captured:
                 observations.append({"offerId": offer["offerId"], **captured[key]})
             else:
                 missing.append({"offerId": offer["offerId"], **rank})
     with TemporaryDirectory(prefix="dyno-ranked-first-decode-") as directory:
+        sealed = Path(directory) / "workload.json"
+        sealed.write_bytes(workload_raw)
         inputs = Path(directory) / "observations.json"
         inputs.write_text(json.dumps({"schemaVersion": 1, "kind": "ranked-first-decode-observations",
                                       "samples": observations}))
-        result = subprocess.run([str(checker), "check-device-timeline", str(workload), str(inputs)],
+        result = subprocess.run([str(checker), "check-device-timeline", str(sealed), str(inputs)],
                                 capture_output=True, text=True, timeout=60)
     verdict = json.loads(result.stdout)
-    return {"schemaVersion": 1, "kind": "ranked-first-decode-check", "sources": sources,
+    return {"schemaVersion": 1, "kind": "ranked-first-decode-check", "workloadSha256": sha256(workload_raw).hexdigest(),
+            "sources": sources,
             "missing": missing, "leanVerdict": verdict}
 
 

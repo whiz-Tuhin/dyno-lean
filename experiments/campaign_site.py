@@ -396,14 +396,24 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
-    ranked_receipt = "kimi-k31-ranked-first-decode-validation.json"
+    ranked_receipt = "kimi-k31-ranked-worker-scope-validation.json"
     ranked = read(campaign_dashboard.RESULTS / ranked_receipt)
-    if ranked.get("controlVerdicts") == {"twoCpuProfilesWithInjectedCuda": "accepted",
-                                        "originalCpuProfilesHaveNoCuda": "rejected", "missingExpectedRank": "rejected"}:
+    if ranked.get("controlVerdicts") == {"withSyntheticCuda": "accepted", "nativeCpuOnly": "rejected",
+                                        "missingRank": "rejected", "wrongExpectedWorkerScope": "rejected",
+                                        "workerWithWrongScopeEmittedMarker": False}:
         hardware_checks.append({"title": "Kimi vLLM first-decode trace qualification",
-                                "status": (f"{ranked['workerProcesses']} native CPU profiler processes · synthetic CUDA events · "
-                                           "GB300 capture pending"),
+                                "status": (f"{ranked['checkedRankObservations']} CPU profiler processes across "
+                                           f"{ranked['decodeWorkerScopes']} workers · synthetic CUDA events · GB300 capture pending"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(ranked_receipt)})
+    dispatch_receipt = "gb300-ranked-dispatch-validation.json"
+    dispatch = read(campaign_dashboard.RESULTS / dispatch_receipt)
+    checked_arms = dispatch.get("checkedArms", 0)
+    if checked_arms and dispatch.get("controls") == {"wrongRegisteredWorkerRejected": checked_arms,
+                                                    "missingFrontendOfferRejected": checked_arms}:
+        hardware_checks.append({"title": "Archived GB300 frontend dispatch joined to decode attempts",
+                                "status": (f"{dispatch['checkedOffers']} Qwen offers across {checked_arms} benchmark arms · "
+                                           "exact frontend and engine attempt IDs"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(dispatch_receipt)})
     kimi_wait_receipt = "kimi-k31-gb300-decode-wait-audit.json"
     kimi_wait = read(campaign_dashboard.RESULTS / kimi_wait_receipt)
     kimi_cohorts = kimi_wait.get("cohorts", [])

@@ -3,7 +3,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase, skipUnless
+from unittest.mock import call, patch
 
+from experiments import capture_ranked_first_decode as capture
 from experiments import check_ranked_first_decode as check
 from experiments import vllm_ranked_first_decode as trace
 from experiments.vllm_decode_gpu_trace import encode_marker
@@ -84,3 +86,42 @@ class RankedFirstDecodeTest(TestCase):
         later = worker_profile({**row, "batch": 12}, 0, True)
         with self.assertRaisesRegex(ValueError, "more than one marked attempt"):
             check.rank_samples([lost, *later])
+
+    def test_partial_start_resets_attempted_profilers_before_any_offers(self):
+        with (patch.object(capture, "profile_control", side_effect=[None, TimeoutError("start"), None, None]) as profile,
+              patch.object(capture.subprocess, "run") as client):
+            with self.assertRaisesRegex(TimeoutError, "start"):
+                capture.capture([("server-a", 9000), ("server-b", 9000)], ["client"], "run-1", 10)
+        client.assert_not_called()
+        self.assertEqual(profile.call_args_list, [
+            call(9000, start=True, host="server-a", prefix="run-1"),
+            call(9000, start=True, host="server-b", prefix="run-1"),
+            call(9000, start=False, host="server-b"),
+            call(9000, start=False, host="server-a"),
+        ])
+
+    @skipUnless(CHECKER.is_file(), "build the Lean checker first")
+    def test_same_local_rank_in_two_dynamo_workers_has_distinct_scope(self):
+        offers, paths = [], []
+        with TemporaryDirectory() as path:
+            root = Path(path)
+            for scope in ("worker-a", "worker-b"):
+                frontend = f"frontend-{scope}"
+                rank = {"decodeScope": scope, "dpRank": 3, "workerRank": 0}
+                offers.append({"offerId": scope, "frontendId": frontend, "ranks": [rank]})
+                row = {"epoch": scope, "batch": 11, "decodeScope": scope, "schedulerClock": "same-boot",
+                       "preparedNs": 1200, "members": [[frontend, "engine-17", 1000, 2, 6]]}
+                profile = root / f"{scope}.json"
+                profile.write_text(json.dumps({"traceEvents": worker_profile(row, 0, True)}))
+                paths.append(profile)
+
+            workload = root / "workload.json"
+            plan = {"schemaVersion": 1, "kind": "ranked-first-decode-workload", "offers": offers}
+            workload.write_text(json.dumps(plan))
+            result = check.check(workload, paths, CHECKER)
+            self.assertEqual(result["leanVerdict"]["status"], "accepted")
+            self.assertEqual(result["leanVerdict"]["details"]["checkedOffers"], 2)
+            offers[0]["ranks"][0]["decodeScope"] = "worker-b"
+            workload.write_text(json.dumps(plan))
+            with self.assertRaisesRegex(ValueError, "unexpected decode rank"):
+                check.check(workload, paths, CHECKER)

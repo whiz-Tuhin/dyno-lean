@@ -13,6 +13,7 @@ from uuid import uuid4
 
 
 ENABLED = os.environ.get("DYNO_LEAN_RANKED_FIRST_DECODE") == "1"
+DECODE_SCOPE = os.environ.get("DYNO_LEAN_DECODE_SCOPE") or None
 MARKER = "dynolean.ranked-first-decode:"
 
 
@@ -66,6 +67,7 @@ def attach_batch(scheduler, output):
     output.dyno_lean_first_decode = {
         "epoch": scheduler.dyno_lean_epoch, "batch": scheduler.dyno_lean_batch,
         "schedulerClock": clock_domain(), "preparedNs": prepared_ns, "members": members,
+        "decodeScope": DECODE_SCOPE,
     }
 
 
@@ -73,6 +75,8 @@ def forward_marker(output, input_batch, runner, mode):
     if not ENABLED or not output.dyno_lean_first_decode:
         return nullcontext()
     sent = output.dyno_lean_first_decode
+    if sent["decodeScope"] != DECODE_SCOPE:
+        return nullcontext()
     attempts_on_rank = set(input_batch.req_ids)
     members = [member for member in sent["members"] if member[1] in attempts_on_rank]
     if not members:

@@ -1,0 +1,61 @@
+{
+  "kind": "archived-gb300-ranked-dispatch-validation",
+  "schemaVersion": 1,
+  "scope": "archived_qwen_fixed24_actual_dispatch_and_engine_attempt_identity",
+  "checkedOffers": 384,
+  "checkedArms": 4,
+  "controls": {
+    "wrongRegisteredWorkerRejected": 4,
+    "missingFrontendOfferRejected": 4
+  },
+  "archives": [
+    {
+      "allocation": "4091387",
+      "arm": "baseline",
+      "joinedOffers": 96,
+      "sourceSha256": {
+        "planSha256": "f2c4df53c6f34659bd10cfedb9c1dce7e878eef0b08175944525384580bdfb61",
+        "frontendTraceSha256": "0db4df2eef6b2b984abeec3308d38336cd0a06dbebac6241a8f9fc7559e5f477",
+        "topologySha256": "bb6b20959309160007b5757aa98fdfd804e7afcd191ee686eb3a0871e09c6e59"
+      },
+      "runtimeSha256": "ff7cdcbd619bc442b16af330edb5687b7411c650abc2ae46e8eb1f7a4596b3c6",
+      "deviceTraceSha256": "905bdd29e6d24b2c81c11020238a06502ee4938a84274b00ce2fa4b476591da4"
+    },
+    {
+      "allocation": "4091387",
+      "arm": "engineOnly",
+      "joinedOffers": 96,
+      "sourceSha256": {
+        "planSha256": "f2c4df53c6f34659bd10cfedb9c1dce7e878eef0b08175944525384580bdfb61",
+        "frontendTraceSha256": "6a34e92fd1f3a634f09f1e4e543d12883bfdc94379770b603bba89b3fcb532c5",
+        "topologySha256": "75bea40a20895b9730e7d87daf8c8ededfa735971433c930fdcda392d44dedc2"
+      },
+      "runtimeSha256": "6fc5790f13ccc46ba4d9d2be9bec280954114bf22d3c966d43f162fcb6a99981",
+      "deviceTraceSha256": "be83e2c831f831cee8bdf6db62600d45a4198fd76e96bb5a569235d2f942c96a"
+    },
+    {
+      "allocation": "4091388",
+      "arm": "baseline",
+      "joinedOffers": 96,
+      "sourceSha256": {
+        "planSha256": "f23c7f72a203b12c20f3a6783ab5f51aa84d5e00067d1bf226dcdc314d2c2871",
+        "frontendTraceSha256": "e5be7c5b49b6ecba2af8eb284ada78b91ba350c0fa43952c6dff308991be36cc",
+        "topologySha256": "4ad875d2b68d88c907ee8430076984954077c06ab8088495caef4b75506dc10f"
+      },
+      "runtimeSha256": "047a4387a3f4d54270ffd651b0cb78b825e7ce1e86efedaa3d7bebc97c5d9867",
+      "deviceTraceSha256": "dd06858e4554a61fc42432aa2a26790e1e2b6522790c69d7f842a526a86e3ee4"
+    },
+    {
+      "allocation": "4091388",
+      "arm": "engineOnly",
+      "joinedOffers": 96,
+      "sourceSha256": {
+        "planSha256": "f23c7f72a203b12c20f3a6783ab5f51aa84d5e00067d1bf226dcdc314d2c2871",
+        "frontendTraceSha256": "df9d8f5734907f9c9f8305e7b119ef8f4ad6e4365b08d60d6cb67a7a999aff8b",
+        "topologySha256": "9b17e3bfd53dd42ef1316784262e0760ead62ec5e508642ee91b61b600d722b7"
+      },
+      "runtimeSha256": "4a48c9d91bce0bd1f63a32c05c9fc75dc3d7d4f50386cc9fd3bd18f22cd73952",
+      "deviceTraceSha256": "8478f3c7fd9489318dac95286a48beb609d7f64c46031e19d675827c6fe7f054"
+    }
+  ]
+}

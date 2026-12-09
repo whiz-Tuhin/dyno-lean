@@ -114,12 +114,12 @@ class DecodeMarkers:
             return executor.execute_model(scheduled, non_block=True)
 
 
-def profile_control(port: int, start: bool) -> None:
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=180)
+def profile_control(port: int, start: bool, *, host: str = "127.0.0.1", prefix: str = "dynolean") -> None:
+    connection = http.client.HTTPConnection(host, port, timeout=180)
     action = "start_profile" if start else "stop_profile"
     try:
         connection.request("POST", f"/engine/control/{action}",
-                           body=json_bytes({"profile_prefix": "dynolean"} if start else {}),
+                           body=json_bytes({"profile_prefix": prefix} if start else {}),
                            headers={"Content-Type": "application/json"})
         response = connection.getresponse()
         body = json.loads(response.read())

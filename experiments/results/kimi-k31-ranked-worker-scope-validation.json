@@ -1,0 +1,55 @@
+{
+  "kind": "kimi-k31-ranked-worker-scope-validation",
+  "schemaVersion": 1,
+  "scope": "native_cpu_profiler_and_synthetic_cuda_correlation",
+  "torchVersion": "2.15.0+cpu",
+  "checkedOffers": 2,
+  "checkedRankObservations": 4,
+  "decodeWorkerScopes": 2,
+  "reusePerScope": "same numeric DP rank, worker ranks, attempt ID, and batch ordinal",
+  "controlVerdicts": {
+    "withSyntheticCuda": "accepted",
+    "nativeCpuOnly": "rejected",
+    "missingRank": "rejected",
+    "wrongExpectedWorkerScope": "rejected",
+    "workerWithWrongScopeEmittedMarker": false
+  },
+  "nativeCpuProfiles": [
+    {
+      "decodeScope": "fixture-a",
+      "localRank": 0,
+      "sha256": "c9dcd4ba050193dc4c09fb60e1e19c94fddbd561207feffc8dc599c6c77dd4b8"
+    },
+    {
+      "decodeScope": "fixture-a",
+      "localRank": 1,
+      "sha256": "a0f2a2a83fb1bc4e909eac33b0f1cc760befa3baed9118904a2516587eaf5a81"
+    },
+    {
+      "decodeScope": "fixture-b",
+      "localRank": 0,
+      "sha256": "e2b9a741208fffe2c41c358a32964f7c87aaf3bd3d5f43e6184f2464992b28fe"
+    },
+    {
+      "decodeScope": "fixture-b",
+      "localRank": 1,
+      "sha256": "3023e562c17b04dcb0dd090156291b8d0552bd1f61d302c4485a168c064f7d3e"
+    }
+  ],
+  "overlayManifest": {
+    "engineRevision": "2b096412faa28485e8c1c2b9dac8e0ba803927c6",
+    "sourceSha256": {
+      "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204",
+      "vllm/v1/core/sched/scheduler.py": "f88ea608b49dd8ca651812e36446e64b61b3e4684d228df766781067a61e09b8",
+      "vllm/v1/core/sched/output.py": "d0a47e0db274185d08fb2de9d348bba29170bbf91705d2be219eb5c2fbb16e6e",
+      "vllm/v1/worker/gpu/model_runner.py": "d771633e46a5ada43dd2e02878ef5d5f0e6d302e2a4bfcba1bf7d0671c014df6"
+    },
+    "overlaySha256": {
+      "vllm/v1/dyno_lean_first_decode.py": "01d9079621d57ea82ef929e06c0beed82f7f21468a8854678c043719eee3e406",
+      "vllm/v1/request.py": "17fc4d495d8d7db7f4ad7aa668b974cd86a899a2f0d02a470aa42fbdf03236b7",
+      "vllm/v1/core/sched/scheduler.py": "287c1798d406d0cc6789995f5896e705a8d64f416eda7404bf8569ad29d9b6fc",
+      "vllm/v1/core/sched/output.py": "79d8fc87c5163b85a2f3dbe29bd14aef1d35cc9ab053db921c4a14360629f140",
+      "vllm/v1/worker/gpu/model_runner.py": "2f726e23775082e31f9bb5cf5ec5e861b03812323376eec8f93df487cb4c8528"
+    }
+  }
+}

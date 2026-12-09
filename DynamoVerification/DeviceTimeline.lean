@@ -53,6 +53,7 @@ def checkScoped (offers : List (String × String)) (samples : List ScopedObserva
 structure Rank where
   dpRank : Nat
   workerRank : Nat
+  decodeScope : Option String
   deriving BEq, DecidableEq, Lean.FromJson
 
 structure RankedOffer where
@@ -86,6 +87,7 @@ def RankedSample.sameHostClock (sample : RankedSample) : Bool :=
 
 def RankedSample.valid (sample : RankedSample) : Bool :=
   !sample.epoch.isEmpty && !sample.attemptId.isEmpty &&
+  sample.rank.decodeScope.all (! ·.isEmpty) &&
   sample.schedulerClock.all (! ·.isEmpty) && sample.workerClock.all (! ·.isEmpty) &&
   decide (0 < sample.batch ∧ 0 < sample.receivers ∧ 0 < sample.tokens ∧
     0 < sample.readyNs ∧ sample.readyNs ≤ sample.preparedNs ∧
@@ -95,6 +97,7 @@ def RankedSample.valid (sample : RankedSample) : Bool :=
 
 def RankedSample.sameDispatch (first second : RankedSample) : Bool :=
   first.epoch == second.epoch && first.batch == second.batch && first.attemptId == second.attemptId &&
+  first.rank.decodeScope == second.rank.decodeScope &&
   first.rank.dpRank == second.rank.dpRank && first.receivers == second.receivers && first.tokens == second.tokens &&
   first.readyNs == second.readyNs && first.preparedNs == second.preparedNs && first.schedulerClock == second.schedulerClock
 
