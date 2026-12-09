@@ -191,6 +191,73 @@
   "placementCoverage": {
     "joined": 92178
   },
+  "profileTailCoverageAudit": {
+    "additionalOffersRequired": 916,
+    "alreadyUnderOrAtThreshold": 82129,
+    "archivedJobId": "48819",
+    "measuredOffers": 92272,
+    "rawInputSha256": {
+      "client": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
+      "trace": "9c1a08e3896df8b6a500d809037c45568a2db3fadc16b2a9fbb58a01752852d6"
+    },
+    "requiredOffersUnderOrAtThreshold": 83045,
+    "rows": [
+      {
+        "maximumObservedCandidatesByWorker": {
+          "prefillWorker0": 146,
+          "prefillWorker1": 145,
+          "prefillWorker2": 157,
+          "prefillWorker3": 144
+        },
+        "profileSecondsPerWorker": 15,
+        "upperCandidatesIncludingAllUnjoined": 667
+      },
+      {
+        "maximumObservedCandidatesByWorker": {
+          "prefillWorker0": 208,
+          "prefillWorker1": 210,
+          "prefillWorker2": 228,
+          "prefillWorker3": 194
+        },
+        "profileSecondsPerWorker": 30,
+        "upperCandidatesIncludingAllUnjoined": 915
+      },
+      {
+        "maximumObservedCandidatesByWorker": {
+          "prefillWorker0": 282,
+          "prefillWorker1": 272,
+          "prefillWorker2": 306,
+          "prefillWorker3": 249
+        },
+        "profileSecondsPerWorker": 45,
+        "upperCandidatesIncludingAllUnjoined": 1184
+      },
+      {
+        "maximumObservedCandidatesByWorker": {
+          "prefillWorker0": 346,
+          "prefillWorker1": 325,
+          "prefillWorker2": 381,
+          "prefillWorker3": 298
+        },
+        "profileSecondsPerWorker": 60,
+        "upperCandidatesIncludingAllUnjoined": 1425
+      },
+      {
+        "maximumObservedCandidatesByWorker": {
+          "prefillWorker0": 452,
+          "prefillWorker1": 437,
+          "prefillWorker2": 530,
+          "prefillWorker3": 397
+        },
+        "profileSecondsPerWorker": 90,
+        "upperCandidatesIncludingAllUnjoined": 1891
+      }
+    ],
+    "scope": "archived nearest-rank threshold counterfactual, independent capture start per prefill worker",
+    "thresholdNs": 8110000000,
+    "unjoinedAboveThresholdOffersGrantedToUpperBound": 75,
+    "warmupOffersExcluded": 7085
+  },
   "profileWindowQualification": {
     "archiveProfiledOffers": 92272,
     "archivedInputSha256": {

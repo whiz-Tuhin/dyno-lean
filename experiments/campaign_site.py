@@ -1001,6 +1001,10 @@ def snapshot(state: Path) -> dict:
                 fixture = (f"simulated graph setup advanced {reader['earliestGraphChildAdvanceNs']} ns · "
                            f"identified KV reader advanced {reader['attestedKvReaderAdvanceNs']} ns · "
                            "exact native reader symbols still needed")
+            if tail := rehearsal.get("profileTailCoverageAudit"):
+                short = next(row for row in tail["rows"] if row["profileSecondsPerWorker"] == 15)
+                fixture += (f" · archive 15 s windows cover at most {short['upperCandidatesIncludingAllUnjoined']:,} "
+                            f"of {tail['additionalOffersRequired']:,} offers needed for the tested p90 cutoff")
             hardware_checks.append({"title": "GLM stock prefill attribution",
                                     "state": "PREPARED", "collection": "archive and simulated rank events",
                                     "status": (f"{rehearsal['archiveAttemptBindings']:,} archived attempt bindings · "

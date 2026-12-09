@@ -13,6 +13,7 @@ from experiments.check_glm_c640_prefill_attribution import (
 from experiments.check_glm_pair_witness import LEAN
 from experiments.check_glm_prefill_trace import MARKER, join
 from experiments.glm_c640_profile_window import NS, check_profile_window
+from experiments.glm_c640_tail_coverage import maximum_intersections
 from experiments.qualify_glm_kv_reader import qualify as qualify_kv_reader
 from experiments.qualify_glm_nsys_prefill import write_fixture
 from experiments.stage_glm_prefill_trace import MOVER
@@ -54,6 +55,12 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         for delay in (60, 104):
             with self.subTest(delay=delay), self.assertRaisesRegex(ValueError, "does not fit entirely"):
                 check_profile_window({**plan, "delaySecs": delay}, delay, 15)
+
+    def test_profile_coverage_counts_intersection_at_window_edges(self):
+        spans = [(10, 20), (22, 30), (25, 27), (32, 40)]
+        self.assertEqual(maximum_intersections(spans, 2), 2)
+        self.assertEqual(maximum_intersections(spans, 5), 3)
+        self.assertEqual(maximum_intersections([], 15), 0)
 
     def test_ambiguous_or_unrelated_attempt_cannot_contribute_a_rank_wait(self):
         for trace_id, span_id, host in (("c" * 32, "f" * 16, HOST), (TRACE, "c" * 16, HOST),
