@@ -872,7 +872,8 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({"title": "DeepSeek wheel readback on x86 CPU Mocker",
                                 "status": "Stock and profile modes served · mismatched stack rejected · ARM64 build staged",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(wheel_rehearsal_receipt)})
-    http_affinity_receipts = ("deepseek-v41-affinity-home-recovery-http-cpu.json",
+    fenced_transport_http = "deepseek-v41-affinity-transport-fence-http-cpu.json"
+    http_affinity_receipts = (fenced_transport_http, "deepseek-v41-affinity-home-recovery-http-cpu.json",
                               "deepseek-v41-affinity-http-fenced-cpu.json",
                               "deepseek-v41-affinity-http-cpu.json")
     http_affinity_receipt = next((name for name in http_affinity_receipts
@@ -934,6 +935,11 @@ def snapshot(state: Path) -> dict:
             status = (f"Stale peer sends {details['stalePeerSends']} → 0 in matched local runs · "
                       f"{candidate['details']['homeSendsAfterLateDrain']} turns sent once to home · "
                       "live GPU comparison pending")
+            if (http_affinity_receipt == fenced_transport_http
+                    and http_verdict.get("status") == "accepted"
+                    and http_verdict.get("details", {}).get("positiveInBothOrders")
+                    and http_affinity.get("candidatePatchSha256") == transport_fence["candidatePatchSha256"]):
+                status += f" · CPU Mocker median first token {stock_ms:,.1f} → {profiled_ms:,.1f} ms under scripted load"
             evidence = transport_fence_receipt
         else:
             status = (f"{details['stalePeerSends']} stale peer sends in {details['freshStarts']} native fixture starts "
