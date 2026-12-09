@@ -42,3 +42,13 @@ python3 -B -m experiments.audit_kimi_cold_prefill /path/to/ht1_burst_prefill.csv
   --source-revision 5f368e82a9600bfa29a691a27179e85ac1896902 \
   --output /tmp/kimi-cold-prefill.json
 ```
+
+## What a zero from Mooncake means
+
+The pinned int-96c Mooncake response uses a four-byte token count when there are no tail boundaries. A fixture exercised the original worker, client, scheduler and codec code with a scripted backend. One completed miss, a store exception, a hierarchical probe exception, a transport timeout and an open circuit breaker all produced a result that encoded as `00000000`. The scheduler also returned zero new external tokens for a skipped lookup and for a positive external hit entirely covered by the local cache. Transport and breaker fallbacks produce their zero on the client after the RPC fails or is skipped. [Pinned source hashes and fixture receipt](results/kimi-k31-mooncake-lookup-audit.json)
+
+Lean proves that a classifier given only the legacy hit length cannot label both a checked miss and an unavailable lookup correctly. Native reuse counts tell us what the worker ultimately reused. To authorize a future move, retain the lookup outcome and scope at their source, include freshness for the selected placement, and keep the stock choice when evidence is unavailable. A post-dispatch confirmed miss is useful for counting candidates in shadow mode. It cannot certify a future placement. [Lean proof](../DynamoVerification/PrefillReuseShadow.lean)
+
+```sh
+python3 -B -m experiments.audit_kimi_mooncake_lookup /path/to/int96c /tmp/kimi-mooncake-audit.json
+```

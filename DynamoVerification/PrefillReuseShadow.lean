@@ -4,6 +4,29 @@ namespace DynamoVerification.PrefillReuseShadow
 
 open Lean
 
+inductive StoreLookupEvidence where
+  | checkedMiss
+  | hit (tokens : Nat)
+  | unavailable
+
+def StoreLookupEvidence.legacyHitLength : StoreLookupEvidence → Nat
+  | .checkedMiss | .unavailable => 0
+  | .hit tokens => tokens
+
+def StoreLookupEvidence.confirmsMiss : StoreLookupEvidence → Bool
+  | .checkedMiss => true
+  | _ => false
+
+/-- A length-only observer cannot distinguish an observed miss from lookup failure. -/
+theorem noSoundAndCompleteLegacyMissClassifier :
+    ¬ ∃ classify : Nat → Bool, ∀ evidence : StoreLookupEvidence,
+      classify evidence.legacyHitLength = evidence.confirmsMiss := by
+  rintro ⟨classify, correct⟩
+  have miss := correct .checkedMiss
+  have unavailable := correct .unavailable
+  simp [StoreLookupEvidence.legacyHitLength, StoreLookupEvidence.confirmsMiss] at miss unavailable
+  simp [miss] at unavailable
+
 structure NativeReuse where
   localTokens : Nat
   externalTokens : Nat

@@ -1,0 +1,36 @@
+{
+  "scope": "native Python methods with scripted store, transport and prefix matching",
+  "engineRevision": "2b096412faa28485e8c1c2b9dac8e0ba803927c6",
+  "sourceSha256": {
+    "data.py": "aadc251144c41829f65486556660e565e8d7f83abdcea2e31de0f20639c234f6",
+    "protocol.py": "b4f57dd47f147a556890a1dd8183f56ec8a6b66ee8dc4a8c96d092f5a1cc2373",
+    "worker.py": "11d89d85a166b442347240b859bfad786ec741b9e6ca3b1b0500b34e4e3347e8",
+    "scheduler.py": "471ed485035ccd07eda3ab5f1d18c7df0f1599531546dd794e9fba5b9d73e464"
+  },
+  "zeroResultEncodingHex": {
+    "queriedMiss": "00000000",
+    "storeException": "00000000",
+    "hierarchicalProbeException": "00000000",
+    "transportTimeout": "00000000",
+    "openCircuitBreaker": "00000000"
+  },
+  "positiveControlEncodingHex": "00000010",
+  "positiveControlDelta": [
+    16,
+    false
+  ],
+  "schedulerDeltas": {
+    "queriedMiss": [
+      0,
+      false
+    ],
+    "hitCoveredByLocalPrefix": [
+      0,
+      false
+    ],
+    "lookupDisabled": [
+      0,
+      false
+    ]
+  }
+}

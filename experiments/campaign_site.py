@@ -396,6 +396,16 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    mooncake_receipt = "kimi-k31-mooncake-lookup-audit.json"
+    mooncake = read(campaign_dashboard.RESULTS / mooncake_receipt)
+    if (mooncake.get("positiveControlDelta") == [16, False]
+            and mooncake.get("zeroResultEncodingHex") == dict.fromkeys(
+                ("queriedMiss", "storeException", "hierarchicalProbeException", "transportTimeout", "openCircuitBreaker"),
+                "00000000")):
+        hardware_checks.append({"title": "Kimi cache lookup ambiguity",
+                                "status": ("Pinned native code fixture · a checked miss and four failure paths share a zero result · "
+                                           "live miss provenance pending"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(mooncake_receipt)})
     prefill_shadow_receipt = "kimi-prefill-reuse-shadow-native-fixture.json"
     prefill_shadow = read(campaign_dashboard.RESULTS / prefill_shadow_receipt)
     if prefill_shadow.get("leanVerdict", {}).get("reason") == "prefill_reuse_shadow_classification_checked":
