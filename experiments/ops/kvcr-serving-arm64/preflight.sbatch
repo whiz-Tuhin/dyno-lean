@@ -12,7 +12,9 @@ mkdir "$out"
 cp "$stage/packet.json" "$out/packet.json"
 image="$out/vllm-v035-arm64.sqsh"
 uri='docker://registry-1.docker.io#vllm/vllm-openai:sha256:d23cd898706aaf511fe2bf57cd248c3685dbd8436c4a99b647e7ae287efe2152'
-export ENROOT_MAX_PROCESSORS=${SLURM_CPUS_PER_TASK:-8} ENROOT_MAX_CONNECTIONS=4 ENROOT_TRANSFER_TIMEOUT=1200
+export ENROOT_MAX_PROCESSORS=4 ENROOT_MAX_CONNECTIONS=4 ENROOT_TRANSFER_TIMEOUT=1200
+# Squashfs otherwise sizes its cache from host RAM, which exceeds the job's limit.
+export ENROOT_SQUASH_OPTIONS='-comp lzo -noD -exit-on-error -mem 16G'
 enroot import --output "$image.part" -- "$uri" 2>&1 | tee "$out/enroot.log"
 mv "$image.part" "$image"
 sha256sum "$image" > "$out/image.sha256"

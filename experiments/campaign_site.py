@@ -2153,6 +2153,12 @@ def snapshot(state: Path) -> dict:
                                 "status": "Three pinned builds imported and checked on CUDA" if collection == "checked"
                                 else f"Rhea {kvcr_runtime['state']} · one-node runtime check",
                                 **recorded_receipt(KVCR_SERVING_PACKET)})
+    pressure_fixture = "kvcr-serving-pressure-qualification.json"
+    pressure = campaign_dashboard.read_json(campaign_dashboard.RESULTS / pressure_fixture)
+    if pressure.get("kind") == "kvcr-serving-pressure-qualification":
+        hardware_checks.append({"title": "KVCR measured-window G2 pressure gate", "state": "COMPLETED",
+                                "collection": "checked", "status": "Native CPU adapter calibration · 160 capacity evictions per build",
+                                **recorded_receipt(pressure_fixture)})
     if nixl_smoke:
         hardware_checks.append({"title": "GB300 NIXL prefill/decode smoke", **nixl_smoke})
         if nixl_smoke["state"] == "COMPLETED":

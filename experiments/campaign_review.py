@@ -321,6 +321,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g2-single-pool-demand.json",
         "kvcr-g2-mixed-pressure.json",
         "kvcr-serving-arm64-packet.json",
+        "kvcr-serving-pressure-qualification.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
         "kvcr-peer-single-piece-native-ucx.json",
@@ -493,6 +494,8 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-serving-arm64-packet":
         summary.update({key: record[key] for key in ("vllmVersion", "dynamoVersion", "nixlVersion", "image",
                                                      "dynamoCoreSha256", "kvcrWheels", "inputsSha256")})
+    if record.get("kind") == "kvcr-serving-pressure-qualification":
+        summary.update({key: record[key] for key in ("scope", "profiles", "negativeControls")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":
         summary.update(scope=record["scope"], totals=record["totals"],
                        localities={name: {arm: {q: cell[arm]["deliverToCompletion_" + q]["medianPairedPct"]

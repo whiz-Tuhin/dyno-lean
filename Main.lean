@@ -52,6 +52,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean generate-kvcr-g2-allocation-tests | dyno-lean check-kvcr-g2-allocation <receipt.json>" ++
   " | dyno-lean check-kvcr-vllm-pressure <receipt.json>" ++
   " | dyno-lean check-kvcr-g2-group-pressure <receipt.json>" ++
+  " | dyno-lean check-kvcr-g2-serving-pressure <receipt.json>" ++
   " | dyno-lean check-kvcr-eviction-claim <receipt.json>" ++
   " | dyno-lean check-kvcr-tier-metadata <receipt.json>" ++
   " | dyno-lean generate-slot-tests <depth> | dyno-lean generate-slot-routing-tests <depth>"
@@ -141,6 +142,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkPressure
   | ["check-kvcr-g2-group-pressure", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkGroupPressure
+  | ["check-kvcr-g2-serving-pressure", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkServingPressure
   | ["check-kvcr-eviction-claim", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkEvictionClaim
   | ["check-kvcr-tier-metadata", path] =>

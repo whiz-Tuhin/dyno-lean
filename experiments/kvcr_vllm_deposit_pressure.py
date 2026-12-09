@@ -61,7 +61,7 @@ def attach_store_methods(adapter_source, tier):
     tier._key_adapter.decode_from_framework = MethodType(ns[decode.name], tier._key_adapter)
 
 
-def run_profile(adapter_source, capacity, cpus, *, capture=False):
+def run_profile(adapter_source, capacity, cpus, *, capture=False, on_drained_batch=None):
     import numpy as np
     from kvcr import KVCR, KVCRBindings
     from kvcr.config import KVCRBackendConfigs, KVCRConfig, LocalDramOptions
@@ -131,6 +131,8 @@ def run_profile(adapter_source, capacity, cpus, *, capture=False):
                     raise ValueError("FIFO did not evict the expected keys")
             if batch >= WARMUP:
                 timings.append({"submitCallerCpuNs": caller, "completionWallNs": wall})
+            if on_drained_batch is not None:
+                on_drained_batch(batch + 1, runner)
         return allocations if capture else timings
 
 

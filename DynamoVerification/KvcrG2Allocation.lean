@@ -193,6 +193,82 @@ def checkGroupPressure (input : Json) : Verdict :=
     else
       ⟨.rejected, "kvcr_g2_group_pressure_differs", [("profiles", toJson mismatches)], some 0⟩
 
+structure ServingHistoryEvent where
+  sequence : Nat
+  tier : String
+  event : String
+  reason : String
+  keys : List String
+  deriving FromJson
+
+structure ServingPressureReplay where
+  slots : Nat
+  warmupThrough : Nat
+  measuredThrough : Nat
+  measuredStartAllocated : Nat
+  measuredEndAllocated : Nat
+  expectEviction : Bool
+  events : List ServingHistoryEvent
+  deriving FromJson
+
+structure ServingReplayState where
+  ready : Std.HashSet String := ∅
+  measuredAdmissions : Nat := 0
+  measuredEvictions : Nat := 0
+
+private def servingPressure (replay : ServingPressureReplay) : Except String ServingReplayState := do
+  if replay.slots == 0 || replay.warmupThrough == 0 || replay.warmupThrough >= replay.measuredThrough ||
+      replay.events.length != replay.measuredThrough then
+    throw "kvcr_g2_calibration_boundary"
+  let mut state : ServingReplayState := {}
+  let mut expected := 1
+  for row in replay.events do
+    if row.sequence != expected || row.keys.isEmpty then
+      throw "kvcr_g2_calibration_sequence"
+    expected := expected + 1
+    if row.tier == "DRAM" then
+      let measured := row.sequence > replay.warmupThrough
+      if row.event == "ready" then
+        for key in row.keys do
+          if state.ready.contains key then throw "kvcr_g2_calibration_duplicate_ready"
+          state := { state with ready := state.ready.insert key }
+        if measured then
+          state := { state with measuredAdmissions := state.measuredAdmissions + row.keys.length }
+      else if row.event == "remove" then
+        if row.reason != "capacity_eviction" then throw "kvcr_g2_calibration_other_removal"
+        for key in row.keys do
+          if !state.ready.contains key then throw "kvcr_g2_calibration_unknown_victim"
+          state := { state with ready := state.ready.erase key }
+        if measured then
+          state := { state with measuredEvictions := state.measuredEvictions + row.keys.length }
+      else if ["fill_failed", "recovered_ready"].contains row.event then
+        throw "kvcr_g2_calibration_changed_workload"
+    if state.ready.size > replay.slots then throw "kvcr_g2_calibration_capacity"
+    if row.sequence == replay.warmupThrough && state.ready.size != replay.measuredStartAllocated then
+      throw "kvcr_g2_calibration_warmup_gauge"
+  if state.ready.size != replay.measuredEndAllocated || state.measuredAdmissions == 0 then
+    throw "kvcr_g2_calibration_final_gauge"
+  if replay.expectEviction then
+    if replay.measuredStartAllocated != replay.slots || replay.measuredEndAllocated != replay.slots ||
+        state.measuredEvictions < replay.slots then
+      throw "kvcr_g2_calibration_insufficient_pressure"
+  else if replay.measuredStartAllocated >= replay.slots || state.measuredEvictions != 0 then
+    throw "kvcr_g2_calibration_headroom_missing"
+  return state
+
+/-- Reconstruct a fresh single-piece vLLM G2 pool from one worker's native
+history. Pressure requires at least one pool's worth of measured capacity
+evictions. The start and end inventory counts come from drained snapshots. -/
+def checkServingPressure (input : Json) : Verdict :=
+  match fromJson? input with
+  | .error message => invalidInput message
+  | .ok (replay : ServingPressureReplay) =>
+    match servingPressure replay with
+    | .error reason => ⟨.rejected, reason, [], some 0⟩
+    | .ok state => ⟨.accepted, "kvcr_g2_serving_pressure_matches",
+      [("measuredAdmissions", toJson state.measuredAdmissions), ("measuredEvictions", toJson state.measuredEvictions),
+       ("events", toJson replay.events.length), ("slots", toJson replay.slots)], some 1⟩
+
 structure ClaimOutcome where
   victimsConsidered : List Nat
   removalCallbacks : List Nat

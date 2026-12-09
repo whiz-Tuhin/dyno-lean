@@ -14,7 +14,7 @@ import sys
 import tempfile
 from typing import Any
 
-from . import archive_kvcr_g2_demand, generated_kvcr_journal, kvcr_g2_single_slot, kvcr_vllm_deposit_pressure
+from . import archive_kvcr_g2_demand, generated_kvcr_journal, kvcr_g2_single_slot, kvcr_serving_pressure, kvcr_vllm_deposit_pressure
 
 
 def _result(status: str, scope: str, summary: str, metrics: dict, sources: list[str], revisions: dict):
@@ -425,6 +425,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         failures.append("Archived KVCR tier metadata comparison failed")
     g2_demand = {"status": "unavailable", "reason": "Lean checker is missing"}
     mixed_pressure = g2_demand.copy()
+    serving_pressure = g2_demand.copy()
     if (root / ".lake/build/bin/dyno-lean").is_file():
         try:
             receipt = archive_kvcr_g2_demand.check_archive(root)
@@ -440,6 +441,13 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         except (OSError, EOFError, KeyError, TypeError, ValueError, ZeroDivisionError, subprocess.SubprocessError) as error:
             mixed_pressure = {"status": "failed", "reason": str(error)}
             failures.append("Archived KVCR G2 mixed pressure comparison failed")
+        try:
+            calibration = kvcr_serving_pressure.check_archive(root)
+            serving_pressure = {"status": "completed", "profiles": calibration["profiles"],
+                                "negativeControls": calibration["negativeControls"]}
+        except (OSError, EOFError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
+            serving_pressure = {"status": "failed", "reason": str(error)}
+            failures.append("Archived KVCR serving pressure calibration failed")
     completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
     metrics = {
         "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
@@ -462,6 +470,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "checked_tier_metadata_archive": tier_metadata,
         "checked_g2_demand_archive": g2_demand,
         "checked_g2_mixed_pressure_archive": mixed_pressure,
+        "checked_g2_serving_pressure_archive": serving_pressure,
         "test_failures": failures,
     }
     return _result(
