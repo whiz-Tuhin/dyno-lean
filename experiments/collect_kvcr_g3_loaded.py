@@ -26,6 +26,11 @@ BATCH_INVARIANT_KIND = f"{KIND}-batch-invariant"
 BATCH_INVARIANT_TRACKER = f"{BATCH_INVARIANT_KIND}.json"
 BATCH_INVARIANT_RUNS = {rate: BATCH_INVARIANT_KIND if rate == RATE else f"{BATCH_INVARIANT_KIND}-{rate}"
                         for rate in RATES}
+NATIVE_POLICY_KIND = f"{KIND}-native-policy"
+NATIVE_POLICY_TRACKER = f"{NATIVE_POLICY_KIND}.json"
+NATIVE_POLICY_RATE = 192
+NATIVE_SOURCES = {"vllmAdapter": "runner/native-vllm/manager.py", "kvcrApi": "runner/native-kvcr/kvcr/api.py",
+                  "kvcrCore": "runner/native-kvcr/kvcr/runtime/core.py"}
 ROUNDS = tuple(f"{arm}-{i}" for i, arm in enumerate(ARMS, 1))
 DISK_OPERATIONS = {"diskCompletedOperations": ("vllm:kvcr_duration_seconds_count", "scope", "g3_deliver")}
 FILES = ("order.txt", "inputs.sha256", "image-sha256.txt", "storage.json", "gpus.csv", "batch-invariant.json",
@@ -141,8 +146,10 @@ def inspect(files, job, runtime):
     if (hashlib.sha256(files["inputs.sha256"]).hexdigest() != job["inputManifestSha256"]
             or files["image-sha256.txt"].decode().strip() != runtime["imageSha256"]):
         raise ValueError("The loaded G3 experiment used different sealed inputs or runtime")
+    native = job.get("nativeReadPolicy") is True
+    kind = NATIVE_POLICY_KIND if native else KIND
     if job["state"] != "COMPLETED" or job["exitCode"] != "0:0":
-        return {"kind": KIND, "jobId": job["jobId"], "phase": "serving", "status": "unqualified", "exitCode": job["exitCode"],
+        return {"kind": kind, "jobId": job["jobId"], "phase": "serving", "status": "unqualified", "exitCode": job["exitCode"],
                 "startedRounds": files["order.txt"].decode().splitlines()}
     if files["order.txt"].decode().splitlines() != [f"{name}:stock" for name in ROUNDS]:
         raise ValueError("The loaded disk comparison changed its arm order")
@@ -150,12 +157,20 @@ def inspect(files, job, runtime):
     rate = job.get("offeredRps", RATE)
     if type(rate) is not int or rate not in RATES or (rate != RATE and not invariant):
         raise ValueError("Unexpected fixed-load experiment rate")
+    if native and (not invariant or rate != NATIVE_POLICY_RATE):
+        raise ValueError("The native G3 policy trial requires the fixed 192 requests/s batch-invariant workload")
     if invariant:
         if json.loads(files["batch-invariant.json"]) != {
                 "enabled": True, "attentionBackend": "TRITON_ATTN", "backendSupportsBatchInvariance": True}:
             raise ValueError("The requested batch-invariant backend did not qualify")
     elif "batch-invariant.json" in files:
         raise ValueError("Unexpected batch-invariant evidence in the default comparison")
+    if native:
+        replay = json.loads((ROOT / "experiments/results/kvcr-vllm-g3-read-policy.json").read_bytes())
+        sources = replay["sources"]
+        entries = set(files["inputs.sha256"].decode().splitlines())
+        if any(f"{sources[key]}  {path}" not in entries for key, path in NATIVE_SOURCES.items()):
+            raise ValueError("The sealed source packet differs from the checked peer-policy replay")
 
     widths, seeds, churn, offers = inputs()
     configs, rounds, adapters = [], [], set()
@@ -163,8 +178,8 @@ def inspect(files, job, runtime):
         if (json.loads(files[f"{name}/probe.json"]) != runtime["observations"]["stock"]
                 or b"TRITON_ATTN" not in files[f"{name}/backend.txt"]):
             raise ValueError("The worker did not use the qualified stack and attention settings")
-        reported_mode = json.loads(files[f"{name}/end-history.ack"]).get("batchInvariant", False)
-        if reported_mode is not invariant:
+        acknowledgment = json.loads(files[f"{name}/end-history.ack"])
+        if acknowledgment.get("batchInvariant", False) is not invariant:
             raise ValueError("The priming worker and planned batch-invariant modes differ")
         config = json.loads(files[f"{name}/connector.json"])
         extra = config["kv_connector_extra_config"]
@@ -173,12 +188,24 @@ def inspect(files, job, runtime):
                 or kvcr["policy"] != "g3_fifo" or kvcr.pop("g3") != {"backend": "POSIX",
                     "capacity_bytes_per_file": G3_SLOTS * BLOCK_BYTES, "paths": [f"/output/{name}/g3.data"]}):
             raise ValueError("Disk and host tier geometry differs from the frozen G3 workload")
+        if native:
+            expected_policy = arm == "restore"
+            if (kvcr.pop("allow_g3_reads", None) is not expected_policy
+                    or acknowledgment.get("allowG3Reads") is not expected_policy):
+                raise ValueError("The connector and worker did not agree on native G3 admission")
+        elif "allow_g3_reads" in kvcr or "allowG3Reads" in acknowledgment:
+            raise ValueError("Unexpected native policy in the stock-adapter trial")
         configs.append(config)
         prefix = "DYNO_LEAN_KVCR_G3_ADMISSION "
         hooks = [json.loads(line.removeprefix(prefix)) for line in files[f"{name}/g3-admission.txt"].decode().splitlines()
                  if line.startswith(prefix)]
         if not hooks or any(item["mode"] != arm or not HEX.fullmatch(item["adapterSha256"]) for item in hooks):
             raise ValueError("The worker did not load the expected G3-only treatment")
+        if native:
+            if any(item.get("nativeSources") != sources or item["adapterSha256"] != sources["vllmAdapter"] for item in hooks):
+                raise ValueError("The worker did not import the checked native KVCR and vLLM sources")
+        elif any("nativeSources" in item for item in hooks):
+            raise ValueError("Unexpected native source evidence in the stock-adapter trial")
         adapters.update(item["adapterSha256"] for item in hooks)
         rounds.append(assess_round(files, name, arm, widths, seeds, churn, offers, rate))
     if len(adapters) != 1 or any(config != configs[0] for config in configs):
@@ -192,8 +219,9 @@ def inspect(files, job, runtime):
     verdict = checked(capture)
     details = verdict["details"]
     qualified = details["qualityMatches"] and details["storageEngaged"] and details["creditedReuseInEveryRestore"]
-    return {**capture, "jobId": job["jobId"], "adapterSha256": adapters.pop(),
+    return {**capture, "kind": kind, "jobId": job["jobId"], "adapterSha256": adapters.pop(),
             **({"batchInvariant": True} if invariant else {}),
+            **({"nativeReadPolicy": True, "nativeSources": sources} if native else {}),
             "scope": "fixed real Dynamo/vLLM offers with pre-verified disk keys and priming history disabled in the measured window",
             "filesystem": json.loads(files["storage.json"])["filesystems"][0]["fstype"],
             "phase": "complete", "status": "qualified" if qualified else "diagnostic",
@@ -213,6 +241,13 @@ def collect_batch_invariant(state, rate=RATE):
                          result_name="order.txt", check=inspect, success_status="qualified", max_size=4_194_304)
 
 
+def collect_native_policy(state):
+    output = NATIVE_POLICY_KIND.removeprefix("kvcr-")
+    return collect_probe(state, kind=NATIVE_POLICY_KIND, tag=f"serving-{output}", output_tag=output,
+                         files_to_collect=FILES, result_name="order.txt", check=inspect,
+                         success_status="qualified", max_size=4_194_304)
+
+
 def verify_archive(path, receipt, runtime):
     if hashlib.sha256(path.read_bytes()).hexdigest() != receipt["rawSha256"]:
         raise ValueError("The archived fixed-offer disk capture changed")
@@ -226,6 +261,8 @@ def verify_archive(path, receipt, runtime):
     job["offeredRps"] = receipt["offeredRps"]
     if receipt.get("batchInvariant") is True:
         job["batchInvariant"] = True
+    if receipt.get("nativeReadPolicy") is True:
+        job["nativeReadPolicy"] = True
     observed = inspect(files, job, runtime)
     if any(receipt.get(key) != value for key, value in observed.items()):
         raise ValueError("The published fixed-offer comparison differs from the archive")

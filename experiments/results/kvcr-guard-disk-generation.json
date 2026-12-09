@@ -1,0 +1,65 @@
+{
+  "kind": "kvcr-guard-disk-generation",
+  "schemaVersion": 1,
+  "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+  "inputFixtureSha256": "4832720082341e4d7c7243a2467a40e82abf6e43e740c709dea735904a9070f3",
+  "pageBytes": 4096,
+  "scope": "Real KVCR service, leases, SIGKILLed children, Guard promotion and replacement handback with a file-backed test transport",
+  "scenarios": [
+    {
+      "interveningKVCR": false,
+      "deliveries": [
+        {
+          "key": "spilled-b",
+          "success": true,
+          "sha256": "6896d9ea3f73a4434f5832bc65714e7d066f177373f36f34dc8a6f735daa41b1",
+          "bytes": 4096
+        },
+        {
+          "key": "resident-b",
+          "success": true,
+          "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902",
+          "bytes": 4096
+        }
+      ],
+      "device": 49,
+      "inodeBefore": 1098822,
+      "inodeAfter": 1098822,
+      "sizeBefore": 4096,
+      "sizeAfter": 4096
+    },
+    {
+      "interveningKVCR": true,
+      "deliveries": [
+        {
+          "key": "spilled-b",
+          "success": true,
+          "sha256": "d349a508c76fad12956a99adc3346b607f2309a4e6f546872d04345ba781088c",
+          "bytes": 4096
+        },
+        {
+          "key": "resident-b",
+          "success": true,
+          "sha256": "725bcd6c66d02acf6ebeab9c92410e010ea22e336876256aaf05a211f4ce1902",
+          "bytes": 4096
+        }
+      ],
+      "device": 49,
+      "inodeBefore": 1098828,
+      "inodeAfter": 1098828,
+      "sizeBefore": 4096,
+      "sizeAfter": 4096
+    }
+  ],
+  "leanVerdict": {
+    "details": {
+      "exactHostReads": 2,
+      "unchangedInodes": 2,
+      "wrongSuccessfulDiskReads": 1
+    },
+    "reason": "Guard handback returned the intervening writer's disk bytes under the old key",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

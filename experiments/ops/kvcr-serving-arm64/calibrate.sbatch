@@ -8,7 +8,7 @@ runtime=${3:?checked Rhea preflight output directory}
 image_digest=${4:?checked squashfs SHA256}
 model=${5:?pinned calibration checkpoint}
 mode=${6:-calibration}
-case "$mode" in calibration|abba|baab|returning|selective|g3-returning|g3-loaded|g3-loaded-batch-invariant|g3-loaded-batch-invariant-32|g3-loaded-batch-invariant-192|loaded-32|loaded-96|capacity-96|capacity-trace-96|retry-32|retry-96|output-isolation) ;; *) exit 2 ;; esac
+case "$mode" in calibration|abba|baab|returning|selective|g3-returning|g3-loaded|g3-loaded-batch-invariant|g3-loaded-batch-invariant-32|g3-loaded-batch-invariant-192|g3-loaded-native-policy|loaded-32|loaded-96|capacity-96|capacity-trace-96|retry-32|retry-96|output-isolation) ;; *) exit 2 ;; esac
 image="$runtime/vllm-v035-arm64.sqsh"
 test "$(uname -m)" = aarch64
 test "$(sha256sum "$stage/inputs.sha256" | cut -d' ' -f1)" = "$expected"
@@ -29,7 +29,14 @@ set -euo pipefail
 mode=$1
 batch_invariant=0
 g3_offer_rate=96
+native_read_policy=0
 case "$mode" in
+    g3-loaded-native-policy)
+        g3_offer_rate=192
+        batch_invariant=1
+        native_read_policy=1
+        mode=g3-loaded
+        ;;
     g3-loaded-batch-invariant-32|g3-loaded-batch-invariant-192)
         g3_offer_rate=${mode##*-}
         batch_invariant=1
@@ -235,7 +242,7 @@ for round in "${rounds[@]}"; do
     if [[ $mode != calibration ]]; then
         python3 -B /runner/probe.py /runtime/packet.json "$arm" /runtime/overlay > "$directory/probe.json"
     fi
-    config=$(python3 - "$profile" "$capacity_arm" "$directory" <<'PY'
+    config=$(python3 - "$profile" "$capacity_arm" "$directory" "$native_read_policy" <<'PY'
 import json
 import sys
 from experiments.kvcr_engine_calibration import SLOTS
@@ -257,6 +264,8 @@ elif profile in ("g3-returning", "g3-loaded"):
         primary_bytes = LARGE_PRIMARY_BYTES
     disk = {"policy": "g3_fifo", "g3": {"backend": "POSIX", "paths": [f"{sys.argv[3]}/g3.data"],
                                           "capacity_bytes_per_file": G3_SLOTS * BLOCK_BYTES}}
+    if sys.argv[4] == "1":
+        disk["allow_g3_reads"] = sys.argv[2] != "skip"
 else:
     slots = SLOTS[profile]
 print(json.dumps({"kv_connector": "OffloadingConnector", "kv_role": "kv_both", "kv_connector_extra_config": {
@@ -300,8 +309,13 @@ PY
             --http-host 127.0.0.1 --http-port 19022 --router-policy-config /output/router.yaml \
             > "$directory/frontend.log" 2>&1 &
         frontend=$!
+        worker_path="/runner/observer:$PYTHONPATH"
+        if [[ $native_read_policy == 1 ]]; then
+            observer+=(DYNO_LEAN_KVCR_NATIVE_ADAPTER=/runner/native-vllm/manager.py)
+            worker_path="/runner/native-kvcr:$worker_path"
+        fi
         setsid env "${observer[@]}" DYN_SYSTEM_PORT=19023 \
-            PYTHONPATH="/runner/observer:$PYTHONPATH" python3 -m dynamo.vllm --model /model \
+            PYTHONPATH="$worker_path" python3 -m dynamo.vllm --model /model \
             --tensor-parallel-size 1 --data-parallel-size 1 --block-size 64 --max-model-len 2048 \
             --enable-prefix-caching --disable-hybrid-kv-cache-manager --enforce-eager \
             --attention-backend TRITON_ATTN \

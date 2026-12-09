@@ -61,7 +61,10 @@ from .collect_kvcr_g3_loaded import KIND as KVCR_G3_LOADED, TRACKER as KVCR_G3_L
 from .collect_kvcr_g3_loaded import (BATCH_INVARIANT_KIND as KVCR_G3_BATCH_INVARIANT,
                                     BATCH_INVARIANT_RUNS as KVCR_G3_BATCH_INVARIANT_RUNS,
                                     BATCH_INVARIANT_TRACKER as KVCR_G3_BATCH_INVARIANT_TRACKER,
-                                    collect_batch_invariant as collect_kvcr_g3_batch_invariant)
+                                    NATIVE_POLICY_KIND as KVCR_G3_NATIVE_POLICY,
+                                    NATIVE_POLICY_TRACKER as KVCR_G3_NATIVE_POLICY_TRACKER,
+                                    collect_batch_invariant as collect_kvcr_g3_batch_invariant,
+                                    collect_native_policy as collect_kvcr_g3_native_policy)
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
@@ -2378,11 +2381,19 @@ def snapshot(state: Path) -> dict:
                                 "collection": "checked",
                                 "status": "Native POSIX and UCX replay · peer bytes verified · failed loads preserved the destination",
                                 **recorded_receipt(read_policy_name)})
+    guard_disk_name = "kvcr-guard-disk-generation.json"
+    guard_disk = read(campaign_dashboard.RESULTS / guard_disk_name)
+    if guard_disk.get("leanVerdict", {}).get("details", {}).get("wrongSuccessfulDiskReads") == 1:
+        hardware_checks.append({"title": "KVCR Guard handback can return another key's disk bytes", "state": "COMPLETED",
+                                "collection": "checked",
+                                "status": "Reproduced with real KVCR service and Guard processes · host bytes stayed exact",
+                                **recorded_receipt(guard_disk_name)})
     for kind, tracker, title in (
         (KVCR_G3_LOADED, KVCR_G3_LOADED_TRACKER, "Dynamo/vLLM G3 bypass under fixed offered load"),
         (KVCR_G3_BATCH_INVARIANT, KVCR_G3_BATCH_INVARIANT_TRACKER, "Dynamo/vLLM G3 bypass with batch invariance"),
         *((kind, f"{kind}.json", f"Dynamo/vLLM G3 bypass at {rate} requests/s")
           for rate, kind in KVCR_G3_BATCH_INVARIANT_RUNS.items() if kind != KVCR_G3_BATCH_INVARIANT),
+        (KVCR_G3_NATIVE_POLICY, KVCR_G3_NATIVE_POLICY_TRACKER, "Dynamo/vLLM native KVCR disk read policy"),
     ):
         disk_load = cluster_job(state, tracker)
         if not disk_load:
@@ -2789,6 +2800,7 @@ def main() -> None:
                       ("Rubin KVCR disk bypass at fixed load", collect_kvcr_g3_loaded),
                       *((f"Rubin KVCR disk bypass with batch invariance at {rate} requests/s",
                          partial(collect_kvcr_g3_batch_invariant, rate=rate)) for rate in KVCR_G3_BATCH_INVARIANT_RUNS),
+                      ("Rubin KVCR native disk read policy", collect_kvcr_g3_native_policy),
                       ("Rubin KVCR staged CUDA", collect_kvcr_rubin_staged),
                       ("Rubin KVCR batched tail CUDA", collect_kvcr_rubin_batched),
                       ("Rubin KVCR batched tail repeat", partial(collect_kvcr_rubin_batched, kind=KVCR_RUBIN_BATCHED_REPEAT)),

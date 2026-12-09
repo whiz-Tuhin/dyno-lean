@@ -11,9 +11,11 @@ import DynamoVerification.KvcrG3Returning
 import DynamoVerification.KvcrG3Loaded
 import DynamoVerification.KvcrG3QueryAdmission
 import DynamoVerification.KvcrPosixCoalesce
+import DynamoVerification.KvcrPosixShortRead
 import DynamoVerification.KvcrHiCacheCheckpoint
 import DynamoVerification.KvcrVllmReadPolicy
 import DynamoVerification.KvcrGuardFailover
+import DynamoVerification.KvcrGuardDiskGeneration
 import DynamoVerification.KvcrG2Allocation
 import DynamoVerification.KvcrReturningTurn
 import DynamoVerification.KvcrPromotionTrace
@@ -48,6 +50,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-kv-read-drain <receipt.json>" ++
   " | dyno-lean generate-kvcr-g3-query-admission | dyno-lean check-kvcr-g3-query-admission <receipt.json>" ++
   " | dyno-lean check-kvcr-posix-coalesce <receipt.json>" ++
+  " | dyno-lean check-kvcr-posix-short-read <receipt.json>" ++
   " | dyno-lean check-kvcr-hicache-g3-checkpoints <receipt.json>" ++
   " | dyno-lean check-kvcr-vllm-g3-read-policy <receipt.json>" ++
   " | dyno-lean check-native-peer-overlap <receipt.json> | dyno-lean check-native-pool-poll <receipt.json>" ++
@@ -66,6 +69,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean generate-kvcr-guard-wake-tests | dyno-lean check-generated-kvcr-guard-wake-tests <captures.json>" ++
   " | dyno-lean generate-kvcr-active-wake | dyno-lean check-kvcr-active-wake <captures.json>" ++
   " | dyno-lean check-kvcr-guard-failover <receipt.json>" ++
+  " | dyno-lean check-kvcr-guard-disk-generation <receipt.json>" ++
   " | dyno-lean check-kvcr-nvme-depth <receipt.json>" ++
   " | dyno-lean check-kvcr-sglang-g3 <receipt.json>" ++
   " | dyno-lean check-kvcr-staged-gpu <receipt.json>" ++
@@ -178,10 +182,14 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrG3QueryAdmission.check
   | ["check-kvcr-posix-coalesce", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrPosixCoalesce.check
+  | ["check-kvcr-posix-short-read", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrPosixShortRead.check
   | ["check-kvcr-hicache-g3-checkpoints", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrHiCacheCheckpoint.check
   | ["check-kvcr-vllm-g3-read-policy", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrVllmReadPolicy.check
+  | ["check-kvcr-guard-disk-generation", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrGuardDiskGeneration.check
   | ["check-kvcr-peer-partial-claims", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrPeerPartialClaims.checkNative
   | ["check-kvcr-g2-allocation", path] =>

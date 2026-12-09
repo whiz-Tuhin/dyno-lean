@@ -1,15 +1,46 @@
-"""Apply a G3-only lookup policy to the pinned vLLM adapter in the experiment."""
+"""Instrument the priming boundary in stock and native G3 admission trials."""
 
 import ast
 import hashlib
 from importlib.abc import MetaPathFinder
 from importlib.machinery import PathFinder, SourceFileLoader
+from importlib.util import spec_from_file_location
 import json
 import os
 from pathlib import Path
 import sys
 
 MODULE = "vllm.v1.kv_offload.tiering.kvcr.manager"
+
+
+def freeze_history(audit_gate, expected_g3=None):
+    gate = Path(audit_gate)
+    frozen = False
+
+    def freeze(adapter):
+        nonlocal frozen
+        if frozen or not gate.is_file():
+            return
+        core = adapter._kvcr._core
+        if not core._key_history_enabled:
+            raise RuntimeError("The timed G3 arm requires a native priming history")
+        witness = {"agent": core.nixl_agent_name, "pid": os.getpid(), "through": core._key_history_sequence}
+        if "VLLM_BATCH_INVARIANT" in os.environ:
+            from vllm import envs
+
+            witness["batchInvariant"] = envs.VLLM_BATCH_INVARIANT is True
+        if expected_g3 is not None:
+            observed = adapter._kvcr_read_options.get("allow_g3", True)
+            if observed is not expected_g3:
+                raise RuntimeError("The serving adapter did not apply its assigned native G3 policy")
+            witness["allowG3Reads"] = observed
+        core._key_history_enabled = False
+        temporary = gate.with_suffix(".partial")
+        temporary.write_text(json.dumps(witness) + "\n")
+        temporary.replace(gate.with_suffix(".ack"))
+        frozen = True
+
+    return freeze
 
 
 def configure(module, source, skip, audit_gate=None):
@@ -30,29 +61,7 @@ def configure(module, source, skip, audit_gate=None):
     ).body[0])
     scope = {**vars(module), "_skip_disk": skip}
     if audit_gate is not None:
-        gate = Path(audit_gate)
-        frozen = False
-
-        def freeze(adapter):
-            nonlocal frozen
-            if frozen or not gate.is_file():
-                return
-            core = adapter._kvcr._core
-            if not core._key_history_enabled:
-                raise RuntimeError("The timed G3 arm requires a native priming history")
-            core._key_history_enabled = False
-            ack = gate.with_suffix(".ack")
-            temporary = gate.with_suffix(".partial")
-            witness = {"agent": core.nixl_agent_name, "pid": os.getpid(), "through": core._key_history_sequence}
-            if "VLLM_BATCH_INVARIANT" in os.environ:
-                from vllm import envs
-
-                witness["batchInvariant"] = envs.VLLM_BATCH_INVARIANT is True
-            temporary.write_text(json.dumps(witness) + "\n")
-            temporary.replace(ack)
-            frozen = True
-
-        scope["_freeze_seed_history"] = freeze
+        scope["_freeze_seed_history"] = freeze_history(audit_gate)
         lookup.body.insert(0, ast.parse("_freeze_seed_history(self)").body[0])
     future = ast.ImportFrom(module="__future__", names=[ast.alias(name="annotations")], level=0)
     tree = ast.fix_missing_locations(ast.Module(body=[future, lookup], type_ignores=[]))
@@ -61,17 +70,38 @@ def configure(module, source, skip, audit_gate=None):
 
 
 class AdmissionLoader(SourceFileLoader):
-    def __init__(self, name, path, mode):
+    def __init__(self, name, path, mode, native=False):
         super().__init__(name, path)
         self.mode = mode
+        self.native = native
 
     def exec_module(self, module):
         super().exec_module(module)
         source = Path(self.path).read_bytes()
-        configure(module, source, self.mode == "skip", os.environ.get("DYNO_LEAN_KVCR_G3_AUDIT_GATE"))
-        print("DYNO_LEAN_KVCR_G3_ADMISSION " + json.dumps({
-            "mode": self.mode, "adapterSha256": hashlib.sha256(source).hexdigest(),
-        }), file=sys.stderr, flush=True)
+        audit_gate = os.environ.get("DYNO_LEAN_KVCR_G3_AUDIT_GATE")
+        skip = self.mode == "skip"
+        sha256 = hashlib.sha256(source).hexdigest()
+        witness = {"mode": self.mode, "adapterSha256": sha256}
+        if self.native:
+            if audit_gate is None:
+                raise ImportError("The native G3 trial requires a priming history boundary")
+            sources = {"vllmAdapter": sha256}
+            for key, name in (("kvcrApi", "kvcr.api"), ("kvcrCore", "kvcr.runtime.core")):
+                loaded = Path(sys.modules[name].__file__)
+                sources[key] = hashlib.sha256(loaded.read_bytes()).hexdigest()
+            adapter = module.KVCRSecondaryTierManager
+            lookup = adapter.lookup
+            freeze = freeze_history(audit_gate, expected_g3=not skip)
+
+            def audited_lookup(instance, block_key, req_context):
+                freeze(instance)
+                return lookup(instance, block_key, req_context)
+
+            adapter.lookup = audited_lookup
+            witness["nativeSources"] = sources
+        else:
+            configure(module, source, skip, audit_gate)
+        print("DYNO_LEAN_KVCR_G3_ADMISSION " + json.dumps(witness), file=sys.stderr, flush=True)
 
 
 class AdmissionFinder(MetaPathFinder):
@@ -81,6 +111,8 @@ class AdmissionFinder(MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         if fullname != MODULE:
             return None
+        if native_path := os.environ.get("DYNO_LEAN_KVCR_NATIVE_ADAPTER"):
+            return spec_from_file_location(fullname, native_path, loader=AdmissionLoader(fullname, native_path, self.mode, native=True))
         spec = PathFinder.find_spec(fullname, path, target)
         if spec is None or not isinstance(spec.loader, SourceFileLoader) or not spec.origin:
             raise ImportError("Expected the KVCR adapter's installed source")

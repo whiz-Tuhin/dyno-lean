@@ -4,6 +4,15 @@ KV Cache Runner lets an inference worker reuse attention state from host memory,
 
 Each change has a local KVCR branch and a reproducible patch in this repository. Compare each branch against the same stock KVCR revision. Dynamo and the serving engine are separate factors for future serving comparisons.
 
+## Active KVCR repository experiments
+
+| Experiment | What would count as progress |
+| --- | --- |
+| Native vLLM disk admission | At 192 requests/s on Rhea, compare `allow_g3_reads=true` and `false` on the same patched KVCR and vLLM sources. Verify the live configuration, exact output tokens, productive baseline restores and paired goodput above same-build drift. The fixture is single-worker and has no peer traffic. |
+| Guard disk continuity | Reproduce the upstream handback TODO with an unchanged file and a same-file overwrite. Any fix must avoid wrong bytes after an unverifiable handback and preserve the valid host entries. Measure the number of warm disk hits lost if recovery falls back to recomputing. |
+| Short POSIX reads | Inject a truncated read in native delivery and verify the failure, partial destination bytes, claim retirement and ability to close. Mixed host/disk requests must still deliver the host block. |
+| Peer delivery CPU | Change a single hot-path step and qualify it on real UCX transfers. Require exact data and measure matched stock drift before claiming a gain. |
+
 | KVCR revision | Change | Verified boundary |
 | --- | --- | --- |
 | `4efd043` | Stock checkout | Public `main` verified on December 9, 2026 |
@@ -369,6 +378,34 @@ sequenceDiagram
 ```
 
 The local replay drove the actual vLLM methods and a real KVCR client over POSIX and UCX loopback. It verified exact bytes from disk in the default arm and from a valid peer in the opt-in arm. The post-lookup spill and an expired peer both returned a failed delivery without a disk read or a change to the destination. Lean checked four delivery cases and three constructor checks. The KVCR suite passed 951 tests with one skipped. The next serving comparison must verify how the full scheduler handles a failed late load. [KVCR delivery patch](patches/kvcr-g3-read-policy.patch) · [vLLM adapter patch](patches/vllm-kvcr-g3-read-policy.patch) · [Native replay](results/kvcr-vllm-g3-read-policy.json)
+
+An independent replay also found a boundary for the strict policy. With opportunistic lookup disabled, a local hit later spilled to disk and strict delivery fell through to a peer that had advertised a different key. The peer returned the requested bytes despite the preceding remote lookup excluding that source. Candidate promotion requires a per-key eligibility check at strict delivery and a native loopback replay to verify it.
+
+Rhea job `272593` compares the real patched API and adapter with disk reads enabled and disabled. It reuses the 192 requests/s workload with Qwen3-0.6B and holds the sources and serving settings constant. Earlier runs used a lookup-time experiment hook. This trial uses the real connector flag and only instruments the untimed priming boundary. Its single-worker result measures the cost of disk admission. A separate forced eviction with an active remote peer is needed to exercise the new peer boundary in full serving.
+
+## When disk recovery hands back someone else's data
+
+A KV cache index maps a key to a location such as disk slot zero. The slot can hold a different block after another process writes to it. The Guard preserves the index while its original process is gone. A replacement primary needs evidence that the slot still belongs to the original key.
+
+```mermaid
+sequenceDiagram
+    participant P as Old primary
+    participant G as Guard
+    participant W as Second KVCR writer
+    participant D as Same disk file
+    participant R as Replacement
+    P->>D: Save block A at slot zero
+    P->>G: Journal key A at slot zero
+    Note over P,G: Primary dies and Guard promotes
+    W->>D: Overwrite slot zero with block X
+    G->>R: Hand back key A at slot zero
+    R->>D: Read slot zero
+    D-->>R: Return block X
+```
+
+On the stock revision, the same 4,096-byte disk file kept its inode in both runs. With the intervening writer, the replacement reported success for the old key and returned all 4,096 foreign bytes. The host-resident key returned the same correct bytes in both runs. The experiment used real KVCR service processes, leases, promotion and replacement handback, with the upstream file-backed test transport. [Pinned test](kvcr_guard_disk_generation.py) · [Checked byte receipts](results/kvcr-guard-disk-generation.json)
+
+Lean checks the original and foreign byte digests and the unchanged file identity in the two receipts. It also proves a small policy rule for a repair: missing or unequal file generations cannot authorize disk recovery. Implementing a generation protocol, or conservatively dropping unverifiable disk entries while keeping host data, is separate KVCR work. [Lean model](../DynamoVerification/KvcrGuardDiskGeneration.lean)
 
 ### KVCR read planning for uniform disk slots
 
