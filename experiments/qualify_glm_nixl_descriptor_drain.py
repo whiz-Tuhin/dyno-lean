@@ -125,7 +125,7 @@ def pinned_sources(mover_path, adapter_path):
         raise ValueError("expected the pinned GLM c640 NIXL mover and KV pool source")
     candidate = patch_source(mover.decode(), ((DESCRIPTORS, CANDIDATE),), "NixlMover.move")
     compile(candidate, str(mover_path), "exec")
-    return mover, pool, candidate.encode()
+    return mover, pool, candidate
 
 
 def qualify(mover_path, adapter_path, lean, output):
