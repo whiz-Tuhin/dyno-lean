@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "kind": "deepseek-affinity-tail-qualification",
+  "scope": "Controlled counterexamples. No c128 serving or candidate timings.",
+  "singleEligibleMove": {
+    "inputSha256": "9707a9d41a9cc0f0fcad45519ef8a9dbc183b57e121352a4d0d8d9860a76222f",
+    "verdict": {
+      "details": {
+        "frozenTailOfferIds": [
+          "turn-20",
+          "turn-19"
+        ],
+        "missingRepeatFirstTokens": 0,
+        "missingStockFirstTokens": 0,
+        "offered": 20,
+        "optimisticHeadroomExceedsAa": false,
+        "optimisticHeadroomNs": 5000000,
+        "optimisticP90Ns": 175000000,
+        "reasonCounts": {
+          "eligible": 1,
+          "missing_route_observation": 1,
+          "outside_frozen_tail": 18
+        },
+        "repeatStockP90Ns": 186000000,
+        "stockAaMovementNs": 6000000,
+        "stockP90Ns": 180000000
+      },
+      "reason": "affinity_tail_screen_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
+  "twoEligibleMoves": {
+    "inputSha256": "918bf708d21ac5e4836899070759af7f0ee2af5e6b2333b354a68215baf6966c",
+    "verdict": {
+      "details": {
+        "frozenTailOfferIds": [
+          "turn-20",
+          "turn-19"
+        ],
+        "missingRepeatFirstTokens": 0,
+        "missingStockFirstTokens": 0,
+        "offered": 20,
+        "optimisticHeadroomExceedsAa": true,
+        "optimisticHeadroomNs": 20000000,
+        "optimisticP90Ns": 160000000,
+        "reasonCounts": {
+          "eligible": 2,
+          "outside_frozen_tail": 18
+        },
+        "repeatStockP90Ns": 186000000,
+        "stockAaMovementNs": 6000000,
+        "stockP90Ns": 180000000
+      },
+      "reason": "affinity_tail_screen_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
+  "missingFirstTokens": {
+    "inputSha256": "6bc6ce0e25feb8e3019ae83d351d3bb77bc674e42f419b1a5de3eabca9f13dcb",
+    "verdict": {
+      "details": {
+        "frozenTailOfferIds": [
+          "turn-18",
+          "turn-19"
+        ],
+        "missingRepeatFirstTokens": 0,
+        "missingStockFirstTokens": 3,
+        "offered": 20,
+        "optimisticHeadroomExceedsAa": false,
+        "optimisticHeadroomNs": null,
+        "optimisticP90Ns": null,
+        "reasonCounts": {
+          "missing_route_observation": 1,
+          "outside_frozen_tail": 18,
+          "unmeasured_or_zero_queue": 1
+        },
+        "repeatStockP90Ns": 186000000,
+        "stockAaMovementNs": null,
+        "stockP90Ns": null
+      },
+      "reason": "affinity_tail_screen_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
+  "checkedControls": {
+    "busyPeer": "peer_busy",
+    "coldPeer": "unequal_or_unverified_warm_cache",
+    "missingCost": "cost_guard_declined",
+    "unobservedFence": "missing_send_observation",
+    "latePeerBooking": "send_fence_declined",
+    "changedCache": "send_fence_declined",
+    "oldLookup": "send_fence_declined",
+    "queueLargerThanTtft": "unmeasured_or_zero_queue",
+    "missingStockOffer": "affinity_tail_cohort_not_matched",
+    "duplicateObservation": "affinity_tail_cohort_not_matched",
+    "reusedRequestAcrossOffers": "affinity_tail_cohort_not_matched"
+  }
+}

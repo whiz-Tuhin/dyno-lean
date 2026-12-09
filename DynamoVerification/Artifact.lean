@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import DynamoVerification.AffinityTail
 import DynamoVerification.ColdPrefillReplay
 import DynamoVerification.PrefillReuseShadow
 import DynamoVerification.DecodeReadiness
@@ -234,6 +235,26 @@ private def decodeGuardDecision (json : Json) : Except String SessionRouting.Dec
   return ⟨← field json "requestKey", ← field json "nowNs", ← field json "maxAgeNs", ← field json "minSavingsNs",
     ← field json "explicitlyPinned", ← field json "preferred" >>= decodeGuardTarget,
     ← field json "alternative" >>= decodeGuardTarget⟩
+
+def checkAffinityTail (input : Json) : Verdict :=
+  let decoded : Except String AffinityTail.Cohort := do
+    header input "affinity-tail-screen"
+    let observations ← rows input "observations" fun row => do
+      let home : Option Json ← field row "homeCost"
+      let peer : Option Json ← field row "peerCost"
+      return AffinityTail.Replay.mk (← nonemptyField row "offerId") (← field row "returning")
+        (← field row "promptTokens") (← field row "homeCachedTokens") (← field row "peerCachedTokens")
+        (← field row "decision" >>= decodeGuardDecision) (← home.mapM decodeGuardObservation)
+        (← peer.mapM decodeGuardObservation) (← field row "lookupStartedNs") (← field row "homeLoad")
+        (← field row "peerLoad") (← field row "homeCacheVersion") (← field row "peerCacheVersion")
+        (← field row "fence") (← field row "exposedQueueNs")
+    return ⟨← field input "offers", ← field input "stock", ← field input "repeatStock", observations⟩
+  match decoded with
+  | .error message => invalidInput message
+  | .ok cohort =>
+    if cohort.valid then
+      ⟨.accepted, "affinity_tail_screen_checked", cohort.assess, none⟩
+    else ⟨.rejected, "affinity_tail_cohort_not_matched", [], none⟩
 
 def checkOneTurnGuardReplay (input : Json) : Verdict :=
   let decoded : Except String SessionRouting.GuardReplay := do

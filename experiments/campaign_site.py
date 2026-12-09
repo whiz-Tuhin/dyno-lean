@@ -973,6 +973,17 @@ def snapshot(state: Path) -> dict:
                                 "status": "Stock and profile modes served · mismatched stack rejected · ARM64 build staged",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(wheel_rehearsal_receipt)})
     fenced_transport_http = "deepseek-v41-affinity-transport-fence-http-cpu.json"
+    tail_receipt = "deepseek-affinity-tail-qualification.json"
+    tail = read(campaign_dashboard.RESULTS / tail_receipt)
+    sparse = tail.get("singleEligibleMove", {}).get("verdict", {})
+    dense = tail.get("twoEligibleMoves", {}).get("verdict", {})
+    if (sparse.get("reason") == dense.get("reason") == "affinity_tail_screen_checked"
+            and sparse.get("details", {}).get("optimisticHeadroomExceedsAa") is False
+            and dense.get("details", {}).get("optimisticHeadroomExceedsAa") is True):
+        hardware_checks.append({"title": "DeepSeek stock-tail routing screen",
+                                "status": ("Lean checked the whole-run p90 screen and retained missing first tokens · "
+                                           "controlled fixtures · c128 serving measurement pending"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(tail_receipt)})
     http_affinity_receipts = (fenced_transport_http, "deepseek-v41-affinity-home-recovery-http-cpu.json",
                               "deepseek-v41-affinity-http-fenced-cpu.json",
                               "deepseek-v41-affinity-http-cpu.json")
