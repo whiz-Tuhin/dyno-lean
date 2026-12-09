@@ -24,7 +24,9 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
                                    FORWARD_COHORT, OUTPUT_COHORT, PASSIVE_COHORT, PREFIX as EARLY_RECEIVE, PRIORITY_COHORT,
                                    QWEN8B_COHORT, SHUFFLED_LENGTH_BATCH_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
-from .collect_glm_nixl_native_drain import PEER_TRACKER as GLM_NATIVE_PEER_OVERLAP, TRACKER as GLM_NATIVE_DRAIN
+from .collect_glm_nixl_native_drain import (
+    CROSS_HOST_TRACKER as GLM_CROSS_HOST_OVERLAP, PEER_TRACKER as GLM_NATIVE_PEER_OVERLAP, TRACKER as GLM_NATIVE_DRAIN,
+)
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_sglang_graph_smoke import COMPACT_SERVING_PREFIX as SGLANG_COMPACT_SERVING
@@ -476,12 +478,16 @@ def snapshot(state: Path) -> dict:
             probe_status += f" · native lease check job {job['jobId']} · {status}"
             hardware_checks.append({"title": "GLM KV lease ordering on native Rubin NIXL", "status": status,
                                     "collection": collection, **job})
-        if job := cluster_job(state, GLM_NATIVE_PEER_OVERLAP + ".json"):
-            tracking = read(state / (GLM_NATIVE_PEER_OVERLAP + ".json"))
+        for overlap_name, overlap_place in ((GLM_NATIVE_PEER_OVERLAP, "one Rubin tray"),
+                                            (GLM_CROSS_HOST_OVERLAP, "three Rubin hosts")):
+            job = cluster_job(state, overlap_name + ".json")
+            if not job:
+                continue
+            tracking = read(state / (overlap_name + ".json"))
             collection = tracking.get("collection")
             status = f"Slurm {job['state'].lower()} · serial versus overlapping reads from two native NIXL peers"
             if collection == "checked":
-                path = state / GLM_NATIVE_PEER_OVERLAP / job["jobId"] / "result.json"
+                path = state / overlap_name / job["jobId"] / "result.json"
                 raw = path.read_bytes() if path.is_file() else b""
                 if hashlib.sha256(raw).hexdigest() == tracking.get("resultSha256"):
                     native = json.loads(raw)
@@ -497,9 +503,9 @@ def snapshot(state: Path) -> dict:
                         ]
                         status += (f" · at 200 µs polling, {min(reductions[0]):.1f}–{max(reductions[0]):.1f}% "
                                    f"lower at 1 MiB per peer and {min(reductions[1]):.1f}–{max(reductions[1]):.1f}% at 16 MiB")
-                        job.update(recorded_receipt(f"glm-nixl-native-peer-overlap-{job['jobId']}.json"))
-            probe_status += f" · native peer overlap job {job['jobId']} · {status}"
-            hardware_checks.append({"title": "Native NIXL peer overlap on Rubin", "status": status,
+                        job.update(recorded_receipt(f"{overlap_name}-{job['jobId']}.json"))
+            probe_status += f" · native peer overlap on {overlap_place}, job {job['jobId']} · {status}"
+            hardware_checks.append({"title": f"Native NIXL peer overlap on {overlap_place}", "status": status,
                                     "collection": collection, **job})
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"

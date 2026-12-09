@@ -20,7 +20,9 @@ from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256, pinned_sources
 
 TRACKER = "glm-nixl-native-drain"
 PEER_TRACKER = "glm-nixl-native-peer-overlap"
-NATIVE_FILES = {TRACKER: "native-drain.json", PEER_TRACKER: "native-peer-overlap.json"}
+CROSS_HOST_TRACKER = "glm-nixl-cross-host-overlap"
+NATIVE_FILES = {TRACKER: "native-drain.json", PEER_TRACKER: "native-peer-overlap.json",
+                CROSS_HOST_TRACKER: "native-cross-host-overlap.json"}
 RUBIN_NAMES = {"NVIDIA VR NVL72", "NVIDIA Vera Rubin NVL72"}
 
 
@@ -63,16 +65,20 @@ def check_native(raw, gpus, stage, lean):
     return {**record, "leanVerdicts": verdicts}
 
 
-def check_overlap(raw, gpus, stage, lean):
+def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None):
     record = json.loads(raw)
     reference = json.loads((ROOT / "experiments/results/glm-nixl-native-drain-1523244.json").read_bytes())
-    if (record["kind"] != PEER_TRACKER or record["schemaVersion"] != 1
+    if (record["kind"] != kind or record["schemaVersion"] != 1
             or record["tensorrtLlmVersion"] != reference["tensorrtLlmVersion"]
             or record["bindingSha256"] != reference["bindingSha256"]
             or record["moverSha256"] != MOVER_SHA256
             or sha256((stage / "nixl.py").read_bytes()) != MOVER_SHA256
             or not qualified_inventory(record, gpus, 3)):
         raise ValueError("native peer overlap runtime, binding, mover or three-GPU inventory differs")
+    if kind == CROSS_HOST_TRACKER and (record.get("hostCount") != 3 or record.get("batchJobId") != job_id
+            or record.get("computeCapabilities") != [[10, 7]] * 3
+            or record.get("ucxTls") != "rc,cuda_copy,cuda_ipc,self,sm"):
+        raise ValueError("cross-host receipt lacks the sealed three-host Rubin or UCX identity")
     cells = record.pop("cells")
     expected = [(size << 20, poll) for size in (1, 4, 16) for poll in (0, 200)]
     if [(cell["bytesPerPeer"], cell["pollUs"]) for cell in cells] != expected:
@@ -87,7 +93,12 @@ def check_overlap(raw, gpus, stage, lean):
             verdict = json.loads(run.stdout)
             if run.returncode or verdict["reason"] != "native_peer_overlap_pair_checked":
                 raise ValueError("Lean rejected a native peer overlap comparison")
-            verified.append({"pollUs": cell["pollUs"], **verdict["details"]})
+            result = verdict["details"]
+            if kind == CROSS_HOST_TRACKER and any(
+                    pair.get(key, 0) <= 0 for pair in result["contrasts"]
+                    for key in ("serialCpuMedianNs", "overlapCpuMedianNs")):
+                raise ValueError("cross-host CPU accounting is incomplete")
+            verified.append({"pollUs": cell["pollUs"], **result})
     return {**record, "cells": verified, "rawSha256": sha256(raw)}
 
 
@@ -106,11 +117,11 @@ def collect(state=DEFAULT_STATE, name=TRACKER):
     ssh = ("ssh", "-F", str(Path.home() / ".ssh/config"), "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
            "-o", "ProxyCommand=/usr/bin/false", cluster)
     raw = subprocess.check_output([*ssh,
-        f"sacct -X -j {identifier} -n -P -o JobIDRaw,State,ExitCode,NodeList,Account,Partition"], timeout=25, text=True)
+        f"sacct -X -j {identifier} -n -P -o JobIDRaw,State,ExitCode,NodeList,Account,Partition,NNodes"], timeout=25, text=True)
     matching = [line.split("|") for line in raw.splitlines() if line.startswith(identifier + "|")]
     if len(matching) != 1:
         return job
-    _, slurm, status, node, account, partition = matching[0]
+    _, slurm, status, node, account, partition, nodes = matching[0]
     if (account, partition) != (job["account"], job["partition"]):
         raise ValueError("job ran on an unexpected account or partition")
     slurm = slurm.split()[0].rstrip("+")
@@ -135,9 +146,11 @@ def collect(state=DEFAULT_STATE, name=TRACKER):
             try:
                 if sha256(captured["inputs.sha256"]) != digest:
                     raise ValueError("captured input manifest differs from the submitted digest")
-                check = check_native if name == TRACKER else check_overlap
-                result = check(captured[native_file], captured["gpus.csv"].decode(),
-                               Path(job["stage"]), ROOT / ".lake/build/bin/dyno-lean")
+                if int(nodes) != job.get("allocatedNodes", 1):
+                    raise ValueError("measured allocation node count differs from the submitted job")
+                inputs = (captured[native_file], captured["gpus.csv"].decode(),
+                          Path(job["stage"]), ROOT / ".lake/build/bin/dyno-lean")
+                result = check_native(*inputs) if name == TRACKER else check_overlap(*inputs, kind=name, job_id=identifier)
             except (KeyError, ValueError, TypeError, OSError) as error:
                 write_json(directory / "failure.json", {"message": str(error)})
                 job.update(collection="check_failed")
@@ -152,11 +165,13 @@ def collect(state=DEFAULT_STATE, name=TRACKER):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--watch", action="store_true")
-    parser.add_argument("--peer-overlap", action="store_true")
+    tracks = parser.add_mutually_exclusive_group()
+    tracks.add_argument("--peer-overlap", dest="track", action="store_const", const=PEER_TRACKER)
+    tracks.add_argument("--cross-host", dest="track", action="store_const", const=CROSS_HOST_TRACKER)
     args = parser.parse_args()
     while True:
         try:
-            job = collect(name=PEER_TRACKER if args.peer_overlap else TRACKER)
+            job = collect(name=args.track or TRACKER)
             if not args.watch or job["collection"] != "pending":
                 print(json.dumps({key: job[key] for key in ("jobId", "state", "collection")}))
                 break

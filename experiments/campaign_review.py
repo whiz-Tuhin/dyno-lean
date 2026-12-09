@@ -59,7 +59,8 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("glm53-c640-serving-trace-tail", "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": ("glm-nixl-native-peer-overlap", "glm-nixl-descriptor-drain-qualification", "glm-prefill-nsys-qualification",
+    "kernels": ("glm-nixl-cross-host-overlap", "glm-nixl-native-peer-overlap",
+                "glm-nixl-descriptor-drain-qualification", "glm-prefill-nsys-qualification",
                 "kimi-k31-ranked-worker-scope-validation", "gb300-ranked-dispatch-validation",
                 "kimi-k31-ranked-first-decode-validation", "kimi-k31-gb300-decode-wait-audit", "gb300-scoped-device-timeline-validation",
                 collect_sglang_graph_smoke.COMPACT_SERVING_PREFIX + "pair-",
@@ -152,6 +153,7 @@ def hardware_in_flight(state: Path) -> dict:
         groups[name] = [name]
     groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
     groups[collect_glm_nixl_native_drain.PEER_TRACKER] = [collect_glm_nixl_native_drain.PEER_TRACKER]
+    groups[collect_glm_nixl_native_drain.CROSS_HOST_TRACKER] = [collect_glm_nixl_native_drain.CROSS_HOST_TRACKER]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -274,6 +276,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_rubin_fixed_seed.BUDGET_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.PEER_TRACKER).glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / collect_glm_nixl_native_drain.CROSS_HOST_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "deepseek-v41-routing").glob("*.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)
@@ -350,7 +353,7 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == collect_glm_nixl_native_drain.TRACKER:
         summary.update(scope=record["scope"], bindingSha256=record["bindingSha256"],
                        leanVerdicts=record["leanVerdicts"])
-    if record.get("kind") == collect_glm_nixl_native_drain.PEER_TRACKER:
+    if record.get("kind") in (collect_glm_nixl_native_drain.PEER_TRACKER, collect_glm_nixl_native_drain.CROSS_HOST_TRACKER):
         summary.update(scope=record["scope"], bindingSha256=record["bindingSha256"], cells=record["cells"])
     if record.get("kind") == "glm53-c640-serving-trace-tail":
         summary["prefillPlacementCoverage"] = record.get("prefillPlacementCoverage")

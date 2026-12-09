@@ -50,6 +50,7 @@ def read_two(agent, requests, mode, poll_ns):
     events, pending = [], []
     binding = agent._b
     failed = False
+    cpu_start = time.process_time_ns()
     start = time.perf_counter_ns()
     try:
         for identifier, request in enumerate(requests, 1):
@@ -62,25 +63,26 @@ def read_two(agent, requests, mode, poll_ns):
     finally:
         failed |= drain(pending, binding, poll_ns, events)
     elapsed = time.perf_counter_ns() - start
+    cpu_elapsed = time.process_time_ns() - cpu_start
     events.extend(({"event": "leaseReleased"}, {"event": "published", "failed": failed}))
     if failed:
         raise ValueError("native transfer failed")
-    return elapsed, events
+    return elapsed, cpu_elapsed, events
 
 
-def cell(agent, local, layouts, size, poll_us):
+def cell(agent, local, layouts, peer_values, size, poll_us):
     def trial(mode, sources):
         local[:2 * size].zero_()
         torch.cuda.synchronize(0)
         requests = [transfer(agent, layouts[0], source, index * size, size)
                     for index, source in enumerate(sources)]
-        elapsed, events = read_two(agent, requests, mode, poll_us * 1000)
+        elapsed, cpu_elapsed, events = read_two(agent, requests, mode, poll_us * 1000)
         torch.cuda.synchronize(0)
-        correct = all(bool(torch.all(local[index * size:(index + 1) * size] == (41 if source.device == 1 else 73)).item())
+        correct = all(bool(torch.all(local[index * size:(index + 1) * size] == peer_values[source.owner]).item())
                       for index, source in enumerate(sources))
         if not correct:
             raise ValueError("one of the two native reads left an incorrect destination byte")
-        return {"mode": mode, "elapsedNs": elapsed, "exactBytes": correct, "events": events}
+        return {"mode": mode, "elapsedNs": elapsed, "cpuNs": cpu_elapsed, "exactBytes": correct, "events": events}
 
     peers = layouts[1:]
     for mode in (SERIAL, OVERLAP):
@@ -126,10 +128,11 @@ def main():
         with torch.cuda.device(0):
             for peer, desc in zip(agents[1:], descriptions[1:], strict=True):
                 agents[0].add_peer(peer.name, desc)
+            values = {layouts[1].owner: 41, layouts[2].owner: 73}
             cells = []
             for size in SIZES:
                 for poll_us in POLL_US:
-                    cells.append(cell(agents[0], tensors[0], layouts, size, poll_us))
+                    cells.append(cell(agents[0], tensors[0], layouts, values, size, poll_us))
                     print(f"Checked native bytes for {size} bytes per peer at {poll_us} us polling", flush=True)
     executable = Path(inspect.getfile(binding))
     with executable.open("rb") as stream:

@@ -7,6 +7,7 @@ open Lean
 structure Trial where
   mode : String
   elapsedNs : Nat
+  cpuNs : Option Nat := none
   exactBytes : Bool
   events : List KvReadDrain.Event
   deriving FromJson
@@ -44,21 +45,27 @@ def Cell.valid (cell : Cell) : Bool :=
          follows ["overlap", "serial"] reverseBa && follows ["serial", "overlap"] reverseAb
      | _ => false)
 
-private def median (trials : List Trial) : Nat :=
-  ((trials.map (·.elapsedNs)).mergeSort)[trials.length / 2]?.getD 0
+private def median (values : List Nat) : Nat :=
+  values.mergeSort[values.length / 2]?.getD 0
 
 def summarize (cell : Cell) : List (String × Json) :=
   let aa := cell.serialControl.map fun trials =>
-    ((median (trials.take 7) : Int) - median (trials.drop 7)).natAbs
+    ((median ((trials.take 7).map (·.elapsedNs)) : Int) - median ((trials.drop 7).map (·.elapsedNs))).natAbs
   let contrasts := cell.contrasts.map fun trials =>
-    let serial := median (trials.filter (·.mode == "serial"))
-    let overlap := median (trials.filter (·.mode == "overlap"))
-    (serial, overlap, (serial : Int) - overlap)
+    let serial := trials.filter (·.mode == "serial")
+    let overlap := trials.filter (·.mode == "overlap")
+    let serialNs := median (serial.map (·.elapsedNs))
+    let overlapNs := median (overlap.map (·.elapsedNs))
+    let cpu := if trials.all (·.cpuNs.isSome) then
+      [("serialCpuMedianNs", toJson (median (serial.filterMap (·.cpuNs)))),
+       ("overlapCpuMedianNs", toJson (median (overlap.filterMap (·.cpuNs))))] else []
+    let saved := (serialNs : Int) - overlapNs
+    (saved, Json.mkObj ([("serialMedianNs", toJson serialNs), ("overlapMedianNs", toJson overlapNs),
+       ("savedNs", toJson saved)] ++ cpu))
   let drift := aa.foldl max 0
   [("bytesPerPeer", toJson cell.bytesPerPeer), ("trials", toJson ((cell.serialControl ++ cell.contrasts).map List.length).sum),
    ("serialRepeatDriftNs", toJson aa), ("maxSerialRepeatDriftNs", toJson drift),
-   ("contrasts", toJson (contrasts.map fun (serial, overlap, saved) => Json.mkObj [
-     ("serialMedianNs", toJson serial), ("overlapMedianNs", toJson overlap), ("savedNs", toJson saved)])),
-   ("gainBeyondControlDriftInBothOrders", toJson (contrasts.all fun (_, _, saved) => saved > Int.ofNat drift))]
+   ("contrasts", toJson (contrasts.map (·.2))),
+   ("gainBeyondControlDriftInBothOrders", toJson (contrasts.all fun (saved, _) => saved > Int.ofNat drift))]
 
 end DynamoVerification.NativePeerOverlap
