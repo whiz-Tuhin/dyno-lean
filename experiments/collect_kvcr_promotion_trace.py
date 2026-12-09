@@ -18,6 +18,7 @@ from .collect_kvcr_loaded_restore import (
     names_for,
     native_promotions,
     qualify_inputs,
+    response_tokens,
 )
 from .collect_kvcr_returning_turn import SELECTIVE
 from .collect_kvcr_serving_arm64 import SSH
@@ -27,7 +28,7 @@ from .kvcr_engine_calibration import g2_gauges
 from .kvcr_g2_single_slot import CHECKER
 from .kvcr_loaded_restore import OFFERS
 from .kvcr_promotion_trace import MANAGER, MAX_TRACE_BYTES, SCHEDULER
-from .kvcr_returning_turn import BLOCK_TOKENS, OUTPUT_TOKENS, delta
+from .kvcr_returning_turn import BLOCK_TOKENS, delta
 from .kvcr_serving_pressure import HEX
 
 KIND = "kvcr-loaded-promotion-trace"
@@ -62,17 +63,6 @@ def lean_check(events):
         reason = verdict.get("details", {}).get("message", verdict.get("reason", "unknown"))
         raise ValueError(f"Lean rejected the promotion history ({reason})")
     return verdict
-
-
-def response_tokens(row):
-    if "error" in row:
-        return None
-    tokens = row.get("outputIds")
-    if (not isinstance(tokens, list) or len(tokens) != OUTPUT_TOKENS or row.get("completionTokens") != OUTPUT_TOKENS
-            or row.get("finish") != "length" or any(type(token) is not int or token < 0 for token in tokens)
-            or hashlib.sha256(json.dumps(tokens, separators=(",", ":")).encode()).hexdigest() != row["outputSha256"]):
-        raise ValueError("The output token IDs do not match the streamed digest")
-    return tokens
 
 
 def per_offer(events):

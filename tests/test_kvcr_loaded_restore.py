@@ -1,9 +1,16 @@
+import json
+import subprocess
+import tempfile
 import unittest
 from collections import Counter
+from pathlib import Path
+from types import SimpleNamespace
 
 from experiments.collect_kvcr_loaded_restore import checked_serving, summarize
 from experiments.collect_kvcr_promotion_trace import lean_check
+from experiments.kvcr_g2_single_slot import CHECKER
 from experiments.kvcr_loaded_restore import ARM_ORDER, G2_SLOTS, OFFERS, inputs
+from experiments.kvcr_promotion_budget import bound_promotions
 
 
 class LoadedRestoreTests(unittest.TestCase):
@@ -59,3 +66,47 @@ class LoadedRestoreTests(unittest.TestCase):
         events[-3]["ordinal"] = 5
         with self.assertRaisesRegex(ValueError, "kvcr_trace_promotion_owner_or_key"):
             lean_check(events)
+
+    def test_retry_budget_matches_lean_with_independent_offers_and_keys(self):
+        class Request:
+            def __init__(self):
+                self.state = {}
+
+            def get_state(self, kind):
+                return self.state.get(kind)
+
+            def set_state(self, item):
+                self.state[type(item)] = item
+
+        class Manager:
+            secondary_tiers = (SimpleNamespace(tier_type="kvcr"),)
+            calls = 0
+
+            def _initiate_promotion(self, tier_idx, key, context):
+                self.calls += 1
+                return self.capacity_available
+
+        bound_promotions(Manager)
+        manager = Manager()
+        requests = [Request(), Request()]
+        attempts = []
+        for offer, key, capacity in ((0, "x", False), (0, "x", True), (0, "x", True),
+                                     (0, "x", True), (0, "y", True), (1, "x", True), (0, "x", False)):
+            manager.capacity_available = capacity
+            before = manager.calls
+            reserved = manager._initiate_promotion(0, key.encode(), requests[offer])
+            attempts.append({"offer": offer, "key": key, "capacityAvailable": capacity,
+                             "calledAllocator": manager.calls > before, "reserved": reserved})
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "proof.json"
+
+            def check(expected_exit):
+                path.write_text(json.dumps({"schemaVersion": 1, "attempts": attempts}))
+                result = subprocess.run([CHECKER, "check-kvcr-promotion-budget", path], capture_output=True,
+                                        check=False, timeout=10)
+                self.assertEqual(result.returncode, expected_exit)
+                return json.loads(result.stdout)
+
+            self.assertEqual(check(0)["details"], {"limited": 2})
+            attempts[3]["calledAllocator"] = True
+            self.assertEqual(check(1)["reason"], "kvcr_budget_reservation_mismatch")

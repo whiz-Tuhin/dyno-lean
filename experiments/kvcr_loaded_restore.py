@@ -29,6 +29,7 @@ TTFT_SLO_NS = 100_000_000
 COMPLETION_SLO_NS = 250_000_000
 ARM_ORDER = ("control", "control", "control", "selective", "selective", "control")
 CAPACITY_ARM_ORDER = ("control", "control", "control", "large", "large", "control")
+BUDGET_ARM_ORDER = ("control", "control", "control", "bounded", "bounded", "control")
 PRIMARY_BYTES = 134_217_728
 LARGE_PRIMARY_BYTES = 469_762_048
 

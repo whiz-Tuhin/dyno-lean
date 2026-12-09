@@ -38,6 +38,7 @@ from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
+from .collect_kvcr_loaded_restore import BUDGET as KVCR_BUDGET
 from .collect_kvcr_loaded_restore import CAPACITY as KVCR_CAPACITY
 from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED, collect as collect_kvcr_loaded, tracker_name as kvcr_loaded_tracker
 from .collect_kvcr_promotion_trace import KIND as KVCR_PROMOTION_TRACE
@@ -2205,18 +2206,20 @@ def snapshot(state: Path) -> dict:
         elif collection == "unqualified":
             status = "Capture did not pass the serving comparison checks"
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
-    loaded_studies = [(rate, drained, False) for rate in KVCR_LOAD_RATES for drained in (False, True)] + [(96, True, True)]
-    for rate, drained, capacity in loaded_studies:
-        filename = kvcr_loaded_tracker(rate, drained, capacity=capacity)
+    loaded_studies = [(rate, drained, False, False) for rate in KVCR_LOAD_RATES for drained in (False, True)]
+    loaded_studies += [(96, True, True, False), *((rate, True, False, True) for rate in KVCR_LOAD_RATES)]
+    for rate, drained, capacity, budget in loaded_studies:
+        filename = kvcr_loaded_tracker(rate, drained, capacity=capacity, budget=budget)
         job = cluster_job(state, filename)
         if not job:
             continue
         descriptor = campaign_dashboard.read_json(state / filename)
         collection = descriptor.get("collection", "pending")
-        track = KVCR_CAPACITY if capacity else KVCR_LOADED
+        track = KVCR_BUDGET if budget else KVCR_CAPACITY if capacity else KVCR_LOADED
         name = f"{track}-{job['jobId']}.json"
         row = {"title": f"Rhea KVCR mixed-prefix at {rate} requests/s", **job, "collection": collection, "rate": rate}
-        setup = ("128 MiB vs 448 MiB primary host staging" if capacity else
+        setup = ("two KVCR reservations per offer and key, with 128 MiB staging" if budget else
+                 "128 MiB vs 448 MiB primary host staging" if capacity else
                  "verified store after each seed" if drained else "initial priming procedure")
         status = f"Rhea {job['state'].lower()} · {setup} and a same-build control"
         if collection == "checked":
@@ -2228,13 +2231,24 @@ def snapshot(state: Path) -> dict:
                 receipt = {}
             if receipt.get("slurmJobId") == job["jobId"] and len(receipt.get("rounds", [])) == 6:
                 row["result"] = receipt
-                if capacity:
+                if capacity or budget:
                     status = f"Lean checked all offers · {setup}"
                 else:
                     status = ("Lean checked all offers · G2 reads reduced in both pairs" if receipt["readsReducedInBothPairs"]
                               else "Lean checked all offers · G2 read reduction differed between pairs")
         elif collection == "unqualified":
-            if descriptor.get("reason") == "The native worker did not retain the full priming and churn ledger":
+            if budget:
+                status = "The KVCR retry benchmark did not pass its serving evidence checks"
+                name = f"{KVCR_BUDGET}-diagnostic-{job['jobId']}.json"
+                path = state / track / str(job["jobId"]) / "diagnostic.json"
+                try:
+                    raw = path.read_bytes()
+                    diagnostic = json.loads(raw) if hashlib.sha256(raw).hexdigest() == descriptor.get("diagnosticSha256") else {}
+                except (OSError, ValueError):
+                    diagnostic = {}
+                if diagnostic.get("slurmJobId") == job["jobId"]:
+                    row["diagnostic"] = diagnostic
+            elif descriptor.get("reason") == "The native worker did not retain the full priming and churn ledger":
                 status = "The warm cache did not retain every priming block"
                 name = f"kvcr-loaded-priming-diagnostic-{job['jobId']}.json"
             else:
@@ -2476,6 +2490,8 @@ def main() -> None:
                          partial(collect_kvcr_loaded, rate=rate, drained=drained))
                         for rate in KVCR_LOAD_RATES for drained in (False, True)),
                       ("KVCR primary host staging", partial(collect_kvcr_loaded, rate=96, drained=True, capacity=True)),
+                      *((f"KVCR promotion budget at {rate} requests/s",
+                         partial(collect_kvcr_loaded, rate=rate, drained=True, budget=True)) for rate in KVCR_LOAD_RATES),
                       ("KVCR promotion trace", collect_kvcr_promotion_trace),
                       ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))

@@ -23,6 +23,7 @@ from . import (
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED
+from .collect_kvcr_loaded_restore import BUDGET as KVCR_BUDGET
 from .collect_kvcr_loaded_restore import CAPACITY as KVCR_CAPACITY
 from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED, tracker_name as kvcr_loaded_tracker
 from .collect_kvcr_promotion_trace import KIND as KVCR_PROMOTION_TRACE
@@ -80,7 +81,8 @@ AREA_PRIORITY = {
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": ("glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
-                KVCR_CAPACITY, KVCR_LOADED, KVCR_PROMOTION_TRACE, "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
+                KVCR_CAPACITY, KVCR_LOADED, KVCR_BUDGET, KVCR_PROMOTION_TRACE,
+                "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
                 KVCR_SELECTIVE, KVCR_RETURNING,
                 "kvcr-engine-timed", "kvcr-engine-calibration",
                 "generated-slot-routing",
@@ -190,6 +192,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups[KVCR_LOADED] = [kvcr_loaded_tracker(rate, drained).removesuffix(".json")
                            for rate in KVCR_LOAD_RATES for drained in (False, True)]
     groups[KVCR_CAPACITY] = [kvcr_loaded_tracker(96, True, capacity=True).removesuffix(".json")]
+    groups[KVCR_BUDGET] = [kvcr_loaded_tracker(rate, True, budget=True).removesuffix(".json") for rate in KVCR_LOAD_RATES]
     groups[KVCR_PROMOTION_TRACE] = [KVCR_PROMOTION_TRACE_TRACKER.removesuffix(".json")]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
@@ -356,7 +359,7 @@ def review_inputs(state: Path) -> list[Path]:
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
                     "kvcr-loaded-primary-capacity-*.json", "kvcr-loaded-response-diagnostic-*.json",
-                    f"{KVCR_PROMOTION_TRACE}-*.json"):
+                    f"{KVCR_PROMOTION_TRACE}-*.json", f"{KVCR_BUDGET}-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
@@ -408,15 +411,21 @@ def review_inputs(state: Path) -> list[Path]:
         if (not (tracked / "results" / f"{KVCR_ENGINE_TIMED}-{job_id}.json").is_file() and path.is_file()
                 and hashlib.sha256(path.read_bytes()).hexdigest() == run.get("resultSha256")):
             hardware.append(path)
-    loaded_studies = [(rate, drained, False) for rate in KVCR_LOAD_RATES for drained in (False, True)] + [(96, True, True)]
-    for rate, drained, capacity in loaded_studies:
-        run = campaign_loop.campaign_serving.read(state / kvcr_loaded_tracker(rate, drained, capacity=capacity))
+    loaded_studies = [(rate, drained, False, False) for rate in KVCR_LOAD_RATES for drained in (False, True)]
+    loaded_studies += [(96, True, True, False), *((rate, True, False, True) for rate in KVCR_LOAD_RATES)]
+    for rate, drained, capacity, budget in loaded_studies:
+        run = campaign_loop.campaign_serving.read(state / kvcr_loaded_tracker(rate, drained, capacity=capacity, budget=budget))
         job_id = str(run.get("jobId", ""))
         if run.get("collection") == "checked" and job_id.isdigit():
-            track = KVCR_CAPACITY if capacity else KVCR_LOADED
+            track = KVCR_BUDGET if budget else KVCR_CAPACITY if capacity else KVCR_LOADED
             path = state / track / job_id / "result.json"
             if (not (tracked / "results" / f"{track}-{job_id}.json").is_file() and path.is_file()
                     and hashlib.sha256(path.read_bytes()).hexdigest() == run.get("resultSha256")):
+                hardware.append(path)
+        elif budget and run.get("collection") == "unqualified" and job_id.isdigit():
+            path = state / KVCR_BUDGET / job_id / "diagnostic.json"
+            if (not (tracked / "results" / f"{KVCR_BUDGET}-diagnostic-{job_id}.json").is_file() and path.is_file()
+                    and hashlib.sha256(path.read_bytes()).hexdigest() == run.get("diagnosticSha256")):
                 hardware.append(path)
     promotion_trace = campaign_loop.campaign_serving.read(state / KVCR_PROMOTION_TRACE_TRACKER)
     job_id = str(promotion_trace.get("jobId", ""))
@@ -571,13 +580,15 @@ def receipt_summary(path: Path) -> dict:
         summary.update({key: record[key] for key in ("scope", "leanVerdict", "g2Slots", "byPrefixTokens")})
         if record.get("kind") == KVCR_SELECTIVE:
             summary.update(maxPromptTokens=record["maxPromptTokens"], schedulerSha256=record["schedulerSha256"])
-    if record.get("kind") in (KVCR_LOADED, KVCR_CAPACITY):
+    if record.get("kind") in (KVCR_LOADED, KVCR_CAPACITY, KVCR_BUDGET):
         summary.update({key: record[key] for key in (
             "offeredRps", "offersPerRound", "ttftSloNs", "completionSloNs", "readsReducedInBothPairs", "drainedPriming",
             "sameBuildControl", "pairs", "medianTtftP90ChangeMs", "medianGoodputChange")})
-        if record.get("kind") == KVCR_CAPACITY:
+        if record.get("kind") in (KVCR_CAPACITY, KVCR_BUDGET):
             summary["nativeRounds"] = [{key: row[key] for key in ("arm", "primaryBytes", "native")}
                                        for row in record["rounds"]]
+    if record.get("kind") == KVCR_BUDGET + "-diagnostic":
+        summary.update({key: record[key] for key in ("offeredRps", "limit", "qualificationFailure", "rounds", "pairs")})
     if record.get("kind") in ("kvcr-loaded-priming-diagnostic", "kvcr-loaded-response-diagnostic"):
         summary.update(offeredRps=record["offeredRps"], qualificationFailure=record["qualificationFailure"],
                        rounds=[{key: row[key] for key in ("round", "primaryBytes", "primingAllocatedBlocks", "expectedPrimingBlocks",

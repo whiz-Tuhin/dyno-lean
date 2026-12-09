@@ -18,3 +18,8 @@ if directory := os.environ.get("DYNO_LEAN_KVCR_TRACE"):
     from experiments.kvcr_promotion_trace import install
 
     install(directory)
+
+if mode := os.environ.get("DYNO_LEAN_KVCR_BUDGET"):
+    from experiments.kvcr_promotion_budget import install
+
+    install(mode)
