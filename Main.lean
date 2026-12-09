@@ -11,6 +11,7 @@ import DynamoVerification.KvcrG3Returning
 import DynamoVerification.KvcrG3Loaded
 import DynamoVerification.KvcrG3QueryAdmission
 import DynamoVerification.KvcrPosixCoalesce
+import DynamoVerification.KvcrHiCacheCheckpoint
 import DynamoVerification.KvcrGuardFailover
 import DynamoVerification.KvcrG2Allocation
 import DynamoVerification.KvcrReturningTurn
@@ -46,6 +47,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-kv-read-drain <receipt.json>" ++
   " | dyno-lean generate-kvcr-g3-query-admission | dyno-lean check-kvcr-g3-query-admission <receipt.json>" ++
   " | dyno-lean check-kvcr-posix-coalesce <receipt.json>" ++
+  " | dyno-lean check-kvcr-hicache-g3-checkpoints <receipt.json>" ++
   " | dyno-lean check-native-peer-overlap <receipt.json> | dyno-lean check-native-pool-poll <receipt.json>" ++
   " | dyno-lean check-glm-serving-overlap <receipt.json>" ++
   " | dyno-lean check-scheduler-budget <receipt.json>" ++
@@ -174,6 +176,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrG3QueryAdmission.check
   | ["check-kvcr-posix-coalesce", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrPosixCoalesce.check
+  | ["check-kvcr-hicache-g3-checkpoints", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrHiCacheCheckpoint.check
   | ["check-kvcr-peer-partial-claims", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrPeerPartialClaims.checkNative
   | ["check-kvcr-g2-allocation", path] =>

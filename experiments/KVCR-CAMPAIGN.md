@@ -317,6 +317,15 @@ The comparison is diagnostic. Every returning request matched output IDs across 
 
 Rhea job `272277` repeats the same prompt mix, cache geometry, offer clock, and arm order with vLLM batch invariance enabled in every worker. The packet verifies the pinned Triton backend supports that mode, and the serving worker records its mode when it seals the priming history. The same full-output and goodput gates apply. This isolates a possible source of output drift. Performance measured in this repeat applies to the batch-invariant runtime. [Launcher](ops/kvcr-serving-arm64/calibrate.sbatch) · [vLLM batch invariance](https://docs.vllm.ai/en/latest/features/batch_invariance/)
 
+The batch-invariant repeat passed the exact-output and goodput gates. All 720 offers completed with matching output IDs. Both restore arms served disk data and credited reused prompt tokens. Both bypass arms recorded zero completed G3 deliveries. The same-build movement was **−0.064 on-time requests per allocated GPU-second**. Every SLO completion recovered by bypass came from the 768-token cohort.
+
+| Matched order | On-time goodput per allocated GPU-second | First-token p90 | On-time offers |
+| --- | ---: | ---: | ---: |
+| Restore then bypass | 21.13 → 23.48 (+11.10%) | 75.05 → 43.78 ms | 115 → 120 |
+| Bypass then restore | 22.88 → 23.59 (+3.10%) | 72.56 → 42.50 ms | 118 → 120 |
+
+Lean verified the paired workload, native tier accounting, exact output IDs, and improvement in both orders beyond the stock drift. This result uses Qwen3-0.6B at 96 requests/s on one Vera Rubin node with batch invariance and Lustre-backed G3. The serving worker used one GPU on a four-GPU allocation. [Checked result](results/kvcr-g3-loaded-batch-invariant-272277.json) · [Raw offers and native counters](results/kvcr-g3-loaded-batch-invariant-272277-raw.tar.gz)
+
 #### Excluding disk from lookup inside KVCR
 
 The adapter experiment treats a disk result as a miss. A worker can have a disk copy and a peer hint for the same key. Stock KVCR returns the disk copy before considering a fresh hint, so a caller that rejects that result can recompute a prefix it could still fetch from the peer.
@@ -370,6 +379,12 @@ flowchart LR
 The x86 tests used one delivery in flight on a WD_BLACK SN850X. Each disk key contained one 64-slot piece and one one-slot piece. The native disk descriptors fell from 260 to 8. The mixed case copied its DRAM key through real UCX loopback and verified every key and byte. Lean accepted 5,120 disk-only and 640 mixed deliveries for the one-file candidate. [Single-file patch](patches/kvcr-g3-posix-coalesce.patch) · [Lean checker](../DynamoVerification/KvcrPosixCoalesce.lean) · [Disk-only receipt](results/kvcr-g3-posix-coalesce-one-file.json) · [Mixed receipt](results/kvcr-g3-posix-coalesce-mixed.json)
 
 The first version added work to the striped path and its paired p50 increased 8.81% and 17.97%. The one-file version checks file count before scanning slots. Its striped p50 moved +2.27% and −2.35%, with larger swings in stock-only controls. Fragmented and one-slot cases showed no reproducible gain. An injected short file read left an unresolved native transfer and disk claim in both implementations. The existing Rubin vLLM workload uses a single pool size, so the next hardware comparison needs a real adapter with unequal pool sizes and measured dense disk placement. [Initial striped comparison](results/kvcr-g3-posix-coalesce-experimental.json) · [Short-read fault receipt](results/kvcr-posix-short-read.json)
+
+#### SGLang HiCache trailing checkpoints
+
+SGLang can require several recent pages of sliding-window state before it resumes from a cached prefix. The pinned HiCache adapter counts DRAM hits in that window. The native replay made KVCR spill one checkpoint to disk and retain the next in DRAM. Stock HiCache returned no usable boundary. The branch `11c8edb` also accepts committed local disk state and returned boundaries 1 and 2. With a missing middle checkpoint or a peer hint for that checkpoint, the branch returned boundaries 1 and 3. Lean checks the observed tiers and independently evaluates each trailing window.
+
+Using the same HiCache delivery path and two unequal host pool sizes, KVCR submitted **five disk descriptors** before coalescing and **two** after. Both read **20,480 bytes**, returned exact destination bytes, and drained both claims. The replay injects a native POSIX-backed KVCR client under the pinned SGLang methods. Full model serving requires a validated HiCache disk configuration and real host-pool registration alignment on the target machine. [SGLang patch](patches/sglang-kvcr-hicache-g3-checkpoints.patch) · [Native crossover](results/kvcr-hicache-g3-checkpoints.json) · [Lean replay](../DynamoVerification/KvcrHiCacheCheckpoint.lean)
 
 ### Single-descriptor G2 deposits
 

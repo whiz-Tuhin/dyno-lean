@@ -118,6 +118,9 @@ def check_digest(track: str) -> str:
                        "experiments/results/kvcr-g3-posix-coalesce-experimental-raw.json.gz",
                        "experiments/results/kvcr-g3-posix-coalesce-mixed.json",
                        "experiments/results/kvcr-g3-posix-coalesce-mixed-raw.json.gz",
+                       "DynamoVerification/KvcrHiCacheCheckpoint.lean", "experiments/kvcr_hicache_g3_checkpoints.py",
+                       "experiments/patches/sglang-kvcr-hicache-g3-checkpoints.patch",
+                       "experiments/results/kvcr-hicache-g3-checkpoints.json",
                        "experiments/results/kvcr-g3-nvme-depth-ledgers.jsonl.gz", "DynamoVerification/KvcrActiveWake.lean",
                        "experiments/kvcr_active_wake_replay.py", "experiments/kvcr_active_wake_native.py",
                        "experiments/results/kvcr-active-wake-replay.json", "experiments/results/kvcr-active-wake-native.json.gz",
@@ -132,7 +135,9 @@ def check_digest(track: str) -> str:
                        "experiments/results/kvcr-sglang-graph-g3-271461-raw.tar.gz", "DynamoVerification/KvcrG3Returning.lean",
                        "experiments/kvcr_g3_returning_turn.py", "experiments/collect_kvcr_g3_returning.py",
                        "experiments/results/kvcr-g3-returning-turn-271604.json", "experiments/results/kvcr-g3-returning-turn-271604-raw.tar.gz",
-                       "experiments/results/kvcr-g3-loaded-272112.json", "experiments/results/kvcr-g3-loaded-272112-raw.tar.gz"):
+                       "experiments/results/kvcr-g3-loaded-272112.json", "experiments/results/kvcr-g3-loaded-272112-raw.tar.gz",
+                       "experiments/results/kvcr-g3-loaded-batch-invariant-272277.json",
+                       "experiments/results/kvcr-g3-loaded-batch-invariant-272277-raw.tar.gz"):
             digest.update((ROOT / source).read_bytes())
     return digest.hexdigest()
 

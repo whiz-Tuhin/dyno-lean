@@ -1,0 +1,184 @@
+{
+  "kind": "kvcr-hicache-g3-checkpoints",
+  "schemaVersion": 1,
+  "arms": {
+    "stock": {
+      "cases": {
+        "diskThenDram": {
+          "candidate": [
+            1,
+            2
+          ],
+          "stock": [],
+          "tiers": [
+            [
+              "FETCHABLE",
+              "G3"
+            ],
+            [
+              "HIT",
+              "LOCAL_G2"
+            ]
+          ]
+        },
+        "missingCheckpoint": {
+          "candidate": [
+            1,
+            3
+          ],
+          "stock": [
+            3
+          ],
+          "tiers": [
+            [
+              "FETCHABLE",
+              "G3"
+            ],
+            [
+              "MISS",
+              null
+            ],
+            [
+              "HIT",
+              "LOCAL_G2"
+            ]
+          ]
+        },
+        "peerHintOnly": {
+          "candidate": [
+            1,
+            3
+          ],
+          "stock": [
+            3
+          ],
+          "tiers": [
+            [
+              "FETCHABLE",
+              "G3"
+            ],
+            [
+              "FETCHABLE",
+              "REMOTE_G2"
+            ],
+            [
+              "HIT",
+              "LOCAL_G2"
+            ]
+          ]
+        }
+      },
+      "claimsDrained": true,
+      "exactDestination": true,
+      "kind": "kvcr-hicache-g3-checkpoints",
+      "kvcrDiskSource": "dcc57859e23f19a84c461e8639348b56ba12fb551ea43423561bc17dfc3d624a",
+      "nativeSubmissions": [
+        {
+          "filePieces": 5,
+          "memoryPieces": 5
+        }
+      ],
+      "pageBytes": 4096,
+      "readBytes": 20480,
+      "schemaVersion": 1,
+      "sources": {
+        "candidate": "246e3fa3499050a62e586913e1a8488f161b184d46dc4418761e1a0fe88d2083",
+        "stock": "56fa67b8f780b4be8c7155dcfcc3a13dfec3461679e2b58472bfa600c192c918"
+      }
+    },
+    "coalesced": {
+      "cases": {
+        "diskThenDram": {
+          "candidate": [
+            1,
+            2
+          ],
+          "stock": [],
+          "tiers": [
+            [
+              "FETCHABLE",
+              "G3"
+            ],
+            [
+              "HIT",
+              "LOCAL_G2"
+            ]
+          ]
+        },
+        "missingCheckpoint": {
+          "candidate": [
+            1,
+            3
+          ],
+          "stock": [
+            3
+          ],
+          "tiers": [
+            [
+              "FETCHABLE",
+              "G3"
+            ],
+            [
+              "MISS",
+              null
+            ],
+            [
+              "HIT",
+              "LOCAL_G2"
+            ]
+          ]
+        },
+        "peerHintOnly": {
+          "candidate": [
+            1,
+            3
+          ],
+          "stock": [
+            3
+          ],
+          "tiers": [
+            [
+              "FETCHABLE",
+              "G3"
+            ],
+            [
+              "FETCHABLE",
+              "REMOTE_G2"
+            ],
+            [
+              "HIT",
+              "LOCAL_G2"
+            ]
+          ]
+        }
+      },
+      "claimsDrained": true,
+      "exactDestination": true,
+      "kind": "kvcr-hicache-g3-checkpoints",
+      "kvcrDiskSource": "9ae73a1802e398229894b3b5d3164a31006bc843c586010a5a02e96be2641855",
+      "nativeSubmissions": [
+        {
+          "filePieces": 2,
+          "memoryPieces": 2
+        }
+      ],
+      "pageBytes": 4096,
+      "readBytes": 20480,
+      "schemaVersion": 1,
+      "sources": {
+        "candidate": "246e3fa3499050a62e586913e1a8488f161b184d46dc4418761e1a0fe88d2083",
+        "stock": "56fa67b8f780b4be8c7155dcfcc3a13dfec3461679e2b58472bfa600c192c918"
+      }
+    }
+  },
+  "leanVerdict": {
+    "details": {
+      "casesPerArm": 3,
+      "diskPiecesDeliveredPerArm": 2
+    },
+    "reason": "Native HiCache checkpoints and disk delivery match",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

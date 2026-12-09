@@ -376,6 +376,16 @@ def kvcr_failover_snapshot() -> dict | None:
                           "note": "Four dense disk keys and one DRAM key. The candidate sent 8 disk descriptors instead of 260. "
                                   "Serving qualification needs a model with unequal KV pool sizes.",
                           **recorded_receipt(coalesce_name)})
+    hicache_name = "kvcr-hicache-g3-checkpoints.json"
+    hicache = campaign_dashboard.read_json(campaign_dashboard.RESULTS / hicache_name)
+    if hicache.get("leanVerdict", {}).get("status") == "accepted":
+        stock, coalesced = (hicache["arms"][arm]["nativeSubmissions"][0]["filePieces"]
+                            for arm in ("stock", "coalesced"))
+        followups.append({"title": "SGLang HiCache disk checkpoints", "stage": "Native disk descriptors in one joined read",
+                          "unit": "descriptors", "stock": stock, "candidate": coalesced,
+                          "change": (coalesced / stock - 1) * 100,
+                          "note": "Both arms returned the exact host bytes. Lean checked local checkpoints and peer hints.",
+                          **recorded_receipt(hicache_name)})
     batched_nvme_name = "kvcr-g3-batched-nvme.json"
     batched_nvme = campaign_dashboard.read_json(campaign_dashboard.RESULTS / batched_nvme_name)
     if batched_nvme.get("kind") == "kvcr-g3-batched-nvme" and batched_nvme.get("verified"):
@@ -1310,6 +1320,10 @@ def snapshot(state: Path) -> dict:
                 for phase, values in phases.items()} for metric, phases in pair["p95ChangeMs"].items()}
             name = f"{prefix}pair-{'-'.join(pair['jobs'])}.json"
             receipt = recorded_receipt(name)
+            if receipt and "guardedArms" in summary.get("decodeGraph", {}):
+                # Detailed per-arm observations live in the linked checked receipt.
+                summary["decodeGraph"] = {key: value for key, value in summary["decodeGraph"].items()
+                                          if key != "guardedArms"}
             if receipt and "shuffledArrivalTtftCrossings" in summary:
                 # Keep per-offer predecessor evidence in the linked benchmark receipt.
                 summary["shuffledArrivalTtftCrossings"] = {
@@ -2370,8 +2384,16 @@ def snapshot(state: Path) -> dict:
                 and hashlib.sha256(path.read_bytes()).hexdigest() == descriptor.get("resultSha256")):
             measured = campaign_dashboard.read_json(path)
             if measured["status"] == "qualified":
-                deltas = [row["delta"]["goodputPerAllocatedGpuSecond"] for row in measured["comparisons"]["pairs"]]
-                status = "Paired on-time goodput change per allocated GPU-second · " + " · ".join(f"{value:+.2f}" for value in deltas)
+                comparisons = measured["comparisons"]
+                paired_metrics = []
+                for pair in comparisons["pairs"]:
+                    before, after = (comparisons["rounds"][pair[key] - 1]
+                                     for key in ("referenceRound", "candidateRound"))
+                    stock, skip = (arm["goodputPerAllocatedGpuSecond"] for arm in (before, after))
+                    paired_metrics.append(f"{stock:.2f} → {skip:.2f}")
+                status = "On-time goodput per allocated GPU-second · " + " · ".join(paired_metrics)
+                if measured["leanVerdict"]["details"]["goodputGainBeyondControlDrift"]:
+                    status += " · gain passed Lean and stock drift checks"
             elif measured["status"] == "diagnostic":
                 comparisons = measured["comparisons"]
                 pairs = comparisons["pairs"]

@@ -1,0 +1,50 @@
+From 11c8edbd3c2b24401835a096a80b170d49ff2d8c Mon Sep 17 00:00:00 2001
+From: whiz-Tuhin <15214065+whiz-Tuhin@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 10:13:14 -0800
+Subject: [PATCH] Count committed KVCR disk checkpoints in HiCache trailing
+ windows
+
+---
+ .../srt/mem_cache/storage/kvcr/kvcr_store.py      | 15 ++++++++++++---
+ 1 file changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/python/sglang/srt/mem_cache/storage/kvcr/kvcr_store.py b/python/sglang/srt/mem_cache/storage/kvcr/kvcr_store.py
+index 70c1be0..4835db4 100644
+--- a/python/sglang/srt/mem_cache/storage/kvcr/kvcr_store.py
++++ b/python/sglang/srt/mem_cache/storage/kvcr/kvcr_store.py
+@@ -1022,7 +1022,7 @@ class KVCRStore(HiCacheStorage):
+         return self._io(transfers, is_set=True, extra_info=extra_info)
+
+     def batch_exists_v2(self, keys, pool_transfers=None, extra_info=None):
+-        from kvcr.types import QueryStatus
++        from kvcr.types import CacheTier, QueryStatus
+
+         required = list(pool_transfers or [])
+         if str(PoolName.KV) in self._layouts:
+@@ -1071,7 +1071,8 @@ class KVCRStore(HiCacheStorage):
+             trailing = None
+             # FETCHABLE only means a router hint named the logical page; it
+             # does not prove the peer holds this pool's checkpoint. A resume
+-            # boundary needs that state, so trailing pools count local hits.
++            # boundary needs that state, so trailing pools count only a
++            # local hit or a committed disk entry.
+             accepted = (QueryStatus.HIT, QueryStatus.FETCHABLE)
+             if transfer.hit_policy == PoolHitPolicy.TRAILING_PAGES:
+                 trailing = max(1, len(transfer.keys or []))
+@@ -1081,7 +1082,15 @@ class KVCRStore(HiCacheStorage):
+             exists = (
+                 [True] * len(keys)
+                 if status is None
+-                else [s in accepted for s, _ in status]
++                else [
++                    s in accepted
++                    or (
++                        trailing is not None
++                        and s is QueryStatus.FETCHABLE
++                        and tier is CacheTier.G3
++                    )
++                    for s, tier in status
++                ]
+             )
+             valid = resume_boundaries(exists, trailing=trailing)
+             hits[str(transfer.name)] = max(valid, default=0)
