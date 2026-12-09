@@ -47,6 +47,10 @@ def check_capture(files, runtime, input_digest, job_id):
             or files["image-sha256.txt"].decode().strip() != runtime["imageSha256"]
             or json.loads(files["probe.json"]) != runtime["observations"][ARMS[0]]):
         raise ValueError("The calibration used a different stage or nonqualified runtime")
+    [assembler] = [line.split()[0] for line in files["inputs.sha256"].decode().splitlines()
+                   if line.split()[1] == "./runner/toolchain/ptxas"]
+    if files["ptxas.sha256"].decode().split()[0] != assembler or not files["ptxas-probe.cubin"].startswith(b"\x7fELF"):
+        raise ValueError("Native SM107a assembler proof does not match the sealed toolkit")
     results = {}
     controls = []
     for profile, capacity in SLOTS.items():
@@ -77,6 +81,7 @@ def check_capture(files, runtime, input_digest, job_id):
         raise ValueError("Runs differ in model output, prompt ledger, or non-G2 connector settings")
     return {"schemaVersion": 1, "kind": TRACKER, "slurmJobId": job_id, "runtimeJobId": runtime["slurmJobId"],
             "imageSha256": runtime["imageSha256"], "inputManifestSha256": input_digest,
+            "assemblerSha256": assembler, "assemblerVersion": files["ptxas-version.txt"].decode().strip(),
             "measuredOffersPerProfile": MEASURED, "warmupOffersPerProfile": WARMUP,
             "profiles": results, "qualified": all(row["verdict"]["status"] == "accepted" for row in results.values())}
 
@@ -104,7 +109,8 @@ def collect(state):
     if status in TERMINAL:
         if status == "COMPLETED" and code == "0:0":
             location = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-calibration-{digest[:12]}/calibration-{job_id}"
-            names = ["inputs.sha256", "image-sha256.txt", "probe.json", *(f"{profile}/{file}" for profile in SLOTS for file in FILES)]
+            names = ["inputs.sha256", "image-sha256.txt", "probe.json", "ptxas.sha256", "ptxas-version.txt",
+                     "ptxas-probe.cubin", *(f"{profile}/{file}" for profile in SLOTS for file in FILES)]
             raw = subprocess.check_output([*SSH, f"cd {location} && tar cf - {' '.join(names)}"], timeout=30)
             with tarfile.open(fileobj=BytesIO(raw), mode="r:") as archive:
                 files = {}
