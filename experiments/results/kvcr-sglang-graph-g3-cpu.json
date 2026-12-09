@@ -1,0 +1,272 @@
+{
+  "kind": "kvcr-sglang-graph-g3",
+  "schemaVersion": 1,
+  "sglangRevision": "36161d7ed684de5fbbb534db4797cbe4701e24c8",
+  "pageBytes": 4096,
+  "keys": 8,
+  "layers": 16,
+  "observedLayers": [
+    0,
+    1,
+    15
+  ],
+  "mode": "cpu-source-fixture",
+  "sources": {
+    "stock-pool.py": "6526ff98e8cdfdcc73941a684b42b0e6a8b8c416369bf01214665999a9f44657",
+    "stock-counter.py": "ae09f592985e73bdbf4c10d97054ef21ebdc4f3f2da239018b0597fbb9206a73",
+    "stock-runner.py": "85a1d9eaa78ab6b224cf24a8a9b7dd6f17eb725438a0ffae38ac36b07cba076f",
+    "candidate-counter.py": "136a619194a6d6cd2f6faae5a5c2ca272526906781499d770e6c5a0bf2c78997",
+    "candidate-runner.py": "9638b76e0b2cdc355e995579b48ab8ab0f2d601d1a2ee908628a6cee18fcf2d1"
+  },
+  "rows": [
+    {
+      "implementation": "stock",
+      "case": "full-last-first",
+      "initiallyReady": [
+        15
+      ],
+      "completionOrder": [
+        15,
+        0,
+        1
+      ],
+      "waitedLayers": [
+        15
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "2d864c0b789a43214eee8524d3182075125e5ca2cd527f3582ec87ffd94076bc",
+        "2d864c0b789a43214eee8524d3182075125e5ca2cd527f3582ec87ffd94076bc",
+        "a0663add55d5da209b4dd2a8b000d66d8a0c999875841c23c9843e049a757548"
+      ],
+      "nativeReads": []
+    },
+    {
+      "implementation": "stock",
+      "case": "external-last-first",
+      "initiallyReady": [
+        15
+      ],
+      "completionOrder": [
+        15,
+        0,
+        1
+      ],
+      "waitedLayers": [
+        15
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "2d864c0b789a43214eee8524d3182075125e5ca2cd527f3582ec87ffd94076bc",
+        "2d864c0b789a43214eee8524d3182075125e5ca2cd527f3582ec87ffd94076bc",
+        "a0663add55d5da209b4dd2a8b000d66d8a0c999875841c23c9843e049a757548"
+      ],
+      "nativeReads": []
+    },
+    {
+      "implementation": "stock",
+      "case": "full-in-order",
+      "initiallyReady": [
+        0,
+        1,
+        15
+      ],
+      "completionOrder": [
+        0,
+        1,
+        15
+      ],
+      "waitedLayers": [
+        15
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "5653a0fe4088b21c2d630fde39b697b8b2462c6163d98e2b5ea7754ba55bd79d",
+        "abc1a7ff9ba7eb6b48e7618ad814c944914f11f413b2fcfe9921b65a453087ce",
+        "a0663add55d5da209b4dd2a8b000d66d8a0c999875841c23c9843e049a757548"
+      ],
+      "nativeReads": []
+    },
+    {
+      "implementation": "stock",
+      "case": "eager-head-first",
+      "initiallyReady": [
+        0
+      ],
+      "completionOrder": [
+        0,
+        1,
+        15
+      ],
+      "waitedLayers": [
+        0
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "5653a0fe4088b21c2d630fde39b697b8b2462c6163d98e2b5ea7754ba55bd79d"
+      ],
+      "nativeReads": []
+    },
+    {
+      "implementation": "candidate",
+      "case": "full-last-first",
+      "initiallyReady": [
+        15
+      ],
+      "completionOrder": [
+        15,
+        0,
+        1
+      ],
+      "waitedLayers": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "firstEvent": "parked",
+      "landed": true,
+      "snapshotSha256": [
+        "5653a0fe4088b21c2d630fde39b697b8b2462c6163d98e2b5ea7754ba55bd79d",
+        "abc1a7ff9ba7eb6b48e7618ad814c944914f11f413b2fcfe9921b65a453087ce",
+        "a0663add55d5da209b4dd2a8b000d66d8a0c999875841c23c9843e049a757548"
+      ],
+      "nativeReads": []
+    },
+    {
+      "implementation": "candidate",
+      "case": "external-last-first",
+      "initiallyReady": [
+        15
+      ],
+      "completionOrder": [
+        15,
+        0,
+        1
+      ],
+      "waitedLayers": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "firstEvent": "parked",
+      "landed": true,
+      "snapshotSha256": [
+        "5653a0fe4088b21c2d630fde39b697b8b2462c6163d98e2b5ea7754ba55bd79d",
+        "abc1a7ff9ba7eb6b48e7618ad814c944914f11f413b2fcfe9921b65a453087ce",
+        "a0663add55d5da209b4dd2a8b000d66d8a0c999875841c23c9843e049a757548"
+      ],
+      "nativeReads": []
+    },
+    {
+      "implementation": "candidate",
+      "case": "full-in-order",
+      "initiallyReady": [
+        0,
+        1,
+        15
+      ],
+      "completionOrder": [
+        0,
+        1,
+        15
+      ],
+      "waitedLayers": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "5653a0fe4088b21c2d630fde39b697b8b2462c6163d98e2b5ea7754ba55bd79d",
+        "abc1a7ff9ba7eb6b48e7618ad814c944914f11f413b2fcfe9921b65a453087ce",
+        "a0663add55d5da209b4dd2a8b000d66d8a0c999875841c23c9843e049a757548"
+      ],
+      "nativeReads": []
+    },
+    {
+      "implementation": "candidate",
+      "case": "eager-head-first",
+      "initiallyReady": [
+        0
+      ],
+      "completionOrder": [
+        0,
+        1,
+        15
+      ],
+      "waitedLayers": [
+        0
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "5653a0fe4088b21c2d630fde39b697b8b2462c6163d98e2b5ea7754ba55bd79d"
+      ],
+      "nativeReads": []
+    }
+  ],
+  "phase": "complete",
+  "status": "qualified",
+  "leanVerdict": {
+    "details": {
+      "candidatePrematureReadArms": 0,
+      "checkedArms": 8,
+      "nativeCudaGraph": false,
+      "stockPrematureReadArms": 2
+    },
+    "reason": "independent_last_layer_readiness_does_not_cover_full_graph_reads",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "candidateRevision": "e6fa762901580c34233ce5d4ab7b854929ea7aae",
+  "negativeControls": {
+    "earlyCandidateGraph": "graph_did_not_wait_for_the_expected_layer_set",
+    "wrongSnapshot": "graph_snapshot_or_final_load_outcome_differs_from_the_expected_layer_bytes",
+    "wrongDiskOrder": "graph_comparison_did_not_execute_the_pinned_load_order"
+  }
+}

@@ -7,7 +7,7 @@ expected=${2:?packet manifest SHA256}
 runtime=${3:?checked Rhea preflight output directory}
 image_sha=${4:?checked squashfs SHA256}
 mode=${5:-gds}
-case "$mode" in gds|staged|batched) ;; *) exit 2 ;; esac
+case "$mode" in gds|staged|batched|graph) ;; *) exit 2 ;; esac
 image="$runtime/vllm-v035-arm64.sqsh"
 test "$(uname -m)" = aarch64
 test "$(sha256sum "$stage/inputs.sha256" | cut -d' ' -f1)" = "$expected"
@@ -32,6 +32,10 @@ srun --nodes=1 --ntasks=1 --mpi=none --container-image="$image" --no-container-m
     --container-mounts="$stage:/stage:ro,$runtime:/runtime:ro,$scratch:/scratch:rw,$output:/output:rw" bash -se -- "$mode" <<'RUN' || status=$?
 set -euo pipefail
 export CUDA_VISIBLE_DEVICES=0 PYTHONPATH=/runtime/overlay/stock:/runtime/overlay/common
+if [[ "$1" == graph ]]; then
+    export UCX_TLS=self,tcp,cuda_copy UCX_NET_DEVICES=lo
+    exec python3 -B /stage/sglang_graph_g3.py --gpu --sources /stage --output /output/graph-result.json
+fi
 if [[ "$1" == staged || "$1" == batched ]]; then
     export UCX_TLS=self,tcp,cuda_copy UCX_NET_DEVICES=lo DYNOLEAN_STAGING_POLICIES="$1"
     exec python3 -B /stage/g3_staged_crossover.py

@@ -36,6 +36,7 @@ from .collect_kvcr_rubin_staged import (
     BATCHED as KVCR_RUBIN_BATCHED, BATCHED_TRACKER as KVCR_RUBIN_BATCHED_TRACKER,
     KIND as KVCR_RUBIN_STAGED, TRACKER as KVCR_RUBIN_STAGED_TRACKER,
 )
+from .collect_kvcr_sglang_graph import KIND as KVCR_SGLANG_GRAPH, TRACKER as KVCR_SGLANG_GRAPH_TRACKER
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING
 from .kvcr_loaded_restore import RATES as KVCR_LOAD_RATES
 
@@ -206,6 +207,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups[KVCR_RUBIN_GDS] = [KVCR_RUBIN_GDS]
     groups[KVCR_RUBIN_STAGED] = [KVCR_RUBIN_STAGED]
     groups[KVCR_RUBIN_BATCHED] = [KVCR_RUBIN_BATCHED, KVCR_RUBIN_BATCHED_REPEAT]
+    groups[KVCR_SGLANG_GRAPH] = [KVCR_SGLANG_GRAPH]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -376,7 +378,7 @@ def review_inputs(state: Path) -> list[Path]:
                     "kvcr-loaded-primary-capacity-*.json", "kvcr-loaded-response-diagnostic-*.json",
                     f"{KVCR_PROMOTION_TRACE}-*.json", f"{KVCR_BUDGET}-*.json", f"{KVCR_OUTPUT_ISOLATION}-*.json",
                     f"{KVCR_RUBIN_GDS}-*.json", f"{KVCR_RUBIN_STAGED}-*.json", f"{KVCR_RUBIN_BATCHED}-*.json",
-                    "kvcr-g3-batched-slots.json"):
+                    "kvcr-g3-batched-slots.json", f"{KVCR_SGLANG_GRAPH}-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
@@ -460,7 +462,8 @@ def review_inputs(state: Path) -> list[Path]:
             hardware.append(path)
     for kind, tracker in ((KVCR_RUBIN_GDS, KVCR_RUBIN_GDS_TRACKER), (KVCR_RUBIN_STAGED, KVCR_RUBIN_STAGED_TRACKER),
                           (KVCR_RUBIN_BATCHED, KVCR_RUBIN_BATCHED_TRACKER),
-                          (KVCR_RUBIN_BATCHED_REPEAT, KVCR_RUBIN_BATCHED_REPEAT_TRACKER)):
+                          (KVCR_RUBIN_BATCHED_REPEAT, KVCR_RUBIN_BATCHED_REPEAT_TRACKER),
+                          (KVCR_SGLANG_GRAPH, KVCR_SGLANG_GRAPH_TRACKER)):
         storage = campaign_loop.campaign_serving.read(state / tracker)
         job_id = str(storage.get("jobId", ""))
         if storage.get("collection") in {"checked", "unqualified"} and job_id.isdecimal():
@@ -589,6 +592,10 @@ def receipt_summary(path: Path) -> dict:
                        pairedChanges=[{"comparison": run["comparison"], "cpu": run["cpu"],
                                        "changePct": {name: metrics["pairedMedianPct"] for name, metrics in run["summary"].items()}}
                                       for run in record["crossovers"]])
+    if record.get("kind") == KVCR_SGLANG_GRAPH:
+        summary.update(scope=record["mode"], leanVerdict=record.get("leanVerdict"), sglangRevision=record["sglangRevision"],
+                       outcomes=[{key: row[key] for key in ("case", "implementation", "firstEvent", "landed")}
+                                 for row in record.get("rows", ())])
     if record.get("kind") == "kvcr-g3-nvme-concurrency":
         summary.update(scope=record["scope"], verifiedDeliveries=record["verifiedDeliveries"],
                        physicalReadBytes=record["physicalReadBytes"],

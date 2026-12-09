@@ -55,6 +55,7 @@ from .collect_kvcr_rubin_staged import (
     KIND as KVCR_RUBIN_STAGED, TRACKER as KVCR_RUBIN_STAGED_TRACKER,
     collect as collect_kvcr_rubin_staged, collect_batched as collect_kvcr_rubin_batched,
 )
+from .collect_kvcr_sglang_graph import KIND as KVCR_SGLANG_GRAPH, TRACKER as KVCR_SGLANG_GRAPH_TRACKER, collect as collect_kvcr_sglang_graph
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
@@ -2282,6 +2283,20 @@ def snapshot(state: Path) -> dict:
                     status = f"Unqualified GDS preflight at {receipt['phase']}"
         hardware_checks.append({"title": "Rubin KVCR sparse SSD-to-GPU read probe", **gds, "status": status,
                                 **recorded_receipt(f"{KVCR_RUBIN_GDS}-{gds['jobId']}.json")})
+    if graph := cluster_job(state, KVCR_SGLANG_GRAPH_TRACKER):
+        descriptor = campaign_dashboard.read_json(state / KVCR_SGLANG_GRAPH_TRACKER)
+        path = state / KVCR_SGLANG_GRAPH / graph["jobId"] / "result.json"
+        status = f"Rhea {graph['state']} · pinned SGLang graph layer waits and KVCR disk reads"
+        if (descriptor.get("collection") == "checked" and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == descriptor.get("resultSha256")):
+            verdict = campaign_dashboard.read_json(path)["leanVerdict"]["details"]
+            status = (f"CUDA graph read pending layers in {verdict['stockPrematureReadArms']} stock arms and "
+                      f"{verdict['candidatePrematureReadArms']} fixed arms · eager first-layer read preserved")
+        elif descriptor.get("collection") in ("unqualified", "job_failed"):
+            status = "Native graph reproducer unqualified · see checked CPU source replay"
+        receipt = recorded_receipt(f"{KVCR_SGLANG_GRAPH}-{graph['jobId']}.json")
+        hardware_checks.append({"title": "SGLang KVCR graph waits for out-of-order layers", **graph, "status": status,
+                                **(receipt or recorded_receipt(f"{KVCR_SGLANG_GRAPH}-cpu.json"))})
     for tracker, kind, comparison, title in (
         (KVCR_RUBIN_STAGED_TRACKER, KVCR_RUBIN_STAGED, "AB", "Rubin KVCR host-staged SSD to CUDA"),
         (KVCR_RUBIN_BATCHED_TRACKER, KVCR_RUBIN_BATCHED, "AC", "Rubin KVCR early layer with batched tail"),
@@ -2645,6 +2660,7 @@ def main() -> None:
                          partial(collect_kvcr_loaded, rate=rate, drained=True, budget=True)) for rate in KVCR_LOAD_RATES),
                       ("KVCR promotion trace", collect_kvcr_promotion_trace),
                       ("KVCR output isolation", collect_kvcr_output_isolation), ("Rubin KVCR GDS", collect_kvcr_rubin_gds),
+                      ("Rubin SGLang graph G3", collect_kvcr_sglang_graph),
                       ("Rubin KVCR staged CUDA", collect_kvcr_rubin_staged),
                       ("Rubin KVCR batched tail CUDA", collect_kvcr_rubin_batched),
                       ("Rubin KVCR batched tail repeat", partial(collect_kvcr_rubin_batched, kind=KVCR_RUBIN_BATCHED_REPEAT)),

@@ -1,0 +1,392 @@
+{
+  "kind": "kvcr-sglang-graph-g3",
+  "schemaVersion": 1,
+  "sglangRevision": "36161d7ed684de5fbbb534db4797cbe4701e24c8",
+  "pageBytes": 65536,
+  "keys": 8,
+  "layers": 16,
+  "observedLayers": [
+    0,
+    1,
+    15
+  ],
+  "mode": "native-posix-cuda-graph",
+  "sources": {
+    "stock-pool.py": "6526ff98e8cdfdcc73941a684b42b0e6a8b8c416369bf01214665999a9f44657",
+    "stock-counter.py": "ae09f592985e73bdbf4c10d97054ef21ebdc4f3f2da239018b0597fbb9206a73",
+    "stock-runner.py": "85a1d9eaa78ab6b224cf24a8a9b7dd6f17eb725438a0ffae38ac36b07cba076f",
+    "candidate-counter.py": "136a619194a6d6cd2f6faae5a5c2ca272526906781499d770e6c5a0bf2c78997",
+    "candidate-runner.py": "9638b76e0b2cdc355e995579b48ab8ab0f2d601d1a2ee908628a6cee18fcf2d1"
+  },
+  "rows": [
+    {
+      "implementation": "stock",
+      "case": "full-last-first",
+      "initiallyReady": [
+        15
+      ],
+      "completionOrder": [
+        15,
+        0,
+        1
+      ],
+      "waitedLayers": [
+        15
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "043e238a765f7cfbc62596a50e53c8ffb6b188a99357b0ebede251725d67589f",
+        "043e238a765f7cfbc62596a50e53c8ffb6b188a99357b0ebede251725d67589f",
+        "fddcfa1c3d7a0edf1d7496db35fb2a9f59e60b12c733e375b8a6834d4e7e3c7c"
+      ],
+      "nativeReads": [
+        {
+          "layers": [
+            15
+          ],
+          "fileBytes": 524288
+        },
+        {
+          "layers": [
+            0,
+            1
+          ],
+          "fileBytes": 1048576
+        }
+      ]
+    },
+    {
+      "implementation": "stock",
+      "case": "external-last-first",
+      "initiallyReady": [
+        15
+      ],
+      "completionOrder": [
+        15,
+        0,
+        1
+      ],
+      "waitedLayers": [
+        15
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "043e238a765f7cfbc62596a50e53c8ffb6b188a99357b0ebede251725d67589f",
+        "043e238a765f7cfbc62596a50e53c8ffb6b188a99357b0ebede251725d67589f",
+        "fddcfa1c3d7a0edf1d7496db35fb2a9f59e60b12c733e375b8a6834d4e7e3c7c"
+      ],
+      "nativeReads": [
+        {
+          "layers": [
+            15
+          ],
+          "fileBytes": 524288
+        },
+        {
+          "layers": [
+            0,
+            1
+          ],
+          "fileBytes": 1048576
+        }
+      ]
+    },
+    {
+      "implementation": "stock",
+      "case": "full-in-order",
+      "initiallyReady": [
+        0,
+        1,
+        15
+      ],
+      "completionOrder": [
+        0,
+        1,
+        15
+      ],
+      "waitedLayers": [
+        15
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "32320be5917054ddb52bcdc029540f6b06a6b6d94d241fb089a7edd23fba9f9f",
+        "8125808d4d06224ea75e6e501f4967f9f8928cb4e3be465d54f8548238d7e72e",
+        "fddcfa1c3d7a0edf1d7496db35fb2a9f59e60b12c733e375b8a6834d4e7e3c7c"
+      ],
+      "nativeReads": [
+        {
+          "layers": [
+            0,
+            1,
+            15
+          ],
+          "fileBytes": 1572864
+        }
+      ]
+    },
+    {
+      "implementation": "stock",
+      "case": "eager-head-first",
+      "initiallyReady": [
+        0
+      ],
+      "completionOrder": [
+        0,
+        1,
+        15
+      ],
+      "waitedLayers": [
+        0
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "32320be5917054ddb52bcdc029540f6b06a6b6d94d241fb089a7edd23fba9f9f"
+      ],
+      "nativeReads": [
+        {
+          "layers": [
+            0
+          ],
+          "fileBytes": 524288
+        },
+        {
+          "layers": [
+            1,
+            15
+          ],
+          "fileBytes": 1048576
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "case": "full-last-first",
+      "initiallyReady": [
+        15
+      ],
+      "completionOrder": [
+        15,
+        0,
+        1
+      ],
+      "waitedLayers": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "firstEvent": "parked",
+      "landed": true,
+      "snapshotSha256": [
+        "32320be5917054ddb52bcdc029540f6b06a6b6d94d241fb089a7edd23fba9f9f",
+        "8125808d4d06224ea75e6e501f4967f9f8928cb4e3be465d54f8548238d7e72e",
+        "fddcfa1c3d7a0edf1d7496db35fb2a9f59e60b12c733e375b8a6834d4e7e3c7c"
+      ],
+      "nativeReads": [
+        {
+          "layers": [
+            15
+          ],
+          "fileBytes": 524288
+        },
+        {
+          "layers": [
+            0,
+            1
+          ],
+          "fileBytes": 1048576
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "case": "external-last-first",
+      "initiallyReady": [
+        15
+      ],
+      "completionOrder": [
+        15,
+        0,
+        1
+      ],
+      "waitedLayers": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "firstEvent": "parked",
+      "landed": true,
+      "snapshotSha256": [
+        "32320be5917054ddb52bcdc029540f6b06a6b6d94d241fb089a7edd23fba9f9f",
+        "8125808d4d06224ea75e6e501f4967f9f8928cb4e3be465d54f8548238d7e72e",
+        "fddcfa1c3d7a0edf1d7496db35fb2a9f59e60b12c733e375b8a6834d4e7e3c7c"
+      ],
+      "nativeReads": [
+        {
+          "layers": [
+            15
+          ],
+          "fileBytes": 524288
+        },
+        {
+          "layers": [
+            0,
+            1
+          ],
+          "fileBytes": 1048576
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "case": "full-in-order",
+      "initiallyReady": [
+        0,
+        1,
+        15
+      ],
+      "completionOrder": [
+        0,
+        1,
+        15
+      ],
+      "waitedLayers": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "32320be5917054ddb52bcdc029540f6b06a6b6d94d241fb089a7edd23fba9f9f",
+        "8125808d4d06224ea75e6e501f4967f9f8928cb4e3be465d54f8548238d7e72e",
+        "fddcfa1c3d7a0edf1d7496db35fb2a9f59e60b12c733e375b8a6834d4e7e3c7c"
+      ],
+      "nativeReads": [
+        {
+          "layers": [
+            0,
+            1,
+            15
+          ],
+          "fileBytes": 1572864
+        }
+      ]
+    },
+    {
+      "implementation": "candidate",
+      "case": "eager-head-first",
+      "initiallyReady": [
+        0
+      ],
+      "completionOrder": [
+        0,
+        1,
+        15
+      ],
+      "waitedLayers": [
+        0
+      ],
+      "firstEvent": "captured",
+      "landed": true,
+      "snapshotSha256": [
+        "32320be5917054ddb52bcdc029540f6b06a6b6d94d241fb089a7edd23fba9f9f"
+      ],
+      "nativeReads": [
+        {
+          "layers": [
+            0
+          ],
+          "fileBytes": 524288
+        },
+        {
+          "layers": [
+            1,
+            15
+          ],
+          "fileBytes": 1048576
+        }
+      ]
+    }
+  ],
+  "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f",
+  "device": "NVIDIA VR NVL72",
+  "capability": [
+    10,
+    7
+  ],
+  "architecture": "aarch64",
+  "nixlVersion": "1.5.2",
+  "kvcrVersion": "0.3.0",
+  "ucxTls": "self,tcp,cuda_copy",
+  "jobId": "271461",
+  "phase": "complete",
+  "status": "qualified",
+  "leanVerdict": {
+    "details": {
+      "candidatePrematureReadArms": 0,
+      "checkedArms": 8,
+      "nativeCudaGraph": true,
+      "stockPrematureReadArms": 2
+    },
+    "reason": "independent_last_layer_readiness_does_not_cover_full_graph_reads",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "filesystem": "lustre",
+  "rawArchive": "kvcr-sglang-graph-g3-271461-raw.tar.gz",
+  "rawSha256": "779a6a358412226dfcc3491f9572a31b2b59f419bd9440217a72bf3f5b423a9a",
+  "candidateRevision": "e6fa762901580c34233ce5d4ab7b854929ea7aae",
+  "inputManifestSha256": "7e588fd89f150e9f9d62baa64b27a7277eea5f79f8b293af320fca7670b352ac",
+  "clusterJob": {
+    "state": "COMPLETED",
+    "exitCode": "0:0",
+    "cluster": "rhea",
+    "account": "coreai_comparch_inferencex",
+    "partition": "backfill",
+    "node": "rhea0123"
+  }
+}

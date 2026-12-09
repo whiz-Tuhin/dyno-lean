@@ -491,6 +491,8 @@ Think of KVCR's disk tier as keeping an earlier request's attention data for eac
 
 **What Lean contributed.** A pinned host buffer is temporary storage the GPU can read directly. If KVCR writes a new layer into that buffer while the GPU is still copying the previous layer, the GPU can get the wrong bytes. Lean checks that disk completion was observed before the GPU copy was issued, and that CUDA completion was observed before the staging slot was released. For the two-read plan it also checks that the two operations use separate buffer spans and that the tail was posted before the first completion was observed. The native benchmark supplies the times and checks the finished GPU bytes. [Lean checker](DynamoVerification/KvcrStagedGpu.lean) · [Native result](experiments/results/kvcr-rubin-g3-batched-271291.json)
 
+**What the engine can use.** An eager forward can wait for each layer as it reaches it. A full CUDA graph can jump straight to GPU reads without passing through those Python wait points. On Rubin, we made the final layer arrive first and replayed a small captured graph through SGLang's wait method. It read two old buffers before they were replaced. The fix waits for every independent layer before starting the graph, while the eager read can still use layer zero as soon as it arrives. [SGLang experiment and Lean proof](experiments/KVCR-CAMPAIGN.md#sglang-must-wait-for-every-layer-before-full-graph-replay)
+
 **Try it.** A layer arrives from disk at 2 ms and its GPU copy completes at 4 ms. The staging slot is given to another read at 3 ms. The next read finishes at 5 ms. Why should the checker reject the trace?
 
 <details>

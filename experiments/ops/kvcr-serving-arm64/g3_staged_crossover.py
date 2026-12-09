@@ -1,7 +1,7 @@
 """Time KVCR POSIX staging policies to real CUDA buffers."""
 
 from collections import deque
-from contextlib import closing
+from contextlib import closing, contextmanager
 import ctypes
 import fcntl
 import hashlib
@@ -120,16 +120,14 @@ def transfer(api, torch, keys, labels, host, gpu, plan, requested):
             "layers": sorted(layers, key=lambda layer: layer["layer"])}
 
 
-def trial(torch, host, gpu, source_file, payload, plan, requested):
+@contextmanager
+def disk_fixture(host, source_file, payload):
     from kvcr import KVCR, KVCRBindings
     from kvcr.config import G3Options, KVCRBackendConfigs, KVCRConfig, LocalDramOptions
     from kvcr.types import BlockKey, RegionDescriptor
 
     keys = tuple(BlockKey((key + 1).to_bytes(2, "big")) for key in range(KEYS))
     labels = tuple(f"p:l{layer}" for layer in range(LAYERS))
-    host.fill_(255)
-    gpu.fill_(255)
-    torch.cuda.synchronize()
     with mmap.mmap(-1, PAGE) as local:
         with closing(KVCR(
             KVCRConfig(nixl_agent_name=OWNER, pool_layouts=[("p", PAGE)], nixl_listen_port=0),
@@ -140,12 +138,20 @@ def trial(torch, host, gpu, source_file, payload, plan, requested):
                                g3=G3Options(paths=(source_file,), capacity_bytes_per_file=KEYS * LAYERS * PAGE, backend="POSIX")),
         )) as api:
             records = initialize(api, keys, labels, payload)
-            try:
-                observed = transfer(api, torch, keys, labels, host, gpu, plan, requested)
-            finally:
-                torch.cuda.synchronize()
+            yield api, keys, labels
             if any(row.g3.claim_count or row.local_dram is not None for row in records.values()):
                 raise ValueError("The timed path leaked a G3 claim or silently filled G2")
+
+
+def trial(torch, host, gpu, source_file, payload, plan, requested):
+    host.fill_(255)
+    gpu.fill_(255)
+    torch.cuda.synchronize()
+    with disk_fixture(host, source_file, payload) as (api, keys, labels):
+        try:
+            observed = transfer(api, torch, keys, labels, host, gpu, plan, requested)
+        finally:
+            torch.cuda.synchronize()
     actual = gpu.cpu().numpy().tobytes()
     expected = b"".join(payload[:requested]) + b"\xff" * ((LAYERS - requested) * LAYER_BYTES)
     if actual != expected:
