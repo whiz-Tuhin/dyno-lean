@@ -517,6 +517,23 @@ flowchart LR
 
 **Try it.** Copy the inner `receipt` from the tracker comparison. In a recovered case, change `tracked` from `[1, 0]` to `[2, 0]` and keep `sent` as `[[1, 0]]`. Run `dyno-lean check-affinity-home-tracking` on the copy. The checker rejects the same mismatch that the old serving path produced.
 
+### Can the queue change while the network sets up the response?
+
+Dynamo does several things after selecting a worker. It creates a place for the worker's response to arrive, ties that response to the worker, and then sends the request. Setting up the response can yield to other work. We exercised the actual router and TCP response path and drained home in that interval. In both fresh starts, the request went to the peer using the original booking, even though home had become idle. The two workers still had the same cached prefix. This is a routing regression reproduced with scripted worker responses. Its frequency and latency impact in live serving remain open. [Native receipt](experiments/results/deepseek-v41-affinity-transport-boundary.json)
+
+```mermaid
+sequenceDiagram
+    participant R as Dynamo router
+    participant T as Response transport
+    participant P as Peer worker
+    R->>R: Book peer and confirm home is busy
+    R->>T: Associate the response stream with peer
+    Note over R,T: Home finishes its last request
+    T->>P: Send using the existing peer booking
+```
+
+**What Lean contributed.** It checked that the queue changed at the intended boundary, that there was one send with the original request ID, and that the following turn and session binding both pointed home. It also rejected altered receipts with a duplicate send, incorrect rank, changed output, or a booking left behind. To try this, change `sendCount` on the late-drain case in both runs of a copy of the receipt and run `dyno-lean check-affinity-transport-boundary`.
+
 The HTTP test then repeated with the new wheels and stable queues. Median first-token time stayed at **about 4.65 seconds with hard affinity and 23.3 milliseconds with the override** in the CPU Mocker setup. All four paired improvements cleared the **19.2 ms** largest difference between stock repeats. This checks that the new guard still allows the intended move when the peer remains idle until the returning turn books it. [Checked HTTP rerun](experiments/results/deepseek-v41-affinity-http-fenced-cpu.json)
 
 ## TensorRT-LLM and Vera Rubin

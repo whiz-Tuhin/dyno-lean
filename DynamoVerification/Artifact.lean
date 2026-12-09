@@ -504,6 +504,57 @@ private structure AffinityHomeRecoveryCase where
   boundHome : Bool
   deriving BEq, FromJson
 
+private structure AffinityTransportBoundaryCase where
+  offer : String
+  promptTokens : Nat
+  indexedBlocks : List Nat
+  initiallySelected : Nat
+  sendTarget : List Nat
+  sendCount : Nat
+  wireOffer : String
+  tokens : List Nat
+  boundaryLoads : Option (List Nat × List Nat)
+  originalBookingStillHeldAtResponse : Bool
+  primaryResidencyUnchanged : Bool
+  remainingBookings : List Nat
+  boundHome : Bool
+  trackerMatches : Bool
+  deriving BEq, FromJson
+
+private def affinityTransportExpected (offer : String) (selected sent : Nat)
+    (counts : Option (List Nat × List Nat)) (originalBookingHeld : Bool) :
+    AffinityTransportBoundaryCase :=
+  ⟨offer, 33, [2, 2], selected, [sent, 0], 1, offer, [5, 6], counts,
+    originalBookingHeld, true, [0, 0], true, true⟩
+
+def checkAffinityTransportBoundary (input : Json) : Verdict :=
+  let decoded : Except String (Bool × List (List AffinityTransportBoundaryCase)) := do
+    header input "native-affinity-transport-boundary"
+    let revision : String ← field input "dynamoSourceRevision"
+    let arch : String ← field input "architecture"
+    let stackSha : String ← field input "baseSourceManifestSha256"
+    let fixtureSha : String ← field input "fixturePatchSha256"
+    return (revision == "e78fed08a42ecde86725f316bb15991086b98f75" && arch == "x86_64" &&
+      RouteCalibration.isDigest stackSha && RouteCalibration.isDigest fixtureSha,
+      ← rows input "runs" (field · "cases"))
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (true, [first, second]) =>
+    let controls := [affinityTransportExpected "busy-control" 2 2 none true]
+    let following := [affinityTransportExpected "next-turn" 1 1 none true]
+    let loadChange := some ([1, 1], [0, 1])
+    let observed target held :=
+      controls ++ [affinityTransportExpected "late-home-drain" 2 target loadChange held] ++ following
+    if first == second && first == observed 2 true then
+      ⟨.accepted, "stale_affinity_peer_send_reproduced_after_response_association",
+        [("freshStarts", toJson (2 : Nat)), ("stalePeerSends", toJson (2 : Nat))], none⟩
+    else if first == second && first == observed 1 false then
+      ⟨.accepted, "late_affinity_home_dispatch_reproduced_after_response_association",
+        [("freshStarts", toJson (2 : Nat)), ("homeSendsAfterLateDrain", toJson (2 : Nat))], none⟩
+    else
+      ⟨.rejected, "affinity_transport_boundary_controls_or_bookings_mismatched", [], none⟩
+  | .ok _ => ⟨.rejected, "affinity_transport_boundary_build_or_restarts_mismatched", [], none⟩
+
 private def expectedHomeRecovery (label : String) (after live : List Nat)
     (unchanged cancelled : Bool) : AffinityHomeRecoveryCase :=
   ⟨label, [1, 1], after, unchanged, (if cancelled then [] else [[1, 0]]),

@@ -918,6 +918,15 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{recovery['recoveredRequests']} turns served once at home · "
                                            f"{recovery['cancelledWithoutDispatch']} cancelled without a send · no retained bookings"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(home_recovery_receipt)})
+    transport_boundary_receipt = "deepseek-v41-affinity-transport-boundary.json"
+    transport_boundary = read(campaign_dashboard.RESULTS / transport_boundary_receipt).get("leanVerdict", {})
+    if (transport_boundary.get("reason") == "stale_affinity_peer_send_reproduced_after_response_association"
+            and transport_boundary.get("status") == "accepted"):
+        details = transport_boundary["details"]
+        hardware_checks.append({"title": "DeepSeek late affinity dispatch race",
+                                "status": (f"{details['stalePeerSends']} stale peer sends in {details['freshStarts']} native fixture starts "
+                                           "· home became idle after stream association · live frequency unknown"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(transport_boundary_receipt)})
     home_tracking_receipt = "deepseek-v41-affinity-home-tracker.json"
     home_tracking = read(campaign_dashboard.RESULTS / home_tracking_receipt).get("leanVerdict", {})
     if home_tracking.get("reason") == "home_recovery_reports_the_worker_that_served" and home_tracking.get("status") == "accepted":

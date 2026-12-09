@@ -15,6 +15,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-affinity-calibration <receipt.json> | dyno-lean check-affinity-wheel-readback <architecture> <receipt.json>" ++
   " | dyno-lean check-affinity-http-crossover <receipt.json> | dyno-lean check-affinity-dispatch-load <receipt.json>" ++
   " | dyno-lean check-affinity-home-recovery <receipt.json> | dyno-lean check-affinity-home-tracking <receipt.json>" ++
+  " | dyno-lean check-affinity-transport-boundary <receipt.json>" ++
   " | dyno-lean check-decode-wait-audit <receipt.json> | dyno-lean check-cold-prefill-replay <receipt.json>" ++
   " | dyno-lean check-prefill-reuse-shadow <receipt.json>"
 
@@ -94,6 +95,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-affinity-dispatch-load", path] => return (← readArtifact path).map checkAffinityDispatchLoad
   | ["check-affinity-home-recovery", path] => return (← readArtifact path).map checkAffinityHomeRecovery
   | ["check-affinity-home-tracking", path] => return (← readArtifact path).map checkAffinityHomeTracking
+  | ["check-affinity-transport-boundary", path] => return (← readArtifact path).map checkAffinityTransportBoundary
   | ["check-affinity-calibration", path] => return (← readArtifact path).map checkAffinityCalibration
   | ["check-affinity-http-crossover", path] => return (← readArtifact path).map checkAffinityHttpCrossover
   | ["check-affinity-wheel-readback", architecture, path] =>
