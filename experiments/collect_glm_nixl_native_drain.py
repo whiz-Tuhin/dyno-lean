@@ -8,32 +8,38 @@ from pathlib import Path
 import re
 import subprocess
 import tarfile
+from tempfile import TemporaryDirectory
 from time import sleep
 
 from dynosim.capture import sha256
 from .campaign_loop import DEFAULT_STATE, now, write_json
 from .check_glm_prefill_trace import ROOT, verify
 from .collect_rubin_fixed_seed import TERMINAL
-from .qualify_glm_nixl_descriptor_drain import pinned_sources
+from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256, pinned_sources
 
 
 TRACKER = "glm-nixl-native-drain"
-FILES = ("native-drain.json", "gpus.csv", "inputs.sha256")
+PEER_TRACKER = "glm-nixl-native-peer-overlap"
+NATIVE_FILES = {TRACKER: "native-drain.json", PEER_TRACKER: "native-peer-overlap.json"}
+RUBIN_NAMES = {"NVIDIA VR NVL72", "NVIDIA Vera Rubin NVL72"}
+
+
+def qualified_inventory(record, gpus, required):
+    inventory = list(csv.DictReader(StringIO(gpus), skipinitialspace=True))
+    return (len(record["devices"]) == required and set(record["devices"]) <= RUBIN_NAMES
+            and sum(row["name"] in RUBIN_NAMES and row["compute_cap"] == "10.7" for row in inventory) >= required
+            and len({row["uuid"] for row in inventory}) == len(inventory))
 
 
 def check_native(raw, gpus, stage, lean):
     record = json.loads(raw)
     stock, pool, candidate = pinned_sources(stage / "nixl.py", stage / "kv_pool_adapter.py")
-    inventory = list(csv.DictReader(StringIO(gpus), skipinitialspace=True))
-    names = {"NVIDIA VR NVL72", "NVIDIA Vera Rubin NVL72"}
     if (record["kind"] != TRACKER or record["schemaVersion"] != 1
             or record["tensorrtLlmVersion"] != "1.4.0rc5.dev202612011737"
             or not re.fullmatch(r"[0-9a-f]{64}", record["bindingSha256"])
             or [record[key] for key in ("stockMoverSha256", "adapterSha256", "candidateMoverSha256")]
             != [sha256(value) for value in (stock, pool, candidate)]
-            or len(record["devices"]) != 2 or not set(record["devices"]) <= names
-            or sum(row["name"] in names and row["compute_cap"] == "10.7" for row in inventory) < 2
-            or len({row["uuid"] for row in inventory}) != len(inventory)):
+            or not qualified_inventory(record, gpus, 2)):
         raise ValueError("native fixture hardware, pinned source, or runtime identity differs")
     arms = record["results"]
     if arms["stock"]["success"]["events"] != arms["candidate"]["success"]["events"]:
@@ -57,8 +63,37 @@ def check_native(raw, gpus, stage, lean):
     return {**record, "leanVerdicts": verdicts}
 
 
-def collect(state=DEFAULT_STATE):
-    tracker = state / f"{TRACKER}.json"
+def check_overlap(raw, gpus, stage, lean):
+    record = json.loads(raw)
+    reference = json.loads((ROOT / "experiments/results/glm-nixl-native-drain-1523244.json").read_bytes())
+    if (record["kind"] != PEER_TRACKER or record["schemaVersion"] != 1
+            or record["tensorrtLlmVersion"] != reference["tensorrtLlmVersion"]
+            or record["bindingSha256"] != reference["bindingSha256"]
+            or record["moverSha256"] != MOVER_SHA256
+            or sha256((stage / "nixl.py").read_bytes()) != MOVER_SHA256
+            or not qualified_inventory(record, gpus, 3)):
+        raise ValueError("native peer overlap runtime, binding, mover or three-GPU inventory differs")
+    cells = record.pop("cells")
+    expected = [(size << 20, poll) for size in (1, 4, 16) for poll in (0, 200)]
+    if [(cell["bytesPerPeer"], cell["pollUs"]) for cell in cells] != expected:
+        raise ValueError("native peer overlap cells do not match the sealed comparison")
+    verified = []
+    with TemporaryDirectory(prefix="dyno-native-peer-overlap-") as temp:
+        path = Path(temp) / "cell.json"
+        for cell in cells:
+            path.write_text(json.dumps({"kind": "native-peer-overlap", "schemaVersion": 1, "cell": cell}))
+            run = subprocess.run([str(lean), "check-native-peer-overlap", str(path)], capture_output=True,
+                                 text=True, timeout=30)
+            verdict = json.loads(run.stdout)
+            if run.returncode or verdict["reason"] != "native_peer_overlap_pair_checked":
+                raise ValueError("Lean rejected a native peer overlap comparison")
+            verified.append({"pollUs": cell["pollUs"], **verdict["details"]})
+    return {**record, "cells": verified, "rawSha256": sha256(raw)}
+
+
+def collect(state=DEFAULT_STATE, name=TRACKER):
+    native_file = NATIVE_FILES[name]
+    tracker = state / f"{name}.json"
     job = json.loads(tracker.read_bytes())
     if job["collection"] != "pending":
         return job
@@ -66,7 +101,7 @@ def collect(state=DEFAULT_STATE):
     digest = job["inputsManifestSha256"]
     if (cluster not in {"hecate", "rhea"} or not re.fullmatch(r"[0-9]+", identifier)
             or not re.fullmatch(r"[0-9a-f]{64}", digest)
-            or remote != f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-glm-native-drain-{digest[:12]}"):
+            or remote != f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-{name.replace('-nixl-', '-')}-{digest[:12]}"):
         raise ValueError("unexpected native NIXL job identity")
     ssh = ("ssh", "-F", str(Path.home() / ".ssh/config"), "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
            "-o", "ProxyCommand=/usr/bin/false", cluster)
@@ -81,25 +116,28 @@ def collect(state=DEFAULT_STATE):
     slurm = slurm.split()[0].rstrip("+")
     job.update(state=slurm, exitCode=status, node=node, updatedAt=now())
     if slurm in TERMINAL:
-        directory = state / TRACKER / identifier
+        directory = state / name / identifier
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         scratch = f"{remote}/job-{identifier}"
         if slurm != "COMPLETED" or status != "0:0":
-            log = subprocess.check_output([*ssh, f"tail -n 80 {scratch}/native-drain.log {remote}/slurm-{identifier}.log || true"],
+            log = subprocess.check_output([*ssh,
+                f"tail -n 80 {scratch}/{native_file.removesuffix('.json')}.log {remote}/slurm-{identifier}.log || true"],
                                           timeout=25, stderr=subprocess.DEVNULL)
             (directory / "error.log").write_bytes(log)
             job.update(collection="job_failed")
         else:
-            data = subprocess.check_output([*ssh, f"cd {scratch} && tar -cf - {' '.join(FILES)}"], timeout=25)
+            files = (native_file, "gpus.csv", "inputs.sha256")
+            data = subprocess.check_output([*ssh, f"cd {scratch} && tar -cf - {' '.join(files)}"], timeout=25)
             with tarfile.open(fileobj=BytesIO(data)) as archive:
-                captured = {name: archive.extractfile(name).read() for name in FILES}
-            for name, contents in captured.items():
-                (directory / name).write_bytes(contents)
+                captured = {filename: archive.extractfile(filename).read() for filename in files}
+            for filename, contents in captured.items():
+                (directory / filename).write_bytes(contents)
             try:
                 if sha256(captured["inputs.sha256"]) != digest:
                     raise ValueError("captured input manifest differs from the submitted digest")
-                result = check_native(captured["native-drain.json"], captured["gpus.csv"].decode(),
-                                      Path(job["stage"]), ROOT / ".lake/build/bin/dyno-lean")
+                check = check_native if name == TRACKER else check_overlap
+                result = check(captured[native_file], captured["gpus.csv"].decode(),
+                               Path(job["stage"]), ROOT / ".lake/build/bin/dyno-lean")
             except (KeyError, ValueError, TypeError, OSError) as error:
                 write_json(directory / "failure.json", {"message": str(error)})
                 job.update(collection="check_failed")
@@ -114,14 +152,15 @@ def collect(state=DEFAULT_STATE):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--watch", action="store_true")
-    watch = parser.parse_args().watch
+    parser.add_argument("--peer-overlap", action="store_true")
+    args = parser.parse_args()
     while True:
         try:
-            job = collect()
-            if not watch or job["collection"] != "pending":
+            job = collect(name=PEER_TRACKER if args.peer_overlap else TRACKER)
+            if not args.watch or job["collection"] != "pending":
                 print(json.dumps({key: job[key] for key in ("jobId", "state", "collection")}))
                 break
         except (OSError, subprocess.SubprocessError):
-            if not watch:
+            if not args.watch:
                 raise
         sleep(45)

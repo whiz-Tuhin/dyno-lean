@@ -23,6 +23,7 @@ import DynamoVerification.ResidencyAudit
 import DynamoVerification.ResourceFloor
 import DynamoVerification.PrefillWorkspace
 import DynamoVerification.KvReadDrain
+import DynamoVerification.NativePeerOverlap
 import DynamoVerification.RouteCalibration
 import DynamoVerification.SessionRouting
 import DynamoVerification.ServingTraceTail
@@ -153,6 +154,18 @@ def checkKvReadDrain (input : Json) : Verdict :=
     | none => ⟨.rejected, "invalid_kv_read_lease_or_publication_order", [], none⟩
     | some state =>
       ⟨.accepted, "kv_read_drained_before_release", [("submitted", toJson state.submitted.length)], some 1⟩
+
+def checkNativePeerOverlap (input : Json) : Verdict :=
+  let decoded : Except String NativePeerOverlap.Cell := do
+    header input "native-peer-overlap"
+    field input "cell"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok cell =>
+    if cell.valid then
+      ⟨.accepted, "native_peer_overlap_pair_checked", NativePeerOverlap.summarize cell, none⟩
+    else
+      ⟨.rejected, "invalid_native_peer_overlap_pair", [], none⟩
 
 def checkDecodeWaitAudit (input : Json) : Verdict :=
   let decoded : Except String (String × List DecodeWaitAudit.Row) := do

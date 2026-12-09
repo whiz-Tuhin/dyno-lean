@@ -1,0 +1,147 @@
+"""Compare native NIXL submission order for two peers on one Rubin tray."""
+
+import argparse
+from contextlib import ExitStack
+from hashlib import file_digest, sha256
+import importlib.metadata
+import inspect
+from pathlib import Path
+import time
+from uuid import uuid4
+
+import torch
+
+from dynosim.capture import json_bytes
+from .glm_nixl_native_drain import close_agent, source_module
+from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256
+
+
+SIZES = (1 << 20, 4 << 20, 16 << 20)
+POLL_US = (0, 200)
+TRIALS = 7
+SERIAL = "serial"
+OVERLAP = "overlap"
+
+
+def transfer(agent, layout, source, target_offset, size):
+    binding = agent._b
+    target = binding.MemoryDescs(binding.MemoryType.VRAM, [(layout.regions[0][0] + target_offset, size, layout.device)])
+    origin = binding.MemoryDescs(binding.MemoryType.VRAM, [(source.regions[0][0], size, source.device)])
+    return binding.TransferRequest(binding.TransferOp.READ, target, origin, source.owner, None)
+
+
+def drain(pending, binding, poll_ns, events):
+    failed = False
+    for identifier, handle in pending:
+        state = handle.wait(0)
+        while state == binding.TransferState.IN_PROGRESS:
+            # Match the stock mover's polling, including its yield when the delay is zero.
+            time.sleep(poll_ns / 1_000_000_000)
+            state = handle.wait(0)
+        failed |= state != binding.TransferState.SUCCESS
+        events.append({"event": "terminal", "transfer": identifier, "failed": state != binding.TransferState.SUCCESS})
+    pending.clear()
+    return failed
+
+
+def read_two(agent, requests, mode, poll_ns):
+    if len(requests) != 2 or mode not in {SERIAL, OVERLAP}:
+        raise ValueError("expected an ordered pair of reads")
+    events, pending = [], []
+    binding = agent._b
+    failed = False
+    start = time.perf_counter_ns()
+    try:
+        for identifier, request in enumerate(requests, 1):
+            handle = agent.agent.submit_transfer_requests(request)
+            pending.append((identifier, handle))
+            events.append({"event": "submitted", "transfer": identifier})
+            if mode == SERIAL and drain(pending, binding, poll_ns, events):
+                failed = True
+                break
+    finally:
+        failed |= drain(pending, binding, poll_ns, events)
+    elapsed = time.perf_counter_ns() - start
+    events.extend(({"event": "leaseReleased"}, {"event": "published", "failed": failed}))
+    if failed:
+        raise ValueError("native transfer failed")
+    return elapsed, events
+
+
+def cell(agent, local, layouts, size, poll_us):
+    def trial(mode, sources):
+        local[:2 * size].zero_()
+        torch.cuda.synchronize(0)
+        requests = [transfer(agent, layouts[0], source, index * size, size)
+                    for index, source in enumerate(sources)]
+        elapsed, events = read_two(agent, requests, mode, poll_us * 1000)
+        torch.cuda.synchronize(0)
+        correct = all(bool(torch.all(local[index * size:(index + 1) * size] == (41 if source.device == 1 else 73)).item())
+                      for index, source in enumerate(sources))
+        if not correct:
+            raise ValueError("one of the two native reads left an incorrect destination byte")
+        return {"mode": mode, "elapsedNs": elapsed, "exactBytes": correct, "events": events}
+
+    peers = layouts[1:]
+    for mode in (SERIAL, OVERLAP):
+        trial(mode, peers)
+    controls, contrasts = [], []
+    for order, sources in (((SERIAL, OVERLAP), peers), ((OVERLAP, SERIAL), peers[::-1])):
+        controls.append([trial(SERIAL, sources) for _ in range(2 * TRIALS)])
+        for pair in (order, order[::-1]):
+            contrasts.append([trial(mode, sources) for mode in pair for _ in range(TRIALS)])
+    return {"bytesPerPeer": size, "pollUs": poll_us, "serialControl": controls, "contrasts": contrasts}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mover", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    mover_source = args.mover.read_bytes()
+    if sha256(mover_source).hexdigest() != MOVER_SHA256 or torch.cuda.device_count() < 3:
+        raise ValueError("expected the pinned GLM NIXL mover and three distinct visible GPUs")
+    from tensorrt_llm import tensorrt_llm_transfer_agent_binding as binding
+
+    mover = source_module(mover_source, "dyno_nixl_peer_overlap")
+    tag = uuid4().hex
+    tensors = [torch.full((SIZES[-1] * (2 if device == 0 else 1),), value, dtype=torch.uint8, device=f"cuda:{device}")
+               for device, value in enumerate((0, 41, 73))]
+    with ExitStack() as stack:
+        agents, layouts, descriptions = [], [], []
+        for device, tensor in enumerate(tensors):
+            torch.cuda.synchronize(device)
+            with torch.cuda.device(device):
+                agent = mover.NixlMover(f"dyno-overlap-{tag}-{device}", rank=device, world=3, max_ranges=1)
+                stack.callback(close_agent, agent, device)
+                size = tensor.numel()
+                layout = mover.Layout(mover.VRAM, device, [(tensor.data_ptr(), size, size)], 1, agent.name)
+                agent.register(layout)
+                agents.append(agent)
+                layouts.append(layout)
+                descriptions.append(agent.desc())
+        for index, agent in enumerate(agents[1:], 1):
+            with torch.cuda.device(index):
+                agent.add_peer(agents[0].name, descriptions[0])
+        with torch.cuda.device(0):
+            for peer, desc in zip(agents[1:], descriptions[1:], strict=True):
+                agents[0].add_peer(peer.name, desc)
+            cells = []
+            for size in SIZES:
+                for poll_us in POLL_US:
+                    cells.append(cell(agents[0], tensors[0], layouts, size, poll_us))
+                    print(f"Checked native bytes for {size} bytes per peer at {poll_us} us polling", flush=True)
+    executable = Path(inspect.getfile(binding))
+    with executable.open("rb") as stream:
+        binding_sha = file_digest(stream, "sha256").hexdigest()
+    args.output.write_bytes(json_bytes({
+        "kind": "glm-nixl-native-peer-overlap", "schemaVersion": 1,
+        "tensorrtLlmVersion": importlib.metadata.version("tensorrt-llm"), "bindingSha256": binding_sha,
+        "moverSha256": MOVER_SHA256, "devices": [torch.cuda.get_device_name(i) for i in range(3)],
+        "scope": "three GPUs on one host using a pinned NIXL binding and fixture lease",
+        "cells": cells,
+    }))
+
+
+if __name__ == "__main__":
+    main()
