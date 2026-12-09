@@ -41,7 +41,8 @@ from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_scala_rubin_copy import TRACKER as SCALA_RUBIN_COPY, collect as collect_scala_rubin_copy
 from .collect_scala_k3_residency import TRACKER as SCALA_K3_RESIDENCY, collect as collect_scala_k3_residency
 from .collect_glm_rubin_base import (
-    ALTERNATE_TRACKER as GLM_RUBIN_RELEASE_BASE, TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
+    ALTERNATE_TRACKER as GLM_RUBIN_RELEASE_BASE, DEPENDENCIES_TRACKER as GLM_RUBIN_RELEASE_DEPENDENCIES,
+    TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
 )
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
@@ -1252,6 +1253,15 @@ def snapshot(state: Path) -> dict:
             }.get(collection, "Checking compiler, transport headers and GPU support in the accessible release image")
             hardware_checks.append({"title": "GLM Rubin release image build probe", "status": description,
                                     "collection": collection, "cluster": "Rhea", **release})
+        if dependencies := cluster_job(state, f"{GLM_RUBIN_RELEASE_DEPENDENCIES}.json"):
+            collection = read(state / f"{GLM_RUBIN_RELEASE_DEPENDENCIES}.json").get("collection", "pending")
+            description = {
+                "checked": "ARM64 Git LFS and the Mooncake transfer library passed artifact checksum verification",
+                "job_failed": "Rubin dependency build failed · engine build still pending",
+                "check_failed": "Rubin dependency build evidence was incomplete",
+            }.get(collection, "Building Mooncake and checking ARM64 Git LFS in the release image")
+            hardware_checks.append({"title": "GLM Rubin release image build dependencies", "status": description,
+                                    "collection": collection, "cluster": "Rhea", **dependencies})
         for poll_track, title in (
             (GLM_POOL_POLL, "Native NIXL peer overlap with different poll delays on Rubin"),
             (GLM_POOL_POLL_CONTENTION, "Native NIXL peer overlap polling with shared peers on Rubin"),
@@ -3105,6 +3115,9 @@ def main() -> None:
         if (args.state / f"{GLM_RUBIN_RELEASE_BASE}.json").is_file():
             collectors += (("GLM Rubin release image build probe",
                             partial(collect_glm_rubin_base, name=GLM_RUBIN_RELEASE_BASE)),)
+        if (args.state / f"{GLM_RUBIN_RELEASE_DEPENDENCIES}.json").is_file():
+            collectors += (("GLM Rubin release image build dependencies",
+                            partial(collect_glm_rubin_base, name=GLM_RUBIN_RELEASE_DEPENDENCIES)),)
 
         def refresh(item):
             name, collect = item

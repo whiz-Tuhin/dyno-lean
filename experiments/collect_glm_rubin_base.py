@@ -10,6 +10,7 @@ from .collect_scala_rubin_copy import TERMINAL_FAILURES, sha256, ssh_command
 
 TRACKER = "glm-rubin-private-image"
 ALTERNATE_TRACKER = "glm-rubin-release-build-probe"
+DEPENDENCIES_TRACKER = "glm-rubin-release-build-dependencies"
 
 
 def collect(state=DEFAULT_STATE, *, name=TRACKER):
@@ -33,7 +34,8 @@ def collect(state=DEFAULT_STATE, *, name=TRACKER):
     slurm = slurm.split()[0].rstrip("+")
     job.update(state=slurm, exitCode=exit_code, nodes=nodes, updatedAt=now())
     if slurm == "COMPLETED" or slurm in TERMINAL_FAILURES:
-        remote = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-glm-rubin-base-{digest[:12]}"
+        purpose = "dependencies" if name == DEPENDENCIES_TRACKER else "base"
+        remote = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-glm-rubin-{purpose}-{digest[:12]}"
         log = subprocess.check_output([*ssh_command(),
             f"file={remote}/slurm-{identifier}.log; if test -f \"$file\"; then tail -n 90 \"$file\"; fi"], timeout=6)
         evidence = state / name / identifier
@@ -42,6 +44,16 @@ def collect(state=DEFAULT_STATE, *, name=TRACKER):
         complete = (allocation == "1" and slurm == "COMPLETED" and exit_code == "0:0"
                     and all(part in log for part in (b"inputs.sha256: OK", b"base.sbatch: OK", b"git-lfs/"))
                     and (b"Cuda compilation tools" in log or b"Cuda compiler driver" in log))
+        if name == DEPENDENCIES_TRACKER and allocation == "1" and slurm == "COMPLETED" and exit_code == "0:0":
+            output_files = ("dependencies.sha256", "mooncake/lib/libtransfer_engine.so", "tools/git-lfs")
+            checks = subprocess.check_output([*ssh_command(), f"set -eu; cd {remote}/job-{identifier}; "
+                "sed 's@  /output/@  @' dependencies.sha256 | sha256sum --strict --quiet -c -; "
+                f"sha256sum {' '.join(output_files)}"], text=True, timeout=6)
+            hashes = [line.split("  ", 1) for line in checks.splitlines()]
+            complete = (tuple(name for _, name in hashes) == output_files
+                        and all(re.fullmatch(r"[a-f0-9]{64}", digest) for digest, _ in hashes))
+            if complete:
+                job["outputSha256"] = {name: digest for digest, name in hashes}
         collection = "checked" if complete else "check_failed"
         if slurm != "COMPLETED" or exit_code != "0:0":
             collection = "job_failed"

@@ -849,6 +849,7 @@ def receipt_summary(path: Path) -> dict:
                        nativeGlmServingCaptures=record["nativeGlmServingCaptures"])
     if record.get("kind") == "glm-rubin-private-image-preflight":
         summary.update(sourceStage=record["sourceStage"], exactBaseProbe=record["exactBaseProbe"],
+                       alternateReleaseProbe=record.get("alternateReleaseProbe"), dependencyBuild=record.get("dependencyBuild"),
                        engineBuildsCompleted=record["engineBuildsCompleted"], servingRuns=record["servingRuns"])
     if record.get("kind") == "glm-c640-prefill-attribution-qualification":
         summary.update(scope=record["measurementScope"], archiveAttemptBindings=record["archiveAttemptBindings"],

@@ -1,4 +1,25 @@
 {
+  "alternateReleaseProbe": {
+    "compilerToolkitPresent": true,
+    "cudaHeadersPresent": true,
+    "imageImported": true,
+    "jobId": "275768",
+    "logSha256": "94effebf983acab3a8b76c73f00dbd428e112717e6497d1d992807c6a9a8618f",
+    "missing": [
+      "Git LFS",
+      "Mooncake"
+    ],
+    "nixlRootPresent": true,
+    "rubinComputeCapability": "10.7"
+  },
+  "dependencyBuild": {
+    "arm64GitLfsArchiveSha256": "73a9c90eeb4312133a63c3eaee0c38c019ea7bfa0953d174809d25b18588dd8d",
+    "inputManifestSha256": "bd21bda8877706acaaab15aa463cce1090c132db9ded7dc4f657c4710194c37e",
+    "jobId": "275823",
+    "mooncakeRevision": "b6a841dc78c707ec655a563453277d969fb8f38d",
+    "pybind11Revision": "58c382a8e3d7081364d2f5c62e7f429f0412743b",
+    "yalantinglibsRevision": "9c3475251281142e3b11a102e5cfdcc3896d9fa7"
+  },
   "engineBuildsCompleted": 0,
   "exactBaseProbe": {
     "exitCode": "1:0",
