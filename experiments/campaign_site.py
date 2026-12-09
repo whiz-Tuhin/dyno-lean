@@ -31,6 +31,7 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_glm_nixl_native_drain import (
     CROSS_HOST_TRACKER as GLM_CROSS_HOST_OVERLAP, PEER_TRACKER as GLM_NATIVE_PEER_OVERLAP,
+    PAIR_WITNESS_TRACKER as GLM_PAIR_WITNESS, collect as collect_glm_native,
     POLL_CONTENTION_TRACKER as GLM_POOL_POLL_CONTENTION, POLL_TRACKER as GLM_POOL_POLL,
     POOL_TRACKER as GLM_NATIVE_POOL_OVERLAP, RUBIN_PORT_TRACKER as GLM_RUBIN_PORT, TRACKER as GLM_NATIVE_DRAIN,
     WIDE_POOL_TRACKER as GLM_WIDE_POOL_OVERLAP,
@@ -939,6 +940,27 @@ def snapshot(state: Path) -> dict:
                           "four-arm checker exercised with synthetic controls",
                 "state": "PREPARED", "collection": "verifier qualification", **recorded_receipt(serving_verifier),
             })
+        witness_packet = "glm-c640-pair-witness-qualification.json"
+        if read(campaign_dashboard.RESULTS / witness_packet).get("readbackFixture", {}).get("submittedButAlreadyCompleteRejected"):
+            hardware_checks.append({"title": "GLM c640 serving packet checks native peer overlap",
+                                    "state": "PREPARED", "collection": "local qualification",
+                                    "status": "Four rendered 48-GPU arms · checker rejects submission counts without a pending read",
+                                    **recorded_receipt(witness_packet)})
+        if pair_job := cluster_job(state, f"{GLM_PAIR_WITNESS}.json"):
+            tracking = read(state / f"{GLM_PAIR_WITNESS}.json")
+            native = state / GLM_PAIR_WITNESS / pair_job["jobId"] / "result.json"
+            status = f"Rhea {pair_job['state']} · one-tray native NIXL qualification for GLM c640"
+            if tracking.get("collection") == "checked" and native.is_file():
+                raw = native.read_bytes()
+                if hashlib.sha256(raw).hexdigest() == tracking.get("resultSha256"):
+                    witness = json.loads(raw)["pairWitness"]["overlap"]
+                    status = (f"First read still pending after second submission in {witness['observedPendingPairs']}"
+                              f"/{witness['pairedSubmissions']} native pairs · three Rubin GPUs")
+            elif tracking.get("collection") in {"job_failed", "check_failed"}:
+                status += " · qualification stopped"
+            hardware_checks.append({"title": "GLM native read overlap witness", "status": status,
+                                    "collection": tracking.get("collection"), **pair_job,
+                                    **recorded_receipt(f"{GLM_PAIR_WITNESS}-{pair_job['jobId']}.json")})
         rdma_failure = "glm-nixl-cross-host-rdma-262997-preflight.json"
         if failure := read(campaign_dashboard.RESULTS / rdma_failure):
             hardware_checks.append({"title": "Native NIXL peer overlap across three Rubin hosts with RC",
@@ -2837,6 +2859,8 @@ def main() -> None:
                       ("Rubin KVCR batched tail repeat", partial(collect_kvcr_rubin_batched, kind=KVCR_RUBIN_BATCHED_REPEAT)),
                       ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
+        if (args.state / f"{GLM_PAIR_WITNESS}.json").is_file():
+            collectors += (("GLM native pair witness", partial(collect_glm_native, name=GLM_PAIR_WITNESS)),)
 
         def refresh(item):
             name, collect = item

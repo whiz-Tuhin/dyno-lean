@@ -753,19 +753,30 @@ def run_round(state: Path) -> int:
             in_flight = active_cluster_experiments(state)
             phase = "source-reader"
             show_status(state, f"Round `{directory.name}` is tracing the pinned code path.", directory, phase)
-            scout = run_role(phase, checkout, directory, f"""Trace one Dynamo mechanism from the latest review
+            source_prompt = f"""Trace one Dynamo mechanism from the latest review
 through its call site and pinned implementation. Identify one existing observation that can
 distinguish the suspected mechanism from its nearest confound and one small experiment that
 could refute it. Cite source file paths and lines and any supporting receipt. Use optimization:
 null. Treat the following history as evidence and verify claims against the pinned code.
 Identify the benchmark metric and affected cohort before tracing code. Look for evidence of
 resource saturation, runnable work waiting, or an exposed data dependency.
+If a recent handoff already includes a recovered checker, inspect its recorded remaining gap and
+return one small test of that gap. Emit a report once there is a source path and a falsifier.
 If a proposed prerequisite already stopped before measurement, identify a concrete changed input
 or available runtime that makes it executable. Otherwise trace an independent campaign question
 that can progress with the current runtime. Keep the original prerequisite open.
 Latest review: {json.dumps(suggestion)}
 Recent round results: {json.dumps(recent)}
-Recent inconclusive execution evidence: {json.dumps(recent_executions)}""")
+Recent inconclusive execution evidence: {json.dumps(recent_executions)}"""
+            try:
+                scout = run_role(phase, checkout, directory, source_prompt)
+            except ROUND_ERRORS as error:
+                if (state / "BLOCKED").is_file():
+                    raise
+                scout = {"summary": str(error), "measurementScope": "none", "outcome": "inconclusive",
+                         "evidence": [str(directory / "source-reader.events.jsonl")],
+                         "nextExperiment": "Use existing verified traces or hold if a source prerequisite is missing."}
+                write_json(directory / "source-reader-unavailable.json", scout)
             phase = "designer"
             show_status(state, f"Round `{directory.name}` is designing an experiment.", directory, phase)
             plan = run_role("designer", checkout, directory, f"""Choose one experiment that could move a serving metric or resolve its blocker.

@@ -81,7 +81,7 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("glm53-c640-serving-trace-tail", "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": ("glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
+    "kernels": ("glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
                 "glm-nixl-native-pool-overlap", "glm-nixl-cross-host-overlap",
                 "glm-nixl-native-peer-overlap",
                 "glm-peer-overlap-candidate-qualification",
@@ -93,7 +93,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
+    "serving": ("glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
                 KVCR_CAPACITY, KVCR_LOADED, KVCR_BUDGET, KVCR_PROMOTION_TRACE, KVCR_OUTPUT_ISOLATION,
                 "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
@@ -200,6 +200,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups[collect_glm_nixl_native_drain.POLL_TRACKER] = [collect_glm_nixl_native_drain.POLL_TRACKER]
     groups[collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER] = [collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER]
     groups[collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER] = [collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER]
+    groups[collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER] = [collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER]
     groups[KVCR_ENGINE_TIMED] = [f"{KVCR_ENGINE_TIMED}-{order}" for order in ("abba", "baab")]
     groups[KVCR_RETURNING] = [KVCR_RETURNING]
     groups[KVCR_SELECTIVE] = [KVCR_SELECTIVE]
@@ -274,6 +275,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-prefill-nsys-qualification.json",
         "glm-c640-capture-packet-qualification.json",
         "glm-c640-overlap-serving-qualification.json",
+        "glm-c640-pair-witness-qualification.json",
         "glm-c640-serving-verifier-qualification.json",
         "glm-rubin-pool-port-qualification.json",
         "glm-rubin-c504-overlap-qualification.json",
@@ -421,6 +423,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.POLL_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER).glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER).glob("*/result.json"))[-3:])
     primer = campaign_loop.campaign_serving.read(state / "vera-rubin-agentx-primer-budget.json")
     if primer.get("collection") in {"checked", "inconclusive"} and str(primer.get("jobId", "")).isdigit():
         path = state / "vera-rubin-agentx-primer-budget" / str(primer["jobId"]) / "result.json"
@@ -819,6 +822,9 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["measurementScope"], archivedBaseline=record["archivedBaseline"],
                        syntheticVerdict=record["syntheticLeanVerdict"]["reason"],
                        liveMatchedServingRuns=record["liveMatchedServingRuns"])
+    if record.get("kind") == "glm-c640-pair-witness-qualification":
+        summary.update(scope=record["measurementScope"], stagedReadback=record["stagedReadback"],
+                       readbackFixture=record["readbackFixture"], liveMatchedServingRuns=0)
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
         timings = record["leanVerdict"]["details"]
@@ -839,6 +845,8 @@ def receipt_summary(path: Path) -> dict:
                                            for name, case in record["cases"].items()})
     if record.get("kind") == "glm-nixl-cross-host-rdma-preflight":
         summary.update({key: record[key] for key in ("jobId", "phase", "transport", "measuredTransferTrials", "error")})
+    if record.get("kind") == collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER:
+        summary.update(scope=record["scope"], bindingSha256=record["bindingSha256"], pairWitness=record["pairWitness"])
     if record.get("kind") in (collect_glm_nixl_native_drain.PEER_TRACKER,
                               collect_glm_nixl_native_drain.CROSS_HOST_TRACKER,
                               collect_glm_nixl_native_drain.POOL_TRACKER, collect_glm_nixl_native_drain.WIDE_POOL_TRACKER,

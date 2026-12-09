@@ -26,7 +26,7 @@ def read_overlay(path, *, expected_sources=None):
     return files, sha256(raw)
 
 
-def pool_reader(adapter, mover, layouts, agent, regions=1):
+def pool_reader(adapter, mover, layouts, agent, regions=1, *, witnesses=None):
     scope = {"np": np, "time": time, "os": os, "ON_GPU": 1, "ON_HOST": 2, "READ": mover.READ}
     stats, = [node for node in ast.parse(adapter).body if isinstance(node, ast.ClassDef) and node.name == "_Stats"]
     exec(compile(ast.Module(body=[stats], type_ignores=[]), "kv_pool_adapter._Stats", "exec"), scope)
@@ -50,6 +50,7 @@ def pool_reader(adapter, mover, layouts, agent, regions=1):
         pool = NS(link=NS(rank=0), gpu=slot_layout, mover=agent, _lock=Lock(),
                   _stats=scope["_Stats"](), _peer=lambda rank, _tier: peer_layouts[rank])
         pool._read_with_peer_overlap = paired.__get__(pool)
+        pairs = [] if witnesses is not None else None
         events, handles = [], []
         underlying = agent.agent
         binding = agent._b
@@ -77,7 +78,11 @@ def pool_reader(adapter, mover, layouts, agent, regions=1):
         try:
             cpu_start = time.process_time_ns()
             start = time.perf_counter_ns()
-            received = read(pool, grant, np.arange(2))
+            if pairs is None:
+                received = read(pool, grant, np.arange(2))
+            else:
+                received = read(pool, grant, np.arange(2), pairs)
+                returned_ns = time.monotonic_ns()
             elapsed = time.perf_counter_ns() - start
             cpu = time.process_time_ns() - cpu_start
         finally:
@@ -86,6 +91,11 @@ def pool_reader(adapter, mover, layouts, agent, regions=1):
                 or agent.stats["ranges"] - previous_ranges != 2 * regions):
             raise ValueError("native pool did not exercise the intended read order or account for its bytes")
         events.extend(({"event": "leaseReleased"}, {"event": "published", "failed": False}))
+        if witnesses is not None:
+            witnesses.setdefault(mode, []).append({"hostname": os.uname().nodename, "pid": os.getpid(), "rank": 0,
+                                                   "nativeId": sum(map(len, witnesses.values())), "bytes": received,
+                                                   "readReturnedNs": returned_ns, "publishedNs": time.monotonic_ns(),
+                                                   "pairs": pairs})
         return elapsed, cpu, events
 
     return run

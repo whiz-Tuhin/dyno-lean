@@ -189,9 +189,10 @@ def main():
     profile.add_argument("--poll-pair", action="store_true", help="compare the polling delay with overlap held on")
     profile.add_argument("--poll-contention", action="store_true", help="repeat 16 MiB reads with and without shared peers")
     profile.add_argument("--rubin-port", action="store_true", help="qualify the Rubin engine-source port at stock polling")
+    profile.add_argument("--pair-witness", action="store_true", help="check native in-progress witnesses at 256 MiB and 1 GiB")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if (args.wide_pool or args.poll_pair or args.poll_contention or args.rubin_port) and not args.pool_overlay:
+    if (args.wide_pool or args.poll_pair or args.poll_contention or args.rubin_port or args.pair_witness) and not args.pool_overlay:
         parser.error("the selected profile requires --pool-overlay")
     mover_source = args.mover.read_bytes()
     devices = 4 if args.poll_contention else 3
@@ -202,12 +203,15 @@ def main():
 
     benchmark = "glm-nixl-native-peer-overlap"
     scope = "three GPUs on one host using a pinned NIXL binding and fixture lease"
-    wide = args.wide_pool or args.rubin_port
+    wide = args.wide_pool or args.rubin_port or args.pair_witness
     sizes = WIDE_POOL_SIZES if wide else SIZES
+    if args.pair_witness:
+        sizes = WIDE_POOL_SIZES[1:]
     if args.poll_contention:
         sizes = (CONTENTION_FOREGROUND,)
     regions = WIDE_POOL_REGIONS if wide else 1
-    delays = (200,) if args.rubin_port else POLL_US
+    delays = (200,) if args.rubin_port or args.pair_witness else POLL_US
+    witnesses = {} if args.pair_witness else None
     manifest_digest = None
     if args.pool_overlay:
         from .glm_nixl_native_pool_peer_overlap import read_overlay, pool_reader
@@ -226,6 +230,9 @@ def main():
         if args.rubin_port:
             benchmark = "glm-nixl-rubin-source-overlap"
             scope = "Rubin AgentX engine Python source on native Rubin GPUs with the GB300 reference image NIXL binding"
+        if args.pair_witness:
+            benchmark = "glm-nixl-native-pair-witness"
+            scope = "Pinned GLM c640 Python pool path on one Rubin host with native NIXL and a fixture lease"
     mover = source_module(mover_source, "dyno_nixl_peer_overlap")
     tag = uuid4().hex
     values = (0, 41, 73, 0) if args.poll_contention else (0, 41, 73)
@@ -259,7 +266,8 @@ def main():
                     agents[reader].add_peer(agents[producer].name, descriptions[producer])
         with torch.cuda.device(0):
             values = {layouts[1].owner: 41, layouts[2].owner: 73}
-            read_pool = pool_reader(adapter_source, mover, layouts, agents[0], regions) if args.pool_overlay else None
+            read_pool = pool_reader(adapter_source, mover, layouts, agents[0], regions,
+                                    witnesses=witnesses) if args.pool_overlay else None
             cells = []
             for size in sizes:
                 if args.poll_pair or args.poll_contention:
@@ -286,6 +294,8 @@ def main():
     }
     if args.rubin_port:
         record["engineSourceRevision"] = RUBIN_SOURCE_REVISION
+    if witnesses is not None:
+        record["pairWitnesses"] = witnesses
     args.output.write_bytes(json_bytes(record))
 
 

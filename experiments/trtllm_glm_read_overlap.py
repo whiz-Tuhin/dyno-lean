@@ -1,7 +1,7 @@
 """Method added to the pinned KV pool adapter by the opt-in candidate overlay."""
 
 
-def _read_with_peer_overlap(self, grant, dst):
+def _read_with_peer_overlap(self, grant, dst, pair_witness=None):
     n = min(grant.n, dst.size)
     src, kind, slots = grant.src[:n], grant.kind[:n], grant.slot[:n]
     me = self.link.rank
@@ -12,6 +12,8 @@ def _read_with_peer_overlap(self, grant, dst):
             if indices.size:
                 groups.append((rank, tier, indices))
     info = {}
+    if pair_witness is not None:
+        info["pairWitness"] = pair_witness
     part = dict(gpu=[0, 0.0], host=[0, 0.0], self=[0, 0.0])
     paired = 0
 

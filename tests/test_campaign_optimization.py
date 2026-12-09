@@ -122,11 +122,12 @@ class CampaignOptimizationTest(unittest.TestCase):
                 patch.object(campaign_loop, "prepare_component_checkout", return_value=state),
                 patch.object(campaign_loop, "snapshot"),
                 patch.object(campaign_loop.subprocess, "check_output", return_value="codex test"),
-                patch.object(campaign_loop, "run_role", side_effect=[{"summary": "Missing image"}, plan]) as roles,
+                patch.object(campaign_loop, "run_role", side_effect=[RuntimeError("source-reader timed out"), plan]) as roles,
             ):
                 self.assertEqual(campaign_loop.run_round(state), 0)
             self.assertEqual([call.args[0] for call in roles.call_args_list], ["source-reader", "designer"])
             self.assertIn(diagnosis["nextExperiment"], roles.call_args_list[1].args[3])
+            self.assertIn("source-reader timed out", roles.call_args_list[1].args[3])
             result = json.loads(next((state / "runs").glob("20*/result.json")).read_text())
             self.assertEqual({k: result[k] for k in plan}, plan)
             self.assertTrue(result["finishedAt"])

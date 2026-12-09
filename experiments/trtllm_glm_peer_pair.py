@@ -28,6 +28,9 @@ def read_peer_pair(self, local, groups, info=None):
     first_touch = 0
     ranges = 0
     failed = None
+    witness = info.get("pairWitness") if info is not None else None
+    submitted_ns = []
+    first_observation = None
     try:
         for remote, local_addr, remote_addr, lengths in plans:
             if info is not None and remote.kind == VRAM:
@@ -41,11 +44,13 @@ def read_peer_pair(self, local, groups, info=None):
             start = time.perf_counter()
             handle = self.agent.submit_transfer_requests(request)
             pending.append((handle, int(lengths.sum()), start))
+            if witness is not None:
+                submitted_ns.append(time.monotonic_ns())
             ranges += len(sizes)
     except Exception as error:  # Drain work submitted before a descriptor or submission error.
         failed = repr(error)
 
-    for handle, size, start in pending:
+    for index, (handle, size, start) in enumerate(pending):
         while True:
             try:
                 state = handle.wait(0)
@@ -53,6 +58,9 @@ def read_peer_pair(self, local, groups, info=None):
                 # An exception is no evidence that the transport stopped accessing the slots.
                 failed = failed or repr(error)
             else:
+                if (witness is not None and len(submitted_ns) == 2 and index == 0
+                        and first_observation is None):
+                    first_observation = (time.monotonic_ns(), state == binding.TransferState.IN_PROGRESS)
                 if state != binding.TransferState.IN_PROGRESS:
                     break
             time.sleep(self.poll_s)
@@ -70,4 +78,9 @@ def read_peer_pair(self, local, groups, info=None):
     self.stats["read_s"] += sum(elapsed for _, elapsed in completed)
     if failed:
         raise TransferFailed(f"{self.name}: paired KV read failed: {failed}")
+    if first_observation is not None:
+        observed_ns, in_progress = first_observation
+        witness.append({"peers": [remote.owner for remote, *_ in plans], "submittedNs": submitted_ns,
+                        "firstObservedNs": observed_ns, "firstStillInProgress": in_progress,
+                        "bytes": [size for size, _ in completed]})
     return completed

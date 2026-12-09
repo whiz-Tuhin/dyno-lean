@@ -1,0 +1,84 @@
+{
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "armTimeLimit": "02:15:00",
+  "changedSourceRejected": true,
+  "kind": "glm-c640-pair-witness-qualification",
+  "measurementScope": "Four local SRT renders and a synthetic runtime fixture through the patched producer and Lean checker",
+  "nativeClusterPreflight": "pending",
+  "orderedArms": [
+    "serial-before",
+    "overlap-first",
+    "overlap-repeat",
+    "serial-after"
+  ],
+  "overlayManifestSha256": "50b442f0d30b251f32091b3dcd7a0d2b6dd7d14c595e45fbb30ce97849c363c1",
+  "packetInputsSha256": "1dbe01539239ddd06193ba94549ac0ed5aa8d79d44e95394eb5fa8e6059db094",
+  "readbackFixture": {
+    "candidatePairs": 32,
+    "checkedHosts": 4,
+    "checkedRanks": 16,
+    "pairWitness": {
+      "observedPendingPairs": 32,
+      "pairedSubmissions": 32,
+      "sampledLoads": 32,
+      "traceSha256": "d8644c1b5d63baff4a2c2fa97fcc54384b8a77a702369721d1938fde7c1153ac"
+    },
+    "serialPairs": 0,
+    "submittedButAlreadyCompleteRejected": true,
+    "unengagedCandidateRejected": true,
+    "wrongTreatmentRejected": true
+  },
+  "recipeRuntimeIdentity": {
+    "container": {
+      "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4"
+    },
+    "frameworks": {
+      "dynamo": "1.7.0.dev20261030",
+      "tensorrt_llm": "1.4.0rc5.dev202612011737"
+    },
+    "model": {
+      "repo": "nvidia/GLM-5.3-NVFP4",
+      "revision": "e3b8f9f2fad29727dfa95e766c5cac18ea1414bf"
+    }
+  },
+  "referenceWorkloadStack": {
+    "agentxHarness": "1.0.14",
+    "inferencex": "32329f7d7f3d72d0f81adc7f9d1b6c8bf0ef26b6",
+    "srtSlurm": "e2b674a7c3b1b0d01cef607fdeff823a06253b58"
+  },
+  "renderedScriptSha256": {
+    "overlap-first": "b3f9a20913f597ffd03a5ef10e8e7909483b20fdb2a8f9c3aa812f3e42ef62c9",
+    "overlap-repeat": "73ce8ef198cf7301775dd7e43d9786e7ca598a9b06103a44e853485c2e06a5b5",
+    "serial-after": "413f08e9e03e059c0a6abc36fae33224d3a8aa2547020e4db249791a8bf56cd6",
+    "serial-before": "96848f332574c5b65a71b9b9606383bf7f8df85b2ec9ae6f42e68671fc0d2e9e"
+  },
+  "sameOverlayBothModes": true,
+  "schemaVersion": 1,
+  "servingRuns": 0,
+  "stagedReadback": {
+    "alreadyTerminal": {
+      "observedPendingPairs": 0,
+      "pairedSubmissions": 1,
+      "sampledLoads": 1,
+      "traceSha256": "30584ae24aa57c7bafe46fd7ce017619a82d7dae3bfe041b2d889b21808f8eea"
+    },
+    "pending": {
+      "observedPendingPairs": 1,
+      "pairedSubmissions": 1,
+      "sampledLoads": 1,
+      "traceSha256": "95666c16b4f248268c037bf2d9995310f8681fd3237b464f5d70a85657914e3a"
+    },
+    "serial": {
+      "observedPendingPairs": 0,
+      "pairedSubmissions": 0,
+      "sampledLoads": 1,
+      "traceSha256": "fc797fa978ccba12c1f3a469889fc0c5a062132e96b4bc4230532f959a5bd27e"
+    }
+  },
+  "servingInputsManifestSha256": "1dbe01539239ddd06193ba94549ac0ed5aa8d79d44e95394eb5fa8e6059db094",
+  "nativeFixtureInputsManifestSha256": "c92d2106b0baee622547a9cd6fb962578cc8ddbd24d0c4874fb24561fb159d60"
+}

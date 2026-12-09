@@ -9,13 +9,14 @@ from pathlib import Path, PurePosixPath
 import yaml
 
 from .prepare_glm_c640_capture import BASELINE_SHA, MODEL_REVISION, PROFILE_ROOT, check_mount, read_baseline, seal
-from .stage_glm_peer_overlap import ENABLE, stage
+from .stage_glm_peer_overlap import ENABLE, WITNESS_EVERY, stage
 from .stage_glm_prefill_trace import REVISION
 
 
 MODES = {"serial-before": "0", "overlap-first": "1", "overlap-repeat": "1", "serial-after": "0"}
 SNAPSHOT = f"/hf/hub/models--nvidia--GLM-5.3-NVFP4/snapshots/{MODEL_REVISION}"
 ARM_TIME_LIMIT = "02:15:00"
+WITNESS_STRIDE = 128
 REFERENCE_STACK = {"inferencex": "32329f7d7f3d72d0f81adc7f9d1b6c8bf0ef26b6",
                    "srtSlurm": "e2b674a7c3b1b0d01cef607fdeff823a06253b58", "agentxHarness": "1.0.14"}
 
@@ -30,6 +31,7 @@ def prepare(args):
     env = common["roles"]["prefill"]["env"]
     env["PYTHONPATH"] = f"{PROFILE_ROOT}/bootstrap" + (f":{args.pythonpath_tail}" if args.pythonpath_tail else "")
     env["DYNO_LEAN_GLM_TRACE_SCOPE"] = "glm-c640-overlap"
+    env[WITNESS_EVERY] = str(WITNESS_STRIDE)
     configs = {}
     for phase, mode in MODES.items():
         config = deepcopy(common)
@@ -51,6 +53,7 @@ def prepare(args):
         "prefillOverlapModeByArm": MODES,
         "mountedPacket": str(args.mounted_packet),
         "overlaySha256": overlay["overlaySha256"],
+        "pairWitnessStride": WITNESS_STRIDE,
         "comparison": {
             "primary": "client p90 time to first token",
             "controls": ["same physical nodes and GPU inventory", "same realized workload and evaluation inputs",
@@ -87,6 +90,10 @@ def check_recipes(packet, baseline_path):
         common.pop("container_mounts")
     env = common["roles"]["prefill"]["env"]
     pythonpath = env.pop("PYTHONPATH")
+    stride = manifest.get("pairWitnessStride")
+    if (stride is not None and stride != WITNESS_STRIDE) or env.pop(WITNESS_EVERY, None) != (
+            str(stride) if stride is not None else None):
+        raise ValueError("unexpected peer witness sampling policy")
     if (pythonpath.split(":", 1)[0] != f"{PROFILE_ROOT}/bootstrap"
             or env.pop("DYNO_LEAN_GLM_TRACE_SCOPE") != "glm-c640-overlap"):
         raise ValueError("unexpected prefill bootstrap settings")

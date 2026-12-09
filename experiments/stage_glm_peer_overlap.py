@@ -14,6 +14,8 @@ from .vllm_nixl_receive_probe import patch_source
 MOVER = "kv_pool/mover/nixl.py"
 ADAPTER = "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py"
 ENABLE = "DYNO_LEAN_GLM_PEER_OVERLAP"
+WITNESS_EVERY = "DYNO_LEAN_GLM_PAIR_WITNESS_EVERY"
+WITNESS_MARKER = "DYNO_LEAN_GLM_PAIR_WITNESS "
 
 
 def implementation(file):
@@ -30,18 +32,49 @@ def stage(mover_path, adapter_path, output, *, rubin=False):
         implementation("trtllm_glm_peer_pair.py") + "    def close(self):\n        for d in self._registered:",
     ),), MOVER)
     read_method = "    def _read(self, grant, dst) -> int:\n"
+    paired_call = "self._read_with_peer_overlap(grant, dst)" if rubin else "self._read_with_peer_overlap(grant, dst, pair_witness)"
+    read_signature = read_method if rubin else "    def _read(self, grant, dst, pair_witness=None) -> int:\n"
     load_stat = ("        self.park_wait_s = self.park_wait_max = self.park_s = self.park_max = 0.0\n" if rubin else
                  "        self.load_recomputed = 0\n")
     overlap_method = "trtllm_glm_rubin_read_overlap.py" if rubin else "trtllm_glm_read_overlap.py"
     log_stat = '            + " | executor thread, calls/total ms/longest ms: "'
-    candidate_pool = patch_source(pool.decode(), (
-        (read_method, read_method + f'        if os.environ.get("{ENABLE}") == "1":\n'
-                                    "            return self._read_with_peer_overlap(grant, dst)\n"),
+    edits = (
+        (read_method, read_signature + f'        if os.environ.get("{ENABLE}") == "1":\n'
+                                       f"            return {paired_call}\n"),
         ("    def _drain_loads(self) -> None:", implementation(overlap_method)
                                                + "    def _drain_loads(self) -> None:"),
         (load_stat, load_stat + "        self.overlapped_peer_pairs = 0\n"),
         (log_stat, '            + f" | overlapped_peer_pairs={s.overlapped_peer_pairs}"\n' + log_stat),
-    ), ADAPTER)
+    )
+    if not rubin:
+        edits += (
+            ("import os\n", "import json as _dyno_pair_json\nimport os\n"),
+            ("    def _drain_loads(self) -> None:\n        torch.cuda.set_device(self._device)",
+             "    def _drain_loads(self) -> None:\n        torch.cuda.set_device(self._device)\n"
+             f'        witness_every = int(os.environ.get("{WITNESS_EVERY}", "0"))'),
+            ("            rid, grant, dst, ready, queued_at = job\n",
+             "            rid, grant, dst, ready, queued_at = job\n"
+             "            witness = [] if witness_every > 0 and int(rid) % witness_every == 0 else None\n"),
+            ("                nbytes = self._read(grant, dst)\n",
+             "                nbytes = self._read(grant, dst, witness)\n"
+             "                if witness is not None:\n                    read_returned_ns = time.monotonic_ns()\n"),
+            ("                    self._load_done[rid] = failed\n                    s = self._stats",
+             "                    self._load_done[rid] = failed\n"
+             "                    if witness is not None and not failed and nbytes:\n"
+             "                        published_ns = time.monotonic_ns()\n"
+             "                    s = self._stats"),
+            ("                    s.read_max = max(s.read_max, t1 - t0)\n",
+             "                    s.read_max = max(s.read_max, t1 - t0)\n"
+             "                if witness is not None and not failed and nbytes:\n"
+             "                    logger.info(\n"
+             f"                        {WITNESS_MARKER!r} + _dyno_pair_json.dumps(dict(\n"
+             '                            schemaVersion=1, jobId=os.environ.get("SLURM_JOB_ID"),\n'
+             "                            hostname=os.uname().nodename, pid=os.getpid(), rank=mpi_rank(),\n"
+             "                            nativeId=int(rid), bytes=int(nbytes),\n"
+             "                            readReturnedNs=read_returned_ns, publishedNs=published_ns,\n"
+             "                            exportedUnixNs=time.time_ns(), pairs=witness)))\n"),
+        )
+    candidate_pool = patch_source(pool.decode(), edits, ADAPTER)
     files = {MOVER: candidate_mover, ADAPTER: candidate_pool}
     for name, contents in files.items():
         compile(contents, name, "exec")

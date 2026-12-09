@@ -42,6 +42,11 @@ case "$profile" in
     extra+=(--rubin-port)
     result=rubin-source-overlap
     ;;
+  pair-witness)
+    test -d "$stage/overlay"
+    extra+=(--pair-witness)
+    result=pair-witness
+    ;;
   *) exit 2 ;;
 esac
 srun --mpi=none --nodes=1 --ntasks=1 --container-image="$image" --no-container-mount-home \

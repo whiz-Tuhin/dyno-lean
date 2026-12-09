@@ -12,9 +12,10 @@ from types import ModuleType, SimpleNamespace as NS
 from unittest.mock import patch
 
 from dynosim.capture import json_bytes, sha256
+from .check_glm_pair_witness import check_witness
 from .check_glm_prefill_trace import ROOT, verify
 from .qualify_glm_nixl_descriptor_drain import native_method
-from .stage_glm_peer_overlap import ADAPTER, ENABLE, MOVER
+from .stage_glm_peer_overlap import ADAPTER, ENABLE, MOVER, WITNESS_EVERY, WITNESS_MARKER
 
 
 @contextmanager
@@ -29,12 +30,13 @@ def mover_module(path, source=None):
         sys.modules.pop(key)
 
 
-def one_read(module, adapter, np, case, enabled):
+def one_read(module, adapter, np, case, enabled, *, witnesses=None):
     events, clock, constructions = [], count(1), count(1)
     data = bytearray(512)
     for rank in (1, 2, 3):
         data[128 * rank:128 * rank + 16] = bytes([rank * 31]) * 16
     time = NS(monotonic=lambda: next(clock) / 1000, perf_counter=lambda: next(clock) / 1000,
+              monotonic_ns=lambda: next(clock) * 1_000_000, time_ns=lambda: next(clock) * 1_000_000,
               sleep=lambda _: None)
     identifiers = count(1)
 
@@ -51,7 +53,7 @@ def one_read(module, adapter, np, case, enabled):
         polls = count()
 
         def wait(_timeout):
-            if not next(polls):
+            if not next(polls) and case != "early-terminal":
                 if case == "poll-fault" and transfer == 1:
                     raise RuntimeError("completion observation interrupted")
                 return "pending"
@@ -95,13 +97,18 @@ def one_read(module, adapter, np, case, enabled):
               _peer=lambda rank, tier: module.Layout(module.VRAM if tier == 1 else module.DRAM, rank,
                                                     [(128 * rank, 4, 4)], 4, f"peer-{rank}"))
     # Model the exact pool methods and transfer-range construction while replacing only the binding.
+    def info(line):
+        if witnesses is not None and line.startswith(WITNESS_MARKER):
+            witnesses.append(json.loads(line.removeprefix(WITNESS_MARKER)))
+
     scope = {"os": os, "np": np, "time": time, "torch": NS(cuda=NS(set_device=lambda _: None)), "READ": module.READ,
              "ON_GPU": 1, "ON_HOST": 2, "_ParkJob": type("Park", (), {}), "_LEASE_MARGIN_S": 0,
-             "logger": NS(warning=lambda _: None)}
+             "logger": NS(warning=lambda _: None, info=info), "_dyno_pair_json": json, "mpi_rank": lambda: 0}
     for name in ("_read", "_read_with_peer_overlap"):
         method = native_method(adapter, "KvPoolAdapter", name, scope)
         setattr(pool, name, method.__get__(pool))
-    with patch.dict(os.environ, {ENABLE: "1" if enabled else "0"}), patch.object(module, "time", time):
+    with (patch.dict(os.environ, {ENABLE: "1" if enabled else "0", WITNESS_EVERY: "1" if witnesses is not None else "0"}),
+          patch.object(module, "time", time)):
         native_method(adapter, "KvPoolAdapter", "_drain_loads", scope)(pool)
     if pool._load_pending or pool._load_done != {1: case in {"descriptor-fault", "poll-fault"}}:
         raise ValueError("native fixture did not reach the intended terminal state")
@@ -118,6 +125,7 @@ def qualify(overlay, lean):
             raise ValueError("candidate overlay bytes differ from the manifest")
     adapter = (overlay / ADAPTER).read_bytes()
     cases = {}
+    readback = {}
     with mover_module(overlay / MOVER) as mover:
         for case in ("two-peers", "three-peers", "alias", "same-peer-tiers", "multi-descriptor"):
             serial = one_read(mover, adapter, np, case, False)
@@ -134,9 +142,19 @@ def qualify(overlay, lean):
             candidate = one_read(mover, adapter, np, case, True)
             candidate["leanVerdict"] = verify(lean, candidate["events"], kind="kv-read-drain")
             cases[case] = {"candidate": candidate}
+        if WITNESS_MARKER.encode() in adapter:
+            for label, case, mode, expected in (("serial", "two-peers", 0, 0), ("pending", "two-peers", 1, 1),
+                                                ("alreadyTerminal", "early-terminal", 1, 0)):
+                rows = []
+                one_read(mover, adapter, np, case, bool(mode), witnesses=rows)
+                checked = check_witness(rows, mode, lean)
+                if checked["observedPendingPairs"] != expected or checked["pairedSubmissions"] != mode:
+                    raise ValueError(f"the staged producer misclassified {label}")
+                readback[label] = checked
     return {"schemaVersion": 1, "kind": "glm-peer-overlap-candidate-qualification",
             "measurementScope": "pinned Python adapter and mover with CPU transfer-handle and byte-array stand-ins",
-            "overlayManifestSha256": sha256((overlay / "manifest.json").read_bytes()), "cases": cases}
+            "overlayManifestSha256": sha256((overlay / "manifest.json").read_bytes()), "cases": cases,
+            **({"stagedReadback": readback} if readback else {})}
 
 
 def main():

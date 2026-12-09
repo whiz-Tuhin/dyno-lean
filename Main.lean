@@ -14,6 +14,7 @@ import DynamoVerification.KvcrPosixCoalesce
 import DynamoVerification.KvcrPosixShortRead
 import DynamoVerification.KvcrHiCacheCheckpoint
 import DynamoVerification.KvcrVllmReadPolicy
+import DynamoVerification.GlmPairWitness
 import DynamoVerification.KvcrGuardFailover
 import DynamoVerification.KvcrGuardDiskGeneration
 import DynamoVerification.KvcrG2Allocation
@@ -56,6 +57,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-kvcr-vllm-peer-eligibility <receipt.json>" ++
   " | dyno-lean check-native-peer-overlap <receipt.json> | dyno-lean check-native-pool-poll <receipt.json>" ++
   " | dyno-lean check-glm-serving-overlap <receipt.json>" ++
+  " | dyno-lean check-glm-pair-witness <receipt.json>" ++
   " | dyno-lean check-scheduler-budget <receipt.json>" ++
   " | dyno-lean check-rubin-budget-crossover <receipt.json>" ++
   " | dyno-lean check-agentx-primer-budget <receipt.json>" ++
@@ -221,6 +223,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap
   | ["check-native-pool-poll", path] => return (← readArtifact path).map checkNativePoolPoll
   | ["check-glm-serving-overlap", path] => return (← readArtifact path).map checkGlmServingOverlap
+  | ["check-glm-pair-witness", path] => return (← readArtifact path).map DynamoVerification.GlmPairWitness.check
   | ["check-agentx-primer-budget", path] => return (← readArtifact path).map checkAgentXPrimerBudget
   | ["check-decode-peer-registration", path] =>
     return (← readArtifact path).map checkDecodePeerRegistration

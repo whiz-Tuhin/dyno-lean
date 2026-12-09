@@ -13,6 +13,7 @@ from zipfile import ZipFile
 from dynosim.capture import json_bytes, sha256
 from .audit_glm_c640 import PROFILE, PROFILE_WINDOW, load_one, sha256 as file_sha256
 from .check_glm_c640_overlap import qualify
+from .check_glm_pair_witness import LEAN
 from .prepare_glm_c640_overlap import MODES
 
 
@@ -81,8 +82,10 @@ def require_digest(value):
     return value
 
 
-def normalize_arm(packet, phase, directory, slo, window_path):
+def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
     planned = read_json(packet / "packet.json")
+    if planned.get("kind") != "glm-c640-overlap-serving-packet" or "pairWitnessStride" not in planned:
+        raise ValueError("GLM c640 serving needs the sealed native peer-witness packet")
     native_job = read_json(directory / "job.json")
     benchmark = read_json(directory / "benchmark.json")
     identity = read_json(directory / "identity.json")
@@ -107,7 +110,7 @@ def normalize_arm(packet, phase, directory, slo, window_path):
         raise ValueError("the allocation must record four distinct GPUs per host on twelve hosts")
     with ZipFile(client) as archive:
         window_path.write_bytes(archive.read(PROFILE_WINDOW))
-    readback = qualify(packet, phase, job, window_path, sorted(directory.glob("prefill-*.log")))
+    readback = qualify(packet, phase, job, window_path, sorted(directory.glob("prefill-*.log")), lean=lean)
     if not set(readback["measuredLoadsByHost"]) <= set(gpus):
         raise ValueError("the live prefill readback originates outside the sealed GPU inventory")
     counts, tokens, qualified, p90_ttft, p90_itl = profile_counts(client, slo)
@@ -140,6 +143,7 @@ def normalize_arm(packet, phase, directory, slo, window_path):
         "identityReceiptSha256": file_sha256(directory / "identity.json"),
         "clientExportSha256": file_sha256(client), "gpuCount": 48, "concurrency": 640,
         "overlapMode": readback["overlapMode"], "overlappedPeerPairs": readback["overlappedPeerPairs"],
+        **({"pairWitness": readback["pairWitness"]} if "pairWitness" in readback else {}),
         "records": sum(counts.values()), "completed": counts["profiling"], "errors": counts["error"],
         "warmup": counts["warmup"], "durationNs": duration_ns, "outputTokens": tokens,
         "ttftP90Ns": p90_ttft, "itlP90Ns": p90_itl,
@@ -160,7 +164,7 @@ def main():
         raise ValueError("provide the fixed TTFT and response thresholds in nanoseconds")
     with TemporaryDirectory(prefix="dyno-glm-serving-") as temp:
         window = Path(temp) / "window.json"
-        arms = [normalize_arm(args.packet, mode, args.arm_root / mode, slo, window) for mode in MODES]
+        arms = [normalize_arm(args.packet, mode, args.arm_root / mode, slo, window, lean=args.lean) for mode in MODES]
         payload = {"schemaVersion": 1, "kind": "glm-serving-overlap", "arms": arms,
                    "goodputContractSha256": sha256(json_bytes(slo)) if slo is not None else None}
         receipt = Path(temp) / "observations.json"

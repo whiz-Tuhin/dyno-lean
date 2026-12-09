@@ -16,7 +16,7 @@ from dynosim.capture import json_bytes
 from .check_glm_c640_overlap import MODULES, qualify
 from .prepare_glm_c640_overlap import ARM_TIME_LIMIT, MODES, check_recipes
 from .prepare_glm_rubin_overlap import PACKET_KIND as RUBIN_KIND, TRACE_SCOPE
-from .stage_glm_peer_overlap import ENABLE
+from .stage_glm_peer_overlap import ENABLE, WITNESS_MARKER
 
 
 def import_fixture(packet, root):
@@ -67,8 +67,9 @@ def readback_fixture(packet, root):
     logs = [root / f"prefill-{i}.log" for i in range(hosts)]
     recomputed = "" if rubin else "recomputed=0 (total 0) "
     locations = "" if rubin else "from gpu gib=1.0 s=0.0 host gib=0.0 s=0.0 self gib=0.0 | "
+    stride = manifest.get("pairWitnessStride")
 
-    def write_logs(mode, active):
+    def write_logs(mode, active, *, pending=True):
         for i, log in enumerate(logs):
             rows = []
             for rank in range(4):
@@ -81,6 +82,15 @@ def readback_fixture(packet, root):
                     rows.append(f"[12/08/2026-18:00:{second:02d}] [RANK {rank}] KV pool stats: "
                                 f"| loads n=5 failed=0 {recomputed}gib=1.0 wait_ms mean=0.0 max=0.0 "
                                 f"read_ms mean=2.0 max=3.0 parked=0 | {locations}overlapped_peer_pairs={active}")
+                if stride is not None:
+                    for index, second in enumerate((5, 15), 1):
+                        pairs = [{"peers": ["native-1", "native-2"], "submittedNs": [40, 50],
+                                  "firstObservedNs": 60, "firstStillInProgress": pending, "bytes": [4096, 4096]}] if active else []
+                        rows.append(WITNESS_MARKER + json.dumps({
+                            "schemaVersion": 1, "jobId": "501", "hostname": f"worker-{i}", "pid": 100 + rank,
+                            "rank": rank, "nativeId": index * stride, "bytes": 8192, "readReturnedNs": 70,
+                            "publishedNs": 80, "exportedUnixNs": int(start + second) * 1_000_000_000, "pairs": pairs,
+                        }))
             log.write_text("\n".join(rows) + "\n")
 
     write_logs(0, 0)
@@ -89,8 +99,11 @@ def readback_fixture(packet, root):
     candidate = qualify(packet, "overlap-first", "501", window, logs)
     if control["overlappedPeerPairs"] != 0 or candidate["overlappedPeerPairs"] != 2 * hosts * 4:
         raise ValueError("the fixture did not count every complete measured rank window")
-    for label, mode, active in (("wrongTreatment", 0, 1), ("unengagedCandidate", 1, 0)):
-        write_logs(mode, active)
+    negative = [("wrongTreatment", 0, 1, True), ("unengagedCandidate", 1, 0, True)]
+    if stride is not None:
+        negative.append(("submittedButAlreadyComplete", 1, 1, False))
+    for label, mode, active, pending in negative:
+        write_logs(mode, active, pending=pending)
         try:
             qualify(packet, "overlap-first", "501", window, logs)
         except ValueError:
@@ -98,7 +111,9 @@ def readback_fixture(packet, root):
         raise ValueError(f"the readback gate accepted {label}")
     return {"checkedHosts": hosts, "checkedRanks": hosts * 4, "serialPairs": 0,
             "candidatePairs": candidate["overlappedPeerPairs"],
-            "wrongTreatmentRejected": True, "unengagedCandidateRejected": True}
+            "wrongTreatmentRejected": True, "unengagedCandidateRejected": True,
+            **({"submittedButAlreadyCompleteRejected": True, "pairWitness": candidate["pairWitness"]}
+               if stride is not None else {})}
 
 
 def main():
