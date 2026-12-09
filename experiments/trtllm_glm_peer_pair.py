@@ -1,9 +1,11 @@
 """Method added to the pinned NIXL mover by the opt-in candidate overlay."""
 
 
-def read_peer_pair(self, local, groups, info):
+def read_peer_pair(self, local, groups, info=None):
     """Overlap at most two eligible descriptors. Return None to use normal serial reads."""
-    if len(groups) != 2 or self._import_delay is not None or groups[0][0].owner == groups[1][0].owner:
+    if len(groups) != 2 or groups[0][0].owner == groups[1][0].owner:
+        return None
+    if info is not None and self._import_delay is not None:
         return None
     plans = []
     for remote, destinations, sources in groups:
@@ -28,7 +30,7 @@ def read_peer_pair(self, local, groups, info):
     failed = None
     try:
         for remote, local_addr, remote_addr, lengths in plans:
-            if remote.kind == VRAM:
+            if info is not None and remote.kind == VRAM:
                 first_touch += self._first_touch(remote, remote_addr, lengths)
             sizes = lengths.tolist()
             local_desc = binding.MemoryDescs(
@@ -58,8 +60,9 @@ def read_peer_pair(self, local, groups, info):
             failed = failed or f"transfer state {state}"
         completed.append((size, time.perf_counter() - start))
 
-    info["first_touch"] = info.get("first_touch", 0) + first_touch
-    self.stats["first_touch"] += first_touch
+    if info is not None:
+        info["first_touch"] = info.get("first_touch", 0) + first_touch
+        self.stats["first_touch"] += first_touch
     self.stats["requests"] += len(pending)
     self.stats["ranges"] += ranges
     self.stats["reads"] += len(completed)

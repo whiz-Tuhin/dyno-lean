@@ -16,6 +16,9 @@ from .vllm_nixl_receive_probe import patch_source
 
 MOVER_SHA256 = "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab"
 ADAPTER_SHA256 = "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be"
+RUBIN_SOURCE_REVISION = "e3962ebb5f04581625570c6ded90dace3485919a"
+RUBIN_MOVER_SHA256 = "b56c6f5b156d74f2c5264121208f85dae0fe1daed4be0378efde6a0b7a952a20"
+RUBIN_ADAPTER_SHA256 = "e05f16e0284000d0a04f61d7bd30294efd756318624b9e743e322e74873d8c83"
 DESCRIPTORS = (
     "            # fresh descriptor lists for every request\n"
     "            ldesc = b.MemoryDescs(lt, list(zip(la[i:j].tolist(), n, [ld] * (j - i))))\n"
@@ -102,7 +105,7 @@ def rehearse(mover_source, pool_source, case):
 
     tasks = iter(((0, 0, (1, NS(deadline=1, lease=2), [0, 2], NS(synchronize=lambda: None), 0)), (0, 0, None)))
     pool = NS(_device=0, _lock=Lock(), _load_q=NS(get=lambda: next(tasks)), _loads_waiting=1,
-              _load_pending={1}, _load_done=Published(), check=False,
+              _load_pending={1}, _load_done=Published(), check=False, _views=None,
               _stats=NS(**dict.fromkeys(("loads", "load_failed", "load_bytes", "wait_s", "wait_max",
                                         "read_s", "read_max"), 0)),
               link=NS(read_done=lambda _lease: events.append({"event": "leaseReleased"})),
@@ -119,17 +122,18 @@ def rehearse(mover_source, pool_source, case):
     return events
 
 
-def pinned_sources(mover_path, adapter_path):
+def pinned_sources(mover_path, adapter_path, *, rubin=False):
     mover, pool = (path.read_bytes() for path in (mover_path, adapter_path))
-    if (sha256(mover).hexdigest(), sha256(pool).hexdigest()) != (MOVER_SHA256, ADAPTER_SHA256):
-        raise ValueError("expected the pinned GLM c640 NIXL mover and KV pool source")
+    expected = (RUBIN_MOVER_SHA256, RUBIN_ADAPTER_SHA256) if rubin else (MOVER_SHA256, ADAPTER_SHA256)
+    if (sha256(mover).hexdigest(), sha256(pool).hexdigest()) != expected:
+        raise ValueError("the NIXL mover and KV pool source do not match the selected GLM pin")
     candidate = patch_source(mover.decode(), ((DESCRIPTORS, CANDIDATE),), "NixlMover.move")
     compile(candidate, str(mover_path), "exec")
     return mover, pool, candidate
 
 
-def qualify(mover_path, adapter_path, lean, output):
-    mover, pool, candidate = pinned_sources(mover_path, adapter_path)
+def qualify(mover_path, adapter_path, lean, output, *, rubin=False):
+    mover, pool, candidate = pinned_sources(mover_path, adapter_path, rubin=rubin)
     cases = {}
     for key in ("success", "descriptor-fails", "submission-fails", "transfer-fails"):
         stock = rehearse(mover, pool, key)
@@ -147,7 +151,7 @@ def qualify(mover_path, adapter_path, lean, output):
     (output / "qualification.json").write_bytes(json_bytes({
         "kind": "glm-nixl-descriptor-drain-qualification", "schemaVersion": 1,
         "scope": "pinned Python mover and pool methods with a CPU transfer-handle fixture",
-        "stockMoverSha256": MOVER_SHA256, "stockAdapterSha256": ADAPTER_SHA256,
+        "stockMoverSha256": sha256(mover).hexdigest(), "stockAdapterSha256": sha256(pool).hexdigest(),
         "candidateMoverSha256": sha256(overlay.read_bytes()).hexdigest(), "cases": cases,
     }))
 
@@ -156,9 +160,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("mover", "adapter", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
+    parser.add_argument("--rubin", action="store_true", help="qualify the pinned Rubin AgentX engine source")
     parser.add_argument("--lean", type=Path, default=ROOT / ".lake/build/bin/dyno-lean")
     args = parser.parse_args()
-    qualify(args.mover, args.adapter, args.lean, args.output)
+    qualify(args.mover, args.adapter, args.lean, args.output, rubin=args.rubin)
 
 
 if __name__ == "__main__":

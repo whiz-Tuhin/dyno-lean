@@ -15,7 +15,7 @@ from dynosim.capture import sha256
 from .campaign_loop import DEFAULT_STATE, now, write_json
 from .check_glm_prefill_trace import ROOT, verify
 from .collect_rubin_fixed_seed import TERMINAL
-from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256, pinned_sources
+from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256, RUBIN_MOVER_SHA256, RUBIN_SOURCE_REVISION, pinned_sources
 
 
 TRACKER = "glm-nixl-native-drain"
@@ -25,10 +25,11 @@ POOL_TRACKER = "glm-nixl-native-pool-overlap"
 WIDE_POOL_TRACKER = "glm-nixl-wide-pool-overlap"
 POLL_TRACKER = "glm-nixl-pool-poll"
 POLL_CONTENTION_TRACKER = "glm-nixl-pool-poll-contention"
+RUBIN_PORT_TRACKER = "glm-nixl-rubin-source-overlap"
 NATIVE_FILES = {TRACKER: "native-drain.json", PEER_TRACKER: "native-peer-overlap.json",
                 CROSS_HOST_TRACKER: "native-cross-host-overlap.json", POOL_TRACKER: "native-pool-overlap.json",
                 WIDE_POOL_TRACKER: "wide-pool-overlap.json", POLL_TRACKER: "pool-poll.json",
-                POLL_CONTENTION_TRACKER: "pool-poll-contention.json"}
+                POLL_CONTENTION_TRACKER: "pool-poll-contention.json", RUBIN_PORT_TRACKER: "rubin-source-overlap.json"}
 RUBIN_NAMES = {"NVIDIA VR NVL72", "NVIDIA Vera Rubin NVL72"}
 
 
@@ -76,12 +77,14 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
     reference = json.loads((ROOT / "experiments/results/glm-nixl-native-drain-1523244.json").read_bytes())
     contention = kind == POLL_CONTENTION_TRACKER
     polling = kind in {POLL_TRACKER, POLL_CONTENTION_TRACKER}
+    rubin_port = kind == RUBIN_PORT_TRACKER
+    mover_digest = RUBIN_MOVER_SHA256 if rubin_port else MOVER_SHA256
     expected_devices = 4 if contention else 3
     if (record["kind"] != kind or record["schemaVersion"] != 1
             or record["tensorrtLlmVersion"] != reference["tensorrtLlmVersion"]
             or record["bindingSha256"] != reference["bindingSha256"]
-            or record["moverSha256"] != MOVER_SHA256
-            or sha256((stage / "nixl.py").read_bytes()) != MOVER_SHA256
+            or record["moverSha256"] != mover_digest
+            or sha256((stage / "nixl.py").read_bytes()) != mover_digest
             or not qualified_inventory(record, gpus, expected_devices)):
         raise ValueError("native peer overlap runtime, binding, mover or GPU inventory differs")
     if kind == CROSS_HOST_TRACKER and (record.get("hostCount") != 3 or record.get("batchJobId") != job_id
@@ -89,12 +92,14 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
             or record.get("transport", "rdma") != transport
             or record.get("ucxTls") != {"rdma": "rc", "tcp": "tcp"}[transport] + ",cuda_copy,cuda_ipc,self,sm"):
         raise ValueError("cross-host receipt lacks the sealed three-host Rubin or UCX identity")
-    if (polling or kind in (POOL_TRACKER, WIDE_POOL_TRACKER)) and record.get("overlayManifestSha256") != sha256(
+    if rubin_port and record.get("engineSourceRevision") != RUBIN_SOURCE_REVISION:
+        raise ValueError("the native pool receipt does not identify the Rubin AgentX engine source")
+    if (polling or kind in (POOL_TRACKER, WIDE_POOL_TRACKER, RUBIN_PORT_TRACKER)) and record.get("overlayManifestSha256") != sha256(
             (stage / "overlay/manifest.json").read_bytes()):
         raise ValueError("native pool receipt does not identify the submitted adapter and mover overlay")
     cells = record.pop("cells")
     sizes = (1, 4, 16)
-    if kind == WIDE_POOL_TRACKER:
+    if kind in (WIDE_POOL_TRACKER, RUBIN_PORT_TRACKER):
         if record.get("regionsPerPeer") != 64:
             raise ValueError("wide-pool observations must use 64 descriptor regions per peer")
         sizes = (64, 256, 1024)
@@ -105,7 +110,8 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
             (size << 20, None, None) for size in sizes]
         check_kind, reason = "native-pool-poll", "native_pool_poll_pair_checked"
     else:
-        expected = [(size << 20, poll, None) for size in sizes for poll in (0, 200)]
+        polls = (200,) if rubin_port else (0, 200)
+        expected = [(size << 20, poll, None) for size in sizes for poll in polls]
         check_kind, reason = "native-peer-overlap", "native_peer_overlap_pair_checked"
     if [(cell["bytesPerPeer"], cell.get("pollUs"), cell.get("backgroundBytesPerPeer")) for cell in cells] != expected:
         raise ValueError("native peer overlap cells do not match the sealed comparison")
@@ -120,7 +126,7 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
             if run.returncode or verdict["reason"] != reason:
                 raise ValueError("Lean rejected a native peer overlap comparison")
             result = verdict["details"]
-            if kind in (CROSS_HOST_TRACKER, POOL_TRACKER, WIDE_POOL_TRACKER) and any(
+            if kind in (CROSS_HOST_TRACKER, POOL_TRACKER, WIDE_POOL_TRACKER, RUBIN_PORT_TRACKER) and any(
                     pair.get(key, 0) <= 0 for pair in result["contrasts"]
                     for key in ("serialCpuMedianNs", "overlapCpuMedianNs")):
                 raise ValueError("native peer overlap CPU accounting is incomplete")
@@ -206,6 +212,7 @@ if __name__ == "__main__":
     tracks.add_argument("--wide-pool", dest="track", action="store_const", const=WIDE_POOL_TRACKER)
     tracks.add_argument("--poll-pair", dest="track", action="store_const", const=POLL_TRACKER)
     tracks.add_argument("--poll-contention", dest="track", action="store_const", const=POLL_CONTENTION_TRACKER)
+    tracks.add_argument("--rubin-port", dest="track", action="store_const", const=RUBIN_PORT_TRACKER)
     args = parser.parse_args()
     while True:
         try:

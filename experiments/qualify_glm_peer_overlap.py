@@ -90,7 +90,7 @@ def one_read(module, adapter, np, case, enabled):
                                "from_self_s", "first_touch", "import_wait_s", "overlapped_peer_pairs"), 0))
     pool = NS(link=NS(rank=0, read_done=lambda _lease: events.append({"event": "leaseReleased"})),
               _lock=Lock(), _device=0, _loads_waiting=1, _load_q=NS(get=lambda: next(queue)),
-              _load_pending={1}, _load_done=Publication(), _stats=stats, check=False, mover=mover,
+              _load_pending={1}, _load_done=Publication(), _stats=stats, check=False, _views=None, mover=mover,
               gpu=module.Layout(module.VRAM, 0, [(0, 4, 4)], 4),
               _peer=lambda rank, tier: module.Layout(module.VRAM if tier == 1 else module.DRAM, rank,
                                                     [(128 * rank, 4, 4)], 4, f"peer-{rank}"))

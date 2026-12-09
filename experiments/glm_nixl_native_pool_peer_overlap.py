@@ -15,9 +15,11 @@ from .qualify_glm_nixl_descriptor_drain import native_method
 from .stage_glm_peer_overlap import ADAPTER, ENABLE, MOVER
 
 
-def read_overlay(path):
+def read_overlay(path, *, expected_sources=None):
     raw = (path / "manifest.json").read_bytes()
     manifest = json.loads(raw)
+    if expected_sources is not None and manifest["sourceSha256"] != expected_sources:
+        raise ValueError("the overlay source digests differ from the selected engine pin")
     files = {name: (path / name).read_bytes() for name in (MOVER, ADAPTER)}
     if {name: sha256(data) for name, data in files.items()} != manifest["overlaySha256"]:
         raise ValueError("the candidate sources differ from the manifest")

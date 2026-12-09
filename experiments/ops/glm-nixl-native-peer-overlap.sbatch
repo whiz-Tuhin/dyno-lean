@@ -37,6 +37,11 @@ case "$profile" in
     extra+=(--poll-contention)
     result=pool-poll-contention
     ;;
+  rubin-port)
+    test -d "$stage/overlay"
+    extra+=(--rubin-port)
+    result=rubin-source-overlap
+    ;;
   *) exit 2 ;;
 esac
 srun --mpi=none --nodes=1 --ntasks=1 --container-image="$image" --no-container-mount-home \

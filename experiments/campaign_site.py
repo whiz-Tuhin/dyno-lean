@@ -27,7 +27,7 @@ from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as 
 from .collect_glm_nixl_native_drain import (
     CROSS_HOST_TRACKER as GLM_CROSS_HOST_OVERLAP, PEER_TRACKER as GLM_NATIVE_PEER_OVERLAP,
     POLL_CONTENTION_TRACKER as GLM_POOL_POLL_CONTENTION, POLL_TRACKER as GLM_POOL_POLL,
-    POOL_TRACKER as GLM_NATIVE_POOL_OVERLAP, TRACKER as GLM_NATIVE_DRAIN,
+    POOL_TRACKER as GLM_NATIVE_POOL_OVERLAP, RUBIN_PORT_TRACKER as GLM_RUBIN_PORT, TRACKER as GLM_NATIVE_DRAIN,
     WIDE_POOL_TRACKER as GLM_WIDE_POOL_OVERLAP,
 )
 from .collect_cohort_readiness import NAME as COHORT_READINESS
@@ -512,7 +512,8 @@ def snapshot(state: Path) -> dict:
         for overlap_name, overlap_place in ((GLM_NATIVE_PEER_OVERLAP, "one Rubin tray"),
                                             (GLM_CROSS_HOST_OVERLAP, "three Rubin hosts"),
                                             (GLM_NATIVE_POOL_OVERLAP, "one Rubin tray through the GLM pool adapter"),
-                                            (GLM_WIDE_POOL_OVERLAP, "one Rubin tray through the GLM pool adapter with 64 regions per peer")):
+                                            (GLM_WIDE_POOL_OVERLAP, "one Rubin tray through the GLM pool adapter with 64 regions per peer"),
+                                            (GLM_RUBIN_PORT, "one Rubin tray with the Rubin AgentX engine source")):
             job = cluster_job(state, overlap_name + ".json")
             if not job:
                 continue

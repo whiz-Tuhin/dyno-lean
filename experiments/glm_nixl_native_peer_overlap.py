@@ -13,7 +13,7 @@ import torch
 
 from dynosim.capture import json_bytes
 from .glm_nixl_native_drain import close_agent, source_module
-from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256
+from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256, RUBIN_ADAPTER_SHA256, RUBIN_MOVER_SHA256, RUBIN_SOURCE_REVISION
 
 
 SIZES = (1 << 20, 4 << 20, 16 << 20)
@@ -188,28 +188,33 @@ def main():
     profile.add_argument("--wide-pool", action="store_true", help="time 64-region, 64 MiB to 1 GiB pool reads")
     profile.add_argument("--poll-pair", action="store_true", help="compare the polling delay with overlap held on")
     profile.add_argument("--poll-contention", action="store_true", help="repeat 16 MiB reads with and without shared peers")
+    profile.add_argument("--rubin-port", action="store_true", help="qualify the Rubin engine-source port at stock polling")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if (args.wide_pool or args.poll_pair or args.poll_contention) and not args.pool_overlay:
+    if (args.wide_pool or args.poll_pair or args.poll_contention or args.rubin_port) and not args.pool_overlay:
         parser.error("the selected profile requires --pool-overlay")
     mover_source = args.mover.read_bytes()
     devices = 4 if args.poll_contention else 3
-    if sha256(mover_source).hexdigest() != MOVER_SHA256 or torch.cuda.device_count() < devices:
+    mover_digest = RUBIN_MOVER_SHA256 if args.rubin_port else MOVER_SHA256
+    if sha256(mover_source).hexdigest() != mover_digest or torch.cuda.device_count() < devices:
         raise ValueError(f"expected the pinned GLM NIXL mover and {devices} distinct visible GPUs")
     from tensorrt_llm import tensorrt_llm_transfer_agent_binding as binding
 
     benchmark = "glm-nixl-native-peer-overlap"
     scope = "three GPUs on one host using a pinned NIXL binding and fixture lease"
-    sizes = WIDE_POOL_SIZES if args.wide_pool else SIZES
+    wide = args.wide_pool or args.rubin_port
+    sizes = WIDE_POOL_SIZES if wide else SIZES
     if args.poll_contention:
         sizes = (CONTENTION_FOREGROUND,)
-    regions = WIDE_POOL_REGIONS if args.wide_pool else 1
+    regions = WIDE_POOL_REGIONS if wide else 1
+    delays = (200,) if args.rubin_port else POLL_US
     manifest_digest = None
     if args.pool_overlay:
         from .glm_nixl_native_pool_peer_overlap import read_overlay, pool_reader
         from .stage_glm_peer_overlap import ADAPTER, MOVER
 
-        files, manifest_digest = read_overlay(args.pool_overlay)
+        expected_sources = {MOVER: RUBIN_MOVER_SHA256, ADAPTER: RUBIN_ADAPTER_SHA256} if args.rubin_port else None
+        files, manifest_digest = read_overlay(args.pool_overlay, expected_sources=expected_sources)
         mover_source, adapter_source = files[MOVER], files[ADAPTER]
         benchmark = "glm-nixl-wide-pool-overlap" if args.wide_pool else "glm-nixl-native-pool-overlap"
         scope = "pinned pool adapter and NIXL on three GPUs on one host"
@@ -218,6 +223,9 @@ def main():
         if args.poll_contention:
             benchmark = "glm-nixl-pool-poll-contention"
             scope = "pinned pool adapter on one Rubin host with two readers sharing two NIXL source GPUs"
+        if args.rubin_port:
+            benchmark = "glm-nixl-rubin-source-overlap"
+            scope = "Rubin AgentX engine Python source on native Rubin GPUs with the GB300 reference image NIXL binding"
     mover = source_module(mover_source, "dyno_nixl_peer_overlap")
     tag = uuid4().hex
     values = (0, 41, 73, 0) if args.poll_contention else (0, 41, 73)
@@ -232,7 +240,7 @@ def main():
             torch.cuda.synchronize(device)
             with torch.cuda.device(device):
                 agent = mover.NixlMover(f"dyno-overlap-{tag}-{device}", rank=device, world=devices,
-                                         max_ranges=4096 if args.wide_pool else 1)
+                                         max_ranges=4096 if wide else 1)
                 stack.callback(close_agent, agent, device)
                 size = tensor.numel()
                 layout = mover.Layout(mover.VRAM, device, [(tensor.data_ptr(), size, size)], 1, agent.name)
@@ -263,19 +271,22 @@ def main():
                         print(f"Checked matched polling and native bytes with {CONTENTION_BACKGROUND} background bytes per peer",
                               flush=True)
                 else:
-                    for poll_us in POLL_US:
+                    for poll_us in delays:
                         cells.append(cell(agents[0], tensors[0], layouts, values, size, poll_us, read_pool))
                         print(f"Checked native bytes for {size} bytes per peer at {poll_us} us polling", flush=True)
     executable = Path(inspect.getfile(binding))
     with executable.open("rb") as stream:
         binding_sha = file_digest(stream, "sha256").hexdigest()
-    args.output.write_bytes(json_bytes({
+    record = {
         "kind": benchmark, "schemaVersion": 1,
         "tensorrtLlmVersion": importlib.metadata.version("tensorrt-llm"), "bindingSha256": binding_sha,
-        "moverSha256": MOVER_SHA256, "devices": [torch.cuda.get_device_name(i) for i in range(devices)],
+        "moverSha256": mover_digest, "devices": [torch.cuda.get_device_name(i) for i in range(devices)],
         "scope": scope, "overlayManifestSha256": manifest_digest, "regionsPerPeer": regions,
         "cells": cells,
-    }))
+    }
+    if args.rubin_port:
+        record["engineSourceRevision"] = RUBIN_SOURCE_REVISION
+    args.output.write_bytes(json_bytes(record))
 
 
 if __name__ == "__main__":
