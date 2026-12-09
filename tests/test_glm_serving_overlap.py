@@ -37,7 +37,7 @@ class GlmServingPairTest(unittest.TestCase):
             run = subprocess.run([str(LEAN), "check-glm-serving-overlap", str(path)], capture_output=True, text=True, timeout=20)
         return run.returncode, json.loads(run.stdout)
 
-    def test_score_requires_a_gain_in_both_orders(self):
+    def test_score_requires_a_gain_in_both_adjacent_pairs(self):
         request = comparison()
         code, verdict = self.verify(request)
         self.assertEqual((code, verdict["reason"]), (0, "glm_overlap_serving_gain_checked"))
@@ -47,6 +47,38 @@ class GlmServingPairTest(unittest.TestCase):
         code, verdict = self.verify(request)
         self.assertEqual((code, verdict["status"]), (3, "inconclusive"))
         self.assertFalse(verdict["details"]["pairs"][1]["checks"]["ttftBeyondControlSpread"])
+
+    def test_balanced_order_rejects_a_middle_only_ttft_dip(self):
+        request = comparison()
+        request["requireBalancedOrder"] = True
+        for index, arm in enumerate(request["arms"]):
+            arm["measuredWindow"] = {"startNs": 2 * index, "endNs": 2 * index + 1}
+        code, verdict = self.verify(request)
+        self.assertEqual((code, verdict["status"], verdict["details"]["balancedOrderChecked"]), (3, "inconclusive", False))
+
+        reverse = copy.deepcopy(request["arms"])
+        for instant, index in enumerate((1, 0, 3, 2), 5):
+            reverse[index].update(jobId=str(30 + index), clientExportSha256=chr(97 + index) * 64,
+                                  measuredWindow={"startNs": 2 * instant, "endNs": 2 * instant + 1})
+        request["reverseArms"] = reverse
+        code, verdict = self.verify(request)
+        self.assertEqual((code, verdict["status"], verdict["details"]["balancedOrderChecked"]), (0, "accepted", True))
+
+        for arm, changes in (
+                (1, {"measuredWindow": reverse[0]["measuredWindow"]}),
+                (1, {"gpuInventorySha256": "0" * 64}),
+                (1, {"clientExportSha256": request["arms"][1]["clientExportSha256"]})):
+            invalid = copy.deepcopy(request)
+            invalid["reverseArms"][arm].update(**changes)
+            code, verdict = self.verify(invalid)
+            self.assertEqual((code, verdict["status"]), (1, "rejected"))
+
+        for arm in reverse:
+            arm["ttftP90Ns"] = (8500 if arm["overlapMode"] else 8000) * 10**6
+        code, verdict = self.verify(request)
+        self.assertEqual((code, verdict["status"]), (3, "inconclusive"))
+        self.assertTrue(verdict["details"]["pairs"][0]["checks"]["ttftBeyondControlSpread"])
+        self.assertFalse(verdict["details"]["reverseOrder"]["pairs"][0]["checks"]["ttftBeyondControlSpread"])
 
     def test_drift_and_ledger_substitution_reject(self):
         for field, value in (("gpuInventorySha256", "f" * 64), ("contractSha256", "f" * 64),

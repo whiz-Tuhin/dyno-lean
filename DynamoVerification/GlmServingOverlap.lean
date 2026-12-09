@@ -9,6 +9,11 @@ structure QualityCase where
   passed : Bool
   deriving FromJson
 
+structure MeasuredWindow where
+  startNs : Nat
+  endNs : Nat
+  deriving FromJson
+
 structure Arm where
   jobId : String
   overlapMode : Nat
@@ -29,10 +34,13 @@ structure Arm where
   outputTokens : Nat
   qualifiedRequests : Option Nat := none
   evaluation : List QualityCase
+  measuredWindow : Option MeasuredWindow := none
   deriving FromJson
 
 structure Comparison where
   arms : List Arm
+  reverseArms : Option (List Arm) := none
+  requireBalancedOrder : Option Bool := none
   goodputContractSha256 : Option String := none
   deriving FromJson
 
@@ -54,16 +62,39 @@ private def Arm.matches (origin arm : Arm) : Bool :=
     arm.contractSha256 == origin.contractSha256 && arm.gpuInventorySha256 == origin.gpuInventorySha256 &&
     arm.overlayManifestSha256 == origin.overlayManifestSha256 && identifiers arm == identifiers origin
 
-def Comparison.valid (input : Comparison) : Bool :=
-  match input.arms with
+private def hasModes (arms : List Arm) : Bool :=
+  match arms with
   | [before, first, second, after] =>
-      input.arms.all Arm.valid && input.arms.all (before.matches ·) &&
-        decide (input.arms.map (·.jobId)).Nodup && decide (input.arms.map (·.clientExportSha256)).Nodup &&
-        [before.overlapMode, first.overlapMode, second.overlapMode, after.overlapMode] == [0, 1, 1, 0] &&
-        before.overlappedPeerPairs == 0 && after.overlappedPeerPairs == 0 &&
-        input.goodputContractSha256.all RouteCalibration.isDigest &&
-        input.arms.all (fun a => a.qualifiedRequests.isSome == input.goodputContractSha256.isSome)
+      [before.overlapMode, first.overlapMode, second.overlapMode, after.overlapMode] == [0, 1, 1, 0] &&
+        before.overlappedPeerPairs == 0 && after.overlappedPeerPairs == 0
   | _ => false
+
+private def beforeWindow (a b : Arm) : Bool :=
+  a.measuredWindow.any fun first => b.measuredWindow.any fun next =>
+    first.startNs < first.endNs && first.endNs ≤ next.startNs && next.startNs < next.endNs
+
+private def checkedOrder (arms : List Arm) : Bool :=
+  match arms with
+  | [a, b, c, d] => beforeWindow a b && beforeWindow b c && beforeWindow c d
+  | _ => false
+
+private def checkedReverse (forward reverse : List Arm) : Bool :=
+  match forward, reverse with
+  | [a, b, c, d], [e, f, g, h] =>
+      -- Both lists pair each serial arm with its adjacent overlap arm. The second run starts with overlap.
+      checkedOrder [a, b, c, d] && checkedOrder [f, e, h, g] &&
+        (beforeWindow d f || beforeWindow g a)
+  | _, _ => false
+
+def Comparison.valid (input : Comparison) : Bool :=
+  input.arms.head?.any fun origin =>
+    let all := input.arms ++ input.reverseArms.getD []
+    hasModes input.arms && all.all Arm.valid && all.all (origin.matches ·) &&
+      decide (all.map (·.jobId)).Nodup && decide (all.map (·.clientExportSha256)).Nodup &&
+      input.goodputContractSha256.all RouteCalibration.isDigest &&
+      all.all (fun a => a.qualifiedRequests.isSome == input.goodputContractSha256.isSome) &&
+      (!input.requireBalancedOrder.getD false || checkedOrder input.arms) &&
+      input.reverseArms.all (fun reverse => hasModes reverse && checkedReverse input.arms reverse)
 
 private def spread (a b : Nat) : Nat := max a b - min a b
 
@@ -82,9 +113,9 @@ private def noNewFailure (base candidate : Arm) : Bool :=
 
 private def signedChange (before after : Nat) : Int := (after : Int) - before
 
-def evaluate (input : Comparison) : Option (Bool × List (String × Json)) := do
-  let [before, first, second, after] := input.arms | none
-  if !input.valid then none else
+private def scoreFour (arms : List Arm) : Option (Bool × List (String × Json)) := do
+  let [before, first, second, after] := arms | none
+  do
     let ttftDrift := spread before.ttftP90Ns after.ttftP90Ns
     let itlDrift := spread before.itlP90Ns after.itlP90Ns
     let rateDrift := spread (tokensPerGpuSecMicro before) (tokensPerGpuSecMicro after)
@@ -119,5 +150,13 @@ def evaluate (input : Comparison) : Option (Bool × List (String × Json)) := do
       ("serialOutputThroughputSpreadMicroTokensPerGpuSec", toJson rateDrift),
       ("serialGoodputSpreadMicroRequestsPerSec", toJson goodputDrift),
       ("pairs", toJson [abRow, baRow])])
+
+def evaluate (input : Comparison) : Option (Bool × List (String × Json)) := do
+  if !input.valid then none else
+    let (forwardGain, details) ← scoreFour input.arms
+    let reverse ← input.reverseArms.mapM scoreFour
+    let gain := forwardGain && reverse.all Prod.fst && (!input.requireBalancedOrder.getD false || reverse.isSome)
+    some (gain, details ++ [("balancedOrderChecked", toJson reverse.isSome),
+                            ("reverseOrder", toJson (reverse.map fun (_, rows) => Json.mkObj rows))])
 
 end DynamoVerification.GlmServingOverlap

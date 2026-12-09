@@ -14,6 +14,7 @@ from .stage_glm_prefill_trace import REVISION
 
 
 MODES = {"serial-before": "0", "overlap-first": "1", "overlap-repeat": "1", "serial-after": "0"}
+REVERSE_ORDER = ("overlap-first", "serial-before", "serial-after", "overlap-repeat")
 SNAPSHOT = f"/hf/hub/models--nvidia--GLM-5.3-NVFP4/snapshots/{MODEL_REVISION}"
 ARM_TIME_LIMIT = "02:15:00"
 WITNESS_STRIDE = 128
@@ -50,6 +51,7 @@ def prepare(args):
         "armTimeLimit": ARM_TIME_LIMIT,
         "referenceWorkloadStack": REFERENCE_STACK,
         "orderedArms": list(configs),
+        "chronologicalPasses": {"forward": list(configs), "reverse": list(REVERSE_ORDER)},
         "prefillOverlapModeByArm": MODES,
         "mountedPacket": str(args.mounted_packet),
         "overlaySha256": overlay["overlaySha256"],
@@ -57,7 +59,7 @@ def prepare(args):
         "comparison": {
             "primary": "client p90 time to first token",
             "controls": ["same physical nodes and GPU inventory", "same realized workload and evaluation inputs",
-                         "same loaded serial and overlap code", "both serial controls"],
+                         "same loaded serial and overlap code", "both temporal orders on the same allocation"],
             "servingChecks": ["measured-window candidate engagement", "valid AgentX evaluation", "error and output-quality parity",
                               "inter-token latency and goodput relative to serial variation"],
         },
@@ -70,6 +72,9 @@ def check_recipes(packet, baseline_path):
     if (manifest["kind"] != "glm-c640-overlap-serving-packet" or manifest["orderedArms"] != list(MODES)
             or manifest["prefillOverlapModeByArm"] != MODES):
         raise ValueError("unexpected c640 comparison or run order")
+    expected_passes = {"forward": list(MODES), "reverse": list(REVERSE_ORDER)}
+    if manifest.get("chronologicalPasses", expected_passes) != expected_passes:
+        raise ValueError("unexpected chronological passes in the c640 comparison")
     for name, digest in manifest["fileSha256"].items():
         if not (packet / name).resolve().is_relative_to(packet.resolve()) or sha256(
                 (packet / name).read_bytes()).hexdigest() != digest:

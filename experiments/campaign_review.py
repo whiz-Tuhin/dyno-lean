@@ -822,7 +822,8 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-serving-verifier-qualification":
         summary.update(scope=record["measurementScope"], archivedBaseline=record["archivedBaseline"],
                        syntheticVerdict=record["syntheticLeanVerdict"]["reason"],
-                       liveMatchedServingRuns=record["liveMatchedServingRuns"])
+                       liveMatchedServingRuns=record["liveMatchedServingRuns"],
+                       balancedOrderQualification=record.get("balancedOrderQualification"))
     if record.get("kind") == "glm-c640-pair-witness-qualification":
         summary.update(scope=record["measurementScope"], stagedReadback=record["stagedReadback"],
                        readbackFixture=record["readbackFixture"], liveMatchedServingRuns=0)

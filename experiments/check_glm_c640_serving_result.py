@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from datetime import datetime
 from decimal import Decimal
 import json
 from pathlib import Path
@@ -110,6 +111,11 @@ def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
         raise ValueError("the allocation must record four distinct GPUs per host on twelve hosts")
     with ZipFile(client) as archive:
         window_path.write_bytes(archive.read(PROFILE_WINDOW))
+    window = read_json(window_path)
+    start, end = window["benchmark_start_time_unix"], window["benchmark_end_time_unix"]
+    if not datetime.fromisoformat(native_job["slurm_started_at"]).timestamp() <= start < end <= datetime.fromisoformat(
+            native_job["slurm_ended_at"]).timestamp():
+        raise ValueError(f"the measured window belongs outside the Slurm allocation in {phase}")
     readback = qualify(packet, phase, job, window_path, sorted(directory.glob("prefill-*.log")), lean=lean)
     if not set(readback["measuredLoadsByHost"]) <= set(gpus):
         raise ValueError("the live prefill readback originates outside the sealed GPU inventory")
@@ -119,7 +125,7 @@ def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
             accounting[field] for field in ("records_profiled", "records_warmup_dropped",
                                              "records_error_dropped", "records_total")):
         raise ValueError(f"the native client export and request accounting differ in {phase}")
-    if read_json(window_path)["completed"] != counts["profiling"]:
+    if window["completed"] != counts["profiling"]:
         raise ValueError("the measured engagement window identifies a different request count")
     metrics = benchmark["request_metrics"]
     duration = Decimal(str(metrics["throughput"]["duration_seconds"]))
@@ -147,6 +153,7 @@ def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
         "records": sum(counts.values()), "completed": counts["profiling"], "errors": counts["error"],
         "warmup": counts["warmup"], "durationNs": duration_ns, "outputTokens": tokens,
         "ttftP90Ns": p90_ttft, "itlP90Ns": p90_itl,
+        "measuredWindow": {"startNs": nanos(start, "s"), "endNs": nanos(end, "s")},
         "qualifiedRequests": qualified, "evaluation": evaluation["cases"],
     }
 
@@ -155,6 +162,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("packet", "arm-root", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--reverse-arm-root", type=Path, help="second run with overlap at both endpoints")
     parser.add_argument("--goodput-slo", type=Path)
     parser.add_argument("--lean", type=Path, default=Path(".lake/build/bin/dyno-lean"))
     args = parser.parse_args()
@@ -165,7 +173,10 @@ def main():
     with TemporaryDirectory(prefix="dyno-glm-serving-") as temp:
         window = Path(temp) / "window.json"
         arms = [normalize_arm(args.packet, mode, args.arm_root / mode, slo, window, lean=args.lean) for mode in MODES]
+        reverse = [normalize_arm(args.packet, mode, args.reverse_arm_root / mode, slo, window, lean=args.lean)
+                   for mode in MODES] if args.reverse_arm_root is not None else None
         payload = {"schemaVersion": 1, "kind": "glm-serving-overlap", "arms": arms,
+                   "reverseArms": reverse, "requireBalancedOrder": True,
                    "goodputContractSha256": sha256(json_bytes(slo)) if slo is not None else None}
         receipt = Path(temp) / "observations.json"
         receipt.write_bytes(json_bytes(payload))

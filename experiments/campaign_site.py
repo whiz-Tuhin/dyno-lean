@@ -934,10 +934,11 @@ def snapshot(state: Path) -> dict:
         serving_verifier = "glm-c640-serving-verifier-qualification.json"
         if verifier := read(campaign_dashboard.RESULTS / serving_verifier):
             archived_baseline = verifier["archivedBaseline"]
+            method = ("both chronological orders required" if verifier.get("balancedOrderQualification")
+                      else "four-arm checker exercised with synthetic controls")
             hardware_checks.append({
                 "title": "GLM c640 Lean serving comparator",
-                "status": f"{archived_baseline['profiledRequests']:,} archived baseline requests reconciled · "
-                          "four-arm checker exercised with synthetic controls",
+                "status": f"{archived_baseline['profiledRequests']:,} archived baseline requests reconciled · {method}",
                 "state": "PREPARED", "collection": "verifier qualification", **recorded_receipt(serving_verifier),
             })
         witness_packet = "glm-c640-pair-witness-qualification.json"

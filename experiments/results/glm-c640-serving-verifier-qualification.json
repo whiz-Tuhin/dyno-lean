@@ -10,6 +10,34 @@
     "warmupRequests": 7085,
     "workflowRunId": "47878035294"
   },
+  "balancedOrderQualification": {
+    "chronologicalPasses": {
+      "forward": [
+        "serial-before",
+        "overlap-first",
+        "overlap-repeat",
+        "serial-after"
+      ],
+      "reverse": [
+        "overlap-first",
+        "serial-before",
+        "serial-after",
+        "overlap-repeat"
+      ]
+    },
+    "liveMatchedServingRuns": 0,
+    "middleOnlyDip": "inconclusive",
+    "packetInputsSha256": "9ab7add0f775180da5c607aecab8b2caed339fd56e52672100a2bdc72cfec8b6",
+    "renderedScriptSha256": {
+      "overlap-first": "4850dcca6d66ddc0f24bb2a2fb35e9b9c4c876a61e8747a3f3d7fb47ef58bef2",
+      "overlap-repeat": "b34e6b66d803ad570f2edc668bf986170b1dee94aada4018b8431088e98ed5b2",
+      "serial-after": "2115567f1aeefc18b57dc31edd11de2b07f47de90918460c7ee18b7d296b70a0",
+      "serial-before": "1acd089b6e65b97bf25dc851371bd29ca2a66723e197d2419aae01d77c4a3a32"
+    },
+    "repeatedTreatmentGainAcrossOrders": "accepted",
+    "scope": "simulated matched-arm inputs and locally rendered serving recipes",
+    "singleChronologicalOrder": "inconclusive"
+  },
   "kind": "glm-c640-serving-verifier-qualification",
   "liveMatchedServingRuns": 0,
   "measurementScope": "historical baseline re-accounting and synthetic four-arm controls",
