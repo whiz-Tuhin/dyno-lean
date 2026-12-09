@@ -32,6 +32,15 @@ def worker_profile(row, rank, same_clock):
             event("model", "kernel", 105, 4, correlation=8, device=0)]
 
 
+def receive_events(attempt, rank, notifications, ready):
+    return [
+        {"name": trace.RECEIVE_MARKER + encode_marker({
+            "boundary": boundary, "attempts": [attempt], "observedNs": time,
+        }), "cat": "user_annotation", "ph": "X", "pid": 20 + rank}
+        for boundary, time in (("push-notifications", notifications), ("connector-ready", ready))
+    ]
+
+
 class RankedFirstDecodeTest(TestCase):
     def test_failed_repeated_or_preempted_receiver_does_not_claim_readiness(self):
         def produce(failed=(), repeats=False, preemptions=0):
@@ -86,6 +95,54 @@ class RankedFirstDecodeTest(TestCase):
         later = worker_profile({**row, "batch": 12}, 0, True)
         with self.assertRaisesRegex(ValueError, "more than one marked attempt"):
             check.rank_samples([lost, *later])
+
+    @skipUnless(CHECKER.is_file(), "build the Lean checker first")
+    def test_nixl_push_times_use_the_latest_rank_and_require_exact_attempts(self):
+        plan = {"schemaVersion": 1, "kind": "ranked-first-decode-workload", "offers": [
+            {"offerId": "offer", "frontendId": "frontend-17",
+             "ranks": [{"dpRank": 3, "workerRank": rank} for rank in range(2)]}]}
+        row = {"epoch": "scheduler-a", "batch": 11, "schedulerClock": "same-boot", "preparedNs": 1200,
+               "members": [["frontend-17", "engine-17", 1000, 2, 6]]}
+        with TemporaryDirectory() as path:
+            root = Path(path)
+            workload = root / "workload.json"
+            workload.write_text(json.dumps(plan))
+            traces = [root / f"rank-{rank}.json" for rank in range(2)]
+
+            def write_trace(rank, markers, same_clock=True):
+                events = worker_profile(row, rank, same_clock) + markers
+                traces[rank].write_text(json.dumps({"traceEvents": events}))
+
+            write_trace(0, receive_events("engine-17", 0, 600, 700))
+            write_trace(1, receive_events("engine-17", 1, 700, 900))
+            verdict = check.check(workload, traces, CHECKER, require_push_receive=True)["leanVerdict"]
+            self.assertEqual(verdict["status"], "accepted")
+            self.assertEqual(verdict["details"]["pushReceiveRankObservations"], 2)
+            self.assertEqual(verdict["details"]["nixlNotificationsToConnectorReady"]["p90Ns"], 200)
+            self.assertEqual(verdict["details"]["lastRankReadyToSchedulerReport"]["p90Ns"], 100)
+
+            write_trace(1, receive_events("engine-17", 1, 5, 10), same_clock=False)
+            verdict = check.check(workload, traces, CHECKER, require_push_receive=True)["leanVerdict"]
+            self.assertEqual(verdict["status"], "accepted")
+            self.assertEqual(verdict["details"]["lastRankReadyToReportComparableOffers"], 0)
+            self.assertIsNone(verdict["details"]["lastRankReadyToSchedulerReport"]["p90Ns"])
+
+            write_trace(1, receive_events("different-attempt", 1, 700, 900))
+            verdict = check.check(workload, traces, CHECKER, require_push_receive=True)["leanVerdict"]
+            self.assertEqual(verdict["reason"], "missing_ranked_nixl_push_receive")
+
+            write_trace(1, receive_events("engine-17", 1, 900, 1100))
+            verdict = check.check(workload, traces, CHECKER, require_push_receive=True)["leanVerdict"]
+            self.assertEqual(verdict["status"], "rejected")
+
+            write_trace(1, receive_events("engine-17", 1, 900, 800))
+            verdict = check.check(workload, traces, CHECKER, require_push_receive=True)["leanVerdict"]
+            self.assertEqual(verdict["status"], "rejected")
+
+            repeated = receive_events("engine-17", 1, 700, 900)
+            write_trace(1, repeated + repeated[:1])
+            with self.assertRaisesRegex(ValueError, "ambiguous NIXL push receive"):
+                check.check(workload, traces, CHECKER, require_push_receive=True)
 
     def test_partial_start_resets_attempted_profilers_before_any_offers(self):
         with (patch.object(capture, "profile_control", side_effect=[None, TimeoutError("start"), None, None]) as profile,

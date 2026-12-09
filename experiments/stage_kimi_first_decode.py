@@ -15,11 +15,15 @@ REQUEST = "vllm/v1/request.py"
 SCHEDULER = "vllm/v1/core/sched/scheduler.py"
 SCHEDULER_OUTPUT = "vllm/v1/core/sched/output.py"
 MODEL_RUNNER = "vllm/v1/worker/gpu/model_runner.py"
+NIXL_BASE = "vllm/distributed/kv_transfer/kv_connector/v1/nixl/base_worker.py"
+NIXL_PUSH = "vllm/distributed/kv_transfer/kv_connector/v1/nixl/push_worker.py"
 SOURCE = {
     REQUEST: "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204",
     SCHEDULER: "f88ea608b49dd8ca651812e36446e64b61b3e4684d228df766781067a61e09b8",
     SCHEDULER_OUTPUT: "d0a47e0db274185d08fb2de9d348bba29170bbf91705d2be219eb5c2fbb16e6e",
     MODEL_RUNNER: "d771633e46a5ada43dd2e02878ef5d5f0e6d302e2a4bfcba1bf7d0671c014df6",
+    NIXL_BASE: "933d6b6bead21b41d4803a5ffdcfdf676278b321d654af1c7497a20f47e31934",
+    NIXL_PUSH: "cc8e777d07b3f16a994cc20654d97acc4664f0e2f4680e2343f0865a80b42d34",
 }
 
 
@@ -46,6 +50,13 @@ def stage(source, output):
     piecewise = ("                    model_output = self.cudagraph_manager.run_pw_graph(\n"
                  "                        self.model, model_inputs\n                    )")
     eager = "                    model_output = self.model(**model_inputs)"
+    nixl_trace_import = logger + (
+        "from vllm.v1.dyno_lean_first_decode import (\n"
+        "    ENABLED as DYNO_LEAN_TRACE,\n    record_receive_boundary,\n)\n"
+    )
+    push_notifications = "            self._recving_transfers.setdefault(req_id, [])\n"
+    begin_receive_processing = "        direct_device_recving = set[str]()\n"
+    connector_ready = "        self._sync_device_after_direct_recv(direct_device_recving)\n"
     replacements = {
         REQUEST: (
             ("from vllm.v1.engine import (", "from vllm.v1.dyno_lean_first_decode import (\n"
@@ -72,6 +83,18 @@ def stage(source, output):
             (ubatch, wrap(ubatch, "ubatch")),
             (piecewise, wrap(piecewise, "piecewise")),
             (eager, wrap(eager, "eager")),
+        ),
+        NIXL_PUSH: (
+            (logger, nixl_trace_import),
+            (push_notifications, push_notifications + "            if DYNO_LEAN_TRACE:\n"
+             "                record_receive_boundary((req_id,), 'push-notifications')\n"),
+        ),
+        NIXL_BASE: (
+            (logger, nixl_trace_import),
+            (begin_receive_processing, begin_receive_processing + "        if DYNO_LEAN_TRACE:\n"
+             "            traced_retries = done_recving & self._k31_attempts.keys() if _K31_PEER_RETRY else set()\n"),
+            (connector_ready, connector_ready + "        if DYNO_LEAN_TRACE and direct_device_recving:\n"
+             "            record_receive_boundary(direct_device_recving - traced_retries, 'connector-ready')\n"),
         ),
     }
     files = {PROBE: probe}

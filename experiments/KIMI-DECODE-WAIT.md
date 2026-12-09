@@ -36,7 +36,7 @@ Scheduler: successful KV report → first prepared batch with the same frontend 
                                            └─ Rank B: model forward → CUDA API → first correlated kernel
 ```
 
-Build the trace overlay from the exact int-96c Python source tree at `2b096412faa28485e8c1c2b9dac8e0ba803927c6`. The command refuses mismatched files and writes a manifest for the five staged files. Apply those files at the matching package paths on the decode workers in an isolated diagnostic allocation. Set `DYNO_LEAN_RANKED_FIRST_DECODE=1` and give each Dynamo decode worker group a unique `DYNO_LEAN_DECODE_SCOPE` inherited by its scheduler and all its engine ranks. Use the worker startup and registration records to create a `ranked-first-decode-topology` schema version 1 with `workers` containing `dynamoWorkerId`, `decodeScope` and `ranks` containing `dpRank` and `workerRank`. Keep that topology independent of profiler output. [Overlay builder](stage_kimi_first_decode.py)
+Build the trace overlay from the exact int-96c Python source tree at `2b096412faa28485e8c1c2b9dac8e0ba803927c6`. The command refuses mismatched files and hashes the seven staged files. Apply them at the matching package paths on the decode workers in an isolated diagnostic allocation. Set `DYNO_LEAN_RANKED_FIRST_DECODE=1` and give each Dynamo decode worker group a unique `DYNO_LEAN_DECODE_SCOPE` inherited by its scheduler and all its engine ranks. Use the worker startup and registration records to create a `ranked-first-decode-topology` schema version 1 with `workers` containing `dynamoWorkerId`, `decodeScope` and `ranks` containing `dpRank` and `workerRank`. Keep that topology independent of profiler output. [Overlay builder](stage_kimi_first_decode.py)
 
 Enable Dynamo’s `DYN_REQUEST_TRACE_FILE_PATH` on the frontend and send each sealed HTTP offer’s ID as `X-Request-ID`. Start the decode workers with the Torch profiler configured for a bounded capture using `max_iterations`. Warm up the workers, then bracket the diagnostic client with the profiler controller. Preserve one raw profiler trace per participating decode rank. The controller stops all attempted profilers even if somebody cancels the client or one worker fails to start profiling. [Capture controller](capture_ranked_first_decode.py)
 
@@ -52,9 +52,25 @@ python3 -B -m experiments.check_ranked_first_decode workload.json rank-0.json.gz
   --output ranked-first-decode-result.json
 ```
 
-Lean checks that the expected ranks all saw the same scheduler dispatch and that the CUDA launch and kernel occur in order inside each local timeline. It reports scheduler completion-report to prepared-batch time once per offer. It includes prepared-batch to model-forward time only where the scheduler and worker identify the same Linux monotonic clock. CUDA launch and kernel durations come from each worker's profiler clock. Physical KV completion remains an additional connector-side measurement. Use the timed window for attribution and run the serving A/B without the profiler.
+Lean checks that the expected ranks all saw the same scheduler dispatch and that the CUDA launch and kernel occur in order inside each local timeline. It reports scheduler completion-report to prepared-batch time once per offer. It includes prepared-batch to model-forward time only where the scheduler and worker identify the same Linux monotonic clock. CUDA launch and kernel durations come from each worker's profiler clock. Use the timed window for attribution and run the serving A/B without the profiler.
 
 The workload builder recovered 384 exact frontend-to-attempt matches across four archived GB300 Qwen arms, using the allocation’s original routing readback for the expected worker. Each arm rejected both a changed registered worker and a removed frontend row. The current int-96c overlay also staged and compiled against all four pinned Kimi engine files. Four CPU PyTorch profiler processes captured two independent workers with reused local rank IDs. With synthetic CUDA events added, Lean accepted both worker groups and rejected a missing rank or a CPU-only capture. Live CUDA correlation on GB300 remains the hardware qualification step. [Archived dispatch receipt](results/gb300-ranked-dispatch-validation.json) · [Kimi scope validation receipt](results/kimi-k31-ranked-worker-scope-validation.json)
+
+### Tell connector wait apart from reporting delay
+
+The pinned Kimi recipe runs NIXL Push alongside Mooncake. On a NIXL push, the decode worker first observes the expected prefill notifications. It then finishes any local KV processing before reporting that rank's completion. The scheduler waits for the completion report before it can schedule the request. The new trace puts a timestamp at both connector boundaries on each execution rank. The first timestamp records when the decode worker observes the notifications, which can already include polling delay after the writes finish.
+
+```mermaid
+flowchart LR
+    N[Rank observes all expected push notifications] --> C[Rank finishes connector processing]
+    C --> R[Scheduler sees completion]
+    R --> S[Scheduler prepares the first batch]
+    S --> G[Worker issues its first GPU kernel]
+```
+
+Use `--require-push-receive` for a bounded capture whose sealed offers all use NIXL Push. The reducer requires both markers from the same worker process and engine attempt as the first GPU issue. Lean checks order on each rank and uses the last expected rank for the report interval only when every rank and the scheduler share the same clock. Missing NIXL markers make a strict capture inconclusive. Keep any mixed-route observations scoped to the path they actually exercised.
+
+The staged vLLM methods emitted both markers for a completed push in a CPU Torch profiler fixture. A partial push emitted neither. Failed and recovered receives emitted no connector-ready marker. Lean accepted the same-clock synthetic timeline and rejected reversed boundaries and a scheduler report before connector readiness. It withheld the cross-host interval when the clocks differed. These checks qualify the instrumentation. First collect a healthy, unchanged GB300 diagnostic at the existing AgentX rung. Test faster report delivery only if the wait after the last ready rank recurs above the repeated baseline variation and is exposed on the same first-token critical path. In the unprofiled comparison, hold load, model, drafter and decode limit fixed and check first-token latency, on-time exact outputs and cancellations. [CPU fixture and Lean controls](results/kimi-k31-ranked-nixl-push-qualification.json)
 
 Reproduce the Kimi audit from the two CSV files in the SOLIS source checkout. The runner reads a snapshot of each export, records its digest and saves only the aggregate checked receipt.
 

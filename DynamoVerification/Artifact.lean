@@ -1215,14 +1215,27 @@ private def checkRankedDeviceTimeline (workload observations : Json) : Except St
   header observations "ranked-first-decode-observations"
   let offers : List DeviceTimeline.RankedOffer ← rows workload "offers" fromJson?
   let samples : List DeviceTimeline.RankedSample ← rows observations "samples" fromJson?
+  let requirePushReceive : Option Bool ← optionalField observations "requirePushReceive"
   if !DeviceTimeline.checkRanked offers samples then
     return ⟨.rejected, "invalid_ranked_first_decode_timeline", [], none⟩
-  let onePerOffer := (offers.map (·.ranks.length)).foldl
-    (fun (rows, rest) count => (rows ++ (rest.take 1), rest.drop count)) ([], samples) |>.fst
+  let receives := samples.filterMap DeviceTimeline.RankedSample.pushReceive
+  if requirePushReceive.getD false && receives.length != samples.length then
+    return ⟨.inconclusive, "missing_ranked_nixl_push_receive", [
+      ("expectedRankObservations", toJson samples.length),
+      ("pushReceiveRankObservations", toJson receives.length)], none⟩
+  let byOffer := ((offers.map (·.ranks.length)).foldl
+    (fun (groups, rest) count => (rest.take count :: groups, rest.drop count)) ([], samples)).fst.reverse
+  let onePerOffer := byOffer.filterMap List.head?
+  let reportLag := byOffer.filterMap DeviceTimeline.lastRankReadyToReport
   let sameClock := samples.filter DeviceTimeline.RankedSample.sameHostClock
   return ⟨.accepted, "ranked_first_decode_timeline_conforms", [
     ("checkedOffers", toJson offers.length), ("rankObservations", toJson samples.length),
     ("sameHostClockObservations", toJson sameClock.length),
+    ("pushReceiveRankObservations", toJson receives.length),
+    ("lastRankReadyToReportComparableOffers", toJson reportLag.length),
+    ("nixlNotificationsToConnectorReady", DecodeWaitAudit.distribution
+      (receives.map fun receive => receive.connectorReadyNs - receive.notificationsNs)),
+    ("lastRankReadyToSchedulerReport", DecodeWaitAudit.distribution reportLag),
     ("reportToSchedulerPrepared", DecodeWaitAudit.distribution (onePerOffer.map fun row => row.preparedNs - row.readyNs)),
     ("schedulerPreparedToWorkerForward", DecodeWaitAudit.distribution (sameClock.map fun row => row.forwardNs - row.preparedNs)),
     ("workerForwardToLaunch", DecodeWaitAudit.distribution (samples.map fun row => row.launchProfilerNs - row.forwardProfilerNs)),

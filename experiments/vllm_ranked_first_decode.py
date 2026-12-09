@@ -15,6 +15,7 @@ from uuid import uuid4
 ENABLED = os.environ.get("DYNO_LEAN_RANKED_FIRST_DECODE") == "1"
 DECODE_SCOPE = os.environ.get("DYNO_LEAN_DECODE_SCOPE") or None
 MARKER = "dynolean.ranked-first-decode:"
+RECEIVE_MARKER = "dynolean.nixl-receive:"
 
 
 @cache
@@ -90,3 +91,16 @@ def forward_marker(output, input_batch, runner, mode):
                "forwardNs": monotonic_ns()}
     wire = urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode("ascii")
     return record_function(MARKER + wire)
+
+
+def record_receive_boundary(attempts, boundary):
+    """Record a rank-local observation before NIXL reports receives to the scheduler."""
+    if not attempts:
+        return
+    observed = monotonic_ns()
+    from torch.profiler import record_function
+
+    payload = {"boundary": boundary, "attempts": sorted(attempts), "observedNs": observed}
+    wire = urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode("ascii")
+    with record_function(RECEIVE_MARKER + wire):
+        pass

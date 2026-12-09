@@ -1,6 +1,7 @@
 """Join the offered workload to rank-local Kimi profiler traces and check it in Lean."""
 
 import argparse
+from collections import defaultdict
 import gzip
 from hashlib import sha256
 import json
@@ -9,7 +10,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from .vllm_decode_gpu_trace import BATCH, MODEL_FORWARD, decode_batches, decode_marker, encode_marker
-from .vllm_ranked_first_decode import MARKER
+from .vllm_ranked_first_decode import MARKER, RECEIVE_MARKER
 
 
 LAUNCH_MODES = {"full": "graph", "eager": "kernel", "piecewise": "mixed", "ubatch": "mixed"}
@@ -24,6 +25,17 @@ def rank_payload(key):
     return {"dpRank": dp, "workerRank": rank, **({"decodeScope": scope} if scope is not None else {})}
 
 
+def receive_boundaries(events, pid):
+    boundaries = defaultdict(lambda: defaultdict(list))
+    for event in events:
+        if (event.get("ph") == "X" and event.get("cat") == "user_annotation"
+                and event["pid"] == pid and event["name"].startswith(RECEIVE_MARKER)):
+            marker = decode_marker(event["name"][len(RECEIVE_MARKER):])
+            for attempt in marker["attempts"]:
+                boundaries[attempt][marker["boundary"]].append(marker["observedNs"])
+    return boundaries
+
+
 def rank_samples(events):
     marks = [(event, decode_marker(event["name"][len(MARKER):])) for event in events
              if event.get("ph") == "X" and event.get("cat") == "user_annotation"
@@ -33,7 +45,8 @@ def rank_samples(events):
     identities = {(rank_key(row), row["pid"], row["workerClock"]) for _, row in marks}
     if len(identities) != 1 or any(event["pid"] != row["pid"] for event, row in marks):
         raise ValueError("rank markers do not identify one profiled worker process")
-    rank, _, _ = next(iter(identities))
+    rank, pid, _ = next(iter(identities))
+    receives = receive_boundaries(events, pid)
     if len({(row["epoch"], row["batch"]) for _, row in marks}) != len(marks):
         raise ValueError("duplicate first forward on the same rank and batch")
 
@@ -66,10 +79,19 @@ def rank_samples(events):
                 "kernelProfilerNs": round(timing["deviceStartUs"] * 1000),
                 "kernelEndProfilerNs": round(timing["deviceEndUs"] * 1000),
             }
+            receive = receives.get(attempt, {})
+            pushed = receive.get("push-notifications", [])
+            ready_on_rank = receive.get("connector-ready", [])
+            if pushed and ready_on_rank:
+                if len(pushed) != 1 or len(ready_on_rank) != 1:
+                    raise ValueError("ambiguous NIXL push receive observations for a decode attempt")
+                samples[key]["pushReceive"] = {
+                    "notificationsNs": pushed[0], "connectorReadyNs": ready_on_rank[0],
+                }
     return rank, samples, seen
 
 
-def check(workload, traces, checker):
+def check(workload, traces, checker, *, require_push_receive=False):
     workload_raw = workload.read_bytes()
     expected = json.loads(workload_raw)
     expected_ranks = {offer["frontendId"]: {rank_key(rank) for rank in offer["ranks"]} for offer in expected["offers"]}
@@ -99,6 +121,7 @@ def check(workload, traces, checker):
         sealed.write_bytes(workload_raw)
         inputs = Path(directory) / "observations.json"
         inputs.write_text(json.dumps({"schemaVersion": 1, "kind": "ranked-first-decode-observations",
+                                      "requirePushReceive": require_push_receive,
                                       "samples": observations}))
         result = subprocess.run([str(checker), "check-device-timeline", str(sealed), str(inputs)],
                                 capture_output=True, text=True, timeout=60)
@@ -113,9 +136,12 @@ def main():
     parser.add_argument("workload", type=Path)
     parser.add_argument("traces", nargs="+", type=Path)
     parser.add_argument("--checker", type=Path, default=Path(".lake/build/bin/dyno-lean"))
+    parser.add_argument("--require-push-receive", action="store_true",
+                        help="require the two NIXL push receive markers on every expected decode rank")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    result = check(args.workload, args.traces, args.checker.resolve())
+    result = check(args.workload, args.traces, args.checker.resolve(),
+                   require_push_receive=args.require_push_receive)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     raise SystemExit(0 if result["leanVerdict"]["status"] == "accepted" else 1)
 

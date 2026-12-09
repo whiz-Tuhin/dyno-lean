@@ -62,6 +62,11 @@ structure RankedOffer where
   ranks : List Rank
   deriving Lean.FromJson
 
+structure PushReceive where
+  notificationsNs : Nat
+  connectorReadyNs : Nat
+  deriving Lean.FromJson
+
 structure RankedSample where
   offerId : String
   frontendId : String
@@ -80,6 +85,7 @@ structure RankedSample where
   launchProfilerNs : Nat
   kernelProfilerNs : Nat
   kernelEndProfilerNs : Nat
+  pushReceive : Option PushReceive
   deriving Lean.FromJson
 
 def RankedSample.sameHostClock (sample : RankedSample) : Bool :=
@@ -89,6 +95,10 @@ def RankedSample.valid (sample : RankedSample) : Bool :=
   !sample.epoch.isEmpty && !sample.attemptId.isEmpty &&
   sample.rank.decodeScope.all (! ·.isEmpty) &&
   sample.schedulerClock.all (! ·.isEmpty) && sample.workerClock.all (! ·.isEmpty) &&
+  sample.pushReceive.all (fun receive =>
+    decide (0 < receive.notificationsNs ∧ receive.notificationsNs ≤ receive.connectorReadyNs ∧
+      receive.connectorReadyNs ≤ sample.forwardNs ∧
+      (sample.sameHostClock → receive.connectorReadyNs ≤ sample.readyNs))) &&
   decide (0 < sample.batch ∧ 0 < sample.receivers ∧ 0 < sample.tokens ∧
     0 < sample.readyNs ∧ sample.readyNs ≤ sample.preparedNs ∧
     0 < sample.forwardNs ∧ (sample.sameHostClock → sample.preparedNs ≤ sample.forwardNs) ∧
@@ -111,5 +121,19 @@ def checkRanked (offers : List RankedOffer) (samples : List RankedSample) : Bool
   decide (samples.Pairwise fun first second =>
     (first.offerId = second.offerId → first.sameDispatch second) ∧
     (first.epoch = second.epoch → first.attemptId = second.attemptId → first.offerId = second.offerId))
+
+/-- Use the last expected rank only when every receive and the scheduler share a clock. -/
+def lastRankReadyToReport (samples : List RankedSample) : Option Nat := do
+  let first ← samples.head?
+  let clocksMatch := samples.all (fun sample => sample.sameHostClock && first.sameDispatch sample)
+  if !clocksMatch then none else
+    let receipts ← samples.mapM RankedSample.pushReceive
+    let lastReady := receipts.foldl (fun latest receive => max latest receive.connectorReadyNs) 0
+    some (first.readyNs - lastReady)
+
+theorem reportWaitPartitions (connectorReady reported prepared : Nat)
+    (afterReceive : connectorReady ≤ reported) (afterReport : reported ≤ prepared) :
+    (reported - connectorReady) + (prepared - reported) = prepared - connectorReady := by
+  omega
 
 end DynamoVerification.DeviceTimeline

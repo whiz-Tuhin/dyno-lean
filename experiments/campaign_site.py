@@ -444,6 +444,18 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{ranked['checkedRankObservations']} CPU profiler processes across "
                                            f"{ranked['decodeWorkerScopes']} workers · synthetic CUDA events · GB300 capture pending"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(ranked_receipt)})
+    push_receipt = "kimi-k31-ranked-nixl-push-qualification.json"
+    push = read(campaign_dashboard.RESULTS / push_receipt)
+    push_controls = push.get("leanFixtureVerdicts", {})
+    if ({name: result.get("status") for name, result in push_controls.items()} ==
+            {"sameClock": "accepted", "differentClocks": "accepted", "wrongAttempt": "inconclusive",
+             "invertedLocalOrder": "rejected", "reportBeforeRankReady": "rejected"} and
+            push.get("nativeCpuFixture", {}).get("fullPush", {}).get("boundaries") ==
+            ["push-notifications", "connector-ready"]):
+        hardware_checks.append({"title": "Kimi NIXL receive-to-scheduler trace qualification",
+                                "status": ("Pinned vLLM CPU fixture checked partial and failed receives · "
+                                           "Lean checked rank and clock joins with synthetic CUDA events · GB300 capture pending"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(push_receipt)})
     dispatch_receipt = "gb300-ranked-dispatch-validation.json"
     dispatch = read(campaign_dashboard.RESULTS / dispatch_receipt)
     checked_arms = dispatch.get("checkedArms", 0)
