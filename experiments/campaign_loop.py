@@ -710,11 +710,16 @@ def run_round(state: Path) -> int:
         recent_executions = []
         for path, result in recent_rounds:
             if result.get("outcome") == "inconclusive":
-                execution = campaign_serving.read(path.with_name("executor.json"))
-                if execution.get("outcome") == "inconclusive":
+                try:
+                    execution = campaign_serving.read(path.with_name("executor.json"))
+                except (OSError, ValueError) as error:
+                    print(f"Could not load executor history for {path.parent.name}: {type(error).__name__}", flush=True)
+                    continue
+                if isinstance(execution, dict) and execution.get("outcome") == "inconclusive":
+                    evidence = execution.get("evidence", [])
                     recent_executions.append({"round": path.parent.name,
                                               "summary": execution.get("summary"),
-                                              "evidence": execution.get("evidence", [])[:3]})
+                                              "evidence": evidence[:3] if isinstance(evidence, list) else []})
         write_json(directory / "started.json", {"startedAt": now(), "previousRounds": len(recent)})
         phase = "infra"
         show_status(state, f"Round `{directory.name}` is checking its pinned checkout.", directory, phase)

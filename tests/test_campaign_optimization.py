@@ -85,6 +85,24 @@ class CampaignOptimizationTest(unittest.TestCase):
                 result = json.loads(next((state / "runs").glob("*/result.json")).read_text())
                 self.assertEqual(result["summary"], "preflight reached")
 
+    def test_incomplete_executor_history_does_not_stop_the_next_round(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory)
+            previous = state / "runs" / "previous"
+            previous.mkdir(parents=True)
+            (previous / "result.json").write_text('{"outcome":"inconclusive"}')
+            (previous / "executor.json").write_text("")
+            with (
+                patch.object(campaign_loop.campaign_serving, "next_job", return_value=None),
+                patch.object(campaign_loop.campaign_portfolio, "next_track", return_value=None),
+                patch.object(campaign_loop, "show_status"),
+                patch.object(campaign_loop, "prepare_component_checkout", side_effect=OSError("preflight reached")) as preflight,
+                patch.object(campaign_loop, "diagnose_failure", return_value={}),
+            ):
+                self.assertEqual(campaign_loop.run_round(state), 0)
+                preflight.assert_called_once()
+                self.assertEqual((previous / "executor.json").read_text(), "")
+
 
 if __name__ == "__main__":
     unittest.main()
