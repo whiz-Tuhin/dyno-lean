@@ -42,7 +42,7 @@ from .collect_scala_rubin_copy import TRACKER as SCALA_RUBIN_COPY, collect as co
 from .collect_scala_k3_residency import TRACKER as SCALA_K3_RESIDENCY, collect as collect_scala_k3_residency
 from .collect_glm_rubin_base import (
     ALTERNATE_TRACKER as GLM_RUBIN_RELEASE_BASE, DEPENDENCIES_TRACKER as GLM_RUBIN_RELEASE_DEPENDENCIES,
-    TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
+    ENGINE_TRACKER as GLM_RUBIN_RELEASE_ENGINE, TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
 )
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
@@ -1262,6 +1262,15 @@ def snapshot(state: Path) -> dict:
             }.get(collection, "Building Mooncake and checking ARM64 Git LFS in the release image")
             hardware_checks.append({"title": "GLM Rubin release image build dependencies", "status": description,
                                     "collection": collection, "cluster": "Rhea", **dependencies})
+        if engine := cluster_job(state, f"{GLM_RUBIN_RELEASE_ENGINE}.json"):
+            collection = read(state / f"{GLM_RUBIN_RELEASE_ENGINE}.json").get("collection", "pending")
+            description = {
+                "checked": "Engine built with the pinned mover and adapter · awaiting saved-image serving preflight",
+                "job_failed": "Engine build failed before producing a checked serving image",
+                "check_failed": "Built image verification incomplete",
+            }.get(collection, "Compiling the pinned engine on the accessible Rubin release image")
+            hardware_checks.append({"title": "GLM Rubin alternate engine image", "status": description,
+                                    "collection": collection, "cluster": "Rhea", **engine})
         for poll_track, title in (
             (GLM_POOL_POLL, "Native NIXL peer overlap with different poll delays on Rubin"),
             (GLM_POOL_POLL_CONTENTION, "Native NIXL peer overlap polling with shared peers on Rubin"),
@@ -3118,6 +3127,9 @@ def main() -> None:
         if (args.state / f"{GLM_RUBIN_RELEASE_DEPENDENCIES}.json").is_file():
             collectors += (("GLM Rubin release image build dependencies",
                             partial(collect_glm_rubin_base, name=GLM_RUBIN_RELEASE_DEPENDENCIES)),)
+        if (args.state / f"{GLM_RUBIN_RELEASE_ENGINE}.json").is_file():
+            collectors += (("GLM Rubin alternate engine image",
+                            partial(collect_glm_rubin_base, name=GLM_RUBIN_RELEASE_ENGINE)),)
 
         def refresh(item):
             name, collect = item

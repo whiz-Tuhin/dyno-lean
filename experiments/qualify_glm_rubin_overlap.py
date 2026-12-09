@@ -48,6 +48,11 @@ def qualify(packet, rendered, lean):
     manifest = json.loads((packet / "packet.json").read_bytes())
     if (manifest["kind"], manifest["allocation"], manifest["srtRevision"]) != (PACKET_KIND, ALLOCATION, SRT_REVISION):
         raise ValueError("expected the sealed native GLM Rubin c504 packet")
+    cluster, partition = manifest["cluster"], manifest["partition"]
+    if (cluster, partition) not in (("hecate", "batch-xdr"), ("rhea", "batch")):
+        raise ValueError("expected a supported Rubin cluster and partition")
+    if cluster == "rhea" and manifest.get("rheaEngineBuild", {}).get("image") != manifest["image"]:
+        raise ValueError("the Rhea allocation must use its sealed private engine build")
     for name, checksum in manifest["fileSha256"].items():
         if not (packet / name).resolve().is_relative_to(packet.resolve()) or sha256(
             (packet / name).read_bytes()
@@ -58,7 +63,7 @@ def qualify(packet, rendered, lean):
         directory = rendered / arm
         script = directory / "sbatch_script.sh"
         bytes_ = script.read_bytes()
-        expected = {"#SBATCH --nodes=7", "#SBATCH --segment=7", "#SBATCH --partition=batch-xdr", "#SBATCH --time=03:00:00"}
+        expected = {"#SBATCH --nodes=7", "#SBATCH --segment=7", f"#SBATCH --partition={partition}", "#SBATCH --time=03:00:00"}
         if not expected <= set(bytes_.decode().splitlines()):
             raise ValueError(f"rendered Slurm allocation differs in {arm}")
         subprocess.run(["bash", "-n", script], check=True)
@@ -74,6 +79,7 @@ def qualify(packet, rendered, lean):
             "scope": "Pinned SRT local renders, import readback and synthetic comparison checks",
             "orderedArms": manifest["orderedArms"], "allocation": ALLOCATION, "srtRevision": SRT_REVISION,
             "engineRevision": manifest["engineRevision"], "clientRevision": manifest["clientRevision"],
+            "cluster": cluster, "partition": partition,
             "image": manifest["image"], "forcedAcceptedTokens": manifest["forcedAcceptedTokens"],
             "packetSha256": sha256((packet / "packet.json").read_bytes()), "renderedScriptSha256": scripts,
             "overlayReadbackFixture": readback, "leanFixture": lean_fixture}

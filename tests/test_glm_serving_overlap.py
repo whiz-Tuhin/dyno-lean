@@ -4,12 +4,16 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
-from experiments.audit_glm_c640 import PROFILE
-from experiments.check_glm_c640_serving_result import profile_counts
+from experiments.audit_glm_c640 import PROFILE, PROFILE_WINDOW
+from experiments.check_glm_c640_serving_result import normalize_arm, profile_counts
 from experiments.glm_fixed_offers import check_sends, phase_origins, read_plan
+from experiments.pin_glm_rubin_dataset import MARKER, WORKLOAD, install
+from experiments.prepare_glm_rubin_overlap import ALLOCATION, PACKET_KIND
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -139,6 +143,71 @@ class GlmServingPairTest(unittest.TestCase):
 
 
 class GlmServingProfileTest(unittest.TestCase):
+    def test_rubin_loader_binds_the_actual_trace_bytes_and_revision(self):
+        with tempfile.TemporaryDirectory() as temp:
+            trace = Path(temp) / "traces.jsonl"
+            trace.write_bytes(b"{}\n")
+            corpus = WORKLOAD | {"traceBytes": trace.stat().st_size, "traceSha256": sha256(trace.read_bytes()).hexdigest()}
+            datasets = SimpleNamespace(load_dataset=lambda path, **kwargs: (path, kwargs))
+            with patch("experiments.pin_glm_rubin_dataset.WORKLOAD", corpus), patch("sys.stderr"):
+                install(datasets, lambda **_: trace, "123")
+                self.assertEqual(datasets.load_dataset(corpus["dataset"], split="train"),
+                                 (corpus["dataset"], {"split": "train", "revision": corpus["revision"]}))
+                self.assertEqual(datasets.load_dataset("another/dataset"), ("another/dataset", {}))
+                with self.assertRaisesRegex(ValueError, "sealed revision"):
+                    datasets.load_dataset(corpus["dataset"], revision="main")
+                trace.write_bytes(b"[]\n")
+                with self.assertRaisesRegex(ValueError, "corpus bytes"):
+                    datasets.load_dataset(corpus["dataset"])
+
+    def test_rubin_profile_requires_workload_readback_and_checks_28_gpus(self):
+        job = "123"
+        stack = {"tensorrtLlm": "engine-pin", "srtSlurm": "srt-pin", "agentxAiperf": "client-pin"}
+        image = "a" * 64
+        manifest = {"kind": PACKET_KIND, "cluster": "rhea", "allocation": ALLOCATION, "pairWitnessStride": 128,
+                    "workload": WORKLOAD, "rheaEngineBuild": {"imageSha256": image}, "engineRevision": stack["tensorrtLlm"],
+                    "srtRevision": stack["srtSlurm"], "clientRevision": stack["agentxAiperf"]}
+        runtime = {"imageSha256": image, "workload": WORKLOAD, "stack": stack}
+        gpus = {f"host-{i}": [f"gpu-{i}-{j}" for j in range(4)] for i in range(7)}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            payloads = {
+                "packet.json": manifest,
+                "job.json": {"slurm_job_id": job, "outcome": "success", "conc": 504, "recipe_fingerprint": "fixed",
+                             "versions": {"srt_slurm_sha": stack["srtSlurm"]}, "slurm_started_at": "1970-01-01T00:00:00+00:00",
+                             "slurm_ended_at": "1970-01-01T00:00:20+00:00"},
+                "benchmark.json": {"conc": 504, "num_gpus": 28, "recipe_fingerprint": "fixed", "dataset": WORKLOAD["dataset"],
+                                   "request_accounting": {"records_profiled": 1, "records_warmup_dropped": 0,
+                                                          "records_error_dropped": 0, "records_total": 1},
+                                   "request_metrics": {"throughput": {"duration_seconds": 1, "output": {"tokens_per_second": 3}},
+                                                       "latency": {"ttft": {"p90": 0.5}, "itl": {"p90": 0.005}}}},
+                "identity.json": {"jobId": job, "runtimeIdentity": runtime, "gpusByHost": gpus, "workloadSha256": "b" * 64},
+                "evaluation.json": {"jobId": job, "valid": True, "suiteSha256": "c" * 64,
+                                    "cases": [{"id": "synthetic-case", "passed": True}]},
+            }
+            for name, value in payloads.items():
+                (root / name).write_text(json.dumps(value))
+            profile = {"metadata": {"x_request_id": "request-1", "benchmark_phase": "profiling",
+                                    "was_cancelled": False, "context_overflow_skip": False},
+                       "metrics": {"output_token_count": {"value": 3, "unit": "tokens"},
+                                   "time_to_first_token": {"value": 500, "unit": "ms"},
+                                   "decode_duration": {"value": 10, "unit": "ms"}}}
+            with ZipFile(root / "client.zip", "w") as archive:
+                archive.writestr(PROFILE, json.dumps(profile))
+                archive.writestr(PROFILE_WINDOW, json.dumps({"benchmark_start_time_unix": 2,
+                                                            "benchmark_end_time_unix": 3, "completed": 1}))
+            log = root / "client.log"
+            log.write_text(MARKER + json.dumps({"slurmJobId": job, **WORKLOAD}) + "\n")
+            overlay = {"measuredLoadsByHost": {"host-0": {}}, "overlayManifestSha256": "d" * 64,
+                       "overlapMode": 1, "overlappedPeerPairs": 1, "pairWitness": {"observedPendingPairs": 1}}
+            with patch("experiments.check_glm_c640_serving_result.qualify", return_value=overlay):
+                row = normalize_arm(root, "overlap-first", root, None, root / "window.json")
+                self.assertEqual((row["concurrency"], row["gpuCount"], row["overlappedPeerPairs"]), (504, 28, 1))
+                self.assertIsNone(row["matchedOffers"])
+                log.write_text(MARKER + json.dumps({**WORKLOAD, "slurmJobId": "999"}) + "\n")
+                with self.assertRaisesRegex(ValueError, "different AgentX workload"):
+                    normalize_arm(root, "overlap-first", root, None, root / "window.json")
+
     def test_native_warmup_and_profiling_origins_are_independent_and_ordered(self):
         offers = {"warm": ("warmup", 100, "1" * 64), "measure": ("profiling", 100, "2" * 64)}
         origins = {"warmup": 1000, "profiling": 2000}

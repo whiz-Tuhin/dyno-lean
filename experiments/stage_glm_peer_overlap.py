@@ -18,35 +18,48 @@ WITNESS_EVERY = "DYNO_LEAN_GLM_PAIR_WITNESS_EVERY"
 WITNESS_MARKER = "DYNO_LEAN_GLM_PAIR_WITNESS "
 
 
-def implementation(file):
+def implementation(file, edits=()):
     path = Path(__file__).with_name(file)
     source = path.read_text()
     function, = [node for node in ast.parse(source).body if isinstance(node, ast.FunctionDef)]
-    return indent(ast.get_source_segment(source, function), "    ") + "\n\n"
+    method = ast.get_source_segment(source, function)
+    if edits:
+        method = patch_source(method, edits, file).decode()
+    return indent(method, "    ") + "\n\n"
 
 
-def stage(mover_path, adapter_path, output, *, rubin=False):
+def stage(mover_path, adapter_path, output, *, rubin=False, rubin_witness=False):
+    if rubin_witness and not rubin:
+        raise ValueError("the Rubin witness option requires the Rubin source pin")
     mover, pool, fixed = pinned_sources(mover_path, adapter_path, rubin=rubin)
+    pair_method = implementation("trtllm_glm_peer_pair.py", (
+            ("def read_peer_pair(self, local, groups, info=None):",
+             "def read_peer_pair(self, local, groups, info=None, *, pair_witness=None):"),
+            ('witness = info.get("pairWitness") if info is not None else None', "witness = pair_witness"),
+        ) if rubin_witness else ())
     candidate_mover = patch_source(fixed.decode(), ((
         "    def close(self):\n        for d in self._registered:",
-        implementation("trtllm_glm_peer_pair.py") + "    def close(self):\n        for d in self._registered:",
+        pair_method + "    def close(self):\n        for d in self._registered:",
     ),), MOVER)
     read_method = "    def _read(self, grant, dst) -> int:\n"
-    paired_call = "self._read_with_peer_overlap(grant, dst)" if rubin else "self._read_with_peer_overlap(grant, dst, pair_witness)"
-    read_signature = read_method if rubin else "    def _read(self, grant, dst, pair_witness=None) -> int:\n"
+    witness_enabled = not rubin or rubin_witness
+    paired_call = "self._read_with_peer_overlap(grant, dst, pair_witness)" if witness_enabled else "self._read_with_peer_overlap(grant, dst)"
+    read_signature = "    def _read(self, grant, dst, pair_witness=None) -> int:\n" if witness_enabled else read_method
     load_stat = ("        self.park_wait_s = self.park_wait_max = self.park_s = self.park_max = 0.0\n" if rubin else
                  "        self.load_recomputed = 0\n")
-    overlap_method = "trtllm_glm_rubin_read_overlap.py" if rubin else "trtllm_glm_read_overlap.py"
+    overlap_method = implementation("trtllm_glm_rubin_read_overlap.py" if rubin else "trtllm_glm_read_overlap.py", (
+            ("def _read_with_peer_overlap(self, grant, dst):", "def _read_with_peer_overlap(self, grant, dst, pair_witness=None):"),
+            ("self.mover.read_peer_pair(self.gpu, prepared)", "self.mover.read_peer_pair(self.gpu, prepared, pair_witness=pair_witness)"),
+        ) if rubin_witness else ())
     log_stat = '            + " | executor thread, calls/total ms/longest ms: "'
     edits = (
         (read_method, read_signature + f'        if os.environ.get("{ENABLE}") == "1":\n'
                                        f"            return {paired_call}\n"),
-        ("    def _drain_loads(self) -> None:", implementation(overlap_method)
-                                               + "    def _drain_loads(self) -> None:"),
+        ("    def _drain_loads(self) -> None:", overlap_method + "    def _drain_loads(self) -> None:"),
         (load_stat, load_stat + "        self.overlapped_peer_pairs = 0\n"),
         (log_stat, '            + f" | overlapped_peer_pairs={s.overlapped_peer_pairs}"\n' + log_stat),
     )
-    if not rubin:
+    if witness_enabled:
         edits += (
             ("import os\n", "import json as _dyno_pair_json\nimport os\n"),
             ("    def _drain_loads(self) -> None:\n        torch.cuda.set_device(self._device)",

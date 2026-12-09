@@ -17,8 +17,20 @@
     "inputManifestSha256": "bd21bda8877706acaaab15aa463cce1090c132db9ded7dc4f657c4710194c37e",
     "jobId": "275823",
     "mooncakeRevision": "b6a841dc78c707ec655a563453277d969fb8f38d",
+    "outputSha256": {
+      "dependencies.sha256": "aef4a080cd8ddf7d38734674370957e49c26bc15a3f3e4f0e40ca67ccfb5450c",
+      "mooncake/lib/libtransfer_engine.so": "872d1f2d0513b94a519a47f24d1eb5142d9583c64df8530c41198b2e7567eddf",
+      "tools/git-lfs": "83a0e15428950cf52d8806223f05cc61788f965ed90fb634226a5610c852bba3"
+    },
     "pybind11Revision": "58c382a8e3d7081364d2f5c62e7f429f0412743b",
+    "state": "COMPLETED",
     "yalantinglibsRevision": "9c3475251281142e3b11a102e5cfdcc3896d9fa7"
+  },
+  "engineBuild": {
+    "dependencyJobId": "275823",
+    "inputManifestSha256": "a2c28c98398524f1978a66bd6bf4c41b88d96254bcad796fd5f235b13c7d9e1f",
+    "jobId": "275934",
+    "stateAtSubmission": "PENDING"
   },
   "engineBuildsCompleted": 0,
   "exactBaseProbe": {

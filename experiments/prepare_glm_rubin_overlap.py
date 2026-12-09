@@ -10,9 +10,10 @@ import re
 
 import yaml
 
+from .pin_glm_rubin_dataset import WORKLOAD
 from .prepare_glm_c640_capture import PROFILE_ROOT, check_mount, seal
-from .prepare_glm_c640_overlap import MODES
-from .stage_glm_peer_overlap import ENABLE, stage
+from .prepare_glm_c640_overlap import MODES, REVERSE_ORDER, WITNESS_STRIDE
+from .stage_glm_peer_overlap import ENABLE, WITNESS_EVERY, stage
 
 
 CAMPAIGN_REVISION = "08591b61a59d3ffc4bd8fcd19da9bfe95c8ab737"
@@ -28,6 +29,7 @@ CLIENT_SHA = "cd1aa65f472c05d7771668503cdc1c8a2d435cf0d7a7c428e70321564581cb20"
 SITE_SHA = "ab1dbbeaca69cca6ae2c27cc45f9bcc8fab83e98f1b9bbfac56176ce09b51875"
 UNRESOLVED = re.compile(r"__[A-Z0-9_]+__")
 ALLOCATION = {"nodes": 7, "gpus": 28, "prefillWorkers": 3, "ranksPerPrefillWorker": 4, "concurrency": 504}
+CLIENT_BOOTSTRAP = "rubin-client-bootstrap"
 
 
 def read_input(path, expected):
@@ -47,7 +49,28 @@ def substitute(value, replacements):
     return value
 
 
-def stock_recipe(args):
+def rhea_engine_receipt(path):
+    from .prepare_glm_rubin_release_build import (
+        ADAPTER, MOVER, PACKAGE_NAME, PRIVATE_ROOT, RUBIN_ADAPTER_SHA256, RUBIN_MOVER_SHA256,
+    )
+
+    raw = path.read_bytes()
+    engine = json.loads(raw)
+    job, image = engine["slurmJobId"], PurePosixPath(engine["imagePath"])
+    prefix = str(PRIVATE_ROOT / "dyno-lean-glm-rubin-engine-")
+    if (not re.fullmatch(r"\d+", job) or not re.fullmatch(
+            re.escape(prefix) + r"[a-f0-9]{12}/job-" + re.escape(job) + "/" + re.escape(PACKAGE_NAME), str(image))
+            or engine["sourceRevision"] != ENGINE_REVISION or engine["clientRevision"] != CLIENT_REVISION
+            or engine["cudaCapability"] != [10, 7]
+            or type(engine["imageBytes"]) is not int or engine["imageBytes"] <= 0
+            or engine["sourceSha256"] != {ADAPTER: RUBIN_ADAPTER_SHA256, MOVER: RUBIN_MOVER_SHA256}
+            or not re.fullmatch(r"[a-f0-9]{64}", engine["outputSha256"][PACKAGE_NAME])):
+        raise ValueError("the Rhea recipe requires a checked private Rubin engine build")
+    return {"image": str(image), "imageSha256": engine["outputSha256"][PACKAGE_NAME],
+            "jobId": job, "readbackSha256": sha256(raw).hexdigest()}
+
+
+def stock_recipe(args, rhea_engine=None):
     recipe = yaml.safe_load(read_input(args.recipe, RECIPE_SHA))
     model = yaml.safe_load(read_input(args.model_config, MODEL_CONFIG_SHA))
     acceptance = json.loads(read_input(args.acceptance, ACCEPTANCE_SHA), parse_float=Decimal)
@@ -65,11 +88,24 @@ def stock_recipe(args):
     depth, = {spec[key] for spec in specs for key in ("num_nextn_predict_layers", "max_draft_len") if key in spec}
     accepted = format(acceptance["thinking_on"][str(depth)] - 1, ".2f")
     replacements = {f"__{key}__": str(value) for key, value in subs.items()}
-    replacements.update(__TRTLLM_IMAGE__=args.image, __SRT_SCRIPTS__=str(args.mounted_packet / "client"),
+    image = rhea_engine["image"] if rhea_engine else args.image
+    replacements.update(__TRTLLM_IMAGE__=image, __SRT_SCRIPTS__=str(args.mounted_packet / "client"),
                         __DATE__="local-crossover", __PIPELINE__="dyno-lean", __FORCED_ACCEPTED_TOKENS__=accepted)
+    if rhea_engine:
+        hf_cache = str(args.mounted_packet.with_name(args.mounted_packet.name + "-hf-cache"))
+        replacements.update(__HF_CACHE__=hf_cache, __FLASHINFER_CACHE__=hf_cache + "/flashinfer_cache",
+                            __RESULTS_ROOT__=str(args.mounted_packet), __PIPELINE__="dyno-lean-rhea-release")
     stock = substitute(recipe, replacements)
     stock["slurm"].update(account=instructions["account"], partition=instructions["partition"],
                           time_limit=instructions["walltime"])
+    if rhea_engine:
+        if not re.fullmatch(r"[a-z0-9_-]{1,64}", args.rhea_account):
+            raise ValueError("Rhea requires a valid Slurm account")
+        stock["slurm"].update(account=args.rhea_account, partition="batch")
+        stock["roles"]["prefill"]["env"][WITNESS_EVERY] = str(WITNESS_STRIDE)
+        benchmark_env = stock["benchmark"]["env"]
+        previous_path = benchmark_env.get("PYTHONPATH")
+        benchmark_env["PYTHONPATH"] = f"{PROFILE_ROOT}/{CLIENT_BOOTSTRAP}" + (f":{previous_path}" if previous_path else "")
     return stock, accepted
 
 
@@ -90,27 +126,46 @@ def arm_recipe(common, mounted_packet, phase):
 
 def prepare(args):
     check_mount(args.mounted_packet)
-    stock, accepted = stock_recipe(args)
+    receipt = getattr(args, "rhea_engine_receipt", None)
+    rhea_engine = rhea_engine_receipt(receipt) if receipt is not None else None
+    stock, accepted = stock_recipe(args, rhea_engine)
     client = read_input(args.client, CLIENT_SHA)
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "client").mkdir()
     (args.output / "client/srt_agentx.py").write_bytes(client)
-    overlay = stage(args.mover, args.adapter, args.output / "overlay", rubin=True)
+    if rhea_engine:
+        bootstrap = args.output / CLIENT_BOOTSTRAP
+        bootstrap.mkdir()
+        module = Path(__file__).with_name("pin_glm_rubin_dataset.py")
+        (bootstrap / module.name).write_bytes(module.read_bytes())
+        (bootstrap / "sitecustomize.py").write_text("from pin_glm_rubin_dataset import install_native\n\ninstall_native()\n")
+    overlay = stage(args.mover, args.adapter, args.output / "overlay", rubin=True, rubin_witness=bool(rhea_engine))
     phases = {phase: arm_recipe(stock, args.mounted_packet, phase) for phase in MODES}
     result = seal(args.output, phases, {
         "schemaVersion": 1, "kind": PACKET_KIND, "repoRevision": CAMPAIGN_REVISION,
         "engineRevision": ENGINE_REVISION, "srtRevision": SRT_REVISION, "clientRevision": CLIENT_REVISION,
         "referenceRecipeSha256": RECIPE_SHA, "acceptanceTableSha256": ACCEPTANCE_SHA, "siteConfigSha256": SITE_SHA,
-        "frontend": "trtllm_serve", "allocation": ALLOCATION, "cluster": "hecate", "partition": "batch-xdr",
-        "requireSameAllocation": True, "useSegment": True, "image": args.image,
+        "frontend": "trtllm_serve", "allocation": ALLOCATION, "cluster": "rhea" if rhea_engine else "hecate",
+        "partition": stock["slurm"]["partition"], "requireSameAllocation": True, "useSegment": True,
+        "image": stock["model"]["container"],
+        **({"rheaEngineBuild": rhea_engine, "workload": WORKLOAD, "pairWitnessStride": WITNESS_STRIDE,
+            "chronologicalPasses": {"forward": list(MODES), "reverse": list(REVERSE_ORDER)}} if rhea_engine else {}),
         "forcedAcceptedTokens": accepted, "orderedArms": list(MODES), "prefillOverlapModeByArm": MODES,
         "traceScope": TRACE_SCOPE, "mountedPacket": str(args.mounted_packet), "overlaySha256": overlay["overlaySha256"],
     })
-    return check(args, result)
+    return check(args, result, rhea_engine)
 
 
-def check(args, manifest):
-    stock, _ = stock_recipe(args)
+def check(args, manifest, rhea_engine=None):
+    if rhea_engine is None and (receipt := getattr(args, "rhea_engine_receipt", None)) is not None:
+        rhea_engine = rhea_engine_receipt(receipt)
+    stock, _ = stock_recipe(args, rhea_engine)
+    if (manifest["image"] != stock["model"]["container"] or manifest.get("rheaEngineBuild") != rhea_engine
+            or manifest["cluster"] != ("rhea" if rhea_engine else "hecate")
+            or manifest["partition"] != stock["slurm"]["partition"]):
+        raise ValueError("the sealed Rubin runtime identity differs from the selected build")
+    if rhea_engine and (manifest["workload"] != WORKLOAD or manifest["pairWitnessStride"] != WITNESS_STRIDE):
+        raise ValueError("the sealed Rhea workload or pair sampling differs")
     for name, digest in manifest["fileSha256"].items():
         if not (args.output / name).resolve().is_relative_to(args.output.resolve()) or sha256(
             (args.output / name).read_bytes()
@@ -128,7 +183,10 @@ def main():
     for key in ("recipe", "model_config", "acceptance", "site", "client", "mover", "adapter", "output"):
         parser.add_argument("--" + key.replace("_", "-"), type=Path, required=True)
     parser.add_argument("--mounted-packet", type=PurePosixPath, required=True)
-    parser.add_argument("--image", required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--image")
+    source.add_argument("--rhea-engine-receipt", type=Path, help="checked private alternate engine build")
+    parser.add_argument("--rhea-account", default="coreai_comparch_inferencex")
     args = parser.parse_args()
     print(json.dumps(prepare(args), indent=2))
 

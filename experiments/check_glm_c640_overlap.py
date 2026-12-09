@@ -104,7 +104,7 @@ def qualify(packet, arm, job, window, logs, *, lean=LEAN):
     if rubin and (manifest["allocation"] != RUBIN_ALLOCATION or manifest["traceScope"] != TRACE_SCOPE):
         raise ValueError("unexpected GLM Rubin overlap allocation or scope")
     stride = manifest.get("pairWitnessStride")
-    if stride is not None and (rubin or type(stride) is not int or stride <= 0):
+    if stride is not None and ((rubin and "rheaEngineBuild" not in manifest) or type(stride) is not int or stride <= 0):
         raise ValueError("unexpected peer witness sampling manifest")
     concurrency, prefill = (504, 3) if rubin else (640, 4)
     report = json.loads(window.read_bytes())

@@ -17,7 +17,9 @@ from .check_glm_c640_overlap import qualify
 from .check_glm_pair_witness import LEAN
 from .glm_agentx_send_capture import JOURNAL_DIR
 from .glm_fixed_offers import check_sends, normalize_journals, sealed_plan
+from .pin_glm_rubin_dataset import verify_log as verify_rubin_workload
 from .prepare_glm_c640_overlap import MODES
+from .prepare_glm_rubin_overlap import ALLOCATION as RUBIN_ALLOCATION, PACKET_KIND as RUBIN_KIND, WORKLOAD as RUBIN_WORKLOAD
 
 
 def nanos(value, unit, *, allow_zero=False):
@@ -87,30 +89,45 @@ def require_digest(value):
 
 def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
     planned = read_json(packet / "packet.json")
-    if planned.get("kind") != "glm-c640-overlap-serving-packet" or "pairWitnessStride" not in planned:
-        raise ValueError("GLM c640 serving needs the sealed native peer-witness packet")
+    rubin = planned.get("kind") == RUBIN_KIND
+    if "pairWitnessStride" not in planned or planned.get("kind") not in ("glm-c640-overlap-serving-packet", RUBIN_KIND):
+        raise ValueError("GLM serving needs a sealed native peer-witness packet")
+    allocation = RUBIN_ALLOCATION if rubin else {"nodes": 12, "gpus": 48, "concurrency": 640}
+    if planned["allocation"] != allocation or (rubin and (planned["cluster"] != "rhea" or planned["workload"] != RUBIN_WORKLOAD)):
+        raise ValueError("unexpected GLM allocation or workload")
+    concurrency, gpu_count = allocation["concurrency"], allocation["gpus"]
     native_job = read_json(directory / "job.json")
     benchmark = read_json(directory / "benchmark.json")
     identity = read_json(directory / "identity.json")
     evaluation = read_json(directory / "evaluation.json")
     client = directory / "client.zip"
     job = str(native_job["slurm_job_id"])
-    if (native_job["outcome"] != "success" or native_job["conc"] != 640 or benchmark["conc"] != 640
-            or benchmark["num_gpus"] != 48 or native_job["recipe_fingerprint"] != benchmark["recipe_fingerprint"]):
-        raise ValueError(f"the native reports disagree or do not describe GLM c640 in {phase}")
+    if (native_job["outcome"] != "success" or native_job["conc"] != concurrency or benchmark["conc"] != concurrency
+            or benchmark["num_gpus"] != gpu_count or native_job["recipe_fingerprint"] != benchmark["recipe_fingerprint"]):
+        raise ValueError(f"the native reports disagree or do not describe GLM c{concurrency} in {phase}")
     versions = native_job["versions"]
-    expected = planned["referenceWorkloadStack"]
-    if (versions["image_digest"] != planned["identity"]["container"]["image"].split("@", 1)[1]
-            or [versions[k] for k in ("inferencex_sha", "srt_slurm_sha", "agentx_harness")]
-            != [expected[k] for k in ("inferencex", "srtSlurm", "agentxHarness")]):
-        raise ValueError(f"the image or workload stack differs from the sealed recipe in {phase}")
+    if rubin:
+        reference = planned["rheaEngineBuild"]
+        expected = {"tensorrtLlm": planned["engineRevision"], "srtSlurm": planned["srtRevision"],
+                    "agentxAiperf": planned["clientRevision"]}
+        runtime = {"imageSha256": reference["imageSha256"], "workload": planned["workload"], "stack": expected}
+        if versions["srt_slurm_sha"] != expected["srtSlurm"]:
+            raise ValueError(f"the native SRT revision differs from the sealed Rubin recipe in {phase}")
+        verify_rubin_workload(directory / "client.log", job, planned["workload"])
+    else:
+        expected = planned["referenceWorkloadStack"]
+        runtime = planned["identity"]
+        if (versions["image_digest"] != runtime["container"]["image"].split("@", 1)[1]
+                or [versions[k] for k in ("inferencex_sha", "srt_slurm_sha", "agentx_harness")]
+                != [expected[k] for k in ("inferencex", "srtSlurm", "agentxHarness")]):
+            raise ValueError(f"the image or workload stack differs from the sealed recipe in {phase}")
     if (str(identity["jobId"]) != job or str(evaluation["jobId"]) != job or
-            identity["runtimeIdentity"] != planned["identity"] or evaluation["valid"] is not True):
+            identity["runtimeIdentity"] != runtime or evaluation["valid"] is not True):
         raise ValueError(f"missing runtime identity or valid evaluation in {phase}")
     gpus = identity["gpusByHost"]
     all_gpus = [gpu for host in gpus.values() for gpu in host]
-    if len(gpus) != 12 or any(len(host) != 4 for host in gpus.values()) or len(set(all_gpus)) != 48:
-        raise ValueError("the allocation must record four distinct GPUs per host on twelve hosts")
+    if len(gpus) != allocation["nodes"] or any(len(host) != 4 for host in gpus.values()) or len(set(all_gpus)) != gpu_count:
+        raise ValueError("the allocation must record four distinct GPUs per physical host")
     with ZipFile(client) as archive:
         window_path.write_bytes(archive.read(PROFILE_WINDOW))
     window = read_json(window_path)
@@ -155,7 +172,7 @@ def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
         "nativeBenchmarkSha256": file_sha256(directory / "benchmark.json"),
         "evaluationReceiptSha256": file_sha256(directory / "evaluation.json"),
         "identityReceiptSha256": file_sha256(directory / "identity.json"),
-        "clientExportSha256": file_sha256(client), "gpuCount": 48, "concurrency": 640,
+        "clientExportSha256": file_sha256(client), "gpuCount": gpu_count, "concurrency": concurrency,
         "overlapMode": readback["overlapMode"], "overlappedPeerPairs": readback["overlappedPeerPairs"],
         **({"pairWitness": readback["pairWitness"]} if "pairWitness" in readback else {}),
         "records": sum(counts.values()), "completed": counts["profiling"], "errors": counts["error"],
