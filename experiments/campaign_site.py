@@ -2227,6 +2227,7 @@ def snapshot(state: Path) -> dict:
             status = ("The warm cache did not retain every priming block"
                       if descriptor.get("reason") == "The native worker did not retain the full priming and churn ledger"
                       else "The loaded comparison did not pass its evidence checks")
+            name = f"kvcr-loaded-priming-diagnostic-{job['jobId']}.json"
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
     for track, title in ((KVCR_RETURNING, "Rhea KVCR returning-turn restore"),
                          (KVCR_SELECTIVE, "Rhea KVCR selective restore")):

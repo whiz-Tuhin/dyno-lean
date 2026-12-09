@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-loaded-priming-diagnostic",
+  "slurmJobId": "269906",
+  "offeredRps": 32,
+  "qualificationFailure": "The native worker did not retain the full priming and churn ledger",
+  "nativeArchiveSha256": "017df2fddccfc09f7a066093a79e2c812f3e32f805988de6cdfd5db574246e7a",
+  "rounds": [
+    {
+      "round": "control-1",
+      "primingAllocatedBlocks": 1327,
+      "expectedPrimingBlocks": 1460,
+      "locallyFilledBlocks": 76,
+      "tierReadBytes": 8837398528,
+      "externalPromptTokens": 77056,
+      "localRestoredBlocks": 1204,
+      "computedPromptTokens": 8704,
+      "gpuCachedPromptTokens": 0
+    },
+    {
+      "round": "control-2",
+      "primingAllocatedBlocks": 1438,
+      "expectedPrimingBlocks": 1460,
+      "locallyFilledBlocks": 22,
+      "tierReadBytes": 9806282752,
+      "externalPromptTokens": 77696,
+      "localRestoredBlocks": 1336,
+      "computedPromptTokens": 8064,
+      "gpuCachedPromptTokens": 0
+    },
+    {
+      "round": "control-3",
+      "primingAllocatedBlocks": 1297,
+      "expectedPrimingBlocks": 1460,
+      "locallyFilledBlocks": 148,
+      "tierReadBytes": 8308916224,
+      "externalPromptTokens": 72448,
+      "localRestoredBlocks": 1132,
+      "computedPromptTokens": 13312,
+      "gpuCachedPromptTokens": 0
+    },
+    {
+      "round": "selective-4",
+      "primingAllocatedBlocks": 1336,
+      "expectedPrimingBlocks": 1460,
+      "locallyFilledBlocks": 76,
+      "tierReadBytes": 4301258752,
+      "externalPromptTokens": 37504,
+      "localRestoredBlocks": 586,
+      "computedPromptTokens": 48256,
+      "gpuCachedPromptTokens": 0
+    },
+    {
+      "round": "selective-5",
+      "primingAllocatedBlocks": 1362,
+      "expectedPrimingBlocks": 1460,
+      "locallyFilledBlocks": 44,
+      "tierReadBytes": 4448059392,
+      "externalPromptTokens": 38784,
+      "localRestoredBlocks": 606,
+      "computedPromptTokens": 46976,
+      "gpuCachedPromptTokens": 0
+    },
+    {
+      "round": "control-6",
+      "primingAllocatedBlocks": 1248,
+      "expectedPrimingBlocks": 1460,
+      "locallyFilledBlocks": 154,
+      "tierReadBytes": 8264876032,
+      "externalPromptTokens": 72064,
+      "localRestoredBlocks": 1126,
+      "computedPromptTokens": 13696,
+      "gpuCachedPromptTokens": 0
+    }
+  ]
+}
