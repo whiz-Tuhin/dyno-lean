@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-native-forward-cadence",
+  "archivedPairSha256": "0eaaad98015ae2b206498fdb2da40bd3f9c8dece5526cfe3c8e5d244b8eb4996",
+  "scope": "Fixed Qwen3-8B tail under native CUDA checkpoints, using device spans rather than kernel occupancy.",
+  "sameModeInstrumentationWithinAa": false,
+  "captures": [
+    {
+      "jobId": "4094515",
+      "sequence": "abba",
+      "planSha256": "45a9e588933255891312a3750bb5a90cf462c8ec72c036b08ff2f4fd98db4813",
+      "sourceReceiptSha256": "dd982dfb956d4b96f621fa3482a358ae8eb4f1c67d8f3e2669d24af2d16ec8ca",
+      "sources": {
+        "baseline": {
+          "capture.json": "435ed813848fe3dd0fff6ea65048279bd1d489dd6bdfa192f2f9bf61ba7c674e",
+          "decode-native-token-timeline.json": "af7dfdd8837a47ee65d66c4f3fa4d010edfc24cf3c6e49989d75488fec1d8c07",
+          "decode-token-production.json": "a2edbe3c8df7429ea7fdf70ccce4e528073c66d9be64e0fd772d003e73c09ee5",
+          "frontend-request": "8d20ebf27729ace29610a210dee26ddf1588a6cee1e436720676f4818a857260"
+        },
+        "engineOnly": {
+          "capture.json": "99501592245880ffe6caa1cff68902d1c8ad0eded667ef7c794ea360b08bba6d",
+          "decode-native-token-timeline.json": "f1fe64b4dac17c072f2b13cb94319811718fe6c877ed9434b9b34196459063d0",
+          "decode-token-production.json": "4710de7719e50c5d23e6e34863d089d40ac217cf76ad58ee439699a4ff8bafb1",
+          "frontend-request": "8337fcccea649b20212493eec60621f0b20497f35a710c8cb94c6abce692d85e"
+        }
+      },
+      "leanVerdict": {
+        "details": {
+          "baselineTotalsNs": {
+            "interveningForwards": 0,
+            "outsideRecordedForwards": 236669432,
+            "producingForward": 1894277346,
+            "total": 2130946778
+          },
+          "candidateTotalsNs": {
+            "interveningForwards": 0,
+            "outsideRecordedForwards": 22777348,
+            "producingForward": 299655999,
+            "total": 322433347
+          },
+          "checkedOffers": 12,
+          "gapsPerArm": 84,
+          "reductionTotalsNs": {
+            "interveningForwards": 0,
+            "outsideRecordedForwards": 213892084,
+            "producingForward": 1594621347,
+            "total": 1808513431
+          }
+        },
+        "reason": "native_forward_cadence_partition_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "meanReductionMs": {
+        "interveningForwards": 0.0,
+        "outsideRecordedForwards": 2.5463343333333337,
+        "producingForward": 18.983587464285712,
+        "total": 21.52992179761905
+      }
+    },
+    {
+      "jobId": "4094519",
+      "sequence": "baab",
+      "planSha256": "37ee7a4c09c19cf4c7ec1c85279d7433f73a880df8b16151eeacab5fb2b08787",
+      "sourceReceiptSha256": "4c1c3306579cf7fe3b109663d0559f24e209ff92858fb4fca50cd0aa0bfe533f",
+      "sources": {
+        "baseline": {
+          "capture.json": "a19c257d970928b913d007da5d3714fbe762184461c29269ca0e0e7c1151540a",
+          "decode-native-token-timeline.json": "123f023702f02ca62d1724e63f1a56563a5f71cce93286f88a27d8d04d84f2da",
+          "decode-token-production.json": "e648bbad983c58bdedbc9c389b0435d7f8ba0478e295247470d2217a12faafb0",
+          "frontend-request": "9848b7c86a4d372bbf15ad94ca8bad8c3e016981e685f3a932352ecda0c1bca3"
+        },
+        "engineOnly": {
+          "capture.json": "a6bef7fa7f1fc9e317136221ada58ff010cbda3a599bba4b62047bbec90dfac1",
+          "decode-native-token-timeline.json": "a1e46ffc184f3fbea8b6fca3d7d7f52907321389545b6f1b1a41505b9f9b36ac",
+          "decode-token-production.json": "2d2708846d72dfd9760c70af43cd7272f265fcb8dd6423f583a75b1537f94fd2",
+          "frontend-request": "83d33e5b31b9c640a02f6f1738dfc07a6339b5a98e2cf92e88c03b7652528ad4"
+        }
+      },
+      "leanVerdict": {
+        "details": {
+          "baselineTotalsNs": {
+            "interveningForwards": 0,
+            "outsideRecordedForwards": 250483397,
+            "producingForward": 1960721681,
+            "total": 2211205078
+          },
+          "candidateTotalsNs": {
+            "interveningForwards": 0,
+            "outsideRecordedForwards": 22574220,
+            "producingForward": 299549804,
+            "total": 322124024
+          },
+          "checkedOffers": 12,
+          "gapsPerArm": 84,
+          "reductionTotalsNs": {
+            "interveningForwards": 0,
+            "outsideRecordedForwards": 227909177,
+            "producingForward": 1661171877,
+            "total": 1889081054
+          }
+        },
+        "reason": "native_forward_cadence_partition_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "meanReductionMs": {
+        "interveningForwards": 0.0,
+        "outsideRecordedForwards": 2.7132044880952377,
+        "producingForward": 19.77585567857143,
+        "total": 22.48906016666667
+      }
+    }
+  ]
+}

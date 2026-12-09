@@ -465,6 +465,21 @@ def snapshot(state: Path) -> dict:
                                            "CUDA event cost and Kimi serving A/A pending"),
                                 "state": "COMPLETED", "collection": "checked",
                                 **recorded_receipt(native_forward_receipt)})
+    cadence_receipt = "gb300-qwen8b-native-forward-cadence.json"
+    cadence = read(campaign_dashboard.RESULTS / cadence_receipt)
+    cadence_captures = cadence.get("captures", [])
+    if (cadence.get("sameModeInstrumentationWithinAa") is False
+            and {capture.get("sequence") for capture in cadence_captures} == {"abba", "baab"}
+            and all(capture.get("leanVerdict", {}).get("reason") == "native_forward_cadence_partition_checked"
+                    for capture in cadence_captures)):
+        reductions = [capture["meanReductionMs"] for capture in cadence_captures]
+        producing = sorted(parts["producingForward"] for parts in reductions)
+        total = sorted(parts["total"] for parts in reductions)
+        hardware_checks.append({"title": "Qwen3-8B native forward cadence",
+                                "status": (f"{producing[0]:.2f}–{producing[-1]:.2f} ms of the "
+                                           f"{total[0]:.2f}–{total[-1]:.2f} ms shorter gap fell inside the "
+                                           "producing forward's recorded span · observer exceeded A/A variation"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(cadence_receipt)})
     dispatch_receipt = "gb300-ranked-dispatch-validation.json"
     dispatch = read(campaign_dashboard.RESULTS / dispatch_receipt)
     checked_arms = dispatch.get("checkedArms", 0)

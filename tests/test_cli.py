@@ -211,6 +211,32 @@ class DynoLeanTests(unittest.TestCase):
         code, verdict = self.check("check-device-timeline", expected, actual)
         self.assertEqual((code, verdict["status"]), (2, "invalid_input"))
 
+    def test_native_forward_cadence_accounts_for_intervening_forwards(self):
+        def arm(windows):
+            return {"steps": [{"batch": batch, "beginNs": start, "endNs": end}
+                              for batch, (start, end) in enumerate(windows, 1)],
+                    "tail": [{"offerId": "slow-offer", "tokenIds": [1, 2, 3], "batchIds": [1, 3, 4]}]}
+
+        command = "check-native-forward-cadence"
+        receipt = {"schemaVersion": 1, "kind": "native-forward-cadence", "tailOfferIds": ["slow-offer"],
+                   "tokensPerOffer": 3, "baseline": arm([(0, 3), (5, 9), (10, 12), (13, 14)]),
+                   "candidate": arm([(0, 2), (3, 4), (6, 8), (9, 10)])}
+        code, verdict = self.check(command, receipt)
+        self.assertEqual((code, verdict["reason"]), (0, "native_forward_cadence_partition_checked"))
+        self.assertEqual(verdict["details"]["reductionTotalsNs"], {
+            "total": 4, "producingForward": 1, "interveningForwards": 3, "outsideRecordedForwards": 0})
+
+        candidate = receipt["candidate"]
+        path = candidate["tail"][0]
+        for broken, reason in (
+            ({**candidate, "tail": [{**path, "tokenIds": [1, 2, 4]}]}, "native_forward_cadence_tokens_differ"),
+            ({**candidate, "tail": [{**path, "batchIds": [1, 1, 4]}]}, "invalid_native_forward_cadence_windows"),
+            (arm([(0, 3), (2, 4), (6, 8), (9, 10)]), "invalid_native_forward_cadence_windows"),
+        ):
+            with self.subTest(candidate=broken):
+                code, verdict = self.check(command, {**receipt, "candidate": broken})
+                self.assertEqual((code, verdict["reason"]), (1, reason))
+
     def check(self, command, *artifacts):
         with tempfile.TemporaryDirectory() as directory:
             paths = []

@@ -214,6 +214,61 @@ def checkForwardEvents (offers : List RankedOffer) (captures : List ForwardEvent
     rows.length == offer.ranks.length && offer.ranks.all (fun rank => rows.any (·.rank == rank)) &&
     rows.head?.any (fun first => rows.all (first.sameDispatch ·)))
 
+structure NativeForwardStep where
+  batch : Nat
+  beginNs : Nat
+  endNs : Nat
+  deriving Lean.FromJson
+
+structure NativeTokenPath where
+  offerId : String
+  tokenIds : List Nat
+  batchIds : List Nat
+  deriving Lean.FromJson
+
+structure NativeForwardCadenceArm where
+  steps : List NativeForwardStep
+  tail : List NativeTokenPath
+  deriving Lean.FromJson
+
+structure NativeTokenGap where
+  totalNs : Nat
+  producingNs : Nat
+  interveningNs : Nat
+  outsideNs : Nat
+
+private def splitNativeTokenGap (steps : Array NativeForwardStep) (before after : Nat) :
+    Option NativeTokenGap := do
+  if before == 0 || before ≥ after then none else
+    let previous ← steps[before - 1]?
+    let next ← steps[after - 1]?
+    let intervening ← (List.range (after - before - 1)).mapM fun offset =>
+      steps[before + offset]?.map fun step => step.endNs - step.beginNs
+    let total := next.beginNs - previous.beginNs
+    let producing := previous.endNs - previous.beginNs
+    let other := intervening.sum
+    if producing + other ≤ total then some ⟨total, producing, other, total - producing - other⟩ else none
+
+def NativeForwardCadenceArm.gaps (arm : NativeForwardCadenceArm) (offers : List String) (tokens : Nat) :
+    Option (List NativeTokenGap) := do
+  if offers.isEmpty || offers.any (·.isEmpty) || !decide offers.Nodup || tokens < 2 ||
+      arm.tail.map (·.offerId) != offers ||
+      arm.steps.map (·.batch) != (List.range arm.steps.length).map (· + 1) ||
+      !(arm.steps.all fun step => step.beginNs < step.endNs) ||
+      !((arm.steps.zip (arm.steps.drop 1)).all fun (first, second) => first.endNs ≤ second.beginNs) then none
+  else
+    let steps := arm.steps.toArray
+    let gaps ← arm.tail.mapM fun path => do
+      if path.tokenIds.length != tokens || path.batchIds.length != tokens then none
+      else (path.batchIds.zip (path.batchIds.drop 1)).mapM fun (before, after) =>
+        splitNativeTokenGap steps before after
+    some gaps.flatten
+
+theorem nativeTokenGapPartition (total producing intervening : Nat)
+    (contained : producing + intervening ≤ total) :
+    producing + intervening + (total - producing - intervening) = total := by
+  omega
+
 structure ActivityInterval where
   startNs : Nat
   endNs : Nat

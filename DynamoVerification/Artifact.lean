@@ -1394,6 +1394,38 @@ def checkDeviceActivity (input : Json) : Verdict :=
         ("totalObservedActivityNs", toJson ((coverage.map fun (_, _, observed) => observed).sum))]
         ++ summarizeDeviceSubmission windows), none⟩
 
+def checkNativeForwardCadence (input : Json) : Verdict :=
+  let decoded : Except String (List String × Nat × DeviceTimeline.NativeForwardCadenceArm ×
+      DeviceTimeline.NativeForwardCadenceArm) := do
+    header input "native-forward-cadence"
+    return (← field input "tailOfferIds", ← field input "tokensPerOffer",
+      ← field input "baseline", ← field input "candidate")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (offers, tokens, baseline, candidate) =>
+    if baseline.tail.map (·.tokenIds) != candidate.tail.map (·.tokenIds) then
+      ⟨.rejected, "native_forward_cadence_tokens_differ", [], none⟩
+    else
+      match baseline.gaps offers tokens, candidate.gaps offers tokens with
+      | some before, some after =>
+        let sums (gaps : List DeviceTimeline.NativeTokenGap) :=
+          gaps.foldl (fun acc gap =>
+            ⟨acc.totalNs + gap.totalNs, acc.producingNs + gap.producingNs,
+             acc.interveningNs + gap.interveningNs, acc.outsideNs + gap.outsideNs⟩) ⟨0, 0, 0, 0⟩
+        let old := sums before
+        let new := sums after
+        let components := [("total", DeviceTimeline.NativeTokenGap.totalNs),
+                           ("producingForward", DeviceTimeline.NativeTokenGap.producingNs),
+                           ("interveningForwards", DeviceTimeline.NativeTokenGap.interveningNs),
+                           ("outsideRecordedForwards", DeviceTimeline.NativeTokenGap.outsideNs)]
+        ⟨.accepted, "native_forward_cadence_partition_checked", [
+          ("checkedOffers", toJson offers.length), ("gapsPerArm", toJson before.length),
+          ("baselineTotalsNs", Json.mkObj (components.map fun (key, select) => (key, toJson (select old)))),
+          ("candidateTotalsNs", Json.mkObj (components.map fun (key, select) => (key, toJson (select new)))),
+          ("reductionTotalsNs", Json.mkObj (components.map fun (key, select) =>
+            (key, toJson (Int.ofNat (select old) - Int.ofNat (select new)))))], none⟩
+      | _, _ => ⟨.rejected, "invalid_native_forward_cadence_windows", [], none⟩
+
 def checkPassiveHandoffArtifacts (workload observations : Json) : Verdict :=
   let decoded : Except String (List String × List (HandoffWake.PassiveTimeline × Option HandoffWake.ForwardWindow ×
       Option HandoffWake.FirstOutput)) := do

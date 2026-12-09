@@ -216,7 +216,7 @@ def first_token_crossings(plan: dict, observations: dict) -> list[dict]:
 
 
 def native_checkpoint_gaps(timing: dict, receipt: dict, client: list[dict], produced: list[dict],
-                           tail: list[str], mode: str) -> dict:
+                           tail: list[str], mode: str, *, include_forward_windows=False) -> dict:
     if (timing.get("kind") != "vllm-native-token-timeline" or timing.get("invalid") is not False
             or any(timing[key] != receipt[key] for key in ("enginePid", "produced", "dynamoRequestIdsByAttempt"))):
         raise ValueError(f"native checkpoint capture incomplete: {timing.get('error')}")
@@ -227,6 +227,7 @@ def native_checkpoint_gaps(timing: dict, receipt: dict, client: list[dict], prod
     for row in produced:
         tokens[row["offerId"]].append(row)
     gaps = defaultdict(list)
+    tail_paths = {}
     for row in client:
         output = tokens[row["id"]]
         native = [batches[token["batch"]] for token in output]
@@ -236,6 +237,9 @@ def native_checkpoint_gaps(timing: dict, receipt: dict, client: list[dict], prod
             raise ValueError(f"native decode batches do not reproduce client offer {row['id']}")
         if row["id"] not in tail:
             continue
+        if include_forward_windows:
+            tail_paths[row["id"]] = {"offerId": row["id"], "tokenIds": row["tokenIds"],
+                                     "batchIds": [step["batch"] for step in native]}
         gaps["client"].append((row["lastTokenUs"] - row["firstTokenUs"]) / 7)
         for name, key in (("modelCall", "modelCallBeginNs"), ("deviceForward", "deviceForwardBeginOffsetNs"),
                           ("deviceCopy", "deviceCopyCheckpointOffsetNs"), ("engineRetrieved", "engineRetrievedNs")):
@@ -244,11 +248,18 @@ def native_checkpoint_gaps(timing: dict, receipt: dict, client: list[dict], prod
             gaps[name].append((native[-1][key] - native[0][key]) / 7000)
     if len(gaps["client"]) != len(tail):
         raise ValueError("native decode checkpoint coverage is incomplete on the fixed tail")
-    return {"coveredOffers": len(tokens), "tailOffers": len(tail), "batches": len(batches),
-            "meanTailGapsUs": {key: mean(values) for key, values in gaps.items()}}
+    result = {"coveredOffers": len(tokens), "tailOffers": len(tail), "batches": len(batches),
+              "meanTailGapsUs": {key: mean(values) for key, values in gaps.items()}}
+    if include_forward_windows:
+        result["forwardWindows"] = {
+            "steps": [{"batch": row["batch"], "beginNs": row["deviceForwardBeginOffsetNs"],
+                       "endNs": row["deviceForwardEndOffsetNs"]} for row in batches.values()],
+            "tail": [tail_paths[offer] for offer in tail],
+        }
+    return result
 
 
-def graph_attribution_receipt(arms: Path, launch: dict, plan: dict) -> dict:
+def graph_attribution_receipt(arms: Path, launch: dict, plan: dict, *, include_native_windows=False) -> dict:
     from .vllm_token_production import FILE, join_offer_ids
     from .vllm_native_token_timeline import FILE as NATIVE_TIMELINE
 
@@ -285,7 +296,8 @@ def graph_attribution_receipt(arms: Path, launch: dict, plan: dict) -> dict:
         produced = join_offer_ids(receipt, mapped)
         if checkpoints:
             native_results[arm] = native_checkpoint_gaps(timing, receipt, client, produced, tail,
-                                                        "EAGER" if arm == "baseline" else "FULL")
+                                                        "EAGER" if arm == "baseline" else "FULL",
+                                                        include_forward_windows=include_native_windows)
             continue
         batches = [{**row, "members": [[attempt, mapped.get(request), scheduled]
                                        for attempt, request, scheduled in row["members"]]}

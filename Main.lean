@@ -18,7 +18,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-affinity-transport-boundary <receipt.json>" ++
   " | dyno-lean check-decode-wait-audit <receipt.json> | dyno-lean check-cold-prefill-replay <receipt.json>" ++
   " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-decode-peer-registration <receipt.json>" ++
-  " | dyno-lean check-device-activity <receipt.json>"
+  " | dyno-lean check-device-activity <receipt.json> | dyno-lean check-native-forward-cadence <receipt.json>"
 
 private def readFile (path : String) : IO (Except String String) := do
   try
@@ -81,6 +81,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-decode-peer-registration", path] =>
     return (← readArtifact path).map checkDecodePeerRegistration
   | ["check-device-activity", path] => return (← readArtifact path).map checkDeviceActivity
+  | ["check-native-forward-cadence", path] => return (← readArtifact path).map checkNativeForwardCadence
   | ["check-cold-prefill-replay", path] => return (← readArtifact path).map checkColdPrefillReplay
   | ["check-prefill-reuse-shadow", path] => return (← readArtifact path).map checkPrefillReuseShadow
   | ["check-decode-graph", path] => return (← readArtifact path).map checkDecodeGraphArtifacts

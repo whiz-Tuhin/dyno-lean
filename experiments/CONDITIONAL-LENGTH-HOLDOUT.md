@@ -314,6 +314,17 @@ The native-checkpoint follow-up keeps the sealed offers and the same 12-request 
 
 Jobs `4094515` and `4094519` matched all **2,880 outputs**. On the fixed tail, the mean client token gap fell **21.52 ms** and **22.45 ms**. The mean gap between the starts of the producing GPU forwards fell **21.53 ms** and **22.49 ms**. The similar changes after the GPU forward are consistent with the gap reduction already being present at that boundary in the measured sample. The instrumentation comparison failed its gate. One instrumented eager start qualified **93 fewer requests** than the same-mode uninstrumented start, beyond the fresh eager/eager movement of **31**. Treat the completed join as diagnostic. It leaves the share of the clean gain attributable to CUDA submission unresolved. [ABBA](results/gb300-early-receive-qwen8b-native-checkpoints-abba-4094515.json) · [BAAB](results/gb300-early-receive-qwen8b-native-checkpoints-baab-4094519.json) · [Checked pair](results/gb300-early-receive-qwen8b-native-checkpoints-pair-4094515-4094519.json)
 
+#### Where the native forward interval shrank
+
+Start the clock at the forward that produced a token and stop it at the forward that produced the next token for the same request. Lean checks the token identities, forward order, and arithmetic. It divides that gap into the previous forward's recorded span, any complete intervening forward spans, and the remaining time. Both run orders use the same 12 tail requests and each arm contributes 84 token gaps. [Checked native cadence](results/gb300-qwen8b-native-forward-cadence.json)
+
+| GB300 run | Mean total reduction | Inside the producing forward | Inside intervening forwards | Outside recorded forwards |
+| --- | ---: | ---: | ---: | ---: |
+| 4094515, ABBA | 21.53 ms | 18.98 ms | 0 ms | 2.55 ms |
+| 4094519, BAAB | 22.49 ms | 19.78 ms | 0 ms | 2.71 ms |
+
+About 88% of the measured reduction fell within the producing forward's recorded span in each order. That span can contain launch gaps, dependency waits, and active GPU work. The observer exceeded the same-mode A/A control, so this diagnostic cannot attribute the independently measured serving gain to any one mechanism. The next capture needs both a cheaper observer and separate coverage of the forward's internal activity. [Collector](audit_native_forward_cadence.py) · [Kimi capture qualification](KIMI-DECODE-WAIT.md#qualify-a-lower-overhead-kimi-capture)
+
 #### Extend the tested fast path to mixed contexts
 
 The next design to test keeps the service's context limit at 4,096 and captures the fast graph with a 272-token attention bound. Before dispatch, the runner would compute the same CPU upper bound used by eager attention, `computed tokens + scheduled tokens`, for each live request. It would replay the graph only if every request fits. A mixed batch containing one longer request would run eagerly without truncating its context. The first experiment would exercise single-rank decoding at the boundary, then mix requests just below and above it under load.
