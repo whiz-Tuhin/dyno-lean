@@ -353,9 +353,7 @@ fn generated_case(
             }
             Some("expireLocal") if attempt <= issued => ExpiryAction::Expire(attempt - 1),
             Some("free") if attempt <= issued => ExpiryAction::Free(attempt - 1),
-            _ => {
-                return Err(io::Error::other("invalid generated action or unissued attempt").into());
-            }
+            _ => return Err("invalid generated action or unissued attempt".into()),
         };
         actions.push(action);
     }
