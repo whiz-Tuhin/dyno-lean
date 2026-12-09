@@ -11,20 +11,23 @@ import re
 from dynosim.capture import json_bytes
 from .audit_glm_c640 import ANSI, POOL_STATS
 from .prepare_glm_c640_overlap import MODES
+from .prepare_glm_rubin_overlap import ALLOCATION as RUBIN_ALLOCATION, PACKET_KIND as RUBIN_KIND, TRACE_SCOPE
 from .stage_glm_peer_overlap import ADAPTER, MOVER
 
 
 IMPORT = "DYNO_LEAN_GLM_IMPORT "
 PAIR_COUNT = re.compile(r"\| overlapped_peer_pairs=(\d+)\b")
+RUBIN_POOL_STATS = re.compile(r"^\[([^\]]+)\].*?\[RANK (\d+)\] KV pool stats:.*?\| loads n=(\d+) failed=(\d+) gib=")
 MODULES = {"kv_pool.mover.nixl": MOVER, "tensorrt_llm._torch.pyexecutor.kv_pool_adapter": ADAPTER}
 
 
-def readback(log, job, mode, overlay, start, end):
+def readback(log, job, mode, overlay, start, end, *, rubin=False):
     process_modules = defaultdict(set)
     hostnames = set()
     previous = {}
     totals = {}
-    prefix = f"glm-c640-overlap/{job}/"
+    prefix = f"{TRACE_SCOPE if rubin else 'glm-c640-overlap'}/{job}/"
+    pool_stats = RUBIN_POOL_STATS if rubin else POOL_STATS
     with log.open(errors="replace") as stream:
         for raw in stream:
             line = ANSI.sub("", raw)
@@ -35,7 +38,7 @@ def readback(log, job, mode, overlay, start, end):
                     raise ValueError(f"import identity or treatment drift in {log.name}")
                 hostnames.add(row["scope"][len(prefix):])
                 process_modules[row["pid"]].add(row["module"])
-            stats = POOL_STATS.search(line)
+            stats = pool_stats.search(line)
             if not stats:
                 continue
             stamp, rank, loads, failed = stats.groups()[:4]
@@ -68,22 +71,27 @@ def qualify(packet, arm, job, window, logs):
         raise ValueError("expected a numeric Slurm job ID")
     manifest = json.loads((packet / "packet.json").read_bytes())
     raw_overlay = (packet / "overlay/manifest.json").read_bytes()
-    if (manifest["kind"] != "glm-c640-overlap-serving-packet"
+    rubin = manifest["kind"] == RUBIN_KIND
+    if (manifest["kind"] not in ("glm-c640-overlap-serving-packet", RUBIN_KIND)
             or sha256(raw_overlay).hexdigest() != manifest["fileSha256"]["overlay/manifest.json"]):
         raise ValueError("overlay manifest differs from the sealed serving packet")
+    if rubin and (manifest["allocation"] != RUBIN_ALLOCATION or manifest["traceScope"] != TRACE_SCOPE):
+        raise ValueError("unexpected GLM Rubin overlap allocation or scope")
+    concurrency, prefill = (504, 3) if rubin else (640, 4)
     report = json.loads(window.read_bytes())
     start, end = report["benchmark_start_time_unix"], report["benchmark_end_time_unix"]
-    if report["max_concurrency"] != 640 or report["completed"] <= 0 or end <= start:
-        raise ValueError("expected a complete measured AgentX c640 window")
+    if report["max_concurrency"] != concurrency or report["completed"] <= 0 or end <= start:
+        raise ValueError(f"expected a complete measured AgentX c{concurrency} window")
     overlay = json.loads(raw_overlay)["overlaySha256"]
     mode = int(MODES[arm])
-    hosts = dict(readback(log, job, mode, overlay, start, end) for log in logs)
-    if len(logs) != 4 or len(hosts) != 4:
-        raise ValueError("expected four different physical prefill workers")
+    hosts = dict(readback(log, job, mode, overlay, start, end, rubin=rubin) for log in logs)
+    if len(logs) != prefill or len(hosts) != prefill:
+        raise ValueError(f"expected {prefill} different physical prefill workers")
     pairs = sum(rank["overlapPairs"] for host in hosts.values() for rank in host["ranks"].values())
     if mode and not pairs:
         raise ValueError("the overlap path never engaged during the measured window")
-    return {"schemaVersion": 1, "kind": "glm-c640-overlap-arm-readback", "arm": arm, "slurmJobId": job,
+    return {"schemaVersion": 1, "kind": f"glm-{'rubin-' if rubin else ''}c{concurrency}-overlap-arm-readback",
+            "arm": arm, "slurmJobId": job,
             "overlayManifestSha256": sha256(raw_overlay).hexdigest(), "overlapMode": mode,
             "measuredWindowSha256": sha256(window.read_bytes()).hexdigest(), "measuredLoadsByHost": hosts,
             "overlappedPeerPairs": pairs, "measurementScope": "prefill runtime and engagement"}

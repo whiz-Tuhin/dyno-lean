@@ -72,6 +72,7 @@ AREA_PRIORITY = {
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": ("glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
+                "glm-rubin-c504-overlap-qualification",
                 "generated-slot-routing",
                 "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
                 "glm-prefill-pool-timing-qualification",
@@ -217,6 +218,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-overlap-serving-qualification.json",
         "glm-c640-serving-verifier-qualification.json",
         "glm-rubin-pool-port-qualification.json",
+        "glm-rubin-c504-overlap-qualification.json",
         "generated-slot-routing.json",
         "generated-kv-read-drain.json",
         "glm-nixl-descriptor-drain-qualification.json",
@@ -414,6 +416,10 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-overlap-serving-qualification":
         summary.update({key: record[key] for key in ("orderedArms", "allocation", "sameOverlayBothModes",
                                                       "readbackFixture", "nativeClusterPreflight", "servingRuns")})
+    if record.get("kind") == "glm-rubin-c504-overlap-qualification":
+        summary.update(orderedArms=record["orderedArms"], allocation=record["allocation"],
+                       readbackFixture=record["overlayReadbackFixture"], leanFixture=record["leanFixture"],
+                       nativeClusterPreflight=record["nativeClusterPreflight"], servingRuns=record["servingRuns"])
     if record.get("kind") == "glm-c640-serving-verifier-qualification":
         summary.update(scope=record["measurementScope"], archivedBaseline=record["archivedBaseline"],
                        syntheticVerdict=record["syntheticLeanVerdict"]["reason"],

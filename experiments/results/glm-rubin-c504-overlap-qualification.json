@@ -1,0 +1,62 @@
+{
+  "allocation": {
+    "concurrency": 504,
+    "gpus": 28,
+    "nodes": 7,
+    "prefillWorkers": 3,
+    "ranksPerPrefillWorker": 4
+  },
+  "clientRevision": "b7b16cf851885567988a643282266bce74e34437",
+  "engineRevision": "e3962ebb5f04581625570c6ded90dace3485919a",
+  "forcedAcceptedTokens": "2.91",
+  "image": "/lustre/fsw/coreai_comparch_trtllm/disagg-bench/hecate/images/trtllm_e3962ebb5f04581625570c6ded90dace3485919a_nsys-2025.5.1_btk-539ef38a_agentx-b7b16cf8_sm107.sqsh",
+  "kind": "glm-rubin-c504-overlap-qualification",
+  "leanFixture": {
+    "disengaged": "glm_overlap_serving_gate_held",
+    "matched": "glm_overlap_serving_gain_checked",
+    "mixedTopology": "glm_overlap_unmatched_serving_evidence"
+  },
+  "orderedArms": [
+    "serial-before",
+    "overlap-first",
+    "overlap-repeat",
+    "serial-after"
+  ],
+  "overlayReadbackFixture": {
+    "candidatePairs": 24,
+    "checkedHosts": 3,
+    "checkedRanks": 12,
+    "serialPairs": 0,
+    "unengagedCandidateRejected": true,
+    "wrongTreatmentRejected": true
+  },
+  "packetSha256": "ab15548daa42da201e3fa130c7f711af0db603f381376b59079dee58505946b4",
+  "renderedScriptSha256": {
+    "overlap-first": "6f8271da78ed5ac53d449c475e6cc0122f14b8242baf2fe7880c9decfb32143e",
+    "overlap-repeat": "e337f37d24f337516499cf6563accce539b57587721ecb9a3f9427e9dede2f13",
+    "serial-after": "169d319d2b850ee14dad85ae677766352db0185e7e7f3c4091f8c39e9f369118",
+    "serial-before": "4eed7a610454ce20c8ec4092030e5b4d4a778869fd4c9cc7560a55348a06e85a"
+  },
+  "schemaVersion": 1,
+  "scope": "Pinned SRT local renders, import readback and synthetic comparison checks",
+  "srtRevision": "d02c43a305981443ec612fe968b1693bb831d05d",
+  "nativeClusterPreflight": {
+    "stage": "/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-glm-rubin-c504-overlap",
+    "stagedPacketVerified": true,
+    "checkpointConfigAndIndexReadableOn": [
+      "hecate",
+      "rhea"
+    ],
+    "pinnedImageReadback": {
+      "hecate": "permission-denied",
+      "rhea": "permission-denied"
+    },
+    "mergePipeline": 89165678,
+    "childPipeline": 89165703,
+    "childJobs": [
+      "no_changes"
+    ],
+    "exactRuntimeQualified": false
+  },
+  "servingRuns": 0
+}

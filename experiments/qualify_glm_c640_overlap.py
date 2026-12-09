@@ -15,6 +15,7 @@ import yaml
 from dynosim.capture import json_bytes
 from .check_glm_c640_overlap import MODULES, qualify
 from .prepare_glm_c640_overlap import ARM_TIME_LIMIT, MODES, check_recipes
+from .prepare_glm_rubin_overlap import PACKET_KIND as RUBIN_KIND, TRACE_SCOPE
 from .stage_glm_peer_overlap import ENABLE
 
 
@@ -55,12 +56,17 @@ def import_fixture(packet, root):
 
 
 def readback_fixture(packet, root):
+    manifest = json.loads((packet / "packet.json").read_bytes())
+    rubin = manifest["kind"] == RUBIN_KIND
+    concurrency, hosts, scope = (504, 3, TRACE_SCOPE) if rubin else (640, 4, "glm-c640-overlap")
     window = root / "window.json"
     start = datetime(2026, 12, 8, 18, tzinfo=timezone.utc).timestamp()
     window.write_bytes(json_bytes({"benchmark_start_time_unix": start, "benchmark_end_time_unix": start + 31,
-                                   "max_concurrency": 640, "completed": 640}))
+                                   "max_concurrency": concurrency, "completed": concurrency}))
     overlay = json.loads((packet / "overlay/manifest.json").read_bytes())["overlaySha256"]
-    logs = [root / f"prefill-{i}.log" for i in range(4)]
+    logs = [root / f"prefill-{i}.log" for i in range(hosts)]
+    recomputed = "" if rubin else "recomputed=0 (total 0) "
+    locations = "" if rubin else "from gpu gib=1.0 s=0.0 host gib=0.0 s=0.0 self gib=0.0 | "
 
     def write_logs(mode, active):
         for i, log in enumerate(logs):
@@ -69,20 +75,19 @@ def readback_fixture(packet, root):
                 for module, file in MODULES.items():
                     rows.append("DYNO_LEAN_GLM_IMPORT " + json.dumps({
                         "module": module, "sha256": overlay[file], "overlapMode": mode,
-                        "pid": 100 + rank, "scope": f"glm-c640-overlap/501/worker-{i}",
+                        "pid": 100 + rank, "scope": f"{scope}/501/worker-{i}",
                     }))
                 for second in (2, 12, 22):
                     rows.append(f"[12/08/2026-18:00:{second:02d}] [RANK {rank}] KV pool stats: "
-                                "| loads n=5 failed=0 recomputed=0 (total 0) gib=1.0 wait_ms mean=0.0 max=0.0 "
-                                "read_ms mean=2.0 max=3.0 parked=0 | from gpu gib=1.0 s=0.0 "
-                                f"host gib=0.0 s=0.0 self gib=0.0 | overlapped_peer_pairs={active}")
+                                f"| loads n=5 failed=0 {recomputed}gib=1.0 wait_ms mean=0.0 max=0.0 "
+                                f"read_ms mean=2.0 max=3.0 parked=0 | {locations}overlapped_peer_pairs={active}")
             log.write_text("\n".join(rows) + "\n")
 
     write_logs(0, 0)
     control = qualify(packet, "serial-before", "501", window, logs)
     write_logs(1, 1)
     candidate = qualify(packet, "overlap-first", "501", window, logs)
-    if control["overlappedPeerPairs"] != 0 or candidate["overlappedPeerPairs"] != 32:
+    if control["overlappedPeerPairs"] != 0 or candidate["overlappedPeerPairs"] != 2 * hosts * 4:
         raise ValueError("the fixture did not count every complete measured rank window")
     for label, mode, active in (("wrongTreatment", 0, 1), ("unengagedCandidate", 1, 0)):
         write_logs(mode, active)
@@ -91,7 +96,8 @@ def readback_fixture(packet, root):
         except ValueError:
             continue
         raise ValueError(f"the readback gate accepted {label}")
-    return {"checkedHosts": 4, "checkedRanks": 16, "serialPairs": 0, "candidatePairs": 32,
+    return {"checkedHosts": hosts, "checkedRanks": hosts * 4, "serialPairs": 0,
+            "candidatePairs": candidate["overlappedPeerPairs"],
             "wrongTreatmentRejected": True, "unengagedCandidateRejected": True}
 
 

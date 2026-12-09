@@ -651,6 +651,14 @@ def snapshot(state: Path) -> dict:
             probe_status += f" · native peer overlap on {overlap_place}, job {job['jobId']} · {status}"
             hardware_checks.append({"title": f"Native NIXL peer overlap on {overlap_place}", "status": status,
                                     "collection": collection, **job})
+        rubin_packet_name = "glm-rubin-c504-overlap-qualification.json"
+        rubin_packet = read(campaign_dashboard.RESULTS / rubin_packet_name)
+        if (rubin_packet.get("kind") == "glm-rubin-c504-overlap-qualification"
+                and rubin_packet.get("nativeClusterPreflight", {}).get("stagedPacketVerified") is True):
+            hardware_checks.append({"title": "Native NIXL peer overlap in Rubin GLM-5.3 c504 serving",
+                                    "status": "Four 28-GPU arms rendered and staged · exact image access pending",
+                                    "state": "PREPARED", "cluster": "Hecate", "collection": "checked",
+                                    **recorded_receipt(rubin_packet_name)})
         for poll_track, title in (
             (GLM_POOL_POLL, "Native NIXL peer overlap with different poll delays on Rubin"),
             (GLM_POOL_POLL_CONTENTION, "Native NIXL peer overlap polling with shared peers on Rubin"),

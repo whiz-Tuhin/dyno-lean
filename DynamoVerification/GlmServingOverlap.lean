@@ -42,7 +42,7 @@ private def Arm.valid (arm : Arm) : Bool :=
   !arm.jobId.isEmpty && arm.jobId.toList.all Char.isDigit &&
     [arm.contractSha256, arm.gpuInventorySha256, arm.overlayManifestSha256, arm.clientExportSha256].all
       RouteCalibration.isDigest &&
-    arm.concurrency == 640 && arm.gpuCount == 48 &&
+    ((arm.concurrency == 640 && arm.gpuCount == 48) || (arm.concurrency == 504 && arm.gpuCount == 28)) &&
     arm.records == arm.completed + arm.errors + arm.warmup && arm.completed > 0 &&
     arm.durationNs > 0 && arm.ttftP90Ns > 0 && arm.itlP90Ns > 0 && arm.outputTokens > 0 &&
     arm.qualifiedRequests.all (· ≤ arm.completed) &&
@@ -50,7 +50,8 @@ private def Arm.valid (arm : Arm) : Bool :=
     decide (identifiers arm).Nodup
 
 private def Arm.matches (origin arm : Arm) : Bool :=
-  arm.contractSha256 == origin.contractSha256 && arm.gpuInventorySha256 == origin.gpuInventorySha256 &&
+  arm.concurrency == origin.concurrency && arm.gpuCount == origin.gpuCount &&
+    arm.contractSha256 == origin.contractSha256 && arm.gpuInventorySha256 == origin.gpuInventorySha256 &&
     arm.overlayManifestSha256 == origin.overlayManifestSha256 && identifiers arm == identifiers origin
 
 def Comparison.valid (input : Comparison) : Bool :=
