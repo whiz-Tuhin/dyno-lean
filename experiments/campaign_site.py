@@ -38,6 +38,7 @@ from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
+from .collect_kvcr_loaded_restore import TRACKER as KVCR_LOADED, collect as collect_kvcr_loaded
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
@@ -62,6 +63,7 @@ from .collect_loaded_decode_readiness import (
     TRTLLM_RESULTS, TRTLLM_TRACKER,
 )
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
+from .kvcr_loaded_restore import RATES as KVCR_LOAD_RATES
 
 
 SITE = "https://dyno-lean-performance-campaign.nvidia.chatgpt.site"
@@ -2199,6 +2201,30 @@ def snapshot(state: Path) -> dict:
         elif collection == "unqualified":
             status = "Capture did not pass the serving comparison checks"
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
+    for rate in KVCR_LOAD_RATES:
+        filename = f"{KVCR_LOADED}-{rate}.json"
+        job = cluster_job(state, filename)
+        if not job:
+            continue
+        descriptor = campaign_dashboard.read_json(state / filename)
+        collection = descriptor.get("collection", "pending")
+        name = f"{KVCR_LOADED}-{job['jobId']}.json"
+        row = {"title": f"Rhea KVCR mixed-prefix at {rate} requests/s", **job, "collection": collection, "rate": rate}
+        status = f"Rhea {job['state'].lower()} · mixed returning prefixes with a same-build control"
+        if collection == "checked":
+            path = state / KVCR_LOADED / str(job["jobId"]) / "result.json"
+            try:
+                raw = path.read_bytes()
+                receipt = json.loads(raw) if hashlib.sha256(raw).hexdigest() == descriptor.get("resultSha256") else {}
+            except (OSError, ValueError):
+                receipt = {}
+            if receipt.get("slurmJobId") == job["jobId"] and len(receipt.get("rounds", [])) == 6:
+                row["result"] = receipt
+                status = ("Lean checked all offers · G2 reads reduced in both pairs" if receipt["readsReducedInBothPairs"]
+                          else "Lean checked all offers · G2 read reduction differed between pairs")
+        elif collection == "unqualified":
+            status = "The native loaded comparison did not pass its evidence checks"
+        hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
     for track, title in ((KVCR_RETURNING, "Rhea KVCR returning-turn restore"),
                          (KVCR_SELECTIVE, "Rhea KVCR selective restore")):
         job = cluster_job(state, f"{track}.json")
@@ -2403,6 +2429,7 @@ def main() -> None:
                       ("KVCR engine calibration", collect_kvcr_engine), ("Rubin AgentX primer", collect_agentx_primer),
                       ("KVCR returning-turn pilot", collect_kvcr_returning),
                       ("KVCR selective-restore pilot", partial(collect_kvcr_returning, kind=KVCR_SELECTIVE)),
+                      *((f"KVCR loaded {rate} requests/s", partial(collect_kvcr_loaded, rate=rate)) for rate in KVCR_LOAD_RATES),
                       ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
 

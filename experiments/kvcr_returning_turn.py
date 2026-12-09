@@ -73,7 +73,7 @@ def request_prompt(connection, model, tokens):
     return {**observation, "outputIds": emitted, "usage": usage, "payloadSha256": hashlib.sha256(body).hexdigest()}
 
 
-def snapshot(registry, output, pids, expected):
+def snapshot(registry, output, pids, expected, *, slots=G2_SLOTS):
     from prometheus_client import generate_latest
 
     deadline = monotonic() + 40
@@ -91,10 +91,10 @@ def snapshot(registry, output, pids, expected):
         if current != previous:
             stable_since = monotonic()
             previous = current
-        if (gauges and gauges["local_g2_total_slots"] == G2_SLOTS and not gauges["in_flight_ops"]
-                and tokens == expected and monotonic() - stable_since >= 1):
+        if (gauges and gauges["local_g2_total_slots"] == slots and not gauges["in_flight_ops"]
+                and (expected is None or tokens == expected) and monotonic() - stable_since >= 1):
             return
-        if tokens > expected:
+        if expected is not None and tokens > expected:
             raise ValueError("Unexpected prompt traffic entered the returning-turn worker")
         sleep(0.25)
     raise TimeoutError(f"Timed out waiting for {expected} prompt tokens and drained G2 transfers")

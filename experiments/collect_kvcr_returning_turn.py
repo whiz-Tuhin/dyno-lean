@@ -83,6 +83,15 @@ def inspect_case(files, name, case, arm):
             **delta(before, after), **{field: probe[field] for field in ("ttftNs", "elapsedNs")}}
 
 
+def scheduler_hashes_from_log(raw, arm):
+    hooks = [json.loads(line.removeprefix("DYNO_LEAN_KVCR_POLICY "))
+             for line in raw.decode().splitlines() if line.startswith("DYNO_LEAN_KVCR_POLICY ")]
+    if not hooks or any(row["mode"] != arm or row["maxPromptTokens"] != MAX_PROMPT_TOKENS
+                        or not HEX.fullmatch(row["schedulerSha256"]) for row in hooks):
+        raise ValueError("Worker did not import the expected selective-restore policy")
+    return {row["schedulerSha256"] for row in hooks}
+
+
 def inspect(files, job, runtime, kind=TRACKER):
     _, arms = MODES[kind]
     names = [f"{arm}-{i}" for i, arm in enumerate(arms, 1)]
@@ -100,13 +109,7 @@ def inspect(files, job, runtime, kind=TRACKER):
                 or b"TRITON_ATTN" not in files[f"{name}/backend.txt"]):
             raise ValueError("A returning round used an unexpected runtime or attention backend")
         if kind == SELECTIVE:
-            hooks = [json.loads(line.removeprefix("DYNO_LEAN_KVCR_POLICY "))
-                     for line in files[f"{name}/policy.txt"].decode().splitlines()
-                     if line.startswith("DYNO_LEAN_KVCR_POLICY ")]
-            if not hooks or any(row["mode"] != arm or row["maxPromptTokens"] != MAX_PROMPT_TOKENS
-                                or not HEX.fullmatch(row["schedulerSha256"]) for row in hooks):
-                raise ValueError("Worker did not import the expected selective-restore policy")
-            scheduler_hashes.update(row["schedulerSha256"] for row in hooks)
+            scheduler_hashes.update(scheduler_hashes_from_log(files[f"{name}/policy.txt"], arm))
         rounds.append({"arm": arm, "cases": [inspect_case(files, name, case, arm)
                                              for case in range(len(prefix_lengths(arm)))]})
     record = {"schemaVersion": 1, "kind": kind, "rounds": rounds}
