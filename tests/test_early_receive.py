@@ -46,6 +46,41 @@ class EarlyReceiveTests(unittest.TestCase):
         self.assertEqual(details["correlatedKernel"]["p50Ns"], 8000)
         self.assertEqual(details["otherObservedActivity"]["p50Ns"], 1000)
         self.assertEqual(details["noObservedActivity"]["p50Ns"], 1000)
+        self.assertEqual(details["submissionGaps"]["totalBeforeApiEntryNs"], 0)
+        self.assertEqual(details["submissionGaps"]["totalAfterApiExitNs"], 1000)
+
+    @unittest.skipUnless(Path(".lake/build/bin/dyno-lean").is_file(), "build Lean before CLI checks")
+    def test_gap_is_split_at_the_next_correlated_cuda_api(self):
+        def event(name, category, start, duration, **args):
+            return {"ph": "X", "name": name, "cat": category, "ts": start, "dur": duration,
+                    "pid": 7, "tid": 8, "args": args}
+
+        events = [
+            event(BATCH + encode_marker([1, 1, [["attempt", "offer", 1]]]), "user_annotation", 10, 26),
+            event("cudaLaunchKernel", "cuda_runtime", 11, 1, correlation=1),
+            event("first", "kernel", 12, 2, correlation=1, device=0),
+            event("cuLaunchKernelEx", "cuda_driver", 20, 3, correlation=2),
+            event("second", "kernel", 24, 2, correlation=2, device=0),
+            event("cudaLaunchKernel", "cuda_runtime", 30, 1, correlation=3),
+            event("third", "kernel", 30, 4, correlation=3, device=0),
+        ]
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "trace.json"
+            checker = Path(".lake/build/bin/dyno-lean").resolve()
+            path.write_text(json.dumps({"traceEvents": events}))
+            verdict = audit(path, checker)["leanVerdict"]
+            self.assertEqual(verdict["status"], "accepted")
+            gaps = verdict["details"]["submissionGaps"]
+            self.assertEqual(gaps["matchedGapNs"], 14000)
+            self.assertEqual(gaps["totalBeforeApiEntryNs"], 10000)
+            self.assertEqual(gaps["totalDuringApiNs"], 3000)
+            self.assertEqual(gaps["totalAfterApiExitNs"], 1000)
+
+            events.append(event("cuLaunchKernel", "cuda_driver", 21, 1, correlation=2))
+            path.write_text(json.dumps({"traceEvents": events}))
+            gaps = audit(path, checker)["leanVerdict"]["details"]["submissionGaps"]
+            self.assertEqual(gaps["checkedGaps"], 1)
+            self.assertEqual(gaps["matchedGapNs"], 4000)
 
     def test_decode_graph_arms_differ_only_in_graph_mode(self):
         worker = ["python", "--model", "example", "--enforce-eager"]

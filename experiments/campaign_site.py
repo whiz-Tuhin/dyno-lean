@@ -485,10 +485,23 @@ def snapshot(state: Path) -> dict:
             for capture in activity_captures):
         windows = [capture["leanVerdict"]["details"] for capture in activity_captures]
         gaps = [window["noObservedActivity"]["p50Ns"] / 1e6 for window in windows]
+        activity_status = (f"{sum(window['checkedBatches'] for window in windows)} profiled vLLM batches · "
+                           f"median {min(gaps):.1f}–{max(gaps):.1f} ms per capture without observed device activity "
+                           "inside the kernel span")
+        submission_receipt = "gb300-archived-decode-submission-gaps.json"
+        submission_captures = read(campaign_dashboard.RESULTS / submission_receipt).get("captures", [])
+        if ([capture.get("rawTraceSha256") for capture in submission_captures] ==
+                [capture["rawTraceSha256"] for capture in activity_captures] and
+                all(capture.get("leanVerdict", {}).get("reason") == "decode_device_activity_partition_checked"
+                    and capture.get("leanVerdict", {}).get("details", {}).get("submissionGaps", {}).get("checkedGaps", 0) > 0
+                    for capture in submission_captures)):
+            measurements = [capture["leanVerdict"]["details"] for capture in submission_captures]
+            before = [row["submissionGaps"]["totalBeforeApiEntryNs"] /
+                      (row["totalSpanNs"] - row["totalObservedActivityNs"]) for row in measurements]
+            activity_status += f" · {min(before):.1%}–{max(before):.1%} of gap time before the next CUDA API entry"
+            activity_receipt = submission_receipt
         hardware_checks.append({"title": "Archived GB300 decode device activity",
-                                "status": (f"{sum(window['checkedBatches'] for window in windows)} profiled vLLM batches · "
-                                           f"median {min(gaps):.1f}–{max(gaps):.1f} ms per capture without observed device activity "
-                                           "inside the kernel span · Kimi capture pending"),
+                                "status": activity_status + " · Kimi capture pending",
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(activity_receipt)})
     registration_receipt = "kimi-k31-rubin-peer-registration.json"
     registration_runs = read(campaign_dashboard.RESULTS / registration_receipt).get("runs", [])

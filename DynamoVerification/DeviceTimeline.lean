@@ -139,7 +139,25 @@ theorem reportWaitPartitions (connectorReady reported prepared : Nat)
 structure ActivityInterval where
   startNs : Nat
   endNs : Nat
+  deriving BEq, DecidableEq, Lean.FromJson
+
+structure SubmissionGap where
+  interval : ActivityInterval
+  apiEntryNs : Int
+  apiExitNs : Int
   deriving Lean.FromJson
+
+def SubmissionGap.clip (gap : SubmissionGap) (time : Int) : Nat :=
+  min gap.interval.endNs (max gap.interval.startNs time.toNat)
+
+def SubmissionGap.beforeEntry (gap : SubmissionGap) : Nat :=
+  gap.clip gap.apiEntryNs - gap.interval.startNs
+
+def SubmissionGap.duringApi (gap : SubmissionGap) : Nat :=
+  gap.clip gap.apiExitNs - gap.clip gap.apiEntryNs
+
+def SubmissionGap.afterExit (gap : SubmissionGap) : Nat :=
+  gap.interval.endNs - gap.clip gap.apiExitNs
 
 /-- Count overlapping streams once by extending the rightmost covered boundary. -/
 def coveredNs (intervals : List ActivityInterval) : Nat :=
@@ -147,12 +165,26 @@ def coveredNs (intervals : List ActivityInterval) : Nat :=
   (ordered.foldl (fun (endNs, busy) interval =>
     (max endNs interval.endNs, busy + (interval.endNs - max endNs interval.startNs))) (0, 0)).2
 
+private def uncovered (intervals : List ActivityInterval) : List ActivityInterval :=
+  let ordered := intervals.mergeSort fun first second => first.startNs ≤ second.startNs
+  (ordered.foldl (fun (endNs, gaps) interval =>
+    (max endNs interval.endNs,
+      if endNs < interval.startNs then ⟨endNs, interval.startNs⟩ :: gaps else gaps)) (0, [])).2
+
 structure ActivityWindow where
   batch : Nat
   spanNs : Nat
   correlatedKernels : List ActivityInterval
   observedActivity : List ActivityInterval
+  submissionGaps : Option (List SubmissionGap)
   deriving Lean.FromJson
+
+def ActivityWindow.validGaps (window : ActivityWindow) : Bool :=
+  window.submissionGaps.all fun gaps =>
+    let actual := uncovered (window.correlatedKernels ++ window.observedActivity)
+    decide ((gaps.map (·.interval)).Nodup) &&
+    gaps.all (fun gap => actual.contains gap.interval &&
+      gap.apiEntryNs ≤ gap.apiExitNs && gap.apiEntryNs ≤ Int.ofNat gap.interval.endNs)
 
 def ActivityWindow.valid (window : ActivityWindow) : Bool :=
   let contained (interval : ActivityInterval) :=
@@ -160,7 +192,7 @@ def ActivityWindow.valid (window : ActivityWindow) : Bool :=
   window.batch > 0 && window.spanNs > 0 &&
   window.correlatedKernels.all contained && window.observedActivity.all contained &&
   window.correlatedKernels.any (·.startNs == 0) &&
-  window.correlatedKernels.any (·.endNs == window.spanNs)
+  window.correlatedKernels.any (·.endNs == window.spanNs) && window.validGaps
 
 def ActivityWindow.coverage (window : ActivityWindow) : Option (Nat × Nat) :=
   let correlated := coveredNs window.correlatedKernels
@@ -170,6 +202,11 @@ def ActivityWindow.coverage (window : ActivityWindow) : Option (Nat × Nat) :=
 theorem activityPartition (correlated observed span : Nat)
     (included : correlated ≤ observed) (bounded : observed ≤ span) :
     correlated + (observed - correlated) + (span - observed) = span := by
+  omega
+
+theorem submissionGapPartition (start entry exit finish : Nat)
+    (entered : start ≤ entry) (returned : entry ≤ exit) (finished : exit ≤ finish) :
+    (entry - start) + (exit - entry) + (finish - exit) = finish - start := by
   omega
 
 end DynamoVerification.DeviceTimeline

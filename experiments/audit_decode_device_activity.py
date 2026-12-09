@@ -12,37 +12,69 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from .check_ranked_first_decode import ranked_markers, ranked_profiler_batches
-from .vllm_decode_gpu_trace import decode_batches
+from .vllm_decode_gpu_trace import BATCH, decode_batches
 from .vllm_ranked_first_decode import MARKER
 
 
-DEVICE_ACTIVITY = {"kernel", "gpu_memcpy", "gpu_memset"}
+DEVICE_ACTIVITY = {"kernel": "launch", "gpu_memcpy": "memcpy", "gpu_memset": "memset"}
+
+
+def joined_submission_gaps(activity, apis, origin):
+    active_until = origin
+    gaps = []
+    for index, (left, right, operation, correlation) in enumerate(activity):
+        if active_until < left:
+            tied = index + 1 < len(activity) and activity[index + 1][0] == left
+            matching = apis.get((correlation, DEVICE_ACTIVITY[operation]), ())
+            if not tied and len(matching) == 1:
+                (entry, exit_time), = matching
+                if entry <= left:
+                    gaps.append({"interval": {"startNs": active_until - origin, "endNs": left - origin},
+                                 "apiEntryNs": entry - origin, "apiExitNs": exit_time - origin})
+        active_until = max(active_until, right)
+    return gaps
 
 
 def activity_windows(events):
     ranked = any(event.get("ph") == "X" and event.get("cat") == "user_annotation"
                  and event.get("name", "").startswith(MARKER) for event in events)
     if ranked:
-        marks, _, _ = ranked_markers(events)
+        marks, _, pid = ranked_markers(events)
         scope = "ranked-model-forward"
         batches = ranked_profiler_batches(events, marks, include_kernel_intervals=True)
     else:
         scope = "decode-step"
         batches, _ = decode_batches(events, include_kernel_intervals=True)
+        pid = next((event["pid"] for event in events if event.get("ph") == "X"
+                    and event.get("cat") == "user_annotation"
+                    and event.get("name", "").startswith(BATCH)), None)
 
     by_device = defaultdict(list)
+    apis = defaultdict(list)
     for event in events:
-        if event.get("ph") == "X" and event.get("cat") in DEVICE_ACTIVITY:
-            device = event.get("args", {}).get("device", event.get("pid"))
+        if event.get("ph") != "X":
+            continue
+        category = event.get("cat")
+        args = event.get("args", {})
+        correlation = args.get("correlation")
+        if category in DEVICE_ACTIVITY:
+            device = args.get("device", event.get("pid"))
             beginning = round(event["ts"] * 1000)
             ending = round((event["ts"] + event["dur"]) * 1000)
             if beginning < ending:
-                by_device[device].append((beginning, ending))
+                by_device[device].append((beginning, ending, category,
+                                          correlation if type(correlation) is int and correlation > 0 else 0))
+        elif category in {"cuda_driver", "cuda_runtime"} and event.get("pid") == pid:
+            if type(correlation) is int and correlation > 0 and event["dur"] >= 0:
+                for operation in DEVICE_ACTIVITY.values():
+                    if operation in event["name"].lower():
+                        apis[(correlation, operation)].append(
+                            (round(event["ts"] * 1000), round((event["ts"] + event["dur"]) * 1000)))
     indexes = {}
     for device, activity in by_device.items():
         activity.sort()
-        indexes[device] = ([start for start, _ in activity],
-                           list(accumulate((end for _, end in activity), max)))
+        indexes[device] = ([start for start, *_ in activity],
+                           list(accumulate((end for _, end, *_ in activity), max)))
 
     windows = []
     for row in batches:
@@ -54,15 +86,18 @@ def activity_windows(events):
         starts, max_ends = indexes[device]
         first = bisect_right(max_ends, start)
         last = bisect_left(starts, end)
+        active = [(left, right, operation, correlation)
+                  for left, right, operation, correlation in by_device[device][first:last] if right > start]
         overlap = [{"startNs": max(start, left) - start, "endNs": min(end, right) - start}
-                   for left, right in by_device[device][first:last] if right > start]
+                   for left, right, *_ in active]
         kernels = []
         for left, right in row["correlatedKernelIntervalsUs"]:
             left_ns, right_ns = round(left * 1000), round(right * 1000)
             if left_ns < right_ns:
                 kernels.append({"startNs": left_ns - start, "endNs": right_ns - start})
         windows.append({"batch": row["batch"], "spanNs": end - start,
-                        "correlatedKernels": kernels, "observedActivity": overlap})
+                        "correlatedKernels": kernels, "observedActivity": overlap,
+                        "submissionGaps": joined_submission_gaps(active, apis, start)})
     return scope, len(batches), windows
 
 
