@@ -218,6 +218,16 @@ def pool_windows(path, start, end):
             "selfGiB": round(local_gib, 2)}
 
 
+def prefill_logs(worker_zero, peers):
+    by_worker = {"prefillWorker0": worker_zero}
+    for path in peers:
+        match = re.search(r"_prefill_w([123])\.out$", path.name)
+        if not match or f"prefillWorker{match[1]}" in by_worker:
+            raise ValueError("peer logs must identify distinct prefill workers 1 to 3")
+        by_worker[f"prefillWorker{match[1]}"] = path
+    return by_worker
+
+
 def check(lean, payload, expected):
     with tempfile.TemporaryDirectory(prefix="dyno-glm-c640-") as directory:
         path = Path(directory) / "input.json"
@@ -262,6 +272,8 @@ def audit(args):
         "serverTtftNs": 9, "prefillGenerateNs": 8, "decodeGenerateNs": 3, "decodeAdmissionNs": 1,
     }}
     negative = check(args.lean, {**payload, "rows": [control]}, "rejected")
+    worker_logs = prefill_logs(args.prefill_log, args.prefill_peer_log)
+    pool_logs = {**worker_logs, "decodeWorker0": args.decode_log}
     return {"schemaVersion": 1, "kind": "glm53-c640-serving-trace-tail", "model": "GLM-5.3", "hardware": "GB300",
             "slurmJobId": JOB, "workflowRunId": RUN, "image": job["image"], "recipeFingerprint": job["recipe_fingerprint"],
             "runSourceRevision": job["versions"]["inferencex_sha"], "concurrency": 640, "servingGpus": 48,
@@ -270,18 +282,20 @@ def audit(args):
             "nativeTtftP90Ms": latency["ttft"]["p90"] * 1000, "nativeItlP90Ms": latency["itl"]["p90"] * 1000,
             "nativeTotalTokensPerSecondPerGpu": benchmark["request_metrics"]["throughput"]["per_gpu"]["total_tput_tps"],
             "clientJoinCoverage": coverage, "traceSpanCounts": dict(spans), "crossClockAnchorToleranceMs": 10,
-            "configuredPoolRails": {"prefillWorker0": rail_check(args.prefill_log), "decodeWorker0": rail_check(args.decode_log)},
-            "poolRankWindows": {"prefillWorker0": pool_windows(args.prefill_log, start, end),
-                                "decodeWorker0": pool_windows(args.decode_log, start, end)},
+            "configuredPoolRails": {worker: rail_check(path) for worker, path in pool_logs.items()},
+            "poolRankWindows": {worker: pool_windows(path, start, end) for worker, path in pool_logs.items()},
             "leanVerdict": verdict, "impossibleIntervalBudgetControl": negative["reason"], "artifactIds": ARTIFACTS,
             "inputSha256": {name: sha256(getattr(args, name)) for name in (
-                "job", "benchmark", "client", "trace", "prefill_log", "decode_log")}}
+                "job", "benchmark", "client", "trace", "prefill_log", "decode_log")},
+            "prefillPeerLogsSha256": {worker: sha256(path) for worker, path in worker_logs.items()
+                                      if worker != "prefillWorker0"}}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("job", "benchmark", "client", "trace", "prefill-log", "decode-log", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--prefill-peer-log", type=Path, action="append", default=[])
     parser.add_argument("--lean", type=Path, default=ROOT / ".lake/build/bin/dyno-lean")
     args = parser.parse_args()
     args.output.write_bytes(json_bytes(audit(args)))

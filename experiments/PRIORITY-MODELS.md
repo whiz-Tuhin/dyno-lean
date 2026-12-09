@@ -28,7 +28,14 @@ The completed GB300 AgentX run on 48 GPUs recorded **92,272 profiled requests**,
 
 Lean computes each counterfactual independently from the original client timings. Removing the entire measured decode admission gate changes p90 by about **1 ms**. The prefill interval is an envelope that can include scheduler wait, cache lookup and transfer, and GPU work. The archive cannot divide that interval among those causes per request. Startup log records for four prefill and 32 decode ranks show that the KV pool received the explicit list of four InfiniBand devices even though the process-level UCX environment names the Ethernet interface. [Audit](audit_glm_c640.py) · [Lean arithmetic](../DynamoVerification/ServingTraceTail.lean)
 
-The four ranks of one prefill worker reported **18,748 rank-level pool loads** in 476 windows fully inside the profiled benchmark. The load-weighted means were **80.2 ms** waiting for the load and **199.5 ms** reading. The largest reported wait was **6.85 s** and the largest read was **11.51 s**. This is rank-level window telemetry with no request-level tail join. It shows where to measure without assigning those maxima to any client's first-token latency. [Server logs artifact](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47878035294/artifacts/16173415269)
+The 16 prefill ranks reported **75,254 pool loads** in windows fully inside the profiled benchmark. Load counts per worker ranged from **17,758 to 20,426**. Average read time was similar across workers, while two workers had much longer maximum read and wait times. Compare ranks on a worker from each group in the next profile. These window maxima have no per-request tail join. [Server logs artifact](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47878035294/artifacts/16173415269)
+
+| Prefill worker | Rank loads | Load-weighted mean read | Max wait / max read |
+| --- | ---: | ---: | ---: |
+| 0 | 18,748 | 199.50 ms | 6.85 s / 11.51 s |
+| 1 | 17,758 | 208.94 ms | 7.94 s / 11.49 s |
+| 2 | 18,322 | 212.91 ms | 0.82 s / 1.69 s |
+| 3 | 20,426 | 204.02 ms | 0.95 s / 1.83 s |
 
 The next matched c640 experiment should record pool lookup and the last required block ready on the prefill side, then distinguish waiting for admission from waiting for the first GPU launch. In the pinned TensorRT-LLM version, `start_load` queues the read, `_drain_loads` waits for the slot's CUDA event and performs the read, and `load_finished` polls the completion. Those boundaries can separate slot availability, transfer work and reporting delay once each rank event carries the request attempt. Keep the 48-GPU layout, exact image, offered trace, acceptance and quality controls fixed. If exposed pool reads dominate, test one pool-placement or overlap change. If runnable prefill waits after its KV is ready, test one admission wake or budget change. Use steady inter-token time as a separate outcome. [Pinned pool adapter](https://github.com/NVIDIA/TensorRT-LLM/blob/095d87ef8f5402c8e436749da04f4b0d28d086bd/tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py#L964) · [Reference recipe](https://github.com/SemiAnalysisAI/InferenceX/pull/5399)
 
@@ -39,6 +46,22 @@ In the pinned image, run `python3 -m experiments.stage_glm_prefill_trace <instal
 For GPU timing, also set `DYNO_LEAN_GLM_PREFILL_NVTX=1`, capture a short `nsys profile --trace=cuda,nvtx --cuda-graph-trace=node` window around the prefill worker, and export it with `nsys export --type sqlite`. Run the profiler in the same PID namespace as the prefill worker. Add `--nsys <worker-hostname>=<profile.sqlite>` to the reducer for each captured host. The reducer pairs the forward marker with CUDA API activity on that exact process and thread. The kernel must carry the same process and CUPTI correlation ID. An unresolved earlier launch leaves that marker unqualified. A kernel may begin before its launch API returns or after the NVTX range closes. Lean uses the profiler timestamps for marker-to-launch and launch-to-kernel intervals, and the worker's monotonic timestamps for KV-to-forward intervals. Keep those clocks separate and compare observer off/on/off before using instrumented run times. [Nsight SQLite guide](https://docs.nvidia.com/nsight-systems/AnalysisGuide/) · [Profiler checker](glm_nsys_prefill.py)
 
 The GLM fixture exercises an eager launch and a graph launch and rejects a mismatched thread, a kernel from a different process, a possible earlier unresolved launch, and inverted device timing. The same correlation logic joined 12 of 48 real scan ranges in an archived Muse Rubin profiler export. A real graph launch in that export confirmed that a kernel can start before its CUDA API returns. Its CPU range comes from the observed API boundaries because this archive predates the GLM NVTX marker. These checks qualify the reducer and leave the live GLM kernel timing to the GB300 capture. [Profiler qualification](results/glm-prefill-nsys-qualification.json)
+
+#### Matched capture packet
+
+`prepare_glm_c640_capture` takes the unchanged `config.yaml` from archived job `48819` and the pinned TensorRT-LLM source. It writes `stock-before`, `host-trace`, `gpu-profile`, and `stock-after` recipes. The stock controls are identical. Only the prefill diagnostic environment and packet mount change in `host-trace`. `gpu-profile` additionally sets the bounded Nsight window. All runs retain the same c640 command, 48-GPU layout, and 2.7 forced draft tokens per step. The recipes declare the Hugging Face checkpoint revision and runtime versions recorded independently in the archived prefill and decode fingerprints. [Packet builder](prepare_glm_c640_capture.py) · [Qualification](results/glm-c640-capture-packet-qualification.json)
+
+Build with the final shared packet pathname in `--mounted-packet`. Supply the original in-image `PYTHONPATH` as `--pythonpath-tail` if present. The bootstrap derives the trace scope from the allocation and local hostname. It preserves the installed module paths and refuses changed engine or overlay files at import. Review the `DYNO_LEAN_GLM_IMPORT` readbacks alongside the pool and profiler data. Resolve any existing image `sitecustomize` hook in the phase-one preflight before adding a diagnostic import hook. [Bootstrap](glm_prefill_bootstrap.py)
+
+```sh
+python3 -m experiments.prepare_glm_c640_capture --baseline <archived-config.yaml> \
+  --source <pinned-trtllm-source> --output <new-local-packet> --mounted-packet <shared-packet> \
+  --delay-secs <stock-launch-to-measured-window-seconds> --duration-secs 15
+(cd <shared-packet> && sha256sum --strict -c inputs.sha256)
+srtctl render -f <shared-packet>/gpu-profile.yaml --to <new-render-directory>
+```
+
+Nsight's window is relative to each worker launch. Use the first stock run to locate the measured traffic window and require measured-request IDs in the captured markers. TRT-LLM's SRT launch wraps the MPI endpoint, so a rank selector does not restrict this profile to one physical rank. The checker reports the profiler coverage and the paired results must use the same checkpoint readback, offered trace, and serving configuration. The local render deferred cluster setup and container checks. Use site preflight before submission. [Nsight checker](check_glm_prefill_trace.py) · [Archived run](https://github.com/SemiAnalysisAI/InferenceX/actions/runs/47878035294)
 
 | Priority | What the teams reported | Dyno-Lean comparison |
 | --- | --- | --- |

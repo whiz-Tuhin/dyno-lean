@@ -65,7 +65,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-prefill-pool-timing-qualification", "glm53-c640-serving-trace-tail",
+    "serving": ("glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
+                "glm-prefill-pool-timing-qualification",
                 "deepseek-v41-affinity-transport-tcp-delivery", "deepseek-v41-affinity-transport-fence-http-cpu",
                 "deepseek-v41-affinity-transport-fence",
                 "deepseek-v41-affinity-transport-boundary",
@@ -192,6 +193,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm53-c640-serving-trace-tail.json",
         "glm-prefill-pool-timing-qualification.json",
         "glm-prefill-nsys-qualification.json",
+        "glm-c640-capture-packet-qualification.json",
         "gb300-scoped-device-timeline-validation.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",
@@ -320,6 +322,9 @@ def receipt_summary(path: Path) -> dict:
     if not isinstance(record, dict):
         return {}
     summary = {key: record[key] for key in SUMMARY_FIELDS if key in record}
+    if record.get("kind") == "glm-c640-capture-packet-qualification":
+        summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
+                       matchedServingAndWorkload=record.get("matchedServingAndWorkload"))
     if record.get("kind") == "glm-prefill-nsys-qualification":
         archive = record.get("archive", {})
         fixture = record.get("fixture", {})

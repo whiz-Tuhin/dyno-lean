@@ -417,6 +417,13 @@ def snapshot(state: Path) -> dict:
                                     "status": (f"{archive['joinedNativeScanMarkers']} archived Rubin NVTX ranges checked · "
                                                "GLM eager and graph launch controls · live GB300 capture pending"),
                                     "state": "COMPLETED", "collection": "checked", **recorded_receipt(glm_nsys_receipt)})
+        packet_receipt = "glm-c640-capture-packet-qualification.json"
+        packet = read(campaign_dashboard.RESULTS / packet_receipt)
+        if packet.get("matchedServingAndWorkload") and len(packet.get("renderedRecipes", {})) == 4:
+            probe_status = " · all four c640 diagnostic and stock recipes rendered, live capture pending"
+            hardware_checks.append({"title": "GLM c640 matched capture packet",
+                                    "status": "12-node recipes rendered with the archived SRT revision · allocation pending",
+                                    "state": "COMPLETED", "collection": "checked", **recorded_receipt(packet_receipt)})
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"
                                            f"{details['profiledRequests']:,} requests joined · {baseline / 1e9:.3f} s p90 · "

@@ -1,0 +1,66 @@
+{
+  "acceptedDraftSettingDriftRejected": true,
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "archivedConfigSha256": "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99",
+  "archivedRuntimeIdentity": {
+    "container": {
+      "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4"
+    },
+    "frameworks": {
+      "dynamo": "1.7.0.dev20261030",
+      "tensorrt_llm": "1.4.0rc5.dev202612011737"
+    },
+    "model": {
+      "repo": "nvidia/GLM-5.3-NVFP4",
+      "revision": "e3b8f9f2fad29727dfa95e766c5cac18ea1414bf"
+    }
+  },
+  "identicalStockControls": true,
+  "kind": "glm-c640-capture-packet-qualification",
+  "loader": {
+    "allocationAndHostScopeChecked": true,
+    "driftedOverlayRejected": true,
+    "driftedWheelRejected": true,
+    "fixtureScope": "ordinary Python startup and stand-in wheel files",
+    "installedPathPreserved": true,
+    "isolatedPatch": true
+  },
+  "matchedServingAndWorkload": true,
+  "phases": [
+    "stock-before",
+    "host-trace",
+    "gpu-profile",
+    "stock-after"
+  ],
+  "profileDurationSecs": 15,
+  "renderScope": "archived SRT revision with site setup and container preflight deferred",
+  "renderedRecipes": {
+    "gpu-profile": {
+      "benchmark": "custom",
+      "nodes": 12,
+      "profiling": "nsys-time"
+    },
+    "host-trace": {
+      "benchmark": "custom",
+      "nodes": 12,
+      "profiling": "none"
+    },
+    "stock-after": {
+      "benchmark": "custom",
+      "nodes": 12,
+      "profiling": "none"
+    },
+    "stock-before": {
+      "benchmark": "custom",
+      "nodes": 12,
+      "profiling": "none"
+    }
+  },
+  "rendererSourceRevision": "e2b674a7c3b1b0d01cef607fdeff823a06253b58",
+  "schemaVersion": 1,
+  "sourceRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd"
+}

@@ -1,0 +1,98 @@
+"""Seal comparable GLM AgentX c640 control, host-trace and CUDA-profile recipes."""
+
+import argparse
+from copy import deepcopy
+from hashlib import sha256
+import json
+from pathlib import Path, PurePosixPath
+
+import yaml
+
+from dynosim.capture import json_bytes
+from .stage_glm_prefill_trace import REVISION, stage
+
+
+BASELINE_SHA = "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99"
+IMAGE_DIGEST = "sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4"
+MODEL_REVISION = "e3b8f9f2fad29727dfa95e766c5cac18ea1414bf"
+FRAMEWORKS = {"dynamo": "1.7.0.dev20261030", "tensorrt_llm": "1.4.0rc5.dev202612011737"}
+PROFILE_ROOT = "/dyno-glm-c640"
+PHASES = ("stock-before", "host-trace", "gpu-profile", "stock-after")
+
+
+def read_baseline(path):
+    raw = path.read_bytes()
+    if sha256(raw).hexdigest() != BASELINE_SHA:
+        raise ValueError("use the unchanged realized config YAML from AgentX job 48819")
+    common = yaml.safe_load(raw)
+    prefill, decode = (common["roles"][role] for role in ("prefill", "decode"))
+    if (not common["model"]["container"].endswith("@" + IMAGE_DIGEST)
+            or [(role["nodes"], role["workers"], role["gpus"]) for role in (prefill, decode)] != [(4, 4, 4), (8, 1, 32)]
+            or common["benchmark"]["concurrencies"] != [640]
+            or any(role["env"]["TLLM_SPEC_DECODE_FORCE_NUM_ACCEPTED_TOKENS"] != "2.7" for role in (prefill, decode))):
+        raise ValueError("recipe does not describe the measured c640 allocation and draft setting")
+    # Both the archived prefill and decode runtime fingerprints recorded these values.
+    common["identity"] = {"model": {"repo": "nvidia/GLM-5.3-NVFP4", "revision": MODEL_REVISION},
+                          "container": {"image": common["model"]["container"]}, "frameworks": FRAMEWORKS}
+    return common
+
+
+def recipes(common, mounted_packet, delay, duration, pythonpath_tail):
+    by_phase = {phase: deepcopy(common) for phase in PHASES}
+    for phase in ("host-trace", "gpu-profile"):
+        config = by_phase[phase]
+        config.setdefault("container_mounts", {})[str(mounted_packet)] = PROFILE_ROOT
+        env = config["roles"]["prefill"]["env"]
+        env.update(PYTHONPATH=f"{PROFILE_ROOT}/bootstrap" + (f":{pythonpath_tail}" if pythonpath_tail else ""),
+                   DYNO_LEAN_GLM_PREFILL_TRACE="1", DYNO_LEAN_GLM_TRACE_SCOPE="glm-c640",
+                   DYNO_LEAN_GLM_PREFILL_NVTX="1" if phase == "gpu-profile" else "0")
+    by_phase["gpu-profile"]["profiling"] = {"type": "nsys-time", "delay_secs": delay,
+                                           "duration_secs": duration, "benchmark_duration_secs": 3600}
+    return by_phase
+
+
+def prepare(args):
+    if (not args.mounted_packet.is_absolute() or ".." in args.mounted_packet.parts
+            or args.mounted_packet == PurePosixPath("/") or any(c in str(args.mounted_packet) for c in ":,\r\n")):
+        raise ValueError("the runtime packet must be a dedicated absolute shared-filesystem path")
+    if args.delay_secs < 0 or args.duration_secs <= 0:
+        raise ValueError("the launch-relative profile window must have nonnegative delay and positive duration")
+    configs = recipes(read_baseline(args.baseline), args.mounted_packet, args.delay_secs, args.duration_secs,
+                      args.pythonpath_tail)
+    args.output.mkdir(parents=True, exist_ok=False)
+    stage(args.source, args.output / "overlay")
+    manifest_hash = sha256((args.output / "overlay/manifest.json").read_bytes()).hexdigest()
+    bootstrap = args.output / "bootstrap"
+    bootstrap.mkdir()
+    module = Path(__file__).with_name("glm_prefill_bootstrap.py").read_text()
+    module = module.replace("__DYNO_LEAN_MANIFEST_SHA256__", manifest_hash)
+    compile(module, "sitecustomize.py", "exec")
+    (bootstrap / "sitecustomize.py").write_text(module)
+    for phase, config in configs.items():
+        (args.output / f"{phase}.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
+    hashes = {path.relative_to(args.output).as_posix(): sha256(path.read_bytes()).hexdigest()
+              for path in sorted(args.output.rglob("*")) if path.is_file()}
+    result = {"schemaVersion": 1, "kind": "glm-c640-capture-packet", "sourceRevision": REVISION,
+              "archivedConfigSha256": BASELINE_SHA, "identity": configs["stock-before"]["identity"],
+              "phases": list(PHASES), "mountedPacket": str(args.mounted_packet),
+              "profileDelaySecs": args.delay_secs, "profileDurationSecs": args.duration_secs,
+              "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}, "fileSha256": hashes}
+    (args.output / "packet.json").write_bytes(json_bytes(result))
+    (args.output / "inputs.sha256").write_text("".join(f"{digest}  {path}\n" for path, digest in hashes.items()))
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("baseline", "source", "output"):
+        parser.add_argument("--" + arg, type=Path, required=True)
+    parser.add_argument("--mounted-packet", type=PurePosixPath, required=True)
+    parser.add_argument("--delay-secs", type=int, required=True)
+    parser.add_argument("--duration-secs", type=int, required=True)
+    parser.add_argument("--pythonpath-tail", default="", help="original in-image PYTHONPATH if it is nonempty")
+    args = parser.parse_args()
+    print(json.dumps(prepare(args), sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

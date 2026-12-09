@@ -18,6 +18,18 @@
     "prefillWorker0": {
       "ranksWithAllFourRails": 4,
       "ranksWithReadback": 4
+    },
+    "prefillWorker1": {
+      "ranksWithAllFourRails": 4,
+      "ranksWithReadback": 4
+    },
+    "prefillWorker2": {
+      "ranksWithAllFourRails": 4,
+      "ranksWithReadback": 4
+    },
+    "prefillWorker3": {
+      "ranksWithAllFourRails": 4,
+      "ranksWithReadback": 4
     }
   },
   "crossClockAnchorToleranceMs": 10,
@@ -96,7 +108,51 @@
       "remoteHostGiB": 23464.38,
       "selfGiB": 404.6,
       "windows": 476
+    },
+    "prefillWorker1": {
+      "activeWindows": 474,
+      "failedRankLoads": 0,
+      "loadWeightedReadMeanMs": 208.94,
+      "loadWeightedWaitMeanMs": 77.75,
+      "maxReadMs": 11493.5,
+      "maxWaitMs": 7937.4,
+      "rankLoads": 17758,
+      "remoteGpuGiB": 101088.88,
+      "remoteHostGiB": 23732.86,
+      "selfGiB": 572.71,
+      "windows": 476
+    },
+    "prefillWorker2": {
+      "activeWindows": 476,
+      "failedRankLoads": 0,
+      "loadWeightedReadMeanMs": 212.91,
+      "loadWeightedWaitMeanMs": 87.87,
+      "maxReadMs": 1693.9,
+      "maxWaitMs": 820.5,
+      "rankLoads": 18322,
+      "remoteGpuGiB": 108989.19,
+      "remoteHostGiB": 24458.18,
+      "selfGiB": 500.98,
+      "windows": 476
+    },
+    "prefillWorker3": {
+      "activeWindows": 476,
+      "failedRankLoads": 0,
+      "loadWeightedReadMeanMs": 204.02,
+      "loadWeightedWaitMeanMs": 76.47,
+      "maxReadMs": 1834.9,
+      "maxWaitMs": 946.7,
+      "rankLoads": 20426,
+      "remoteGpuGiB": 115771.01,
+      "remoteHostGiB": 23119.14,
+      "selfGiB": 572.59,
+      "windows": 476
     }
+  },
+  "prefillPeerLogsSha256": {
+    "prefillWorker1": "4f18de6607856de191f800dd8d000ed80c0cb4ad420388ca1812b6e10b3d6a59",
+    "prefillWorker2": "19e90688f24bf05b5e10fc4ae272e2881909508c1dd097d728a55147f5f7a814",
+    "prefillWorker3": "1128241d00d5c7b832da62edb72aca5c3cc93c76d0b1167bbccccb80b375a406"
   },
   "profiledErrors": 0,
   "recipeFingerprint": "0186da90ee1820f258eef6213c95510cfcbc147f4c80daf82336d148d29da448",
