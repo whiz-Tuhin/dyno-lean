@@ -1,0 +1,303 @@
+--- a/lib/router/host/src/routing_host/kv.rs
++++ b/lib/router/host/src/routing_host/kv.rs
+@@ -11,6 +11,13 @@
+ use dynamo_scheduler::host::RequestLifecycle;
+ use dynamo_session_affinity::host::RetainedAffinityDispatch;
+ use parking_lot::Mutex;
++
++#[cfg(test)]
++pub(super) const TEST_BOOKING_TRACE: &str = "test-booking-trace";
++#[cfg(test)]
++pub(super) const TEST_BOOKING_PARENT: &str = "test-booking-parent";
++#[cfg(test)]
++pub(super) type TestBookingTrace = Arc<Mutex<Vec<crate::SchedulerBookingDescriptor>>>;
+ 
+ impl RoutingHost {
+     #[allow(clippy::too_many_arguments)]
+@@ -840,6 +847,18 @@
+             backend_input.routing_mut().priority = Some(priority);
+         }
+         let updated_request = context.map(|_| backend_input);
++        #[cfg(test)]
++        let updated_request = {
++            let mut request = updated_request;
++            if let Ok(trace) = request.clone_unique::<TestBookingTrace>(TEST_BOOKING_TRACE) {
++                let booking = guard
++                    .active_booking()
++                    .expect("a traced dispatch owns a booking");
++                request.insert_metadata(TEST_BOOKING_PARENT, booking.attempt_id.to_string());
++                trace.lock().push(booking.clone());
++            }
++            request
++        };
+         let route_span = tracing::info_span!(
+             target: "request_span",
+             "kv_router.route_request",
+--- a/lib/router/host/src/routing_host/tests/late_affinity_send.rs
++++ b/lib/router/host/src/routing_host/tests/late_affinity_send.rs
+@@ -1,6 +1,7 @@
+ // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ // SPDX-License-Identifier: Apache-2.0
+ 
++use super::super::kv::{TEST_BOOKING_PARENT, TEST_BOOKING_TRACE, TestBookingTrace};
+ use super::*;
+ use bytes::Bytes;
+ use dynamo_kv_events::event::{
+@@ -10,6 +11,7 @@
+     ExternalSequenceBlockHash,
+     routing::{BlockHashOptions, compute_block_hash_for_seq, compute_seq_hash_for_block},
+ };
++use dynamo_runtime::metrics::work_handler_pool::WORK_HANDLER_QUEUE_DEPTH;
+ use dynamo_runtime::pipeline::error::PipelineError;
+ use dynamo_runtime::pipeline::network::{
+     ConnectionInfo, NetworkStreamWrapper, PushWorkHandler, RequestPlanePayloadCodec,
+@@ -25,6 +27,16 @@
+     tcp::{client::TcpClient, server::TcpStreamServer},
+ };
+ use dynamo_slot_tracker::SequenceRequest;
++use tokio::sync::Notify;
++
++const QUEUE_BLOCKER: &str = "fixture-queue-blocker";
++const DISPATCHER_WAITER: &str = "fixture-dispatcher-waiter";
++
++#[derive(Default)]
++struct QueueGate {
++    entered: Notify,
++    release: Notify,
++}
+ 
+ #[derive(serde::Deserialize)]
+ struct WorkerEnvelope {
+@@ -60,6 +72,21 @@
+ struct WorkerHandler {
+     instance: u64,
+     delivered: Arc<Mutex<Vec<Delivery>>>,
++    chooser: Arc<KvRouter>,
++    booking_trace: TestBookingTrace,
++    enqueue: Arc<Mutex<Option<EnqueuedBooking>>>,
++    queue_gate: Arc<QueueGate>,
++}
++
++#[derive(serde::Serialize)]
++#[serde(rename_all = "camelCase")]
++struct EnqueuedBooking {
++    offer: String,
++    instance_id: u64,
++    rank: u32,
++    parent_attempt: String,
++    declined_live: bool,
++    replacement_live: bool,
+ }
+ 
+ fn rank_from_payload(request: &PreprocessedRequest) -> anyhow::Result<u32> {
+@@ -115,10 +142,27 @@
+         let control: WorkerEnvelope = serde_json::from_slice(&message.header)?;
+         anyhow::ensure!(id.as_deref() == Some(control.id.as_str()));
+         let request: PreprocessedRequest = control.payload_codec.decode(&message.data)?;
++        let rank = rank_from_payload(&request)?;
++        if let Some(parent) = control.metadata.get(TEST_BOOKING_PARENT) {
++            let bookings = self.booking_trace.lock();
++            let [declined, replacement] = bookings.as_slice() else {
++                anyhow::bail!("expected the declined and replacement booking at worker entry");
++            };
++            let scheduler = self.chooser.selection.scheduler();
++            let observation = EnqueuedBooking {
++                offer: control.id.clone(),
++                instance_id: self.instance,
++                rank,
++                parent_attempt: parent.clone(),
++                declined_live: scheduler.has_booking(declined),
++                replacement_live: scheduler.has_booking(replacement),
++            };
++            anyhow::ensure!(self.enqueue.lock().unwrap().replace(observation).is_none());
++        }
+         self.delivered.lock().unwrap().push(Delivery {
+             offer: control.id.clone(),
+             instance_id: self.instance,
+-            rank: rank_from_payload(&request)?,
++            rank,
+         });
+ 
+         let context = Context::with_id_and_metadata((), control.id, Default::default());
+@@ -154,6 +198,14 @@
+         payload: Bytes,
+         id: Option<String>,
+     ) -> Result<(), PipelineError> {
++        if id.as_deref() == Some(QUEUE_BLOCKER) {
++            self.queue_gate.entered.notify_one();
++            self.queue_gate.release.notified().await;
++            return Ok(());
++        }
++        if id.as_deref() == Some(DISPATCHER_WAITER) {
++            return Ok(());
++        }
+         self.respond(payload, id)
+             .await
+             .map_err(|error| PipelineError::Generic(error.to_string()))
+@@ -171,6 +223,7 @@
+ struct AddressedFixture {
+     router: Arc<AddressedPushRouter>,
+     supports_guard: Arc<AtomicBool>,
++    mutate_late_drain_parent: bool,
+ }
+ 
+ #[async_trait::async_trait]
+@@ -191,6 +244,12 @@
+             request.id()
+         );
+         request.insert_metadata("test-worker", worker.to_string());
++        if self.mutate_late_drain_parent
++            && let Ok(trace) = request.clone_unique::<TestBookingTrace>(TEST_BOOKING_TRACE)
++            && let [declined, _] = trace.lock().as_slice()
++        {
++            request.insert_metadata(TEST_BOOKING_PARENT, declined.attempt_id.to_string());
++        }
+         <AddressedPushRouter as StreamingDispatch<_, _>>::generate(&self.router, request).await
+     }
+ 
+@@ -249,6 +308,10 @@
+     let client = chooser.client().clone();
+     let instances = client.instance_source.borrow().clone();
+     let delivered = Arc::new(Mutex::new(Vec::new()));
++    let booking_trace = TestBookingTrace::default();
++    let enqueue = Arc::new(Mutex::new(None));
++    let queue_gate = Arc::new(QueueGate::default());
++    let verify_queue = std::env::var_os("DYNO_LEAN_REQUIRE_BOOKING_QUEUE").is_some();
+     let mut addresses = Vec::new();
+     for worker in pair {
+         let instance = instances
+@@ -265,6 +328,10 @@
+                 Arc::new(WorkerHandler {
+                     instance: worker.worker_id,
+                     delivered: delivered.clone(),
++                    chooser: chooser.clone(),
++                    booking_trace: booking_trace.clone(),
++                    enqueue: enqueue.clone(),
++                    queue_gate: queue_gate.clone(),
+                 }),
+                 worker.worker_id,
+                 endpoint.namespace,
+@@ -287,6 +354,7 @@
+     let dispatch = Arc::new(AddressedFixture {
+         router: AddressedPushRouter::new(plane.clone(), callbacks).unwrap(),
+         supports_guard: supports_guard.clone(),
++        mutate_late_drain_parent: std::env::var_os("DYNO_LEAN_MUTATE_LATE_DRAIN_PARENT").is_some(),
+     });
+     let host = RoutingHost::builder(client.clone(), RouterMode::KV)
+         .kv_router(chooser.clone())
+@@ -385,6 +453,7 @@
+ 
+     let mut rows = Vec::new();
+     let mut controls = Vec::new();
++    let mut queue_boundary = None;
+     for label in [
+         "busy-control",
+         "late-home-drain",
+@@ -415,6 +484,9 @@
+         let mut offer = Context::with_id_and_metadata(content, label.into(), Default::default());
+         offer.insert(SESSION_AFFINITY_CONTEXT_KEY, session.clone());
+         offer.insert_unique("fixture-original-offer", label.to_string());
++        if label == "late-home-drain" {
++            offer.insert_unique(TEST_BOOKING_TRACE, booking_trace.clone());
++        }
+         let at_boundary = Arc::new(Mutex::new(None));
+         if matches!(label, "late-home-drain" | "late-cancel") {
+             let at_boundary = at_boundary.clone();
+@@ -475,10 +547,65 @@
+         assert!(scheduler.has_booking(&booking));
+         let versions = pair.map(|rank| chooser.indexer().primary_residency_version(rank));
+         assert!(versions.iter().all(Option::is_some));
+-        let result =
+-            tokio::time::timeout(Duration::from_secs(6), host.dispatch_kv_plan(offer, plan))
++        let result = tokio::time::timeout(Duration::from_secs(6), async {
++            if !verify_queue || label != "late-home-drain" {
++                return host.dispatch_kv_plan(offer, plan).await;
++            }
++            assert_eq!(WORK_HANDLER_QUEUE_DEPTH.get(), 0);
++            plane
++                .client
++                .send_request(
++                    addresses[0].clone(),
++                    Bytes::from_static(b"hold permit"),
++                    Headers::from([("request-id".into(), QUEUE_BLOCKER.into())]),
++                )
+                 .await
+                 .unwrap();
++            queue_gate.entered.notified().await;
++            // Keep the dispatcher waiting for the held permit with a separate item.
++            // It removes that item from the channel before it waits, so the late turn
++            // stays visibly queued until we release the first worker.
++            plane
++                .client
++                .send_request(
++                    addresses[0].clone(),
++                    Bytes::from_static(b"wait for permit"),
++                    Headers::from([("request-id".into(), DISPATCHER_WAITER.into())]),
++                )
++                .await
++                .unwrap();
++            while WORK_HANDLER_QUEUE_DEPTH.get() != 0 {
++                tokio::task::yield_now().await;
++            }
++            let (result, queued) = tokio::join!(host.dispatch_kv_plan(offer, plan), async {
++                while WORK_HANDLER_QUEUE_DEPTH.get() != 1 {
++                    tokio::task::yield_now().await;
++                }
++                let observed = {
++                    let trace = booking_trace.lock();
++                    let [declined, replacement] = trace.as_slice() else {
++                        panic!("expected both bookings while the item is queued");
++                    };
++                    assert_eq!(declined, &booking);
++                    assert!(enqueue.lock().unwrap().is_none());
++                    serde_json::json!({
++                        "depth": 1,
++                        "offer": replacement.request_id,
++                        "instanceId": replacement.worker.worker_id,
++                        "rank": replacement.worker.dp_rank,
++                        "activeAttempt": replacement.attempt_id.to_string(),
++                        "declinedLive": scheduler.has_booking(declined),
++                        "replacementLive": scheduler.has_booking(replacement),
++                    })
++                };
++                queue_gate.release.notify_one();
++                observed
++            });
++            queue_boundary = Some(queued);
++            result
++        })
++        .await
++        .unwrap();
+         let still_booked = scheduler.has_booking(&booking);
+         let output = if matches!(label, "late-cancel" | "ambiguous-send-error") {
+             let error = result
+@@ -573,11 +700,29 @@
+             _ => rows.push(row),
+         }
+     }
++    let bookings = booking_trace.lock();
++    let observed_attempts = bookings
++        .iter()
++        .map(|booking| {
++            serde_json::json!({
++                "offer": booking.request_id,
++                "instanceId": booking.worker.worker_id,
++                "rank": booking.worker.dp_rank,
++                "attempt": booking.attempt_id.to_string(),
++            })
++        })
++        .collect::<Vec<_>>();
+     println!(
+         "late affinity transport receipt: {}",
+         serde_json::json!({
+             "cases": rows,
+             "recoveryControls": controls,
++            "bookingAncestry": {
++                "attempts": observed_attempts,
++                "atWorker": *enqueue.lock().unwrap(),
++                "inQueue": queue_boundary,
++                "releasedAfterResponse": bookings.iter().all(|booking| !scheduler.has_booking(booking)),
++            },
+             "nativeDelivery": {
+                 "bindings": [
+                     {"instanceId": home.worker_id, "address": addresses[0]},

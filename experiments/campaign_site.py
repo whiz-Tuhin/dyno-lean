@@ -1332,6 +1332,16 @@ def snapshot(state: Path) -> dict:
                     and "actualPeerPathWithHomeMetadata" in tcp.get("rejectedControls", [])):
                 status += " · native TCP confirmed the receiving handler and rejected the peer-path control"
                 evidence = tcp_receipt
+                ancestry_receipt = "deepseek-v41-affinity-booking-ancestry.json"
+                ancestry = read(campaign_dashboard.RESULTS / ancestry_receipt)
+                ancestry_verdict = ancestry.get("leanVerdict", {})
+                declined = ancestry.get("nativeDeclinedParentControl", {}).get("leanVerdict", {})
+                if (ancestry_verdict.get("status") == "accepted"
+                        and ancestry_verdict.get("reason") == "late_affinity_replacement_booking_checked_on_shared_tcp"
+                        and ancestry.get("candidatePatchSha256") == transport_fence["candidatePatchSha256"]
+                        and declined.get("reason") == "affinity_replacement_booking_ancestry_mismatch"):
+                    status += " · Lean checked the live home booking at TCP queue and worker entry"
+                    evidence = ancestry_receipt
         else:
             status = (f"{details['stalePeerSends']} stale peer sends in {details['freshStarts']} native fixture starts "
                       "· home became idle after stream association · live frequency unknown")

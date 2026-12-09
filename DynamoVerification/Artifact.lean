@@ -711,10 +711,44 @@ private structure AffinityTcpDelivery where
   received : List AffinityTcpReceive
   deriving FromJson
 
+private structure AffinityBookingIdentity where
+  offer : String
+  instanceId : Nat
+  rank : Nat
+  attempt : String
+  deriving FromJson
+
+private structure AffinityBookingInQueue where
+  depth : Nat
+  offer : String
+  instanceId : Nat
+  rank : Nat
+  activeAttempt : String
+  declinedLive : Bool
+  replacementLive : Bool
+  deriving FromJson
+
+private structure AffinityBookingAtWorker where
+  offer : String
+  instanceId : Nat
+  rank : Nat
+  parentAttempt : String
+  declinedLive : Bool
+  replacementLive : Bool
+  deriving FromJson
+
+private structure AffinityBookingAncestry where
+  attempts : List AffinityBookingIdentity
+  inQueue : AffinityBookingInQueue
+  atWorker : AffinityBookingAtWorker
+  releasedAfterResponse : Bool
+  deriving FromJson
+
 private structure AffinityTransportBoundaryRun where
   cases : List AffinityTransportBoundaryCase
   recoveryControls : Option (List AffinityTransportBoundaryCase)
   nativeDelivery : Option AffinityTcpDelivery
+  bookingAncestry : Option AffinityBookingAncestry
   deriving FromJson
 
 private def AffinityTransportBoundaryRun.tcpMatches (run : AffinityTransportBoundaryRun) : Bool :=
@@ -746,6 +780,31 @@ private def AffinityTransportBoundaryRun.tcpMatches (run : AffinityTransportBoun
     | _ => false
   | none => false
 
+private def AffinityTransportBoundaryRun.bookingAncestryMatches (run : AffinityTransportBoundaryRun) : Bool :=
+  match run.nativeDelivery, run.bookingAncestry with
+  | some trace, some proof =>
+    match trace.bindings, proof.attempts with
+    | [home, peer], [declined, replacement] =>
+      let offer := "late-home-drain"
+      let queued := proof.inQueue
+      let worker := proof.atWorker
+      let liveParent := replacement.attempt
+      let distinctAttempts := match declined.attempt.toNat?, liveParent.toNat? with
+        | some before, some after => before > 0 && before < after
+        | _, _ => false
+      declined.offer == offer && replacement.offer == offer && distinctAttempts &&
+      declined.instanceId == peer.instanceId && replacement.instanceId == home.instanceId &&
+      declined.rank == 0 && replacement.rank == 0 &&
+      queued.depth == 1 && queued.offer == offer && queued.instanceId == home.instanceId &&
+      queued.rank == 0 && queued.activeAttempt == liveParent && !queued.declinedLive && queued.replacementLive &&
+      worker.offer == offer && worker.instanceId == home.instanceId && worker.rank == 0 &&
+      worker.parentAttempt == liveParent && !worker.declinedLive && worker.replacementLive &&
+      proof.releasedAfterResponse &&
+      (trace.received.filter (·.offer == offer)).any (fun received =>
+        received.instanceId == worker.instanceId && received.rank == worker.rank)
+    | _, _ => false
+  | _, _ => false
+
 private def affinityTransportExpected (offer : String) (selected sent : Nat)
     (counts : Option (List Nat × List Nat)) (originalBookingHeld : Bool) :
     AffinityTransportBoundaryCase :=
@@ -753,7 +812,8 @@ private def affinityTransportExpected (offer : String) (selected sent : Nat)
     originalBookingHeld, true, [0, 0], true, true⟩
 
 def checkAffinityTransportBoundary (input : Json) : Verdict :=
-  let decoded : Except String (Bool × Bool × Bool × Option String × List AffinityTransportBoundaryRun) := do
+  let decoded : Except String
+      (Bool × Bool × Bool × Option String × Bool × Option String × List AffinityTransportBoundaryRun) := do
     header input "native-affinity-transport-boundary"
     let revision : String ← field input "dynamoSourceRevision"
     let arch : String ← field input "architecture"
@@ -761,6 +821,8 @@ def checkAffinityTransportBoundary (input : Json) : Verdict :=
     let fixtureSha : String ← field input "fixturePatchSha256"
     let scope : Option String ← optionalField input "scope"
     let tcpFixture : Option String ← optionalField input "tcpDeliveryFixturePatchSha256"
+    let ancestryFixture : Option String ← optionalField input "bookingAncestryFixturePatchSha256"
+    let queued := scope == some "native-router-scheduler-queued-shared-tcp-with-scripted-workers"
     let patched ← match input.getObjVal? "candidatePatchSha256" with
       | .ok value => do
         let digest : String ← fromJson? value
@@ -769,11 +831,12 @@ def checkAffinityTransportBoundary (input : Json) : Verdict :=
       | .error _ => pure false
     return (revision == "e78fed08a42ecde86725f316bb15991086b98f75" && arch == "x86_64" &&
       RouteCalibration.isDigest stackSha && RouteCalibration.isDigest fixtureSha, patched,
-      scope == some "native-router-scheduler-shared-tcp-with-scripted-workers", tcpFixture,
+      queued || scope == some "native-router-scheduler-shared-tcp-with-scripted-workers", tcpFixture,
+      queued, ancestryFixture,
       ← rows input "runs" fromJson?)
   match decoded with
   | .error message => invalidInput message
-  | .ok (true, patched, requireTcp, tcpFixture, [first, second]) =>
+  | .ok (true, patched, requireTcp, tcpFixture, requireAncestry, ancestryFixture, [first, second]) =>
     let controls := [affinityTransportExpected "busy-control" 2 2 none true]
     let following := [affinityTransportExpected "next-turn" 1 1 none true]
     let loadChange := some ([1, 1], [0, 1])
@@ -786,14 +849,19 @@ def checkAffinityTransportBoundary (input : Json) : Verdict :=
         none, false, true, [0, 0], true, true⟩]
     let sameCases := first.cases == second.cases && first.recoveryControls == second.recoveryControls
     let usesTcp := requireTcp || tcpFixture.isSome || first.nativeDelivery.isSome || second.nativeDelivery.isSome
+    let usesAncestry := requireAncestry || ancestryFixture.isSome || first.bookingAncestry.isSome || second.bookingAncestry.isSome
     if usesTcp && !(tcpFixture.any RouteCalibration.isDigest && first.tcpMatches && second.tcpMatches) then
       ⟨.rejected, "affinity_tcp_address_or_receiving_handler_mismatch", [], none⟩
+    else if usesAncestry && !(patched && usesTcp && ancestryFixture.any RouteCalibration.isDigest &&
+        first.bookingAncestryMatches && second.bookingAncestryMatches) then
+      ⟨.rejected, "affinity_replacement_booking_ancestry_mismatch", [], none⟩
     else if !patched && sameCases && first.cases == observed 2 true && first.recoveryControls.isNone then
       ⟨.accepted, "stale_affinity_peer_send_reproduced_after_response_association",
         [("freshStarts", toJson (2 : Nat)), ("stalePeerSends", toJson (2 : Nat))], none⟩
     else if patched && sameCases && first.cases == observed 1 false
         && first.recoveryControls == some recoveryControls then
-      let reason := if usesTcp then "late_affinity_home_delivery_checked_on_shared_tcp"
+      let reason := if usesAncestry then "late_affinity_replacement_booking_checked_on_shared_tcp"
+        else if usesTcp then "late_affinity_home_delivery_checked_on_shared_tcp"
         else "late_affinity_home_dispatch_reproduced_after_response_association"
       ⟨.accepted, reason,
         [("freshStarts", toJson (2 : Nat)), ("homeSendsAfterLateDrain", toJson (2 : Nat)),
