@@ -1,3 +1,57 @@
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -4751,0 +4752,10 @@
++    two_worker_harness_on_listener(namespace, dispatch, classifier, use_kv_events, None).await
++}
++
++async fn two_worker_harness_on_listener(
++    namespace: &str,
++    dispatch: Arc<dyn StreamingDispatch<PreprocessedRequest, Annotated<LLMEngineOutput>>>,
++    classifier: Option<RecordingClassifier>,
++    use_kv_events: bool,
++    listener: Option<std::net::SocketAddr>,
++) -> MigrationHarness {
+@@ -4783,8 +4793,31 @@
+-    first_worker_endpoint
+-        .register_endpoint_instance()
+-        .await
+-        .unwrap();
+-    second_worker_endpoint
+-        .register_endpoint_instance()
+-        .await
+-        .unwrap();
++    if let Some(listener) = listener {
++        for endpoint in [&first_worker_endpoint, &second_worker_endpoint] {
++            use dynamo_runtime::component::TransportType;
++            use dynamo_runtime::discovery::DiscoverySpec;
++            use dynamo_runtime::pipeline::network::RequestPlanePayloadCodec;
++
++            let id = endpoint.id();
++            let drt = endpoint.drt();
++            let path = format!("fixture-worker-{}", drt.connection_id());
++            drt.discovery()
++                .register(DiscoverySpec::Endpoint {
++                    namespace: id.namespace,
++                    component: id.component,
++                    endpoint: id.name,
++                    transport: TransportType::Tcp(format!("{listener}/{path}")),
++                    device_type: None,
++                    request_plane_codec: Some(RequestPlanePayloadCodec::configured()),
++                })
++                .await
++                .unwrap();
++        }
++    } else {
++        first_worker_endpoint
++            .register_endpoint_instance()
++            .await
++            .unwrap();
++        second_worker_endpoint
++            .register_endpoint_instance()
++            .await
++            .unwrap();
++    }
 diff --git a/lib/router/host/src/routing_host/tests/late_affinity_send.rs b/lib/router/host/src/routing_host/tests/late_affinity_send.rs
 --- a/lib/router/host/src/routing_host/tests/late_affinity_send.rs
 +++ b/lib/router/host/src/routing_host/tests/late_affinity_send.rs
@@ -8,13 +62,15 @@ diff --git a/lib/router/host/src/routing_host/tests/late_affinity_send.rs b/lib/
 +    ConnectionInfo, NetworkStreamWrapper, PushWorkHandler, RequestPlanePayloadCodec,
 @@ -19,0 +21 @@
 +        tcp_client::TcpRequestClient,
-@@ -38,0 +41 @@
+@@ -21,0 +24 @@
++    ingress::shared_tcp_endpoint::SharedTcpServer,
+@@ -38,0 +42 @@
 +    address: String,
-@@ -41 +43,0 @@
+@@ -41 +44,0 @@
 -#[derive(Default)]
-@@ -42,0 +45 @@
+@@ -42,0 +46 @@
 +    client: TcpRequestClient,
-@@ -43,0 +47,24 @@
+@@ -43,0 +48,24 @@
 +    peer_address: String,
 +    mutate_late_drain_path: bool,
 +}
@@ -39,20 +95,20 @@ diff --git a/lib/router/host/src/routing_host/tests/late_affinity_send.rs b/lib/
 +        .as_ref()
 +        .and_then(|hints| hints.dp_rank)
 +        .ok_or_else(|| anyhow::anyhow!("missing rank on serialized request"))
-@@ -50 +77 @@
+@@ -50 +78 @@
 -        _address: String,
 +        address: String,
-@@ -54 +81 @@
+@@ -54 +82 @@
 -        let message = TwoPartCodec::default().decode_message(payload)?;
 +        let message = TwoPartCodec::default().decode_message(payload.clone())?;
-@@ -58 +85,5 @@
+@@ -58 +86,5 @@
 -        anyhow::ensure!(request.token_ids.as_slice() == [11; 33]);
 +        let address = if self.mutate_late_drain_path && control.id == "late-home-drain" {
 +            self.peer_address.clone()
 +        } else {
 +            address
 +        };
-@@ -62,5 +93,2 @@
+@@ -62,5 +94,2 @@
 -            rank: request
 -                .routing
 -                .as_ref()
@@ -60,7 +116,7 @@ diff --git a/lib/router/host/src/routing_host/tests/late_affinity_send.rs b/lib/
 -                .unwrap(),
 +            rank: rank_from_payload(&request)?,
 +            address: address.clone(),
-@@ -70,0 +99,23 @@
+@@ -70,0 +100,23 @@
 +        self.client.send_request(address, payload, headers).await
 +    }
 +
@@ -84,12 +140,12 @@ diff --git a/lib/router/host/src/routing_host/tests/late_affinity_send.rs b/lib/
 +            instance_id: self.instance,
 +            rank: rank_from_payload(&request)?,
 +        });
-@@ -94 +145 @@
+@@ -94 +146 @@
 -        Ok(Bytes::new())
 +        Ok(())
-@@ -95,0 +147 @@
+@@ -95,0 +148 @@
 +}
-@@ -97,2 +149,10 @@
+@@ -97,2 +150,10 @@
 -    fn transport_name(&self) -> &'static str {
 -        "fixture"
 +#[async_trait::async_trait]
@@ -102,7 +158,7 @@ diff --git a/lib/router/host/src/routing_host/tests/late_affinity_send.rs b/lib/
 +        self.respond(payload, id)
 +            .await
 +            .map_err(|error| PipelineError::Generic(error.to_string()))
-@@ -101,2 +161,6 @@
+@@ -101,2 +162,6 @@
 -    fn is_healthy(&self) -> bool {
 -        true
 +    fn add_metrics(
@@ -111,57 +167,68 @@ diff --git a/lib/router/host/src/routing_host/tests/late_affinity_send.rs b/lib/
 +        _: Option<&[(&str, &str)]>,
 +    ) -> anyhow::Result<()> {
 +        Ok(())
-@@ -178 +242,46 @@
+@@ -154 +219,6 @@
+-    let harness = two_worker_harness(
++    // A previous Tokio test can stop the task that owns the global listener.
++    let server_token = tokio_util::sync::CancellationToken::new();
++    let request_server =
++        SharedTcpServer::new("127.0.0.1:0".parse().unwrap(), server_token.clone()).unwrap();
++    let listener = request_server.clone().bind_and_start().await.unwrap();
++    let harness = two_worker_harness_on_listener(
+@@ -158,0 +229 @@
++        Some(listener),
+@@ -178 +249,37 @@
 -    let plane = Arc::new(RequestPlane::default());
 +    let client = chooser.client().clone();
 +    let instances = client.instance_source.borrow().clone();
-+    let addresses = pair.map(|rank| {
++    let delivered = Arc::new(Mutex::new(Vec::new()));
++    let mut addresses = Vec::new();
++    for worker in pair {
 +        let instance = instances
 +            .iter()
-+            .find(|instance| instance.id() == rank.worker_id)
++            .find(|instance| instance.id() == worker.worker_id)
 +            .unwrap();
-+        instance.transport.address().to_string()
-+    });
-+    let (listener, home_path) = addresses[0].split_once('/').unwrap();
-+    let (peer_listener, peer_path) = addresses[1].split_once('/').unwrap();
-+    assert_eq!(listener, peer_listener);
-+    assert!(
-+        listener
-+            .parse::<std::net::SocketAddr>()
-+            .unwrap()
-+            .ip()
-+            .is_loopback()
-+    );
-+    assert_ne!(home_path, peer_path);
-+    let delivered = Arc::new(Mutex::new(Vec::new()));
-+    let drt = client.endpoint.drt();
-+    let endpoint = client.endpoint.id();
-+    let request_server = drt.request_plane_server().await.unwrap();
-+    for worker in pair {
++        let endpoint = instance.endpoint_id();
++        let address = instance.transport.address().to_string();
++        let (socket, path) = address.split_once('/').unwrap();
++        assert_eq!(socket.parse::<std::net::SocketAddr>().unwrap(), listener);
 +        request_server
 +            .register_endpoint(
-+                endpoint.name.clone(),
++                path.to_string(),
 +                Arc::new(WorkerHandler {
 +                    instance: worker.worker_id,
 +                    delivered: delivered.clone(),
 +                }),
 +                worker.worker_id,
-+                endpoint.namespace.clone(),
-+                endpoint.component.clone(),
-+                drt.system_health(),
++                endpoint.namespace,
++                endpoint.component,
++                endpoint.name,
++                client.endpoint.drt().system_health(),
 +            )
 +            .await
 +            .unwrap();
++        addresses.push(address);
 +    }
++    assert_ne!(addresses[0], addresses[1]);
 +    let plane = Arc::new(RequestPlane {
 +        client: TcpRequestClient::new().unwrap(),
 +        sends: Mutex::new(Vec::new()),
 +        peer_address: addresses[1].clone(),
 +        mutate_late_drain_path: std::env::var_os("DYNO_LEAN_MUTATE_LATE_DRAIN_PATH").is_some(),
 +    });
-@@ -184 +292,0 @@
+@@ -184 +290,0 @@
 -    let client = chooser.client().clone();
-@@ -468 +576,14 @@
+@@ -389 +495,5 @@
+-            assert!(scheduler.has_request(label));
++            let stream = result.unwrap_or_else(|error| panic!("{label}: {error:#}"));
++            assert!(
++                scheduler.has_request(label),
++                "{label} must hold an active booking"
++            );
+@@ -398 +508 @@
+-            let output = result.unwrap().collect::<Vec<_>>().await;
++            let output = stream.collect::<Vec<_>>().await;
+@@ -468 +578,14 @@
 -        serde_json::json!({ "cases": rows, "recoveryControls": controls })
 +        serde_json::json!({
 +            "cases": rows,
@@ -177,3 +244,5 @@ diff --git a/lib/router/host/src/routing_host/tests/late_affinity_send.rs b/lib/
 +                "received": *delivered.lock().unwrap(),
 +            },
 +        })
+@@ -470,0 +594 @@
++    server_token.cancel();

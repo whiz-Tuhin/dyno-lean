@@ -6,7 +6,7 @@
   "dynamoSourceRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
   "baseSourceManifestSha256": "b76dda58e4f9b4057fa86e192d36673a2ebcf6ca8c4d66bf6076aef50567e0d3",
   "fixturePatchSha256": "d699c847593bb5f55b057d0f2849801211766e168f1e988c77d7e03046b38fe5",
-  "testBinarySha256": "193b0e761959fc63eb362f1ffceee4ca0bdfcfc4300f295065222c28479aa6ae",
+  "testBinarySha256": "0aff549297e56448bc5aa84d1e3e18675f623e6da1ee732eb96066126d5c1ba7",
   "runs": [
     {
       "cases": [
@@ -193,60 +193,60 @@
       "nativeDelivery": {
         "bindings": [
           {
-            "instanceId": 3500617756581424390,
-            "address": "127.0.0.1:38157/3094b14d7375ed06/retained-transport-boundary/workers/generate"
+            "instanceId": 1770265930450558389,
+            "address": "127.0.0.1:45389/fixture-worker-1770265930450558389"
           },
           {
-            "instanceId": 18210517555389750273,
-            "address": "127.0.0.1:38157/fcb8c13bb1055c01/retained-transport-boundary/workers/generate"
+            "instanceId": 9335595612984367339,
+            "address": "127.0.0.1:45389/fixture-worker-9335595612984367339"
           }
         ],
         "sends": [
           {
             "offer": "busy-control",
-            "address": "127.0.0.1:38157/fcb8c13bb1055c01/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:45389/fixture-worker-9335595612984367339",
             "rank": 0
           },
           {
             "offer": "late-home-drain",
-            "address": "127.0.0.1:38157/3094b14d7375ed06/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:45389/fixture-worker-1770265930450558389",
             "rank": 0
           },
           {
             "offer": "transport-without-fence",
-            "address": "127.0.0.1:38157/3094b14d7375ed06/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:45389/fixture-worker-1770265930450558389",
             "rank": 0
           },
           {
             "offer": "ambiguous-send-error",
-            "address": "127.0.0.1:38157/fcb8c13bb1055c01/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:45389/fixture-worker-9335595612984367339",
             "rank": 0
           },
           {
             "offer": "next-turn",
-            "address": "127.0.0.1:38157/3094b14d7375ed06/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:45389/fixture-worker-1770265930450558389",
             "rank": 0
           }
         ],
         "received": [
           {
             "offer": "busy-control",
-            "instanceId": 18210517555389750273,
+            "instanceId": 9335595612984367339,
             "rank": 0
           },
           {
             "offer": "late-home-drain",
-            "instanceId": 3500617756581424390,
+            "instanceId": 1770265930450558389,
             "rank": 0
           },
           {
             "offer": "transport-without-fence",
-            "instanceId": 3500617756581424390,
+            "instanceId": 1770265930450558389,
             "rank": 0
           },
           {
             "offer": "next-turn",
-            "instanceId": 3500617756581424390,
+            "instanceId": 1770265930450558389,
             "rank": 0
           }
         ]
@@ -437,60 +437,60 @@
       "nativeDelivery": {
         "bindings": [
           {
-            "instanceId": 14511406043747181845,
-            "address": "127.0.0.1:36727/c962dee97d01e515/retained-transport-boundary/workers/generate"
+            "instanceId": 5442302358247040825,
+            "address": "127.0.0.1:33017/fixture-worker-5442302358247040825"
           },
           {
-            "instanceId": 14884335094176925642,
-            "address": "127.0.0.1:36727/ce8fc7e8564bc7ca/retained-transport-boundary/workers/generate"
+            "instanceId": 7094794253561119963,
+            "address": "127.0.0.1:33017/fixture-worker-7094794253561119963"
           }
         ],
         "sends": [
           {
             "offer": "busy-control",
-            "address": "127.0.0.1:36727/ce8fc7e8564bc7ca/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:33017/fixture-worker-7094794253561119963",
             "rank": 0
           },
           {
             "offer": "late-home-drain",
-            "address": "127.0.0.1:36727/c962dee97d01e515/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:33017/fixture-worker-5442302358247040825",
             "rank": 0
           },
           {
             "offer": "transport-without-fence",
-            "address": "127.0.0.1:36727/c962dee97d01e515/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:33017/fixture-worker-5442302358247040825",
             "rank": 0
           },
           {
             "offer": "ambiguous-send-error",
-            "address": "127.0.0.1:36727/ce8fc7e8564bc7ca/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:33017/fixture-worker-7094794253561119963",
             "rank": 0
           },
           {
             "offer": "next-turn",
-            "address": "127.0.0.1:36727/c962dee97d01e515/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:33017/fixture-worker-5442302358247040825",
             "rank": 0
           }
         ],
         "received": [
           {
             "offer": "busy-control",
-            "instanceId": 14884335094176925642,
+            "instanceId": 7094794253561119963,
             "rank": 0
           },
           {
             "offer": "late-home-drain",
-            "instanceId": 14511406043747181845,
+            "instanceId": 5442302358247040825,
             "rank": 0
           },
           {
             "offer": "transport-without-fence",
-            "instanceId": 14511406043747181845,
+            "instanceId": 5442302358247040825,
             "rank": 0
           },
           {
             "offer": "next-turn",
-            "instanceId": 14511406043747181845,
+            "instanceId": 5442302358247040825,
             "rank": 0
           }
         ]
@@ -498,11 +498,11 @@
     }
   ],
   "nativeLogSha256": [
-    "a96b70fbeeb00e89538a754a5d6339a3d3d1246a33711030a644cd3892b82b6d",
-    "b7e767e3d6612d63b15d3c3d286700ea57b68bf28e08646008688d0e4121e0c0"
+    "a13461ffa810fb9c52cafb1ff712542ed645cd6e7303d2c0652c355eebf63551",
+    "17de8608413030f4caf7c47e348a45daae6095e639b225361a8f5dad3c7634d8"
   ],
   "candidatePatchSha256": "fa89ca3b579a72fcf9ec6ec1da51d3dd0e60532aab46eb34dabf0afb6953dc6d",
-  "tcpDeliveryFixturePatchSha256": "fcc1d5a830aa71c02f9c643f092d8f0b492f2af0db58b779ba1eae495c1bde76",
+  "tcpDeliveryFixturePatchSha256": "5ed521ad242c00314639f74e588a818c2af39061cc3526aa23e565f028706588",
   "nativeWrongPathControl": {
     "run": {
       "cases": [
@@ -689,66 +689,66 @@
       "nativeDelivery": {
         "bindings": [
           {
-            "instanceId": 6705076854157393654,
-            "address": "127.0.0.1:42517/5d0d37dfb3bebef6/retained-transport-boundary/workers/generate"
+            "instanceId": 6854688466388023674,
+            "address": "127.0.0.1:33187/fixture-worker-6854688466388023674"
           },
           {
-            "instanceId": 10055120428214435342,
-            "address": "127.0.0.1:42517/8b8af6c1517ebe0e/retained-transport-boundary/workers/generate"
+            "instanceId": 14137374296471089657,
+            "address": "127.0.0.1:33187/fixture-worker-14137374296471089657"
           }
         ],
         "sends": [
           {
             "offer": "busy-control",
-            "address": "127.0.0.1:42517/8b8af6c1517ebe0e/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:33187/fixture-worker-14137374296471089657",
             "rank": 0
           },
           {
             "offer": "late-home-drain",
-            "address": "127.0.0.1:42517/8b8af6c1517ebe0e/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:33187/fixture-worker-14137374296471089657",
             "rank": 0
           },
           {
             "offer": "transport-without-fence",
-            "address": "127.0.0.1:42517/5d0d37dfb3bebef6/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:33187/fixture-worker-6854688466388023674",
             "rank": 0
           },
           {
             "offer": "ambiguous-send-error",
-            "address": "127.0.0.1:42517/8b8af6c1517ebe0e/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:33187/fixture-worker-14137374296471089657",
             "rank": 0
           },
           {
             "offer": "next-turn",
-            "address": "127.0.0.1:42517/5d0d37dfb3bebef6/retained-transport-boundary/workers/generate",
+            "address": "127.0.0.1:33187/fixture-worker-6854688466388023674",
             "rank": 0
           }
         ],
         "received": [
           {
             "offer": "busy-control",
-            "instanceId": 10055120428214435342,
+            "instanceId": 14137374296471089657,
             "rank": 0
           },
           {
             "offer": "late-home-drain",
-            "instanceId": 10055120428214435342,
+            "instanceId": 14137374296471089657,
             "rank": 0
           },
           {
             "offer": "transport-without-fence",
-            "instanceId": 6705076854157393654,
+            "instanceId": 6854688466388023674,
             "rank": 0
           },
           {
             "offer": "next-turn",
-            "instanceId": 6705076854157393654,
+            "instanceId": 6854688466388023674,
             "rank": 0
           }
         ]
       }
     },
-    "logSha256": "262f64e9a3020917ee32c4b459ecd5e8957f2f954936bd9a2e1ad7098d7c45b4"
+    "logSha256": "d32fb9a29b56501721c75a6c92f78be02c4ad85705d5034d207d3f64e106ce45"
   },
   "leanVerdict": {
     "details": {
@@ -773,5 +773,11 @@
     "retryAfterAmbiguousSend",
     "actualPeerPathWithHomeMetadata",
     "wrongReceivingHandler"
-  ]
+  ],
+  "nativeHostSuite": {
+    "passed": 427,
+    "failed": 0,
+    "ignored": 0,
+    "logSha256": "0352bf534481a48cfc2d085091ea10ff6e1b3c719697b7c9e13f1715ccdd9fef"
+  }
 }
