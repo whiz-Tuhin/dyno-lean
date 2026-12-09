@@ -1,0 +1,564 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-loaded-promotion-trace",
+  "slurmJobId": "270223",
+  "allocatedGpuCount": 4,
+  "offeredRps": 96,
+  "sourceCapacityJobId": "270114",
+  "sources": {
+    "vllm.v1.core.sched.scheduler": "8a16b4f3f01c341efb5944aaf35dc62a7d97eb7394fa81e28cb52ddb69ef548b",
+    "vllm.v1.kv_offload.tiering.manager": "1087a59844537ceced86508afd82bb340694319852ea7961688660e2e83b57a0"
+  },
+  "rounds": [
+    {
+      "round": "control-1",
+      "primaryBytes": 134217728,
+      "responseErrors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 10628366336,
+        "externalPromptTokens": 7168,
+        "localRestoredBlocks": 1448,
+        "computedPromptTokens": 78592,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 199,
+        "successfulVllmPromotions": 204,
+        "successfulKvcrDeliveries": 204
+      },
+      "leanVerdict": {
+        "details": {
+          "allocationFailures": 199,
+          "completedJobs": 204,
+          "copiedBlocks": 1448,
+          "distinctPreviouslyPromotedBlocksPreparedForLoad": 112,
+          "offers": 120,
+          "sameOfferRepeatedBlocks": 1110,
+          "scheduledOffers": 120
+        },
+        "reason": "kvcr_trace_ownership_matches",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "largestRepeatSources": [
+        {
+          "ordinal": 57,
+          "copiedBlocks": 508,
+          "repeatedBlocks": 492,
+          "allocationFailures": 5,
+          "schedule": [
+            {
+              "scheduledTokens": 1056,
+              "batchSize": 2
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 2
+            }
+          ]
+        },
+        {
+          "ordinal": 59,
+          "copiedBlocks": 448,
+          "repeatedBlocks": 432,
+          "allocationFailures": 31,
+          "schedule": [
+            {
+              "scheduledTokens": 1056,
+              "batchSize": 2
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 2
+            }
+          ]
+        },
+        {
+          "ordinal": 10,
+          "copiedBlocks": 54,
+          "repeatedBlocks": 42,
+          "allocationFailures": 1,
+          "schedule": [
+            {
+              "scheduledTokens": 32,
+              "batchSize": 3
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "round": "control-2",
+      "primaryBytes": 134217728,
+      "responseErrors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 12801015808,
+        "externalPromptTokens": 2304,
+        "localRestoredBlocks": 1744,
+        "computedPromptTokens": 83456,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 208,
+        "successfulVllmPromotions": 254,
+        "successfulKvcrDeliveries": 254
+      },
+      "leanVerdict": {
+        "details": {
+          "allocationFailures": 208,
+          "completedJobs": 254,
+          "copiedBlocks": 1744,
+          "distinctPreviouslyPromotedBlocksPreparedForLoad": 36,
+          "offers": 120,
+          "sameOfferRepeatedBlocks": 1436,
+          "scheduledOffers": 120
+        },
+        "reason": "kvcr_trace_ownership_matches",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "largestRepeatSources": [
+        {
+          "ordinal": 7,
+          "copiedBlocks": 768,
+          "repeatedBlocks": 752,
+          "allocationFailures": 53,
+          "schedule": [
+            {
+              "scheduledTokens": 1056,
+              "batchSize": 1
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 1
+            }
+          ]
+        },
+        {
+          "ordinal": 5,
+          "copiedBlocks": 696,
+          "repeatedBlocks": 684,
+          "allocationFailures": 5,
+          "schedule": [
+            {
+              "scheduledTokens": 32,
+              "batchSize": 1
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 1
+            }
+          ]
+        },
+        {
+          "ordinal": 0,
+          "copiedBlocks": 4,
+          "repeatedBlocks": 0,
+          "allocationFailures": 0,
+          "schedule": [
+            {
+              "scheduledTokens": 32,
+              "batchSize": 1
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "round": "control-3",
+      "primaryBytes": 134217728,
+      "responseErrors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 9204400128,
+        "externalPromptTokens": 12032,
+        "localRestoredBlocks": 1254,
+        "computedPromptTokens": 73728,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 187,
+        "successfulVllmPromotions": 184,
+        "successfulKvcrDeliveries": 184
+      },
+      "leanVerdict": {
+        "details": {
+          "allocationFailures": 187,
+          "completedJobs": 184,
+          "copiedBlocks": 1254,
+          "distinctPreviouslyPromotedBlocksPreparedForLoad": 188,
+          "offers": 120,
+          "sameOfferRepeatedBlocks": 736,
+          "scheduledOffers": 120
+        },
+        "reason": "kvcr_trace_ownership_matches",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "largestRepeatSources": [
+        {
+          "ordinal": 71,
+          "copiedBlocks": 248,
+          "repeatedBlocks": 236,
+          "allocationFailures": 8,
+          "schedule": [
+            {
+              "scheduledTokens": 32,
+              "batchSize": 2
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 2
+            }
+          ]
+        },
+        {
+          "ordinal": 75,
+          "copiedBlocks": 168,
+          "repeatedBlocks": 156,
+          "allocationFailures": 15,
+          "schedule": [
+            {
+              "scheduledTokens": 800,
+              "batchSize": 2
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 3
+            }
+          ]
+        },
+        {
+          "ordinal": 106,
+          "copiedBlocks": 120,
+          "repeatedBlocks": 104,
+          "allocationFailures": 9,
+          "schedule": [
+            {
+              "scheduledTokens": 1056,
+              "batchSize": 1
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "round": "large-4",
+      "primaryBytes": 469762048,
+      "responseErrors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 9395240960,
+        "externalPromptTokens": 81920,
+        "localRestoredBlocks": 1280,
+        "computedPromptTokens": 3840,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 0,
+        "successfulVllmPromotions": 120,
+        "successfulKvcrDeliveries": 120
+      },
+      "leanVerdict": {
+        "details": {
+          "allocationFailures": 0,
+          "completedJobs": 120,
+          "copiedBlocks": 1280,
+          "distinctPreviouslyPromotedBlocksPreparedForLoad": 1280,
+          "offers": 120,
+          "sameOfferRepeatedBlocks": 0,
+          "scheduledOffers": 120
+        },
+        "reason": "kvcr_trace_ownership_matches",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "largestRepeatSources": [
+        {
+          "ordinal": 0,
+          "copiedBlocks": 4,
+          "repeatedBlocks": 0,
+          "allocationFailures": 0,
+          "schedule": [
+            {
+              "scheduledTokens": 32,
+              "batchSize": 1
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 1
+            }
+          ]
+        },
+        {
+          "ordinal": 1,
+          "copiedBlocks": 4,
+          "repeatedBlocks": 0,
+          "allocationFailures": 0,
+          "schedule": [
+            {
+              "scheduledTokens": 32,
+              "batchSize": 1
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 1
+            }
+          ]
+        },
+        {
+          "ordinal": 2,
+          "copiedBlocks": 16,
+          "repeatedBlocks": 0,
+          "allocationFailures": 0,
+          "schedule": [
+            {
+              "scheduledTokens": 32,
+              "batchSize": 3
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "round": "large-5",
+      "primaryBytes": 469762048,
+      "responseErrors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 9395240960,
+        "externalPromptTokens": 81920,
+        "localRestoredBlocks": 1280,
+        "computedPromptTokens": 3840,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 0,
+        "successfulVllmPromotions": 120,
+        "successfulKvcrDeliveries": 120
+      },
+      "leanVerdict": {
+        "details": {
+          "allocationFailures": 0,
+          "completedJobs": 120,
+          "copiedBlocks": 1280,
+          "distinctPreviouslyPromotedBlocksPreparedForLoad": 1280,
+          "offers": 120,
+          "sameOfferRepeatedBlocks": 0,
+          "scheduledOffers": 120
+        },
+        "reason": "kvcr_trace_ownership_matches",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "largestRepeatSources": [
+        {
+          "ordinal": 0,
+          "copiedBlocks": 4,
+          "repeatedBlocks": 0,
+          "allocationFailures": 0,
+          "schedule": [
+            {
+              "scheduledTokens": 32,
+              "batchSize": 1
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 1
+            }
+          ]
+        },
+        {
+          "ordinal": 1,
+          "copiedBlocks": 4,
+          "repeatedBlocks": 0,
+          "allocationFailures": 0,
+          "schedule": [
+            {
+              "scheduledTokens": 32,
+              "batchSize": 1
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 2
+            }
+          ]
+        },
+        {
+          "ordinal": 2,
+          "copiedBlocks": 16,
+          "repeatedBlocks": 0,
+          "allocationFailures": 0,
+          "schedule": [
+            {
+              "scheduledTokens": 32,
+              "batchSize": 2
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "round": "control-6",
+      "primaryBytes": 134217728,
+      "responseErrors": [],
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 9865003008,
+        "externalPromptTokens": 6656,
+        "localRestoredBlocks": 1344,
+        "computedPromptTokens": 79104,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 190,
+        "successfulVllmPromotions": 174,
+        "successfulKvcrDeliveries": 174
+      },
+      "leanVerdict": {
+        "details": {
+          "allocationFailures": 190,
+          "completedJobs": 174,
+          "copiedBlocks": 1344,
+          "distinctPreviouslyPromotedBlocksPreparedForLoad": 104,
+          "offers": 120,
+          "sameOfferRepeatedBlocks": 1034,
+          "scheduledOffers": 120
+        },
+        "reason": "kvcr_trace_ownership_matches",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "largestRepeatSources": [
+        {
+          "ordinal": 3,
+          "copiedBlocks": 304,
+          "repeatedBlocks": 288,
+          "allocationFailures": 12,
+          "schedule": [
+            {
+              "scheduledTokens": 1056,
+              "batchSize": 3
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 2
+            }
+          ]
+        },
+        {
+          "ordinal": 52,
+          "copiedBlocks": 264,
+          "repeatedBlocks": 248,
+          "allocationFailures": 17,
+          "schedule": [
+            {
+              "scheduledTokens": 1056,
+              "batchSize": 3
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 2
+            }
+          ]
+        },
+        {
+          "ordinal": 46,
+          "copiedBlocks": 252,
+          "repeatedBlocks": 240,
+          "allocationFailures": 7,
+          "schedule": [
+            {
+              "scheduledTokens": 800,
+              "batchSize": 2
+            },
+            {
+              "scheduledTokens": 1,
+              "batchSize": 2
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "controlRound": "control-1",
+      "comparisonRound": "control-2",
+      "differentOutputs": []
+    },
+    {
+      "controlRound": "control-3",
+      "comparisonRound": "large-4",
+      "differentOutputs": []
+    },
+    {
+      "controlRound": "control-6",
+      "comparisonRound": "large-5",
+      "differentOutputs": [
+        {
+          "ordinal": 33,
+          "prefixTokens": 1024,
+          "control": {
+            "ordinal": 33,
+            "copiedBlocks": 2,
+            "repeatedBlocks": 0,
+            "allocationFailures": 2,
+            "schedule": [
+              {
+                "scheduledTokens": 1056,
+                "batchSize": 2
+              },
+              {
+                "scheduledTokens": 1,
+                "batchSize": 3
+              }
+            ],
+            "outputIds": [
+              13,
+              17
+            ]
+          },
+          "comparison": {
+            "ordinal": 33,
+            "copiedBlocks": 16,
+            "repeatedBlocks": 0,
+            "allocationFailures": 0,
+            "schedule": [
+              {
+                "scheduledTokens": 32,
+                "batchSize": 1
+              },
+              {
+                "scheduledTokens": 1,
+                "batchSize": 1
+              }
+            ],
+            "outputIds": [
+              13,
+              715
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "nativeArchiveSha256": "40d82b1497c3280a67c47fc3c5f69a42660f45bf1d0e365c1e729a93f897e2a3",
+  "inputManifestSha256": "af5490e313ecb203aa0123f0594718f302b9f29181c8898c0f096d1cf5f91fd5"
+}

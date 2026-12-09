@@ -123,9 +123,12 @@ def inspect(raw, job, runtime, qualification):
         traced = verdict["details"]
         if (traced["copiedBlocks"] != native["localRestoredBlocks"]
                 or traced["allocationFailures"] != native["promotionAllocationFailures"]
+                or native["successfulVllmPromotions"] != native["successfulKvcrDeliveries"]
                 or traced["completedJobs"] < native["successfulVllmPromotions"]):
             raise ValueError("Request-level trace does not reconcile with the native counters")
         activity = per_offer(events)
+        if any("error" not in row and not item["schedule"] for row, item in zip(offered, activity, strict=True)):
+            raise ValueError("A completed offer has no corresponding native scheduler batch")
         observations.append([{**activity[i], "outputIds": response_tokens(row)} for i, row in enumerate(offered)])
         summaries.append({"round": name, "primaryBytes": primary_bytes, "responseErrors": errors, "native": native,
                           "leanVerdict": verdict, "largestRepeatSources": sorted(activity,
