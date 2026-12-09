@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from .stage_kimi_first_decode import REQUEST, REVISION, SCHEDULER, SOURCE
+from . import stage_kimi_mooncake_provenance as mooncake
 from .vllm_nixl_receive_probe import patch_source
 
 
@@ -34,11 +35,15 @@ def stage(source, output):
              "            dyno_lean_prefill_reuse_shadow.record(self, scheduler_output)\n" + scheduler_end),
         ),
     }
-    for name, replacements in edits.items():
+    edits.update({f"{mooncake.STORE_PATH}/{name}": replacements for name, replacements in mooncake.EDITS.items()})
+    sources = {name: SOURCE[name] for name in (REQUEST, SCHEDULER)}
+    sources.update({f"{mooncake.STORE_PATH}/{name}": digest for name, digest in mooncake.SOURCE.items()})
+    for name, digest in sources.items():
         raw = (source / name).read_bytes()
-        if sha256(raw).hexdigest() != SOURCE[name]:
+        if sha256(raw).hexdigest() != digest:
             raise ValueError(f"{name} differs from Kimi vLLM {REVISION}")
-        files[name] = patch_source(raw.decode(), replacements, name)
+        if name in edits:
+            files[name] = patch_source(raw.decode(), edits[name], name)
     for name, raw in files.items():
         compile(raw, name, "exec")
     output.mkdir(parents=True, exist_ok=False)
@@ -46,7 +51,7 @@ def stage(source, output):
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
-    manifest = {"engineRevision": REVISION, "sourceSha256": {name: SOURCE[name] for name in edits},
+    manifest = {"engineRevision": REVISION, "sourceSha256": sources,
                 "overlaySha256": {name: sha256(raw).hexdigest() for name, raw in files.items()}}
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest

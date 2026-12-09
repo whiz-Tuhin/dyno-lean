@@ -396,6 +396,18 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    provenance_receipt = "kimi-k31-mooncake-provenance-fixture.json"
+    provenance = read(campaign_dashboard.RESULTS / provenance_receipt)
+    provenance_verdict = provenance.get("leanVerdict", {})
+    if (provenance_verdict.get("reason") == "prefill_reuse_shadow_classification_checked"
+            and provenance.get("inconsistentMissRejected") is True):
+        details = provenance_verdict["details"]
+        misses = details["routerZerosWithNativeZeroAndCheckedStoreMiss"]
+        other = details["routerZerosWithNativeZeroWithoutCheckedStoreMiss"]
+        hardware_checks.append({"title": "Kimi cache lookup provenance",
+                                "status": (f"{details['checkedOffers']} matched native-code fixture cases · "
+                                           f"{misses} checked misses and {other} other zero-reuse cases · GB300 capture pending"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(provenance_receipt)})
     mooncake_receipt = "kimi-k31-mooncake-lookup-audit.json"
     mooncake = read(campaign_dashboard.RESULTS / mooncake_receipt)
     if (mooncake.get("positiveControlDelta") == [16, False]

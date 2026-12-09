@@ -1,0 +1,264 @@
+{
+  "kind": "kimi-mooncake-provenance-fixture",
+  "schemaVersion": 1,
+  "scope": "pinned Python client, server, lookup and scheduler methods with scripted backend and transport",
+  "overlayManifest": {
+    "engineRevision": "2b096412faa28485e8c1c2b9dac8e0ba803927c6",
+    "sourceSha256": {
+      "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204",
+      "vllm/v1/core/sched/scheduler.py": "f88ea608b49dd8ca651812e36446e64b61b3e4684d228df766781067a61e09b8",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "aadc251144c41829f65486556660e565e8d7f83abdcea2e31de0f20639c234f6",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/protocol.py": "b4f57dd47f147a556890a1dd8183f56ec8a6b66ee8dc4a8c96d092f5a1cc2373",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "11d89d85a166b442347240b859bfad786ec741b9e6ca3b1b0500b34e4e3347e8",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "471ed485035ccd07eda3ab5f1d18c7df0f1599531546dd794e9fba5b9d73e464"
+    },
+    "overlaySha256": {
+      "vllm/v1/dyno_lean_prefill_reuse_shadow.py": "3c94abd005b48967be1179a3af718e19ac03d26a36060ff8e24336d8b1c6de3b",
+      "vllm/v1/request.py": "d1762ae6c80e0df54b6ace67d861c41853800c2e3576d87c10f893d432fe88ee",
+      "vllm/v1/core/sched/scheduler.py": "65461e1aceba23d29a4b9bb070d5ad6caf7791a81c82793662b189ae44d70f23",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "d9278e030cddf7f75503a26fad0be942fc41150eaf1d131e6c63b805a5fea48d",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "8d143301af1120d0a125a460127c77da7d0e5c99cba7bb2f8e03d96e80babd5f",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "b983e183e2afd6c3c00c5387243070396e2e543571e1414e36af7cc0a6c0ff60"
+    }
+  },
+  "matchedCases": {
+    "linear-miss": {
+      "outcome": {
+        "outcome": "checked_miss",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": "00000000"
+      },
+      "lookupBatches": 1
+    },
+    "hierarchical-miss": {
+      "outcome": {
+        "outcome": "checked_miss",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": "00000000"
+      },
+      "lookupBatches": 2
+    },
+    "hierarchical-hit": {
+      "outcome": {
+        "outcome": "checked_hit",
+        "hitTokens": 16
+      },
+      "servingMatched": {
+        "newExternal": 16,
+        "asyncLoad": false,
+        "loadBoundaries": [
+          [
+            0,
+            16
+          ],
+          [
+            1,
+            16
+          ]
+        ],
+        "baseReply": "0000001000000000000000100000000100000010"
+      },
+      "lookupBatches": 3
+    },
+    "store-exception": {
+      "outcome": {
+        "outcome": "unavailable",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": "00000000"
+      },
+      "lookupBatches": 1
+    },
+    "hierarchical-exception": {
+      "outcome": {
+        "outcome": "unavailable",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": "00000000"
+      },
+      "lookupBatches": 1
+    },
+    "hierarchical-signed-status": {
+      "outcome": {
+        "outcome": "unavailable",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": "00000000"
+      },
+      "lookupBatches": 2
+    },
+    "truncated-status-vector": {
+      "outcome": {
+        "outcome": "unavailable",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": null
+      },
+      "lookupBatches": 1
+    },
+    "incomplete-prompt-hashes": {
+      "outcome": {
+        "outcome": "unavailable",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": "00000000"
+      },
+      "lookupBatches": 1
+    },
+    "lease-lost": {
+      "outcome": {
+        "outcome": "lease_lost",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": "00000000"
+      },
+      "lookupBatches": 1
+    },
+    "transport-timeout": {
+      "outcome": {
+        "outcome": "unavailable",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": null
+      },
+      "lookupBatches": 0
+    },
+    "open-breaker": {
+      "outcome": {
+        "outcome": "unavailable",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": null
+      },
+      "lookupBatches": 0
+    },
+    "lookup-disabled": {
+      "outcome": {
+        "outcome": "skipped",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": null
+      },
+      "lookupBatches": 0
+    },
+    "hit-covered-by-local": {
+      "outcome": {
+        "outcome": "checked_hit",
+        "hitTokens": 16
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": "0000001000000000000000100000000100000010"
+      },
+      "lookupBatches": 1
+    },
+    "legacy-server": {
+      "outcome": {
+        "outcome": "unavailable",
+        "hitTokens": 16
+      },
+      "servingMatched": {
+        "newExternal": 16,
+        "asyncLoad": false,
+        "loadBoundaries": [
+          [
+            0,
+            16
+          ],
+          [
+            1,
+            16
+          ]
+        ],
+        "baseReply": "0000001000000000000000100000000100000010"
+      },
+      "lookupBatches": 1
+    },
+    "legacy-server-miss": {
+      "outcome": {
+        "outcome": "unavailable",
+        "hitTokens": 0
+      },
+      "servingMatched": {
+        "newExternal": 0,
+        "asyncLoad": false,
+        "loadBoundaries": [],
+        "baseReply": "00000000"
+      },
+      "lookupBatches": 1
+    }
+  },
+  "legacyClientPreserved": true,
+  "disabledOverlayPreserved": true,
+  "inconsistentMissRejected": true,
+  "leanVerdict": {
+    "details": {
+      "checkedOffers": 15,
+      "nativeStatsPresent": 15,
+      "routeZeroWorkerZeroWithoutNativeStats": 0,
+      "routerEstimateMissing": 0,
+      "routerZeroOffers": 15,
+      "routerZerosWithCheckedStoreHit": 2,
+      "routerZerosWithExternalReuse": 2,
+      "routerZerosWithNativeReuse": 3,
+      "routerZerosWithNativeZero": 12,
+      "routerZerosWithNativeZeroAndCheckedStoreMiss": 2,
+      "routerZerosWithNativeZeroWithoutCheckedStoreMiss": 10,
+      "routerZerosWithoutNativeStats": 0,
+      "wireReuseDisagreesWithNative": 0,
+      "workerReportsMissing": 15
+    },
+    "reason": "prefill_reuse_shadow_classification_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

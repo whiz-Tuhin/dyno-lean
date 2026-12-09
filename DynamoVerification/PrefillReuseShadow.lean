@@ -27,12 +27,40 @@ theorem noSoundAndCompleteLegacyMissClassifier :
   simp [StoreLookupEvidence.legacyHitLength, StoreLookupEvidence.confirmsMiss] at miss unavailable
   simp [miss] at unavailable
 
+structure StoreLookup where
+  outcome : String
+  hitTokens : Nat
+  deriving FromJson
+
+def StoreLookup.valid (lookup : StoreLookup) (promptTokens : Nat) : Bool :=
+  lookup.hitTokens ≤ promptTokens &&
+  match lookup.outcome with
+  | "checked_miss" | "skipped" | "lease_lost" => lookup.hitTokens == 0
+  | "checked_hit" => lookup.hitTokens > 0
+  | "unavailable" => true
+  | _ => false
+
+def StoreLookup.checkedMiss (lookup : StoreLookup) : Bool :=
+  lookup.outcome == "checked_miss" && lookup.hitTokens == 0
+
 structure NativeReuse where
   localTokens : Nat
   externalTokens : Nat
+  storeLookup : Option StoreLookup
   deriving FromJson
 
 def NativeReuse.total (native : NativeReuse) : Nat := native.localTokens + native.externalTokens
+
+def NativeReuse.zeroWithCheckedStoreMiss (native : NativeReuse) : Bool :=
+  native.total == 0 && native.storeLookup.any StoreLookup.checkedMiss
+
+theorem nativeZeroWithoutLookupIsUnconfirmed (native : NativeReuse) (missing : native.storeLookup = none) :
+    native.zeroWithCheckedStoreMiss = false := by
+  simp [NativeReuse.zeroWithCheckedStoreMiss, missing]
+
+theorem unavailableStoreCannotConfirmMiss (lookup : StoreLookup) (unavailable : lookup.outcome = "unavailable") :
+    lookup.checkedMiss = false := by
+  simp [StoreLookup.checkedMiss, unavailable]
 
 structure Row where
   offerId : String
@@ -45,7 +73,8 @@ structure Row where
 
 def Row.valid (row : Row) : Bool :=
   !row.offerId.isEmpty && row.promptTokens > 0 &&
-  row.native.all (fun native => native.total ≤ row.promptTokens) &&
+  row.native.all (fun native =>
+    native.total ≤ row.promptTokens && native.storeLookup.all (·.valid row.promptTokens)) &&
   match row.routerSelectedTokens, row.routerBestTokens with
   | some selected, some best => selected ≤ best && best ≤ row.promptTokens
   | none, none => true
@@ -70,6 +99,12 @@ def summarize (rows : List Row) : List (String × Json) :=
    ("nativeStatsPresent", toJson verified.length),
    ("routerZeroOffers", toJson routerZeros.length),
    ("routerZerosWithNativeZero", toJson (routerZeros.countP Row.corroboratedZero)),
+   ("routerZerosWithNativeZeroAndCheckedStoreMiss", toJson (routerZeros.countP fun row =>
+     row.native.any NativeReuse.zeroWithCheckedStoreMiss)),
+   ("routerZerosWithNativeZeroWithoutCheckedStoreMiss", toJson (routerZeros.countP fun row =>
+     row.native.any (fun native => native.total == 0 && !native.zeroWithCheckedStoreMiss))),
+   ("routerZerosWithCheckedStoreHit", toJson (routerZeros.countP fun row =>
+     row.native.any (fun native => native.storeLookup.any (fun lookup => lookup.outcome == "checked_hit")))),
    ("routerZerosWithoutNativeStats", toJson (routerZeros.countP (·.native.isNone))),
    ("routeZeroWorkerZeroWithoutNativeStats", toJson (routerZeros.countP fun row =>
      row.native.isNone && row.workerReportedTokens == some 0)),

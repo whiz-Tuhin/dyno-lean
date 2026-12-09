@@ -93,7 +93,8 @@ def join(frontend, routes, native, layout):
                 raise ValueError("prefill engine shadow does not join to the expected unique native attempt")
             attempts.add(attempt)
             rows[request]["native"] = {"localTokens": event["localCachedTokens"],
-                                       "externalTokens": event["externalCachedTokens"]}
+                                       "externalTokens": event["externalCachedTokens"],
+                                       "storeLookup": event.get("storeLookup")}
     return list(rows.values()), sum(stage == "route" for _, stage in seen)
 
 

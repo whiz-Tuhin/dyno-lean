@@ -2,8 +2,10 @@
 
 import argparse
 import ast
+from collections.abc import Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 import dataclasses
+import functools
 from hashlib import sha256
 import json
 import logging
@@ -12,24 +14,19 @@ import time
 from types import SimpleNamespace
 
 from .stage_kimi_first_decode import REVISION
+from .stage_kimi_mooncake_provenance import SOURCE, STORE_PATH
+from . import vllm_prefill_reuse_shadow
 
 
-STORE_PATH = "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store"
-SOURCE = {
-    "data.py": "aadc251144c41829f65486556660e565e8d7f83abdcea2e31de0f20639c234f6",
-    "protocol.py": "b4f57dd47f147a556890a1dd8183f56ec8a6b66ee8dc4a8c96d092f5a1cc2373",
-    "worker.py": "11d89d85a166b442347240b859bfad786ec741b9e6ca3b1b0500b34e4e3347e8",
-    "scheduler.py": "471ed485035ccd07eda3ab5f1d18c7df0f1599531546dd794e9fba5b9d73e464",
-}
-
-
-def audit(source: Path) -> dict:
+def load_native(source: Path, overlay: Path | None = None) -> dict:
     nodes = {}
     constants = []
     for name, digest in SOURCE.items():
         raw = (source / STORE_PATH / name).read_bytes()
         if sha256(raw).hexdigest() != digest:
             raise ValueError(f"{name} differs from Kimi vLLM {REVISION}")
+        if overlay is not None and name != "protocol.py":
+            raw = (overlay / STORE_PATH / name).read_bytes()
         body = ast.parse(raw).body
         nodes.update({node.name: node for node in body
                       if isinstance(node, (ast.ClassDef, ast.FunctionDef))})
@@ -38,23 +35,52 @@ def audit(source: Path) -> dict:
                          and isinstance(node.target, ast.Name)
                          and node.target.id in {"LOOKUP_MSG", "TAIL_KEY_BOUNDARY_ENTRY_SIZE", "OLDER_TAIL_FLAG"}]
     for cls, members in {
-        "MooncakeStoreWorker": {"lookup", "_k31_hier_lookup"},
+        "MooncakeStoreWorker": {"lookup", "_finish_lookup", "_older_tail_boundaries", "_k31_hier_ranges",
+                                "_k31_hier_exists", "_k31_hier_tail_round", "_k31_hier_lookup"},
         "LookupKeyClient": {"_LookupExpired", "lookup", "_lookup"},
         "MooncakeStoreScheduler": {"get_num_new_matched_tokens"},
     }.items():
         nodes[cls].body = [node for node in nodes[cls].body if getattr(node, "name", None) in members]
-    names = ("TailKeyBoundary", "MooncakeLookupResult", "encode_lookup_response", "decode_lookup_response",
+    server_init = next(node for node in nodes["LookupKeyServer"].body if getattr(node, "name", None) == "__init__")
+    request_handler = next(node for node in server_init.body if getattr(node, "name", None) == "process_request")
+    request_handler.args.args = [ast.arg(arg="self")]
+    ast.fix_missing_locations(request_handler)
+    names = ("TailKeyBoundary", "MooncakeLookupResult", "BlobBlockHashes", "encode_lookup_response", "decode_lookup_response",
              "_K31ProbeError", "LookupState", "_lookup_signature", "MooncakeStoreWorker", "LookupKeyClient",
              "MooncakeStoreScheduler")
-    native = {"__name__": __name__, "dataclass": dataclasses.dataclass, "dataclasses": dataclasses,
-              "time": time, "Future": Future, "logger": logging.getLogger(__name__),
+    native = {"__name__": __name__, "dataclass": dataclasses.dataclass, "field": dataclasses.field,
+              "dataclasses": dataclasses, "functools": functools, "Sequence": Sequence, "BlockHash": bytes,
+              "time": time, "Future": Future, "logger": logging.getLogger(__name__), "LoadSpec": SimpleNamespace,
+              "prefill_shadow": vllm_prefill_reuse_shadow,
               "_K31_LOOKUP_HIER": True, "_K31_LOOKUP_HIER_SHADOW": 0, "_K31_TAIL_STORE": False,
               "_k31_draft_swa_reach": lambda spec: None, "_k31_store_bypass": lambda: False,
               "_k31_skip_lookup": lambda request: False,
               "PoolKey": SimpleNamespace(build_key_string=lambda prefix, value: f"{prefix}:{value}")}
-    ast_nodes = ast.parse("from __future__ import annotations").body + constants + [nodes[name] for name in names]
+    ast_nodes = (ast.parse("from __future__ import annotations").body + constants
+                 + [nodes[name] for name in names] + [request_handler])
     exec(compile(ast.Module(body=ast_nodes, type_ignores=[]), str(source), "exec"), native)
+    return native
 
+
+def client_and_scheduler(native):
+    client = native["LookupKeyClient"]()
+    client._lookups = {}
+    client._lookup_timeout_s = 5
+    client.discard = lambda req_id: client._lookups.pop(req_id)
+    client.circuit_breaker = SimpleNamespace(allow=lambda: True, record_success=lambda: None,
+                                            record_failure=lambda: None)
+    scheduler = native["MooncakeStoreScheduler"]()
+    scheduler.enable_lookup = True
+    scheduler._lookup_align = lambda: 16
+    scheduler.lookup_async = False
+    scheduler.load_async = False
+    scheduler.load_specs = {}
+    scheduler.client = client
+    return client, scheduler
+
+
+def audit(source: Path) -> dict:
+    native = load_native(source)
     result, encode = native["MooncakeLookupResult"], native["encode_lookup_response"]
     hashes = [b"block-a", b"block-b"]
     requests = []
@@ -97,20 +123,7 @@ def audit(source: Path) -> dict:
     store._k31_hier_exists = hierarchical_error
     hierarchy_failure = encode(store.lookup(32, hashes))
 
-    client = native["LookupKeyClient"]()
-    client._lookups = {}
-    client._lookup_timeout_s = 5
-    client.discard = lambda req_id: client._lookups.pop(req_id)
-    client.circuit_breaker = SimpleNamespace(allow=lambda: True, record_success=lambda: None,
-                                            record_failure=lambda: None)
-    scheduler = native["MooncakeStoreScheduler"]()
-    scheduler.enable_lookup = True
-    scheduler._lookup_align = lambda: 16
-    scheduler.lookup_async = False
-    scheduler.load_async = False
-    scheduler.load_specs = {}
-    scheduler.client = client
-    native["LoadSpec"] = SimpleNamespace
+    client, scheduler = client_and_scheduler(native)
     offer = SimpleNamespace(request_id="fixture", num_tokens=32, block_hashes=hashes)
     timed_out = []
 
