@@ -483,6 +483,21 @@ The follow-up keeps the user's turn alive. Dynamo frees the obsolete peer bookin
 
 The endpoint's request tracker writes the worker once. The first recovery build filled that field before it knew whether the peer would serve, so the report showed the peer even when the user's tokens came from home. Dynamo now records worker and cache attribution after choosing the final route. Lean matched the reported worker and rank to every actual send and checked that cancelled turns had no reported worker. [Tracker comparison](experiments/results/deepseek-v41-affinity-home-tracker.json)
 
+```mermaid
+flowchart LR
+    P[Book the peer while keeping the home binding] --> Q{Queue and cache observations still current?}
+    Q -->|Yes| S[Record the peer and send once]
+    Q -->|No| R[Release the peer booking]
+    R --> C{Client still waiting?}
+    C -->|No| X[End before sending]
+    C -->|Yes| H[Admit at the original ranked home]
+    H --> V{Home booking and session still current?}
+    V -->|Yes| D[Record home and send once]
+    V -->|No| X
+```
+
+**Try it.** Copy the inner `receipt` from the tracker comparison. In a recovered case, change `tracked` from `[1, 0]` to `[2, 0]` and keep `sent` as `[[1, 0]]`. Run `dyno-lean check-affinity-home-tracking` on the copy. The checker rejects the same mismatch that the old serving path produced.
+
 The HTTP test then repeated with the new wheels and stable queues. Median first-token time stayed at **about 4.65 seconds with hard affinity and 23.3 milliseconds with the override** in the CPU Mocker setup. All four paired improvements cleared the **19.2 ms** largest difference between stock repeats. This checks that the new guard still allows the intended move when the peer remains idle until the returning turn books it. [Checked HTTP rerun](experiments/results/deepseek-v41-affinity-http-fenced-cpu.json)
 
 ## TensorRT-LLM and Vera Rubin

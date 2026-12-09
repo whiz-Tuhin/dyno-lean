@@ -3,7 +3,7 @@
   "receipt": {
     "kind": "native-affinity-home-tracking",
     "schemaVersion": 1,
-    "trackerPatchSha256": "10af05a6aeaf746aac3936b0cf0a68eb1918cf4158875a5214b4028cbe7c26ab",
+    "trackerPatchSha256": "49cc67d46e4419670d896c327315d9969c5c0dfe438193fe95b7ad347caa96b0",
     "previousSend": [
       1,
       0

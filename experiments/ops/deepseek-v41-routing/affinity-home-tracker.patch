@@ -47,10 +47,19 @@ diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routin
          self.dispatch_selection(
              request,
              selection,
-@@ -606,12 +613,26 @@
-         cleanup: KvRequestCleanup,
-         budget: &CleanupBudget,
-     ) -> Result<RequestGuard, Error> {
+@@ -598,7 +605,23 @@
+
+     /// Move a plan's booking into a [`RequestGuard`] and record the routing
+     /// decision for `phase`.
++    #[cfg(test)]
+     pub(super) async fn track_planned_selection(
++        &self,
++        request: &SingleIn<PreprocessedRequest>,
++        selection: &mut WorkerSelection,
++        phase: RequestPhase,
++        cleanup: KvRequestCleanup,
++        budget: &CleanupBudget,
++    ) -> Result<RequestGuard, Error> {
 +        let guard = self
 +            .prepare_planned_selection(request, selection, phase, cleanup, budget)
 +            .await?;
@@ -59,15 +68,10 @@ diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routin
 +    }
 +
 +    async fn prepare_planned_selection(
-+        &self,
-+        request: &SingleIn<PreprocessedRequest>,
-+        selection: &mut WorkerSelection,
-+        phase: RequestPhase,
-+        cleanup: KvRequestCleanup,
-+        budget: &CleanupBudget,
-+    ) -> Result<RequestGuard, Error> {
-         let context_id = request.context().id().to_string();
-         let staged_kv = StagedKv::for_request(request.content());
+         &self,
+         request: &SingleIn<PreprocessedRequest>,
+         selection: &mut WorkerSelection,
+@@ -611,7 +634,6 @@
          let request_context = request.context().clone();
          let routing_parts = RoutingRequestParts::new(request);
          let chooser = self.kv_router();
@@ -75,7 +79,7 @@ diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routin
          let selected_worker = selection.worker;
          let kv_route = selection
              .max_raw_cached_tokens
-@@ -693,25 +714,6 @@
+@@ -693,25 +715,6 @@
                  }
              }
 
@@ -101,7 +105,7 @@ diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routin
              Ok(())
          }
          .await;
-@@ -721,6 +723,37 @@
+@@ -721,6 +724,37 @@
              return Err(error);
          }
          Ok(guard)

@@ -136,6 +136,8 @@ Join the scheduler's two attempt IDs and the worker's one send to the original o
 
 The first recovery build still reported the provisional peer as the worker on a turn actually served by home. The tracker records the first worker and cache observation only once. The corrected path records those fields after the dispatch target is final. All six recovered turns then reported the same worker and rank as the backend send, and the two cancelled turns had no worker attribution. The ARM64 build packet includes this change. [Tracker regression and Lean verdict](results/deepseek-v41-affinity-home-tracker.json)
 
+The final build passed the wheel startup controls and the order-balanced HTTP test with stable queues. Across four x86 CPU Mocker pairs, median first-token time was **4,650.3 ms with hard affinity and 22.7 ms with the override**. All four contrasts exceeded the largest stock repeat difference of **3.33 ms**. This serving check uses prescribed outputs and an artificial queue. The ARM64 build and the matched GPU study remain separate gates. [Final wheel and HTTP receipt](results/deepseek-v41-affinity-home-recovery-http-cpu.json)
+
 The rebuilt x86 wheels passed startup and the same HTTP crossover with the load check enabled. For the prescribed queue and output, median first-token time moved from **4,647.3 ms to 23.3 ms** and the next turn still used home. All 7,994 files in the sealed ARM64 source manifest matched the x86 source tree byte for byte. The ARM64 build and natural-output qualification still need the GPU hardware. [Matched HTTP and wheel receipts](results/deepseek-v41-affinity-http-fenced-cpu.json)
 
 ### Current AgentPerf v2 scoring inputs
