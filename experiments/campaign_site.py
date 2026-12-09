@@ -1557,6 +1557,23 @@ def snapshot(state: Path) -> dict:
             race.update(recorded_receipt(reset_wire_name))
         hardware_checks.append({"title": "Idle vLLM prefix reset through the native Dynamo event path", "status": detail,
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(reset_wire_name)})
+    reset_scheduler_name = "deepseek-v41-affinity-native-reset-scheduler.json"
+    reset_scheduler = read(campaign_dashboard.RESULTS / reset_scheduler_name)
+    reset_verdict = reset_scheduler.get("leanVerdict", {})
+    if (reset_scheduler.get("kind") == "affinity-native-reset-scheduler-qualification"
+            and reset_verdict.get("status") == "accepted"
+            and reset_verdict.get("details", {}).get("schedulerContractCases") == 10):
+        details = reset_verdict["details"]
+        observed = [ns / 1e6 for ns in details["flushObservedNs"]]
+        detail = (f"Isolated vLLM scheduler patch cleared stale router matches in {min(observed):.1f}–"
+                  f"{max(observed):.1f} ms · stock retained the match for at least "
+                  f"{details['stockStaleForAtLeastNs'] / 1e6:.0f} ms · CPU source crossover and 10 Lean-checked reset cases")
+        race = next((row for row in hardware_checks if row.get("title") == "DeepSeek late affinity dispatch race"), None)
+        if race is not None:
+            race["status"] += " · " + detail
+            race.update(recorded_receipt(reset_scheduler_name))
+        hardware_checks.append({"title": "Idle vLLM prefix clear from the scheduler source", "status": detail,
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(reset_scheduler_name)})
     home_tracking_receipt = "deepseek-v41-affinity-home-tracker.json"
     home_tracking = read(campaign_dashboard.RESULTS / home_tracking_receipt).get("leanVerdict", {})
     if home_tracking.get("reason") == "home_recovery_reports_the_worker_that_served" and home_tracking.get("status") == "accepted":

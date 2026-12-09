@@ -77,6 +77,7 @@ AREA_PRIORITY = {
                 "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
                 "glm-prefill-pool-timing-qualification",
                 "deepseek-v41-affinity-engine-cache-clear", "deepseek-v41-affinity-native-reset-wire",
+                "deepseek-v41-affinity-native-reset-scheduler",
                 "deepseek-v41-affinity-engine-prefix",
                 "deepseek-v41-affinity-engine-peer-pressure",
                 "deepseek-v41-affinity-engine-bridge",
@@ -245,6 +246,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-v41-affinity-engine-prefix.json",
         "deepseek-v41-affinity-engine-cache-clear.json",
         "deepseek-v41-affinity-native-reset-wire.json",
+        "deepseek-v41-affinity-native-reset-scheduler.json",
         "deepseek-v41-affinity-transport-tcp-delivery.json", "deepseek-v41-affinity-transport-fence.json",
         "deepseek-v41-affinity-transport-fence-http-cpu.json",
         "deepseek-v41-affinity-home-recovery.json",
@@ -495,6 +497,9 @@ def receipt_summary(path: Path) -> dict:
         summary.update(engineScope=record["scope"], negativeControls=record["negativeControls"],
                        wireTrials=[{"cpus": trial["receipt"]["cpus"], **trial["leanVerdict"]["details"]}
                                    for trial in record["trials"]])
+    if record.get("kind") == "affinity-native-reset-scheduler-qualification":
+        summary.update(engineScope=record["scope"], leanVerdict=record["leanVerdict"]["details"],
+                       cpus=record["receipt"]["cpus"], negativeControls=record["negativeControls"])
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
                        workspaceFixtureVerdict=record.get("workspaceFixtureVerdict"),

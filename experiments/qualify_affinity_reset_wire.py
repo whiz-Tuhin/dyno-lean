@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic_ns, time
+from types import SimpleNamespace
 
 from .qualify_affinity_engine import ENGINE_VERSION, engine_for_fixture
 from .qualify_deepseek_affinity_transport import digest
@@ -24,6 +25,50 @@ IDLE_NS = 300_000_000
 STOCK = "stock"
 CANDIDATE = "flush-after-reset"
 ORDER = (STOCK, CANDIDATE, CANDIDATE, STOCK)
+
+
+def scheduler_contract() -> dict:
+    from vllm.distributed.kv_events import BlockRemoved
+    from vllm.v1.core.block_pool import BlockPool
+    from vllm.v1.core.sched.scheduler import Scheduler
+
+    def event_names(events):
+        return [type(event).__name__ for event in events]
+
+    def capture(case, *, held=False, connector=None, enabled=True):
+        pool = BlockPool(8, enable_caching=True, hash_block_size=BLOCK_SIZE,
+                         enable_kv_cache_events=enabled)
+        if held:
+            pool.get_new_blocks(1)
+        if enabled:
+            # Simulate a removal already waiting for the next scheduler step.
+            pool.kv_event_queue.append(BlockRemoved(block_hashes=[19], medium="GPU"))
+        batches = []
+        state = SimpleNamespace(kv_cache_manager=pool, aux_output_connector=None,
+                                connector=connector, log_stats=False,
+                                kv_event_publisher=SimpleNamespace(publish=batches.append))
+        state.reset_connector_cache = lambda: Scheduler.reset_connector_cache(state)
+        result = failure = None
+        try:
+            result = Scheduler.reset_prefix_cache(state, reset_connector=connector is not None)
+        except RuntimeError as error:
+            if str(error) != "fixture connector reset error":
+                raise
+            failure = str(error)
+        return {"case": case, "returned": result, "error": failure,
+                "publishedBatches": [event_names(batch.events) for batch in batches],
+                "pending": event_names(pool.take_events())}
+
+    def connector_raises():
+        raise RuntimeError("fixture connector reset error")
+
+    return {"resetSourceSha256": digest(Path(inspect.getfile(Scheduler))), "cases": [
+        capture("held-local", held=True),
+        capture("local-success"),
+        capture("connector-refused", connector=SimpleNamespace(reset_cache=lambda: False)),
+        capture("connector-raised", connector=SimpleNamespace(reset_cache=connector_raises)),
+        capture("events-disabled", enabled=False),
+    ]}
 
 
 async def collect_wire(socket, records: list[dict]) -> None:
@@ -45,7 +90,7 @@ async def collect_wire(socket, records: list[dict]) -> None:
                         "payloadSha256": sha256(payload).hexdigest(), "payloadBase64": b64encode(payload).decode()})
 
 
-async def run_case(arm, index, model, router, worker_id, tap, wire):
+async def run_case(arm, index, model, router, worker_id, tap, wire, *, fixture_flush: bool):
     from vllm.distributed.kv_events import AllBlocksCleared, KVEventBatch
 
     async def overlap(tokens):
@@ -88,11 +133,11 @@ async def run_case(arm, index, model, router, worker_id, tap, wire):
     wire_start = len(wire)
     warm_match = await overlap(prompt)
     reset_begin = monotonic_ns()
-    if not model.engine.reset_prefix_cache():
+    if not model.engine.reset_prefix_cache(reset_connector=not fixture_flush):
         raise RuntimeError("the quiescent vLLM prefix cache reset failed")
     reset_returned = monotonic_ns()
     flushed_tags = []
-    if arm == CANDIDATE:
+    if arm == CANDIDATE and fixture_flush:
         # The probe's only behavior change. Use the same FIFO queue and native
         # publisher as the regular scheduler step, immediately after reset.
         pending = scheduler.kv_cache_manager.take_events()
@@ -129,13 +174,14 @@ async def run_case(arm, index, model, router, worker_id, tap, wire):
             "seedWire": wire[seed_start:wire_start], "wire": boundaries, "warm": warmed, "cold": cold}
 
 
-async def run(directory: Path) -> dict:
+async def run(directory: Path, *, native_arm: str | None, case_index: int | None) -> dict:
     from dynamo import _core
     from dynamo.llm import (KvEventPublisher, KvRouter, KvRouterConfig, ModelInput,
                             ModelRuntimeConfig, ModelType, WorkerType, register_model)
     from dynamo.runtime import DistributedRuntime
     from vllm.config import KVEventsConfig
     from vllm.distributed.kv_events import ZmqEventPublisher
+    from vllm.v1.core.sched.scheduler import Scheduler
     import zmq
     import zmq.asyncio
 
@@ -150,6 +196,8 @@ async def run(directory: Path) -> dict:
         scheduler = model.engine.engine_core.engine_core.scheduler
         if not isinstance(scheduler.kv_event_publisher, ZmqEventPublisher):
             raise ValueError("the engine must own the actual vLLM ZMQ publisher")
+        if native_arm and type(scheduler).reset_prefix_cache is not Scheduler.reset_prefix_cache:
+            raise ValueError("the native arm must use Scheduler.reset_prefix_cache")
         endpoint = runtime.endpoint("affinity_reset.worker.generate")
         await endpoint.register_endpoint_instance()
         config = ModelRuntimeConfig()
@@ -166,11 +214,15 @@ async def run(directory: Path) -> dict:
             await asyncio.sleep(0.25)
             wire = []
             worker_id = endpoint.connection_id()
-            rows = [await run_case(arm, index, model, router, worker_id, tap, wire)
-                    for index, arm in enumerate(ORDER)]
+            cases = ((case_index, native_arm),) if native_arm else enumerate(ORDER)
+            rows = [await run_case(arm, index, model, router, worker_id, tap, wire, fixture_flush=native_arm is None)
+                    for index, arm in cases]
             return {"schemaVersion": 1, "kind": "affinity-native-reset-wire", "blockSize": BLOCK_SIZE,
                     "idleNs": IDLE_NS, "cpus": cpus,
                     "engineVersion": version("vllm"), "engineExpectedVersion": ENGINE_VERSION,
+                    "resetMode": "scheduler" if native_arm else "fixture", "caseIndex": case_index,
+                    "resetSourceSha256": digest(Path(inspect.getfile(Scheduler))),
+                    "connectorResetRequested": native_arm is not None,
                     "dynamoNativeCoreSha256": digest(Path(_core.__file__)), "engineSources": model.sources,
                     "publisherSha256": digest(Path(inspect.getfile(ZmqEventPublisher))), "rows": rows}
     finally:
@@ -184,12 +236,24 @@ async def run(directory: Path) -> dict:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--native-arm", choices=(STOCK, CANDIDATE))
+    parser.add_argument("--case-index", type=int, choices=range(len(ORDER)))
+    parser.add_argument("--scheduler-contract", action="store_true")
     args = parser.parse_args()
+    if args.scheduler_contract and (args.native_arm or args.case_index is not None):
+        parser.error("scheduler contract controls run independently of the wire comparison")
+    if (args.native_arm is None) != (args.case_index is None):
+        parser.error("provide both --native-arm and --case-index for a scheduler-source trial")
+    if args.native_arm and args.native_arm != ORDER[args.case_index]:
+        parser.error("--native-arm must match the declared ABBA order")
     os.environ.update(VLLM_ENABLE_V1_MULTIPROCESSING="0", VLLM_KV_EVENTS_USE_INT_BLOCK_HASHES="1",
                       HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", DYN_ROUTER_MIN_INITIAL_WORKERS="0",
                       DYN_TCP_RPC_HOST="127.0.0.1", DYN_EVENT_PLANE_HOST="127.0.0.1")
-    with TemporaryDirectory(prefix="dyno-reset-wire-") as directory:
-        receipt = asyncio.run(run(Path(directory)))
+    if args.scheduler_contract:
+        receipt = scheduler_contract()
+    else:
+        with TemporaryDirectory(prefix="dyno-reset-wire-") as directory:
+            receipt = asyncio.run(run(Path(directory), native_arm=args.native_arm, case_index=args.case_index))
     args.output.write_text(json.dumps(receipt, indent=2) + "\n")
 
 

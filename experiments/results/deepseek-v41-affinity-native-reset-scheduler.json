@@ -1,0 +1,2134 @@
+{
+  "schemaVersion": 1,
+  "kind": "affinity-native-reset-scheduler-qualification",
+  "scope": "Four fresh x86 CPU vLLM workers in ABBA order, one at a time, through the native Dynamo event path",
+  "inputFiles": [
+    {
+      "file": "sealed-0.json",
+      "sha256": "c45e97893a465bbdae2df35f0bec9da86f8bc8cadd5b7176b368af9243b7e26e",
+      "engineSources": {
+        "engine": "790a04490c2951c4029b1b7c2da885a7616b51dc3a9c35904580a79837545d57",
+        "scheduler": "47bfad3edfacb0733a27031b6e69832288ac056cf78faa6f04fd1b85787efbc1",
+        "executor": "3cb039b80fe9b03dc1122f93c1f8a4098ef1355104b317ff6df25358f4349494",
+        "cacheManager": "bd9bf46a2101f9368d4941867415a239d18d95e0b956f82f885ce25e10e69f3b"
+      }
+    },
+    {
+      "file": "sealed-1.json",
+      "sha256": "61bd5edad3ae10beb49706578998a1db4c56b54aace64f2120c2992dcc6971c1",
+      "engineSources": {
+        "engine": "790a04490c2951c4029b1b7c2da885a7616b51dc3a9c35904580a79837545d57",
+        "scheduler": "9ca9593837244662a18708f43171ff88e1e608e4c05b4a572aea106b8a445a07",
+        "executor": "3cb039b80fe9b03dc1122f93c1f8a4098ef1355104b317ff6df25358f4349494",
+        "cacheManager": "bd9bf46a2101f9368d4941867415a239d18d95e0b956f82f885ce25e10e69f3b"
+      }
+    },
+    {
+      "file": "sealed-2.json",
+      "sha256": "1bb5c8c6de0e5a6d66109e20b8b88c7e38a907856d45c73b84f3238f2f254f95",
+      "engineSources": {
+        "engine": "790a04490c2951c4029b1b7c2da885a7616b51dc3a9c35904580a79837545d57",
+        "scheduler": "9ca9593837244662a18708f43171ff88e1e608e4c05b4a572aea106b8a445a07",
+        "executor": "3cb039b80fe9b03dc1122f93c1f8a4098ef1355104b317ff6df25358f4349494",
+        "cacheManager": "bd9bf46a2101f9368d4941867415a239d18d95e0b956f82f885ce25e10e69f3b"
+      }
+    },
+    {
+      "file": "sealed-3.json",
+      "sha256": "8d7224f0e94633a0da7e6f8589748194ca076bd9fea40e99dfe84bca5795ceaf",
+      "engineSources": {
+        "engine": "790a04490c2951c4029b1b7c2da885a7616b51dc3a9c35904580a79837545d57",
+        "scheduler": "47bfad3edfacb0733a27031b6e69832288ac056cf78faa6f04fd1b85787efbc1",
+        "executor": "3cb039b80fe9b03dc1122f93c1f8a4098ef1355104b317ff6df25358f4349494",
+        "cacheManager": "bd9bf46a2101f9368d4941867415a239d18d95e0b956f82f885ce25e10e69f3b"
+      }
+    },
+    {
+      "file": "stock-contract.json",
+      "sha256": "e02c92714abd7af784e6bfdf34f48481b2b51bc40484d96b1227970340569813"
+    },
+    {
+      "file": "patched-contract.json",
+      "sha256": "7cbea8daa519a8e2de926602ceeaf82b6afda3340366aee7ef7d099427b29db2"
+    }
+  ],
+  "leanVerdict": {
+    "details": {
+      "coldIssuedTokens": 33,
+      "flushObservedNs": [
+        6009183,
+        5549646
+      ],
+      "runs": 4,
+      "schedulerContractCases": 10,
+      "stockStaleForAtLeastNs": 300000000,
+      "warmReusedTokens": 32
+    },
+    "reason": "stock_reset_waits_for_a_step_while_immediate_flush_reaches_the_router_idle",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "negativeControls": {
+    "stockSourceLabeledAsPatched": "reset_wire_source_or_worker_does_not_match_the_arm",
+    "refusedLocalResetPublishesClear": "scheduler_reset_edge_cases_changed_or_missed_a_local_clear",
+    "connectorFailureHidesLocalClear": "scheduler_reset_edge_cases_changed_or_missed_a_local_clear"
+  },
+  "receipt": {
+    "schemaVersion": 1,
+    "blockSize": 32,
+    "idleNs": 300000000,
+    "cpus": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "engineVersion": "0.30.1rc1.dev493+gac9126e58.cpu",
+    "dynamoNativeCoreSha256": "30c8e1e4ac97152895a36e83ca052e2803c606a961901e497f92f3b872f8f6d2",
+    "publisherSha256": "fc73fe6a4b52b05183a9b7bb7696e3c468f7ec9d7c37ec08f1cbee989298e949",
+    "kind": "affinity-native-reset-scheduler",
+    "rows": [
+      {
+        "arm": "stock",
+        "workerId": 1630763497158240616,
+        "rank": 0,
+        "prompt": [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          23
+        ],
+        "triggerPrompt": [
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90
+        ],
+        "beforeResetBlocks": 1,
+        "resetBeginNs": 134728065544799,
+        "resetReturnedNs": 134728066994461,
+        "flushedTags": [],
+        "idleSamples": [
+          {
+            "atNs": 134728067214913,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728072433837,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728077776518,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728083349250,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728088872413,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728094357930,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728099946735,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728105470091,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728110917401,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728116437615,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728121877796,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728127344253,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728132956955,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728138653120,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728144501772,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728150672639,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728156909301,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728163044715,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728168495643,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728174034282,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728179463326,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728184899011,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728190316400,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728195873068,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728201431445,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728206870347,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728212567594,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728218036021,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728223467822,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728228841990,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728234210217,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728239508639,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728244894940,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728250210110,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728255566892,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728260947431,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728266431476,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728272022785,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728277743327,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728283719131,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728289620303,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728295570144,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728301535856,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728307419767,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728313625712,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728320211603,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728326641325,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728333037805,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728339471480,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728345550955,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728351890073,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728358247814,
+            "blocks": 1
+          },
+          {
+            "atNs": 134728364632170,
+            "blocks": 1
+          }
+        ],
+        "firstZeroNs": null,
+        "idleWireCount": 0,
+        "triggerStartedNs": 134728370023630,
+        "afterTriggerBlocks": 0,
+        "seedWire": [
+          {
+            "cursor": 1,
+            "rank": 0,
+            "capturedNs": 134728065009471,
+            "tags": [
+              "BlockStored"
+            ],
+            "storedTokenIds": [
+              [
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11
+              ]
+            ],
+            "payloadSha256": "4e9637d30b0be307d323b51038596f99f0f2e6178958bce744a29f8cf46caa2c",
+            "payloadBase64": "k8tB2sZKu7EXA5GLpHR5cGWrQmxvY2tTdG9yZWSsYmxvY2tfaGFzaGVzkc86DVsw+VXwA7FwYXJlbnRfYmxvY2tfaGFzaMCpdG9rZW5faWRz3AAgCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwuqYmxvY2tfc2l6ZSCnbG9yYV9pZMCmbWVkaXVto0dQValsb3JhX25hbWXAqmV4dHJhX2tleXORwKlncm91cF9pZHgAsmt2X2NhY2hlX3NwZWNfa2luZK5mdWxsX2F0dGVudGlvbgA="
+          }
+        ],
+        "wire": [
+          {
+            "cursor": 2,
+            "rank": 0,
+            "capturedNs": 134728377855293,
+            "tags": [
+              "AllBlocksCleared",
+              "BlockStored"
+            ],
+            "storedTokenIds": [
+              [
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90
+              ]
+            ],
+            "payloadSha256": "6e9241ed2826c6be654fd62622edd2389dcb160b517e831a556fe0c44c1fede5",
+            "payloadBase64": "k8tB2sZKu8U+UZKBpHR5cGWwQWxsQmxvY2tzQ2xlYXJlZIukdHlwZatCbG9ja1N0b3JlZKxibG9ja19oYXNoZXORzwieDfSnVegwsXBhcmVudF9ibG9ja19oYXNowKl0b2tlbl9pZHPcACBaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWqpibG9ja19zaXplIKdsb3JhX2lkwKZtZWRpdW2jR1BVqWxvcmFfbmFtZcCqZXh0cmFfa2V5c5HAqWdyb3VwX2lkeACya3ZfY2FjaGVfc3BlY19raW5krmZ1bGxfYXR0ZW50aW9uAA=="
+          }
+        ],
+        "warm": {
+          "engineEvents": [
+            {
+              "stage": "enqueue",
+              "atNs": 134728062694567,
+              "pid": 656271,
+              "rank": 0,
+              "offer": "warm-0",
+              "parentAttempt": "warm",
+              "engineRequestId": "warm-0-9afac827",
+              "scheduledTokens": 0
+            },
+            {
+              "stage": "issue",
+              "atNs": 134728062802984,
+              "pid": 656271,
+              "rank": 0,
+              "offer": "warm-0",
+              "parentAttempt": "warm",
+              "engineRequestId": "warm-0-9afac827",
+              "scheduledTokens": 1
+            }
+          ],
+          "completedOffer": "warm-0",
+          "outputTokens": [
+            53,
+            23
+          ],
+          "prefixLookups": [
+            {
+              "engineRequestId": "warm-0-9afac827",
+              "offer": "warm-0",
+              "pid": 656271,
+              "cachedTokens": 32,
+              "blocks": [
+                [
+                  2
+                ]
+              ]
+            }
+          ],
+          "cachedOutputTokens": 32
+        },
+        "cold": {
+          "engineEvents": [
+            {
+              "stage": "enqueue",
+              "atNs": 134728379016274,
+              "pid": 656271,
+              "rank": 0,
+              "offer": "cold-0",
+              "parentAttempt": "cold",
+              "engineRequestId": "cold-0-b00ea508",
+              "scheduledTokens": 0
+            },
+            {
+              "stage": "issue",
+              "atNs": 134728379156311,
+              "pid": 656271,
+              "rank": 0,
+              "offer": "cold-0",
+              "parentAttempt": "cold",
+              "engineRequestId": "cold-0-b00ea508",
+              "scheduledTokens": 33
+            }
+          ],
+          "completedOffer": "cold-0",
+          "outputTokens": [
+            53,
+            23
+          ],
+          "prefixLookups": [
+            {
+              "engineRequestId": "cold-0-b00ea508",
+              "offer": "cold-0",
+              "pid": 656271,
+              "cachedTokens": 0,
+              "blocks": [
+                []
+              ]
+            }
+          ],
+          "cachedOutputTokens": 0
+        },
+        "resetSourceSha256": "47bfad3edfacb0733a27031b6e69832288ac056cf78faa6f04fd1b85787efbc1",
+        "connectorResetRequested": true
+      },
+      {
+        "arm": "flush-after-reset",
+        "workerId": 13746655532928137906,
+        "rank": 0,
+        "prompt": [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          23
+        ],
+        "triggerPrompt": [
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90,
+          90
+        ],
+        "beforeResetBlocks": 1,
+        "resetBeginNs": 134737765814590,
+        "resetReturnedNs": 134737767431680,
+        "flushedTags": [],
+        "idleSamples": [
+          {
+            "atNs": 134737767693614,
+            "blocks": 1
+          },
+          {
+            "atNs": 134737773440863,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737779005149,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737784554685,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737790073355,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737795296253,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737800618881,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737805903354,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737811279762,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737816708358,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737822071215,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737827472094,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737832969001,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737838566505,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737844517990,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737850688371,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737856600072,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737862145776,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737867682788,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737873231458,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737878495265,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737883720999,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737888950330,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737894187736,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737899428458,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737904641151,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737909870513,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737915089203,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737920641206,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737925895984,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737931183519,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737936439854,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737941805259,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737947061469,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737952362090,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737957674313,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737963061169,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737968398599,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737973719835,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737979069131,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737984417310,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737989736741,
+            "blocks": 0
+          },
+          {
+            "atNs": 134737994983643,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738000313403,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738005584945,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738010910046,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738016209497,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738021585353,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738026866225,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738032230228,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738037861982,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738043206537,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738048503507,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738053813485,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738059135665,
+            "blocks": 0
+          },
+          {
+            "atNs": 134738064323306,
+            "blocks": 0
+          }
+        ],
+        "firstZeroNs": 134737773440863,
+        "idleWireCount": 1,
+        "triggerStartedNs": 134738069392865,
+        "afterTriggerBlocks": 0,
+        "seedWire": [
+          {
+            "cursor": 2,
+            "rank": 0,
+            "capturedNs": 134737765375455,
+            "tags": [
+              "BlockStored"
+            ],
+            "storedTokenIds": [
+              [
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11,
+                11
+              ]
+            ],
+            "payloadSha256": "180109e4e821f9d66e0b3a472aa65c4471b34340d22cf8ea2fc5de24ec6ea30b",
+            "payloadBase64": "k8tB2sZKvh3soJGLpHR5cGWrQmxvY2tTdG9yZWSsYmxvY2tfaGFzaGVzkc86DVsw+VXwA7FwYXJlbnRfYmxvY2tfaGFzaMCpdG9rZW5faWRz3AAgCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwuqYmxvY2tfc2l6ZSCnbG9yYV9pZMCmbWVkaXVto0dQValsb3JhX25hbWXAqmV4dHJhX2tleXORwKlncm91cF9pZHgAsmt2X2NhY2hlX3NwZWNfa2luZK5mdWxsX2F0dGVudGlvbgA="
+          }
+        ],
+        "wire": [
+          {
+            "cursor": 3,
+            "rank": 0,
+            "capturedNs": 134737773009876,
+            "tags": [
+              "AllBlocksCleared"
+            ],
+            "storedTokenIds": [],
+            "payloadSha256": "b2641987f2396c255ff29f228661879a58ec1453c0304f3063a4d8d5117f1f03",
+            "payloadBase64": "k8tB2sZKvh5Nd5GBpHR5cGWwQWxsQmxvY2tzQ2xlYXJlZAA="
+          },
+          {
+            "cursor": 4,
+            "rank": 0,
+            "capturedNs": 134738073601044,
+            "tags": [
+              "BlockStored"
+            ],
+            "storedTokenIds": [
+              [
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90,
+                90
+              ]
+            ],
+            "payloadSha256": "98473ea36db11d7982422fd83bfd29134eec8ed286b0521a989d811ef9196a70",
+            "payloadBase64": "k8tB2sZKvjHMW5GLpHR5cGWrQmxvY2tTdG9yZWSsYmxvY2tfaGFzaGVzkc8Ing30p1XoMLFwYXJlbnRfYmxvY2tfaGFzaMCpdG9rZW5faWRz3AAgWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlqqYmxvY2tfc2l6ZSCnbG9yYV9pZMCmbWVkaXVto0dQValsb3JhX25hbWXAqmV4dHJhX2tleXORwKlncm91cF9pZHgAsmt2X2NhY2hlX3NwZWNfa2luZK5mdWxsX2F0dGVudGlvbgA="
+          }
+        ],
+        "warm": {
+          "engineEvents": [
+            {
+              "stage": "enqueue",
+              "atNs": 134737763047848,
+              "pid": 656525,
+              "rank": 0,
+              "offer": "warm-1",
+              "parentAttempt": "warm",
+              "engineRequestId": "warm-1-a6a08139",
+              "scheduledTokens": 0
+            },
+            {
+              "stage": "issue",
+              "atNs": 134737763151604,
+              "pid": 656525,
+              "rank": 0,
+              "offer": "warm-1",
+              "parentAttempt": "warm",
+              "engineRequestId": "warm-1-a6a08139",
+              "scheduledTokens": 1
+            }
+          ],
+          "completedOffer": "warm-1",
+          "outputTokens": [
+            53,
+            23
+          ],
+          "prefixLookups": [
+            {
+              "engineRequestId": "warm-1-a6a08139",
+              "offer": "warm-1",
+              "pid": 656525,
+              "cachedTokens": 32,
+              "blocks": [
+                [
+                  2
+                ]
+              ]
+            }
+          ],
+          "cachedOutputTokens": 32
+        },
+        "cold": {
+          "engineEvents": [
+            {
+              "stage": "enqueue",
+              "atNs": 134738074544831,
+              "pid": 656525,
+              "rank": 0,
+              "offer": "cold-1",
+              "parentAttempt": "cold",
+              "engineRequestId": "cold-1-b482ef40",
+              "scheduledTokens": 0
+            },
+            {
+              "stage": "issue",
+              "atNs": 134738074658747,
+              "pid": 656525,
+              "rank": 0,
+              "offer": "cold-1",
+              "parentAttempt": "cold",
+              "engineRequestId": "cold-1-b482ef40",
+              "scheduledTokens": 33
+            }
+          ],
+          "completedOffer": "cold-1",
+          "outputTokens": [
+            53,
+            23
+          ],
+          "prefixLookups": [
+            {
+              "engineRequestId": "cold-1-b482ef40",
+              "offer": "cold-1",
+              "pid": 656525,
+              "cachedTokens": 0,
+              "blocks": [
+                []
+              ]
+            }
+          ],
+          "cachedOutputTokens": 0
+        },
+        "resetSourceSha256": "9ca9593837244662a18708f43171ff88e1e608e4c05b4a572aea106b8a445a07",
+        "connectorResetRequested": true
+      },
+      {
+        "arm": "flush-after-reset",
+        "workerId": 3676905125618877791,
+        "rank": 0,
+        "prompt": [
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          23
+        ],
+        "triggerPrompt": [
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91
+        ],
+        "beforeResetBlocks": 1,
+        "resetBeginNs": 134747214506927,
+        "resetReturnedNs": 134747216098022,
+        "flushedTags": [],
+        "idleSamples": [
+          {
+            "atNs": 134747216322269,
+            "blocks": 1
+          },
+          {
+            "atNs": 134747221647668,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747226984270,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747232243916,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747237585577,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747242908312,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747248296687,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747253773517,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747259299562,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747265159498,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747271047295,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747277042023,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747283146548,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747289153840,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747294560623,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747299902729,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747305238855,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747310768087,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747316369739,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747321997955,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747327873648,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747333785538,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747339830901,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747345991111,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747352371669,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747358773269,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747365117250,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747371487953,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747377798108,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747383998132,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747390090084,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747396095558,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747402066510,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747408127159,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747414191258,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747420253875,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747426348313,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747432409717,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747438514513,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747444589637,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747450752269,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747456841219,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747462992612,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747468416985,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747473799302,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747479203847,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747484533131,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747490047583,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747495676177,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747501496967,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747507247837,
+            "blocks": 0
+          },
+          {
+            "atNs": 134747513240817,
+            "blocks": 0
+          }
+        ],
+        "firstZeroNs": 134747221647668,
+        "idleWireCount": 1,
+        "triggerStartedNs": 134747518372126,
+        "afterTriggerBlocks": 0,
+        "seedWire": [
+          {
+            "cursor": 2,
+            "rank": 0,
+            "capturedNs": 134747214087696,
+            "tags": [
+              "BlockStored"
+            ],
+            "storedTokenIds": [
+              [
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12
+              ]
+            ],
+            "payloadSha256": "04fb3b0f3f49eba86a3b2ae433c3514096a9291decf779e43e32aca573fac900",
+            "payloadBase64": "k8tB2sZKwHqp45GLpHR5cGWrQmxvY2tTdG9yZWSsYmxvY2tfaGFzaGVzkc8hOK7/Ly1HsrFwYXJlbnRfYmxvY2tfaGFzaMCpdG9rZW5faWRz3AAgDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAyqYmxvY2tfc2l6ZSCnbG9yYV9pZMCmbWVkaXVto0dQValsb3JhX25hbWXAqmV4dHJhX2tleXORwKlncm91cF9pZHgAsmt2X2NhY2hlX3NwZWNfa2luZK5mdWxsX2F0dGVudGlvbgA="
+          }
+        ],
+        "wire": [
+          {
+            "cursor": 3,
+            "rank": 0,
+            "capturedNs": 134747221463225,
+            "tags": [
+              "AllBlocksCleared"
+            ],
+            "storedTokenIds": [],
+            "payloadSha256": "c2cc969505241a1962cbf8375f5331a84a11df0694d74ef7f53f2ac864f5ac7c",
+            "payloadBase64": "k8tB2sZKwHsEfJGBpHR5cGWwQWxsQmxvY2tzQ2xlYXJlZAA="
+          },
+          {
+            "cursor": 4,
+            "rank": 0,
+            "capturedNs": 134747527047223,
+            "tags": [
+              "BlockStored"
+            ],
+            "storedTokenIds": [
+              [
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91
+              ]
+            ],
+            "payloadSha256": "7ea2a4b94d9d43c7ea5a9d7eadeb8ae85e9af280c4138bfe3759e99d110fe65c",
+            "payloadBase64": "k8tB2sZKwI7EtZGLpHR5cGWrQmxvY2tTdG9yZWSsYmxvY2tfaGFzaGVzkc8iDl9ljtzCTbFwYXJlbnRfYmxvY2tfaGFzaMCpdG9rZW5faWRz3AAgW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1uqYmxvY2tfc2l6ZSCnbG9yYV9pZMCmbWVkaXVto0dQValsb3JhX25hbWXAqmV4dHJhX2tleXORwKlncm91cF9pZHgAsmt2X2NhY2hlX3NwZWNfa2luZK5mdWxsX2F0dGVudGlvbgA="
+          }
+        ],
+        "warm": {
+          "engineEvents": [
+            {
+              "stage": "enqueue",
+              "atNs": 134747211927981,
+              "pid": 656661,
+              "rank": 0,
+              "offer": "warm-2",
+              "parentAttempt": "warm",
+              "engineRequestId": "warm-2-a3df03b8",
+              "scheduledTokens": 0
+            },
+            {
+              "stage": "issue",
+              "atNs": 134747212031301,
+              "pid": 656661,
+              "rank": 0,
+              "offer": "warm-2",
+              "parentAttempt": "warm",
+              "engineRequestId": "warm-2-a3df03b8",
+              "scheduledTokens": 1
+            }
+          ],
+          "completedOffer": "warm-2",
+          "outputTokens": [
+            53,
+            23
+          ],
+          "prefixLookups": [
+            {
+              "engineRequestId": "warm-2-a3df03b8",
+              "offer": "warm-2",
+              "pid": 656661,
+              "cachedTokens": 32,
+              "blocks": [
+                [
+                  2
+                ]
+              ]
+            }
+          ],
+          "cachedOutputTokens": 32
+        },
+        "cold": {
+          "engineEvents": [
+            {
+              "stage": "enqueue",
+              "atNs": 134747527923045,
+              "pid": 656661,
+              "rank": 0,
+              "offer": "cold-2",
+              "parentAttempt": "cold",
+              "engineRequestId": "cold-2-86daae1c",
+              "scheduledTokens": 0
+            },
+            {
+              "stage": "issue",
+              "atNs": 134747528035584,
+              "pid": 656661,
+              "rank": 0,
+              "offer": "cold-2",
+              "parentAttempt": "cold",
+              "engineRequestId": "cold-2-86daae1c",
+              "scheduledTokens": 33
+            }
+          ],
+          "completedOffer": "cold-2",
+          "outputTokens": [
+            53,
+            23
+          ],
+          "prefixLookups": [
+            {
+              "engineRequestId": "cold-2-86daae1c",
+              "offer": "cold-2",
+              "pid": 656661,
+              "cachedTokens": 0,
+              "blocks": [
+                []
+              ]
+            }
+          ],
+          "cachedOutputTokens": 0
+        },
+        "resetSourceSha256": "9ca9593837244662a18708f43171ff88e1e608e4c05b4a572aea106b8a445a07",
+        "connectorResetRequested": true
+      },
+      {
+        "arm": "stock",
+        "workerId": 11594507309806041573,
+        "rank": 0,
+        "prompt": [
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          12,
+          23
+        ],
+        "triggerPrompt": [
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91,
+          91
+        ],
+        "beforeResetBlocks": 1,
+        "resetBeginNs": 134756741870638,
+        "resetReturnedNs": 134756743230337,
+        "flushedTags": [],
+        "idleSamples": [
+          {
+            "atNs": 134756743409545,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756748659174,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756753890434,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756759231828,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756764616401,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756770226604,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756775885172,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756781797776,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756787998537,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756794322314,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756800893099,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756807609751,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756814219264,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756820717382,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756827486065,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756834189668,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756840739528,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756847319041,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756853869998,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756860590235,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756867227380,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756873791710,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756880348213,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756887093820,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756893767788,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756900400884,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756906901778,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756913489983,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756920028891,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756926487472,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756933134714,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756939725856,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756946338339,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756952823655,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756959428891,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756966308337,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756972920902,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756979435745,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756985984551,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756992560794,
+            "blocks": 1
+          },
+          {
+            "atNs": 134756998704638,
+            "blocks": 1
+          },
+          {
+            "atNs": 134757004667224,
+            "blocks": 1
+          },
+          {
+            "atNs": 134757010954014,
+            "blocks": 1
+          },
+          {
+            "atNs": 134757017614641,
+            "blocks": 1
+          },
+          {
+            "atNs": 134757024415158,
+            "blocks": 1
+          },
+          {
+            "atNs": 134757030859763,
+            "blocks": 1
+          },
+          {
+            "atNs": 134757037417897,
+            "blocks": 1
+          },
+          {
+            "atNs": 134757043983141,
+            "blocks": 1
+          }
+        ],
+        "firstZeroNs": null,
+        "idleWireCount": 0,
+        "triggerStartedNs": 134757049327495,
+        "afterTriggerBlocks": 0,
+        "seedWire": [
+          {
+            "cursor": 1,
+            "rank": 0,
+            "capturedNs": 134756741316541,
+            "tags": [
+              "BlockStored"
+            ],
+            "storedTokenIds": [
+              [
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12,
+                12
+              ]
+            ],
+            "payloadSha256": "16fb66e0db61e670c83bd53f53f9452de64fdf32798aea8d8388f8589b883582",
+            "payloadBase64": "k8tB2sZKwtxiJ5GLpHR5cGWrQmxvY2tTdG9yZWSsYmxvY2tfaGFzaGVzkc8hOK7/Ly1HsrFwYXJlbnRfYmxvY2tfaGFzaMCpdG9rZW5faWRz3AAgDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAyqYmxvY2tfc2l6ZSCnbG9yYV9pZMCmbWVkaXVto0dQValsb3JhX25hbWXAqmV4dHJhX2tleXORwKlncm91cF9pZHgAsmt2X2NhY2hlX3NwZWNfa2luZK5mdWxsX2F0dGVudGlvbgA="
+          }
+        ],
+        "wire": [
+          {
+            "cursor": 2,
+            "rank": 0,
+            "capturedNs": 134757057244213,
+            "tags": [
+              "AllBlocksCleared",
+              "BlockStored"
+            ],
+            "storedTokenIds": [
+              [
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91,
+                91
+              ]
+            ],
+            "payloadSha256": "81ff190e2cf76cc127d15eec909d15c10668309d4aeb7e03cc7e8be0bd532283",
+            "payloadBase64": "k8tB2sZKwvC0bZKBpHR5cGWwQWxsQmxvY2tzQ2xlYXJlZIukdHlwZatCbG9ja1N0b3JlZKxibG9ja19oYXNoZXORzyIOX2WO3MJNsXBhcmVudF9ibG9ja19oYXNowKl0b2tlbl9pZHPcACBbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW6pibG9ja19zaXplIKdsb3JhX2lkwKZtZWRpdW2jR1BVqWxvcmFfbmFtZcCqZXh0cmFfa2V5c5HAqWdyb3VwX2lkeACya3ZfY2FjaGVfc3BlY19raW5krmZ1bGxfYXR0ZW50aW9uAA=="
+          }
+        ],
+        "warm": {
+          "engineEvents": [
+            {
+              "stage": "enqueue",
+              "atNs": 134756738974054,
+              "pid": 656788,
+              "rank": 0,
+              "offer": "warm-3",
+              "parentAttempt": "warm",
+              "engineRequestId": "warm-3-a4267a95",
+              "scheduledTokens": 0
+            },
+            {
+              "stage": "issue",
+              "atNs": 134756739082813,
+              "pid": 656788,
+              "rank": 0,
+              "offer": "warm-3",
+              "parentAttempt": "warm",
+              "engineRequestId": "warm-3-a4267a95",
+              "scheduledTokens": 1
+            }
+          ],
+          "completedOffer": "warm-3",
+          "outputTokens": [
+            53,
+            23
+          ],
+          "prefixLookups": [
+            {
+              "engineRequestId": "warm-3-a4267a95",
+              "offer": "warm-3",
+              "pid": 656788,
+              "cachedTokens": 32,
+              "blocks": [
+                [
+                  2
+                ]
+              ]
+            }
+          ],
+          "cachedOutputTokens": 32
+        },
+        "cold": {
+          "engineEvents": [
+            {
+              "stage": "enqueue",
+              "atNs": 134757063563713,
+              "pid": 656788,
+              "rank": 0,
+              "offer": "cold-3",
+              "parentAttempt": "cold",
+              "engineRequestId": "cold-3-b13a9706",
+              "scheduledTokens": 0
+            },
+            {
+              "stage": "issue",
+              "atNs": 134757063684063,
+              "pid": 656788,
+              "rank": 0,
+              "offer": "cold-3",
+              "parentAttempt": "cold",
+              "engineRequestId": "cold-3-b13a9706",
+              "scheduledTokens": 33
+            }
+          ],
+          "completedOffer": "cold-3",
+          "outputTokens": [
+            53,
+            23
+          ],
+          "prefixLookups": [
+            {
+              "engineRequestId": "cold-3-b13a9706",
+              "offer": "cold-3",
+              "pid": 656788,
+              "cachedTokens": 0,
+              "blocks": [
+                []
+              ]
+            }
+          ],
+          "cachedOutputTokens": 0
+        },
+        "resetSourceSha256": "47bfad3edfacb0733a27031b6e69832288ac056cf78faa6f04fd1b85787efbc1",
+        "connectorResetRequested": true
+      }
+    ],
+    "schedulerContracts": [
+      {
+        "resetSourceSha256": "47bfad3edfacb0733a27031b6e69832288ac056cf78faa6f04fd1b85787efbc1",
+        "cases": [
+          {
+            "case": "held-local",
+            "returned": false,
+            "error": null,
+            "publishedBatches": [],
+            "pending": [
+              "BlockRemoved"
+            ]
+          },
+          {
+            "case": "local-success",
+            "returned": true,
+            "error": null,
+            "publishedBatches": [],
+            "pending": [
+              "BlockRemoved",
+              "AllBlocksCleared"
+            ]
+          },
+          {
+            "case": "connector-refused",
+            "returned": false,
+            "error": null,
+            "publishedBatches": [],
+            "pending": [
+              "BlockRemoved",
+              "AllBlocksCleared"
+            ]
+          },
+          {
+            "case": "connector-raised",
+            "returned": null,
+            "error": "fixture connector reset error",
+            "publishedBatches": [],
+            "pending": [
+              "BlockRemoved",
+              "AllBlocksCleared"
+            ]
+          },
+          {
+            "case": "events-disabled",
+            "returned": true,
+            "error": null,
+            "publishedBatches": [],
+            "pending": []
+          }
+        ]
+      },
+      {
+        "resetSourceSha256": "9ca9593837244662a18708f43171ff88e1e608e4c05b4a572aea106b8a445a07",
+        "cases": [
+          {
+            "case": "held-local",
+            "returned": false,
+            "error": null,
+            "publishedBatches": [],
+            "pending": [
+              "BlockRemoved"
+            ]
+          },
+          {
+            "case": "local-success",
+            "returned": true,
+            "error": null,
+            "publishedBatches": [
+              [
+                "BlockRemoved",
+                "AllBlocksCleared"
+              ]
+            ],
+            "pending": []
+          },
+          {
+            "case": "connector-refused",
+            "returned": false,
+            "error": null,
+            "publishedBatches": [
+              [
+                "BlockRemoved",
+                "AllBlocksCleared"
+              ]
+            ],
+            "pending": []
+          },
+          {
+            "case": "connector-raised",
+            "returned": null,
+            "error": "fixture connector reset error",
+            "publishedBatches": [
+              [
+                "BlockRemoved",
+                "AllBlocksCleared"
+              ]
+            ],
+            "pending": []
+          },
+          {
+            "case": "events-disabled",
+            "returned": true,
+            "error": null,
+            "publishedBatches": [],
+            "pending": []
+          }
+        ]
+      }
+    ]
+  }
+}

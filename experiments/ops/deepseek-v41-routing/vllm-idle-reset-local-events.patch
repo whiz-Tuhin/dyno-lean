@@ -1,0 +1,19 @@
+diff --git a/vllm/v1/core/sched/scheduler.py b/vllm/v1/core/sched/scheduler.py
+index fcb1421b1..b2286218f 100644
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -2809,6 +2809,14 @@ class Scheduler(SchedulerInterface):
+             self.prev_step_scheduled_req_ids.clear()
+
+         reset_successful = self.kv_cache_manager.reset_prefix_cache()
++        if reset_successful:
++            # An idle engine may not run another step to publish the clear.
++            # Publish the local queue in order even if a connector reset fails.
++            events = self.kv_cache_manager.take_events()
++            if events:
++                self.kv_event_publisher.publish(
++                    KVEventBatch(ts=time.time(), events=events)
++                )
+         if reset_running_requests and not reset_successful:
+             raise RuntimeError(
+                 "Failed to reset KV cache even when all the running requests are "
