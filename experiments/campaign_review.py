@@ -278,6 +278,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-rubin-nsys-canary-275359.json",
         "glm-c640-rubin-graph-stream-canary-275456.json",
         "glm-rubin-executor-ordering-canary-275630.json",
+        "glm-rubin-private-image-preflight.json",
         "scala-rhea-numa-272606.json",
         "glm-prefill-pool-timing-qualification.json",
         "glm-prefill-nsys-qualification.json",
@@ -846,6 +847,9 @@ def receipt_summary(path: Path) -> dict:
         summary.update(slurmJobId=record["slurmJobId"], creditedByControl=record["creditedByControl"],
                        checkedForwardMarkers=record["leanVerdict"]["details"]["checkedForwardMarkers"],
                        nativeGlmServingCaptures=record["nativeGlmServingCaptures"])
+    if record.get("kind") == "glm-rubin-private-image-preflight":
+        summary.update(sourceStage=record["sourceStage"], exactBaseProbe=record["exactBaseProbe"],
+                       engineBuildsCompleted=record["engineBuildsCompleted"], servingRuns=record["servingRuns"])
     if record.get("kind") == "glm-c640-prefill-attribution-qualification":
         summary.update(scope=record["measurementScope"], archiveAttemptBindings=record["archiveAttemptBindings"],
                        checkedNativeServingCaptures=record["checkedNativeServingCaptures"],

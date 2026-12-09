@@ -40,6 +40,9 @@ from .collect_glm_nixl_native_drain import (
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_scala_rubin_copy import TRACKER as SCALA_RUBIN_COPY, collect as collect_scala_rubin_copy
 from .collect_scala_k3_residency import TRACKER as SCALA_K3_RESIDENCY, collect as collect_scala_k3_residency
+from .collect_glm_rubin_base import (
+    ALTERNATE_TRACKER as GLM_RUBIN_RELEASE_BASE, TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
+)
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
@@ -1226,6 +1229,29 @@ def snapshot(state: Path) -> dict:
                                     "status": "Four 28-GPU arms rendered and staged · exact image access pending",
                                     "state": "PREPARED", "cluster": "Hecate", "collection": "checked",
                                     **recorded_receipt(rubin_packet_name)})
+        if base := cluster_job(state, f"{GLM_RUBIN_BASE}.json"):
+            tracking = read(state / f"{GLM_RUBIN_BASE}.json")
+            collection = tracking.get("collection", "pending")
+            description = ("Pinned ARM64 base image passed the compiler and Rubin GPU check"
+                           if collection == "checked" else "Checking the pinned ARM64 base image before rebuilding")
+            if collection in ("job_failed", "check_failed"):
+                description = "Base image check failed · no engine build submitted"
+            if tracking.get("failureReason") == "base_image_registry_forbidden":
+                description = "Pinned base image registry returned HTTP 403 before the build"
+            if tracking.get("sourceStageVerified") is True:
+                description += " · three exact commits and 9,982 build assets staged"
+            hardware_checks.append({"title": "Private GLM-5.3 Rubin image rebuild", "status": description,
+                                    "collection": collection, "cluster": "Rhea", **base,
+                                    **recorded_receipt("glm-rubin-private-image-preflight.json")})
+        if release := cluster_job(state, f"{GLM_RUBIN_RELEASE_BASE}.json"):
+            collection = read(state / f"{GLM_RUBIN_RELEASE_BASE}.json").get("collection", "pending")
+            description = {
+                "checked": "Compiler and Rubin GPU checks passed for this distinct release image",
+                "job_failed": "Release image did not pass the build preflight",
+                "check_failed": "Release image preflight evidence was incomplete",
+            }.get(collection, "Checking compiler, transport headers and GPU support in the accessible release image")
+            hardware_checks.append({"title": "GLM Rubin release image build probe", "status": description,
+                                    "collection": collection, "cluster": "Rhea", **release})
         for poll_track, title in (
             (GLM_POOL_POLL, "Native NIXL peer overlap with different poll delays on Rubin"),
             (GLM_POOL_POLL_CONTENTION, "Native NIXL peer overlap polling with shared peers on Rubin"),
@@ -3074,6 +3100,11 @@ def main() -> None:
             collectors += (("SCALA Rubin copy benchmark", collect_scala_rubin_copy),)
         if (args.state / f"{SCALA_K3_RESIDENCY}.json").is_file():
             collectors += (("SCALA Kimi K3 residency benchmark", collect_scala_k3_residency),)
+        if (args.state / f"{GLM_RUBIN_BASE}.json").is_file():
+            collectors += (("GLM Rubin build base image", collect_glm_rubin_base),)
+        if (args.state / f"{GLM_RUBIN_RELEASE_BASE}.json").is_file():
+            collectors += (("GLM Rubin release image build probe",
+                            partial(collect_glm_rubin_base, name=GLM_RUBIN_RELEASE_BASE)),)
 
         def refresh(item):
             name, collect = item
