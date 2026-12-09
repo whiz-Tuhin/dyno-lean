@@ -844,6 +844,7 @@ def receipt_summary(path: Path) -> dict:
                        nativeTransferTimingQualification=record.get("nativeTransferTimingQualification"),
                        nativeTransferDependencyReplayQualification=record.get("nativeTransferDependencyReplayQualification"),
                        kvReaderTargetQualification=record.get("kvReaderTargetQualification"),
+                       collectorScaleQualification=record.get("collectorScaleQualification"),
                        profileTailCoverageAudit=record.get("profileTailCoverageAudit"),
                        profileWindowQualification=record.get("profileWindowQualification"))
     if record.get("kind") == "scala-rhea-numa-diagnosis":

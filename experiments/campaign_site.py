@@ -1033,6 +1033,10 @@ def snapshot(state: Path) -> dict:
                 fixture = (f"simulated graph setup advanced {reader['earliestGraphChildAdvanceNs']} ns · "
                            f"identified KV reader advanced {reader['attestedKvReaderAdvanceNs']} ns · "
                            "exact native reader symbols still needed")
+            if scale := rehearsal.get("collectorScaleQualification"):
+                memory = scale["medianPeakRssKiB"]
+                fixture += (f" · sparse collector uses {memory['selected'] / 1024:,.0f} MiB vs "
+                            f"{memory['baseline'] / 1024:,.0f} MiB peak RSS on simulated CUDA rows")
             if tail := rehearsal.get("profileTailCoverageAudit"):
                 short = next(row for row in tail["rows"] if row["profileSecondsPerWorker"] == 45)
                 if "longCacheRichJoinedFullPrefill" in short:

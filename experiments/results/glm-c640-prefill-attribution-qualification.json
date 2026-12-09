@@ -16,6 +16,103 @@
     "first_token_anchor_mismatch": 94,
     "joined": 92178
   },
+  "collectorScaleQualification": {
+    "baselineRevision": "805aa81",
+    "coverage": {
+      "ambiguous_launch_correlation": 1,
+      "joined": 1,
+      "missing_nvtx_marker": 0
+    },
+    "leanVerdict": {
+      "details": {
+        "checkedForwardMarkers": 1,
+        "firstKernelSpan": {
+          "maxNs": 15,
+          "p50Ns": 15,
+          "p90Ns": 15,
+          "p99Ns": 15
+        },
+        "graphLaunches": 0,
+        "kernelBeganBeforeApiReturn": 0,
+        "launchCall": {
+          "maxNs": 15,
+          "p50Ns": 15,
+          "p90Ns": 15,
+          "p99Ns": 15
+        },
+        "launchEntryToKernel": {
+          "maxNs": 55,
+          "p50Ns": 55,
+          "p90Ns": 55,
+          "p99Ns": 55
+        },
+        "markerToLaunchEntry": {
+          "maxNs": 5,
+          "p50Ns": 5,
+          "p90Ns": 5,
+          "p99Ns": 5
+        }
+      },
+      "reason": "prefill_gpu_timing_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "measurements": [
+      {
+        "mode": "baseline",
+        "pair": 1,
+        "peakRssKiB": 535644,
+        "wallNs": 1872268264
+      },
+      {
+        "mode": "selected",
+        "pair": 1,
+        "peakRssKiB": 32704,
+        "wallNs": 1053017806
+      },
+      {
+        "mode": "selected",
+        "pair": 2,
+        "peakRssKiB": 32700,
+        "wallNs": 1074624115
+      },
+      {
+        "mode": "baseline",
+        "pair": 2,
+        "peakRssKiB": 535492,
+        "wallNs": 1866799071
+      },
+      {
+        "mode": "baseline",
+        "pair": 3,
+        "peakRssKiB": 535692,
+        "wallNs": 1880012338
+      },
+      {
+        "mode": "selected",
+        "pair": 3,
+        "peakRssKiB": 32472,
+        "wallNs": 1056284238
+      }
+    ],
+    "medianPeakRssKiB": {
+      "baseline": 535644,
+      "selected": 32700
+    },
+    "medianWallNs": {
+      "baseline": 1872268264,
+      "selected": 1056284238
+    },
+    "scope": "synthetic SQLite trace with sparse markers and two GPU streams",
+    "selectedCollectorSourceSha256": "9a2872eac47ad99a97b83ea4dfbdaede015f0a13da2d9327b0b8e6c40b1f8a5a",
+    "sourceSqliteUnchanged": true,
+    "sqliteBytes": 34766848,
+    "sqliteSha256": "e6ec34f08b48817a9e8d1cbb097380b8dbf231207f6fc25781dc6d9bb01e072f",
+    "unmarkedSameStreamPredecessorPreserved": true,
+    "unrelatedApiLaunchRows": 600000,
+    "unrelatedKernelRows": 600000
+  },
   "deviceTimingQualification": {
     "archiveRehearsal": {
       "archiveAttempts": 92178,

@@ -14,6 +14,7 @@ from experiments.check_glm_pair_witness import LEAN
 from experiments.check_glm_prefill_trace import MARKER, join
 from experiments.glm_c640_profile_window import NS, check_profile_window
 from experiments.glm_c640_tail_coverage import crossing_window, maximum_intersections
+from experiments.glm_nsys_prefill import PREFIX, collect_by_marker
 from experiments.qualify_glm_kv_reader import qualify as qualify_kv_reader
 from experiments.qualify_glm_nsys_prefill import write_fixture
 from experiments.stage_glm_prefill_trace import MOVER
@@ -69,6 +70,25 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(crossing_window(targets, 7, measured, contain=True),
                          {"offers": 1, "startRelativeToMeasuredNs": 25})
         self.assertEqual(crossing_window(targets, 3, (0, 24)), {"offers": 0, "startRelativeToMeasuredNs": None})
+
+    def test_marker_selection_preserves_external_predecessors_and_launch_aliases(self):
+        first, second = PREFIX + "first", PREFIX + "second"
+        markers = {first: (HOST, 71, 13), second: (HOST, 71, 13)}
+        with TemporaryDirectory() as directory:
+            export = Path(directory) / "capture.sqlite"
+            write_fixture(export, markers, graph_first=False)
+            with closing(sqlite3.connect(export)) as db, db:
+                db.execute("INSERT INTO CUPTI_ACTIVITY_KIND_KERNEL VALUES (900,980,71<<24,9,0,1,7)")
+                db.execute("INSERT INTO CUPTI_ACTIVITY_KIND_RUNTIME VALUES (1805,1820,71<<24|14,2,11,0)")
+            found, reasons = collect_by_marker([(HOST, export)], markers)
+            self.assertEqual(found[first]["sameStreamPredecessor"], {"startNs": 900, "endNs": 980})
+            self.assertNotIn(second, found)
+            self.assertEqual(reasons["ambiguous_launch_correlation"], 1)
+            with closing(sqlite3.connect(export)) as db, db:
+                db.execute("INSERT INTO CUPTI_ACTIVITY_KIND_KERNEL VALUES (3900,3990,71<<24,10,0,1,7)")
+                db.execute("INSERT INTO CUPTI_ACTIVITY_KIND_KERNEL VALUES (3980,3995,71<<24,11,0,1,7)")
+            found, _ = collect_by_marker([(HOST, export)], markers)
+            self.assertNotIn("sameStreamPredecessor", found[first])
 
     def test_ambiguous_or_unrelated_attempt_cannot_contribute_a_rank_wait(self):
         for trace_id, span_id, host in (("c" * 32, "f" * 16, HOST), (TRACE, "c" * 16, HOST),
