@@ -28,7 +28,8 @@ AREA_CONCURRENCY = 2
 SOLIS_CORE = "compute/solis/solis-auto-core@056347cb3f542370b8bcd24a182e2e9d160993f9"
 AREAS = {
     "modelling": (
-        {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md", "VERA-RUBIN.md", "PRIORITY-MODELS.md"},
+        {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md", "VERA-RUBIN.md", "PRIORITY-MODELS.md",
+         "KIMI-DECODE-WAIT.md"},
         """From the supplied traces or comparisons, name the workload, the measured floor at its operating
 point, and a quantitative ceiling or gap with explicit assumptions and units. Keep simulation and
 component evidence at their own scope. Reassess one parked avenue using its own best configuration
@@ -36,7 +37,7 @@ and identify a calibration or held-out comparison that would change the ranking.
     ),
     "kernels": (
         {"DYNAMO-FRONTIER.md", "ENGINE-SCHEDULING.md", "VERA-RUBIN.md", "SGLANG-GRAPH-PADDING.md",
-         "SGLANG-COMPACT-SERVING.md", "SGLANG-FLASH-ASSET-READINESS.md", "PRIORITY-MODELS.md"},
+         "SGLANG-COMPACT-SERVING.md", "SGLANG-FLASH-ASSET-READINESS.md", "PRIORITY-MODELS.md", "KIMI-DECODE-WAIT.md"},
         """Identify one observable kernel, GPU scheduling, or host-to-device bottleneck at a recorded
 shape. Separate instrumented observations from hypotheses about occupancy, launch, memory or
 communication costs. Cite the runtime configuration and the evidence that the mechanism engaged.
@@ -55,8 +56,9 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": (collect_sglang_graph_smoke.COMPACT_SERVING_PREFIX + "pair-",
+    "modelling": ("kimi-k31-gb300-decode-wait-audit", "vera-rubin-", "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
+    "kernels": ("kimi-k31-gb300-decode-wait-audit", "gb300-scoped-device-timeline-validation",
+                collect_sglang_graph_smoke.COMPACT_SERVING_PREFIX + "pair-",
                 collect_sglang_graph_smoke.GRAPH_PADDING_PREFIX + "pair-", collect_early_receive.PREFIX,
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
@@ -100,7 +102,8 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "matchedDraftPairs", "dsparkRepeatableCases", "noDraftRepeatableCases",
                   "dsparkFirstTokenDifferences", "noDraftFirstTokenDifferences",
                   "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue",
-                  "checkedReplayCases", "committedMoves", "rejectedWrongRank", "liveBookings")
+                  "checkedReplayCases", "committedMoves", "rejectedWrongRank", "liveBookings",
+                  "cohorts", "scopedLeanVerdict", "sharedBatchIds")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
@@ -157,10 +160,11 @@ def review_inputs(state: Path) -> list[Path]:
                                          "SGLANG-TOKEN-DRIFT.md", "SGLANG-LOADED-STEP-TRACE.md", "SGLANG-PEER-REPLAY.md",
                                          "SGLANG-GRAPH-PADDING.md", "SGLANG-COMPACT-SERVING.md",
                                          "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md",
-                                         "PRIORITY-MODELS.md", "SGLANG-FLASH-ASSET-READINESS.md")]
+                                         "PRIORITY-MODELS.md", "SGLANG-FLASH-ASSET-READINESS.md", "KIMI-DECODE-WAIT.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "kimi-k31-decode-affinity-executor-call.json",
+        "kimi-k31-gb300-decode-wait-audit.json", "gb300-scoped-device-timeline-validation.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",
         "deepseek-v41-routing-4097436.json",

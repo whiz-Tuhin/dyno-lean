@@ -396,6 +396,28 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    kimi_wait_receipt = "kimi-k31-gb300-decode-wait-audit.json"
+    kimi_wait = read(campaign_dashboard.RESULTS / kimi_wait_receipt)
+    kimi_cohorts = kimi_wait.get("cohorts", [])
+    if ([cohort.get("concurrency") for cohort in kimi_cohorts] == [512, 1280] and
+            all(cohort["leanVerdict"].get("reason") == "archived_decode_wait_arithmetic_checked"
+                for cohort in kimi_cohorts)):
+        durations = [cohort["leanVerdict"]["details"] for cohort in kimi_cohorts]
+        copy = " / ".join(f"{detail['copy']['p90Ns'] / 1e6:.1f}" for detail in durations)
+        ready = " / ".join(f"{detail['readyToSchedule']['p90Ns'] / 1e6:.2f}" for detail in durations)
+        hardware_checks.append({"title": "Archived GB300 Kimi K3.1 Pro decode wait",
+                                "status": (f"AgentX c512 / c1280 · KV fetch report interval p90 {copy} ms · "
+                                           f"reported ready to schedule p90 {ready} ms"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(kimi_wait_receipt)})
+    scoped_receipt = "gb300-scoped-device-timeline-validation.json"
+    scoped = read(campaign_dashboard.RESULTS / scoped_receipt)
+    scoped_verdict = scoped.get("scopedLeanVerdict", {})
+    if scoped_verdict.get("status") == "accepted" and scoped_verdict.get("reason") == "scoped_decode_device_timeline_conforms":
+        summary = scoped_verdict["details"]
+        hardware_checks.append({"title": "First decode GPU timeline across archived GB300 captures",
+                                "status": (f"{summary['checkedOffers']} Qwen diagnostic offers · "
+                                           f"{summary['clockDomains']} clock domains · {scoped['sharedBatchIds']} reused batch IDs"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(scoped_receipt)})
     conditional = conditional_run(state, CONDITIONAL_TRACKER)
     conditional_repeat = conditional_run(state, CONDITIONAL_REPEAT_TRACKER)
     if conditional:

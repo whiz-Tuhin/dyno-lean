@@ -1,0 +1,103 @@
+{
+  "kind": "kimi-k31-gb300-decode-wait-audit",
+  "schemaVersion": 1,
+  "benchmark": "AgentX",
+  "joinMethod": "prompt-length-and-time",
+  "sourceRevision": "5f368e82a9600bfa29a691a27179e85ac1896902",
+  "cohorts": [
+    {
+      "concurrency": 512,
+      "sourceFile": "ttft_rows_half0722.csv",
+      "sourceSha256": "4c9ea1be8fc3c4cf1442e10b25cefd0068b57fa8e2c48ab740df8a89952d4a59",
+      "leanVerdict": {
+        "details": {
+          "beforeCopy": {
+            "maxNs": 61919689,
+            "p50Ns": 19678831,
+            "p90Ns": 34067392,
+            "p99Ns": 39790392
+          },
+          "completeDecodeRows": 1098,
+          "completeJoinsWithCopy": 1098,
+          "copy": {
+            "maxNs": 294600010,
+            "p50Ns": 105099916,
+            "p90Ns": 113999844,
+            "p99Ns": 189400196
+          },
+          "decodeCopyWitnesses": 1098,
+          "exportRows": 1831,
+          "negativeCrossStageRows": 1098,
+          "readyToSchedule": {
+            "maxNs": 57100058,
+            "p50Ns": 0,
+            "p90Ns": 100136,
+            "p99Ns": 33800125
+          },
+          "scheduleToToken": {
+            "maxNs": 129400015,
+            "p50Ns": 69499969,
+            "p90Ns": 74200153,
+            "p99Ns": 82599878
+          },
+          "screenedEndToEnd": null,
+          "screenedJoins": 0,
+          "timingSumMismatchRows": 0
+        },
+        "reason": "archived_decode_wait_arithmetic_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "concurrency": 1280,
+      "sourceFile": "ttft_rows_official_partial.csv",
+      "sourceSha256": "de2a7dd9bed851df7da3d34e2fd60cbfc4b5eb913f1550bf7dfebe90536e9418",
+      "leanVerdict": {
+        "details": {
+          "beforeCopy": {
+            "maxNs": 73541880,
+            "p50Ns": 24124146,
+            "p90Ns": 38810015,
+            "p99Ns": 47899246
+          },
+          "completeDecodeRows": 1685,
+          "completeJoinsWithCopy": 1685,
+          "copy": {
+            "maxNs": 460299969,
+            "p50Ns": 140500069,
+            "p90Ns": 204299927,
+            "p99Ns": 337300062
+          },
+          "decodeCopyWitnesses": 1685,
+          "exportRows": 6511,
+          "negativeCrossStageRows": 155,
+          "readyToSchedule": {
+            "maxNs": 44600010,
+            "p50Ns": 0,
+            "p90Ns": 100136,
+            "p99Ns": 5199909
+          },
+          "scheduleToToken": {
+            "maxNs": 125900030,
+            "p50Ns": 75799942,
+            "p90Ns": 83899975,
+            "p99Ns": 89900017
+          },
+          "screenedEndToEnd": {
+            "observedP90Ns": 51828291343,
+            "p90WithoutPrefillWaitNs": 19176486863,
+            "p90WithoutReadyWaitNs": 51828291343
+          },
+          "screenedJoins": 1530,
+          "timingSumMismatchRows": 0
+        },
+        "reason": "archived_decode_wait_arithmetic_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  ]
+}

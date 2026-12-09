@@ -14,7 +14,8 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-primary-route-residency <receipt.json> | dyno-lean check-live-retained-affinity <receipt.json>" ++
   " | dyno-lean check-affinity-calibration <receipt.json> | dyno-lean check-affinity-wheel-readback <architecture> <receipt.json>" ++
   " | dyno-lean check-affinity-http-crossover <receipt.json> | dyno-lean check-affinity-dispatch-load <receipt.json>" ++
-  " | dyno-lean check-affinity-home-recovery <receipt.json> | dyno-lean check-affinity-home-tracking <receipt.json>"
+  " | dyno-lean check-affinity-home-recovery <receipt.json> | dyno-lean check-affinity-home-tracking <receipt.json>" ++
+  " | dyno-lean check-decode-wait-audit <receipt.json>"
 
 private def readFile (path : String) : IO (Except String String) := do
   try
@@ -73,6 +74,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
     | .error message => return .error message
     | .ok workload => return (← readArtifact observationsPath).map (checkPassiveHandoffArtifacts workload)
   | ["check-ready-first", path] => return (← readArtifact path).map checkReadyFirstArtifacts
+  | ["check-decode-wait-audit", path] => return (← readArtifact path).map checkDecodeWaitAudit
   | ["check-decode-graph", path] => return (← readArtifact path).map checkDecodeGraphArtifacts
   | ["check-decode-graph-bound", path] => return (← readArtifact path).map checkDecodeGraphBoundArtifacts
   | ["check-decode-length-batches", path] => return (← readArtifact path).map checkDecodeLengthBatchArtifacts

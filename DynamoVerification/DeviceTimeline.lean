@@ -35,4 +35,19 @@ def check (offers : List String) (rows : List Observation) : Bool :=
         first.deviceEndNs = second.deviceEndNs)) &&
   rows.all (fun row => !row.offerId.isEmpty && !row.attemptId.isEmpty && decide (ordered row))
 
+structure ScopedObservation where
+  clockDomain : String
+  row : Observation
+
+/-- Batch and engine-attempt IDs are compared only within their own worker clock domain. -/
+def checkScoped (offers : List (String × String)) (samples : List ScopedObservation) : Bool :=
+  !offers.isEmpty && decide ((offers.map Prod.fst).Nodup) &&
+    samples.map (fun sample => (sample.row.offerId, sample.clockDomain)) == offers &&
+    (offers.map Prod.snd).eraseDups.all (fun domain =>
+      !domain.isEmpty &&
+      let domainOffers := offers.filterMap fun (offer, expected) => if expected == domain then some offer else none
+      let domainRows := samples.filterMap fun sample =>
+        if sample.clockDomain == domain then some sample.row else none
+      check domainOffers domainRows)
+
 end DynamoVerification.DeviceTimeline

@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import DynamoVerification.DecodeReadiness
+import DynamoVerification.DecodeWaitAudit
 import DynamoVerification.DeviceTimeline
 import DynamoVerification.EngineReplay
 import DynamoVerification.Envelope
@@ -82,6 +83,24 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+def checkDecodeWaitAudit (input : Json) : Verdict :=
+  let decoded : Except String (String × List DecodeWaitAudit.Row) := do
+    header input "decode-wait-audit"
+    let sourceSha ← field input "sourceSha256"
+    let scope : String ← field input "joinMethod"
+    unless scope == "prompt-length-and-time" do
+      throw "joinMethod: expected the archived prompt-length and time join"
+    return (sourceSha, ← rows input "rows" fromJson?)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (sourceSha, measurements) =>
+    if !RouteCalibration.isDigest sourceSha || measurements.isEmpty || measurements.any (·.ttftNs == 0) then
+      ⟨.rejected, "decode_wait_source_or_ttft_invalid", [], none⟩
+    else if !(measurements.any fun row => row.decode.any DecodeWaitAudit.Decode.witnessed) then
+      ⟨.inconclusive, "no_witnessed_decode_copy", DecodeWaitAudit.summarize measurements, none⟩
+    else
+      ⟨.accepted, "archived_decode_wait_arithmetic_checked", DecodeWaitAudit.summarize measurements, none⟩
 
 private def checkHardAffinitySmoke (input : Json) : Verdict :=
   let decoded : Except String SessionRouting.HardAffinityReceipt := do
@@ -1039,15 +1058,38 @@ def checkCoDesignArtifacts (workload observations : Json) : Verdict :=
   | .ok verdict => verdict
   | .error message => invalidInput message
 
+private def decodeDeviceObservation (row : Json) : Except String DeviceTimeline.Observation := do
+  return ⟨← field row "offerId", ← field row "attemptId", ← field row "batchId", ← field row "kvUsableNs",
+    ← field row "scheduledNs", ← field row "launchNs", ← field row "deviceStartNs", ← field row "deviceEndNs"⟩
+
+private def checkScopedDeviceTimeline (workload observations : Json) : Except String Verdict := do
+  header workload "decode-device-scoped-workload"
+  header observations "decode-device-scoped-observations"
+  let offers ← rows workload "offers" fun row => do
+    return (← nonemptyField row "offerId", ← nonemptyField row "clockDomain")
+  let samples ← rows observations "samples" fun row => do
+    return DeviceTimeline.ScopedObservation.mk (← nonemptyField row "clockDomain") (← decodeDeviceObservation row)
+  if !DeviceTimeline.checkScoped offers samples then
+    return ⟨.rejected, "invalid_scoped_decode_device_timeline", [], none⟩
+  let scopes := (offers.map Prod.snd).eraseDups
+  let summaries := scopes.map fun domain =>
+    let domainRows := samples.filterMap fun sample =>
+      if sample.clockDomain == domain then some sample.row else none
+    Json.mkObj [("clockDomain", toJson domain), ("count", toJson domainRows.length),
+      ("kvToSchedule", DecodeWaitAudit.distribution (domainRows.map fun row => row.scheduledNs - row.kvUsableNs)),
+      ("scheduleToLaunch", DecodeWaitAudit.distribution (domainRows.map fun row => row.launchNs - row.scheduledNs)),
+      ("launchToDevice", DecodeWaitAudit.distribution (domainRows.map fun row => row.deviceStartNs - row.launchNs))]
+  return ⟨.accepted, "scoped_decode_device_timeline_conforms", [("checkedOffers", toJson samples.length),
+    ("clockDomains", toJson scopes.length), ("scopes", toJson summaries)], none⟩
+
 private def checkDeviceTimeline (workload observations : Json) : Except String Verdict := do
+  let kind : String ← field workload "kind"
+  if kind == "decode-device-scoped-workload" then
+    return ← checkScopedDeviceTimeline workload observations
   header workload "decode-device-workload"
   header observations "decode-device-observations"
   let offers : List String ← field workload "offerIds"
-  let samples ← rows observations "samples" fun row => do
-    let entry : DeviceTimeline.Observation := ⟨← field row "offerId", ← field row "attemptId",
-      ← field row "batchId", ← field row "kvUsableNs", ← field row "scheduledNs",
-      ← field row "launchNs", ← field row "deviceStartNs", ← field row "deviceEndNs"⟩
-    pure entry
+  let samples ← rows observations "samples" decodeDeviceObservation
   if DeviceTimeline.check offers samples then
     return ⟨.accepted, "decode_device_timeline_conforms", [("checkedOffers", toJson samples.length)], none⟩
   return ⟨.rejected, "invalid_decode_device_timeline", [], none⟩

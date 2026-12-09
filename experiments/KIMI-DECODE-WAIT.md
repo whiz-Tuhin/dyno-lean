@@ -1,0 +1,33 @@
+# Where Kimi K3.1 Pro waited before its first token
+
+These are archived Kimi K3.1 Pro vLLM traces from the GB300 SOLIS AgentX campaign. They cover a half rung at 512 concurrent sessions and a partial profile window including the start burst at 1,280. The original export matched client, prefill and decode records by prompt length and nearby wall timestamps. On decode it recorded scheduler-observed transfer states, the first scheduler admission and the first engine output. A full GPU attribution needs a follow-up capture with request IDs, physical completion and launch timestamps. [Source campaign and model](</home/tkhare/Inference/submissions-context/tasks/nvlink-vs-rdma-pd-disagg/cross-rack/step3/repo/README.md>) · [Original timing export and method](</home/tkhare/Inference/submissions-context/tasks/nvlink-vs-rdma-pd-disagg/cross-rack/step3/repo/campaign/sim/srv3/ttft_decomp.py>)
+
+## What the exports measure
+
+| AgentX concurrency | Decode rows with a witnessed fetch | Fetch report interval p90 | Reported ready to schedule p90 / p99 | Scheduled to engine first token p90 |
+| --- | ---: | ---: | ---: | ---: |
+| 512 | 1,098 | 114.0 ms | 0.10 / 33.80 ms | 74.2 ms |
+| 1,280 | 1,685 | 204.3 ms | 0.10 / 5.20 ms | 83.9 ms |
+
+The fetch interval runs from the scheduler's `in_progress` marker to `completed_waiting`, when the scheduler processes the connector's completion report. It can include reporting delay after the underlying transfer. The instrumentation rounds these timestamps to 0.1 ms, so the observed p90 after the report is approximately one recorded tick. [Scheduler trace hook](</home/tkhare/Inference/submissions-context/tasks/nvlink-vs-rdma-pd-disagg/cross-rack/step3/repo/tools/bin/e2e/pyhook/k31p_srvtrace.py:180>)
+
+The within-decode calculation requires both fetch markers, a positive duration between them and nonnegative decode intervals. It retains a decode-local row when a different stage crosses clocks or fails to match. In the 512-session export, every complete join had a negative interval outside the decode worker, so the end-to-end screen has zero usable rows. The partial 1,280-session export contains 6,511 rows, of which 1,685 include a complete join with a witnessed fetch. A further 155 had a negative interval outside decode. The other 1,530 add up to the client-measured time within one microsecond. The original request-ID join remains unverified. [Lean audit and cohort counts](results/kimi-k31-gb300-decode-wait-audit.json)
+
+In those 1,530 screened rows, the observed p90 was **51.828 s**. Subtracting each request's entire observed ready-to-schedule wait and recomputing p90 left it **51.828 s**. When the calculation removes each request's prefill queue and additional prefill wait, p90 becomes **19.176 s**. Both calculations hold every other timing fixed. The prefill intervals combine several waits, including lookup and store-related waits, and supply a ceiling for that cohort with all those waits removed. The fetch-report interval and the archive's prefill backlog give concrete places to investigate on the current image. [Original 1,280-session burst analysis](</home/tkhare/Inference/submissions-context/tasks/nvlink-vs-rdma-pd-disagg/cross-rack/step3/repo/notes/serving/engine_fixes_v3.md:121>) · [Checked per-request arithmetic](../DynamoVerification/DecodeWaitAudit.lean)
+
+## Capture the missing GPU boundary
+
+For a current Kimi or GLM benchmark, join the HTTP offer and actual dispatched CUDA rank to the engine attempt by ID. Record the all-rank KV-ready notification, first scheduled batch containing the attempt, launch on its host and correlated first CUDA kernel. Export the request and batch IDs along with the GPU timestamp correlation used by the profiler. Each `clockDomain` identifies one scheduler and its calibrated device stream. It includes the allocation, worker instance, rank, process and clock calibration identity. Keep a capture without that calibration at decode-local scope. Use the unchanged serving configuration when comparing timeline captures.
+
+Pass the expected offer-to-domain mapping from the dispatcher to `dyno-lean check-device-timeline`. The scoped schema uses `decode-device-scoped-workload` with `offers` containing `offerId` and `clockDomain`. Use `decode-device-scoped-observations` with `samples` containing those fields plus `attemptId`, `batchId`, `kvUsableNs`, `scheduledNs`, `launchNs`, `deviceStartNs` and `deviceEndNs`. Both artifacts use schema version 1. The checker independently validates event order and batch consistency inside each domain and reports the three component timings. For GPU goodput attribution, keep the native serving receipt, quality comparison and exact original offer ledger alongside the timeline check.
+
+The checker accepted 192 archived Qwen diagnostic offers across two actual GB300 allocation captures. Their engines reused 28 numeric batch IDs across the two domains. The single-clock schema rejected the flattened ledger. The scoped version still rejected an event attributed to the wrong domain, a reused attempt within one domain, inconsistent timestamps within a batch and an inverted launch order. These captures validate how to handle worker clocks and batch IDs before applying the check to Kimi or GLM. [Validation receipt](results/gb300-scoped-device-timeline-validation.json) · [Scoped timeline checker](../DynamoVerification/DeviceTimeline.lean)
+
+Reproduce the Kimi audit from the two CSV files in the SOLIS source checkout. The runner reads a snapshot of each export, records its digest and saves only the aggregate checked receipt.
+
+```sh
+python3 -B experiments/audit_kimi_decode_wait.py \
+  /path/to/ttft_rows_half0722.csv /path/to/ttft_rows_official_partial.csv \
+  --source-revision 5f368e82a9600bfa29a691a27179e85ac1896902 \
+  --output /tmp/kimi-decode-wait.json
+```

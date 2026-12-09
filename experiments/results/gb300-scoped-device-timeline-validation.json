@@ -1,0 +1,91 @@
+{
+  "kind": "archived-scoped-device-timeline-validation",
+  "schemaVersion": 1,
+  "model": "Qwen diagnostic",
+  "sources": [
+    {
+      "slurmJobId": "4091387",
+      "clockDomain": "allocation-4091387-baseline",
+      "sequence": "abba",
+      "workloadSha256": "135fb434976912b4eeece2b3876be980eec22f59d1d4a608613925d2d1ff2677",
+      "observationsSha256": "32271d2d36996171e55bd75c144d43c00056343b9c6f6c5aff7e0f4e50dc981c"
+    },
+    {
+      "slurmJobId": "4091388",
+      "clockDomain": "allocation-4091388-baseline",
+      "sequence": "baab",
+      "workloadSha256": "135fb434976912b4eeece2b3876be980eec22f59d1d4a608613925d2d1ff2677",
+      "observationsSha256": "3776134f93a769111c769eadbbd382e9172cbe6a35b1ea7a048aafb421d2cd38"
+    }
+  ],
+  "sharedBatchIds": 28,
+  "unscopedVerdict": {
+    "details": {},
+    "reason": "invalid_decode_device_timeline",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "rejected"
+  },
+  "scopedLeanVerdict": {
+    "details": {
+      "checkedOffers": 192,
+      "clockDomains": 2,
+      "scopes": [
+        {
+          "clockDomain": "allocation-4091387-baseline",
+          "count": 96,
+          "kvToSchedule": {
+            "maxNs": 290126849,
+            "p50Ns": 786340,
+            "p90Ns": 130908086,
+            "p99Ns": 290126849
+          },
+          "launchToDevice": {
+            "maxNs": 26603,
+            "p50Ns": 15964,
+            "p90Ns": 16462,
+            "p99Ns": 26603
+          },
+          "scheduleToLaunch": {
+            "maxNs": 514914,
+            "p50Ns": 338530,
+            "p90Ns": 502979,
+            "p99Ns": 514914
+          }
+        },
+        {
+          "clockDomain": "allocation-4091388-baseline",
+          "count": 96,
+          "kvToSchedule": {
+            "maxNs": 287981486,
+            "p50Ns": 33124791,
+            "p90Ns": 192749503,
+            "p99Ns": 287981486
+          },
+          "launchToDevice": {
+            "maxNs": 34833,
+            "p50Ns": 16231,
+            "p90Ns": 16862,
+            "p99Ns": 34833
+          },
+          "scheduleToLaunch": {
+            "maxNs": 643209,
+            "p50Ns": 349125,
+            "p90Ns": 566951,
+            "p99Ns": 643209
+          }
+        }
+      ]
+    },
+    "reason": "scoped_decode_device_timeline_conforms",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "rejectedMutations": [
+    "misattributedWorkerClock",
+    "repeatedAttemptInClockDomain",
+    "invertedDeviceEvent",
+    "inconsistentSameWorkerBatch"
+  ]
+}

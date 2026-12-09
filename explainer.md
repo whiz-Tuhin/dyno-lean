@@ -44,6 +44,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | The shuffled GB300 run exposed output differences, and the follow-up proves which requests may change route | [Guarded routing walkthrough and exercise](LEARN-LEAN.md#4-follow-a-real-dynamo-experiment) |
 | Two latency counters measured too short or too long an interval | [First-token reporting](#first-token-reporting) · [Inter-token reporting](#inter-token-reporting) |
 | Decode readiness gave us a way to locate one part of a wait | [Where a request waits after prefill](#example-5-where-does-a-request-wait-after-prefill) |
+| Archived Kimi requests waited much longer for the KV completion report than for admission after it | [Which wait can move Kimi's p90?](#which-wait-can-move-kimis-p90) |
 | Earlier cache notification and more active decode slots addressed two separate waits | [Early receive and decode slots](#early-receive-and-decode-slots) |
 | CUDA graphs accelerated decode and exposed a context-sensitive token difference | [CUDA graphs and exact output](#cuda-graphs-and-exact-output) |
 | A returning turn used a less busy peer in the native replay while keeping its original session binding | [One-turn session routing](#one-turn-session-routing) |
@@ -184,6 +185,23 @@ flowchart LR
 Read the matched comparison in [Early receive and decode slots](#early-receive-and-decode-slots).
 
 **Exercise.** There are 18 active requests, nine ready requests, and a limit of 24. What is the largest number the scheduler could admit before considering other resources? If the token budget could fit only three more requests, how many could enter this batch?
+
+### Which wait can move Kimi's p90?
+
+When a worker receives a request, it may wait to begin the transfer, wait for the cache to arrive, wait for a batch, and then wait for the GPU to start. A scheduler change that acts only after the completion report can save at most the wait it acts on. In archived Kimi GB300 rows, the interval leading up to that report was 114–204 ms at p90. The wait from that report to scheduling was about 0.10 ms at p90, one tick of the recording clock. A fresh Kimi trace needs the moment the transfer finishes on the worker and the first GPU launch to distinguish copy work from time spent waiting for the report. [Kimi timing evidence](experiments/KIMI-DECODE-WAIT.md)
+
+```mermaid
+flowchart LR
+    A[Decode request arrives] --> B[Begin KV copy]
+    B --> C[KV ready]
+    C --> D[Scheduler includes request in a batch]
+    D --> E[GPU begins work]
+    E --> F[Engine emits first token]
+```
+
+**What Lean contributed.** The checker computes the decode-only timings and screens cross-worker records before calculating an end-to-end estimate. It removes a selected wait from each individual request and then sorts the resulting times again. With ten requests, nearest-rank p90 is the ninth time in the sorted list. If the fastest eight each save 20 ms and the last two are unaffected, the ninth time stays the same. This is how the Kimi audit can show a measured wait and still find no shift in the screened p90 when that wait disappears. [Audit and proof](DynamoVerification/DecodeWaitAudit.lean)
+
+GPU traces also need to say which worker's clock and batch IDs they use. One worker's batch 73 can be unrelated to another worker's batch 73. The scoped checker keeps them independent and still requires members of the same batch on one worker to agree on that batch's launch timestamps. [Archived validation](experiments/results/gb300-scoped-device-timeline-validation.json)
 
 ## vLLM prefill budget
 
