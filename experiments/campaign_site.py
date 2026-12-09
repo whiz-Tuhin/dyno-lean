@@ -57,6 +57,7 @@ from .collect_kvcr_rubin_staged import (
 )
 from .collect_kvcr_sglang_graph import KIND as KVCR_SGLANG_GRAPH, TRACKER as KVCR_SGLANG_GRAPH_TRACKER, collect as collect_kvcr_sglang_graph
 from .collect_kvcr_g3_returning import KIND as KVCR_G3_RETURN, TRACKER as KVCR_G3_RETURN_TRACKER, collect as collect_kvcr_g3_return
+from .collect_kvcr_g3_loaded import KIND as KVCR_G3_LOADED, TRACKER as KVCR_G3_LOADED_TRACKER, collect as collect_kvcr_g3_loaded
 from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
@@ -352,6 +353,18 @@ def kvcr_failover_snapshot() -> dict | None:
                           "note": f"Median paired TTFT change {measured['pairedChangeMs']:+.2f} ms. Identical outputs in all eight pairs.",
                           **recorded_receipt(disk_return_name)})
     nvme_name = "kvcr-g3-native-nvme.json"
+    batched_nvme_name = "kvcr-g3-batched-nvme.json"
+    batched_nvme = campaign_dashboard.read_json(campaign_dashboard.RESULTS / batched_nvme_name)
+    if batched_nvme.get("kind") == "kvcr-g3-batched-nvme" and batched_nvme.get("verified"):
+        runs = [run["summary"]["AB"] for run in batched_nvme["crossovers"] if run["queueDepth"] == 8]
+        if runs:
+            sample = runs[0]["deliverToCompletion_p50"]
+            changes = [run["deliverToCompletion_p50"]["medianPairedPct"] for run in runs]
+            followups.append({"title": "Uniform G3 slots on physical NVMe", "stage": "Completion p50 with eight deliveries in flight",
+                              "unit": "ms", "stock": sample["stockMedianNs"] / 1e6,
+                              "candidate": sample["otherMedianNs"] / 1e6, "change": sample["medianPairedPct"],
+                              "note": f"Matched p50 moved {min(changes):+.1f}% to {max(changes):+.1f}% across three crossovers.",
+                              **recorded_receipt(batched_nvme_name)})
     nvme = campaign_dashboard.read_json(campaign_dashboard.RESULTS / nvme_name)
     if nvme.get("kind") == "kvcr-g3-native-nvme" and nvme.get("verified") and len(nvme.get("crossovers", [])) >= 2:
         measured = nvme["crossovers"][0]["summary"]["AB"]["deliverToCompletion_p50"]
@@ -2320,6 +2333,20 @@ def snapshot(state: Path) -> dict:
             status = f"Rhea {disk_return['state']} · disk serving comparison unqualified"
         hardware_checks.append({"title": "Dynamo/vLLM disk restore versus recompute", **disk_return, "status": status,
                                 **recorded_receipt(f"{KVCR_G3_RETURN}-{disk_return['jobId']}.json")})
+    if disk_load := cluster_job(state, KVCR_G3_LOADED_TRACKER):
+        descriptor = campaign_dashboard.read_json(state / KVCR_G3_LOADED_TRACKER)
+        path = state / KVCR_G3_LOADED / disk_load["jobId"] / "result.json"
+        status = f"Rhea {disk_load['state']} · 96 requests/s · 60 cold offers and 60 disk-resident prefixes per arm"
+        if (descriptor.get("collection") in ("checked", "unqualified") and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == descriptor.get("resultSha256")):
+            measured = campaign_dashboard.read_json(path)
+            if measured["status"] == "qualified":
+                deltas = [row["delta"]["goodputPerAllocatedGpuSecond"] for row in measured["comparisons"]["pairs"]]
+                status = "Paired on-time goodput change per allocated GPU-second · " + " · ".join(f"{value:+.2f}" for value in deltas)
+            elif measured["status"] == "diagnostic":
+                status = "All offers accounted for · quality or native storage engagement gate open"
+        hardware_checks.append({"title": "Dynamo/vLLM G3 bypass under fixed offered load", **disk_load, "status": status,
+                                **recorded_receipt(f"{KVCR_G3_LOADED}-{disk_load['jobId']}.json")})
     for tracker, kind, comparison, title in (
         (KVCR_RUBIN_STAGED_TRACKER, KVCR_RUBIN_STAGED, "AB", "Rubin KVCR host-staged SSD to CUDA"),
         (KVCR_RUBIN_BATCHED_TRACKER, KVCR_RUBIN_BATCHED, "AC", "Rubin KVCR early layer with batched tail"),
@@ -2685,6 +2712,7 @@ def main() -> None:
                       ("KVCR output isolation", collect_kvcr_output_isolation), ("Rubin KVCR GDS", collect_kvcr_rubin_gds),
                       ("Rubin SGLang graph G3", collect_kvcr_sglang_graph),
                       ("Rubin KVCR disk returning turn", collect_kvcr_g3_return),
+                      ("Rubin KVCR disk bypass at fixed load", collect_kvcr_g3_loaded),
                       ("Rubin KVCR staged CUDA", collect_kvcr_rubin_staged),
                       ("Rubin KVCR batched tail CUDA", collect_kvcr_rubin_batched),
                       ("Rubin KVCR batched tail repeat", partial(collect_kvcr_rubin_batched, kind=KVCR_RUBIN_BATCHED_REPEAT)),

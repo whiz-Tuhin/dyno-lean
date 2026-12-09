@@ -8,7 +8,7 @@ runtime=${3:?checked Rhea preflight output directory}
 image_digest=${4:?checked squashfs SHA256}
 model=${5:?pinned calibration checkpoint}
 mode=${6:-calibration}
-case "$mode" in calibration|abba|baab|returning|selective|g3-returning|loaded-32|loaded-96|capacity-96|capacity-trace-96|retry-32|retry-96|output-isolation) ;; *) exit 2 ;; esac
+case "$mode" in calibration|abba|baab|returning|selective|g3-returning|g3-loaded|loaded-32|loaded-96|capacity-96|capacity-trace-96|retry-32|retry-96|output-isolation) ;; *) exit 2 ;; esac
 image="$runtime/vllm-v035-arm64.sqsh"
 test "$(uname -m)" = aarch64
 test "$(sha256sum "$stage/inputs.sha256" | cut -d' ' -f1)" = "$expected"
@@ -35,7 +35,7 @@ export TRITON_PTXAS_PATH=/usr/local/cuda/bin/ptxas
 export TRITON_PTXAS_BLACKWELL_PATH="$TRITON_PTXAS_PATH"
 export TRITON_CACHE_DIR=/output/triton-cache
 unset NATS_SERVER
-if [[ $mode == g3-returning ]]; then
+if [[ $mode == g3-* ]]; then
     export UCX_TLS=self,tcp,cuda_copy UCX_NET_DEVICES=lo
     findmnt -J -T /output -o SOURCE,TARGET,FSTYPE > /output/storage.json
     python3 -B - <<'PY'
@@ -90,6 +90,10 @@ if sys.argv[1] == 'output-isolation':
     trace = json.loads(Path('/stage/qualified-promotion-trace.json').read_bytes())
     assert trace['kind'] == 'kvcr-loaded-promotion-trace' and trace['slurmJobId'] == '270223'
     assert len(trace['rounds']) == 6 and all(arm['leanVerdict']['status'] == 'accepted' for arm in trace['rounds'])
+if sys.argv[1] == 'g3-loaded':
+    disk = json.loads(Path('/stage/qualified-g3-returning.json').read_bytes())
+    assert disk['kind'] == 'kvcr-g3-returning-turn' and disk['leanVerdict']['status'] == 'accepted'
+    assert disk['runtimeJobId'] == receipt['runtimeJobId']
 PY
 fi
 
@@ -107,6 +111,14 @@ for index, arm in enumerate(ARMS, 1):
 PY
     )
     [[ ${#rounds[@]} == 4 ]]
+elif [[ $mode == g3-loaded ]]; then
+    mapfile -t rounds < <(python3 - <<'PY'
+from experiments.kvcr_g3_loaded import ARMS
+for index, arm in enumerate(ARMS, 1):
+    print(f'{arm}-{index}:stock')
+PY
+    )
+    [[ ${#rounds[@]} == 6 ]]
 elif [[ $mode == output-isolation ]]; then
     mapfile -t rounds < <(python3 - <<'PY'
 from experiments.kvcr_output_isolation import ROUNDS
@@ -149,9 +161,12 @@ for round in "${rounds[@]}"; do
     if [[ $mode == returning || $mode == selective ]]; then
         profile=returning
     fi
-    if [[ $mode == g3-returning ]]; then
-        profile=g3-returning
+    if [[ $mode == g3-* ]]; then
+        profile=$mode
         observer=(KVCR_KEY_HISTORY=1 "DYNO_LEAN_KVCR_HISTORY=/output/$name/history.log" "DYNO_LEAN_KVCR_G3_ADMISSION=$test_arm")
+        if [[ $mode == g3-loaded ]]; then
+            observer+=("DYNO_LEAN_KVCR_G3_AUDIT_GATE=/output/$name/end-history.request")
+        fi
     fi
     if [[ $mode == loaded-* || $mode == capacity-* || $mode == retry-* ]]; then
         profile=loaded
@@ -195,9 +210,12 @@ elif profile == "loaded":
     from experiments.kvcr_loaded_restore import G2_SLOTS, LARGE_PRIMARY_BYTES, PRIMARY_BYTES
     slots = G2_SLOTS
     primary_bytes = LARGE_PRIMARY_BYTES if sys.argv[2] == "large" else PRIMARY_BYTES
-elif profile == "g3-returning":
+elif profile in ("g3-returning", "g3-loaded"):
     from experiments.kvcr_g3_returning_turn import BLOCK_BYTES, G2_SLOTS, G3_SLOTS
     slots = G2_SLOTS
+    if profile == "g3-loaded":
+        from experiments.kvcr_g3_loaded import G3_SLOTS, LARGE_PRIMARY_BYTES
+        primary_bytes = LARGE_PRIMARY_BYTES
     disk = {"policy": "g3_fifo", "g3": {"backend": "POSIX", "paths": [f"{sys.argv[3]}/g3.data"],
                                           "capacity_bytes_per_file": G3_SLOTS * BLOCK_BYTES}}
 else:
@@ -219,7 +237,7 @@ PY
                 if [[ -n $pid ]]; then kill -TERM -- "-$pid" 2>/dev/null || true; fi
             done
             wait 2>/dev/null || true
-            if [[ $mode == g3-returning ]]; then
+            if [[ $mode == g3-* ]]; then
                 rm -f "$directory/g3.data"
             fi
             if [[ -n $trace_dir ]]; then
@@ -261,6 +279,10 @@ PY
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
         elif [[ $mode == g3-returning ]]; then
             python3 -B -m experiments.kvcr_g3_returning_turn "$test_arm" http://127.0.0.1:19022 19022 \
+                "$directory/prometheus" "$directory" "$frontend" "$worker"
+            grep '^DYNO_LEAN_KVCR_G3_ADMISSION ' "$directory/worker.log" > "$directory/g3-admission.txt"
+        elif [[ $mode == g3-loaded ]]; then
+            python3 -B -m experiments.kvcr_g3_loaded "$test_arm" http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
             grep '^DYNO_LEAN_KVCR_G3_ADMISSION ' "$directory/worker.log" > "$directory/g3-admission.txt"
         elif [[ $mode == output-isolation ]]; then

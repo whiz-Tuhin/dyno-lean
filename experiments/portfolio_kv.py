@@ -95,16 +95,16 @@ def _kvcr_peer_claims_check(root: Path) -> dict:
                 "verdict": verdict, "receipt": receipt}
 
 
-def _kvcr_nvme_depth_check(root: Path) -> dict:
+def _kvcr_nvme_depth_check(root: Path, stem="kvcr-g3-nvme-depth", kind="kvcr-g3-nvme-concurrency") -> dict:
     lean = root / ".lake/build/bin/dyno-lean"
     if not lean.is_file():
         return {"status": "unavailable", "reason": "Lean checker is missing"}
     results = root / "experiments/results"
     try:
-        summary = json.loads((results / "kvcr-g3-nvme-depth.json").read_bytes())
-        if summary.get("kind") != "kvcr-g3-nvme-concurrency" or not summary.get("verified"):
+        summary = json.loads((results / f"{stem}.json").read_bytes())
+        if summary.get("kind") != kind or not summary.get("verified"):
             raise ValueError("Unqualified NVMe summary")
-        archive = (results / "kvcr-g3-nvme-depth-ledgers.jsonl.gz").read_bytes()
+        archive = (results / f"{stem}-ledgers.jsonl.gz").read_bytes()
         if hashlib.sha256(archive).hexdigest() != summary["rawLedgerSha256"]:
             raise ValueError("NVMe archive digest changed")
         lines = gzip.decompress(archive).splitlines()
@@ -117,6 +117,8 @@ def _kvcr_nvme_depth_check(root: Path) -> dict:
             for number, (line, crossover) in enumerate(zip(lines, crossovers, strict=True), start=1):
                 if crossover["ledgerLine"] != number or hashlib.sha256(line).hexdigest() != crossover["ledgerSha256"]:
                     raise ValueError("NVMe ledger digest or position changed")
+                if "summary" in crossover and json.loads(line)["summary"] != crossover["summary"]:
+                    raise ValueError("Published NVMe timing differs from the sealed ledger")
                 output.write_bytes(line)
                 trial = subprocess.run([str(lean), "check-kvcr-nvme-depth", str(output)],
                                        capture_output=True, check=True, timeout=10)
@@ -472,6 +474,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     nvme = _kvcr_nvme_depth_check(root)
     if nvme["status"] == "failed":
         failures.append("Archived KVCR NVMe depth crossover check failed")
+    batched_nvme = _kvcr_nvme_depth_check(root, "kvcr-g3-batched-nvme", "kvcr-g3-batched-nvme")
+    if batched_nvme["status"] == "failed":
+        failures.append("Archived KVCR multi-piece NVMe crossover check failed")
     sglang_g3 = _kvcr_sglang_g3_check(root)
     if sglang_g3["status"] == "failed":
         failures.append("SGLang G3 reachability or 64-delivery crossover check failed")
@@ -544,6 +549,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "native_journal": journal,
         "native_peer_claims": peer_claims,
         "checked_nvme_depth_archive": nvme,
+        "checked_batched_nvme_archive": batched_nvme,
         "checked_sglang_g3_archive": sglang_g3,
         "checked_rubin_staging_archive": rubin_staging,
         "native_guard_wake": wake,

@@ -31,6 +31,8 @@ parser.add_argument(
 )
 parser.add_argument("--pairs", type=int, default=10)
 parser.add_argument("--keys", type=int, default=31, help="Number of recovered keys read in each delivery")
+parser.add_argument("--pieces-per-delivery", type=int, default=1, choices=range(1, 65), metavar="1..64")
+parser.add_argument("--baseline-revision", default="4efd043359cfa6971125f105cb4a8604c7a28479")
 parser.add_argument("--queue-depth", type=int, default=1, help="Maximum simultaneous public deliveries")
 parser.add_argument("--slot-order", choices=("linear", "permuted"), default="linear")
 parser.add_argument("--slot-seed", type=int, default=0)
@@ -48,7 +50,7 @@ if len(set(args.cpus)) != 3 or not set(args.cpus) <= os.sched_getaffinity(0):
     parser.error("Select three distinct allowed CPUs")
 stock, candidate = args.stock.resolve(), args.candidate.resolve()
 file = Path("src/kvcr/backends/local_disk.py")
-base = "4efd043359cfa6971125f105cb4a8604c7a28479"
+base = args.baseline_revision
 if (
     subprocess.check_output(
         ["git", "-C", stock, "rev-parse", "HEAD"], text=True
@@ -178,13 +180,16 @@ expected = {
     )
     for j in range(layers)
 }
-slot_bytes = pages * page
+groups = [tuple((layer + offset) % layers for offset in range(args.pieces_per_delivery)) for layer in range(layers)]
+expected_groups = [b"".join(expected[layer] for layer in group) for group in groups]
+slot_bytes = pages * page * args.pieces_per_delivery
 sentinel = b"\xff" * slot_bytes
 requests = [
     [
-        {key: [MemoryRef(end_point_name=name, label=label, element_index=slot * pages + index)]
-         for index, key in enumerate(keys)}
-        for label in layout
+        {key: [MemoryRef(end_point_name=name, label=layout[layer],
+                         element_index=(slot * args.pieces_per_delivery + offset) * pages + index)
+               for offset, layer in enumerate(group)] for index, key in enumerate(keys)}
+        for group in groups
     ]
     for slot in range(args.queue_depth)
 ]
@@ -213,7 +218,7 @@ with (
                     addr=ctypes.addressof(ctypes.c_char.from_buffer(host)),
                     size=page,
                     label="p:*",
-                    count=pages * args.queue_depth,
+                    count=pages * args.queue_depth * args.pieces_per_delivery,
                 )
             ],
             local_dram=LocalDramOptions(
@@ -284,7 +289,7 @@ with (
                     layer = sequence[offer]
                     offset = slot * slot_bytes
                     assert set(results) == set(keys) and all(result.success for result in results.values())
-                    assert host[offset : offset + slot_bytes] == expected[layer]
+                    assert host[offset : offset + slot_bytes] == expected_groups[layer]
                     verified = time.monotonic_ns() - origin
                     samples[offer] = [layer, returned - started, observed - started, slot, started, verified]
                     available.append(slot)
@@ -385,7 +390,7 @@ receipt = {
     "backendOptions": actual_options,
     "oDirectConfirmed": True,
     "pollSleepSeconds": 0.00005,
-    "probe": f"{pages} recovered keys; one distinct {page}-byte layer per key, 64 layers per key, three stripes",
+    "probe": f"{pages} recovered keys; {args.pieces_per_delivery} distinct {page}-byte layers per delivery, 64 layers per key, three stripes",
     "slotOrder": args.slot_order,
     "slotSeed": args.slot_seed,
     "runnerSha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -394,7 +399,8 @@ receipt = {
     "pageBytes": page,
     "stripes": stripes,
     "distinctFixtureBytes": num_slots * page,
-    "bytesPerDelivery": pages * page,
+    "bytesPerDelivery": slot_bytes,
+    "piecesPerDelivery": args.pieces_per_delivery,
     "pairCount": args.pairs,
     "callsPerArm": layers * args.rounds,
     "queueDepth": args.queue_depth,

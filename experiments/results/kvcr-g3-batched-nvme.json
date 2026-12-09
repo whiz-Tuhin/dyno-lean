@@ -1,0 +1,995 @@
+{
+  "kind": "kvcr-g3-batched-nvme",
+  "schemaVersion": 1,
+  "verified": true,
+  "sourceSha256": {
+    "stock": "9e99f6cd538a0e4512198a65b70b75d66329809080fd574518bca26767774e25",
+    "candidate": "9528109a38bd2a13120b5bf4509c0e3a241074673bb9a8b66315061a5230ce81"
+  },
+  "stockRevision": "35b6b5d9853b1441b01d2ee2252e510848673439",
+  "candidateRevision": "63705f9d30da601ec485255b9728c6d009d8b39c",
+  "scope": "Native public KVCR POSIX/O_DIRECT completion on one local physical NVMe drive",
+  "storage": {
+    "ext4Device": "252:1",
+    "mountSource": "/dev/mapper/ubuntu--vg-ubuntu--lv",
+    "deviceChain": [
+      "dm-1",
+      "dm-0",
+      "nvme0n1p3",
+      "nvme0n1"
+    ],
+    "drive": {
+      "name": "nvme0n1",
+      "rota": false,
+      "model": "WD_BLACK SN850X 2000GB",
+      "tran": "nvme"
+    }
+  },
+  "piecesPerDelivery": 15,
+  "keys": 8,
+  "rawLedgerSha256": "c8c5ad431a8203c750c7429d11d3a5e24c627c61fc664ed1912b14d8cacace4e",
+  "verifiedDeliveries": 8704,
+  "physicalReadBytes": 4278190080,
+  "crossovers": [
+    {
+      "queueDepth": 1,
+      "slotOrder": "linear",
+      "pairCount": 6,
+      "callerCpu": 14,
+      "workerCpuMask": [
+        15,
+        16
+      ],
+      "summary": {
+        "AA": {
+          "deliverToSubmit_p50": {
+            "stockMedianNs": 338840.0,
+            "otherMedianNs": 340780.25,
+            "medianPairedPct": 0.4322697525881436,
+            "pairedRangePct": [
+              -0.3719453672942019,
+              1.8333527815648454
+            ],
+            "pairsFaster": 2,
+            "pairedPercentSorted": [
+              -0.3719453672942019,
+              -0.13853846370633915,
+              0.33490141717420485,
+              0.5296380880020823,
+              1.6261477394640345,
+              1.8333527815648454
+            ]
+          },
+          "deliverToSubmit_p95": {
+            "stockMedianNs": 360763.0,
+            "otherMedianNs": 361594.5,
+            "medianPairedPct": 0.7292217306582915,
+            "pairedRangePct": [
+              -1.1188795771406856,
+              2.3735321249594765
+            ],
+            "pairsFaster": 2,
+            "pairedPercentSorted": [
+              -1.1188795771406856,
+              -0.7342098966708788,
+              0.06739796696666467,
+              1.3910454943499184,
+              1.6222638327693994,
+              2.3735321249594765
+            ]
+          },
+          "deliverToCompletion_p50": {
+            "stockMedianNs": 2910565.0,
+            "otherMedianNs": 2934559.75,
+            "medianPairedPct": -0.05755989849671184,
+            "pairedRangePct": [
+              -26.90509164912127,
+              3.0781876606976954
+            ],
+            "pairsFaster": 3,
+            "pairedPercentSorted": [
+              -26.90509164912127,
+              -0.3147215222913502,
+              -0.16622948020318384,
+              0.05110968320976017,
+              1.38496722641539,
+              3.0781876606976954
+            ]
+          },
+          "deliverToCompletion_p95": {
+            "stockMedianNs": 3054238.0,
+            "otherMedianNs": 3049476.0,
+            "medianPairedPct": 1.6261988404220662,
+            "pairedRangePct": [
+              -0.7489211987815492,
+              6.567444288232327
+            ],
+            "pairsFaster": 2,
+            "pairedPercentSorted": [
+              -0.7489211987815492,
+              -0.554996916683792,
+              0.367413839133901,
+              2.8849838417102314,
+              2.9437877224466336,
+              6.567444288232327
+            ]
+          },
+          "verifiedBytesPerSecond": {
+            "stockMedian": 170239075.70260367,
+            "otherMedian": 167892749.12596083,
+            "medianPairedPct": 0.7564931360954263
+          }
+        },
+        "AB": {
+          "deliverToSubmit_p50": {
+            "stockMedianNs": 343003.5,
+            "otherMedianNs": 273084.0,
+            "medianPairedPct": -20.155264130569165,
+            "pairedRangePct": [
+              -20.67903212650174,
+              -19.511670862894405
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -20.67903212650174,
+              -20.41163125325518,
+              -20.221043259431493,
+              -20.08948500170684,
+              -19.742977091249436,
+              -19.511670862894405
+            ]
+          },
+          "deliverToSubmit_p95": {
+            "stockMedianNs": 364985.5,
+            "otherMedianNs": 296029.5,
+            "medianPairedPct": -19.00107591073236,
+            "pairedRangePct": [
+              -20.362723111344195,
+              -17.449684164378876
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -20.362723111344195,
+              -19.858451290591173,
+              -19.02291621089477,
+              -18.979235610569955,
+              -18.76219835241606,
+              -17.449684164378876
+            ]
+          },
+          "deliverToCompletion_p50": {
+            "stockMedianNs": 2927650.25,
+            "otherMedianNs": 2816527.75,
+            "medianPairedPct": -0.5393767586358567,
+            "pairedRangePct": [
+              -39.04558151302451,
+              9.872740795736634
+            ],
+            "pairsFaster": 5,
+            "pairedPercentSorted": [
+              -39.04558151302451,
+              -5.845555706381056,
+              -0.9105486587545397,
+              -0.1682048585171736,
+              -0.15745126867878767,
+              9.872740795736634
+            ]
+          },
+          "deliverToCompletion_p95": {
+            "stockMedianNs": 3059518.5,
+            "otherMedianNs": 3014387.5,
+            "medianPairedPct": -0.6811792823518847,
+            "pairedRangePct": [
+              -19.193770093558836,
+              1.549914140738573
+            ],
+            "pairsFaster": 5,
+            "pairedPercentSorted": [
+              -19.193770093558836,
+              -1.9705992677311435,
+              -1.1816596560699,
+              -0.1806989086338695,
+              -0.15075680306800843,
+              1.549914140738573
+            ]
+          },
+          "verifiedBytesPerSecond": {
+            "stockMedian": 173958058.40412784,
+            "otherMedian": 177519359.35846716,
+            "medianPairedPct": 2.127590438876065
+          }
+        }
+      },
+      "piecesPerDelivery": 15,
+      "name": "depth-one",
+      "ledgerLine": 1,
+      "ledgerSha256": "6ed102ec1770c0ffeee6ab5e98e7c7571747d0c2e35e5baa49a18f6a2a8a30c8",
+      "leanVerdict": {
+        "details": {
+          "deliveries": 1536,
+          "physicalReadBytes": 754974720,
+          "queueDepth": 1
+        },
+        "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "queueDepth": 1,
+      "slotOrder": "permuted",
+      "pairCount": 6,
+      "callerCpu": 19,
+      "workerCpuMask": [
+        15,
+        20
+      ],
+      "summary": {
+        "AA": {
+          "deliverToSubmit_p50": {
+            "stockMedianNs": 341207.75,
+            "otherMedianNs": 340571.0,
+            "medianPairedPct": -0.06135545143816645,
+            "pairedRangePct": [
+              -1.25876774489595,
+              1.325197826294211
+            ],
+            "pairsFaster": 3,
+            "pairedPercentSorted": [
+              -1.25876774489595,
+              -0.6384635881038769,
+              -0.26713689779053196,
+              0.14442599491419905,
+              0.764865860096986,
+              1.325197826294211
+            ]
+          },
+          "deliverToSubmit_p95": {
+            "stockMedianNs": 359716.5,
+            "otherMedianNs": 359352.5,
+            "medianPairedPct": -0.06199981980929414,
+            "pairedRangePct": [
+              -2.5653596541599377,
+              0.9625986274776732
+            ],
+            "pairsFaster": 3,
+            "pairedPercentSorted": [
+              -2.5653596541599377,
+              -0.3207470337872165,
+              -0.18783079089285115,
+              0.06383115127426287,
+              0.21843756464179354,
+              0.9625986274776732
+            ]
+          },
+          "deliverToCompletion_p50": {
+            "stockMedianNs": 2881456.5,
+            "otherMedianNs": 2939685.0,
+            "medianPairedPct": 2.1367572681919245,
+            "pairedRangePct": [
+              -30.807171974367243,
+              46.852388929920316
+            ],
+            "pairsFaster": 1,
+            "pairedPercentSorted": [
+              -30.807171974367243,
+              0.5692724898380908,
+              0.8147409094998226,
+              3.4587736268840263,
+              44.766463880855035,
+              46.852388929920316
+            ]
+          },
+          "deliverToCompletion_p95": {
+            "stockMedianNs": 3096319.5,
+            "otherMedianNs": 3083043.5,
+            "medianPairedPct": -0.26727139365259056,
+            "pairedRangePct": [
+              -2.2897542821869066,
+              4.539911014115527
+            ],
+            "pairsFaster": 3,
+            "pairedPercentSorted": [
+              -2.2897542821869066,
+              -1.4797663870413813,
+              -0.984615881057449,
+              0.4500730937522679,
+              0.5154122027251073,
+              4.539911014115527
+            ]
+          },
+          "verifiedBytesPerSecond": {
+            "stockMedian": 190305304.4543371,
+            "otherMedian": 176378352.43927592,
+            "medianPairedPct": -5.660182139086251
+          }
+        },
+        "AB": {
+          "deliverToSubmit_p50": {
+            "stockMedianNs": 337675.0,
+            "otherMedianNs": 269993.5,
+            "medianPairedPct": -20.046234692579084,
+            "pairedRangePct": [
+              -20.71992028443168,
+              -19.359988903759294
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -20.71992028443168,
+              -20.625944197114933,
+              -20.245599345541798,
+              -19.84687003961637,
+              -19.452864379863666,
+              -19.359988903759294
+            ]
+          },
+          "deliverToSubmit_p95": {
+            "stockMedianNs": 359467.0,
+            "otherMedianNs": 291164.0,
+            "medianPairedPct": -18.915379387650283,
+            "pairedRangePct": [
+              -21.580732110251276,
+              -17.355460355282915
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -21.580732110251276,
+              -20.141212060989478,
+              -19.133057894577053,
+              -18.69770088072351,
+              -17.69561633234448,
+              -17.355460355282915
+            ]
+          },
+          "deliverToCompletion_p50": {
+            "stockMedianNs": 2937406.75,
+            "otherMedianNs": 2865087.75,
+            "medianPairedPct": -1.3908169674385296,
+            "pairedRangePct": [
+              -3.4900175281454504,
+              -0.42334162340736947
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -3.4900175281454504,
+              -3.2197322710955323,
+              -1.824759647266505,
+              -0.956874287610554,
+              -0.6204132005854568,
+              -0.42334162340736947
+            ]
+          },
+          "deliverToCompletion_p95": {
+            "stockMedianNs": 3078349.5,
+            "otherMedianNs": 3074758.5,
+            "medianPairedPct": 0.6390209352945153,
+            "pairedRangePct": [
+              -2.2274010077809936,
+              2.152839838773124
+            ],
+            "pairsFaster": 3,
+            "pairedPercentSorted": [
+              -2.2274010077809936,
+              -0.6188596682865533,
+              -0.05788806204179986,
+              1.3359299326308305,
+              2.0123820450949514,
+              2.152839838773124
+            ]
+          },
+          "verifiedBytesPerSecond": {
+            "stockMedian": 172923334.62037402,
+            "otherMedian": 188419599.9610852,
+            "medianPairedPct": 6.44525379683849
+          }
+        }
+      },
+      "piecesPerDelivery": 15,
+      "name": "repeat-depth-one",
+      "ledgerLine": 2,
+      "ledgerSha256": "b06ec3e087d5d97c20987bb3f8404591cf86657e15050105ac51faf7b78a6b5d",
+      "leanVerdict": {
+        "details": {
+          "deliveries": 1536,
+          "physicalReadBytes": 754974720,
+          "queueDepth": 1
+        },
+        "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "queueDepth": 8,
+      "slotOrder": "linear",
+      "pairCount": 6,
+      "callerCpu": 14,
+      "workerCpuMask": [
+        15,
+        16
+      ],
+      "summary": {
+        "AA": {
+          "deliverToSubmit_p50": {
+            "stockMedianNs": 344740.0,
+            "otherMedianNs": 346778.5,
+            "medianPairedPct": 0.45484515298844785,
+            "pairedRangePct": [
+              -2.2619639850813833,
+              1.4446241889752853
+            ],
+            "pairsFaster": 2,
+            "pairedPercentSorted": [
+              -2.2619639850813833,
+              -0.19957170076199127,
+              0.31978824596001765,
+              0.5899020600168781,
+              0.5927288446864853,
+              1.4446241889752853
+            ]
+          },
+          "deliverToSubmit_p95": {
+            "stockMedianNs": 374425.0,
+            "otherMedianNs": 376659.0,
+            "medianPairedPct": -0.3229650945378859,
+            "pairedRangePct": [
+              -10.265369071633778,
+              3.994090376483772
+            ],
+            "pairsFaster": 3,
+            "pairedPercentSorted": [
+              -10.265369071633778,
+              -1.720412322730036,
+              -1.278821274054831,
+              0.6328910849790592,
+              2.076481835564059,
+              3.994090376483772
+            ]
+          },
+          "deliverToCompletion_p50": {
+            "stockMedianNs": 5488465.25,
+            "otherMedianNs": 5430013.25,
+            "medianPairedPct": -0.6358919282292042,
+            "pairedRangePct": [
+              -20.14020901765784,
+              7.884146909024703
+            ],
+            "pairsFaster": 3,
+            "pairedPercentSorted": [
+              -20.14020901765784,
+              -5.50408775172242,
+              -4.935394879952915,
+              3.6636110234945063,
+              5.534119228917467,
+              7.884146909024703
+            ]
+          },
+          "deliverToCompletion_p95": {
+            "stockMedianNs": 6980973.5,
+            "otherMedianNs": 6724333.0,
+            "medianPairedPct": -3.6890896706034573,
+            "pairedRangePct": [
+              -21.37306939508963,
+              23.23354019229282
+            ],
+            "pairsFaster": 5,
+            "pairedPercentSorted": [
+              -21.37306939508963,
+              -14.303850933662066,
+              -5.946770534566537,
+              -1.4314088066403774,
+              -0.4955234716203183,
+              23.23354019229282
+            ]
+          },
+          "verifiedBytesPerSecond": {
+            "stockMedian": 637407636.083132,
+            "otherMedian": 627672134.169302,
+            "medianPairedPct": -1.8637196783256038
+          }
+        },
+        "AB": {
+          "deliverToSubmit_p50": {
+            "stockMedianNs": 343281.0,
+            "otherMedianNs": 271743.25,
+            "medianPairedPct": -20.590451387134333,
+            "pairedRangePct": [
+              -21.376935203049264,
+              -19.772543056779924
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -21.376935203049264,
+              -20.978722412139973,
+              -20.716534034493105,
+              -20.464368739775562,
+              -19.80542950082326,
+              -19.772543056779924
+            ]
+          },
+          "deliverToSubmit_p95": {
+            "stockMedianNs": 372453.0,
+            "otherMedianNs": 303820.0,
+            "medianPairedPct": -17.78947683363134,
+            "pairedRangePct": [
+              -21.824356481966976,
+              -15.145417361379188
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -21.824356481966976,
+              -19.26891060441549,
+              -18.409055053893397,
+              -17.169898613369284,
+              -17.129316366923717,
+              -15.145417361379188
+            ]
+          },
+          "deliverToCompletion_p50": {
+            "stockMedianNs": 5238254.25,
+            "otherMedianNs": 4802901.25,
+            "medianPairedPct": -10.81196191043724,
+            "pairedRangePct": [
+              -22.38621822909026,
+              -4.1397472848673456
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -22.38621822909026,
+              -15.180683858472644,
+              -13.811680626079347,
+              -7.812243194795132,
+              -6.9178806931747605,
+              -4.1397472848673456
+            ]
+          },
+          "deliverToCompletion_p95": {
+            "stockMedianNs": 6700625.5,
+            "otherMedianNs": 6402468.5,
+            "medianPairedPct": 0.3903367539522917,
+            "pairedRangePct": [
+              -21.17546618368955,
+              46.04627484926647
+            ],
+            "pairsFaster": 3,
+            "pairedPercentSorted": [
+              -21.17546618368955,
+              -11.51262279944547,
+              -0.8206174253486909,
+              1.6012909332532743,
+              9.10815949601913,
+              46.04627484926647
+            ]
+          },
+          "verifiedBytesPerSecond": {
+            "stockMedian": 646640427.0762362,
+            "otherMedian": 709289964.5073162,
+            "medianPairedPct": 8.587194030678237
+          }
+        }
+      },
+      "piecesPerDelivery": 15,
+      "name": "depth-eight",
+      "ledgerLine": 3,
+      "ledgerSha256": "ffae1037347e82f968dc8fb4432ff22bd828ae6b7052d02ef0bb0920b5b7a36c",
+      "leanVerdict": {
+        "details": {
+          "deliveries": 1536,
+          "physicalReadBytes": 754974720,
+          "queueDepth": 8
+        },
+        "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "queueDepth": 8,
+      "slotOrder": "linear",
+      "pairCount": 8,
+      "callerCpu": 19,
+      "workerCpuMask": [
+        17,
+        20
+      ],
+      "summary": {
+        "AA": {
+          "deliverToSubmit_p50": {
+            "stockMedianNs": 341102.5,
+            "otherMedianNs": 339520.75,
+            "medianPairedPct": -0.15546946050790655,
+            "pairedRangePct": [
+              -1.3977850594731,
+              1.0854580740145892
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -1.3977850594731,
+              -0.4039175185548194,
+              -0.2672484797504482,
+              -0.19200946363885363,
+              -0.11892945737695948,
+              -0.07290202550988001,
+              0.07546255890436004,
+              1.0854580740145892
+            ]
+          },
+          "deliverToSubmit_p95": {
+            "stockMedianNs": 367440.5,
+            "otherMedianNs": 365311.5,
+            "medianPairedPct": -0.687606714043526,
+            "pairedRangePct": [
+              -4.223798019097824,
+              1.396007385756759
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -4.223798019097824,
+              -2.1302288978439887,
+              -1.5650223134809793,
+              -0.8002707600934578,
+              -0.5749426679935943,
+              -0.47046852647616433,
+              0.33571463980215377,
+              1.396007385756759
+            ]
+          },
+          "deliverToCompletion_p50": {
+            "stockMedianNs": 5129316.25,
+            "otherMedianNs": 5162768.75,
+            "medianPairedPct": 2.498865150384444,
+            "pairedRangePct": [
+              -11.329830172926947,
+              6.449655576900493
+            ],
+            "pairsFaster": 3,
+            "pairedPercentSorted": [
+              -11.329830172926947,
+              -2.943183849893838,
+              -0.7286289396487566,
+              1.1097930918076093,
+              3.8879372089612785,
+              4.70208424159313,
+              6.036294475029469,
+              6.449655576900493
+            ]
+          },
+          "deliverToCompletion_p95": {
+            "stockMedianNs": 6792028.0,
+            "otherMedianNs": 6126847.5,
+            "medianPairedPct": -10.038039076996451,
+            "pairedRangePct": [
+              -54.63399472527235,
+              8.267461180461911
+            ],
+            "pairsFaster": 7,
+            "pairedPercentSorted": [
+              -54.63399472527235,
+              -24.91107245609765,
+              -10.781213837371407,
+              -10.6583652471698,
+              -9.417712906823105,
+              -8.046807030019965,
+              -1.8139067659028507,
+              8.267461180461911
+            ]
+          },
+          "verifiedBytesPerSecond": {
+            "stockMedian": 657897551.3088291,
+            "otherMedian": 682618601.0154699,
+            "medianPairedPct": 3.919045510853103
+          }
+        },
+        "AB": {
+          "deliverToSubmit_p50": {
+            "stockMedianNs": 340051.25,
+            "otherMedianNs": 270977.75,
+            "medianPairedPct": -20.572855824551624,
+            "pairedRangePct": [
+              -22.14684095285444,
+              -19.138718382113098
+            ],
+            "pairsFaster": 8,
+            "pairedPercentSorted": [
+              -22.14684095285444,
+              -21.385348359351685,
+              -20.90274565373963,
+              -20.878677001730704,
+              -20.26703464737254,
+              -20.20280394222197,
+              -19.70821787501551,
+              -19.138718382113098
+            ]
+          },
+          "deliverToSubmit_p95": {
+            "stockMedianNs": 366575.0,
+            "otherMedianNs": 300764.0,
+            "medianPairedPct": -18.823237447824233,
+            "pairedRangePct": [
+              -24.325688316472917,
+              -16.06078287818653
+            ],
+            "pairsFaster": 8,
+            "pairedPercentSorted": [
+              -24.325688316472917,
+              -21.705939649905027,
+              -19.523880617272226,
+              -19.28813688918988,
+              -18.358338006458585,
+              -17.80049924241598,
+              -17.35733844468784,
+              -16.06078287818653
+            ]
+          },
+          "deliverToCompletion_p50": {
+            "stockMedianNs": 5261758.5,
+            "otherMedianNs": 4661557.75,
+            "medianPairedPct": -11.712863138741664,
+            "pairedRangePct": [
+              -13.658313965580826,
+              3.1408382444435334
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -13.658313965580826,
+              -13.301763345570883,
+              -12.974295545393977,
+              -11.809699499993986,
+              -11.616026777489342,
+              -11.586609686990279,
+              2.19791252165904,
+              3.1408382444435334
+            ]
+          },
+          "deliverToCompletion_p95": {
+            "stockMedianNs": 6132733.0,
+            "otherMedianNs": 6045709.5,
+            "medianPairedPct": -5.011816316810808,
+            "pairedRangePct": [
+              -18.277021763929735,
+              16.842836593233667
+            ],
+            "pairsFaster": 6,
+            "pairedPercentSorted": [
+              -18.277021763929735,
+              -9.993133179131618,
+              -8.654706249969312,
+              -7.216763988388298,
+              -2.806868645233318,
+              -0.341361056366829,
+              15.607845793819063,
+              16.842836593233667
+            ]
+          },
+          "verifiedBytesPerSecond": {
+            "stockMedian": 655907317.2482768,
+            "otherMedian": 715567698.5972571,
+            "medianPairedPct": 10.615999092778083
+          }
+        }
+      },
+      "piecesPerDelivery": 15,
+      "name": "repeat-depth-eight-linear",
+      "ledgerLine": 4,
+      "ledgerSha256": "c8f26c1abddac30d0416a8355297438e7422544075a2be46a01dfcec0e776216",
+      "leanVerdict": {
+        "details": {
+          "deliveries": 2048,
+          "physicalReadBytes": 1006632960,
+          "queueDepth": 8
+        },
+        "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "queueDepth": 8,
+      "slotOrder": "permuted",
+      "pairCount": 8,
+      "callerCpu": 19,
+      "workerCpuMask": [
+        17,
+        20
+      ],
+      "summary": {
+        "AA": {
+          "deliverToSubmit_p50": {
+            "stockMedianNs": 343270.0,
+            "otherMedianNs": 346237.25,
+            "medianPairedPct": 1.0573938373908298,
+            "pairedRangePct": [
+              -1.0045309465238406,
+              1.6877618638570846
+            ],
+            "pairsFaster": 1,
+            "pairedPercentSorted": [
+              -1.0045309465238406,
+              0.10746776698062899,
+              0.4663162036169899,
+              0.8288360865647215,
+              1.2859515882169381,
+              1.3842536574231845,
+              1.6548933722936532,
+              1.6877618638570846
+            ]
+          },
+          "deliverToSubmit_p95": {
+            "stockMedianNs": 374230.5,
+            "otherMedianNs": 375679.5,
+            "medianPairedPct": 0.08748591645974524,
+            "pairedRangePct": [
+              -3.6090771125339205,
+              1.6704652026494404
+            ],
+            "pairsFaster": 4,
+            "pairedPercentSorted": [
+              -3.6090771125339205,
+              -1.265446402022996,
+              -0.7413373310792837,
+              -0.029663757302367255,
+              0.20463559022185773,
+              1.3560071636053994,
+              1.4015829263181567,
+              1.6704652026494404
+            ]
+          },
+          "deliverToCompletion_p50": {
+            "stockMedianNs": 5288001.0,
+            "otherMedianNs": 5209611.75,
+            "medianPairedPct": 3.1564123408716283,
+            "pairedRangePct": [
+              -3.4915034387510424,
+              21.697350931646508
+            ],
+            "pairsFaster": 3,
+            "pairedPercentSorted": [
+              -3.4915034387510424,
+              -1.994000766563464,
+              -0.9704398817326654,
+              1.9498072656099152,
+              4.363017416133341,
+              15.774527575484655,
+              16.666280286292935,
+              21.697350931646508
+            ]
+          },
+          "deliverToCompletion_p95": {
+            "stockMedianNs": 6318699.5,
+            "otherMedianNs": 6150351.5,
+            "medianPairedPct": -3.0459866169979035,
+            "pairedRangePct": [
+              -34.97277905329096,
+              10.091867419952916
+            ],
+            "pairsFaster": 5,
+            "pairedPercentSorted": [
+              -34.97277905329096,
+              -24.825944352465314,
+              -12.218823212038432,
+              -3.893643525119761,
+              -2.1983297088760456,
+              0.011989073372964398,
+              0.3219264340809769,
+              10.091867419952916
+            ]
+          },
+          "verifiedBytesPerSecond": {
+            "stockMedian": 657199798.2433732,
+            "otherMedian": 665559088.6166239,
+            "medianPairedPct": 1.9149478927985242
+          }
+        },
+        "AB": {
+          "deliverToSubmit_p50": {
+            "stockMedianNs": 345211.0,
+            "otherMedianNs": 272761.25,
+            "medianPairedPct": -21.08718382530891,
+            "pairedRangePct": [
+              -21.91876459566513,
+              -19.87931637085618
+            ],
+            "pairsFaster": 8,
+            "pairedPercentSorted": [
+              -21.91876459566513,
+              -21.523095914297798,
+              -21.287531880361698,
+              -21.24956554743931,
+              -20.924802103178507,
+              -20.745654064231456,
+              -19.96827366597205,
+              -19.87931637085618
+            ]
+          },
+          "deliverToSubmit_p95": {
+            "stockMedianNs": 372590.5,
+            "otherMedianNs": 299719.0,
+            "medianPairedPct": -19.113585956047608,
+            "pairedRangePct": [
+              -21.960815315493363,
+              -17.186909771915914
+            ],
+            "pairsFaster": 8,
+            "pairedPercentSorted": [
+              -21.960815315493363,
+              -20.57799479857757,
+              -19.619765926978694,
+              -19.1200778624792,
+              -19.107094049616013,
+              -17.970692887477526,
+              -17.396201561848944,
+              -17.186909771915914
+            ]
+          },
+          "deliverToCompletion_p50": {
+            "stockMedianNs": 5250615.25,
+            "otherMedianNs": 4711361.25,
+            "medianPairedPct": -12.659696111784202,
+            "pairedRangePct": [
+              -19.39606954287415,
+              -6.249321639819893
+            ],
+            "pairsFaster": 8,
+            "pairedPercentSorted": [
+              -19.39606954287415,
+              -19.05604806455138,
+              -15.89480267468767,
+              -13.155217245177175,
+              -12.164174978391229,
+              -10.59981572164801,
+              -7.438125326566302,
+              -6.249321639819893
+            ]
+          },
+          "deliverToCompletion_p95": {
+            "stockMedianNs": 6396637.0,
+            "otherMedianNs": 6459012.5,
+            "medianPairedPct": 1.9977139433564384,
+            "pairedRangePct": [
+              -17.604906394882025,
+              158.99481071777623
+            ],
+            "pairsFaster": 4,
+            "pairedPercentSorted": [
+              -17.604906394882025,
+              -12.422544789388656,
+              -8.460981322424932,
+              -1.6998473890079246,
+              5.695275275720801,
+              6.629152715500264,
+              19.706977742762888,
+              158.99481071777623
+            ]
+          },
+          "verifiedBytesPerSecond": {
+            "stockMedian": 659069162.8212354,
+            "otherMedian": 722640830.4603186,
+            "medianPairedPct": 11.229455120995723
+          }
+        }
+      },
+      "piecesPerDelivery": 15,
+      "name": "repeat-depth-eight-permuted",
+      "ledgerLine": 5,
+      "ledgerSha256": "21b846149d41f8ad7810795414357bed70d82160c6a66fec72bce7136eb24d2b",
+      "leanVerdict": {
+        "details": {
+          "deliveries": 2048,
+          "physicalReadBytes": 1006632960,
+          "queueDepth": 8
+        },
+        "reason": "matched_nvme_reads_preserve_destination_lifetimes",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  ],
+  "negativeControls": {
+    "wrongPieceCount": "invalid_input"
+  }
+}

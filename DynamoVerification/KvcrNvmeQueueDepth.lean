@@ -34,6 +34,7 @@ private structure Receipt where
   keys : Nat
   pageBytes : Nat
   bytesPerDelivery : Nat
+  piecesPerDelivery : Nat
   queueDepth : Nat
   pairCount : Nat
   callsPerArm : Nat
@@ -89,14 +90,19 @@ private def checkPairs (receipt : Receipt) : Except String Unit := do
     checkArm receipt index right.arms.other
 
 def check (json : Json) : Verdict :=
-  match fromJson? json with
+  let normalized := match json with
+    | .obj _ => if (json.getObjVal? "piecesPerDelivery").toOption.isSome then json
+                else json.setObjVal! "piecesPerDelivery" (toJson (1 : Nat))
+    | _ => json
+  match fromJson? normalized with
   | .error reason => invalidInput reason
   | .ok (receipt : Receipt) =>
     if receipt.schemaVersion != 1 || receipt.kind != "kvcr-nvme-queue-depth" ||
         receipt.backend != "POSIX" || !receipt.oDirectConfirmed ||
         (receipt.backendOptions.getObjValAs? String "use_aio").toOption != some "true" ||
         receipt.layers != 64 || receipt.keys == 0 || receipt.pageBytes == 0 ||
-        receipt.bytesPerDelivery != receipt.keys * receipt.pageBytes || receipt.queueDepth == 0 ||
+        receipt.piecesPerDelivery == 0 || receipt.piecesPerDelivery > receipt.layers ||
+        receipt.bytesPerDelivery != receipt.keys * receipt.pageBytes * receipt.piecesPerDelivery || receipt.queueDepth == 0 ||
         receipt.callsPerArm < receipt.queueDepth || receipt.callsPerArm % receipt.layers != 0 ||
         receipt.pairCount < 2 || receipt.sampleColumns !=
           #["layer", "publicDeliverReturnNs", "publicCompletionNs", "slot", "issuedNs", "verifiedNs"] then
