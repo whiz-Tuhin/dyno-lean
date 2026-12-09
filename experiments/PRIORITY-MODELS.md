@@ -489,6 +489,29 @@ The delivered arm released the provisional peer booking and created one home boo
 
 Apply the boundary patch after the role handoff patch, rebuild the native router test, and add `--clear-boundary` to the same controller. The GPU experiment should measure whether a clear was visible in the router before send and join the actual engine reuse independently.
 
+#### Publish an idle reset through the native event path
+
+The earlier send-boundary experiment delivered the clear through a test bridge. This comparison used the pinned x86 vLLM CPU wheel's own scheduler and ZMQ publisher, an IPC socket, Dynamo's native worker-side `KvEventPublisher`, and the actual router index. The model used dummy weights. The two ABBA crossovers gave each pair the same requests, excluded requests during a 300 ms observation window, and verified that an unrelated scheduler step could still publish its own prefix afterward.
+
+On the stock path the rank-local cache reset returned successfully while Dynamo continued to advertise one matching block throughout the idle window. The next scheduler step published the clear and its new store in the same batch. When the fixture flushed the queued `AllBlocksCleared` through the engine's existing publisher immediately after reset, Dynamo stopped advertising the old block in about **6 ms** in all four comparisons. The independent CPU engine reused 32 of 33 prompt tokens before the reset and issued all 33 after it in both arms. The same prompt produced the same tokens across arms.
+
+```mermaid
+sequenceDiagram
+    participant E as vLLM cache and scheduler
+    participant P as Native event publisher
+    participant R as Dynamo index
+    E->>E: Clear the prefix and queue the event
+    alt Stock while idle
+        Note over E,R: Reset returns and the router still sees the old block
+        E->>P: The next step emits clear then store
+    else Immediate flush
+        E->>P: Enqueue the clear after reset
+    end
+    P->>R: Clear indexed blocks for the worker rank
+```
+
+Lean joined the seed and unrelated store to their exact prompt prefixes, checked the idle observations and ordered rank-scoped wire events, and matched engine issue and output. This experiment measures cache-information freshness on one worker. The GPU comparison needs the same check on the deployed vLLM build with production connector behavior, a warm alternative worker, and real returning-turn requests. Start the publisher before connecting the diagnostic subscribers so the warm-store positive control reaches the index. [Lean checker](../DynamoVerification/AffinityResetWire.lean) · [Native fixture](qualify_affinity_reset_wire.py) · [Paired raw receipts](results/deepseek-v41-affinity-native-reset-wire.json)
+
 The final build passed the wheel startup controls and the order-balanced HTTP test with stable queues. Across four x86 CPU Mocker pairs, median first-token time was **4,650.3 ms with hard affinity and 22.7 ms with the override**. All four contrasts exceeded the largest stock repeat difference of **3.33 ms**. This serving check uses prescribed outputs and an artificial queue. The ARM64 build and the matched GPU study remain separate gates. [Final wheel and HTTP receipt](results/deepseek-v41-affinity-home-recovery-http-cpu.json)
 
 The rebuilt x86 wheels passed startup and the same HTTP crossover with the load check enabled. For the prescribed queue and output, median first-token time moved from **4,647.3 ms to 23.3 ms** and the next turn still used home. All 7,994 files in the sealed ARM64 source manifest matched the x86 source tree byte for byte. The ARM64 build and natural-output qualification still need the GPU hardware. [Matched HTTP and wheel receipts](results/deepseek-v41-affinity-http-fenced-cpu.json)

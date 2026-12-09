@@ -1540,6 +1540,23 @@ def snapshot(state: Path) -> dict:
             race.update(recorded_receipt(clear_receipt))
         hardware_checks.append({"title": "DeepSeek peer cache clear at the send boundary", "status": detail,
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(clear_receipt)})
+    reset_wire_name = "deepseek-v41-affinity-native-reset-wire.json"
+    reset_wire = read(campaign_dashboard.RESULTS / reset_wire_name)
+    wire_trials = reset_wire.get("trials", [])
+    if (reset_wire.get("kind") == "affinity-native-reset-wire-qualification" and len(wire_trials) == 2
+            and all(trial.get("leanVerdict", {}).get("status") == "accepted" for trial in wire_trials)):
+        details = [trial["leanVerdict"]["details"] for trial in wire_trials]
+        observed_ms = [ns / 1e6 for trial in details for ns in trial["flushObservedNs"]]
+        stale_ms = min(trial["stockStaleForAtLeastNs"] for trial in details) / 1e6
+        detail = (f"Native CPU vLLM left the router cache match stale for at least {stale_ms:.0f} ms while idle · "
+                  f"flushing through the real publisher and router cleared it in {min(observed_ms):.1f}–"
+                  f"{max(observed_ms):.1f} ms in four checked comparisons")
+        race = next((row for row in hardware_checks if row.get("title") == "DeepSeek late affinity dispatch race"), None)
+        if race is not None:
+            race["status"] += " · " + detail
+            race.update(recorded_receipt(reset_wire_name))
+        hardware_checks.append({"title": "Idle vLLM prefix reset through the native Dynamo event path", "status": detail,
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(reset_wire_name)})
     home_tracking_receipt = "deepseek-v41-affinity-home-tracker.json"
     home_tracking = read(campaign_dashboard.RESULTS / home_tracking_receipt).get("leanVerdict", {})
     if home_tracking.get("reason") == "home_recovery_reports_the_worker_that_served" and home_tracking.get("status") == "accepted":

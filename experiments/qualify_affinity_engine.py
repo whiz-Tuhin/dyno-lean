@@ -118,7 +118,8 @@ class ObserveEngine:
         return self.generate(worker["offer"], handoff["prompt"], worker["parentAttempt"])
 
 
-def engine_for_fixture(model_dir: Path, *, prefix_block_size: int | None = None) -> ObserveEngine:
+def engine_for_fixture(model_dir: Path, *, prefix_block_size: int | None = None,
+                       kv_events_config=None) -> ObserveEngine:
     from transformers import LlamaConfig
     from vllm.config import KVEventsConfig
     from vllm.engine.arg_utils import EngineArgs
@@ -129,11 +130,12 @@ def engine_for_fixture(model_dir: Path, *, prefix_block_size: int | None = None)
     LlamaConfig(architectures=["LlamaForCausalLM"], hidden_size=128, intermediate_size=256,
                 num_hidden_layers=1, num_attention_heads=2, num_key_value_heads=1,
                 vocab_size=128, max_position_embeddings=128).save_pretrained(model_dir)
-    kv_events = KVEventsConfig(enable_kv_cache_events=True, publisher="null") if prefix_block_size else None
+    if kv_events_config is None and prefix_block_size is not None:
+        kv_events_config = KVEventsConfig(enable_kv_cache_events=True, publisher="null")
     arguments = EngineArgs(model=str(model_dir), load_format="dummy", dtype="float32", enforce_eager=True,
                            skip_tokenizer_init=True, max_model_len=128, max_num_seqs=2, disable_log_stats=False,
                            enable_prefix_caching=prefix_block_size is not None, block_size=prefix_block_size,
-                           kv_events_config=kv_events)
+                           kv_events_config=kv_events_config)
     return ObserveEngine(LLMEngine.from_engine_args(arguments), observe_prefix=prefix_block_size is not None)
 
 
