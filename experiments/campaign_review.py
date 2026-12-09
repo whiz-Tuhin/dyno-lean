@@ -164,7 +164,7 @@ def hardware_in_flight(state: Path) -> dict:
                  "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire", "deepseek-v41-1017-event-ipc",
                  "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover",
                  "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build",
-                 "kvcr-journal-arm64", "vera-rubin-agentx-primer-budget"):
+                 "kvcr-journal-arm64", "kvcr-serving-arm64-preflight", "vera-rubin-agentx-primer-budget"):
         groups[name] = [name]
     groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
     groups[collect_glm_nixl_native_drain.PEER_TRACKER] = [collect_glm_nixl_native_drain.PEER_TRACKER]
@@ -320,6 +320,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-tier-metadata.json",
         "kvcr-g2-single-pool-demand.json",
         "kvcr-g2-mixed-pressure.json",
+        "kvcr-serving-arm64-packet.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
         "kvcr-peer-single-piece-native-ucx.json",
@@ -489,6 +490,9 @@ def receipt_summary(path: Path) -> dict:
                                                      "verifiedBytes", "negativeControls")},
                        mixed={name: {group: shapes["mixed"] for group, shapes in trial["summary"].items()}
                               for name, trial in record["crossovers"].items()})
+    if record.get("kind") == "kvcr-serving-arm64-packet":
+        summary.update({key: record[key] for key in ("vllmVersion", "dynamoVersion", "nixlVersion", "image",
+                                                     "dynamoCoreSha256", "kvcrWheels", "inputsSha256")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":
         summary.update(scope=record["scope"], totals=record["totals"],
                        localities={name: {arm: {q: cell[arm]["deliverToCompletion_" + q]["medianPairedPct"]

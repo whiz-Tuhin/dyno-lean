@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-serving-arm64-packet",
+  "vllmVersion": "0.35.0",
+  "nixlVersion": "1.5.2",
+  "image": {
+    "repository": "vllm/vllm-openai",
+    "indexDigest": "sha256:d1fdd7c61c747b95f00d537e5209733025e207e32b6af81ab3028ccf424cbef0",
+    "arm64Digest": "sha256:d23cd898706aaf511fe2bf57cd248c3685dbd8436c4a99b647e7ae287efe2152"
+  },
+  "dynamoVersion": "1.8.0.dev20261203",
+  "dynamoWheels": {
+    "ai_dynamo-1.8.0.dev20261203-py3-none-any.whl": "3b56eacb8c62457433a75463831a3d6b6f7b052bea29ac2a44a527f455a0bc7b",
+    "ai_dynamo_runtime-1.8.0.dev20261203-cp311-abi3-manylinux_2_28_aarch64.whl": "a6e81c24d412683fda4de40a1a711c704b67e93b54f9cef4a2cba3762edca50e"
+  },
+  "dynamoCoreSha256": "318494255a68d0521b327b262725c8ec54552cfcec8f4b68b1008a97dfea47bb",
+  "kvcrWheels": {
+    "stock": {
+      "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "file": "stock/kvcr-0.3.0-py3-none-any.whl",
+      "sha256": "bd989fc228904310179570d9ba127ec19f4b227ff7367943eabe5b38c75a2f42",
+      "allocatorSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1",
+      "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+    },
+    "parent": {
+      "revision": "8e8fb55e40406de016b1e4333327d210a5ecf46b",
+      "file": "parent/kvcr-0.3.0-py3-none-any.whl",
+      "sha256": "dcd1fb326b70a9a6107fbd542146f841fb0e338854f0c480fc7ea7600b2d040b",
+      "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5",
+      "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3"
+    },
+    "candidate": {
+      "revision": "ed176a9793ab2da8da5e4c7fe9912a95644966d7",
+      "file": "candidate/kvcr-0.3.0-py3-none-any.whl",
+      "sha256": "238c721b41026ab1e3b2cc87f1094c765cc7a368cd4e494195d6b6438e842958",
+      "allocatorSha256": "28071a7de8cdba810372564f314f1beff682e720805bcba268cafb8e9b296812",
+      "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3"
+    }
+  },
+  "inputsSha256": "42cec12fe082f8647331b35253ec538f84873852d60989a59e26ca805701751e"
+}

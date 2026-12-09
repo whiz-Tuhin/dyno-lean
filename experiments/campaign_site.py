@@ -35,6 +35,7 @@ from .collect_glm_nixl_native_drain import (
 )
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
+from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
 from .collect_sglang_graph_smoke import COMPACT_SERVING_PREFIX as SGLANG_COMPACT_SERVING
@@ -2145,6 +2146,13 @@ def snapshot(state: Path) -> dict:
                 job["result"] = result
     if kvcr_build:
         hardware_checks.append({"title": "ARM64 KVCR candidate rebuild", **kvcr_build})
+    if kvcr_runtime := cluster_job(state, f"{KVCR_SERVING_ARM64}.json"):
+        descriptor = campaign_dashboard.read_json(state / f"{KVCR_SERVING_ARM64}.json")
+        collection = descriptor.get("collection", "pending")
+        hardware_checks.append({"title": "Rhea KVCR vLLM 0.35 runtime preflight", **kvcr_runtime, "collection": collection,
+                                "status": "Three pinned builds imported and checked on CUDA" if collection == "checked"
+                                else f"Rhea {kvcr_runtime['state']} · one-node runtime check",
+                                **recorded_receipt(KVCR_SERVING_PACKET)})
     if nixl_smoke:
         hardware_checks.append({"title": "GB300 NIXL prefill/decode smoke", **nixl_smoke})
         if nixl_smoke["state"] == "COMPLETED":
@@ -2298,7 +2306,8 @@ def main() -> None:
     parser.add_argument("--credential", type=Path, help="owner-only Sites service credential file")
     args = parser.parse_args()
     if args.credential:
-        for name, collect in (("KVCR ARM64", collect_kvcr_arm64), ("Rubin AgentX primer", collect_agentx_primer)):
+        for name, collect in (("KVCR ARM64", collect_kvcr_arm64), ("KVCR serving runtime", collect_kvcr_serving),
+                              ("Rubin AgentX primer", collect_agentx_primer)):
             try:
                 collect(args.state)
             except (subprocess.SubprocessError, OSError, ValueError, KeyError) as error:

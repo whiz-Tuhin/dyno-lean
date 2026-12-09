@@ -389,3 +389,9 @@ Each native trial checked the exact bytes at the expected storage offsets after 
   --baseline-revision 8e8fb55e40406de016b1e4333327d210a5ecf46b \
   --cpus 13 14 --pairs 8 --steady-eviction --output /tmp/kvcr-mixed-primary.json
 ```
+
+### Rubin serving runtime preflight
+
+Rhea job `268753` imports the ARM64 vLLM 0.35.0 release pinned by the KVCR quickstart. It verifies the same Dynamo nightly, NIXL version, and vLLM KVCR adapter with three KVCR wheels. Upstream and the final candidate test the whole patch series. Comparing the prior claim fix against the final build isolates the allocator change. The wheel check found no other package content differences apart from the wheel inventory and the expected source files. [Input hashes](results/kvcr-serving-arm64-packet.json) · [Runtime probe](ops/kvcr-serving-arm64/probe.py)
+
+The job imports the worker entry point and runs a small CUDA operation for each wheel. Rhea allocates one exclusive node and the probe uses its first visible GPU. A passing result qualifies the runtime for a serving run. The later serving comparison needs a workload that distinguishes spare G2 capacity from steady eviction, with the offered request ledger, actual G2 fills and evictions, and goodput measured in both arms. [Slurm launcher](ops/kvcr-serving-arm64/preflight.sbatch) · [Live status](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/)
