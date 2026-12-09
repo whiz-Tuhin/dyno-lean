@@ -164,7 +164,7 @@ def hardware_in_flight(state: Path) -> dict:
                  "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire", "deepseek-v41-1017-event-ipc",
                  "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover",
                  "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build",
-                 "kvcr-journal-arm64", "kvcr-serving-arm64-preflight", "vera-rubin-agentx-primer-budget"):
+                 "kvcr-journal-arm64", "kvcr-serving-arm64-preflight", "kvcr-engine-calibration", "vera-rubin-agentx-primer-budget"):
         groups[name] = [name]
     groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
     groups[collect_glm_nixl_native_drain.PEER_TRACKER] = [collect_glm_nixl_native_drain.PEER_TRACKER]
@@ -321,6 +321,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g2-single-pool-demand.json",
         "kvcr-g2-mixed-pressure.json",
         "kvcr-serving-arm64-packet.json",
+        "kvcr-serving-arm64-preflight-268790.json",
         "kvcr-serving-pressure-qualification.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
@@ -494,6 +495,8 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-serving-arm64-packet":
         summary.update({key: record[key] for key in ("vllmVersion", "dynamoVersion", "nixlVersion", "image",
                                                      "dynamoCoreSha256", "kvcrWheels", "inputsSha256")})
+    if record.get("kind") == "kvcr-serving-arm64-preflight":
+        summary.update({key: record[key] for key in ("scope", "slurmJobId", "imageSha256", "observations")})
     if record.get("kind") == "kvcr-serving-pressure-qualification":
         summary.update({key: record[key] for key in ("scope", "profiles", "negativeControls")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":

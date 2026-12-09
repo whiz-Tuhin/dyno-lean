@@ -35,6 +35,7 @@ from .collect_glm_nixl_native_drain import (
 )
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
+from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
@@ -2153,6 +2154,13 @@ def snapshot(state: Path) -> dict:
                                 "status": "Three pinned builds imported and checked on CUDA" if collection == "checked"
                                 else f"Rhea {kvcr_runtime['state']} · one-node runtime check",
                                 **recorded_receipt(KVCR_SERVING_PACKET)})
+    if kvcr_calibration := cluster_job(state, f"{KVCR_ENGINE_CALIBRATION}.json"):
+        descriptor = campaign_dashboard.read_json(state / f"{KVCR_ENGINE_CALIBRATION}.json")
+        collection = descriptor.get("collection", "pending")
+        status = "Native GPU vLLM headroom and pressure checked" if collection == "checked" else (
+            f"Rhea {kvcr_calibration['state']} · stock cache calibration")
+        hardware_checks.append({"title": "Rhea Dynamo/vLLM G2 serving calibration", **kvcr_calibration,
+                                "collection": collection, "status": status})
     pressure_fixture = "kvcr-serving-pressure-qualification.json"
     pressure = campaign_dashboard.read_json(campaign_dashboard.RESULTS / pressure_fixture)
     if pressure.get("kind") == "kvcr-serving-pressure-qualification":
@@ -2313,6 +2321,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.credential:
         for name, collect in (("KVCR ARM64", collect_kvcr_arm64), ("KVCR serving runtime", collect_kvcr_serving),
+                              ("KVCR engine calibration", collect_kvcr_engine),
                               ("Rubin AgentX primer", collect_agentx_primer)):
             try:
                 collect(args.state)

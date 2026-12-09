@@ -68,7 +68,9 @@ def checked(witness, expected="accepted"):
         path.write_text(json.dumps(witness))
         result = subprocess.run([CHECKER, CHECK, path], capture_output=True, timeout=15, check=False)
         verdict = json.loads(result.stdout)
-    if verdict["status"] != expected or result.returncode != (0 if expected == "accepted" else 1):
+    status = verdict["status"]
+    if (status not in {"accepted", "rejected"} or (expected is not None and status != expected)
+            or result.returncode != (0 if status == "accepted" else 1)):
         raise ValueError(f"Unexpected runtime pressure verdict: {verdict}")
     return verdict
 

@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-serving-arm64-preflight",
+  "scope": "ARM64 worker imports and CUDA runtime check",
+  "imageSha256": "917c58e01d8210e234451d9cc28cf85a6c4af30d621a7cd68a5a54c1ec3a75ea",
+  "inputsSha256": "36d21c3fc329bed49efe8547a2b2eee95228f03be3f60101a151ef2a0781bfcf",
+  "observations": {
+    "stock": {
+      "arm": "stock",
+      "architecture": "aarch64",
+      "versions": {
+        "vllm": "0.35.0",
+        "nixl": "1.5.2",
+        "ai-dynamo": "1.8.0.dev20261203",
+        "ai-dynamo-runtime": "1.8.0.dev20261203",
+        "kvcr": "0.3.0"
+      },
+      "sources": {
+        "allocatorSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1",
+        "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f",
+        "dynamoCoreSha256": "318494255a68d0521b327b262725c8ec54552cfcec8f4b68b1008a97dfea47bb"
+      },
+      "gpu": {
+        "name": "NVIDIA VR NVL72",
+        "capability": [
+          10,
+          7
+        ],
+        "sum": 120
+      }
+    },
+    "parent": {
+      "arm": "parent",
+      "architecture": "aarch64",
+      "versions": {
+        "vllm": "0.35.0",
+        "nixl": "1.5.2",
+        "ai-dynamo": "1.8.0.dev20261203",
+        "ai-dynamo-runtime": "1.8.0.dev20261203",
+        "kvcr": "0.3.0"
+      },
+      "sources": {
+        "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5",
+        "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3",
+        "dynamoCoreSha256": "318494255a68d0521b327b262725c8ec54552cfcec8f4b68b1008a97dfea47bb"
+      },
+      "gpu": {
+        "name": "NVIDIA VR NVL72",
+        "capability": [
+          10,
+          7
+        ],
+        "sum": 120
+      }
+    },
+    "candidate": {
+      "arm": "candidate",
+      "architecture": "aarch64",
+      "versions": {
+        "vllm": "0.35.0",
+        "nixl": "1.5.2",
+        "ai-dynamo": "1.8.0.dev20261203",
+        "ai-dynamo-runtime": "1.8.0.dev20261203",
+        "kvcr": "0.3.0"
+      },
+      "sources": {
+        "allocatorSha256": "28071a7de8cdba810372564f314f1beff682e720805bcba268cafb8e9b296812",
+        "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3",
+        "dynamoCoreSha256": "318494255a68d0521b327b262725c8ec54552cfcec8f4b68b1008a97dfea47bb"
+      },
+      "gpu": {
+        "name": "NVIDIA VR NVL72",
+        "capability": [
+          10,
+          7
+        ],
+        "sum": 120
+      }
+    }
+  },
+  "slurmJobId": "268790"
+}
