@@ -13,6 +13,7 @@ Each change has a local KVCR branch and a reproducible patch in this repository.
 | `35b6b5d` | Select one uniform disk piece by its slot index | CPU planning, plus exact bytes over real NIXL POSIX |
 | `7ed3459` | Take a single free DRAM slot directly | Public deposit CPU and completion with real NIXL UCX on one x86 host |
 | `ed176a9` | Reduce G2 capacity bookkeeping on the claim-safe branch | Pinned vLLM adapter caller CPU and local UCX completion at headroom and full occupancy |
+| `e14f5fd` | Listen for new work while an existing transfer is pending | Local and peer wake semantics, with inconclusive public delivery timing |
 
 ```mermaid
 sequenceDiagram
@@ -274,6 +275,41 @@ The production protocol still needs a way to hand the descriptor to a compatible
 | Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Attribute the local TCP tail to source claim, transport progress, and completion separately. Require ≥5% lower paired p95 on the target workload before a serving trial. |
 | G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. A concurrent delivery owns its destination until its bytes are verified. | Qualify an engine adapter that issues sparse G3 reads, then compare its TTFT and goodput at matched offered load. The SSD comparison now covers up to 16 simultaneous public deliveries. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |
+
+### Waking the KVCR transfer thread
+
+KVCR uses a dedicated thread to move cache blocks. New local requests write to a wake pipe, and new peer messages reach a ZeroMQ socket. When an existing transfer is pending and a poll makes no progress, stock KVCR sleeps for 1 ms without listening to either source. The [candidate](patches/kvcr-active-progress-wake.patch) uses the existing wake-aware wait in that branch with the same 1 ms timeout. Native completions that send no notification still get a poll after the timeout.
+
+```mermaid
+sequenceDiagram
+    participant A as Request A
+    participant P as KVCR progress thread
+    participant B as Request B
+    A->>P: Start cache transfer
+    Note over P: Native transfer is still pending
+    B->>P: Enqueue a new request and signal the pipe
+    Note over P: Stock waits for its sleep to end. Candidate can wake on the signal.
+    P->>P: Read new work and poll pending transfers
+```
+
+[Lean](../DynamoVerification/KvcrActiveWake.lean) generates seven schedules, including a wake before the wait, a new request or peer message during it, an unsignaled completion, stale and coalesced notifications, and shutdown. The native replay drives the real progress loop. The timing arm instead runs two KVCR agents and real NIXL UCX over loopback. It poisons independent output buffers, requires one native peer transfer per offer, and checks all returned bytes. The 7 MiB row matches the Rubin Qwen fixture's cache block size. A separate witness counts subsequent offers that arrived during an active wait. We require a repeatable reduction of at least 5% in later-request p95 beyond same-build variation, with no regression in the isolated control or material progress CPU increase, before advancing. [Native benchmark](kvcr_active_wake_native.py)
+
+Each crossover has six alternating pairs and six stock-versus-stock pairs. Every offer reads four 7 MiB rows from its peer. The probe runs one isolated offer per wave or four staggered offers with separate destination buffers. The primary and repeat use different groups of three CPU cores. The benchmark verified 2,880 timed deliveries and observed 846 of 864 later witness offers during active waits.
+
+| Local NIXL UCX comparison | Median later-offer p95, hint to completion | Median paired p95 change | Stock-to-stock change | Progress-thread CPU change |
+| --- | ---: | ---: | ---: | ---: |
+| Primary | 47.67 → 52.92 ms | +14.27% | +13.10% | +0.96% |
+| Different cores | 51.18 → 49.70 ms | −2.17% | +9.27% | +1.94% |
+
+The candidate stays on its private branch. The p95 direction changed between runs and the stock controls varied more than the measured improvement. The timer starts before the hint and ends when the caller sees completion. Both peers use the same revision. The witness measures arrival during a target wait. An additional trace would need to identify which signal interrupted which thread before attributing any timing change to a wakeup. The hardware-supported sparse G3 candidate remains a stronger next target. [Native timings](results/kvcr-active-wake-native.json.gz)
+
+```sh
+python3 -B -m experiments.kvcr_active_wake_replay --stock-source <stock> \
+  --candidate-source <candidate> --python <kvcr-venv>/bin/python \
+  --output /tmp/kvcr-wake-replay.json
+<kvcr-venv>/bin/python -B -m experiments.kvcr_active_wake_native <stock> <candidate> \
+  --cpus 17 18 19 --rows 4 --waves 12 --pairs 6 --output /tmp/kvcr-wake-primary.json
+```
 
 ## G2 slots for one-piece deposits
 
@@ -546,3 +582,5 @@ On Rhea, job `270512` replays the exact prompt token IDs for offers 33 and 97. E
 | Batch membership | Measured prefix reuse | Warm solo and warm pair |
 
 Lean verifies the actual scheduled request IDs, their order and token counts through prefill and the next decode step, and the per-cohort native cache counters. A paired HTTP submission only qualifies as a two-request cell when both requests reached the same GPU batches. The collector compares exact output IDs only when both sides have two realized repeats. If outputs vary within one condition, it reports that variation. These probes isolate hypotheses for the two prompts and use an admission observer, so they supply output evidence for the serving gate. [Lean checker](../DynamoVerification/KvcrOutputIsolation.lean) · [Live dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
+
+Job `270512` matched **14 of 16** cache-and-batch controls. Offer 33 returned `[13, 715]` in all eight rounds. Offer 97 returned `[11, 6326]` in both solo conditions and both cold-pair rounds. It returned `[11, 220]` in both warm-pair rounds. The GPU scheduler processed that offer's warm prefill alone and scheduled its decode step alongside its companion's prefill in both repeats. Cache reuse alone at batch size one and adding a second request on the cold path preserved both outputs. The warm batch-of-two comparison for offer 97 remains open, and the 96 requests/s retry trial remains unqualified for a serving gain. [Checked comparisons](results/kvcr-output-isolation-270512.json) · [Native batches, cache counters and tokens](results/kvcr-output-isolation-270512-raw.tar.gz)

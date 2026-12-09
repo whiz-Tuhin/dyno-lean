@@ -3,6 +3,7 @@ import DynamoVerification.GeneratedKvRead
 import DynamoVerification.GeneratedKvcrJournal
 import DynamoVerification.GeneratedKvcrGuardWake
 import DynamoVerification.GeneratedLifecycle
+import DynamoVerification.KvcrActiveWake
 import DynamoVerification.KvcrGuardFailover
 import DynamoVerification.KvcrG2Allocation
 import DynamoVerification.KvcrReturningTurn
@@ -50,6 +51,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean generate-kv-read-tests <max-transfers> | dyno-lean check-generated-kv-read-tests <captures.json>" ++
   " | dyno-lean generate-kvcr-journal-tests | dyno-lean check-generated-kvcr-journal-tests <captures.json>" ++
   " | dyno-lean generate-kvcr-guard-wake-tests | dyno-lean check-generated-kvcr-guard-wake-tests <captures.json>" ++
+  " | dyno-lean generate-kvcr-active-wake | dyno-lean check-kvcr-active-wake <captures.json>" ++
   " | dyno-lean check-kvcr-guard-failover <receipt.json>" ++
   " | dyno-lean check-kvcr-nvme-depth <receipt.json>" ++
   " | dyno-lean check-kvcr-peer-partial-claims <receipt.json>" ++
@@ -138,6 +140,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.GeneratedKvcrJournal.checkBatch
   | ["check-generated-kvcr-guard-wake-tests", path] =>
     return (← readArtifact path).map DynamoVerification.GeneratedKvcrGuardWake.checkBatch
+  | ["check-kvcr-active-wake", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrActiveWake.check
   | ["check-kvcr-guard-failover", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrGuardFailover.check
   | ["check-kvcr-nvme-depth", path] =>
@@ -231,6 +235,9 @@ def main (args : List String) : IO UInt32 := do
     return 0
   if args == ["generate-kvcr-guard-wake-tests"] then
     DynamoVerification.GeneratedKvcrGuardWake.emit
+    return 0
+  if args == ["generate-kvcr-active-wake"] then
+    DynamoVerification.KvcrActiveWake.emit
     return 0
   if args == ["generate-kvcr-g2-allocation-tests"] then
     IO.println DynamoVerification.KvcrG2Allocation.plans.compress

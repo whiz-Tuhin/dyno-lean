@@ -50,6 +50,8 @@ python3 -B -m experiments.generated_tests --replay counterexample.json
 
 Exit code **0** means every case passed, **1** means a model divergence, **2** means the harness could not run, and **3** means some observations could not be checked. An agent can fail a change on any nonzero exit and retain the report with the patch. A human can run the same command without `--json` and read the first disagreements directly.
 
+The KVCR adapter uses the same workflow on KVCR's Python transfer thread. Lean emits seven wait schedules. The adapter runs the stock and candidate loops with a controlled native completion and real pipe and peer socket input. The JSON receipt includes the captured event order and both source digests. The portfolio check reruns the Lean verdict and independently recalculates the benchmark result from saved timings. [KVCR replay command and timing scope](experiments/KVCR-CAMPAIGN.md#waking-the-kvcr-transfer-thread)
+
 ## Run the CI presets
 
 The CI command runs both native Rust families and checks the expected Dynamo revision, generator coverage, and executable digests. The short pre-merge preset covers **1,992** schedules. The nightly preset covers **21,264**. The command writes one JUnit result per family, a structured `bundle.json`, per-family reports, and standalone JSON replays for any counterexamples it retains.

@@ -16,6 +16,7 @@ from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import agentx_dashboard, campaign_dashboard, campaign_loop, campaign_portfolio, campaign_serving, live_engine_codesign
+from .kvcr_active_wake_native import check_archive as check_kvcr_active_wake_timing
 from .collect_conditional_length_holdout import PREFIX as HOLDOUT_PREFIX
 from .collect_conditional_trial import (
     EXPERIMENT as CONDITIONAL_RESULTS, REPEAT_TRACKER as CONDITIONAL_REPEAT_TRACKER, TRACKER as CONDITIONAL_TRACKER,
@@ -363,6 +364,18 @@ def kvcr_failover_snapshot() -> dict | None:
                           "note": f"Repeat {repeated:+.1f}%. Lean reproduced the lost wake in the cursor-only hint. "
                                   "Two-process fixture with normal timeout fallback and no control traffic.",
                           **recorded_receipt(wake_name)})
+    active_wake_name = "kvcr-active-wake-native.json.gz"
+    active_wake_path = campaign_dashboard.RESULTS / active_wake_name
+    if active_wake_path.is_file():
+        timing = check_kvcr_active_wake_timing(active_wake_path)
+        primary, repeat = (timing["runs"][name] for name in ("primary", "repeat"))
+        status = "Passed the timing gate." if timing["advances"] else "Inconclusive across both runs."
+        followups.append({"title": "KVCR active transfer wakeup", "stage": "Later peer hint to completion p95",
+                          "unit": "ms", "stock": primary["stockP95Ns"] / 1e6,
+                          "candidate": primary["candidateP95Ns"] / 1e6, "change": primary["p95PairedPercent"],
+                          "note": f"Repeat {repeat['p95PairedPercent']:+.1f}%. Stock controls "
+                                  f"{primary['controlPairedPercent']:+.1f}% and {repeat['controlPairedPercent']:+.1f}%. "
+                                  f"{status} Local NIXL UCX.", **recorded_receipt(active_wake_name)})
     return {"blocks": result["blocks"], "pairsPerProfile": result["pairCount"], "runs": runs,
             "controlUrl": f"{RECEIPT_ROOT}/{control_name}", "followups": followups,
             **recorded_receipt(result_name)}

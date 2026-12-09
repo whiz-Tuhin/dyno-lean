@@ -15,7 +15,8 @@ import tarfile
 import tempfile
 from typing import Any
 
-from . import archive_kvcr_g2_demand, generated_kvcr_journal, kvcr_g2_single_slot, kvcr_serving_pressure, kvcr_vllm_deposit_pressure
+from . import (archive_kvcr_g2_demand, generated_kvcr_journal, kvcr_active_wake_native, kvcr_g2_single_slot,
+               kvcr_serving_pressure, kvcr_vllm_deposit_pressure)
 from .collect_kvcr_engine_calibration import check_archive as check_native_engine_calibration
 
 
@@ -145,6 +146,30 @@ def _kvcr_guard_wake_check(root: Path) -> dict:
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         return {"status": "failed", "reason": type(error).__name__}
     return {"status": "completed" if verdict.get("status") == "accepted" else "failed", "verdict": verdict}
+
+
+def _kvcr_active_wake_check(root: Path) -> dict:
+    lean = root / ".lake/build/bin/dyno-lean"
+    receipts = root / "experiments/results"
+    if not lean.is_file():
+        return {"status": "unavailable", "reason": "Lean checker is missing"}
+    try:
+        path = receipts / "kvcr-active-wake-replay.json"
+        replay = json.loads(path.read_bytes())
+        result = subprocess.run([str(lean), "check-kvcr-active-wake", str(path)],
+                                capture_output=True, check=True, timeout=10)
+        verdict = json.loads(result.stdout)
+        if verdict["status"] != "accepted" or verdict != replay["leanVerdict"]:
+            raise ValueError("Lean rejected the active-wait source replay")
+        archive = receipts / "kvcr-active-wake-native.json.gz"
+        timing = kvcr_active_wake_native.check_archive(archive)
+        if (timing != replay["timing"] or hashlib.sha256(archive.read_bytes()).hexdigest() != replay["timingArchiveSha256"]
+                or any({key: replay["sources"][name][key] for key in source} != source
+                       for name, source in timing["sources"].items())):
+            raise ValueError("The timing archive and Lean replay use different traces or sources")
+    except (OSError, KeyError, ValueError, ZeroDivisionError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": str(error)}
+    return {"status": "completed", "verdict": verdict, **timing}
 
 
 def _kvcr_g2_check(root: Path) -> dict:
@@ -413,6 +438,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     wake = _kvcr_guard_wake_check(root)
     if wake["status"] == "failed":
         failures.append("Native KVCR Guard wake witness failed")
+    active_wake = _kvcr_active_wake_check(root)
+    if active_wake["status"] == "failed":
+        failures.append("Native KVCR active-wait replay or timing archive failed")
     g2_allocation = _kvcr_g2_check(root)
     if g2_allocation["status"] == "failed":
         failures.append("Archived KVCR G2 allocation comparison failed")
@@ -474,6 +502,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "native_peer_claims": peer_claims,
         "checked_nvme_depth_archive": nvme,
         "native_guard_wake": wake,
+        "native_active_wake": active_wake,
         "checked_g2_allocation_archive": g2_allocation,
         "checked_vllm_pressure_archive": vllm_pressure,
         "checked_eviction_claim_archive": eviction_claim,
@@ -484,15 +513,17 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "checked_rubin_engine_pressure_archive": native_engine_pressure,
         "test_failures": failures,
     }
+    summary = ("The KVCR disk replay completed 4 requests and routed its repeat to the cache owner with 2 matching blocks. "
+               "Owner drain/finalize and the agentic-G2 guard checks passed."
+               if completed else "The focused KVCR checks did not all pass.")
+    if active_wake["status"] == "completed":
+        count = active_wake["verdict"]["details"]["armCount"]
+        timing = "passed" if active_wake["advances"] else "missed"
+        summary += f" Lean accepted {count} native active-wait traces. The wake candidate {timing} the timing gate."
     return _result(
         "completed" if completed else "blocked",
-        "CPU replay tests",
-        (
-            "The KVCR disk replay completed 4 requests and routed its repeat to the cache owner with 2 matching blocks. "
-            "Owner drain/finalize and the agentic-G2 guard checks passed."
-            if completed
-            else "The focused KVCR replay and guard checks did not all pass."
-        ),
+        "Dynamo CPU replays and native KVCR checks",
+        summary,
         metrics,
         sources,
         revisions,

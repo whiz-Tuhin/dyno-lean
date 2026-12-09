@@ -334,6 +334,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-guard-unique-hashes-stock-control.json",
         "kvcr-guard-layout-cache-screen.json",
         "kvcr-guard-wake-screen.json",
+        "kvcr-active-wake-replay.json",
         "kvcr-g3-sparse-read.json",
         "kvcr-g3-native-nvme.json",
         "kvcr-g3-nvme-depth.json",
@@ -522,6 +523,9 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-guard-wake-screen":
         summary.update(leanVerdict=record["leanVerdict"], eventfdRuns=record["eventfdRuns"],
                        shortWait=record["shortWait"], scope=record["scope"])
+    if record.get("kind") == "kvcr-active-wake-captures":
+        summary.update(scope="KVCR two-peer NIXL UCX TCP loopback, hint to observed completion",
+                       leanVerdict=record["leanVerdict"], timing=record["timing"])
     if record.get("kind") == "kvcr-g3-sparse-read":
         summary.update(scope=record["primary"]["boundary"], checks=record["checks"],
                        primary=record["primary"]["summary"], repeat=record["repeat"]["summary"],

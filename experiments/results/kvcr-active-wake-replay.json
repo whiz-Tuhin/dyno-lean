@@ -1,0 +1,469 @@
+{
+  "kind": "kvcr-active-wake-captures",
+  "leanVerdict": {
+    "details": {
+      "activeTimeoutUs": 1000,
+      "armCount": 14,
+      "caseIds": [
+        "submit-before-wait",
+        "submit-during-wait",
+        "peer-during-wait",
+        "no-signal",
+        "stale-wake",
+        "coalesced-wake",
+        "stop-during-wait"
+      ]
+    },
+    "reason": "kvcr_active_wake_interruption_and_fallback_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "rows": [
+    {
+      "candidate": {
+        "events": [
+          "pending",
+          "submit",
+          "wait-enter",
+          "wait-exit",
+          "handle-submit"
+        ],
+        "nativeCompletionChecks": 2,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "poll",
+            "result": "ready",
+            "timeoutUs": 1000
+          }
+        ]
+      },
+      "plan": {
+        "caseId": "submit-before-wait",
+        "events": [
+          "pending",
+          "submit",
+          "wait-enter",
+          "wait-exit",
+          "handle-submit"
+        ],
+        "kind": "kvcr-active-wake-test",
+        "schemaVersion": 1,
+        "timeoutUs": 1000
+      },
+      "stock": {
+        "events": [
+          "pending",
+          "submit",
+          "wait-enter",
+          "wait-exit",
+          "handle-submit"
+        ],
+        "nativeCompletionChecks": 2,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "sleep",
+            "result": "timeout",
+            "timeoutUs": 1000
+          }
+        ]
+      }
+    },
+    {
+      "candidate": {
+        "events": [
+          "pending",
+          "wait-enter",
+          "submit",
+          "wait-exit",
+          "handle-submit"
+        ],
+        "nativeCompletionChecks": 2,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "poll",
+            "result": "ready",
+            "timeoutUs": 1000
+          }
+        ]
+      },
+      "plan": {
+        "caseId": "submit-during-wait",
+        "events": [
+          "pending",
+          "wait-enter",
+          "submit",
+          "wait-exit",
+          "handle-submit"
+        ],
+        "kind": "kvcr-active-wake-test",
+        "schemaVersion": 1,
+        "timeoutUs": 1000
+      },
+      "stock": {
+        "events": [
+          "pending",
+          "wait-enter",
+          "submit",
+          "wait-exit",
+          "handle-submit"
+        ],
+        "nativeCompletionChecks": 2,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "sleep",
+            "result": "timeout",
+            "timeoutUs": 1000
+          }
+        ]
+      }
+    },
+    {
+      "candidate": {
+        "events": [
+          "pending",
+          "wait-enter",
+          "peer",
+          "wait-exit",
+          "handle-peer"
+        ],
+        "nativeCompletionChecks": 2,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "poll",
+            "result": "ready",
+            "timeoutUs": 1000
+          }
+        ]
+      },
+      "plan": {
+        "caseId": "peer-during-wait",
+        "events": [
+          "pending",
+          "wait-enter",
+          "peer",
+          "wait-exit",
+          "handle-peer"
+        ],
+        "kind": "kvcr-active-wake-test",
+        "schemaVersion": 1,
+        "timeoutUs": 1000
+      },
+      "stock": {
+        "events": [
+          "pending",
+          "wait-enter",
+          "peer",
+          "wait-exit",
+          "handle-peer"
+        ],
+        "nativeCompletionChecks": 2,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "sleep",
+            "result": "timeout",
+            "timeoutUs": 1000
+          }
+        ]
+      }
+    },
+    {
+      "candidate": {
+        "events": [
+          "pending",
+          "wait-enter",
+          "wait-exit",
+          "native-done"
+        ],
+        "nativeCompletionChecks": 2,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "poll",
+            "result": "timeout",
+            "timeoutUs": 1000
+          }
+        ]
+      },
+      "plan": {
+        "caseId": "no-signal",
+        "events": [
+          "pending",
+          "wait-enter",
+          "wait-exit",
+          "native-done"
+        ],
+        "kind": "kvcr-active-wake-test",
+        "schemaVersion": 1,
+        "timeoutUs": 1000
+      },
+      "stock": {
+        "events": [
+          "pending",
+          "wait-enter",
+          "wait-exit",
+          "native-done"
+        ],
+        "nativeCompletionChecks": 2,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "sleep",
+            "result": "timeout",
+            "timeoutUs": 1000
+          }
+        ]
+      }
+    },
+    {
+      "candidate": {
+        "events": [
+          "pending",
+          "stale-wake",
+          "wait-enter",
+          "wait-exit",
+          "poll-empty",
+          "wait-enter",
+          "wait-exit",
+          "native-done"
+        ],
+        "nativeCompletionChecks": 3,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "poll",
+            "result": "ready",
+            "timeoutUs": 1000
+          },
+          {
+            "mode": "poll",
+            "result": "timeout",
+            "timeoutUs": 1000
+          }
+        ]
+      },
+      "plan": {
+        "caseId": "stale-wake",
+        "events": [
+          "pending",
+          "stale-wake",
+          "wait-enter",
+          "wait-exit",
+          "poll-empty",
+          "wait-enter",
+          "wait-exit",
+          "native-done"
+        ],
+        "kind": "kvcr-active-wake-test",
+        "schemaVersion": 1,
+        "timeoutUs": 1000
+      },
+      "stock": {
+        "events": [
+          "pending",
+          "stale-wake",
+          "wait-enter",
+          "wait-exit",
+          "poll-empty",
+          "wait-enter",
+          "wait-exit",
+          "native-done"
+        ],
+        "nativeCompletionChecks": 3,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "sleep",
+            "result": "timeout",
+            "timeoutUs": 1000
+          },
+          {
+            "mode": "sleep",
+            "result": "timeout",
+            "timeoutUs": 1000
+          }
+        ]
+      }
+    },
+    {
+      "candidate": {
+        "events": [
+          "pending",
+          "wait-enter",
+          "submit-a",
+          "submit-b",
+          "wait-exit",
+          "handle-submit-a",
+          "handle-submit-b"
+        ],
+        "nativeCompletionChecks": 2,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "poll",
+            "result": "ready",
+            "timeoutUs": 1000
+          }
+        ]
+      },
+      "plan": {
+        "caseId": "coalesced-wake",
+        "events": [
+          "pending",
+          "wait-enter",
+          "submit-a",
+          "submit-b",
+          "wait-exit",
+          "handle-submit-a",
+          "handle-submit-b"
+        ],
+        "kind": "kvcr-active-wake-test",
+        "schemaVersion": 1,
+        "timeoutUs": 1000
+      },
+      "stock": {
+        "events": [
+          "pending",
+          "wait-enter",
+          "submit-a",
+          "submit-b",
+          "wait-exit",
+          "handle-submit-a",
+          "handle-submit-b"
+        ],
+        "nativeCompletionChecks": 2,
+        "nativeHandleReleases": 1,
+        "waits": [
+          {
+            "mode": "sleep",
+            "result": "timeout",
+            "timeoutUs": 1000
+          }
+        ]
+      }
+    },
+    {
+      "candidate": {
+        "events": [
+          "pending",
+          "wait-enter",
+          "stop",
+          "wait-exit",
+          "handle-stop",
+          "close-pending",
+          "thread-stopped"
+        ],
+        "nativeCompletionChecks": 0,
+        "nativeHandleReleases": 0,
+        "waits": [
+          {
+            "mode": "poll",
+            "result": "ready",
+            "timeoutUs": 1000
+          }
+        ]
+      },
+      "plan": {
+        "caseId": "stop-during-wait",
+        "events": [
+          "pending",
+          "wait-enter",
+          "stop",
+          "wait-exit",
+          "handle-stop",
+          "close-pending",
+          "thread-stopped"
+        ],
+        "kind": "kvcr-active-wake-test",
+        "schemaVersion": 1,
+        "timeoutUs": 1000
+      },
+      "stock": {
+        "events": [
+          "pending",
+          "wait-enter",
+          "stop",
+          "wait-exit",
+          "handle-stop",
+          "close-pending",
+          "thread-stopped"
+        ],
+        "nativeCompletionChecks": 0,
+        "nativeHandleReleases": 0,
+        "waits": [
+          {
+            "mode": "sleep",
+            "result": "timeout",
+            "timeoutUs": 1000
+          }
+        ]
+      }
+    }
+  ],
+  "schemaVersion": 1,
+  "sources": {
+    "candidate": {
+      "path": "/home/tkhare/Inference/dyno-lean/.lake/kvcr-active-wake",
+      "progressSha256": "0e641c5d9a01e7a07e1ffcdae05eabe61de6d562e1a4242a2e890a2cc79f7d2a",
+      "revision": "e14f5fdb0611ee7722cdb127f91d91804d3c6567",
+      "trackedChanges": []
+    },
+    "stock": {
+      "path": "/tmp/dyno-kvcr-upstream-4efd043",
+      "progressSha256": "67af7cb7f2694b11463f6e16180aafc16364f3418e6d29060d801455620a9989",
+      "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "trackedChanges": []
+    }
+  },
+  "timing": {
+    "advances": false,
+    "pairsPerComparison": 6,
+    "rowBytes": 7340032,
+    "rows": 4,
+    "runs": {
+      "primary": {
+        "advances": false,
+        "candidateP95Ns": 52916986.0,
+        "controlPairedPercent": 13.09847273218635,
+        "isolatedControlPairedPercent": -0.11078828021439646,
+        "isolatedPairedPercent": -1.180547484762834,
+        "overlappingLaterOffers": 419,
+        "p95PairedPercent": 14.270373692283066,
+        "progressCpuPairedPercent": 0.9646434240869417,
+        "stockP95Ns": 47669451.5,
+        "verifiedDeliveries": 1440,
+        "witnessLaterOffers": 432
+      },
+      "repeat": {
+        "advances": false,
+        "candidateP95Ns": 49701716.0,
+        "controlPairedPercent": 9.265381472218548,
+        "isolatedControlPairedPercent": -29.90373823524127,
+        "isolatedPairedPercent": -0.21472076701403164,
+        "overlappingLaterOffers": 427,
+        "p95PairedPercent": -2.169098922502405,
+        "progressCpuPairedPercent": 1.9374178083260696,
+        "stockP95Ns": 51184342.5,
+        "verifiedDeliveries": 1440,
+        "witnessLaterOffers": 432
+      }
+    },
+    "sources": {
+      "candidate": {
+        "progressSha256": "0e641c5d9a01e7a07e1ffcdae05eabe61de6d562e1a4242a2e890a2cc79f7d2a",
+        "revision": "e14f5fdb0611ee7722cdb127f91d91804d3c6567"
+      },
+      "stock": {
+        "progressSha256": "67af7cb7f2694b11463f6e16180aafc16364f3418e6d29060d801455620a9989",
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479"
+      }
+    }
+  },
+  "timingArchiveSha256": "740b1cf56ed40fdaf1c805939b4d8f6e7f75a28f3a87797d671b693f05c96e64"
+}

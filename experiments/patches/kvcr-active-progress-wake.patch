@@ -1,0 +1,39 @@
+diff --git a/src/kvcr/runtime/progress.py b/src/kvcr/runtime/progress.py
+index 3a34d56..b144332 100644
+--- a/src/kvcr/runtime/progress.py
++++ b/src/kvcr/runtime/progress.py
+@@ -697,9 +697,10 @@ class _KVCRProgress:
+                     or self._active_transfers
+                     or (self._needs_poll is not None and self._needs_poll())
+                 ):
+-                    # Keep polling when work cannot signal its completion.
++                    # Poll unsignaled completions on the short interval, while
++                    # allowing new submissions and peer traffic to wake us sooner.
+                     idle_wait = _IDLE_WAIT_SECONDS
+-                    time.sleep(_IDLE_WAIT_SECONDS)
++                    self._wait_for_work(idle_wait)
+                     continue
+                 self._wait_for_work(idle_wait)
+                 idle_wait = min(idle_wait * 2, _IDLE_WAIT_MAX_SECONDS)
+diff --git a/tests/unit/test_kvcr_remote_source.py b/tests/unit/test_kvcr_remote_source.py
+index 6803359..36e657b 100644
+--- a/tests/unit/test_kvcr_remote_source.py
++++ b/tests/unit/test_kvcr_remote_source.py
+@@ -45,7 +45,7 @@ from kvcr.backends.remote_sources import _FwMemResidency, _RemoteSources, _Sourc
+ from kvcr.config import KVCRConfig, LocalDramOptions
+ from kvcr.policy import FIFOPolicy
+ from kvcr.runtime.core import _BlockRecord, _KVCRCore
+-from kvcr.runtime.progress import _STOP, _TransferRef, _wait_for_wake
++from kvcr.runtime.progress import _IDLE_WAIT_SECONDS, _STOP, _TransferRef, _wait_for_wake
+ from kvcr.service.recovery_journal import install_recovery_records
+ from kvcr.types import (
+     BlockKey,
+@@ -689,7 +689,7 @@ def test_local_source_retries_after_reader_contention(monkeypatch, outcome):
+                 waits.clear()
+                 retried = len(attempts)
+                 _wait_until(lambda: len(attempts) >= retried + 3)
+-                assert waits == []
++                assert waits and set(waits) == {_IDLE_WAIT_SECONDS}
+             assert len(agent.xfers) == 1
+             assert source._core._block_record_map[key].local_dram.claim_count == 0
+             if outcome == "deadline":
