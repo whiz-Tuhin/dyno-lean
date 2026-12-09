@@ -112,6 +112,14 @@ The next Rhea comparison holds two-peer overlap on and varies only the wait afte
 
 The new test compares both waits at 1, 4 and 16 MiB per peer. It reverses both peer order and run order, includes two 200 µs repeat controls per size, and checks every destination byte. Each of the 252 measured trials records elapsed time and process CPU time. Lean requires both handles to reach success before the fixture release. A size advances if all four contrasts beat stock elapsed-time drift and each candidate CPU median is within 5% above its stock median. The chosen 5% guard screens for extra polling cost. A serving test would still need to measure worker contention and workload incidence. [Native comparison](glm_nixl_native_peer_overlap.py) · [Lean checks](../DynamoVerification/NativePeerOverlap.lean) · [Live Rubin jobs](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/lean#live)
 
+Rhea job `263465` passed the byte and completion checks in all **252** trials on three Rubin GPUs. Only **16 MiB per peer** cleared the elapsed-time and CPU guard in all four comparisons. Three comparisons saved **0.28–0.44 ms** and the fourth saved **3.17 ms** against the slowest stock median. The earlier sequential screen had favored the longer wait at this size. Repeat the ordered comparison on a new allocation under representative transfer contention before changing the default. This measures when the pinned pool adapter observes both NIXL reads complete. [Checked Rhea receipt](results/glm-nixl-pool-poll-263465.json)
+
+| Payload per peer | Elapsed time saved with zero-duration yield | Process CPU change across pairs | Decision |
+| --- | ---: | ---: | --- |
+| 1 MiB | 27 to 128 µs | −92.2% to +33.2% | Exceeded the CPU limit in one comparison |
+| 4 MiB | −767 to +245 µs | −20.1% to +98.1% | Inconsistent elapsed time and CPU |
+| 16 MiB | 280 to 3,168 µs | −55.4% to +2.8% | Cleared both checks on this allocation |
+
 | Payload per peer | 0 µs poll | 200 µs poll |
 | --- | ---: | ---: |
 | 64 MiB | 29.1–30.7% | 28.1–29.7% |
