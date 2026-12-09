@@ -181,7 +181,7 @@ def Cohort.nativeQueueDistinct (cohort : Cohort) : Bool :=
 def Cohort.assess (cohort : Cohort) (requireNativeQueue : Bool := false) : List (String × Json) :=
   let tail := frozenTail cohort.stock
   let checks := cohort.stock.map fun outcome =>
-    if !tail.contains outcome.offerId then (outcome.ttft, "outside_frozen_tail", 0)
+    if !requireNativeQueue && !tail.contains outcome.offerId then (outcome.ttft, "outside_frozen_tail", 0)
     else match cohort.observations.find? (·.offerId == outcome.offerId) with
       | none => (outcome.ttft, "missing_route_observation", 0)
       | some row =>
@@ -195,7 +195,14 @@ def Cohort.assess (cohort : Cohort) (requireNativeQueue : Bool := false) : List 
         let wait := source.filter fun ns => outcome.ttft.any (ns ≤ ·)
         let reason := row.reason wait decline
         let removed := if reason == "eligible" then wait.getD 0 else 0
-        (outcome.ttft.map (· - removed), reason, removed)
+        -- Native queue time bounds exposed work. A predicted move can only
+        -- take credit up to its conservatively estimated route savings.
+        let credit := if requireNativeQueue then
+          match row.homeCost, row.peerCost with
+          | some home, some peer => min removed (home.lowerNs - peer.upperNs)
+          | _, _ => 0
+        else removed
+        (outcome.ttft.map (· - credit), reason, credit)
   let baseline := p90 (cohort.stock.map (·.ttft))
   let repeatStock := p90 (cohort.repeatStock.map (·.ttft))
   let adjusted := p90 (checks.map (·.1))
