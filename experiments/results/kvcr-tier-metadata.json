@@ -1,0 +1,764 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-tier-metadata",
+  "scope": "Same-host x86 KVCR with native NIXL transfers. Pinned vLLM adapter methods, synthetic store jobs, FIFO policy, and free-slot or steady-eviction controls.",
+  "metadata": {
+    "stock": {
+      "source": {
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "allocatorSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1",
+        "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+      },
+      "states": [
+        {
+          "residentTiers": [],
+          "keyHex": "ab",
+          "sizeBytes": 4096,
+          "accessCount": 0,
+          "lastAccess": 0,
+          "position": -4
+        },
+        {
+          "residentTiers": [
+            "G3"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 8192,
+          "accessCount": 2,
+          "lastAccess": 1,
+          "position": -3
+        },
+        {
+          "residentTiers": [
+            "DRAM"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 12288,
+          "accessCount": 4,
+          "lastAccess": 2,
+          "position": -2
+        },
+        {
+          "residentTiers": [
+            "DRAM",
+            "G3"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 16384,
+          "accessCount": 6,
+          "lastAccess": 3,
+          "position": -1
+        },
+        {
+          "residentTiers": [
+            "FW_DRAM"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 20480,
+          "accessCount": 8,
+          "lastAccess": 4,
+          "position": 0
+        },
+        {
+          "residentTiers": [
+            "FW_DRAM",
+            "G3"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 24576,
+          "accessCount": 10,
+          "lastAccess": 5,
+          "position": 1
+        },
+        {
+          "residentTiers": [
+            "DRAM",
+            "FW_DRAM"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 28672,
+          "accessCount": 12,
+          "lastAccess": 6,
+          "position": 2
+        },
+        {
+          "residentTiers": [
+            "DRAM",
+            "FW_DRAM",
+            "G3"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 32768,
+          "accessCount": 14,
+          "lastAccess": 7,
+          "position": 3
+        }
+      ],
+      "leanVerdict": {
+        "details": {
+          "states": 8
+        },
+        "reason": "kvcr_policy_metadata_matches",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    "candidate": {
+      "source": {
+        "revision": "8e8fb55e40406de016b1e4333327d210a5ecf46b",
+        "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5",
+        "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3"
+      },
+      "states": [
+        {
+          "residentTiers": [],
+          "keyHex": "ab",
+          "sizeBytes": 4096,
+          "accessCount": 0,
+          "lastAccess": 0,
+          "position": -4
+        },
+        {
+          "residentTiers": [
+            "G3"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 8192,
+          "accessCount": 2,
+          "lastAccess": 1,
+          "position": -3
+        },
+        {
+          "residentTiers": [
+            "DRAM"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 12288,
+          "accessCount": 4,
+          "lastAccess": 2,
+          "position": -2
+        },
+        {
+          "residentTiers": [
+            "DRAM",
+            "G3"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 16384,
+          "accessCount": 6,
+          "lastAccess": 3,
+          "position": -1
+        },
+        {
+          "residentTiers": [
+            "FW_DRAM"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 20480,
+          "accessCount": 8,
+          "lastAccess": 4,
+          "position": 0
+        },
+        {
+          "residentTiers": [
+            "FW_DRAM",
+            "G3"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 24576,
+          "accessCount": 10,
+          "lastAccess": 5,
+          "position": 1
+        },
+        {
+          "residentTiers": [
+            "DRAM",
+            "FW_DRAM"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 28672,
+          "accessCount": 12,
+          "lastAccess": 6,
+          "position": 2
+        },
+        {
+          "residentTiers": [
+            "DRAM",
+            "FW_DRAM",
+            "G3"
+          ],
+          "keyHex": "ab",
+          "sizeBytes": 32768,
+          "accessCount": 14,
+          "lastAccess": 7,
+          "position": 3
+        }
+      ],
+      "leanVerdict": {
+        "details": {
+          "states": 8
+        },
+        "reason": "kvcr_policy_metadata_matches",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  },
+  "metadataStatesPerArm": 8,
+  "claimWitness": {
+    "schemaVersion": 1,
+    "kind": "kvcr-eviction-claim",
+    "slotBytes": 4096,
+    "sources": {
+      "stock": {
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "allocatorSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1"
+      },
+      "candidate": {
+        "revision": "8e8fb55e40406de016b1e4333327d210a5ecf46b",
+        "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5"
+      }
+    },
+    "observations": {
+      "stock": {
+        "selectedOnlyVictim": {
+          "victimsConsidered": [
+            1
+          ],
+          "removalCallbacks": [
+            1
+          ],
+          "fetchSucceeded": true,
+          "claimedSlot": 0,
+          "observedPayload": 2,
+          "incomingAdmitted": true,
+          "hits": [
+            false,
+            true
+          ],
+          "released": false,
+          "releaseError": "invalid local DRAM claim for b'\\x01'",
+          "retryAdmitted": null
+        },
+        "selectedWithAlternate": {
+          "victimsConsidered": [
+            1
+          ],
+          "removalCallbacks": [
+            1
+          ],
+          "fetchSucceeded": true,
+          "claimedSlot": 0,
+          "observedPayload": 3,
+          "incomingAdmitted": true,
+          "hits": [
+            false,
+            true,
+            true
+          ],
+          "released": false,
+          "releaseError": "invalid local DRAM claim for b'\\x01'",
+          "retryAdmitted": null
+        },
+        "earlierVictimClaimedDuringLaterDecision": {
+          "victimsConsidered": [
+            1,
+            2
+          ],
+          "removalCallbacks": [
+            1,
+            2
+          ],
+          "fetchSucceeded": true,
+          "claimedSlot": 0,
+          "observedPayload": 3,
+          "incomingAdmitted": true,
+          "hits": [
+            false,
+            false,
+            true
+          ],
+          "released": false,
+          "releaseError": "invalid local DRAM claim for b'\\x01'",
+          "retryAdmitted": null
+        },
+        "laterVictimFetchedDuringRemovalHook": {
+          "victimsConsidered": [
+            1,
+            2
+          ],
+          "removalCallbacks": [
+            1,
+            2
+          ],
+          "fetchSucceeded": true,
+          "claimedSlot": 1,
+          "observedPayload": 4,
+          "incomingAdmitted": true,
+          "hits": [
+            false,
+            false,
+            true
+          ],
+          "released": false,
+          "releaseError": "invalid local DRAM claim for b'\\x02'",
+          "retryAdmitted": null
+        }
+      },
+      "candidate": {
+        "selectedOnlyVictim": {
+          "victimsConsidered": [
+            1
+          ],
+          "removalCallbacks": [],
+          "fetchSucceeded": true,
+          "claimedSlot": 0,
+          "observedPayload": 1,
+          "incomingAdmitted": false,
+          "hits": [
+            true,
+            false
+          ],
+          "released": true,
+          "releaseError": null,
+          "retryAdmitted": true
+        },
+        "selectedWithAlternate": {
+          "victimsConsidered": [
+            1,
+            2
+          ],
+          "removalCallbacks": [
+            2
+          ],
+          "fetchSucceeded": true,
+          "claimedSlot": 0,
+          "observedPayload": 1,
+          "incomingAdmitted": true,
+          "hits": [
+            true,
+            false,
+            true
+          ],
+          "released": true,
+          "releaseError": null,
+          "retryAdmitted": null
+        },
+        "earlierVictimClaimedDuringLaterDecision": {
+          "victimsConsidered": [
+            1,
+            2
+          ],
+          "removalCallbacks": [],
+          "fetchSucceeded": true,
+          "claimedSlot": 0,
+          "observedPayload": 1,
+          "incomingAdmitted": false,
+          "hits": [
+            true,
+            true,
+            false
+          ],
+          "released": true,
+          "releaseError": null,
+          "retryAdmitted": true
+        },
+        "laterVictimFetchedDuringRemovalHook": {
+          "victimsConsidered": [
+            1,
+            2
+          ],
+          "removalCallbacks": [
+            1,
+            2
+          ],
+          "fetchSucceeded": false,
+          "claimedSlot": null,
+          "observedPayload": null,
+          "incomingAdmitted": true,
+          "hits": [
+            false,
+            false,
+            true
+          ],
+          "released": null,
+          "releaseError": null,
+          "retryAdmitted": null
+        }
+      }
+    },
+    "leanVerdicts": {
+      "stock": {
+        "details": {
+          "claimedBytesChanged": [
+            "selectedOnlyVictim",
+            "selectedWithAlternate",
+            "earlierVictimClaimedDuringLaterDecision",
+            "laterVictimFetchedDuringRemovalHook"
+          ],
+          "mismatches": [
+            "selectedOnlyVictim",
+            "selectedWithAlternate",
+            "earlierVictimClaimedDuringLaterDecision",
+            "laterVictimFetchedDuringRemovalHook"
+          ],
+          "releaseFailed": [
+            "selectedOnlyVictim",
+            "selectedWithAlternate",
+            "earlierVictimClaimedDuringLaterDecision",
+            "laterVictimFetchedDuringRemovalHook"
+          ]
+        },
+        "reason": "kvcr_eviction_claim_lifetime_differs",
+        "reward": 0,
+        "schemaVersion": 1,
+        "status": "rejected"
+      },
+      "candidate": {
+        "details": {
+          "cases": 4
+        },
+        "reason": "kvcr_eviction_claim_lifetime_preserved",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  },
+  "claimCases": 4,
+  "focusedUnitTestsPassed": 285,
+  "fullKvcrUnitTests": {
+    "passed": 951,
+    "skipped": 1
+  },
+  "crossovers": {
+    "parent": {
+      "primary": {
+        "sources": {
+          "stock": {
+            "revision": "0d97dbc94da2961a09f2267c86c239def778599a",
+            "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5",
+            "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+          },
+          "candidate": {
+            "revision": "8e8fb55e40406de016b1e4333327d210a5ecf46b",
+            "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5",
+            "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3"
+          }
+        },
+        "cpus": [
+          20,
+          21
+        ],
+        "summary": {
+          "comparison": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7212.3125,
+                "candidate": 7184.609375,
+                "pairedPercent": -0.9232743412030064,
+                "fasterPairs": 6
+              },
+              "completionWallNs": {
+                "stock": 39098.8125,
+                "candidate": 38055.421875,
+                "pairedPercent": -2.9384970516378672,
+                "fasterPairs": 6
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 20118.5,
+                "candidate": 19572.109375,
+                "pairedPercent": -2.7255161053857835,
+                "fasterPairs": 7
+              },
+              "completionWallNs": {
+                "stock": 46316.53125,
+                "candidate": 45060.578125,
+                "pairedPercent": -1.9714240733286703,
+                "fasterPairs": 5
+              }
+            }
+          },
+          "stockControl": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7193.484375,
+                "candidate": 7318.40625,
+                "pairedPercent": 0.2037008797080575,
+                "fasterPairs": 3
+              },
+              "completionWallNs": {
+                "stock": 38754.34375,
+                "candidate": 38376.515625,
+                "pairedPercent": -2.6707619871606414,
+                "fasterPairs": 6
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 19928.546875,
+                "candidate": 19844.609375,
+                "pairedPercent": -0.13727285590072746,
+                "fasterPairs": 5
+              },
+              "completionWallNs": {
+                "stock": 48635.109375,
+                "candidate": 45666.0,
+                "pairedPercent": -0.17843894106764902,
+                "fasterPairs": 4
+              }
+            }
+          }
+        }
+      },
+      "repeat": {
+        "sources": {
+          "stock": {
+            "revision": "0d97dbc94da2961a09f2267c86c239def778599a",
+            "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5",
+            "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+          },
+          "candidate": {
+            "revision": "8e8fb55e40406de016b1e4333327d210a5ecf46b",
+            "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5",
+            "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3"
+          }
+        },
+        "cpus": [
+          17,
+          18
+        ],
+        "summary": {
+          "comparison": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7216.109375,
+                "candidate": 7310.984375,
+                "pairedPercent": 1.9220873224381152,
+                "fasterPairs": 2
+              },
+              "completionWallNs": {
+                "stock": 38687.484375,
+                "candidate": 38949.5625,
+                "pairedPercent": 2.2651090732537127,
+                "fasterPairs": 2
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 19946.203125,
+                "candidate": 19932.140625,
+                "pairedPercent": -0.9859236278147387,
+                "fasterPairs": 5
+              },
+              "completionWallNs": {
+                "stock": 45771.78125,
+                "candidate": 49622.09375,
+                "pairedPercent": 7.542529297165601,
+                "fasterPairs": 3
+              }
+            }
+          },
+          "stockControl": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7692.140625,
+                "candidate": 7351.984375,
+                "pairedPercent": -3.3292740320202854,
+                "fasterPairs": 5
+              },
+              "completionWallNs": {
+                "stock": 40444.34375,
+                "candidate": 39891.8125,
+                "pairedPercent": -1.1174050657160428,
+                "fasterPairs": 6
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 20031.171875,
+                "candidate": 20431.125,
+                "pairedPercent": 1.3780013318423379,
+                "fasterPairs": 3
+              },
+              "completionWallNs": {
+                "stock": 47120.328125,
+                "candidate": 49577.90625,
+                "pairedPercent": 0.867770091755049,
+                "fasterPairs": 3
+              }
+            }
+          }
+        }
+      }
+    },
+    "stock": {
+      "primary": {
+        "sources": {
+          "stock": {
+            "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+            "allocatorSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1",
+            "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+          },
+          "candidate": {
+            "revision": "8e8fb55e40406de016b1e4333327d210a5ecf46b",
+            "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5",
+            "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3"
+          }
+        },
+        "cpus": [
+          20,
+          21
+        ],
+        "summary": {
+          "comparison": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7277.734375,
+                "candidate": 7529.359375,
+                "pairedPercent": 3.9705630853467233,
+                "fasterPairs": 2
+              },
+              "completionWallNs": {
+                "stock": 38199.109375,
+                "candidate": 39943.796875,
+                "pairedPercent": 3.9849192500970743,
+                "fasterPairs": 2
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 18609.296875,
+                "candidate": 19798.34375,
+                "pairedPercent": 7.28097503197942,
+                "fasterPairs": 0
+              },
+              "completionWallNs": {
+                "stock": 46141.046875,
+                "candidate": 46945.484375,
+                "pairedPercent": 0.821693167035209,
+                "fasterPairs": 4
+              }
+            }
+          },
+          "stockControl": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7141.078125,
+                "candidate": 7354.28125,
+                "pairedPercent": 3.075883878578378,
+                "fasterPairs": 2
+              },
+              "completionWallNs": {
+                "stock": 38219.90625,
+                "candidate": 40149.75,
+                "pairedPercent": 5.275711975245523,
+                "fasterPairs": 1
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 18829.453125,
+                "candidate": 18854.03125,
+                "pairedPercent": 0.3712987713318072,
+                "fasterPairs": 4
+              },
+              "completionWallNs": {
+                "stock": 48500.640625,
+                "candidate": 50833.296875,
+                "pairedPercent": 4.499964437270365,
+                "fasterPairs": 3
+              }
+            }
+          }
+        }
+      },
+      "repeat": {
+        "sources": {
+          "stock": {
+            "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+            "allocatorSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1",
+            "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f"
+          },
+          "candidate": {
+            "revision": "8e8fb55e40406de016b1e4333327d210a5ecf46b",
+            "allocatorSha256": "7a0b2e06d0671ae8ed77f23f0657d32fa3ddfb247002fe860267422ccb7fa7e5",
+            "coreSha256": "fdf5ccc2af17a5df7fbf3ef98f2434ffae58d5f3b14f42baca7f9b3d20d308f3"
+          }
+        },
+        "cpus": [
+          17,
+          18
+        ],
+        "summary": {
+          "comparison": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7197.375,
+                "candidate": 7081.578125,
+                "pairedPercent": -0.16637244323201572,
+                "fasterPairs": 4
+              },
+              "completionWallNs": {
+                "stock": 38388.109375,
+                "candidate": 37824.90625,
+                "pairedPercent": -1.5742074840254916,
+                "fasterPairs": 5
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 18622.390625,
+                "candidate": 19459.171875,
+                "pairedPercent": 4.754233772158889,
+                "fasterPairs": 1
+              },
+              "completionWallNs": {
+                "stock": 44375.109375,
+                "candidate": 44865.921875,
+                "pairedPercent": 1.2813092453226038,
+                "fasterPairs": 3
+              }
+            }
+          },
+          "stockControl": {
+            "headroom": {
+              "submitCallerCpuNs": {
+                "stock": 7076.359375,
+                "candidate": 7098.953125,
+                "pairedPercent": 0.6210622719811765,
+                "fasterPairs": 3
+              },
+              "completionWallNs": {
+                "stock": 37665.6875,
+                "candidate": 39347.84375,
+                "pairedPercent": 3.0050349472140248,
+                "fasterPairs": 2
+              }
+            },
+            "steadyEviction": {
+              "submitCallerCpuNs": {
+                "stock": 18745.875,
+                "candidate": 18371.0625,
+                "pairedPercent": -1.2014405668313743,
+                "fasterPairs": 5
+              },
+              "completionWallNs": {
+                "stock": 45032.046875,
+                "candidate": 44415.59375,
+                "pairedPercent": -0.895923940930432,
+                "fasterPairs": 4
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "rawArchive": "kvcr-tier-metadata-raw.json.gz",
+  "rawSha256": "131af07a523777514816dd5b7bb06ef63583900bed97a0cc045f62491c6b9176"
+}

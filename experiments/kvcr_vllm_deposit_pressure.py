@@ -27,6 +27,11 @@ BATCHES = 10
 BLOCK_BYTES = 65536
 CAPACITY = {"headroom": BATCH * (WARMUP + BATCHES), "steadyEviction": BATCH * WARMUP}
 STORE_METHODS = ("submit_store", "_make_descriptor", "get_finished_jobs", "_poll_finished_jobs", "_align_sequence")
+CORE = Path("src/kvcr/runtime/core.py")
+
+
+def core_identity(checkout):
+    return {**identity(checkout), "coreSha256": hashlib.sha256((checkout / CORE).read_bytes()).hexdigest()}
 
 
 def attach_store_methods(adapter_source, tier):
@@ -139,10 +144,10 @@ def worker(checkout, adapter, cpus, witness):
     print(PREFIX + json.dumps(result))
 
 
-def compare(stock, candidate, adapter, cpus, count):
-    sources = {"stock": identity(stock), "candidate": identity(candidate)}
-    if sources["stock"]["revision"] != STOCK_REVISION:
-        raise ValueError("Expected the pinned KVCR stock source")
+def compare(stock, candidate, adapter, cpus, count, baseline_revision=STOCK_REVISION):
+    sources = {"stock": core_identity(stock), "candidate": core_identity(candidate)}
+    if sources["stock"]["revision"] != baseline_revision:
+        raise ValueError("Expected the pinned KVCR baseline source")
 
     def sample(checkout, witness=False):
         command = [sys.executable, "-B", "-m", "experiments.kvcr_vllm_deposit_pressure", str(checkout),
@@ -174,7 +179,7 @@ def compare(stock, candidate, adapter, cpus, count):
             observations = {arm: sample(candidate if name == "comparison" and arm == "candidate" else stock)
                             for arm in ordered}
             runs[name].append({"order": ordered, **observations})
-    if sources != {"stock": identity(stock), "candidate": identity(candidate)}:
+    if sources != {"stock": core_identity(stock), "candidate": core_identity(candidate)}:
         raise ValueError("KVCR source changed during the comparison")
     return {"schemaVersion": 1, "kind": "kvcr-vllm-deposit-pressure", "sources": sources, "cpus": cpus,
             "adapter": {"source": VLLM_SOURCE, "sha256": VLLM_SHA256, "methods": STORE_METHODS},
@@ -205,6 +210,8 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--cpus", type=int, nargs=2, required=True)
     parser.add_argument("--pairs", type=int, default=8)
+    parser.add_argument("--baseline-revision", default=STOCK_REVISION,
+                        help="full commit of the comparison baseline, defaulting to pinned upstream KVCR")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--witness", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -215,7 +222,8 @@ def main():
     else:
         if args.candidate is None or args.output is None:
             parser.error("Pass a candidate checkout and output path")
-        result = compare(args.stock.resolve(), args.candidate.resolve(), args.adapter, args.cpus, args.pairs)
+        result = compare(args.stock.resolve(), args.candidate.resolve(), args.adapter, args.cpus, args.pairs,
+                         args.baseline_revision)
         with args.output.open("x") as output:
             json.dump(result, output, indent=2, allow_nan=False)
             output.write("\n")

@@ -137,6 +137,22 @@ def kvcr_failover_snapshot() -> dict | None:
                           "note": f"Lean checked {checked} callback schedules. Both the eviction-decision and removal-hook "
                                   "replays used public KVCR fetch and real NIXL data. Correctness candidate.",
                           **recorded_receipt(claim_name)})
+    metadata_name = "kvcr-tier-metadata.json"
+    metadata = campaign_dashboard.read_json(campaign_dashboard.RESULTS / metadata_name)
+    if (metadata.get("kind") == "kvcr-tier-metadata" and metadata.get("metadataStatesPerArm") == 8
+            and metadata.get("claimCases") == 4):
+        def steady_cpu(baseline, trial):
+            return metadata["crossovers"][baseline][trial]["summary"]["comparison"]["steadyEviction"]["submitCallerCpuNs"]
+
+        measured = steady_cpu("parent", "primary")
+        repeat = steady_cpu("parent", "repeat")["pairedPercent"]
+        stock = [steady_cpu("stock", trial)["pairedPercent"] for trial in ("primary", "repeat")]
+        followups.append({"title": "KVCR policy metadata with eviction claim fix", "stage": "Steady eviction caller CPU vs prior fix",
+                          "unit": "µs", "stock": measured["stock"] / 1000,
+                          "candidate": measured["candidate"] / 1000, "change": measured["pairedPercent"],
+                          "note": f"Repeat against prior fix {repeat:+.2f}%. Compared with upstream stock, "
+                                  f"{stock[0]:+.2f}% and {stock[1]:+.2f}% caller CPU. All four claim cases passed.",
+                          **recorded_receipt(metadata_name)})
     g2_name = "kvcr-g2-single-slot.json"
     g2 = campaign_dashboard.read_json(campaign_dashboard.RESULTS / g2_name)
     if (g2.get("kind") == "kvcr-g2-single-slot" and g2.get("leanVerdict", {}).get("status") == "accepted"

@@ -1,0 +1,46 @@
+diff --git a/src/kvcr/runtime/core.py b/src/kvcr/runtime/core.py
+index 1e27b58..df974bb 100644
+--- a/src/kvcr/runtime/core.py
++++ b/src/kvcr/runtime/core.py
+@@ -77,4 +77,7 @@ UNSERVED_BLOCKS_METRIC = "kvcr_unserved_blocks"
+ STATE_METRIC = "kvcr_state"
+
++_NO_RESIDENT_TIERS: frozenset[CacheTier] = frozenset()
++_LOCAL_G2_RESIDENT_TIERS = frozenset((CacheTier.LOCAL_G2,))
++
+ _Timer = Callable[[], float | None]
+ _Clock = Callable[[], float]
+@@ -1436,11 +1439,19 @@ class _KVCRCore:
+         size_bytes: int,
+     ) -> BlockMeta:
+-        resident_tiers = set()
+-        if record.fw_mem is not None:
+-            resident_tiers.add(CacheTier.FW_G2)
+-        if record.local_dram is not None:
+-            resident_tiers.add(CacheTier.LOCAL_G2)
+-        if record.g3 is not None:
+-            resident_tiers.add(CacheTier.G3)
++        if record.fw_mem is None and record.g3 is None:
++            # The owner commonly visits a new or DRAM-only block while placing
++            # or evicting it. The policy receives the same immutable tier set.
++            resident_tiers = (
++                _NO_RESIDENT_TIERS if record.local_dram is None else _LOCAL_G2_RESIDENT_TIERS
++            )
++        else:
++            tiers = set()
++            if record.fw_mem is not None:
++                tiers.add(CacheTier.FW_G2)
++            if record.local_dram is not None:
++                tiers.add(CacheTier.LOCAL_G2)
++            if record.g3 is not None:
++                tiers.add(CacheTier.G3)
++            resident_tiers = frozenset(tiers)
+         return BlockMeta(
+             block_key=key,
+@@ -1448,5 +1459,5 @@ class _KVCRCore:
+             access_count=record.access_count,
+             last_access=record.last_access,
+-            resident_tiers=frozenset(resident_tiers),
++            resident_tiers=resident_tiers,
+             position=record.position,
+         )

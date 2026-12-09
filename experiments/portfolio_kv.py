@@ -271,6 +271,53 @@ def _kvcr_eviction_claim_check(root: Path) -> dict:
     return {"status": "completed", "stockClaimByteViolations": stock_violations, "checkedCandidateCases": candidate_cases}
 
 
+def _kvcr_tier_metadata_check(root: Path) -> dict:
+    lean = root / ".lake/build/bin/dyno-lean"
+    if not lean.is_file():
+        return {"status": "unavailable", "reason": "Lean checker is missing"}
+    results = root / "experiments/results"
+    try:
+        receipt = json.loads((results / "kvcr-tier-metadata.json").read_bytes())
+        archive = (results / "kvcr-tier-metadata-raw.json.gz").read_bytes()
+        if receipt["kind"] != "kvcr-tier-metadata" or hashlib.sha256(archive).hexdigest() != receipt["rawSha256"]:
+            raise ValueError("KVCR tier metadata receipt or archive changed")
+        timing = json.loads(gzip.decompress(archive))
+        checked_states = 0
+        with tempfile.TemporaryDirectory(prefix="dyno-lean-portfolio-kvcr-metadata-") as directory:
+            witness = Path(directory) / "states.json"
+            for name in ("stock", "candidate"):
+                arm = receipt["metadata"][name]
+                witness.write_text(json.dumps(arm["states"]))
+                result = subprocess.run([str(lean), "check-kvcr-tier-metadata", str(witness)],
+                                        capture_output=True, check=True, timeout=10)
+                verdict = json.loads(result.stdout)
+                if verdict["status"] != "accepted" or verdict != arm["leanVerdict"]:
+                    raise ValueError("KVCR policy metadata verdict changed")
+                checked_states += verdict["details"]["states"]
+            witness.write_text(json.dumps(receipt["claimWitness"]["observations"]["candidate"]))
+            result = subprocess.run([str(lean), "check-kvcr-eviction-claim", str(witness)],
+                                    capture_output=True, check=True, timeout=10)
+            verdict = json.loads(result.stdout)
+            if verdict["status"] != "accepted" or verdict != receipt["claimWitness"]["leanVerdicts"]["candidate"]:
+                raise ValueError("KVCR metadata change broke an eviction claim schedule")
+        for baseline in ("parent", "stock"):
+            for name in ("primary", "repeat"):
+                trial = timing[baseline][name]
+                crossover = receipt["crossovers"][baseline][name]
+                summary = {key: kvcr_vllm_deposit_pressure.summarize(pairs, trial["keysPerBatch"])
+                           for key, pairs in trial["runs"].items()}
+                if (trial["sources"] != crossover["sources"] or trial["cpus"] != crossover["cpus"]
+                        or trial["adapter"]["sha256"] != kvcr_vllm_deposit_pressure.VLLM_SHA256
+                        or trial["sources"]["candidate"] != receipt["metadata"]["candidate"]["source"]
+                        or trial["sources"]["candidate"]["revision"] != receipt["claimWitness"]["sources"]["candidate"]["revision"]
+                        or summary != crossover["summary"]):
+                    raise ValueError("KVCR metadata timing or source readback changed")
+    except (OSError, EOFError, KeyError, TypeError, ValueError, ZeroDivisionError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": str(error)}
+    return {"status": "completed", "checkedMetadataStates": checked_states,
+            "checkedClaimCases": verdict["details"]["cases"]}
+
+
 def run_kvcr(workspace: Path) -> dict[str, Any]:
     """Run Mocker KVCR ownership replays and the native journal witness when available."""
     root = _project_root(workspace)
@@ -373,6 +420,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     eviction_claim = _kvcr_eviction_claim_check(root)
     if eviction_claim["status"] == "failed":
         failures.append("Archived KVCR eviction claim witness failed")
+    tier_metadata = _kvcr_tier_metadata_check(root)
+    if tier_metadata["status"] == "failed":
+        failures.append("Archived KVCR tier metadata comparison failed")
     completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
     metrics = {
         "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
@@ -392,6 +442,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "checked_g2_allocation_archive": g2_allocation,
         "checked_vllm_pressure_archive": vllm_pressure,
         "checked_eviction_claim_archive": eviction_claim,
+        "checked_tier_metadata_archive": tier_metadata,
         "test_failures": failures,
     }
     return _result(

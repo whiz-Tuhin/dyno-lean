@@ -51,6 +51,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean generate-kvcr-g2-allocation-tests | dyno-lean check-kvcr-g2-allocation <receipt.json>" ++
   " | dyno-lean check-kvcr-vllm-pressure <receipt.json>" ++
   " | dyno-lean check-kvcr-eviction-claim <receipt.json>" ++
+  " | dyno-lean check-kvcr-tier-metadata <receipt.json>" ++
   " | dyno-lean generate-slot-tests <depth> | dyno-lean generate-slot-routing-tests <depth>"
 
 private def readFile (path : String) : IO (Except String String) := do
@@ -138,6 +139,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkPressure
   | ["check-kvcr-eviction-claim", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkEvictionClaim
+  | ["check-kvcr-tier-metadata", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrTierMetadata.check
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap
   | ["check-native-pool-poll", path] => return (← readArtifact path).map checkNativePoolPoll
   | ["check-glm-serving-overlap", path] => return (← readArtifact path).map checkGlmServingOverlap

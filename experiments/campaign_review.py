@@ -316,6 +316,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g2-single-slot.json",
         "kvcr-vllm-deposit-pressure.json",
         "kvcr-eviction-claim.json",
+        "kvcr-tier-metadata.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
         "kvcr-peer-single-piece-native-ucx.json",
@@ -466,6 +467,8 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-eviction-claim":
         summary.update({key: record[key] for key in ("scope", "sources", "leanVerdicts", "candidateTiming",
                                                        "refreshScreen", "costFollowup")})
+    if record.get("kind") == "kvcr-tier-metadata":
+        summary.update({key: record[key] for key in ("scope", "crossovers", "metadataStatesPerArm", "claimCases")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":
         summary.update(scope=record["scope"], totals=record["totals"],
                        localities={name: {arm: {q: cell[arm]["deliverToCompletion_" + q]["medianPairedPct"]

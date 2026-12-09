@@ -181,3 +181,51 @@ def checkEvictionClaim (input : Json) : Verdict :=
         ("claimedBytesChanged", toJson bytesViolations), ("releaseFailed", toJson releaseViolations)], some 0⟩
 
 end DynamoVerification.KvcrG2Allocation
+
+namespace DynamoVerification.KvcrTierMetadata
+
+open Lean Artifact
+
+private def tiers (framework dram disk : Bool) : List String :=
+  (if dram then ["DRAM"] else []) ++
+  (if framework then ["FW_DRAM"] else []) ++
+  (if disk then ["G3"] else [])
+
+private def commonTiers (framework dram disk : Bool) : List String :=
+  if !framework && !disk then
+    if dram then ["DRAM"] else []
+  else tiers framework dram disk
+
+/-- Reusing either immutable common set preserves the original tier labels
+for every combination, including a framework pin or retained disk copy. -/
+theorem common_tiers_eq (framework dram disk : Bool) :
+    commonTiers framework dram disk = tiers framework dram disk := by
+  cases framework <;> cases dram <;> cases disk <;> rfl
+
+structure Row where
+  residentTiers : List String
+  keyHex : String
+  sizeBytes : Nat
+  accessCount : Nat
+  lastAccess : Nat
+  position : Int
+  deriving DecidableEq, FromJson
+
+private def scenarios : List (Bool × Bool × Bool) :=
+  [false, true].flatMap fun framework =>
+    [false, true].flatMap fun dram =>
+      [false, true].map fun disk => (framework, dram, disk)
+
+private def expectedRows : List Row := scenarios.zipIdx.map fun ((framework, dram, disk), index) =>
+  ⟨tiers framework dram disk, "ab", 4096 * (index + 1), index * 2, index, (index : Int) - 4⟩
+
+def check (input : Json) : Verdict :=
+  match fromJson? input with
+  | .error message => invalidInput message
+  | .ok (rows : List Row) =>
+    if rows == expectedRows then
+      ⟨.accepted, "kvcr_policy_metadata_matches", [("states", toJson rows.length)], some 1⟩
+    else
+      ⟨.rejected, "kvcr_policy_metadata_differs", [], some 0⟩
+
+end DynamoVerification.KvcrTierMetadata
