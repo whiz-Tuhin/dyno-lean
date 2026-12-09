@@ -330,10 +330,15 @@ def kvcr_failover_snapshot() -> dict | None:
     if batched_cuda.get("leanVerdict", {}).get("status") == "accepted":
         comparison = batched_cuda["comparisons"]["allLayers"]["AC"]
         first, all_layers = comparison["firstLayer"], comparison["allRequestedLayers"]
+        note = f"First layer ready {abs(first['medianPairedPercent']):.1f}% earlier. Each arm submitted 8 MiB of file reads."
+        repeat = campaign_dashboard.read_json(campaign_dashboard.RESULTS / "kvcr-rubin-g3-batched-271359.json")
+        if repeat.get("leanVerdict", {}).get("status") == "accepted" and repeat.get("repeatsJobId") == batched_cuda["jobId"]:
+            repeat_all = repeat["comparisons"]["allLayers"]["AC"]["allRequestedLayers"]["medianPairedPercent"]
+            note += f" The second node reproduced the improvement, with all-layer time {repeat_all:+.1f}%."
         followups.append({"title": "Rubin KVCR first layer and batched tail", "stage": "Disk through GPU completion, all 16 layers",
                           "unit": "ms", "stock": all_layers["stockMedianNs"] / 1e6,
                           "candidate": all_layers["otherMedianNs"] / 1e6, "change": all_layers["medianPairedPercent"],
-                          "note": f"First layer ready {abs(first['medianPairedPercent']):.1f}% earlier. Each arm submitted 8 MiB of file reads.",
+                          "note": note,
                           **recorded_receipt(batched_cuda_name)})
     nvme_name = "kvcr-g3-native-nvme.json"
     nvme = campaign_dashboard.read_json(campaign_dashboard.RESULTS / nvme_name)

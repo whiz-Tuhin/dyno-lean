@@ -113,7 +113,8 @@ def check_digest(track: str) -> str:
                        "experiments/results/kvcr-sglang-g3-depth-ledgers.jsonl.gz", "DynamoVerification/KvcrStagedGpu.lean",
                        "experiments/collect_kvcr_rubin_staged.py", "experiments/results/kvcr-rubin-g3-staged-271133.json",
                        "experiments/results/kvcr-rubin-g3-staged-271133-raw.tar.gz", "experiments/results/kvcr-rubin-g3-batched-271291.json",
-                       "experiments/results/kvcr-rubin-g3-batched-271291-raw.tar.gz"):
+                       "experiments/results/kvcr-rubin-g3-batched-271291-raw.tar.gz", "experiments/results/kvcr-rubin-g3-batched-271359.json",
+                       "experiments/results/kvcr-rubin-g3-batched-271359-raw.tar.gz"):
             digest.update((ROOT / source).read_bytes())
     return digest.hexdigest()
 

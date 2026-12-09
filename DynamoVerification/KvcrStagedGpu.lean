@@ -75,8 +75,13 @@ private def checkArm (receipt : Receipt) (requested : Nat) (arm : Arm) (plan : S
       arm.layers.map (·.layer) != (List.range requested).toArray ||
       !arm.bytesExact || !arm.claimsDrained || arm.payloadSha256.length != 64 then
     throw "unexpected_layer_plan_payload_or_claims"
-  if plan == "batched-tail" && arm.reads.map (·.slot) != #[0, 1] then
-    throw "batched_tail_overlaps_head_staging_buffer"
+  if plan == "batched-tail" then
+    if arm.reads.map (·.slot) != #[0, 1] then
+      throw "batched_tail_overlaps_head_staging_buffer"
+    let some head := arm.reads[0]? | throw "missing_first_layer_read"
+    let some tail := arm.reads[1]? | throw "missing_tail_read"
+    if tail.issuedNs ≥ head.readReadyNs then
+      throw "batched_tail_not_posted_before_first_observed_read_completion"
   let mut slots := Array.replicate slots 0
   let mut previousIssue := 0
   for read in arm.reads do

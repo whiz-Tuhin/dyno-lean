@@ -194,7 +194,7 @@ def _kvcr_rubin_staging_check(root: Path) -> dict:
     checked = {}
     try:
         runtime = json.loads((results / "kvcr-serving-arm64-preflight-268790.json").read_bytes())
-        for stem in ("kvcr-rubin-g3-staged-271133", "kvcr-rubin-g3-batched-271291"):
+        for stem in ("kvcr-rubin-g3-staged-271133", "kvcr-rubin-g3-batched-271291", "kvcr-rubin-g3-batched-271359"):
             receipt = json.loads((results / f"{stem}.json").read_bytes())
             compressed = (results / f"{stem}-raw.tar.gz").read_bytes()
             checked[receipt["jobId"]] = verify_staged_gpu_archive(receipt, compressed, runtime)

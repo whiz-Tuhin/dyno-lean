@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 2,
+  "kind": "kvcr-rubin-g3-batched",
+  "jobId": "271359",
+  "architecture": "aarch64",
+  "backend": "POSIX",
+  "destination": "pinned-host-to-VRAM",
+  "keys": 8,
+  "layers": 16,
+  "window": 4,
+  "pairCount": 6,
+  "pageBytes": 65536,
+  "phase": "complete",
+  "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f",
+  "nixlVersion": "1.5.2",
+  "kvcrVersion": "0.3.0",
+  "capability": [
+    10,
+    7
+  ],
+  "device": "NVIDIA VR NVL72",
+  "ucxTls": "self,tcp,cuda_copy",
+  "status": "timed",
+  "filesystem": "lustre",
+  "leanVerdict": {
+    "details": {
+      "checkedArms": 36,
+      "checkedGpuLayers": 576
+    },
+    "reason": "every_cuda_copy_follows_its_g3_read_and_preserves_staging_lifetime",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "comparisons": {
+    "allLayers": {
+      "AA": {
+        "firstLayer": {
+          "stockMedianNs": 5613755.5,
+          "otherMedianNs": 5567325.5,
+          "medianPairedPercent": -2.1263854992297104,
+          "pairsFaster": 3,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              8749093,
+              5618854
+            ],
+            [
+              5383693,
+              5515797
+            ],
+            [
+              5820115,
+              5429786
+            ],
+            [
+              4630258,
+              5640094
+            ],
+            [
+              5616520,
+              4371727
+            ],
+            [
+              5610991,
+              7827518
+            ]
+          ]
+        },
+        "allRequestedLayers": {
+          "stockMedianNs": 5639918.0,
+          "otherMedianNs": 5594496.5,
+          "medianPairedPercent": -2.116432273805874,
+          "pairsFaster": 3,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              8776493,
+              5645882
+            ],
+            [
+              5411203,
+              5543111
+            ],
+            [
+              5846791,
+              5456778
+            ],
+            [
+              4658545,
+              5667095
+            ],
+            [
+              5641539,
+              4397034
+            ],
+            [
+              5638297,
+              7855472
+            ]
+          ]
+        },
+        "fileBytesPerArm": [
+          8388608,
+          8388608
+        ]
+      },
+      "AB": {
+        "firstLayer": {
+          "stockMedianNs": 5519181.0,
+          "otherMedianNs": 2990254.0,
+          "medianPairedPercent": -45.54761148138211,
+          "pairsFaster": 6,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              6678893,
+              2903923
+            ],
+            [
+              5479231,
+              3011037
+            ],
+            [
+              5534361,
+              2933025
+            ],
+            [
+              5570695,
+              4141456
+            ],
+            [
+              4441738,
+              4157456
+            ],
+            [
+              5504001,
+              2969471
+            ]
+          ]
+        },
+        "allRequestedLayers": {
+          "stockMedianNs": 5546765.0,
+          "otherMedianNs": 8268495.5,
+          "medianPairedPercent": 49.58500902392818,
+          "pairsFaster": 0,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              6704654,
+              8262116
+            ],
+            [
+              5504565,
+              8232173
+            ],
+            [
+              5562872,
+              8249995
+            ],
+            [
+              5598112,
+              10900267
+            ],
+            [
+              4468813,
+              9828069
+            ],
+            [
+              5530658,
+              8274875
+            ]
+          ]
+        },
+        "fileBytesPerArm": [
+          8388608,
+          8388608
+        ]
+      },
+      "AC": {
+        "firstLayer": {
+          "stockMedianNs": 5562339.0,
+          "otherMedianNs": 3820532.0,
+          "medianPairedPercent": -26.58364305174546,
+          "pairsFaster": 5,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              5597834,
+              3765990
+            ],
+            [
+              4463237,
+              3520476
+            ],
+            [
+              5526844,
+              5743364
+            ],
+            [
+              4816482,
+              3875074
+            ],
+            [
+              6697828,
+              4551544
+            ],
+            [
+              6381103,
+              3412689
+            ]
+          ]
+        },
+        "allRequestedLayers": {
+          "stockMedianNs": 5589668.5,
+          "otherMedianNs": 4241957.5,
+          "medianPairedPercent": -25.65772537984818,
+          "pairsFaster": 4,
+          "pairCount": 6,
+          "pairsNs": [
+            [
+              5625354,
+              3795101
+            ],
+            [
+              4489007,
+              4749584
+            ],
+            [
+              5553983,
+              5771985
+            ],
+            [
+              4844158,
+              3903963
+            ],
+            [
+              6725986,
+              4579952
+            ],
+            [
+              6409501,
+              3441476
+            ]
+          ]
+        },
+        "fileBytesPerArm": [
+          8388608,
+          8388608
+        ]
+      }
+    }
+  },
+  "rawArchive": "kvcr-rubin-g3-batched-271359-raw.tar.gz",
+  "rawArchiveSha256": "b829af46b11f8c5c8bb0d0c87e9c0fc1fa4cd7bb535a2ccf42bfa878d23edca1",
+  "inputManifestSha256": "7c2367760a24ef64c9df021db3fa82fe5c36e43d3996ee383b401c57d63506c0",
+  "imageSha256": "917c58e01d8210e234451d9cc28cf85a6c4af30d621a7cd68a5a54c1ec3a75ea",
+  "clusterJob": {
+    "cluster": "rhea",
+    "account": "coreai_comparch_inferencex",
+    "partition": "backfill",
+    "state": "COMPLETED",
+    "exitCode": "0:0",
+    "node": "rhea0033"
+  },
+  "repeatsJobId": "271291"
+}

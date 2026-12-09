@@ -55,6 +55,7 @@ The clocks and GPU counters supply the measurements. Lean supplies a check on wh
 | We checked the queue's behavior at a deadline and learned why controls matter | [Deadline and dispatch](#example-1-what-happens-when-a-slot-opens-at-a-deadline) · [Testing two changes together](#example-4-do-two-individually-measured-changes-work-well-together) |
 | Several hardware paths now have receipts for real work | [KV handoff and peer reuse](#kv-handoff-and-peer-reuse) · [TensorRT-LLM and Vera Rubin](#tensorrt-llm-and-vera-rubin) |
 | KVCR spent less CPU allocating cache slots under eviction | [How do we know KVCR had to evict?](#how-do-we-know-kvcr-had-to-evict) |
+| KVCR staged the first layer early and restored the rest in one batch | [Can the GPU start before the whole cache page arrives?](#can-the-gpu-start-before-the-whole-cache-page-arrives) |
 | Skipping short KVCR restores cut copies and sped up the first token for those requests | [When is KVCR reuse worth a read?](#when-is-kvcr-reuse-worth-a-read) |
 | The portfolio checked shared-link limits, cache ownership and tool retries | [Related system checks](#related-system-checks) |
 | You want to learn Lean and apply it with AI agents | [Math exercises](LEARN-LEAN.md#2-lean-in-mathematics) · [Capacity lab](LEARN-LEAN.md#5-estimate-the-room-for-improvement) · [Agent experiment loop](LEARN-LEAN.md#6-use-agents-to-explore-and-keep-the-experiment-fixed) |
@@ -481,6 +482,21 @@ On Rubin, Lean replayed the native key records and reconciled them with snapshot
 <summary>Answer</summary>
 
 The add temporarily requires three slots, so it fails at the first event. The checker follows every event in order. The final occupancy is a separate check.
+
+</details>
+
+## Can the GPU start before the whole cache page arrives?
+
+Think of KVCR's disk tier as keeping an earlier request's attention data for each layer of the model. A whole-page read waits for every layer to reach host memory before it begins the first copy to the GPU. Reading each layer separately gives the first layer a head start and creates a lot of small operations. The two-read experiment sends layer zero on its own and batches layers 1–15. Both reads can be in flight while the host waits for completion. [Transfer diagram and matched Rubin runs](experiments/KVCR-CAMPAIGN.md#an-early-first-layer-and-a-batched-tail)
+
+**What Lean contributed.** A pinned host buffer is temporary storage the GPU can read directly. If KVCR writes a new layer into that buffer while the GPU is still copying the previous layer, the GPU can get the wrong bytes. Lean checks that disk completion was observed before the GPU copy was issued, and that CUDA completion was observed before the staging slot was released. For the two-read plan it also checks that the two operations use separate buffer spans and that the tail was posted before the first completion was observed. The native benchmark supplies the times and checks the finished GPU bytes. [Lean checker](DynamoVerification/KvcrStagedGpu.lean) · [Native result](experiments/results/kvcr-rubin-g3-batched-271291.json)
+
+**Try it.** A layer arrives from disk at 2 ms and its GPU copy completes at 4 ms. The staging slot is given to another read at 3 ms. The next read finishes at 5 ms. Why should the checker reject the trace?
+
+<details>
+<summary>Answer</summary>
+
+A native read can start writing before its completion is reported. From 3 to 4 ms, the new read and the old GPU copy may access the same slot. The safe condition is to wait for the GPU copy to complete before issuing work that can overwrite the slot.
 
 </details>
 

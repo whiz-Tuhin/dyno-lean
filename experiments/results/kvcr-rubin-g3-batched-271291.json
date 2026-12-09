@@ -267,6 +267,7 @@
   "negativeControls": {
     "batchedSlotAlias": "batched_tail_overlaps_head_staging_buffer",
     "earlyCopy": "gpu_copy_precedes_disk_completion_or_outlives_staging_slot",
-    "missingFileWork": "unmatched_disk_timing_or_byte_count"
+    "missingFileWork": "unmatched_disk_timing_or_byte_count",
+    "tailPostedAfterHeadObservedComplete": "batched_tail_not_posted_before_first_observed_read_completion"
   }
 }
