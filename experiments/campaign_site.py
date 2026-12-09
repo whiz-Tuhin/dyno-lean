@@ -157,6 +157,15 @@ def kvcr_failover_snapshot() -> dict | None:
                           "candidate": measured["otherNs"] / 1000, "change": measured["pairedMedianPercent"],
                           "note": "Timed through a transport fixture. The historical estimate used rank 30 of 32 requests.",
                           **recorded_receipt(submit_name)})
+    ucx_name = "kvcr-peer-single-piece-native-ucx.json"
+    ucx = campaign_dashboard.read_json(campaign_dashboard.RESULTS / ucx_name)
+    if ucx.get("verified") and ucx.get("kind") == "kvcr-native-peer-deliver-ucx-loopback":
+        measured = ucx["cases"]["64-piece-one-label"]["A_B"]["summary"]
+        followups.append({"title": "Single-layer peer lookup over UCX", "stage": "31-page public completion p95",
+                          "unit": "ms", "stock": measured["stockP95Ns"] / 1e6,
+                          "candidate": measured["otherP95Ns"] / 1e6, "change": measured["pairedMedianP95Pct"],
+                          "note": "Local TCP loopback. The one-layer repeat fell within control variation. Candidate held.",
+                          **recorded_receipt(ucx_name)})
     g3_name = "kvcr-g3-sparse-read.json"
     g3 = campaign_dashboard.read_json(campaign_dashboard.RESULTS / g3_name)
     if g3.get("kind") == "kvcr-g3-sparse-read" and g3.get("checks", {}).get("planningGate") == "passed":

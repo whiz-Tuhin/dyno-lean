@@ -294,6 +294,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g3-native-nvme.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
+        "kvcr-peer-single-piece-native-ucx.json",
         "kvcr-peer-partial-claims.json",
         "generated-kvcr-journal.json",
     )]
@@ -422,6 +423,14 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-peer-partial-claims-native-comparison":
         summary.update(leanVerdict=record["leanVerdict"]["status"], cases=record["leanVerdict"]["details"],
                        negativeControls=list(record["negativeControls"]))
+    if record.get("kind") == "kvcr-native-peer-deliver-ucx-loopback":
+        summary.update(boundary=record["timedBoundary"], disposition=record["disposition"],
+                       callsPerTrial=record["callsPerTrial"], pairs=record["pairs"],
+                       shapes={name: {arm: row[arm]["summary"] for arm in ("A_A", "A_B")}
+                               for name, row in record["cases"].items()})
+        if repeat := record.get("oneLayerRepeat"):
+            row = repeat["cases"]["64-piece-one-label"]
+            summary["oneLayerRepeat"] = {arm: row[arm]["summary"] for arm in ("A_A", "A_B")}
     if path.name == "kvcr-peer-single-piece-submit.json":
         summary.update(scope=record["timedBoundary"], pairs=record["pairs"],
                        shapes={name: {case: trial[case]["summary"] for case in ("A_A", "A_B")}

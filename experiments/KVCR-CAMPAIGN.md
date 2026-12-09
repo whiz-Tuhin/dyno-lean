@@ -143,6 +143,14 @@ A focused native replay checks what happens when one peer request names several 
 .lake/build/bin/dyno-lean check-kvcr-peer-partial-claims /tmp/kvcr-peer-claims.json
 ```
 
+The transport crossover exercised actual NIXL UCX completion over TCP loopback. Every request started with sentinel bytes in its destination. We checked the returned bytes after every completion and used nearest-rank p95 over 100 observations per arm. Across four alternating pairs, one-layer p95 moved from 122.90 to 136.91 ms, a **14.23% paired increase**, with all four pairs slower. The stock-versus-stock median change was −6.11%, with wide variation. A fresh one-layer repeat showed **+2.90%**, with paired changes from −6.07% to +13.17%. The three-layer control also had changes in both directions. The local claim optimization stays on its branch because it missed the completion gate. Earlier exploratory runs reused destination contents and are excluded from these results. [Corrected loopback receipts](results/kvcr-peer-single-piece-native-ucx.json)
+
+```sh
+UCX_TLS=self,tcp <kvcr-venv>/bin/python -B experiments/kvcr_peer_native_ucx.py \
+  --stock <stock> --candidate <lookup-candidate> --out /tmp/kvcr-peer-ucx.json \
+  --cpus 21 22 23 --pairs 4 --calls-per-trial 100
+```
+
 ## G3 sparse read planning
 
 When KVCR stores a block on disk, it divides the block's pieces into slots of a fixed size. Some blocks store many layers, and a request may need only one of them. Stock builds a list of all pieces and their slots, then picks the requested piece. The [candidate](patches/kvcr-g3-sparse-read.patch) can use the matched layer index directly when the block has one slot per piece.
@@ -177,6 +185,10 @@ All 30 stock/candidate pairs improved p50. The median change in each stock-versu
 
 A separate 256-key holdout expanded the working set to 64 MiB and each delivery to 1 MiB. In five matched pairs, median completion fell from **7.923 to 6.347 ms**, a **20.39% paired improvement**. Paired p95 improved **18.78%**, and the stock-versus-stock median changed **+0.63%**. Every one of the 1,280 deliveries returned the expected bytes. These results cover sparse reads at queue depth one. Simultaneous reads and engine serving remain open. [Larger working set and raw I/O counters](results/kvcr-g3-native-nvme.json)
 
+For a queue-depth crossover, pre-register a disjoint destination for each outstanding read and join completions to their expected layer by operation handle. Reuse a destination after its completion has been checked. The same source block can legitimately have claims from multiple reads, so verify that all claims drain at the end. Report verified bytes per second and completion p50 and p95 at matched depths 1, 4, and 16.
+
+The current vLLM connector uses whole-row descriptors and supplies a useful control. The experimental SGLang direct linker documents layer-wise delivery from DRAM. Reaching this G3 path from the linker requires a test that spills a layer to G3, reads it after G2 eviction, and observes the G3 byte counter. The published quickstart exercises the DRAM path. [KVCR vLLM quickstart](https://github.com/ai-dynamo/kvcr/blob/4efd043359cfa6971125f105cb4a8604c7a28479/docs/quick-start-vllm.md) · [KVCR SGLang quickstart](https://github.com/ai-dynamo/kvcr/blob/4efd043359cfa6971125f105cb4a8604c7a28479/docs/quick-start-sglang.md)
+
 ```sh
 <kvcr-venv>/bin/python -B experiments/kvcr_g3_sparse_screen.py <stock> <g3-candidate> \
   --cpu 14 --comparison AB --output /tmp/kvcr-g3-ab.json
@@ -194,6 +206,6 @@ UCX_TLS=self,tcp UCX_NET_DEVICES=lo <kvcr-venv>/bin/python -B \
 | Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Profile the remaining index adoption cost after the unique-hash holdout. A ≥5% paired improvement on a caught-up Guard is the bar for a recovery-latency claim. |
 | Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | Recovery batches yield to pending control commands. A notified guard cannot miss committed work when it goes to sleep. | Publish-to-mirror delay and guard CPU at idle, with single arrivals, and in bursts. |
-| Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Time through verified NIXL completion for single-layer and multipart requests. Require ≥5% lower paired p95 on the target workload before a serving trial and check the control for regression. |
+| Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Attribute the local TCP tail to source claim, transport progress, and completion separately. Require ≥5% lower paired p95 on the target workload before a serving trial. |
 | G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. | Measure simultaneous reads on physical SSD, then check engine TTFT at matched offered load. The 31-key repeated runs and the 256-key holdout establish the local gain at queue depth one. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |
