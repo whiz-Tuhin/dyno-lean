@@ -24,15 +24,17 @@ print(json.dumps({"arm":sys.argv[1],"gpuLocalNuma":nodes}))
 PY
 nvidia-smi --query-gpu=index,name,pci.bus_id,uuid,clocks.mem --format=csv,noheader > "$arm_dir/gpus-$node.csv"
 
-mapfile -t residents < <(python3 -B - "$arm" <<'PY'
+resident_layers=$(python3 -B - "$arm" <<'PY'
 import sys
-from sglang.srt.scala.kimi import KIMI_K3_MLA_LAYER_IDS
-mla=tuple(KIMI_K3_MLA_LAYER_IDS)
-assert len(mla)==24 and mla[:4]==(3,7,11,15)
-additional=set(mla[:4]) if sys.argv[1]=="resident4" else set()
-print(*(i for i in range(93) if i not in mla or i in additional), sep="\n")
+from sglang.srt.scala.kimi_k3 import KIMI_K3_KDA_LAYER_IDS, KIMI_K3_MLA_LAYER_IDS
+
+assert len(KIMI_K3_KDA_LAYER_IDS) == 69 and len(KIMI_K3_MLA_LAYER_IDS) == 24
+assert KIMI_K3_MLA_LAYER_IDS[:4] == (3, 7, 11, 15)
+additional = KIMI_K3_MLA_LAYER_IDS[:4] if sys.argv[1] == "resident4" else ()
+print(*sorted(KIMI_K3_KDA_LAYER_IDS + additional), sep="\n")
 PY
 )
+mapfile -t residents <<< "$resident_layers"
 case "$arm" in
   stock) [[ ${#residents[@]} == 69 ]] ;;
   resident4) [[ ${#residents[@]} == 73 ]] ;;
