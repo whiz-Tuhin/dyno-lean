@@ -87,7 +87,7 @@ def tap_source(raw):
     return source.encode()
 
 
-def prepare(source, job, previous, out):
+def prepare(source, job, previous, out, *, budget_crossover=False):
     original = source.read_bytes()
     pinned = runpy.run_path(str(STEPS / "prepare.py"))["PINNED"]
     measured = previous / "runner"
@@ -118,16 +118,24 @@ def prepare(source, job, previous, out):
     for name in ("check.py", "launch.sbatch"):
         shutil.copyfile(HERE / name, out / name)
     (runner / "serve.sh").write_text(serve)
-    (runner / "scheduler-off.py").write_bytes(untapped)
-    (runner / "scheduler-on.py").write_bytes(tapped)
     plan = {"schemaVersion": 1, "kind": "rubin-fixed-seed-issued-step-diagnostic", "order": ["off", "on"],
             "seed": 42, "budget": measured_plan["batchTokens"], "prefixCaching": False, "outputTokens": 8,
             "model": measured_plan["model"], "promptTokens": measured_plan["promptTokens"],
             "promptSha256": measured_plan["promptSha256"], "runtimeVersions": measured_plan["runtimeVersions"],
             "imageSources": pinned, "reference": reference,
-            "schedulerSha256": {"off": digest(untapped), "on": digest(tapped)},
             "observerSha256": digest((runner / "rubin_schedule_probe.py").read_bytes()),
             "issueAuditSha256": digest((runner / "issued.py").read_bytes())}
+    scripts = {"off": untapped, "on": tapped}
+    if budget_crossover:
+        if plan["budget"] != 8192:
+            raise ValueError("budget crossover requires the checked 8192-token baseline")
+        plan.update(kind="rubin-fixed-seed-budget-crossover",
+                    order=["control-before", "candidate", "control-after"],
+                    armBudgets={"control-before": 8192, "candidate": 16384, "control-after": 8192})
+        scripts = dict.fromkeys(plan["order"], tapped)
+    for arm, script in scripts.items():
+        (runner / f"scheduler-{arm}.py").write_bytes(script)
+    plan["schedulerSha256"] = {arm: digest(script) for arm, script in scripts.items()}
     (runner / "diagnostic.json").write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n")
     files = sorted(path for path in out.rglob("*") if path.is_file())
     (out / "inputs.sha256").write_text("".join(f"{digest(path.read_bytes())}  {path.relative_to(out)}\n" for path in files))
@@ -137,5 +145,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("source", "job", "previous", "out"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--budget-crossover", action="store_true")
     args = parser.parse_args()
-    prepare(args.source, args.job, args.previous, args.out)
+    prepare(args.source, args.job, args.previous, args.out, budget_crossover=args.budget_crossover)

@@ -16,7 +16,7 @@ import subprocess
 from . import (
     campaign_loop, collect_conditional_length_holdout, collect_conditional_trial, collect_early_receive, collect_gb300_nixl_receive,
     collect_loaded_decode_readiness, collect_qwen8b_reference, collect_rubin_agentx_prep, collect_rubin_agentx_serving,
-    collect_rubin_budget, collect_rubin_scheduler_issue, collect_short_load_build, collect_trtllm_prefill_overlap,
+    collect_rubin_budget, collect_rubin_fixed_seed, collect_rubin_scheduler_issue, collect_short_load_build, collect_trtllm_prefill_overlap,
     collect_trtllm_stock_reference, collect_sglang_graph_smoke,
 )
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
@@ -142,6 +142,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups = {prefix.removesuffix("-"): [prefix + sequence for sequence in collect_early_receive.EARLY_RECEIVE_ORDERS]
               for prefix in collect_early_receive.COHORTS}
     for name in (collect_qwen8b_reference.MIXED_TRACKER, "vera-rubin-native-output-controls", "vera-rubin-fixed-seed-issued",
+                 collect_rubin_fixed_seed.BUDGET_TRACKER,
                  "deepseek-v41-routing", "deepseek-v41-1017-crossover", "deepseek-v41-1017-event-residency",
                  "deepseek-v41-1017-native-pressure", "deepseek-v41-1017-event-wire", "deepseek-v41-1017-event-ipc",
                  "deepseek-v41-1017-same-worker-quality", "deepseek-v41-1017-dspark-crossover",
@@ -265,6 +266,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_short_load_build.TRACKER).glob("*/same-wheel-recipe.json"))[-3:])
     hardware.extend(sorted((state / "vera-rubin-native-output-controls").glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "vera-rubin-fixed-seed-issued").glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / collect_rubin_fixed_seed.BUDGET_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "deepseek-v41-routing").glob("*.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
     early_pairs.extend(state / (prefix + "pair.json") for prefix in SGLANG_PREFIXES)

@@ -18,18 +18,25 @@ printf '%s  %s\n' "$image_sha" "$image" | sha256sum --strict -c - > "$out/image-
   74b0686a3d2891980d5e303251b075a3bccae2c2ff650747db2620a649b98fa8 model.safetensors.index.json | sha256sum --strict -c -) > "$out/model-check.txt"
 cp "$stage/inputs.sha256" "$stage/runner/diagnostic.json" "$out/"
 nvidia-smi --query-gpu=name,uuid,compute_cap,driver_version,memory.total --format=csv > "$out/gpus.csv"
-for mode in off on; do
+arm_rows=$(python3 -B -c '
+import json, sys
+with open(sys.argv[1]) as stream:
+    plan = json.load(stream)
+for arm in plan["order"]:
+    print(arm, plan.get("armBudgets", {}).get(arm, plan["budget"]))
+' "$stage/runner/diagnostic.json")
+while read -r mode budget; do
   arm="$out/$mode"
   mkdir "$arm"
   mounts="$stage/runner:/runner:ro,$model:/model:ro,$arm:/output:rw"
   mounts="$mounts,$stage/runner/scheduler-$mode.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/core/sched/scheduler.py:ro"
-  srun --nodes=1 --ntasks=1 --mpi=none --container-image="$image" --no-container-mount-home \
+  srun --nodes=1 --ntasks=1 --mpi=none --input=none --container-image="$image" --no-container-mount-home \
     --container-workdir=/runner --container-mounts="$mounts" bash -c '
       export RUBIN_DIAG_MODE="$1" OUTPUT_DIR=/output PYTHONPATH="/runner${PYTHONPATH:+:$PYTHONPATH}"
       tmp=$(mktemp -d /dev/shm/rubin-fixed-seed.XXXXXXXX)
       export RUBIN_SCHEDULE_SOCKET="$tmp/sock"
       trap '\''rm -f -- "$tmp/sock"; rmdir -- "$tmp"'\'' EXIT
-      bash /runner/serve.sh 8192
-    ' bash "$mode"
+      bash /runner/serve.sh "$2"
+    ' bash "$mode" "$budget"
   python3 -B "$stage/check.py" "$stage" "$out" "$mode"
-done
+done <<< "$arm_rows"

@@ -36,7 +36,7 @@ from .sglang_graph_smoke import WINDOW_US as SGLANG_GRAPH_WINDOW_US
 from .collect_rubin_agentx_prep import EXPERIMENT as RUBIN_AGENTX_PREP, TRACKER as RUBIN_AGENTX_TRACKER
 from .collect_rubin_agentx_serving import EXPERIMENT as RUBIN_AGENTX_SERVING, TRACKER as RUBIN_AGENTX_SERVING_TRACKER
 from .collect_rubin_budget import EXPERIMENT as RUBIN_BUDGET_RESULTS, TRACKER as RUBIN_BUDGET_TRACKER
-from .collect_rubin_fixed_seed import TRACKER as RUBIN_FIXED_SEED
+from .collect_rubin_fixed_seed import BUDGET_TRACKER as RUBIN_BUDGET_CROSSOVER, TRACKER as RUBIN_FIXED_SEED
 from .collect_rubin_scheduler_issue import KIND as RUBIN_SCHEDULER_ISSUE
 from .collect_trtllm_prefill_overlap import CHECKED as TRT_OVERLAP_VERDICTS, EXPERIMENT as TRT_OVERLAP
 from .collect_trtllm_stock_reference import EXPERIMENT as TRT_STOCK_REFERENCE
@@ -1305,6 +1305,32 @@ def snapshot(state: Path) -> dict:
                     status += " · histogram count differs from scheduler returns"
             job.update(recorded_receipt(f"{RUBIN_FIXED_SEED}-{job['jobId']}.json"))
         hardware_checks.append({"title": title, "collection": tracker.get("collection"), **job})
+        rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
+            "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
+        }]}
+    if job := cluster_job(state, RUBIN_BUDGET_CROSSOVER + ".json"):
+        tracker = read(state / (RUBIN_BUDGET_CROSSOVER + ".json"))
+        cluster = {"hecate": "Hecate", "rhea": "Rhea"}.get(tracker.get("cluster"), "Vera Rubin")
+        title = f"{cluster} fixed-seed prefill budget crossover"
+        status = f"Slurm {job['state'].lower()} · 8,192 / 16,384 / 8,192 tokens on one tray"
+        if job["completedArms"] is not None and job["state"] in {"RUNNING", "COMPLETING"}:
+            status += f" · {job['completedArms']}/3 starts recorded"
+        collection = tracker.get("collection")
+        if collection in {"checked", "checked_partial"}:
+            path = state / RUBIN_BUDGET_CROSSOVER / job["jobId"] / "result.json"
+            raw = path.read_bytes() if path.is_file() else b""
+            if hashlib.sha256(raw).hexdigest() == tracker.get("resultSha256"):
+                receipt = json.loads(raw)
+                if receipt.get("slurmJobId") == job["jobId"]:
+                    job["result"] = receipt
+                    status = "Checked · " + receipt["status"].replace("_", " ")
+                    if receipt["status"] == "checked_diagnostic":
+                        counts = receipt["workerOutputSteps"]
+                        times = " / ".join(f"{receipt['arms'][arm]['firstTextMs']:,.0f}"
+                                           for arm in ("control-before", "candidate", "control-after"))
+                        status += (f" · {counts['control-before']} / {counts['candidate']} / "
+                                   f"{counts['control-after']} scheduler returns · first text {times} ms")
+        hardware_checks.append({"title": title, "status": status, "collection": collection, **job})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
         }]}

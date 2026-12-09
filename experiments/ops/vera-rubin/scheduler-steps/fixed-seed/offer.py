@@ -33,6 +33,7 @@ def main():
     out, runner = Path("/output"), Path("/runner")
     mode = os.environ["RUBIN_DIAG_MODE"]
     plan = json.loads((runner / "diagnostic.json").read_bytes())
+    observed = mode == "on" or mode in plan.get("armBudgets", {})
     expected = {**plan["imageSources"], "core/sched/scheduler.py": plan["schedulerSha256"][mode]}
     root = Path(inspect.getfile(Scheduler)).parents[2]
     sources = {name: sha256((root / name).read_bytes()).hexdigest() for name in expected}
@@ -52,14 +53,14 @@ def main():
         raise ValueError("the tokenizer did not reconstruct the frozen long prompt")
 
     snapshot(out / "before.prom", metrics)
-    if mode == "on":
+    if observed:
         before = request("begin")
     elif Path(endpoint()).exists():
         raise ValueError("the tap-off arm unexpectedly loaded the issued-step observer")
     started = monotonic_ns()
     row = capture(url, model, prompt, f"rubin-fixed-seed-{mode}", plan["seed"])
     finished = monotonic_ns()
-    if mode == "on":
+    if observed:
         ledger = request("end")
         if before != ledger["begin"]:
             raise ValueError("different scheduler processes supplied the two snapshot marks")

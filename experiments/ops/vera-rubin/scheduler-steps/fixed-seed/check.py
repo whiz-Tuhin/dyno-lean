@@ -56,10 +56,11 @@ def check_arm(root, mode, plan, gpus):
     frontend = (arm / "frontend.log").read_text()
     imports = read(arm / "imports.json")
     scheduler_sha = plan["schedulerSha256"][mode]
+    budget = plan.get("armBudgets", {}).get(mode, plan["budget"])
     expected = {**plan["imageSources"], "core/sched/scheduler.py": scheduler_sha}
     if ((arm / "gpu-uuids.txt").read_text().splitlines() != gpus or imports != expected
             or read(arm / "probe_results.json")["versions"] != plan["runtimeVersions"]
-            or set(re.findall(r"max_num_batched_tokens=(\d+)", worker)) != {str(plan["budget"])}
+            or set(re.findall(r"max_num_batched_tokens=(\d+)", worker)) != {str(budget)}
             or set(re.findall(r"enable_prefix_caching=(True|False)", worker)) != {"False"}
             or "tensor_parallel_size=4" not in worker
             or "SpeculativeConfig(method='dspark', model='/model', num_spec_tokens=6)" not in worker):
@@ -97,9 +98,9 @@ def check_arm(root, mode, plan, gpus):
               "histogramTokens": token_sum}
     files = ["worker.log", "frontend.log", "imports.json", "gpu-uuids.txt", "probe_results.json", "offer.json",
              "native.jsonl", "before.prom", "after.prom"]
-    if mode == "on":
+    if mode == "on" or mode in plan.get("armBudgets", {}):
         ledger = read(arm / "schedule.json")
-        details = check_ledger(ledger, offer, engine_prefix, plan["budget"],
+        details = check_ledger(ledger, offer, engine_prefix, budget,
                                {"schedule": scheduler_sha, "observer": plan["observerSha256"]})
         if details.pop("engineRequestId") != engine or ledger["pid"] != pid:
             raise ValueError("issued work and native output came from different engine attempts")
@@ -114,6 +115,33 @@ def check_arm(root, mode, plan, gpus):
     return result
 
 
+def budget_crossover(arms):
+    before, candidate, after = (arms[mode] for mode in ("control-before", "candidate", "control-after"))
+    counts = {mode: arm["workerOutputSteps"] for mode, arm in arms.items()}
+    if len({arm["enginePid"] for arm in arms.values()}) != len(arms):
+        raise ValueError("budget variants did not use independent cold EngineCore processes")
+    parity = all(arm["nativeReferenceMatches"] for arm in arms.values())
+    caps = all(not arm["scheduler"]["stepsAboveNativeCap"]
+               and not arm["scheduler"]["stepsAboveConfiguredBatchTokens"] for arm in arms.values())
+    engaged = candidate["scheduler"]["maxIssued"] > 8192
+    first_text = [before["firstTextMs"], after["firstTextMs"]]
+    control_drift = abs(first_text[1] - first_text[0])
+    minimum_improvement = min(first_text) - candidate["firstTextMs"]
+    return {
+        "kind": "rubin-fixed-seed-budget-crossover-result",
+        "measurementScope": "one-isolated-prompt-on-one-rubin-tray",
+        "performanceVerdict": "unscored",
+        "status": "checked_diagnostic" if parity and caps and engaged else "inconclusive",
+        "exactReferenceParity": parity,
+        "nativeCapsClear": caps,
+        "candidateEngaged": engaged,
+        "workerOutputSteps": counts,
+        "firstTextControlDriftMs": control_drift,
+        "firstTextMinimumImprovementMs": minimum_improvement,
+        "firstTextGainBeyondControlDrift": parity and caps and engaged and minimum_improvement > control_drift,
+    }
+
+
 def check(stage, root, mode):
     subprocess.run(["sha256sum", "--strict", "--quiet", "-c", "inputs.sha256"], cwd=stage, check=True)
     if (digest(root / "inputs.sha256") != digest(stage / "inputs.sha256")
@@ -126,6 +154,17 @@ def check(stage, root, mode):
     if (len(ids) != 4 or len(set(ids)) != 4 or any(row["compute_cap"] != "10.7"
             or row["name"] not in {"NVIDIA VR NVL72", "NVIDIA Vera Rubin NVL72"} for row in gpus)):
         raise ValueError("expected the same four actual Rubin GPUs")
+    if mode not in plan["order"]:
+        raise ValueError("arm does not appear in the sealed schedule")
+    if "armBudgets" in plan:
+        if mode != plan["order"][-1]:
+            return check_arm(root, mode, plan, ids)
+        arms = {arm: check_arm(root, arm, plan, ids) for arm in plan["order"]}
+        result = {"schemaVersion": 1, **budget_crossover(arms), "arms": arms,
+                  "planSha256": digest(root / "diagnostic.json"),
+                  "inputManifestSha256": digest(root / "inputs.sha256")}
+        write(root / "checked.json", result)
+        return result
     if mode == "off":
         return check_arm(root, "off", plan, ids)
     off = check_arm(root, "off", plan, ids)
@@ -148,6 +187,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", type=Path)
     parser.add_argument("root", type=Path)
-    parser.add_argument("mode", choices=("off", "on"))
+    parser.add_argument("mode")
     args = parser.parse_args()
     print(json.dumps(check(args.stage, args.root, args.mode), sort_keys=True))

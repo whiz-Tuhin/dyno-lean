@@ -35,4 +35,19 @@ theorem more_steps_required (capacity fewerSteps : Nat) (steps : List Nat)
   exact (Nat.not_lt_of_ge (Nat.le_trans (issued_le_total_capacity capacity steps within)
     (Nat.mul_le_mul_right capacity atMost))) exceeds
 
+/-- Lower bound on the number of positive returns for the observed issued work. -/
+def minimumSteps (capacity work : Nat) : Nat :=
+  if work = 0 then 0 else (work - 1) / capacity + 1
+
+theorem minimum_steps_le (capacity : Nat) (steps : List Nat)
+    (within : ∀ issued ∈ steps, issued ≤ capacity) :
+    minimumSteps capacity steps.sum ≤ steps.length := by
+  unfold minimumSteps
+  split
+  · exact Nat.zero_le _
+  · rename_i workPositive
+    have floorFits := Nat.div_mul_le_self (steps.sum - 1) capacity
+    have fewerTooSmall : ((steps.sum - 1) / capacity) * capacity < steps.sum := by omega
+    exact more_steps_required capacity _ steps within fewerTooSmall
+
 end DynamoVerification.ResourceFloor

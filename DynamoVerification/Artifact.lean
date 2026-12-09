@@ -1056,6 +1056,28 @@ def checkResourceFloorArtifact (input : Json) : Verdict :=
     else
       ⟨.accepted, "resource_floor_conforms", details, some 1⟩
 
+def checkSchedulerBudgetArtifact (input : Json) : Verdict :=
+  let decoded : Except String (Nat × Nat × Nat × Array Nat) := do
+    header input "scheduler-budget"
+    let cap : Nat ← field input "cap"
+    let count : Nat ← field input "recordedPositiveReturns"
+    let work : Nat ← field input "recordedIssuedTokens"
+    let steps : Array Nat ← field input "positiveStepTokens"
+    unless cap > 0 && !steps.isEmpty do throw "expected a positive cap and observed positive returns"
+    pure (cap, count, work, steps)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (cap, count, work, steps) =>
+    if steps.size != count || steps.toList.sum != work || steps.any (· == 0) then
+      ⟨.rejected, "scheduler_budget_accounting_mismatch", [], none⟩
+    else if steps.any (· > cap) then
+      ⟨.rejected, "scheduler_budget_cap_exceeded", [], none⟩
+    else
+      let minimum := ResourceFloor.minimumSteps cap work
+      let details := [("minimumPositiveReturns", toJson minimum), ("observedPositiveReturns", toJson count),
+        ("issuedTokens", toJson work), ("cap", toJson cap)]
+      ⟨.accepted, "scheduler_budget_conforms", details, some 1⟩
+
 private def engineRequest (row : Json) : Except String EngineReplay.Request := do
   return ⟨← nonemptyField row "id", ← field row "arrivalUs", ← field row "inputTokens",
     ← field row "outputTokens"⟩
