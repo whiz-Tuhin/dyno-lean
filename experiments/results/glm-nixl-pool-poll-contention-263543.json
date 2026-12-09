@@ -1,0 +1,107 @@
+{
+  "bindingSha256": "6803b9ce567333dac1794972a41bfce74b3d576698b84c51dfbb35dab8615d29",
+  "devices": [
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72"
+  ],
+  "kind": "glm-nixl-pool-poll-contention",
+  "moverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+  "overlayManifestSha256": "6e4abe01c5d4dc95794663e7ca21b2c143048872145fdc78608e7bd1c4609e5a",
+  "regionsPerPeer": 1,
+  "schemaVersion": 1,
+  "scope": "pinned pool adapter on one Rubin host with two readers sharing two NIXL source GPUs",
+  "tensorrtLlmVersion": "1.4.0rc5.dev202612011737",
+  "cells": [
+    {
+      "bytesPerPeer": 16777216,
+      "clearsDriftAndCpuGateInBothOrders": false,
+      "contrasts": [
+        {
+          "fastCpuMedianNs": 13806993,
+          "fastMedianNs": 2259883,
+          "savedNs": 202224,
+          "stockCpuMedianNs": 13566361,
+          "stockMedianNs": 2462107
+        },
+        {
+          "fastCpuMedianNs": 10031445,
+          "fastMedianNs": 2034909,
+          "savedNs": 190584,
+          "stockCpuMedianNs": 10387086,
+          "stockMedianNs": 2225493
+        },
+        {
+          "fastCpuMedianNs": 10129838,
+          "fastMedianNs": 2218929,
+          "savedNs": 241688,
+          "stockCpuMedianNs": 13882957,
+          "stockMedianNs": 2460617
+        },
+        {
+          "fastCpuMedianNs": 11038811,
+          "fastMedianNs": 2394781,
+          "savedNs": 76567,
+          "stockCpuMedianNs": 10448267,
+          "stockMedianNs": 2471348
+        }
+      ],
+      "maxStockRepeatDriftNs": 13535,
+      "stockRepeatDriftNs": [
+        8159,
+        13535
+      ],
+      "trials": 84
+    },
+    {
+      "backgroundActiveTrials": 84,
+      "backgroundBytesPerPeer": 67108864,
+      "backgroundFullyEngaged": true,
+      "bytesPerPeer": 16777216,
+      "clearsDriftAndCpuGateInBothOrders": false,
+      "contrasts": [
+        {
+          "fastCpuMedianNs": 39666682,
+          "fastMedianNs": 7952224,
+          "savedNs": -19148,
+          "stockCpuMedianNs": 39245026,
+          "stockMedianNs": 7933076
+        },
+        {
+          "fastCpuMedianNs": 39773949,
+          "fastMedianNs": 7952391,
+          "savedNs": 167769,
+          "stockCpuMedianNs": 39063953,
+          "stockMedianNs": 8120160
+        },
+        {
+          "fastCpuMedianNs": 38778960,
+          "fastMedianNs": 7658860,
+          "savedNs": 182298,
+          "stockCpuMedianNs": 39060294,
+          "stockMedianNs": 7841158
+        },
+        {
+          "fastCpuMedianNs": 38919816,
+          "fastMedianNs": 7678221,
+          "savedNs": 199353,
+          "stockCpuMedianNs": 38895617,
+          "stockMedianNs": 7877574
+        }
+      ],
+      "maxStockRepeatDriftNs": 45084,
+      "stockRepeatDriftNs": [
+        45084,
+        11416
+      ],
+      "trials": 84
+    }
+  ],
+  "rawSha256": "a370e15effe322cb2a9c1dcbaea949ffc675f854815b6752106e78f80c77ba27",
+  "referenceJobId": "263465",
+  "cluster": "rhea",
+  "allocationNode": "rhea0243",
+  "slurmJobId": "263543",
+  "manifestSha256": "0d6839bb773770af234003733fe75edc51bc59e81951d12ba01ee8fa4d5aa9ce"
+}
