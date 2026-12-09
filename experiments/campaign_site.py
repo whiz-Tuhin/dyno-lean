@@ -467,7 +467,12 @@ def snapshot(state: Path) -> dict:
                     native = json.loads(raw)
                     if native.get("slurmJobId") == job["jobId"]:
                         job["leanVerdicts"] = native["leanVerdicts"]
-                        status = "Checked native byte patterns and lease ordering on two Rubin GPUs"
+                        stock_cleanup = native["results"]["stock"]["descriptor-fails"]["cleanup"]
+                        if any(transfer["activeAtCleanup"] for transfer in stock_cleanup):
+                            status = "Checked on two Rubin GPUs · stock released an active read, candidate drained it"
+                        else:
+                            status = "Checked native byte patterns and lease ordering on two Rubin GPUs"
+                        job.update(recorded_receipt(f"glm-nixl-native-drain-{job['jobId']}.json"))
             probe_status += f" · native lease check job {job['jobId']} · {status}"
             hardware_checks.append({"title": "GLM KV lease ordering on native Rubin NIXL", "status": status,
                                     "collection": collection, **job})

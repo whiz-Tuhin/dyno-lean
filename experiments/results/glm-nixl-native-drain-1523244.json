@@ -1,0 +1,176 @@
+{
+  "adapterSha256": "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
+  "bindingSha256": "6803b9ce567333dac1794972a41bfce74b3d576698b84c51dfbb35dab8615d29",
+  "candidateMoverSha256": "f14b24d35aff65baf02b05c6f23227ca80856da3a93d9411298a7b3ce57b9b7e",
+  "devices": [
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72"
+  ],
+  "kind": "glm-nixl-native-drain",
+  "results": {
+    "candidate": {
+      "descriptor-fails": {
+        "bytePatternMatches": true,
+        "cleanup": [],
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submissionFailed"
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": true
+          }
+        ]
+      },
+      "success": {
+        "bytePatternMatches": true,
+        "cleanup": [],
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ]
+      }
+    },
+    "stock": {
+      "descriptor-fails": {
+        "bytePatternMatches": true,
+        "cleanup": [
+          {
+            "activeAtCleanup": true,
+            "success": true,
+            "transfer": 1
+          }
+        ],
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submissionFailed"
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": true
+          }
+        ]
+      },
+      "success": {
+        "bytePatternMatches": true,
+        "cleanup": [],
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ]
+      }
+    }
+  },
+  "schemaVersion": 1,
+  "scope": "two GPUs on one host with a fixture lease observer",
+  "stockMoverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+  "tensorrtLlmVersion": "1.4.0rc5.dev202612011737",
+  "torchVersion": "2.14.0a0+b2c75dd062.nv26.09",
+  "leanVerdicts": {
+    "stock": {
+      "success": {
+        "details": {
+          "submitted": 2
+        },
+        "reason": "kv_read_drained_before_release",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "descriptor-fails": {
+        "details": {},
+        "reason": "invalid_kv_read_lease_or_publication_order",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "rejected"
+      }
+    },
+    "candidate": {
+      "success": {
+        "details": {
+          "submitted": 2
+        },
+        "reason": "kv_read_drained_before_release",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "descriptor-fails": {
+        "details": {
+          "submitted": 1
+        },
+        "reason": "kv_read_drained_before_release",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  },
+  "slurmJobId": "1523244",
+  "manifestSha256": "c0cb964ecb480b9d5455cb876e522e79762e44a416f32c75292417b44bf673bc"
+}
