@@ -451,3 +451,14 @@ flowchart LR
 ```
 
 Each probe gets a drained metric snapshot before and after the request. Lean checks the restored block and byte counts against vLLM's external, GPU-cached, and computed prompt-token counts. The wrong seed, a GPU-cache hit, or different output tokens makes the pair ineligible. This pilot measures isolated first-token latency. A goodput claim requires a subsequent fixed-offer run with returning turns competing for restore bandwidth and GPU time. [Lean checker](../DynamoVerification/KvcrReturningTurn.lean) · [Collector](collect_kvcr_returning_turn.py) · [Private dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
+
+Lean accepted all 16 probes. The cold runs computed every prompt token. The restore runs loaded all 4,096 expected prefix tokens across the eight probes. Every matched pair returned the same token IDs.
+
+| Cached prefix | Cold median first token | Restore median first token | Median paired cost of restore | KVCR read per restore |
+| ---: | ---: | ---: | ---: | ---: |
+| 256 tokens | 25.07 ms | 29.92 ms | +6.45 ms | 28 MiB |
+| 768 tokens | 23.55 ms | 35.68 ms | +10.96 ms | 84 MiB |
+
+Restore was slower in all eight pairs. At 768 tokens, the median native KVCR delivery span was 8.01 ms and vLLM reported 13.18 ms from queue entry to first scheduling, versus 0.008 ms in the cold arm. Those measurements can include overlapping time. The cold median is lower for the 768-token traces than for the 256-token traces, so this pilot is a within-prefix comparison. It establishes a cost of restoring at these two points for Qwen3-0.6B and leaves the crossover point open. [Checked pilot](results/kvcr-returning-turn-269606.json) · [Native prompt and metric evidence](results/kvcr-returning-turn-269606-raw.tar.gz)
+
+The follow-up should seed the **same** prefixes in both arms and use vLLM's per-request tier filter to skip G2 on selected returning probes. Keep GPU and primary-host cache reuse enabled. First qualify that the skip arm recomputes an available G2 prefix and preserves output. Then compare stock restore against selective restore at the same offered load, with a mixed-prefix holdout and a larger model. At higher load, restoring may save GPU work even when isolated first-token latency rises, so judge the policy using both tail latency and SLO-qualified goodput. [vLLM per-request load control](https://docs.vllm.ai/en/stable/features/kv_offloading_usage/#per-request-load-control)

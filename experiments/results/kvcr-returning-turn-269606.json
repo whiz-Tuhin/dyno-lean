@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-returning-turn",
+  "slurmJobId": "269606",
+  "runtimeJobId": "268790",
+  "calibrationJobId": "269310",
+  "inputManifestSha256": "340ac82d91c0664be89415886c921268db095cbe5a825aea24ba9543318a62a9",
+  "nativeArchiveSha256": "d386982be4954f9f99ce31c97366473a8d0bd494a769b7b31edfc5cd2e7bfe1a",
+  "leanInputSha256": "48ee653c0a9ec6c485ed08d223fa741773c31c477ed7f8a2142f49a343c2a2fc",
+  "scope": "isolated returning probes after matched cache churn",
+  "g2Slots": 512,
+  "leanVerdict": {
+    "details": {
+      "externalPromptTokens": 4096,
+      "probes": 16
+    },
+    "reason": "kvcr_returning_matches",
+    "reward": 1,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "byPrefixTokens": {
+    "256": {
+      "pairs": [
+        {
+          "coldTtftMs": 26.240802,
+          "restoreTtftMs": 32.784926
+        },
+        {
+          "coldTtftMs": 23.936839,
+          "restoreTtftMs": 30.287795
+        },
+        {
+          "coldTtftMs": 26.208126,
+          "restoreTtftMs": 29.546634
+        },
+        {
+          "coldTtftMs": 22.097103,
+          "restoreTtftMs": 29.329143
+        }
+      ],
+      "medianColdTtftMs": 25.0724825,
+      "medianRestoreTtftMs": 29.9172145,
+      "medianPairedTtftChangeMs": 6.44754
+    },
+    "768": {
+      "pairs": [
+        {
+          "coldTtftMs": 22.288577,
+          "restoreTtftMs": 34.923055
+        },
+        {
+          "coldTtftMs": 28.039539,
+          "restoreTtftMs": 37.708808
+        },
+        {
+          "coldTtftMs": 22.918489,
+          "restoreTtftMs": 32.537594
+        },
+        {
+          "coldTtftMs": 24.178037,
+          "restoreTtftMs": 36.438051
+        }
+      ],
+      "medianColdTtftMs": 23.548263,
+      "medianRestoreTtftMs": 35.680553,
+      "medianPairedTtftChangeMs": 10.964641499999999
+    }
+  }
+}
