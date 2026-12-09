@@ -56,7 +56,7 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
+    "modelling": ("glm53-c640-serving-trace-tail", "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("kimi-k31-ranked-worker-scope-validation", "gb300-ranked-dispatch-validation",
                 "kimi-k31-ranked-first-decode-validation", "kimi-k31-gb300-decode-wait-audit", "gb300-scoped-device-timeline-validation",
@@ -65,7 +65,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("deepseek-v41-affinity-transport-tcp-delivery", "deepseek-v41-affinity-transport-fence-http-cpu",
+    "serving": ("glm53-c640-serving-trace-tail", "deepseek-v41-affinity-transport-tcp-delivery", "deepseek-v41-affinity-transport-fence-http-cpu",
                 "deepseek-v41-affinity-transport-fence",
                 "deepseek-v41-affinity-transport-boundary",
                 "kimi-k31-mooncake-provenance-fixture",
@@ -113,7 +113,8 @@ SUMMARY_FIELDS = ("kind", "slurmJobId", "verified", "sequence", "positiveInBothO
                   "comparisonGoodputCounts", "p95ChangeMs", "probeStatus", "observedEligibilityToFirstIssue",
                   "checkedReplayCases", "committedMoves", "rejectedWrongRank", "liveBookings",
                   "cohorts", "scopedLeanVerdict", "sharedBatchIds", "scope", "controlVerdicts", "checkedRankObservations",
-                  "checkedOffers", "checkedArms", "decodeWorkerScopes", "prefillReplaySummary", "coldPrefillShadow")
+                  "checkedOffers", "checkedArms", "decodeWorkerScopes", "prefillReplaySummary", "coldPrefillShadow",
+                  "poolRankWindows")
 ARM_FIELDS = ("completed", "qualified", "qualityQualified", "qualityMismatches", "ttftMs", "meanItlMs",
               "readyToScheduleMedianMs", "sameSettingHistoricalVisibleControl", "prometheusTokenSum", "metricsSamples")
 SGLANG_PREFIXES = (collect_sglang_graph_smoke.PREFIX, collect_sglang_graph_smoke.STEP_TRACE_PREFIX,
@@ -187,6 +188,7 @@ def review_inputs(state: Path) -> list[Path]:
         "ergo-prefill-serving-join.json",
         "deepseek-affinity-tail-qualification.json",
         "deepseek-affinity-stock-observer.json",
+        "glm53-c640-serving-trace-tail.json",
         "gb300-scoped-device-timeline-validation.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",

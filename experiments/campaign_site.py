@@ -396,6 +396,19 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    glm_receipt = "glm53-c640-serving-trace-tail.json"
+    glm = read(campaign_dashboard.RESULTS / glm_receipt)
+    glm_verdict = glm.get("leanVerdict", {})
+    if glm_verdict.get("reason") == "serving_trace_tail_checked":
+        details = glm_verdict["details"]
+        baseline = details["clientP90Ns"]
+        hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
+                                "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"
+                                           f"{details['profiledRequests']:,} requests joined · {baseline / 1e9:.3f} s p90 · "
+                                           f"removing decode admission changes p90 by "
+                                           f"{(baseline - details['p90WithoutDecodeAdmissionNs']) / 1e6:.1f} ms · "
+                                           f"prefill engine interval p90 {details['prefillGenerateNs']['p90Ns'] / 1e9:.3f} s"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(glm_receipt)})
     provenance_receipt = "kimi-k31-mooncake-provenance-fixture.json"
     provenance = read(campaign_dashboard.RESULTS / provenance_receipt)
     provenance_verdict = provenance.get("leanVerdict", {})

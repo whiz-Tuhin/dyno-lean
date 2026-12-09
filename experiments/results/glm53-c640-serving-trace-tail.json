@@ -1,0 +1,124 @@
+{
+  "artifactIds": {
+    "benchmark": 16171942602,
+    "client": 16172232704,
+    "job": 16173175808,
+    "server": 16173415269
+  },
+  "clientJoinCoverage": {
+    "first_token_anchor_mismatch": 94,
+    "joined": 92178
+  },
+  "concurrency": 640,
+  "configuredPoolRails": {
+    "decodeWorker0": {
+      "ranksWithAllFourRails": 32,
+      "ranksWithReadback": 32
+    },
+    "prefillWorker0": {
+      "ranksWithAllFourRails": 4,
+      "ranksWithReadback": 4
+    }
+  },
+  "crossClockAnchorToleranceMs": 10,
+  "hardware": "GB300",
+  "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
+  "impossibleIntervalBudgetControl": "invalid_serving_trace_intervals",
+  "inputSha256": {
+    "benchmark": "08f88cb103e592deab33e28c4118d3ea50742a950ce90e99a47bdf7ded38e16f",
+    "client": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
+    "decode_log": "c37c828535fa37906d91db991a5b75a0d1d3f49d377da50c4d75ae2d6f3c7f24",
+    "job": "124f609ca8f47d4eac41c48ddc9c920ff8bf05cdb58a9a5eed9c73e8a350eb0b",
+    "prefill_log": "27bdbd2003f5fc25399d182d63bfc45eb8528b4c97b0d3aa1cadad96475a3047",
+    "trace": "9c1a08e3896df8b6a500d809037c45568a2db3fadc16b2a9fbb58a01752852d6"
+  },
+  "kind": "glm53-c640-serving-trace-tail",
+  "leanVerdict": {
+    "details": {
+      "clientP90Ns": 8816054768,
+      "decodeAdmissionNs": {
+        "maxNs": 43873717,
+        "p50Ns": 831269,
+        "p90Ns": 1956877,
+        "p99Ns": 4086582
+      },
+      "decodeGenerateNs": {
+        "maxNs": 13833319527,
+        "p50Ns": 115418035,
+        "p90Ns": 541410312,
+        "p99Ns": 4106269431
+      },
+      "joinedRequests": 92178,
+      "p90WithoutDecodeAdmissionNs": 8815057220,
+      "p90WithoutDecodeGenerateNs": 7895441453,
+      "p90WithoutPrefillGenerateNs": 1439818690,
+      "prefillGenerateNs": {
+        "maxNs": 178577047080,
+        "p50Ns": 2311729445,
+        "p90Ns": 6939687133,
+        "p99Ns": 37870720716
+      },
+      "profiledRequests": 92272
+    },
+    "reason": "serving_trace_tail_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "measurementSeconds": 3629.95672,
+  "model": "GLM-5.3",
+  "nativeItlP90Ms": 4.92,
+  "nativeTotalTokensPerSecondPerGpu": 74664.25869,
+  "nativeTtftP90Ms": 8816.039999999999,
+  "poolRankWindows": {
+    "decodeWorker0": {
+      "activeWindows": 0,
+      "failedRankLoads": 0,
+      "loadWeightedReadMeanMs": null,
+      "loadWeightedWaitMeanMs": null,
+      "maxReadMs": null,
+      "maxWaitMs": null,
+      "rankLoads": 0,
+      "remoteGpuGiB": 0.0,
+      "remoteHostGiB": 0.0,
+      "selfGiB": 0.0,
+      "windows": 2108
+    },
+    "prefillWorker0": {
+      "activeWindows": 476,
+      "failedRankLoads": 0,
+      "loadWeightedReadMeanMs": 199.5,
+      "loadWeightedWaitMeanMs": 80.15,
+      "maxReadMs": 11509.2,
+      "maxWaitMs": 6848.6,
+      "rankLoads": 18748,
+      "remoteGpuGiB": 100673.73,
+      "remoteHostGiB": 23464.38,
+      "selfGiB": 404.6,
+      "windows": 476
+    }
+  },
+  "profiledErrors": 0,
+  "recipeFingerprint": "0186da90ee1820f258eef6213c95510cfcbc147f4c80daf82336d148d29da448",
+  "runSourceRevision": "32329f7d7f3d72d0f81adc7f9d1b6c8bf0ef26b6",
+  "schemaVersion": 1,
+  "servingGpus": 48,
+  "slurmJobId": "48819",
+  "traceSpanCounts": {
+    "engine.generate": 198756,
+    "handle_payload": 198756,
+    "http-request": 99378,
+    "kv_router.route_request": 198756,
+    "request.dispatch": 198756,
+    "request.lifecycle": 99378,
+    "request.preprocessing": 99378,
+    "response.streaming": 99377,
+    "response.streaming.decode": 99378,
+    "response.streaming.prefill": 99378,
+    "worker.admission": 198756,
+    "worker.operation.decode": 99378,
+    "worker.operation.prefill": 99378
+  },
+  "warmupRequests": 7085,
+  "workflowRunId": "47878035294"
+}

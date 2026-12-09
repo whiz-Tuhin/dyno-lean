@@ -22,6 +22,7 @@ import DynamoVerification.ResidencyAudit
 import DynamoVerification.ResourceFloor
 import DynamoVerification.RouteCalibration
 import DynamoVerification.SessionRouting
+import DynamoVerification.ServingTraceTail
 import DynamoVerification.TransferChoice
 import DynamoVerification.WindowReuse
 
@@ -87,6 +88,20 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+def checkServingTraceTail (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.Row) := do
+    header input "serving-trace-tail"
+    field input "rows"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok measurements =>
+    if measurements.isEmpty || !(measurements.all ServingTraceTail.Row.valid) then
+      ⟨.rejected, "invalid_serving_trace_intervals", [], none⟩
+    else if !(measurements.any (·.stages.isSome)) then
+      ⟨.inconclusive, "no_joined_serving_trace", ServingTraceTail.summarize measurements, none⟩
+    else
+      ⟨.accepted, "serving_trace_tail_checked", ServingTraceTail.summarize measurements, none⟩
 
 def checkDecodeWaitAudit (input : Json) : Verdict :=
   let decoded : Except String (String × List DecodeWaitAudit.Row) := do

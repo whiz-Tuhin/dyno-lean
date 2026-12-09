@@ -16,7 +16,8 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-affinity-http-crossover <receipt.json> | dyno-lean check-affinity-dispatch-load <receipt.json>" ++
   " | dyno-lean check-affinity-home-recovery <receipt.json> | dyno-lean check-affinity-home-tracking <receipt.json>" ++
   " | dyno-lean check-affinity-transport-boundary <receipt.json>" ++
-  " | dyno-lean check-decode-wait-audit <receipt.json> | dyno-lean check-cold-prefill-replay <receipt.json>" ++
+  " | dyno-lean check-decode-wait-audit <receipt.json> | dyno-lean check-serving-trace-tail <receipt.json>" ++
+  " | dyno-lean check-cold-prefill-replay <receipt.json>" ++
   " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-decode-peer-registration <receipt.json>" ++
   " | dyno-lean check-device-activity <receipt.json> | dyno-lean check-native-forward-cadence <receipt.json>" ++
   " | dyno-lean check-hybrid-window-reuse <receipt.json> | dyno-lean check-ergo-prefill-trace <receipt.json>" ++
@@ -80,6 +81,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
     | .ok workload => return (← readArtifact observationsPath).map (checkPassiveHandoffArtifacts workload)
   | ["check-ready-first", path] => return (← readArtifact path).map checkReadyFirstArtifacts
   | ["check-decode-wait-audit", path] => return (← readArtifact path).map checkDecodeWaitAudit
+  | ["check-serving-trace-tail", path] => return (← readArtifact path).map checkServingTraceTail
   | ["check-decode-peer-registration", path] =>
     return (← readArtifact path).map checkDecodePeerRegistration
   | ["check-device-activity", path] => return (← readArtifact path).map checkDeviceActivity
