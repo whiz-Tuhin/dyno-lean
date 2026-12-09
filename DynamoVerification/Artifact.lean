@@ -521,6 +521,11 @@ private structure AffinityTransportBoundaryCase where
   trackerMatches : Bool
   deriving BEq, FromJson
 
+private structure AffinityTransportBoundaryRun where
+  cases : List AffinityTransportBoundaryCase
+  recoveryControls : Option (List AffinityTransportBoundaryCase)
+  deriving BEq, FromJson
+
 private def affinityTransportExpected (offer : String) (selected sent : Nat)
     (counts : Option (List Nat × List Nat)) (originalBookingHeld : Bool) :
     AffinityTransportBoundaryCase :=
@@ -528,29 +533,44 @@ private def affinityTransportExpected (offer : String) (selected sent : Nat)
     originalBookingHeld, true, [0, 0], true, true⟩
 
 def checkAffinityTransportBoundary (input : Json) : Verdict :=
-  let decoded : Except String (Bool × List (List AffinityTransportBoundaryCase)) := do
+  let decoded : Except String (Bool × Bool × List AffinityTransportBoundaryRun) := do
     header input "native-affinity-transport-boundary"
     let revision : String ← field input "dynamoSourceRevision"
     let arch : String ← field input "architecture"
     let stackSha : String ← field input "baseSourceManifestSha256"
     let fixtureSha : String ← field input "fixturePatchSha256"
+    let patched ← match input.getObjVal? "candidatePatchSha256" with
+      | .ok value => do
+        let digest : String ← fromJson? value
+        if RouteCalibration.isDigest digest then pure true
+        else throw "invalid transport candidate patch digest"
+      | .error _ => pure false
     return (revision == "e78fed08a42ecde86725f316bb15991086b98f75" && arch == "x86_64" &&
-      RouteCalibration.isDigest stackSha && RouteCalibration.isDigest fixtureSha,
-      ← rows input "runs" (field · "cases"))
+      RouteCalibration.isDigest stackSha && RouteCalibration.isDigest fixtureSha, patched,
+      ← rows input "runs" fromJson?)
   match decoded with
   | .error message => invalidInput message
-  | .ok (true, [first, second]) =>
+  | .ok (true, patched, [first, second]) =>
     let controls := [affinityTransportExpected "busy-control" 2 2 none true]
     let following := [affinityTransportExpected "next-turn" 1 1 none true]
     let loadChange := some ([1, 1], [0, 1])
     let observed target held :=
       controls ++ [affinityTransportExpected "late-home-drain" 2 target loadChange held] ++ following
-    if first == second && first == observed 2 true then
+    let recoveryControls := [
+      affinityTransportExpected "transport-without-fence" 2 1 none false,
+      ⟨"late-cancel", 33, [2, 2], 2, [], 0, "", [], loadChange, false, true, [0, 0], true, true⟩,
+      ⟨"ambiguous-send-error", 33, [2, 2], 2, [2, 0], 1, "ambiguous-send-error", [],
+        none, false, true, [0, 0], true, true⟩]
+    if !patched && first == second && first.cases == observed 2 true
+        && first.recoveryControls.isNone then
       ⟨.accepted, "stale_affinity_peer_send_reproduced_after_response_association",
         [("freshStarts", toJson (2 : Nat)), ("stalePeerSends", toJson (2 : Nat))], none⟩
-    else if first == second && first == observed 1 false then
+    else if patched && first == second && first.cases == observed 1 false
+        && first.recoveryControls == some recoveryControls then
       ⟨.accepted, "late_affinity_home_dispatch_reproduced_after_response_association",
-        [("freshStarts", toJson (2 : Nat)), ("homeSendsAfterLateDrain", toJson (2 : Nat))], none⟩
+        [("freshStarts", toJson (2 : Nat)), ("homeSendsAfterLateDrain", toJson (2 : Nat)),
+         ("cancelledWithoutSending", toJson (2 : Nat)), ("ambiguousSendsWithoutHomeRetry", toJson (2 : Nat)),
+         ("unsupportedTransportHomeSends", toJson (2 : Nat))], none⟩
     else
       ⟨.rejected, "affinity_transport_boundary_controls_or_bookings_mismatched", [], none⟩
   | .ok _ => ⟨.rejected, "affinity_transport_boundary_build_or_restarts_mismatched", [], none⟩

@@ -919,14 +919,29 @@ def snapshot(state: Path) -> dict:
                                            f"{recovery['cancelledWithoutDispatch']} cancelled without a send · no retained bookings"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(home_recovery_receipt)})
     transport_boundary_receipt = "deepseek-v41-affinity-transport-boundary.json"
-    transport_boundary = read(campaign_dashboard.RESULTS / transport_boundary_receipt).get("leanVerdict", {})
+    transport_source = read(campaign_dashboard.RESULTS / transport_boundary_receipt)
+    transport_boundary = transport_source.get("leanVerdict", {})
     if (transport_boundary.get("reason") == "stale_affinity_peer_send_reproduced_after_response_association"
             and transport_boundary.get("status") == "accepted"):
         details = transport_boundary["details"]
+        transport_fence_receipt = "deepseek-v41-affinity-transport-fence.json"
+        transport_fence = read(campaign_dashboard.RESULTS / transport_fence_receipt)
+        candidate = transport_fence.get("leanVerdict", {})
+        if (candidate.get("status") == "accepted"
+                and candidate.get("reason") == "late_affinity_home_dispatch_reproduced_after_response_association"
+                and transport_fence.get("baseSourceManifestSha256") == transport_source["baseSourceManifestSha256"]
+                and candidate["details"]["freshStarts"] == details["freshStarts"]):
+            status = (f"Stale peer sends {details['stalePeerSends']} → 0 in matched local runs · "
+                      f"{candidate['details']['homeSendsAfterLateDrain']} turns sent once to home · "
+                      "live GPU comparison pending")
+            evidence = transport_fence_receipt
+        else:
+            status = (f"{details['stalePeerSends']} stale peer sends in {details['freshStarts']} native fixture starts "
+                      "· home became idle after stream association · live frequency unknown")
+            evidence = transport_boundary_receipt
         hardware_checks.append({"title": "DeepSeek late affinity dispatch race",
-                                "status": (f"{details['stalePeerSends']} stale peer sends in {details['freshStarts']} native fixture starts "
-                                           "· home became idle after stream association · live frequency unknown"),
-                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(transport_boundary_receipt)})
+                                "status": status, "state": "COMPLETED", "collection": "checked",
+                                **recorded_receipt(evidence)})
     home_tracking_receipt = "deepseek-v41-affinity-home-tracker.json"
     home_tracking = read(campaign_dashboard.RESULTS / home_tracking_receipt).get("leanVerdict", {})
     if home_tracking.get("reason") == "home_recovery_reports_the_worker_that_served" and home_tracking.get("status") == "accepted":

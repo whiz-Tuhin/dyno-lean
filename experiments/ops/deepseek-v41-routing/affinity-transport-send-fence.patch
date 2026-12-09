@@ -1,0 +1,597 @@
+diff --git a/lib/runtime/src/pipeline/network/egress/addressed_router.rs b/lib/runtime/src/pipeline/network/egress/addressed_router.rs
+--- a/lib/runtime/src/pipeline/network/egress/addressed_router.rs
++++ b/lib/runtime/src/pipeline/network/egress/addressed_router.rs
+@@ -615,6 +615,66 @@
+         .map(|ci| ci.subject)
+ }
+
++pub(super) type CheckSend<T> = Box<dyn FnOnce(&T) -> bool + Send + Sync>;
++
++/// The local transport declined before starting a request-plane send.
++/// The caller can recover the original context, including unique registry data.
++pub struct RequestNotSent<T: Data>(pub(super) SingleIn<T>);
++
++impl<T: Data> RequestNotSent<T> {
++    pub fn into_request(self) -> SingleIn<T> {
++        self.0
++    }
++}
++
++impl<T: Data> std::fmt::Debug for RequestNotSent<T> {
++    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        formatter
++            .debug_struct("RequestNotSent")
++            .field("id", &self.0.id())
++            .finish()
++    }
++}
++
++impl<T: Data> std::fmt::Display for RequestNotSent<T> {
++    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        formatter.write_str("request declined before starting the transport send")
++    }
++}
++
++impl<T: Data> std::error::Error for RequestNotSent<T> {}
++
++#[derive(Debug, thiserror::Error)]
++#[error("pre-send check declined")]
++struct PreSendDeclined;
++
++fn restore_pre_send_request<T: Data, U>(
++    result: Result<U, Error>,
++    context: context::Context<()>,
++    request: T,
++) -> Result<U, Error> {
++    result.map_err(|error| {
++        if error.is::<PreSendDeclined>() {
++            RequestNotSent(context.map(|_| request)).into()
++        } else {
++            error
++        }
++    })
++}
++
++#[cfg(any(test, feature = "testing"))]
++#[doc(hidden)]
++pub fn check_pre_send_for_test<T: Data>(
++    mut request: SingleIn<AddressedRequest<T>>,
++) -> Result<SingleIn<AddressedRequest<T>>, Error> {
++    if let Some(check) = request.pre_send.take()
++        && !check(&request.request)
++    {
++        return Err(RequestNotSent(request.map(|addressed| addressed.request)).into());
++    }
++    Ok(request)
++}
++
+ pub struct AddressedRequest<T> {
+     request: T,
+     address: String,
+@@ -624,6 +684,7 @@
+     /// Bound on the wait for the worker's response stream, measured from the
+     /// worker's request-plane ACK. See [`Self::with_establish_timeout`].
+     establish_timeout: Option<Duration>,
++    pre_send: Option<CheckSend<T>>,
+ }
+
+ impl<T> AddressedRequest<T> {
+@@ -633,6 +694,7 @@
+             address,
+             instance: None,
+             establish_timeout: None,
++            pre_send: None,
+         }
+     }
+
+@@ -642,6 +704,7 @@
+             address,
+             instance: Some(instance),
+             establish_timeout: None,
++            pre_send: None,
+         }
+     }
+
+@@ -656,6 +719,11 @@
+
+     pub fn establish_timeout(&self) -> Option<Duration> {
+         self.establish_timeout
++    }
++
++    pub(super) fn with_pre_send(mut self, check: Option<CheckSend<T>>) -> Self {
++        self.pre_send = check;
++        self
+     }
+
+     pub fn for_instance(request: T, instance: Instance) -> Self {
+@@ -807,6 +875,7 @@
+             None,
+             Some(input_stream),
+             PrologueWait::Unbounded,
++            None,
+         )
+         .await
+     }
+@@ -818,6 +887,7 @@
+     ///     callback and sends responses over QUIC.
+     ///   - `input_stream = None` + `request = Some(_)` → unary, two-part
+     ///     `[ctrl, data]` envelope. The payload travels in the data part.
++    #[allow(clippy::too_many_arguments)]
+     async fn dispatch_and_finalize<T, U>(
+         &self,
+         context: &context::Context<()>,
+@@ -826,6 +896,7 @@
+         request: Option<&T>,
+         input_stream: Option<crate::engine::DataStream<T>>,
+         prologue_wait: PrologueWait,
++        pre_send: Option<CheckSend<T>>,
+     ) -> Result<ManyOut<U>, Error>
+     where
+         T: Data + Serialize,
+@@ -914,6 +985,11 @@
+             request,
+             payload_codec,
+         )?;
++        if let Some(check) = pre_send
++            && !check(request.expect("pre-send checks are unary"))
++        {
++            return Err(PreSendDeclined.into());
++        }
+         REQUEST_PLANE_QUEUE_SECONDS.observe(queue_start.elapsed().as_secs_f64());
+
+         let tx_start = Instant::now();
+@@ -1186,14 +1262,18 @@
+     U: Data + for<'de> Deserialize<'de> + MaybeError,
+ {
+     async fn generate(&self, request: SingleIn<AddressedRequest<T>>) -> Result<ManyOut<U>, Error> {
+-        let (addressed_request, context) = request.transfer(());
++        let (mut addressed_request, context) = request.transfer(());
+         let establish_timeout = addressed_request.establish_timeout();
++        let pre_send = addressed_request.pre_send.take();
+         let (request, address, instance_info) = addressed_request.into_parts();
+
+         let first_response_guard = context
+             .get_optional::<FirstResponseGuard>(FIRST_RESPONSE_GUARD_CONTEXT_KEY)
+             .map_err(Error::msg)?;
+
++        if pre_send.is_some() && first_response_guard.is_some() {
++            return Err(RequestNotSent(context.map(|_| request)).into());
++        }
+         if let Some(guard) = first_response_guard.and_then(|guard| guard.take()) {
+             let permit =
+                 try_acquire_retained_dispatch_permit(&RETAINED_FIRST_RESPONSE_DISPATCH_PERMITS)?;
+@@ -1214,6 +1294,7 @@
+                         Some(&request),
+                         None,
+                         PrologueWait::Retained { acked },
++                        None,
+                     )
+                     .await
+             };
+@@ -1224,15 +1305,18 @@
+             Some(timeout) => PrologueWait::Deadline(timeout),
+             None => PrologueWait::Unbounded,
+         };
+-        self.dispatch_and_finalize::<T, U>(
+-            &context,
+-            address,
+-            instance_info.as_ref(),
+-            Some(&request),
+-            None,
+-            prologue_wait,
+-        )
+-        .await
++        let result = self
++            .dispatch_and_finalize::<T, U>(
++                &context,
++                address,
++                instance_info.as_ref(),
++                Some(&request),
++                None,
++                prologue_wait,
++                pre_send,
++            )
++            .await;
++        restore_pre_send_request(result, context, request)
+     }
+ }
+
+@@ -1261,6 +1345,11 @@
+     T: Data + Serialize,
+     U: Data + for<'de> Deserialize<'de> + MaybeError,
+ {
++    /// Whether this transport honors checks at its final pre-send boundary.
++    fn supports_pre_send_check(&self, _instance: &Instance) -> bool {
++        false
++    }
++
+     /// Unary final hop: typed request in, typed response stream out.
+     async fn generate(&self, request: SingleIn<AddressedRequest<T>>) -> Result<ManyOut<U>, Error>;
+
+@@ -1291,6 +1380,10 @@
+     T: Data + Serialize,
+     U: Data + for<'de> Deserialize<'de> + MaybeError,
+ {
++    fn supports_pre_send_check(&self, _instance: &Instance) -> bool {
++        true
++    }
++
+     async fn generate(&self, request: SingleIn<AddressedRequest<T>>) -> Result<ManyOut<U>, Error> {
+         // Delegate to the existing `AsyncEngine` impl (still used directly by the
+         // KV recovery worker-query path); behavior unchanged.
+diff --git a/lib/runtime/src/pipeline/network/egress/push_router.rs b/lib/runtime/src/pipeline/network/egress/push_router.rs
+--- a/lib/runtime/src/pipeline/network/egress/push_router.rs
++++ b/lib/runtime/src/pipeline/network/egress/push_router.rs
+@@ -1,6 +1,7 @@
+ // SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ // SPDX-License-Identifier: Apache-2.0
+
++use super::addressed_router::{CheckSend, RequestNotSent};
+ use super::{AsyncEngineContextProvider, ResponseStream};
+ use crate::error::{BackendError, DynamoError, ErrorType, match_error_chain};
+ use crate::pipeline::network::egress::route_span::{
+@@ -697,6 +698,13 @@
+     T: Data + Serialize,
+     U: Data + for<'de> Deserialize<'de> + MaybeError,
+ {
++    fn supports_pre_send_check(&self, instance: &Instance) -> bool {
++        !is_direct(instance)
++            || self
++                .direct(instance.id())
++                .is_ok_and(|direct| direct.supports_pre_send_check(instance))
++    }
++
+     async fn generate(&self, request: SingleIn<AddressedRequest<T>>) -> Result<ManyOut<U>, Error> {
+         match request.instance().filter(|instance| is_direct(instance)) {
+             Some(instance) => self.direct(instance.id())?.generate(request).await,
+@@ -1333,6 +1341,29 @@
+         .await
+     }
+
++    /// Dispatch with one final local validation immediately before the request-plane send.
++    /// A decline returns ownership of the unsent request to its admission owner.
++    pub async fn dispatch_kv_admitted_with_pre_send_check(
++        &self,
++        request: SingleIn<T>,
++        instance_id: u64,
++        check: impl FnOnce(&T) -> bool + Send + Sync + 'static,
++    ) -> anyhow::Result<ManyOut<U>> {
++        if !self.router_mode.is_kv_routing() {
++            anyhow::bail!("admitted dispatch is only valid in KV routing mode");
++        }
++        self.generate_with_fault_detection_prepared_inner(
++            instance_id,
++            request,
++            TransportFallback::Deny,
++            OverloadCheck::AlreadyAdmitted,
++            |_, _| Ok(()),
++            Some(Box::new(check)),
++        )
++        .await
++        .map(|(_, stream)| stream)
++    }
++
+     /// Select and book one worker, prepare the request for that exact worker,
+     /// then dispatch without reselection or transport fallback.
+     pub async fn select_and_dispatch_exact<M, F>(
+@@ -1430,6 +1461,7 @@
+                     }
+                     prepare(request, instance)
+                 },
++                None,
+             )
+             .await?;
+         let stream = match permit {
+@@ -1771,6 +1803,7 @@
+             fallback,
+             overload_check,
+             |_, _| Ok(()),
++            None,
+         )
+         .await
+         .map(|(_, stream)| stream)
+@@ -1792,6 +1825,7 @@
+             fallback,
+             OverloadCheck::Required,
+             |request, instance| prepare(request, instance.id()),
++            None,
+         )
+         .await
+     }
+@@ -1803,6 +1837,7 @@
+         fallback: TransportFallback<'_>,
+         overload_check: OverloadCheck,
+         prepare: F,
++        pre_send: Option<CheckSend<T>>,
+     ) -> anyhow::Result<(M, ManyOut<U>)>
+     where
+         F: FnOnce(&mut T, &Instance) -> anyhow::Result<M>,
+@@ -1857,12 +1892,16 @@
+                 return Err(error);
+             }
+         };
++        if pre_send.is_some() && !self.addressed.supports_pre_send_check(&instance) {
++            return Err(RequestNotSent(request).into());
++        }
+         let establish_timeout = self
+             .establish_timeout
+             .filter(|_| self.fault_detection_enabled);
+         let request = request.map(|req| {
+             AddressedRequest::with_instance(req, address, instance)
+                 .with_establish_timeout(establish_timeout)
++                .with_pre_send(pre_send)
+         });
+
+         STAGE_DURATION_SECONDS
+@@ -1875,6 +1914,12 @@
+             .generate(request)
+             .instrument(route_span.clone())
+             .await;
++        if stream
++            .as_ref()
++            .is_err_and(|error| error.is::<RequestNotSent<T>>())
++        {
++            return stream.map(|stream| (metadata, stream));
++        }
+         let stream = self.wrap_with_fault_detection(stream, instance_id, route_span)?;
+         Ok((metadata, stream))
+     }
+diff --git a/lib/router/host/src/routing_host/kv.rs b/lib/router/host/src/routing_host/kv.rs
+--- a/lib/router/host/src/routing_host/kv.rs
++++ b/lib/router/host/src/routing_host/kv.rs
+@@ -1,13 +1,16 @@
+ // SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ // SPDX-License-Identifier: Apache-2.0
+
++use super::retained_affinity::RetainedRouteCheck;
+ use super::*;
+ use crate::{
+     FindBestMatchAdmission,
+     routing_host::{kv_selection::SelectionOutcome, request_guard::RouteObservation},
+ };
++use dynamo_runtime::pipeline::network::egress::addressed_router::RequestNotSent;
+ use dynamo_scheduler::host::RequestLifecycle;
+ use dynamo_session_affinity::host::RetainedAffinityDispatch;
++use parking_lot::Mutex;
+
+ impl RoutingHost {
+     #[allow(clippy::too_many_arguments)]
+@@ -459,7 +462,7 @@
+             .prepare_planned_selection(&request, &mut selection, phase, cleanup, &budget)
+             .await?;
+         if retained_check.is_none() {
+-            self.record_planned_selection(&request, &selection, phase, &guard);
++            Self::record_planned_selection(self.kv_router(), &request, &selection, phase, &guard);
+         }
+         if let Err(error) = validate().await {
+             guard.abort(Some(error.as_ref())).await;
+@@ -484,11 +487,16 @@
+             ))
+             .await;
+         }
+-        if retained_check.is_some() {
+-            self.record_planned_selection(&request, &selection, phase, &guard);
+-        }
+-        self.dispatch_selection(request, selection, phase, guard, &budget, affinity)
+-            .await
++        self.dispatch_selection_checked(
++            request,
++            selection,
++            phase,
++            guard,
++            &budget,
++            affinity,
++            retained_check,
++        )
++        .await
+     }
+
+     /// Re-admit the same logical request once at its home before any send.
+@@ -556,7 +564,7 @@
+                 return Err(error.into());
+             }
+         };
+-        self.record_planned_selection(&request, &selection, phase, &guard);
++        Self::record_planned_selection(self.kv_router(), &request, &selection, phase, &guard);
+         self.dispatch_selection(
+             request,
+             selection,
+@@ -617,7 +625,7 @@
+         let guard = self
+             .prepare_planned_selection(request, selection, phase, cleanup, budget)
+             .await?;
+-        self.record_planned_selection(request, selection, phase, &guard);
++        Self::record_planned_selection(self.kv_router(), request, selection, phase, &guard);
+         Ok(guard)
+     }
+
+@@ -728,14 +736,13 @@
+
+     /// Attribute request metrics only after the dispatch target is final.
+     fn record_planned_selection(
+-        &self,
+-        request: &SingleIn<PreprocessedRequest>,
++        chooser: &KvRouter,
++        request: &PreprocessedRequest,
+         selection: &WorkerSelection,
+         phase: RequestPhase,
+         guard: &RequestGuard,
+     ) {
+         if let Some(tracker) = &request.tracker {
+-            let chooser = self.kv_router();
+             let prompt_tokens = RoutingRequestParts::new(request).token_ids.len();
+             let isl_blocks = prompt_tokens.div_ceil(chooser.block_size() as usize);
+             tracker.record_kv_hit(selection.effective_overlap_blocks, isl_blocks);
+@@ -766,9 +773,24 @@
+         request: SingleIn<PreprocessedRequest>,
+         selection: WorkerSelection,
+         phase: RequestPhase,
++        guard: RequestGuard,
++        budget: &CleanupBudget,
++        affinity: Option<DispatchAffinity>,
++    ) -> Result<ManyOut<Annotated<LLMEngineOutput>>, Error> {
++        self.dispatch_selection_checked(request, selection, phase, guard, budget, affinity, None)
++            .await
++    }
++
++    #[allow(clippy::too_many_arguments)]
++    async fn dispatch_selection_checked(
++        &self,
++        request: SingleIn<PreprocessedRequest>,
++        mut selection: WorkerSelection,
++        phase: RequestPhase,
+         mut guard: RequestGuard,
+         budget: &CleanupBudget,
+         affinity: Option<DispatchAffinity>,
++        retained_check: Option<RetainedRouteCheck>,
+     ) -> Result<ManyOut<Annotated<LLMEngineOutput>>, Error> {
+         let context_id = request.context().id().to_string();
+         let request_context = request.context().clone();
+@@ -790,6 +812,13 @@
+             .ok()
+             .flatten();
+         let (mut backend_input, context) = request.into_parts();
++        let original_routing = retained_check.as_ref().map(|_| {
++            (
++                backend_input.routing.clone(),
++                backend_input.kv_hint.take(),
++                backend_input.elapsed_since_arrival_ms,
++            )
++        });
+         backend_input.routing_mut().dp_rank = Some(selection.worker.dp_rank);
+         #[cfg(test)]
+         if let Some(rank) = fixture.as_ref().and_then(|input| input.corrupt_rank) {
+@@ -804,18 +833,13 @@
+         );
+         // The router owns the KV hint: the selection's hint policies composed it for this attempt
+         // and worker, so it replaces any hint the request carried, and a retry replaces it again.
+-        backend_input.kv_hint = selection.kv_hint;
++        backend_input.kv_hint = selection.kv_hint.take();
+         // Stamped after admission, so the request's time in the router queue counts too.
+         backend_input.stamp_elapsed_since_arrival();
+         if let Some(priority) = selection.backend_priority {
+             backend_input.routing_mut().priority = Some(priority);
+         }
+         let updated_request = context.map(|_| backend_input);
+-        guard.begin_dispatch(&phase_label, updated_request.content());
+-
+-        let dispatch = self
+-            .inner
+-            .dispatch_kv_admitted(updated_request, selection.worker.worker_id);
+         let route_span = tracing::info_span!(
+             target: "request_span",
+             "kv_router.route_request",
+@@ -839,8 +863,52 @@
+         record_route_span_start(
+             &route_span,
+             route_trace_context.as_deref(),
+-            selection.worker.worker_id,
++            worker.worker_id,
+         );
++        if retained_check.is_none() {
++            guard.begin_dispatch(&phase_label, updated_request.content());
++        }
++        // The native send callback charges attribution and starts the dispatch timer only
++        // after validation. The caller still owns cleanup if setup fails or is cancelled.
++        let mut local_guard = Some(guard);
++        let guarded = retained_check
++            .as_ref()
++            .map(|_| Arc::new(Mutex::new(local_guard.take())));
++        let send_guard = guarded.clone();
++        let dispatch = async {
++            if let (Some(check), Some(send_guard)) = (retained_check, send_guard) {
++                let chooser = self.kv_router().clone();
++                let context = request_context.clone();
++                self.inner
++                    .dispatch_kv_admitted_with_pre_send_check(
++                        updated_request,
++                        worker.worker_id,
++                        move |input| {
++                            let mut guard = send_guard.lock();
++                            let Some(guard) = guard.as_mut() else {
++                                return false;
++                            };
++                            if context.is_stopped()
++                                || !guard
++                                    .active_booking()
++                                    .is_some_and(|booking| check.still_current(&chooser, booking))
++                            {
++                                return false;
++                            }
++                            Self::record_planned_selection(
++                                &chooser, input, &selection, phase, guard,
++                            );
++                            guard.begin_dispatch(&phase_label, input);
++                            true
++                        },
++                    )
++                    .await
++            } else {
++                self.inner
++                    .dispatch_kv_admitted(updated_request, worker.worker_id)
++                    .await
++            }
++        };
+         let dispatch_result = await_with_cleanup_policy(
+             request_context.as_ref(),
+             phase,
+@@ -851,9 +919,36 @@
+         )
+         .await
+         .and_then(|result| result);
++        let mut guard = match guarded {
++            Some(guard) => guard
++                .lock()
++                .take()
++                .expect("admission owner retains the request guard"),
++            None => local_guard.expect("unguarded dispatch retains its request guard"),
++        };
+         let response_stream = match dispatch_result {
+             Ok(stream) => stream,
+             Err(error) => {
++                if let Some((routing, kv_hint, elapsed)) = original_routing
++                    && error.is::<RequestNotSent<PreprocessedRequest>>()
++                    && let Some(DispatchAffinity::Retained(authorization)) = affinity
++                {
++                    let mut request = error
++                        .downcast::<RequestNotSent<PreprocessedRequest>>()?
++                        .into_request();
++                    request.routing = routing;
++                    request.kv_hint = kv_hint;
++                    request.elapsed_since_arrival_ms = elapsed;
++                    route_span.record("request.outcome", "pre_send_declined");
++                    return Box::pin(self.dispatch_retained_home(
++                        request,
++                        phase,
++                        guard,
++                        authorization,
++                        budget,
++                    ))
++                    .await;
++                }
+                 record_route_error(&route_span, error.as_ref());
+                 if self.session_affinity_mode == SessionAffinityMode::Hard
+                     && !self.affinity_target_is_valid(route_target(worker))
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -2552,11 +2552,19 @@
+ impl StreamingDispatch<PreprocessedRequest, Annotated<LLMEngineOutput>>
+     for PendingThenCompletedDispatch
+ {
++    fn supports_pre_send_check(&self, _: &Instance) -> bool {
++        true
++    }
++
+     async fn generate(
+         &self,
+         request: SingleIn<AddressedRequest<PreprocessedRequest>>,
+     ) -> Result<ManyOut<Annotated<LLMEngineOutput>>, Error> {
+         tokio::task::yield_now().await;
++        let request =
++            dynamo_runtime::pipeline::network::egress::addressed_router::check_pre_send_for_test(
++                request,
++            )?;
+         self.request_ids
+             .lock()
+             .unwrap()

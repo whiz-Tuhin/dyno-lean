@@ -42,7 +42,7 @@ test -r "$LIBCLANG_PATH/libclang.so"
 cd "$work/source"
 sha256sum --strict -c /packet/source.sha256 > "$out/mounted-source-check.log"
 manifest=lib/bindings/python/Cargo.toml
-fresh_crates=(dynamo-session-affinity dynamo-kv-indexer dynamo-scheduler dynamo-router-host
+fresh_crates=(dynamo-runtime dynamo-session-affinity dynamo-kv-indexer dynamo-scheduler dynamo-router-host
               dynamo-discovery dynamo-frontend-protocols dynamo-telemetry dynamo-kv-hints dynamo-worker-selection)
 clean() {
     for crate in "${fresh_crates[@]}"; do cargo clean --manifest-path "$manifest" --release -p "$crate"; done

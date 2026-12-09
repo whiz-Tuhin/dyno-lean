@@ -1,0 +1,545 @@
+diff --git a/Cargo.lock b/Cargo.lock
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3714,6 +3714,7 @@
+  "arc-swap",
+  "async-stream",
+  "async-trait",
++ "bytes",
+  "dashmap",
+  "dynamo-admission",
+  "dynamo-error",
+diff --git a/lib/router/host/Cargo.toml b/lib/router/host/Cargo.toml
+--- a/lib/router/host/Cargo.toml
++++ b/lib/router/host/Cargo.toml
+@@ -59,6 +59,7 @@
+ uuid = { workspace = true }
+
+ [dev-dependencies]
++bytes = { workspace = true }
+ dynamo-error = { workspace = true, features = ["http"] }
+ dynamo-kv-router = { workspace = true, features = ["testing"] }
+ dynamo-preprocessor = { workspace = true }
+diff --git a/lib/runtime/src/pipeline/network/egress/addressed_router.rs b/lib/runtime/src/pipeline/network/egress/addressed_router.rs
+--- a/lib/runtime/src/pipeline/network/egress/addressed_router.rs
++++ b/lib/runtime/src/pipeline/network/egress/addressed_router.rs
+@@ -686,6 +686,15 @@
+     establish_timeout: Option<Duration>,
+     pre_send: Option<CheckSend<T>>,
+ }
++
++#[cfg(any(test, feature = "testing"))]
++#[doc(hidden)]
++pub type AfterResponseAssociationProbe =
++    Box<dyn Fn() -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
++
++#[cfg(any(test, feature = "testing"))]
++#[doc(hidden)]
++pub const AFTER_RESPONSE_ASSOCIATION: &str = "test.after_response_association";
+
+ impl<T> AddressedRequest<T> {
+     pub fn new(request: T, address: String) -> Self {
+@@ -976,6 +985,14 @@
+                         .build()
+                 ));
+             }
++        }
++
++        #[cfg(any(test, feature = "testing"))]
++        if let Some(probe) = context
++            .get_optional::<AfterResponseAssociationProbe>(AFTER_RESPONSE_ASSOCIATION)
++            .map_err(Error::msg)?
++        {
++            probe().await;
+         }
+
+         let buffer = build_request_envelope(
+diff --git a/lib/router/host/src/routing_host/tests.rs b/lib/router/host/src/routing_host/tests.rs
+--- a/lib/router/host/src/routing_host/tests.rs
++++ b/lib/router/host/src/routing_host/tests.rs
+@@ -52,6 +52,8 @@
+ use dynamo_metrics::request::Metrics;
+ use dynamo_model_card::local_model::runtime_config::ModelRuntimeConfig;
+ use dynamo_state_sync::load::RoutingLoadContext;
++
++mod late_affinity_send;
+
+ fn request() -> PreprocessedRequest {
+     PreprocessedRequest::builder()
+diff --git a/lib/router/host/src/routing_host/tests/late_affinity_send.rs b/lib/router/host/src/routing_host/tests/late_affinity_send.rs
+new file mode 100644
+--- /dev/null
++++ b/lib/router/host/src/routing_host/tests/late_affinity_send.rs
+@@ -0,0 +1,472 @@
++// SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++// SPDX-License-Identifier: Apache-2.0
++
++use super::*;
++use bytes::Bytes;
++use dynamo_kv_events::event::{
++    KvCacheEvent, KvCacheEventData, KvCacheStoreData, KvCacheStoredBlockData, RouterEvent,
++};
++use dynamo_kv_hashing::{
++    ExternalSequenceBlockHash,
++    routing::{BlockHashOptions, compute_block_hash_for_seq, compute_seq_hash_for_block},
++};
++use dynamo_runtime::pipeline::network::{
++    ConnectionInfo, NetworkStreamWrapper, RequestPlanePayloadCodec,
++    codec::TwoPartCodec,
++    egress::{
++        addressed_router::{
++            AFTER_RESPONSE_ASSOCIATION, AddressedPushRouter, AfterResponseAssociationProbe,
++        },
++        unified_client::{Headers, RequestPlaneClient},
++    },
++    tcp::{client::TcpClient, server::TcpStreamServer},
++};
++use dynamo_slot_tracker::SequenceRequest;
++
++#[derive(serde::Deserialize)]
++struct WorkerEnvelope {
++    id: String,
++    metadata: HashMap<String, String>,
++    connection_info: ConnectionInfo,
++    payload_codec: RequestPlanePayloadCodec,
++}
++
++#[derive(Debug, Clone)]
++struct Send {
++    offer: String,
++    worker: u64,
++    rank: u32,
++}
++
++#[derive(Default)]
++struct RequestPlane {
++    sends: Mutex<Vec<Send>>,
++}
++
++#[async_trait::async_trait]
++impl RequestPlaneClient for RequestPlane {
++    async fn send_request(
++        &self,
++        _address: String,
++        payload: Bytes,
++        headers: Headers,
++    ) -> anyhow::Result<Bytes> {
++        let message = TwoPartCodec::default().decode_message(payload)?;
++        let control: WorkerEnvelope = serde_json::from_slice(&message.header)?;
++        anyhow::ensure!(headers.get("request-id") == Some(&control.id));
++        let request: PreprocessedRequest = control.payload_codec.decode(&message.data)?;
++        anyhow::ensure!(request.token_ids.as_slice() == [11; 33]);
++        self.sends.lock().unwrap().push(Send {
++            offer: control.id.clone(),
++            worker: control.metadata["test-worker"].parse()?,
++            rank: request
++                .routing
++                .as_ref()
++                .and_then(|hints| hints.dp_rank)
++                .unwrap(),
++        });
++        if control.id == "ambiguous-send-error" {
++            anyhow::bail!("scripted transport error after entering the send");
++        }
++
++        let context = Context::with_id_and_metadata((), control.id, Default::default());
++        let mut response =
++            TcpClient::create_response_stream(context.context(), control.connection_info, None)
++                .await?;
++        response
++            .send_prologue(None)
++            .await
++            .map_err(anyhow::Error::msg)?;
++        response
++            .send(
++                control
++                    .payload_codec
++                    .encode(&NetworkStreamWrapper {
++                        data: Some(Annotated::from_data(LLMEngineOutput {
++                            token_ids: vec![5, 6],
++                            ..Default::default()
++                        })),
++                        complete_final: true,
++                    })?
++                    .into(),
++            )
++            .await?;
++        Ok(Bytes::new())
++    }
++
++    fn transport_name(&self) -> &'static str {
++        "fixture"
++    }
++
++    fn is_healthy(&self) -> bool {
++        true
++    }
++}
++
++struct AddressedFixture {
++    router: Arc<AddressedPushRouter>,
++    supports_guard: Arc<AtomicBool>,
++}
++
++#[async_trait::async_trait]
++impl StreamingDispatch<PreprocessedRequest, Annotated<LLMEngineOutput>> for AddressedFixture {
++    fn supports_pre_send_check(&self, _: &Instance) -> bool {
++        self.supports_guard.load(Ordering::Relaxed)
++    }
++
++    async fn generate(
++        &self,
++        mut request: SingleIn<AddressedRequest<PreprocessedRequest>>,
++    ) -> Result<ManyOut<Annotated<LLMEngineOutput>>, Error> {
++        let worker = request.instance().unwrap().id();
++        assert_eq!(
++            request
++                .clone_unique::<String>("fixture-original-offer")
++                .unwrap(),
++            request.id()
++        );
++        request.insert_metadata("test-worker", worker.to_string());
++        <AddressedPushRouter as StreamingDispatch<_, _>>::generate(&self.router, request).await
++    }
++
++    async fn generate_bidirectional(
++        &self,
++        _: Instance,
++        _: String,
++        _: ManyIn<PreprocessedRequest>,
++    ) -> Result<ManyOut<Annotated<LLMEngineOutput>>, Error> {
++        anyhow::bail!("fixture covers unary requests")
++    }
++}
++
++fn active_counts(chooser: &KvRouter, pair: [WorkerWithDpRank; 2]) -> [usize; 2] {
++    chooser
++        .selection
++        .scheduler()
++        .observe_rank_load_pair(pair, tokio::time::Instant::now())
++        .unwrap()
++        .map(|rank| rank.active_requests)
++}
++
++#[tokio::test]
++#[serial_test::serial]
++async fn retained_peer_after_home_drains_at_transport_boundary() {
++    let harness = two_worker_harness(
++        "retained-transport-boundary",
++        Arc::new(PendingThenCompletedDispatch::default()),
++        None,
++        true,
++    )
++    .await;
++    let chooser = &harness.chooser;
++    let mut workers: Vec<_> = harness.registered_ids.iter().copied().collect();
++    workers.sort_unstable();
++    let [home, peer] = [
++        WorkerWithDpRank::new(workers[0], 0),
++        WorkerWithDpRank::new(workers[1], 0),
++    ];
++    let pair = [home, peer];
++    let scheduler = chooser.selection.scheduler();
++    let callbacks = TcpStreamServer::new(
++        TcpStreamServer::options_builder()
++            .interface(Some("127.0.0.1".into()))
++            .build()
++            .unwrap(),
++    )
++    .await
++    .unwrap();
++    let plane = Arc::new(RequestPlane::default());
++    let supports_guard = Arc::new(AtomicBool::new(true));
++    let dispatch = Arc::new(AddressedFixture {
++        router: AddressedPushRouter::new(plane.clone(), callbacks).unwrap(),
++        supports_guard: supports_guard.clone(),
++    });
++    let client = chooser.client().clone();
++    let host = RoutingHost::builder(client.clone(), RouterMode::KV)
++        .kv_router(chooser.clone())
++        .load_context(test_load_context(&client).await)
++        .affinity_coordinator(
++            AffinityCoordinator::new(Duration::from_secs(60), SessionAffinityMode::Hard).unwrap(),
++        )
++        .dispatch(dispatch as LlmDispatch)
++        .retained_affinity_policy(RetainedAffinityPolicy::new(
++            Duration::from_secs(10),
++            Duration::from_millis(2),
++            |_, _, sample| {
++                if sample.device_blocks != 2 {
++                    return None;
++                }
++                let (lo, hi) = if sample.load.active_requests == 0 {
++                    (8, 12)
++                } else {
++                    (15, 18)
++                };
++                Some(FirstTokenBounds {
++                    lower: Duration::from_millis(lo),
++                    upper: Duration::from_millis(hi),
++                })
++            },
++        ))
++        .build()
++        .await
++        .unwrap();
++    let session = SessionAffinityId::new("retained-transport-boundary");
++    bind_affinity_target(&host, &session, route_target(home)).await;
++    let tokens = Arc::new(vec![11u32; 33]);
++    let hashes = compute_block_hash_for_seq(
++        &tokens,
++        chooser.block_size(),
++        BlockHashOptions {
++            is_eagle: Some(false),
++            ..Default::default()
++        },
++    );
++    let store = KvCacheEventData::Stored(KvCacheStoreData {
++        parent_hash: None,
++        start_position: Some(0),
++        blocks: hashes
++            .iter()
++            .copied()
++            .zip(compute_seq_hash_for_block(&hashes))
++            .map(|(tokens_hash, sequence_hash)| KvCacheStoredBlockData {
++                block_hash: ExternalSequenceBlockHash(sequence_hash),
++                tokens_hash,
++                mm_extra_info: None,
++            })
++            .collect(),
++    });
++    for worker in pair {
++        chooser
++            .indexer()
++            .try_apply_event(RouterEvent::new(
++                worker.worker_id,
++                KvCacheEvent {
++                    event_id: 1,
++                    dp_rank: worker.dp_rank,
++                    data: store.clone(),
++                },
++            ))
++            .await
++            .unwrap();
++    }
++    tokio::time::timeout(Duration::from_secs(4), async {
++        let query = crate::live_route_observation::RouteObservationRequest {
++            request_id: "late-send-index-check".into(),
++            attempt: 0,
++            tokens: tokens.clone(),
++            cache_namespace: None,
++            lora_name: None,
++        };
++        loop {
++            if chooser
++                .observe_route_pair(query.clone(), pair)
++                .await
++                .unwrap()
++                .is_some_and(|observation| {
++                    observation
++                        .ranks()
++                        .iter()
++                        .all(|rank| rank.device_blocks == 2)
++                })
++            {
++                break;
++            }
++            tokio::task::yield_now().await;
++        }
++    })
++    .await
++    .expect("two native cache inserts did not reach the index");
++
++    let mut rows = Vec::new();
++    let mut controls = Vec::new();
++    for label in [
++        "busy-control",
++        "late-home-drain",
++        "transport-without-fence",
++        "late-cancel",
++        "ambiguous-send-error",
++        "next-turn",
++    ] {
++        supports_guard.store(label != "transport-without-fence", Ordering::Relaxed);
++        let added_load = label != "next-turn";
++        if added_load {
++            scheduler
++                .add_request_admitted(SequenceRequest {
++                    request_id: "fixture-load".into(),
++                    token_sequence: None,
++                    track_prefill_tokens: false,
++                    expected_output_tokens: None,
++                    prefill_load_hint: None,
++                    worker: home,
++                })
++                .await
++                .unwrap();
++        }
++        let mut content = request();
++        content.token_ids = tokens.clone();
++        let tracker = Arc::new(RequestTracker::new());
++        content.tracker = Some(tracker.clone());
++        let mut offer = Context::with_id_and_metadata(content, label.into(), Default::default());
++        offer.insert(SESSION_AFFINITY_CONTEXT_KEY, session.clone());
++        offer.insert_unique("fixture-original-offer", label.to_string());
++        let at_boundary = Arc::new(Mutex::new(None));
++        if matches!(label, "late-home-drain" | "late-cancel") {
++            let at_boundary = at_boundary.clone();
++            let chooser = chooser.clone();
++            let plane = plane.clone();
++            let controller = offer.context();
++            let injection: AfterResponseAssociationProbe = Box::new(move || {
++                let chooser = chooser.clone();
++                let at_boundary = at_boundary.clone();
++                let plane = plane.clone();
++                let controller = controller.clone();
++                Box::pin(async move {
++                    if at_boundary.lock().unwrap().is_some() {
++                        return;
++                    }
++                    let before = active_counts(&chooser, pair);
++                    assert!(
++                        !plane
++                            .sends
++                            .lock()
++                            .unwrap()
++                            .iter()
++                            .any(|send| send.offer == label)
++                    );
++                    chooser
++                        .selection
++                        .scheduler()
++                        .free("fixture-load")
++                        .await
++                        .unwrap();
++                    let after = active_counts(&chooser, pair);
++                    if label == "late-cancel" {
++                        controller.stop_generating();
++                    }
++                    assert!(
++                        at_boundary
++                            .lock()
++                            .unwrap()
++                            .replace((before, after))
++                            .is_none()
++                    );
++                })
++            });
++            offer.insert(AFTER_RESPONSE_ASSOCIATION, injection);
++        }
++        let plan = host
++            .plan_kv_route(
++                &offer,
++                RequestPhase::Aggregated,
++                None,
++                CleanupBudget::default(),
++            )
++            .await
++            .unwrap();
++        let initially_selected = plan.worker();
++        assert_eq!(initially_selected, if added_load { peer } else { home });
++        let booking = plan.cleanup.lifecycle().unwrap().booking().clone();
++        assert!(scheduler.has_booking(&booking));
++        let versions = pair.map(|rank| chooser.indexer().primary_residency_version(rank));
++        assert!(versions.iter().all(Option::is_some));
++        let result =
++            tokio::time::timeout(Duration::from_secs(6), host.dispatch_kv_plan(offer, plan))
++                .await
++                .unwrap();
++        let still_booked = scheduler.has_booking(&booking);
++        let output = if matches!(label, "late-cancel" | "ambiguous-send-error") {
++            let error = result
++                .err()
++                .expect("test control must end without a response");
++            if label == "late-cancel" {
++                assert!(is_cancelled(&error));
++            } else {
++                assert!(error.to_string().contains("scripted transport error"));
++            }
++            assert!(!scheduler.has_request(label));
++            Vec::new()
++        } else {
++            assert!(scheduler.has_request(label));
++            if !still_booked {
++                let expected_home_load = if label == "transport-without-fence" {
++                    2
++                } else {
++                    1
++                };
++                assert_eq!(active_counts(chooser, pair), [expected_home_load, 0]);
++            }
++            let output = result.unwrap().collect::<Vec<_>>().await;
++            assert_eq!(output.len(), 1);
++            assert!(output[0].error.is_none());
++            let output = output[0].data.as_ref().unwrap().token_ids.clone();
++            assert_eq!(output, [5, 6]);
++            output
++        };
++        assert!(!scheduler.has_booking(&booking));
++        if matches!(
++            label,
++            "busy-control" | "transport-without-fence" | "ambiguous-send-error"
++        ) {
++            scheduler.free("fixture-load").await.unwrap();
++        }
++        let sends = plane
++            .sends
++            .lock()
++            .unwrap()
++            .iter()
++            .filter(|send| send.offer == label)
++            .cloned()
++            .collect::<Vec<_>>();
++        assert_eq!(sends.len(), usize::from(label != "late-cancel"));
++        let tracked = tracker.decode_worker_id().zip(tracker.decode_dp_rank());
++        let sent = sends.first();
++        assert_eq!(tracked, sent.map(|send| (send.worker, send.rank)));
++        let worker_code = |id| {
++            if id == home.worker_id {
++                1
++            } else if id == peer.worker_id {
++                2
++            } else {
++                panic!("unknown worker")
++            }
++        };
++        let final_load = active_counts(chooser, pair);
++        assert_eq!(final_load, [0, 0]);
++        let retained = host
++            .affinity
++            .as_ref()
++            .unwrap()
++            .query_target(&session, None)
++            .unwrap();
++        assert_eq!(retained, Some(route_target(home)));
++        assert_eq!(
++            versions,
++            pair.map(|rank| chooser.indexer().primary_residency_version(rank))
++        );
++        let boundary = *at_boundary.lock().unwrap();
++        if matches!(label, "late-home-drain" | "late-cancel") {
++            assert_eq!(boundary, Some(([1, 1], [0, 1])));
++        }
++        let row = serde_json::json!({
++            "offer": label, "promptTokens": tokens.len(), "indexedBlocks": [2, 2],
++            "initiallySelected": worker_code(initially_selected.worker_id),
++            "sendTarget": sent.map_or_else(Vec::new, |send| vec![worker_code(send.worker), send.rank]),
++            "sendCount": sends.len(), "wireOffer": sent.map_or("", |send| &send.offer), "tokens": output,
++            "boundaryLoads": boundary, "originalBookingStillHeldAtResponse": still_booked,
++            "primaryResidencyUnchanged": true, "remainingBookings": final_load, "boundHome": true,
++            "trackerMatches": true,
++        });
++        match label {
++            "late-cancel" | "transport-without-fence" | "ambiguous-send-error" => {
++                controls.push(row)
++            }
++            _ => rows.push(row),
++        }
++    }
++    println!(
++        "late affinity transport receipt: {}",
++        serde_json::json!({ "cases": rows, "recoveryControls": controls })
++    );
++    drop(host);
++    harness.runtime.shutdown();
++}

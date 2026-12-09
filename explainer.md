@@ -534,6 +534,8 @@ sequenceDiagram
 
 **What Lean contributed.** It checked that the queue changed at the intended boundary, that there was one send with the original request ID, and that the following turn and session binding both pointed home. It also rejected altered receipts with a duplicate send, incorrect rank, changed output, or a booking left behind. To try this, change `sendCount` on the late-drain case in both runs of a copy of the receipt and run `dyno-lean check-affinity-transport-boundary`.
 
+The fix checks again after the transport prepares the request. If the home worker is now idle, the transport returns the original turn before it starts a send. Dynamo releases the peer booking and admits the turn at home. Both matching test runs then sent the late-drain turn once to home. When the client cancelled, there was no send. When the send had already started and its outcome was uncertain, Dynamo returned the error without sending again to home. [Patched fixture receipt](experiments/results/deepseek-v41-affinity-transport-fence.json)
+
 The HTTP test then repeated with the new wheels and stable queues. Median first-token time stayed at **about 4.65 seconds with hard affinity and 23.3 milliseconds with the override** in the CPU Mocker setup. All four paired improvements cleared the **19.2 ms** largest difference between stock repeats. This checks that the new guard still allows the intended move when the peer remains idle until the returning turn books it. [Checked HTTP rerun](experiments/results/deepseek-v41-affinity-http-fenced-cpu.json)
 
 ## TensorRT-LLM and Vera Rubin
