@@ -1,0 +1,193 @@
+{
+  "kind": "kimi-k31-rubin-archived-peer-registration",
+  "checkedAt": "2026-12-09T01:40:59+00:00",
+  "model": "Kimi K3.1 Pro",
+  "engine": "TensorRT-LLM",
+  "hardware": "Vera Rubin",
+  "scope": "First peer registration with second-resolution timestamps from one decode log per job. Registration does not establish GPU activity, placement causality or serving performance.",
+  "runs": [
+    {
+      "site": "Rhea",
+      "jobId": 163489,
+      "requestErrors": 0,
+      "observations": {
+        "schemaVersion": 1,
+        "kind": "trtllm-decode-peer-registration",
+        "sourceSha256": "b6754c1a676f467c41b30d4417a34e97654e5084f6564adf04d70394016daffd",
+        "expectedRanks": 16,
+        "registrations": [
+          {
+            "rank": 0,
+            "elapsedSeconds": 0
+          },
+          {
+            "rank": 1,
+            "elapsedSeconds": 17
+          },
+          {
+            "rank": 2,
+            "elapsedSeconds": 17
+          },
+          {
+            "rank": 3,
+            "elapsedSeconds": 17
+          },
+          {
+            "rank": 4,
+            "elapsedSeconds": 17
+          },
+          {
+            "rank": 5,
+            "elapsedSeconds": 17
+          },
+          {
+            "rank": 6,
+            "elapsedSeconds": 17
+          },
+          {
+            "rank": 7,
+            "elapsedSeconds": 17
+          },
+          {
+            "rank": 8,
+            "elapsedSeconds": 17
+          },
+          {
+            "rank": 9,
+            "elapsedSeconds": 17
+          },
+          {
+            "rank": 10,
+            "elapsedSeconds": 17
+          },
+          {
+            "rank": 11,
+            "elapsedSeconds": 18
+          },
+          {
+            "rank": 12,
+            "elapsedSeconds": 19
+          },
+          {
+            "rank": 13,
+            "elapsedSeconds": 19
+          },
+          {
+            "rank": 14,
+            "elapsedSeconds": 26
+          },
+          {
+            "rank": 15,
+            "elapsedSeconds": 26
+          }
+        ]
+      },
+      "leanVerdict": {
+        "details": {
+          "observedRanks": 16,
+          "ranksWithin30Seconds": 16,
+          "registrationSpreadSeconds": 26
+        },
+        "reason": "archived_decode_peer_registration_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "site": "Hecate",
+      "jobId": 1303846,
+      "requestErrors": 334,
+      "observations": {
+        "schemaVersion": 1,
+        "kind": "trtllm-decode-peer-registration",
+        "sourceSha256": "a935466859875ae4209b912aa95dd11328a4447e1c981cfd480e75722979bbf3",
+        "expectedRanks": 16,
+        "registrations": [
+          {
+            "rank": 0,
+            "elapsedSeconds": 0
+          },
+          {
+            "rank": 1,
+            "elapsedSeconds": 4
+          },
+          {
+            "rank": 2,
+            "elapsedSeconds": 5
+          },
+          {
+            "rank": 3,
+            "elapsedSeconds": 5
+          },
+          {
+            "rank": 4,
+            "elapsedSeconds": 5
+          },
+          {
+            "rank": 5,
+            "elapsedSeconds": 5
+          },
+          {
+            "rank": 6,
+            "elapsedSeconds": 5
+          },
+          {
+            "rank": 7,
+            "elapsedSeconds": 5
+          },
+          {
+            "rank": 8,
+            "elapsedSeconds": 758
+          },
+          {
+            "rank": 9,
+            "elapsedSeconds": 758
+          },
+          {
+            "rank": 10,
+            "elapsedSeconds": 758
+          },
+          {
+            "rank": 11,
+            "elapsedSeconds": 758
+          },
+          {
+            "rank": 12,
+            "elapsedSeconds": 758
+          },
+          {
+            "rank": 13,
+            "elapsedSeconds": 758
+          },
+          {
+            "rank": 14,
+            "elapsedSeconds": 758
+          },
+          {
+            "rank": 15,
+            "elapsedSeconds": 758
+          }
+        ]
+      },
+      "leanVerdict": {
+        "details": {
+          "observedRanks": 16,
+          "ranksWithin30Seconds": 8,
+          "registrationSpreadSeconds": 758
+        },
+        "reason": "archived_decode_peer_registration_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  ],
+  "controls": {
+    "missingRank": "rejected",
+    "duplicateRank": "rejected",
+    "invalidRank": "rejected",
+    "missingTimeOrigin": "rejected",
+    "invalidDigest": "rejected"
+  }
+}

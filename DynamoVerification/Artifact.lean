@@ -104,6 +104,32 @@ def checkDecodeWaitAudit (input : Json) : Verdict :=
     else
       ⟨.accepted, "archived_decode_wait_arithmetic_checked", DecodeWaitAudit.summarize measurements, none⟩
 
+private structure DecodePeerRegistration where
+  rank : Nat
+  elapsedSeconds : Nat
+  deriving FromJson
+
+/-- Check one archived worker log, using its first peer registration as the time origin. -/
+def checkDecodePeerRegistration (input : Json) : Verdict :=
+  let decoded : Except String (String × Nat × List DecodePeerRegistration) := do
+    header input "trtllm-decode-peer-registration"
+    return (← field input "sourceSha256", ← field input "expectedRanks",
+      ← rows input "registrations" fromJson?)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (digest, expectedRanks, registrations) =>
+    let observedRanks := registrations.map (·.rank)
+    let elapsed := registrations.map (·.elapsedSeconds)
+    if !RouteCalibration.isDigest digest || expectedRanks == 0 ||
+        observedRanks.length != expectedRanks ||
+        observedRanks.mergeSort != List.range expectedRanks || !elapsed.contains 0 then
+      ⟨.rejected, "decode_peer_registration_coverage_invalid", [], none⟩
+    else
+      ⟨.accepted, "archived_decode_peer_registration_checked",
+        [("observedRanks", toJson observedRanks.length),
+         ("ranksWithin30Seconds", toJson (elapsed.countP (· ≤ 30))),
+         ("registrationSpreadSeconds", toJson (elapsed.foldl max 0))], none⟩
+
 def checkColdPrefillReplay (input : Json) : Verdict :=
   let decoded : Except String (String × Nat × List ColdPrefillReplay.Window × List ColdPrefillReplay.Offer) := do
     header input "cold-prefill-replay"

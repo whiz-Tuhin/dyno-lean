@@ -466,6 +466,19 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"AgentX c512 / c1280 · KV fetch report interval p90 {copy} ms · "
                                            f"reported ready to schedule p90 {ready} ms"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(kimi_wait_receipt)})
+    registration_receipt = "kimi-k31-rubin-peer-registration.json"
+    registration_runs = read(campaign_dashboard.RESULTS / registration_receipt).get("runs", [])
+    if ([run.get("site") for run in registration_runs] == ["Rhea", "Hecate"] and
+            all(run.get("leanVerdict", {}).get("reason") == "archived_decode_peer_registration_checked"
+                for run in registration_runs)):
+        rhea, hecate = (run["leanVerdict"]["details"] for run in registration_runs)
+        hardware_checks.append({"title": "Kimi Rubin decode peer registration",
+                                "status": (f"All {rhea['observedRanks']} ranks registered in "
+                                           f"{rhea['registrationSpreadSeconds']} s on clean Rhea · "
+                                           f"{hecate['registrationSpreadSeconds']} s on Hecate with transfer errors · "
+                                           "archived logs"),
+                                "state": "COMPLETED", "collection": "checked",
+                                **recorded_receipt(registration_receipt)})
     scoped_receipt = "gb300-scoped-device-timeline-validation.json"
     scoped = read(campaign_dashboard.RESULTS / scoped_receipt)
     scoped_verdict = scoped.get("scopedLeanVerdict", {})

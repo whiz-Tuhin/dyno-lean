@@ -554,6 +554,19 @@ flowchart LR
   The loaded overlap test used those references for four runs of 720 requests. Native iteration counters confirmed the desired scheduler mode in all four arms. Exact outputs within the latency targets went from **720 to 720** in the first off/on pair and from **703 to 693** in the repeat pair. Eight outputs differed from the reference in the repeat with overlap off, and 16 differed with overlap on. Matched p95 first-token latency rose by 25.6 ms and 33.4 ms with overlap. Lean checked the offered workload and timing counts, and the exact token comparison held the candidate. Output drift in the baseline means this run alone cannot explain what caused the token differences. [Checked overlap test](experiments/results/gb300-trtllm-prefill-overlap-4083469.json)
 - **DeepSeek V4.1 Flash on Vera Rubin.** The Hecate smoke served two natural responses with 25 and 64 output tokens on four GPUs at a 32,768-token context limit. On Rhea, the pinned build served a **983,040-token request** and then completed a separate wave of **16 overlapping requests** on four GPUs. The native collector checked the logged context limit, token counts, and overlap using the request timestamps. These qualifications tell us which matched workloads are ready to measure. [Hecate receipt](experiments/results/vera-rubin-deepseek-smoke-1500611.json) · [Rhea receipt](experiments/results/vera-rubin-long-context-253158.json)
 
+### Why check the Kimi warmup on two Rubin runs?
+
+A decode rank is one of the engine's destinations for generating the next token. The rank logs a peer registration the first time it establishes that connection to prefill. If a rank registers late, the log helps locate which part of warmup to investigate. To measure idle GPU time, we also need to see when work was offered to the rank and when that rank first issued work on the GPU.
+
+```mermaid
+flowchart LR
+    P[Prefill produces the cache] --> R[Decode logs its first peer registration]
+    R --> I[Decode issues work on the GPU]
+    I --> T[The request streams its first token]
+```
+
+The Hecate run with transfer errors logged registrations for eight ranks promptly and the other eight 12 minutes 38 seconds after the first. The clean Rhea run logged all 16 within 26 seconds. Lean checked that every expected rank appeared exactly once and calculated the spreads from the saved observations. The clean-run result makes it cheaper to test the placement idea. First confirm a skew in actual decode assignments or GPU issue on a healthy run before launching a full benchmark. [Checked logs](experiments/results/kimi-k31-rubin-peer-registration.json)
+
 ## Related system checks
 
 These experiments show the same pattern beyond an engine scheduler. State a rule, capture the events that could violate it, then measure whichever cost the rule makes possible to change.

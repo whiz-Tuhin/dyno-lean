@@ -173,7 +173,8 @@ def review_inputs(state: Path) -> list[Path]:
                                          "KIMI-COLD-PREFILL.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
-        "kimi-k31-decode-affinity-executor-call.json", "kimi-k31-gb300-cold-prefill-replay.json",
+        "kimi-k31-rubin-peer-registration.json", "kimi-k31-decode-affinity-executor-call.json",
+        "kimi-k31-gb300-cold-prefill-replay.json",
         "kimi-prefill-reuse-shadow-native-fixture.json", "kimi-k31-mooncake-lookup-audit.json",
         "kimi-k31-mooncake-provenance-fixture.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
@@ -465,8 +466,9 @@ Audit which avenues were parked or closed, what current evidence supports their 
 a fixable software overhead was priced as a limit. Identify which area's highest-upside question
 needs an owner or stronger evidence. Select one falsifiable next experiment across the areas.
 Use the highest-priority comparisons in the archived PRIORITY-MODELS.md. Prefer a distinct DeepSeek V4.1
-Flash 1017, Kimi K3.1 Pro, GLM-5.3, or MiniMax experiment over a new Qwen hardware holdout. Reuse the
-benchmark teams' completed baselines and avoid duplicating their active sweeps. Separate fill and TTFT from
+Flash 1017, Kimi K3.1 Pro, GLM-5.3, or Amazon Ergo experiment over a new Qwen hardware holdout. Reuse the
+benchmark teams' completed baselines and avoid duplicating their active sweeps. Treat Rubin as the capacity
+tie-breaker and consult model-specific workload and quality requirements. Separate fill and TTFT from
 steady decode ITL, and treat engine, drafter, topology, and workload changes as distinct factors. If a model
 requires capability or quality evidence, name the smallest qualifying check and keep proxy measurements scoped.
 Prefer measurable prefill/decode handoff, GPU scheduling, and SLO goodput. Name the smallest proof
