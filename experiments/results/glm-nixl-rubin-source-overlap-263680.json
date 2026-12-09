@@ -1,0 +1,144 @@
+{
+  "bindingSha256": "6803b9ce567333dac1794972a41bfce74b3d576698b84c51dfbb35dab8615d29",
+  "devices": [
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72"
+  ],
+  "engineSourceRevision": "e3962ebb5f04581625570c6ded90dace3485919a",
+  "kind": "glm-nixl-rubin-source-overlap",
+  "moverSha256": "b56c6f5b156d74f2c5264121208f85dae0fe1daed4be0378efde6a0b7a952a20",
+  "overlayManifestSha256": "f5b9ca54adfc842d7bca353ab8462129870f68babf6568ec30f6743a83fc2054",
+  "regionsPerPeer": 64,
+  "schemaVersion": 1,
+  "scope": "Rubin AgentX engine Python source on native Rubin GPUs with the GB300 reference image NIXL binding",
+  "tensorrtLlmVersion": "1.4.0rc5.dev202612011737",
+  "cells": [
+    {
+      "pollUs": 200,
+      "bytesPerPeer": 67108864,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 32229735,
+          "overlapMedianNs": 8195451,
+          "savedNs": 1322184,
+          "serialCpuMedianNs": 39119276,
+          "serialMedianNs": 9517635
+        },
+        {
+          "overlapCpuMedianNs": 32338414,
+          "overlapMedianNs": 8013672,
+          "savedNs": 2764043,
+          "serialCpuMedianNs": 46244826,
+          "serialMedianNs": 10777715
+        },
+        {
+          "overlapCpuMedianNs": 31878495,
+          "overlapMedianNs": 7927681,
+          "savedNs": 2570624,
+          "serialCpuMedianNs": 39755401,
+          "serialMedianNs": 10498305
+        },
+        {
+          "overlapCpuMedianNs": 35174462,
+          "overlapMedianNs": 8262407,
+          "savedNs": 1952533,
+          "serialCpuMedianNs": 36431230,
+          "serialMedianNs": 10214940
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": false,
+      "maxSerialRepeatDriftNs": 1536241,
+      "serialRepeatDriftNs": [
+        1536241,
+        865158
+      ],
+      "trials": 84
+    },
+    {
+      "pollUs": 200,
+      "bytesPerPeer": 268435456,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 93828067,
+          "overlapMedianNs": 23136311,
+          "savedNs": 11092358,
+          "serialCpuMedianNs": 126994475,
+          "serialMedianNs": 34228669
+        },
+        {
+          "overlapCpuMedianNs": 95538461,
+          "overlapMedianNs": 23215784,
+          "savedNs": 9858575,
+          "serialCpuMedianNs": 120430779,
+          "serialMedianNs": 33074359
+        },
+        {
+          "overlapCpuMedianNs": 90399730,
+          "overlapMedianNs": 22022048,
+          "savedNs": 13983531,
+          "serialCpuMedianNs": 126793632,
+          "serialMedianNs": 36005579
+        },
+        {
+          "overlapCpuMedianNs": 90368911,
+          "overlapMedianNs": 22271725,
+          "savedNs": 13084227,
+          "serialCpuMedianNs": 124754073,
+          "serialMedianNs": 35355952
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": true,
+      "maxSerialRepeatDriftNs": 3009878,
+      "serialRepeatDriftNs": [
+        716129,
+        3009878
+      ],
+      "trials": 84
+    },
+    {
+      "pollUs": 200,
+      "bytesPerPeer": 1073741824,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 357722713,
+          "overlapMedianNs": 90234648,
+          "savedNs": 31865584,
+          "serialCpuMedianNs": 402446120,
+          "serialMedianNs": 122100232
+        },
+        {
+          "overlapCpuMedianNs": 312618397,
+          "overlapMedianNs": 83372712,
+          "savedNs": 36826729,
+          "serialCpuMedianNs": 390411306,
+          "serialMedianNs": 120199441
+        },
+        {
+          "overlapCpuMedianNs": 311687971,
+          "overlapMedianNs": 82588703,
+          "savedNs": 37627615,
+          "serialCpuMedianNs": 391891955,
+          "serialMedianNs": 120216318
+        },
+        {
+          "overlapCpuMedianNs": 309626620,
+          "overlapMedianNs": 82473127,
+          "savedNs": 37607042,
+          "serialCpuMedianNs": 390296575,
+          "serialMedianNs": 120080169
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": true,
+      "maxSerialRepeatDriftNs": 20378278,
+      "serialRepeatDriftNs": [
+        20182913,
+        20378278
+      ],
+      "trials": 84
+    }
+  ],
+  "rawSha256": "2d5d4d88980c413eea5718eaf1287f7713e3daac1f14f58799c6ed6048b89487",
+  "slurmJobId": "263680",
+  "manifestSha256": "bdecfa2045d2b67d11148aa020a78595e6c635cfc869ab8c57ec5c6d53e0fb5e"
+}
