@@ -30,6 +30,7 @@ parser.add_argument(
 )
 parser.add_argument("--pairs", type=int, default=10)
 parser.add_argument("--keys", type=int, default=31, help="Number of recovered keys read in each delivery")
+parser.add_argument("--queue-depth", type=int, default=1, help="Maximum simultaneous public deliveries")
 parser.add_argument(
     "--rounds",
     type=int,
@@ -38,8 +39,10 @@ parser.add_argument(
 )
 parser.add_argument("--output", type=Path, required=True)
 args = parser.parse_args()
-if args.rounds < 1 or args.pairs < 2 or args.keys < 1 or len(set(args.cpus)) != 3:
-    parser.error("Require at least one key and round, two pairs, and three distinct CPUs")
+if args.rounds < 1 or args.pairs < 2 or args.keys < 1 or not 1 <= args.queue_depth <= 64 * args.rounds:
+    parser.error("Require positive keys and rounds, at least two pairs, and a depth within the trial length")
+if len(set(args.cpus)) != 3 or not set(args.cpus) <= os.sched_getaffinity(0):
+    parser.error("Select three distinct allowed CPUs")
 stock, candidate = args.stock.resolve(), args.candidate.resolve()
 file = Path("src/kvcr/backends/local_disk.py")
 base = "4efd043359cfa6971125f105cb4a8604c7a28479"
@@ -172,21 +175,23 @@ expected = {
     )
     for j in range(layers)
 }
-requests = {
-    j: {
-        key: [MemoryRef(end_point_name=name, label=layout[j], element_index=i)]
-        for i, key in enumerate(keys)
-    }
-    for j in range(layers)
-}
-sentinel = b"\xff" * (pages * page)
+slot_bytes = pages * page
+sentinel = b"\xff" * slot_bytes
+requests = [
+    [
+        {key: [MemoryRef(end_point_name=name, label=label, element_index=slot * pages + index)]
+         for index, key in enumerate(keys)}
+        for label in layout
+    ]
+    for slot in range(args.queue_depth)
+]
 root = args.storage_root.resolve(strict=True)
 storage, drive_stat = verify_backing(root)
 all_start = time.time_ns()
 rows = []
 with (
     tempfile.TemporaryDirectory(dir=root, prefix="g3-nvme-disposable-") as directory,
-    mmap.mmap(-1, pages * page) as host,
+    mmap.mmap(-1, slot_bytes * args.queue_depth) as host,
     mmap.mmap(-1, page) as local,
 ):
     paths = tuple(Path(directory) / f"stripe-{i}.data" for i in range(stripes))
@@ -205,7 +210,7 @@ with (
                     addr=ctypes.addressof(ctypes.c_char.from_buffer(host)),
                     size=page,
                     label="p:*",
-                    count=pages,
+                    count=pages * args.queue_depth,
                 )
             ],
             local_dram=LocalDramOptions(
@@ -244,32 +249,49 @@ with (
         install_recovery_records(core, records)
         assert runner.query(keys) == [(QueryStatus.FETCHABLE, CacheTier.G3)] * pages
 
-        def run_call(layer):
-            host[:] = sentinel
-            start = time.monotonic_ns()
-            handle = runner.deliver(requests[layer])
-            submitted = time.monotonic_ns()
-            while True:
-                finished = dict(runner.poll_completed())
-                if handle in finished:
-                    break
-                if time.monotonic_ns() - start > 5_000_000_000:
-                    raise TimeoutError("public deliver timed out")
-                time.sleep(0.00005)
-            end = time.monotonic_ns()
-            results = finished[handle]
-            assert (
-                len(finished) == 1
-                and set(results) == set(keys)
-                and all(r.success for r in results.values())
-            )
-            assert host[:] == expected[layer] and all(
-                r.g3.claim_count == 0 for r in records.values()
-            )
-            return [layer, submitted - start, end - start]
+        def run_calls(sequence):
+            origin = time.monotonic_ns()
+            in_flight = {}
+            available = list(reversed(range(args.queue_depth)))
+            samples = [None] * len(sequence)
+            next_offer = 0
+            outstanding_peak = 0
+            while next_offer < len(sequence) or in_flight:
+                while available and next_offer < len(sequence):
+                    slot = available.pop()
+                    layer = sequence[next_offer]
+                    offset = slot * slot_bytes
+                    host[offset : offset + slot_bytes] = sentinel
+                    started = time.monotonic_ns() - origin
+                    handle = runner.deliver(requests[slot][layer])
+                    returned = time.monotonic_ns() - origin
+                    if handle in in_flight:
+                        raise RuntimeError(f"Reused pending delivery handle {handle}")
+                    in_flight[handle] = (next_offer, slot, started, returned)
+                    next_offer += 1
+                    outstanding_peak = max(outstanding_peak, len(in_flight))
 
-        for layer in range(64):
-            run_call(layer)
+                finished = tuple(runner.poll_completed())
+                observed = time.monotonic_ns() - origin
+                for handle, results in finished:
+                    offer, slot, started, returned = in_flight.pop(handle)
+                    layer = sequence[offer]
+                    offset = slot * slot_bytes
+                    assert set(results) == set(keys) and all(result.success for result in results.values())
+                    assert host[offset : offset + slot_bytes] == expected[layer]
+                    verified = time.monotonic_ns() - origin
+                    samples[offer] = [layer, returned - started, observed - started, slot, started, verified]
+                    available.append(slot)
+                if not finished:
+                    if observed - min(entry[2] for entry in in_flight.values()) > 5_000_000_000:
+                        raise TimeoutError("public deliver timed out")
+                    time.sleep(0.00005)
+
+            assert all(sample is not None for sample in samples)
+            assert all(record.g3.claim_count == 0 for record in records.values())
+            return samples, outstanding_peak, time.monotonic_ns() - origin
+
+        run_calls(list(range(layers)))
         for pair in range(args.pairs):
             order = ["stock", "other"] if pair % 2 == 0 else ["other", "stock"]
             comparisons = ["AA", "AB"] if pair % 4 in (0, 3) else ["AB", "AA"]
@@ -288,7 +310,7 @@ with (
                         proc_before = read_bytes()
                         sectors_before = int(drive_stat.read_text().split()[2])
                         begin = time.time_ns()
-                        samples = [run_call(layer) for layer in sequence]
+                        samples, peak, elapsed = run_calls(sequence)
                         end = time.time_ns()
                         sectors = (
                             int(drive_stat.read_text().split()[2]) - sectors_before
@@ -296,6 +318,8 @@ with (
                         proc_bytes = read_bytes() - proc_before
                     row["arms"][arm] = {
                         "samples": samples,
+                        "peakOutstanding": peak,
+                        "verifiedElapsedNs": elapsed,
                         "wallStartNs": begin,
                         "wallEndNs": end,
                         "processReadBytes": proc_bytes,
@@ -327,7 +351,20 @@ for comparison in ("AA", "AB"):
                 "pairsFaster": sum(p < 0 for p in changes),
                 "pairedPercentSorted": changes,
             }
+    throughputs = [
+        tuple(len(row["arms"][arm]["samples"]) * slot_bytes * 1e9 / row["arms"][arm]["verifiedElapsedNs"]
+              for arm in ("stock", "other"))
+        for row in trials
+    ]
+    summary[comparison]["verifiedBytesPerSecond"] = {
+        "stockMedian": statistics.median(stock_bps for stock_bps, _ in throughputs),
+        "otherMedian": statistics.median(other_bps for _, other_bps in throughputs),
+        "medianPairedPct": statistics.median(100 * (other_bps / stock_bps - 1)
+                                             for stock_bps, other_bps in throughputs),
+    }
 receipt = {
+    "schemaVersion": 1,
+    "kind": "kvcr-nvme-queue-depth",
     "stockRevision": base,
     "sourceSha256": {
         label: hashlib.sha256((path / file).read_bytes()).hexdigest()
@@ -351,11 +388,12 @@ receipt = {
     "bytesPerDelivery": pages * page,
     "pairCount": args.pairs,
     "callsPerArm": layers * args.rounds,
+    "queueDepth": args.queue_depth,
     "callerCpu": args.cpus[0],
     "workerCpuMask": args.cpus[1:],
     "wallStartNs": all_start,
     "wallEndNs": time.time_ns(),
-    "sampleColumns": ["layer", "publicDeliverReturnNs", "publicCompletionNs"],
+    "sampleColumns": ["layer", "publicDeliverReturnNs", "publicCompletionNs", "slot", "issuedNs", "verifiedNs"],
     "summary": summary,
     "pairs": rows,
 }

@@ -188,6 +188,20 @@ def kvcr_failover_snapshot() -> dict | None:
                           "candidate": measured["otherMedianNs"] / 1e6, "change": measured["medianPairedPct"],
                           "note": note,
                           **recorded_receipt(nvme_name)})
+    depth_name = "kvcr-g3-nvme-depth.json"
+    depth = campaign_dashboard.read_json(campaign_dashboard.RESULTS / depth_name)
+    if depth.get("verified") and depth.get("kind") == "kvcr-g3-nvme-concurrency":
+        depth_runs = {run["name"]: run["comparison"]["AB"] for run in depth["crossovers"]
+                      if run.get("leanVerdict", {}).get("status") == "accepted"}
+        if (primary := depth_runs.get("primary-depth-16")) and (repeat := depth_runs.get("repeat-depth-16")):
+            p50 = primary["p50"]
+            throughput = primary["verifiedBytesPerSecond"]["medianPairedPct"]
+            repeated = repeat["verifiedBytesPerSecond"]["medianPairedPct"]
+            followups.append({"title": "G3 concurrent sparse reads on NVMe", "stage": "31-key p50 with 16 in flight",
+                              "unit": "ms", "stock": p50["stockMedianNs"] / 1e6,
+                              "candidate": p50["otherMedianNs"] / 1e6, "change": p50["medianPairedPct"],
+                              "note": f"Verified throughput improved {throughput:.1f}% and {repeated:.1f}% in two runs.",
+                              **recorded_receipt(depth_name)})
     return {"blocks": result["blocks"], "pairsPerProfile": result["pairCount"], "runs": runs,
             "controlUrl": f"{RECEIPT_ROOT}/{control_name}", "followups": followups,
             **recorded_receipt(result_name)}

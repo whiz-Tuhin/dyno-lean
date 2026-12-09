@@ -183,9 +183,23 @@ We timed the public `KVCR.deliver` call through completion using NIXL POSIX asyn
 
 All 30 stock/candidate pairs improved p50. The median change in each stock-versus-stock control was within 0.15%. Tail latency varied more.
 
-A separate 256-key holdout expanded the working set to 64 MiB and each delivery to 1 MiB. In five matched pairs, median completion fell from **7.923 to 6.347 ms**, a **20.39% paired improvement**. Paired p95 improved **18.78%**, and the stock-versus-stock median changed **+0.63%**. Every one of the 1,280 deliveries returned the expected bytes. These results cover sparse reads at queue depth one. Simultaneous reads and engine serving remain open. [Larger working set and raw I/O counters](results/kvcr-g3-native-nvme.json)
+A separate 256-key holdout expanded the working set to 64 MiB and each delivery to 1 MiB. In five matched pairs, median completion fell from **7.923 to 6.347 ms**, a **20.39% paired improvement**. Paired p95 improved **18.78%**, and the stock-versus-stock median changed **+0.63%**. Every one of the 1,280 deliveries returned the expected bytes. [Larger working set and raw I/O counters](results/kvcr-g3-native-nvme.json)
 
-For a queue-depth crossover, pre-register a disjoint destination for each outstanding read and join completions to their expected layer by operation handle. Reuse a destination after its completion has been checked. The same source block can legitimately have claims from multiple reads, so verify that all claims drain at the end. Report verified bytes per second and completion p50 and p95 at matched depths 1, 4, and 16.
+### Multiple reads in flight
+
+The runner pre-registers a disjoint destination for each outstanding delivery and joins completions to their expected layer by operation handle. It poisons the destination before issuing a read and compares every returned byte before releasing the destination for reuse. The same source block can carry several active claims. The runner checks that all claims drain at the end. Lean verified each layer sequence, assignment and release time, observed depth, and physical read-byte count. It rejected a destination reassigned before verification, a wrong layer, a missing completion, and a short physical read count. [Lean checker](../DynamoVerification/KvcrNvmeQueueDepth.lean)
+
+| Keys per delivery | Maximum deliveries in flight | Paired p50 change | Paired verified throughput change |
+| --- | ---: | ---: | ---: |
+| 31 | 1 | −13.02% and −12.99% | +15.61% and +14.94% |
+| 31 | 4 | −1.15% and +3.00% | +10.33% and +3.62%, with individual pairs moving both ways |
+| 31 | 16 | −38.77% and −36.84% | +71.29% and +80.17% |
+| 256 | 4 | −47.45% and −46.94% | +84.73% and +82.63% |
+| 256 | 16 | −43.98% and −44.36% | +73.97% and +79.38% |
+
+The 31-key sweeps used ten alternating pairs per run. The 256-key holdouts used five, reversed depth order, and moved the API caller to a different core on the repeat. At 16 in flight for 31 keys, the first run went from **267 to 461 MB/s** of verified payload. Completion p95 improved by 37.13% and 38.09%. Its stock-versus-stock throughput changes were −0.09% and +0.21%. All ten comparisons returned the expected data across **35,840 timed deliveries**. The device counters corroborated **9.27 GB** of reads. The throughput clock includes byte verification and final claim drain. This is a closed-loop experiment on one local SSD. GPU-serving latency and goodput remain unmeasured. [Paired metrics](results/kvcr-g3-nvme-depth.json) · [Compressed raw ledgers](results/kvcr-g3-nvme-depth-ledgers.jsonl.gz)
+
+Set `--queue-depth 4` or `--queue-depth 16` on the NVMe runner. Each line of the raw archive is one receipt. Select its `ledgerLine` from the paired metrics and pass it to `.lake/build/bin/dyno-lean check-kvcr-nvme-depth` as a JSON file.
 
 The current vLLM connector uses whole-row descriptors and supplies a useful control. The experimental SGLang direct linker documents layer-wise delivery from DRAM. Reaching this G3 path from the linker requires a test that spills a layer to G3, reads it after G2 eviction, and observes the G3 byte counter. The published quickstart exercises the DRAM path. [KVCR vLLM quickstart](https://github.com/ai-dynamo/kvcr/blob/4efd043359cfa6971125f105cb4a8604c7a28479/docs/quick-start-vllm.md) · [KVCR SGLang quickstart](https://github.com/ai-dynamo/kvcr/blob/4efd043359cfa6971125f105cb4a8604c7a28479/docs/quick-start-sglang.md)
 
@@ -207,5 +221,5 @@ UCX_TLS=self,tcp UCX_NET_DEVICES=lo <kvcr-venv>/bin/python -B \
 | Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | Recovery batches yield to pending control commands. A notified guard cannot miss committed work when it goes to sleep. | Publish-to-mirror delay and guard CPU at idle, with single arrivals, and in bursts. |
 | Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Attribute the local TCP tail to source claim, transport progress, and completion separately. Require ≥5% lower paired p95 on the target workload before a serving trial. |
-| G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. | Measure simultaneous reads on physical SSD, then check engine TTFT at matched offered load. The 31-key repeated runs and the 256-key holdout establish the local gain at queue depth one. |
+| G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. A concurrent delivery owns its destination until its bytes are verified. | Qualify an engine adapter that issues sparse G3 reads, then compare its TTFT and goodput at matched offered load. The SSD comparison now covers up to 16 simultaneous public deliveries. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |

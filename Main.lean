@@ -39,6 +39,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean generate-kv-read-tests <max-transfers> | dyno-lean check-generated-kv-read-tests <captures.json>" ++
   " | dyno-lean generate-kvcr-journal-tests | dyno-lean check-generated-kvcr-journal-tests <captures.json>" ++
   " | dyno-lean check-kvcr-guard-failover <receipt.json>" ++
+  " | dyno-lean check-kvcr-nvme-depth <receipt.json>" ++
   " | dyno-lean check-kvcr-peer-partial-claims <receipt.json>" ++
   " | dyno-lean generate-slot-tests <depth> | dyno-lean generate-slot-routing-tests <depth>"
 
@@ -113,6 +114,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.GeneratedKvcrJournal.checkBatch
   | ["check-kvcr-guard-failover", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrGuardFailover.check
+  | ["check-kvcr-nvme-depth", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrNvmeQueueDepth.check
   | ["check-kvcr-peer-partial-claims", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrPeerPartialClaims.checkNative
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap

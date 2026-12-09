@@ -292,6 +292,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-guard-layout-cache-screen.json",
         "kvcr-g3-sparse-read.json",
         "kvcr-g3-native-nvme.json",
+        "kvcr-g3-nvme-depth.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
         "kvcr-peer-single-piece-native-ucx.json",
@@ -420,6 +421,17 @@ def receipt_summary(path: Path) -> dict:
             summary["largerWorkingSet"] = {"keys": holdout["keys"], "deliveries": holdout["checkedDeliveries"],
                                            "completion": {arm: {q: holdout["summary"][arm]["deliverToCompletion_" + q]
                                                                 for q in ("p50", "p95")} for arm in ("AA", "AB")}}
+    if record.get("kind") == "kvcr-g3-nvme-concurrency":
+        summary.update(scope=record["scope"], verifiedDeliveries=record["verifiedDeliveries"],
+                       physicalReadBytes=record["physicalReadBytes"],
+                       depthRuns=[{"name": run["name"], "keys": run["keys"], "inFlight": run["queueDepth"],
+                                   "pairs": run["pairCount"],
+                                   "p50ChangePct": run["comparison"]["AB"]["p50"]["medianPairedPct"],
+                                   "p95ChangePct": run["comparison"]["AB"]["p95"]["medianPairedPct"],
+                                   "throughputChangePct": run["comparison"]["AB"]["verifiedBytesPerSecond"]["medianPairedPct"],
+                                   "stockThroughputDriftPct": run["comparison"]["AA"]["verifiedBytesPerSecond"]["medianPairedPct"]}
+                                  for run in record["crossovers"]],
+                       negativeControls=list(record["negativeControls"]))
     if record.get("kind") == "kvcr-peer-partial-claims-native-comparison":
         summary.update(leanVerdict=record["leanVerdict"]["status"], cases=record["leanVerdict"]["details"],
                        negativeControls=list(record["negativeControls"]))

@@ -7,6 +7,7 @@ import DynamoVerification.HandoffWake
 import DynamoVerification.HashLayout
 import DynamoVerification.KvcrJournalLayout
 import DynamoVerification.KvcrG3Slots
+import DynamoVerification.KvcrNvmeQueueDepth
 import DynamoVerification.KvcrPeerLayout
 import DynamoVerification.KvcrPeerPartialClaims
 import DynamoVerification.Lease
