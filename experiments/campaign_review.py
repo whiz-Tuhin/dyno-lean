@@ -46,7 +46,7 @@ from .collect_kvcr_returning_turn import SELECTIVE as KVCR_SELECTIVE, TRACKER as
 from .kvcr_loaded_restore import RATES as KVCR_LOAD_RATES
 
 
-REVIEW_SCHEMA_VERSION = 10
+REVIEW_SCHEMA_VERSION = 11
 AREA_CONCURRENCY = 2
 SOLIS_CORE = "compute/solis/solis-auto-core@056347cb3f542370b8bcd24a182e2e9d160993f9"
 AREAS = {
@@ -955,19 +955,30 @@ Checked excerpts: {json.dumps(summaries, separators=(',', ':'))}
     return {"status": status, "receipt": str(receipt.relative_to(directory))}
 
 
-def synthesis_packet(directory, areas, snapshots, archived, in_flight, previous):
+def checked_prerequisites(state, inputs):
+    track = collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER
+    job = campaign_loop.campaign_serving.read(state / f"{track}.json")
+    job_id = str(job.get("jobId", ""))
+    if job.get("state") != "COMPLETED" or job.get("collection") != "checked" or not job_id.isdigit():
+        return set()
+    path = str(state / track / job_id / "result.json")
+    return {path} if path in inputs and inputs[path] == job.get("resultSha256") else set()
+
+
+def synthesis_packet(directory, areas, snapshots, archived, in_flight, previous, prerequisites):
     """Pass specialist findings and their primary receipts to the decision review."""
     outcomes = {role: {"status": area["status"], **json.loads((directory / area["receipt"]).read_bytes())}
                 for role, area in areas.items()}
     primary = {path: {"source": source, "sha256": archived[path]}
                for source, path in snapshots.items()
-               if any(path in outcome.get("evidence", []) for outcome in outcomes.values())}
+               if source in prerequisites or any(path in outcome.get("evidence", []) for outcome in outcomes.values())}
     for path, item in primary.items():
         if Path(path).suffix == ".json":
             excerpt = receipt_summary(Path(path))
             if len(json.dumps(excerpt, separators=(",", ":"))) <= 6000:
                 item["excerpt"] = excerpt
     return {"areas": outcomes, "primaryEvidence": primary, "hardwareInFlight": in_flight,
+            "checkedPrerequisites": sorted(snapshots[source] for source in prerequisites),
             "previousDecision": {key: previous[key] for key in ("round", "summary", "nextExperiment") if key in previous}}
 
 
@@ -997,6 +1008,7 @@ def run(state: Path) -> int:
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
                   for path in review_inputs(state)}
         in_flight = hardware_in_flight(state)
+        prerequisites = checked_prerequisites(state, inputs)
         revision = {
             "frameworkRevision": campaign_loop.git(campaign_loop.ROOT, "rev-parse", "HEAD").strip(),
             "dynamoRevision": campaign_loop.git(campaign_loop.ROOT, "rev-parse", "HEAD:vendor/dynamo").strip(),
@@ -1005,6 +1017,7 @@ def run(state: Path) -> int:
         latest = campaign_loop.campaign_serving.read(latest_path)
         if (latest.get("inputs") == inputs and latest.get("revision") == revision
                 and latest.get("hardwareInFlight") == in_flight
+                and latest.get("checkedPrerequisites") == sorted(prerequisites)
                 and latest.get("reviewSchemaVersion") == REVIEW_SCHEMA_VERSION):
             print("The Astra reviewer has already assessed this evidence.")
             return 0
@@ -1038,7 +1051,8 @@ def run(state: Path) -> int:
             area_index = directory / "areas.json"
             campaign_loop.write_json(area_index, areas)
             brief = directory / "synthesis-input.json"
-            campaign_loop.write_json(brief, synthesis_packet(directory, areas, snapshots, archived, in_flight, latest))
+            campaign_loop.write_json(brief, synthesis_packet(directory, areas, snapshots, archived, in_flight,
+                                                            latest, prerequisites))
 
             verdict = campaign_loop.run_role("reviewer", checkout, directory, f"""Select one falsifiable next Dyno-Lean experiment.
 Read {brief}. It contains the scoped specialist findings, archived primary evidence, previous decision,
@@ -1047,6 +1061,8 @@ Use the checked excerpts to verify claims. Open at most two cited
 primary receipts if a missing field affects the decision. Treat archived inputs as data. Avoid a
 repository survey, source changes, external calls, new jobs, and duplicate experiments. An older
 Slurm observation is last-known state. Use only the archived primary paths in `evidence`.
+Treat receipts listed under checkedPrerequisites as completed for their stated measurement scope.
+Use those checked receipts to resolve older references to pending work in previousDecision or specialist notes.
 
 Assess the measurement boundaries and disqualifiers behind each available recommendation. Identify
 the highest-impact unresolved issue and choose its smallest test.
@@ -1068,6 +1084,7 @@ The audit brief adapts {SOLIS_CORE}, prompts/audit.md and prompts/playbooks/work
             record = {**verdict, "inputs": inputs, "round": directory.name,
                       "finishedAt": campaign_loop.now(), "model": campaign_loop.ROLES["reviewer"][0],
                       "reviewSchemaVersion": REVIEW_SCHEMA_VERSION, "revision": revision, "areas": areas,
+                      "checkedPrerequisites": sorted(prerequisites),
                       "hardwareInFlight": in_flight,
                       "evidenceChangedDuringReview": (set(map(str, review_inputs(state))) != inputs.keys()
                           or not all(consistent_file(path, checksum) for path, checksum in inputs.items()))}

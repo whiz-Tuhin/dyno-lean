@@ -64,6 +64,35 @@ class CampaignReviewRolesTest(unittest.TestCase):
         source = str(self.measured if source is None else source)
         return {**self.specification, "evidence": [self.archive_map(role, directory)[source]]}
 
+    def test_synthesis_sees_a_checked_prerequisite_even_when_specialists_do_not_cite_it(self):
+        track = campaign_review.collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER
+        job_id = "37"
+        payload = {"kind": track, "scope": "native GPU fixture", "bindingSha256": "a" * 64,
+                   "pairWitness": {"overlap": {"observedPendingPairs": 6}}}
+        receipt = self.write(self.state / track / job_id / "result.json", json.dumps(payload))
+        sha = hashlib.sha256(receipt.read_bytes()).hexdigest()
+        tracker = self.write(self.state / f"{track}.json", json.dumps({
+            "jobId": job_id, "state": "COMPLETED", "collection": "checked", "resultSha256": "stale",
+        }))
+        self.inputs[str(receipt)] = sha
+        self.enterContext(patch.object(campaign_review, "review_inputs", return_value=[Path(p) for p in self.inputs]))
+        self.assertEqual(campaign_review.checked_prerequisites(self.state, self.inputs), set())
+        tracker.write_text(tracker.read_text().replace("stale", sha))
+        self.write(self.state / "reviews" / "latest.json", '{"nextExperiment":"Wait for job 37."}')
+
+        def run_role(role, checkout, directory, instruction):
+            if role == "reviewer":
+                brief = json.loads((directory / "synthesis-input.json").read_text())
+                archived = self.archive_map(role, directory)[str(receipt)]
+                self.assertEqual(brief["checkedPrerequisites"], [archived])
+                self.assertEqual(brief["primaryEvidence"][archived]["excerpt"]["pairWitness"], payload["pairWitness"])
+                self.assertEqual(brief["previousDecision"]["nextExperiment"], "Wait for job 37.")
+                return self.result_for(role, checkout, directory, instruction, source=receipt)
+            return self.result_for(role, checkout, directory, instruction)
+
+        with patch.object(campaign_review.campaign_loop, "run_role", side_effect=run_role):
+            self.assertEqual(campaign_review.run(self.state), 0)
+
     def test_two_areas_can_run_concurrently_and_one_failure_keeps_a_receipt(self):
         both_active = Barrier(2, timeout=5)
         lock = Lock()
