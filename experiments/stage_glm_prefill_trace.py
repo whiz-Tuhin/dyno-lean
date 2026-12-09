@@ -25,6 +25,8 @@ LOGGER = "from tensorrt_llm.logger import logger\n"
 FORWARD = ("                outputs = forward(scheduled_requests, self.resource_manager,\n"
            "                                  new_tensors_device, cache_indirection_buffer)")
 SCHEDULED = "        return scheduled_batch, iter_stats"
+WORKSPACE_GATE = ("        scheduled_context_requests = self._cap_context_by_total_kv_len(\n"
+                  "            scheduled_context_requests)")
 RPC = "        local_request.bind_engine(result_handle)"
 SLOT_WAIT = "                ready.synchronize()\n                t0 = time.monotonic()"
 POOL_READ = "                nbytes = self._read(grant, dst)"
@@ -45,6 +47,13 @@ PATCHES = {
                               "                            startedNs=lookup_started, timestampNs=monotonic_ns(),\n"
                               "                            grantedBlocks=int(grant.n) if grant else 0)")),
     EXECUTOR: ((LOGGER, LOGGER + TRACE_IMPORT),
+               (WORKSPACE_GATE, "        workspace_candidates = (scheduled_context_requests\n"
+                                "                                if scheduled_context_requests and "
+                                "dyno_trace.workspace_sample(self) else None)\n"
+                                + WORKSPACE_GATE + "\n"
+                                "        if workspace_candidates is not None:\n"
+                                "            dyno_trace.workspace(self, workspace_candidates, scheduled_context_requests,\n"
+                                "                                 scheduler_output.generation_requests)"),
                (SCHEDULED, "        if dyno_trace.ENABLED:\n"
                            "            dyno_trace.scheduled(self, scheduled_batch)\n" + SCHEDULED),
                (FORWARD, "                if dyno_trace.ENABLED:\n"

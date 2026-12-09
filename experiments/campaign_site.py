@@ -421,6 +421,8 @@ def snapshot(state: Path) -> dict:
         packet = read(campaign_dashboard.RESULTS / packet_receipt)
         if packet.get("matchedServingAndWorkload") and len(packet.get("renderedRecipes", {})) == 4:
             probe_status = " · all four c640 diagnostic and stock recipes rendered, live capture pending"
+            if packet.get("workspaceFixtureVerdict") == "prefill_workspace_policy_checked":
+                probe_status += " · compute-budget and workspace-gate probe checked in the CPU fixture"
             hardware_checks.append({"title": "GLM c640 matched capture packet",
                                     "status": "12-node recipes rendered with the archived SRT revision · allocation pending",
                                     "state": "COMPLETED", "collection": "checked", **recorded_receipt(packet_receipt)})

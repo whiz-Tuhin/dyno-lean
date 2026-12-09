@@ -62,5 +62,6 @@
   },
   "rendererSourceRevision": "e2b674a7c3b1b0d01cef607fdeff823a06253b58",
   "schemaVersion": 1,
-  "sourceRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd"
+  "sourceRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
+  "workspaceFixtureVerdict": "prefill_workspace_policy_checked"
 }

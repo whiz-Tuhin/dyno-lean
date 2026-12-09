@@ -87,12 +87,12 @@ def fixture(overlay, lean):
         profiles = [(host, path)]
         write_fixture(path, markers)
         gpu, coverage = collect(profiles, markers)
-        positive = verify(lean, gpu, gpu=True)
+        positive = verify(lean, gpu, kind="prefill-gpu-timing")
         if (coverage["joined"] != 2 or positive["details"]["graphLaunches"] != 1
                 or positive["details"]["kernelBeganBeforeApiReturn"] != 1):
             raise ValueError("fixture lost a graph or asynchronous eager launch")
         bad = {**gpu[0], "kernelStartNs": gpu[0]["apiStartNs"] - 1}
-        rejected = verify(lean, [bad], "rejected", gpu=True)
+        rejected = verify(lean, [bad], "rejected", kind="prefill-gpu-timing")
         controls = {}
         for label, statements in (
             ("profiler_identity_mismatch", ("UPDATE NVTX_EVENTS SET globalTid=globalTid+1 WHERE start=1000",)),
@@ -125,8 +125,8 @@ def archive(sqlite_path, lean):
     if not measured or graph is None:
         raise ValueError("archive lacks the NVTX and real graph controls")
     return {"sha256": digest(sqlite_path), "nativeScanMarkers": len(cub), "joinedNativeScanMarkers": len(measured),
-            "nativeMarkerLeanVerdict": verify(lean, measured, gpu=True),
-            "realGraphApiWithConstructedRangeLeanVerdict": verify(lean, [graph], gpu=True)}
+            "nativeMarkerLeanVerdict": verify(lean, measured, kind="prefill-gpu-timing"),
+            "realGraphApiWithConstructedRangeLeanVerdict": verify(lean, [graph], kind="prefill-gpu-timing")}
 
 
 def main():

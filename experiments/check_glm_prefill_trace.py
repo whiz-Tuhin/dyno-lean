@@ -32,10 +32,40 @@ def read_events(paths):
                     yield json.JSONDecoder().raw_decode(line.split(MARKER, 1)[1])[0]
 
 
-def join(events, expected_requests=None, *, marker_identities=None):
+def workspace_samples(windows, rpc, expected_requests):
+    rows = []
+    coverage = Counter()
+    for (scope, *_), observations in windows.items():
+        budgets = observations["workspace"]
+        forwards = observations["workspaceForward"]
+        if len(budgets) != 1:
+            coverage["missingOrAmbiguousWorkspace"] += 1
+            continue
+        sample = budgets[0]
+        client_ids = {row["clientId"] for row in sample["candidates"] if row["clientId"] is not None}
+        matched = {servers[0] for client in client_ids
+                   if len(servers := rpc[(scope, client)]) == 1 and servers[0] in expected_requests}
+        if not matched:
+            coverage["noMeasuredRequest"] += 1
+            continue
+        issued = None
+        if len(forwards) == 1 and sample["timestampNs"] <= forwards[0]["timestampNs"]:
+            issued = forwards[0]["issued"]
+            if sorted(issued) != sorted(sample["admitted"]):
+                coverage["changedForward"] += 1
+        else:
+            coverage["unjoinedForward"] += 1
+        coverage["rankSamplesWithMeasuredRequest"] += 1
+        rows.append({key: sample[key] for key in (
+            "workspaceCap", "tokenBudget", "generationEstimate", "candidates", "admitted")} | {"issued": issued})
+    return rows, dict(coverage)
+
+
+def join(events, expected_requests=None, *, marker_identities=None, workspace_rows=None):
     sequence_by_process = defaultdict(set)
     rpc = defaultdict(list)
     rank_requests = defaultdict(lambda: defaultdict(list))
+    windows = defaultdict(lambda: defaultdict(list))
     event_counts = Counter()
     for row in events:
         scope = row["scope"]
@@ -48,6 +78,8 @@ def join(events, expected_requests=None, *, marker_identities=None):
         event_counts[event] += 1
         if event == "rpc":
             rpc[(scope, row["clientId"])].append(row["requestId"])
+        if workspace_rows is not None and event in ("workspace", "workspaceForward"):
+            windows[(*process, row["rank"], row["iteration"])][event].append(row)
         if event in ("poolLoad", "poolPolled"):
             rank_requests[(*process, row["rank"], row["nativeId"])][event].append(row)
         elif event in ("scheduled", "forward"):
@@ -100,14 +132,17 @@ def join(events, expected_requests=None, *, marker_identities=None):
             "publishedNs": load["timestampNs"], "polledNs": poll["timestampNs"],
             "scheduledNs": schedule["timestampNs"], "forwardNs": forward["timestampNs"],
         })
-    return accepted, {"events": dict(event_counts), "rankLoadCoverage": dict(reasons), "joinedRequests": len(seen_requests),
-                      "nvtxMarkers": len(profiled_markers),
-                      "expectedRequestsWithoutJoinedLoad": (len(expected_requests - seen_requests)
-                                                             if expected_requests is not None else None)}
+    summary = {"events": dict(event_counts), "rankLoadCoverage": dict(reasons), "joinedRequests": len(seen_requests),
+               "nvtxMarkers": len(profiled_markers),
+               "expectedRequestsWithoutJoinedLoad": (len(expected_requests - seen_requests)
+                                                      if expected_requests is not None else None)}
+    if workspace_rows is not None:
+        rows, summary["workspaceCoverage"] = workspace_samples(windows, rpc, expected_requests or set())
+        workspace_rows.extend(rows)
+    return accepted, summary
 
 
-def verify(lean, rows, expected="accepted", *, gpu=False):
-    kind = "prefill-gpu-timing" if gpu else "prefill-pool-timing"
+def verify(lean, rows, expected="accepted", *, kind="prefill-pool-timing"):
     with tempfile.TemporaryDirectory(prefix="dyno-glm-prefill-") as directory:
         capture = Path(directory) / "prefill.json"
         capture.write_bytes(json_bytes({"schemaVersion": 1, "kind": kind, "rows": rows}))
@@ -144,14 +179,18 @@ def main():
             or len(ids) != len(set(ids))):
         raise ValueError("expected nonempty and unique Dynamo server IDs")
     markers = {}
-    rows, summary = join(read_events(args.logs), set(ids), marker_identities=markers)
+    workspace_rows = []
+    rows, summary = join(read_events(args.logs), set(ids), marker_identities=markers, workspace_rows=workspace_rows)
     gpu = {}
     if args.nsys:
         captured, coverage = collect(args.nsys, markers)
-        gpu = {"profilerCoverage": coverage, "gpuLeanVerdict": verify(args.lean, captured, gpu=True) if captured else None,
+        gpu = {"profilerCoverage": coverage,
+               "gpuLeanVerdict": verify(args.lean, captured, kind="prefill-gpu-timing") if captured else None,
                "nsightExportsSha256": [digest(path) for _, path in args.nsys]}
     args.output.write_bytes(json_bytes({"schemaVersion": 1, "kind": "glm-prefill-pool-timing", **summary,
                                         "leanVerdict": verify(args.lean, rows) if rows else None,
+                                        "workspaceLeanVerdict": (verify(args.lean, workspace_rows, kind="prefill-workspace")
+                                                                 if workspace_rows else None),
                                         **gpu, "logsSha256": [digest(path) for path in args.logs],
                                         "serverIdsSha256": sha256(args.server_ids.read_bytes())}))
 

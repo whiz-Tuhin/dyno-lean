@@ -17,6 +17,7 @@ SCOPE = os.environ.get("DYNO_LEAN_GLM_TRACE_SCOPE")
 ENABLED = os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" and bool(SCOPE)
 NVTX = ENABLED and os.environ.get("DYNO_LEAN_GLM_PREFILL_NVTX") == "1"
 STRIDE = 8
+WORKSPACE_STRIDE = 64
 EVENT_LIMIT = 100_000
 _lock = Lock()
 _pid = None
@@ -65,9 +66,35 @@ def scheduled(executor, batch):
              timestampNs=monotonic_ns(), requests=rows)
 
 
+def workspace_sample(executor):
+    return ENABLED and not executor.is_warmup and executor.iter_counter % WORKSPACE_STRIDE == 0
+
+
+def workspace(executor, candidates, admitted, generation):
+    # Read the native workspace gate while the dropped chunks still carry their prior size.
+    contexts = [
+        {"nativeId": int(req.request_id), "clientId": int(req.py_client_id) if req.py_client_id is not None else None,
+         "attended": executor._context_attended_kv_len(req),
+         "estimatedCompute": executor._compute_scheduled_tokens([req], [])}
+        for req in candidates
+    ]
+    emit("workspace", rank=executor.global_rank, iteration=executor.iter_counter,
+         timestampNs=monotonic_ns(), workspaceCap=executor._get_ctx_mla_kv_len_cap(),
+         tokenBudget=executor.max_num_tokens, generationEstimate=executor._compute_scheduled_tokens([], generation),
+         candidates=contexts, admitted=[int(req.request_id) for req in admitted])
+
+
 @contextmanager
 def forward(executor, batch):
-    if not (rows := context_rows(batch)):
+    rows = context_rows(batch)
+    sampled_workspace = bool(batch.context_requests) and workspace_sample(executor)
+    if not rows and not sampled_workspace:
+        yield
+        return
+    if sampled_workspace:
+        emit("workspaceForward", rank=executor.global_rank, iteration=executor.iter_counter,
+             timestampNs=monotonic_ns(), issued=[int(req.request_id) for req in batch.context_requests])
+    if not rows:
         yield
         return
     marker = None

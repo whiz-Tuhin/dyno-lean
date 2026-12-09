@@ -21,6 +21,7 @@ import DynamoVerification.Projection
 import DynamoVerification.QualityControls
 import DynamoVerification.ResidencyAudit
 import DynamoVerification.ResourceFloor
+import DynamoVerification.PrefillWorkspace
 import DynamoVerification.RouteCalibration
 import DynamoVerification.SessionRouting
 import DynamoVerification.ServingTraceTail
@@ -127,6 +128,18 @@ def checkServingTraceTail (input : Json) : Verdict :=
       ⟨.inconclusive, "no_joined_serving_trace", ServingTraceTail.summarize measurements, none⟩
     else
       ⟨.accepted, "serving_trace_tail_checked", ServingTraceTail.summarize measurements, none⟩
+
+def checkPrefillWorkspace (input : Json) : Verdict :=
+  let decoded : Except String (List PrefillWorkspace.Sample) := do
+    header input "prefill-workspace"
+    field input "rows"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok samples =>
+    if samples.isEmpty || !(samples.all PrefillWorkspace.valid) then
+      ⟨.rejected, "prefill_workspace_admission_mismatch", [], none⟩
+    else
+      ⟨.accepted, "prefill_workspace_policy_checked", PrefillWorkspace.summarize samples, none⟩
 
 def checkDecodeWaitAudit (input : Json) : Verdict :=
   let decoded : Except String (String × List DecodeWaitAudit.Row) := do

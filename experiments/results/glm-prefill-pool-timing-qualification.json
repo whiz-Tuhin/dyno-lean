@@ -63,7 +63,7 @@
     "status": "accepted"
   },
   "nvtxMarkers": 0,
-  "overlayManifestSha256": "46ace88f0977cfb2cf75e067590aa9a34fb77736d357e40f72498a8c1d79699f",
+  "overlayManifestSha256": "b08a5c3d7e074f3b74161895422c997b12cdc2c820a47944320117aed5684140",
   "rankLoadCoverage": {
     "failedOrEmptyRead": 1,
     "recordedNativeLoads": 3
@@ -72,5 +72,41 @@
   "scope": "pinned pool start, drain and poll methods with CPU stand-ins",
   "unrelatedLedgerRejected": true,
   "unrelatedWorkerRejected": true,
+  "workspace": {
+    "overCapAdmissionControl": "prefill_workspace_admission_mismatch",
+    "unrelatedLedgerRejected": true,
+    "workspaceCoverage": {
+      "rankSamplesWithMeasuredRequest": 3,
+      "unjoinedForward": 1
+    },
+    "workspaceLeanVerdict": {
+      "details": {
+        "deferredContexts": 2,
+        "matchedForwardAttendedKvTokens": {
+          "maxTokens": 155006,
+          "p50Tokens": 68736,
+          "p90Tokens": 155006
+        },
+        "matchedForwardComputeEstimateTokens": {
+          "maxTokens": 7550,
+          "p50Tokens": 3200,
+          "p90Tokens": 7550
+        },
+        "matchedForwardsAtOrAbove90PercentEstimatedComputeBudget": 1,
+        "rankSamples": 3,
+        "samplesWithMatchingForward": 2,
+        "samplesWithWorkspaceCap": 2,
+        "samplesWithWorkspaceDeferrals": 2,
+        "workspaceCaps": [
+          0,
+          100000
+        ]
+      },
+      "reason": "prefill_workspace_policy_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
   "wrongForwardRankRejected": true
 }

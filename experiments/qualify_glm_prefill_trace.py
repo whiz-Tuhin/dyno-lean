@@ -15,7 +15,7 @@ from types import ModuleType, SimpleNamespace as NS
 
 from dynosim.capture import json_bytes, sha256
 from .check_glm_prefill_trace import MARKER, ROOT, join, verify
-from .stage_glm_prefill_trace import ADAPTER, PROBE
+from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, PROBE
 
 
 def clock():
@@ -76,7 +76,7 @@ def drive(pool_class, probe, rpc, source_clock, native, client, *, early_schedul
     pool._read = read
     rpc.rpc(f"server-{client}", client, {})
     batch = NS(context_requests=[NS(request_id=native, py_client_id=client, is_first_context_chunk=True, is_dummy=False)])
-    executor = NS(global_rank=0, iter_counter=native)
+    executor = NS(global_rank=0, iter_counter=native, is_warmup=True)
     pool.start_load(native, NS(started=False, deadline=1000, lease=1, n=1), [0],
                     ready=NS(synchronize=source_clock.monotonic_ns))
     pool._put_load(1, None)
@@ -89,6 +89,61 @@ def drive(pool_class, probe, rpc, source_clock, native, client, *, early_schedul
         probe.scheduled(executor, batch)
     with probe.forward(executor, batch):
         source_clock.monotonic_ns()
+
+
+def workspace_control(path, worker, rpc, events, lean):
+    """Run the exact staged workspace boundary and pinned budget helpers."""
+    cls = next(node for node in ast.parse(path.read_bytes()).body
+               if isinstance(node, ast.ClassDef) and node.name == "PyExecutor")
+    names = {"_compute_scheduled_tokens", "_context_attended_kv_len", "_cap_context_by_total_kv_len",
+             "_warn_if_ctx_mla_kv_len_cap_degenerate", "_get_ctx_mla_kv_len_cap"}
+    methods = [node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    scope = {"logger": NS(debug=lambda _: None, warning=lambda _: None)}
+    exec(compile(ast.Module(body=methods, type_ignores=[]), path, "exec"), scope)
+    executor_type = type("Executor", (), {name: scope[name] for name in names})
+
+    schedule = next(node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name == "_schedule")
+    index = next(i for i, node in enumerate(schedule.body) if isinstance(node, ast.Assign)
+                 and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "workspace_candidates")
+    boundary = compile(ast.Module(body=schedule.body[index:index + 3], type_ignores=[]), path, "exec")
+    client_ids = {"server-201", "server-202"}
+    contexts = [NS(request_id=i, py_client_id=client, is_dummy=False, is_first_context_chunk=True,
+                   context_current_position=cached, estimated_reusable_tokens=cached, orig_prompt_len=cached + chunk,
+                   context_remaining_length=chunk, context_chunk_size=chunk)
+                for i, client, cached, chunk in ((550, 201, 65536, 3200), (551, 202, 81920, 4350))]
+    rpc.rpc("server-201", 201, {})
+    rpc.rpc("server-202", 202, {})
+    for iteration, cap, admitted in ((64, None, contexts), (128, 100000, contexts[:1]), (192, 0, contexts[:1])):
+        executor = executor_type()
+        executor.global_rank, executor.iter_counter, executor.is_warmup = 0, iteration, False
+        executor.max_num_tokens, executor.max_seq_len = 8192, 1048576
+        executor.kv_cache_manager = NS(fp8_ctx_mla_kv_len_cap=cap)
+        expected = {"self": executor, "dyno_trace": worker, "scheduled_context_requests": contexts,
+                    "scheduler_output": NS(generation_requests=[])}
+        exec(boundary, expected)
+        if expected["scheduled_context_requests"] != admitted:
+            raise ValueError("instrumented schedule changed native guard admission")
+        # Keep the zero-cap sample as a valid decision without an observed forward.
+        if cap != 0:
+            with worker.forward(executor, NS(context_requests=admitted)):
+                pass
+
+    rows = []
+    _, summary = join(events, client_ids, workspace_rows=rows)
+    verdict = verify(lean, rows, kind="prefill-workspace")
+    details = verdict["details"]
+    if (details["rankSamples"] != 3 or details["samplesWithWorkspaceDeferrals"] != 2
+            or details["samplesWithMatchingForward"] != 2
+            or details["matchedForwardsAtOrAbove90PercentEstimatedComputeBudget"] != 1):
+        raise ValueError("workspace fixture confused forward engagement, compute budget, and workspace deferrals")
+    bad = [{**rows[1], "admitted": [550, 551]}]
+    rejected = verify(lean, bad, "rejected", kind="prefill-workspace")
+    foreign = []
+    join(events, {"other-run-offer"}, workspace_rows=foreign)
+    if foreign:
+        raise ValueError("workspace fixture joined the wrong request population")
+    return {"workspaceCoverage": summary["workspaceCoverage"], "workspaceLeanVerdict": verdict,
+            "overCapAdmissionControl": rejected["reason"], "unrelatedLedgerRejected": True}
 
 
 def qualify(overlay, lean):
@@ -123,11 +178,13 @@ def qualify(overlay, lean):
     if wrong_scope or no_ledger or len(crossed) != 1:
         raise ValueError("fixture accepted a different worker, execution rank or benchmark ledger")
     rejected = verify(lean, impossible, "rejected")
+    workspace = workspace_control(overlay / EXECUTOR, worker, rpc, events, lean)
     return {"kind": "glm-prefill-pool-timing-qualification", "schemaVersion": 1,
             "scope": "pinned pool start, drain and poll methods with CPU stand-ins", **summary,
             "leanVerdict": verdict, "unrelatedWorkerRejected": True, "unrelatedLedgerRejected": True,
             "wrongForwardRankRejected": True,
             "invertedSlotFenceControl": rejected["reason"],
+            "workspace": workspace,
             "overlayManifestSha256": sha256((overlay / "manifest.json").read_bytes())}
 
 

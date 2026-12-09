@@ -326,7 +326,10 @@ def receipt_summary(path: Path) -> dict:
     summary = {key: record[key] for key in SUMMARY_FIELDS if key in record}
     if record.get("kind") == "glm-c640-capture-packet-qualification":
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
+                       workspaceFixtureVerdict=record.get("workspaceFixtureVerdict"),
                        matchedServingAndWorkload=record.get("matchedServingAndWorkload"))
+    if record.get("kind") == "glm-prefill-pool-timing-qualification":
+        summary["workspaceFixture"] = record.get("workspace")
     if record.get("kind") == "glm53-c640-serving-trace-tail":
         summary["prefillPlacementCoverage"] = record.get("prefillPlacementCoverage")
         summary["longPromptPrefillHeadroom"] = record["leanVerdict"]["details"].get("longPromptPrefillHeadroom")
