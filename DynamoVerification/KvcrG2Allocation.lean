@@ -95,4 +95,36 @@ def check (input : Json) : Verdict :=
     else
       ⟨.accepted, "kvcr_g2_allocation_matches", [("casesPerArm", toJson shapes.length)], some 1⟩
 
+structure PressureAllocation where
+  freeBefore : Nat
+  locations : List Location
+  evictions : List Nat
+  waiting : Bool
+  deriving DecidableEq, FromJson
+
+structure PressureReplay where
+  headroom : List PressureAllocation
+  steadyEviction : List PressureAllocation
+  deriving FromJson
+
+private def expectedPressure (capacity : Nat) (index : Nat) : PressureAllocation :=
+  ⟨capacity - index, [⟨"", index % capacity⟩],
+    if index < capacity then [] else [index - capacity + 1], false⟩
+
+/-- Checked fixtures issue 192 new keys in order. The free-slot run starts
+with 192 slots. The other starts with 32 FIFO slots and continues until it
+has evicted the oldest key 160 times. The vLLM adapter uses an empty label. -/
+def checkPressure (input : Json) : Verdict :=
+  match fromJson? input with
+  | .error message => invalidInput message
+  | .ok (record : PressureReplay) =>
+    let indexes := List.range 192
+    if record.headroom != indexes.map (expectedPressure 192) then
+      ⟨.rejected, "kvcr_vllm_headroom_differs", [], some 0⟩
+    else if record.steadyEviction != indexes.map (expectedPressure 32) then
+      ⟨.rejected, "kvcr_vllm_eviction_differs", [], some 0⟩
+    else
+      ⟨.accepted, "kvcr_vllm_pressure_matches",
+        [("checkedAllocations", toJson (384 : Nat)), ("checkedEvictions", toJson (160 : Nat))], some 1⟩
+
 end DynamoVerification.KvcrG2Allocation

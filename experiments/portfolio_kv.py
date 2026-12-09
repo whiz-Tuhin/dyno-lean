@@ -14,7 +14,7 @@ import sys
 import tempfile
 from typing import Any
 
-from . import generated_kvcr_journal, kvcr_g2_single_slot
+from . import generated_kvcr_journal, kvcr_g2_single_slot, kvcr_vllm_deposit_pressure
 
 
 def _result(status: str, scope: str, summary: str, metrics: dict, sources: list[str], revisions: dict):
@@ -185,6 +185,50 @@ def _kvcr_g2_check(root: Path) -> dict:
     return {"status": "completed", "casesPerArm": counts}
 
 
+def _kvcr_vllm_pressure_check(root: Path) -> dict:
+    lean = root / ".lake/build/bin/dyno-lean"
+    if not lean.is_file():
+        return {"status": "unavailable", "reason": "Lean checker is missing"}
+    results = root / "experiments/results"
+    try:
+        receipt = json.loads((results / "kvcr-vllm-deposit-pressure.json").read_bytes())
+        archive = (results / "kvcr-vllm-deposit-pressure-raw.json.gz").read_bytes()
+        if (receipt["kind"] != "kvcr-vllm-deposit-pressure" or hashlib.sha256(archive).hexdigest() != receipt["rawSha256"]
+                or receipt["adapter"]["sha256"] != kvcr_vllm_deposit_pressure.VLLM_SHA256):
+            raise ValueError("KVCR vLLM pressure archive changed")
+        raw = json.loads(gzip.decompress(archive))
+        if set(raw["pressure"]) != {"primary", "repeat"}:
+            raise ValueError("KVCR vLLM pressure crossover missing")
+        allocations = evictions = 0
+        with tempfile.TemporaryDirectory(prefix="dyno-lean-portfolio-vllm-pressure-") as directory:
+            replay = Path(directory) / "pressure.json"
+            for name, trial in raw["pressure"].items():
+                if trial["sources"] != receipt["sources"] or trial["adapter"] != receipt["adapter"]:
+                    raise ValueError("KVCR vLLM comparison did not use the sealed source")
+                crossover = receipt["crossovers"][name]
+                if (trial["cpus"] != crossover["cpus"] or set(trial["witnesses"]) != {"stock", "candidate"}
+                        or any(len(pairs) != crossover["pairsPerGroup"] for pairs in trial["runs"].values())):
+                    raise ValueError("KVCR vLLM topology, arm or pair count changed")
+                summaries = {k: kvcr_vllm_deposit_pressure.summarize(v, trial["keysPerBatch"])
+                             for k, v in trial["runs"].items()}
+                if summaries != crossover["summary"]:
+                    raise ValueError("KVCR vLLM summaries disagree with raw timings")
+                for witness in trial["witnesses"].values():
+                    replay.write_text(json.dumps(witness["observations"]))
+                    checked = subprocess.run([str(lean), "check-kvcr-vllm-pressure", str(replay)],
+                                             capture_output=True, check=True, timeout=10)
+                    verdict = json.loads(checked.stdout)
+                    if verdict["status"] != "accepted" or verdict != witness["leanVerdict"]:
+                        raise ValueError("KVCR vLLM pressure verdict changed")
+                    allocations += verdict["details"]["checkedAllocations"]
+                    evictions += verdict["details"]["checkedEvictions"]
+        if (allocations, evictions) != (receipt["checkedAllocations"], receipt["checkedEvictions"]):
+            raise ValueError("KVCR vLLM pressure witness totals changed")
+    except (OSError, EOFError, KeyError, TypeError, ValueError, ZeroDivisionError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": str(error)}
+    return {"status": "completed", "checkedAllocations": allocations, "checkedEvictions": evictions}
+
+
 def run_kvcr(workspace: Path) -> dict[str, Any]:
     """Run Mocker KVCR ownership replays and the native journal witness when available."""
     root = _project_root(workspace)
@@ -281,6 +325,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     g2_allocation = _kvcr_g2_check(root)
     if g2_allocation["status"] == "failed":
         failures.append("Archived KVCR G2 allocation comparison failed")
+    vllm_pressure = _kvcr_vllm_pressure_check(root)
+    if vllm_pressure["status"] == "failed":
+        failures.append("Archived KVCR vLLM pressure comparison failed")
     completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
     metrics = {
         "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
@@ -298,6 +345,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "checked_nvme_depth_archive": nvme,
         "native_guard_wake": wake,
         "checked_g2_allocation_archive": g2_allocation,
+        "checked_vllm_pressure_archive": vllm_pressure,
         "test_failures": failures,
     }
     return _result(

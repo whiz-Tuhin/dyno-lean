@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-vllm-deposit-pressure",
+  "scope": "Pinned vLLM v0.35.0 store methods with native KVCR and same-host NIXL UCX. Fixture supplies the scheduler jobs, FIFO cache policy, and synthetic data. No model or GPU-serving result.",
+  "sources": {
+    "stock": {
+      "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+      "allocatorSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1"
+    },
+    "candidate": {
+      "revision": "7ed345999f35b1bdbf3907c3feececd34bd06436",
+      "allocatorSha256": "23de9ef598deda82059e4847ac1666db6e89df53fa6d206160b359b72ffb0bee"
+    }
+  },
+  "adapter": {
+    "source": "https://raw.githubusercontent.com/vllm-project/vllm/v0.35.0/vllm/v1/kv_offload/tiering/kvcr/manager.py",
+    "sha256": "25e83867c46121b09d0aef7ad90a05c14b741ebd0eaa89a6cfa159ca169915bb",
+    "methods": [
+      "submit_store",
+      "_make_descriptor",
+      "get_finished_jobs",
+      "_poll_finished_jobs",
+      "_align_sequence"
+    ]
+  },
+  "capacity": {
+    "headroom": 192,
+    "steadyEviction": 32
+  },
+  "keysPerBatch": 16,
+  "slotBytes": 65536,
+  "checkedAllocations": 1536,
+  "checkedEvictions": 640,
+  "verifiedDepositsInTimingTrialsIncludingWarmup": 24576,
+  "crossovers": {
+    "primary": {
+      "cpus": [
+        20,
+        21
+      ],
+      "pairsPerGroup": 8,
+      "summary": {
+        "comparison": {
+          "headroom": {
+            "submitCallerCpuNs": {
+              "stock": 7278.40625,
+              "candidate": 5728.96875,
+              "pairedPercent": -22.68299834798107,
+              "fasterPairs": 8
+            },
+            "completionWallNs": {
+              "stock": 38312.546875,
+              "candidate": 36902.15625,
+              "pairedPercent": -4.87544229287894,
+              "fasterPairs": 7
+            }
+          },
+          "steadyEviction": {
+            "submitCallerCpuNs": {
+              "stock": 18406.46875,
+              "candidate": 18657.4375,
+              "pairedPercent": 1.0570083107212302,
+              "fasterPairs": 1
+            },
+            "completionWallNs": {
+              "stock": 45739.625,
+              "candidate": 44692.453125,
+              "pairedPercent": -2.1848149572686437,
+              "fasterPairs": 5
+            }
+          }
+        },
+        "stockControl": {
+          "headroom": {
+            "submitCallerCpuNs": {
+              "stock": 6935.75,
+              "candidate": 7181.65625,
+              "pairedPercent": 3.2184102738040066,
+              "fasterPairs": 3
+            },
+            "completionWallNs": {
+              "stock": 38300.984375,
+              "candidate": 38208.421875,
+              "pairedPercent": 0.5694907489763867,
+              "fasterPairs": 3
+            }
+          },
+          "steadyEviction": {
+            "submitCallerCpuNs": {
+              "stock": 18267.328125,
+              "candidate": 18342.609375,
+              "pairedPercent": 1.1545627535040959,
+              "fasterPairs": 2
+            },
+            "completionWallNs": {
+              "stock": 43837.96875,
+              "candidate": 44484.09375,
+              "pairedPercent": 0.9169307055578613,
+              "fasterPairs": 3
+            }
+          }
+        }
+      }
+    },
+    "repeat": {
+      "cpus": [
+        17,
+        18
+      ],
+      "pairsPerGroup": 8,
+      "summary": {
+        "comparison": {
+          "headroom": {
+            "submitCallerCpuNs": {
+              "stock": 7329.921875,
+              "candidate": 5407.921875,
+              "pairedPercent": -26.17173915206274,
+              "fasterPairs": 8
+            },
+            "completionWallNs": {
+              "stock": 38937.328125,
+              "candidate": 36718.6875,
+              "pairedPercent": -5.890541447503905,
+              "fasterPairs": 7
+            }
+          },
+          "steadyEviction": {
+            "submitCallerCpuNs": {
+              "stock": 18404.28125,
+              "candidate": 18550.9375,
+              "pairedPercent": 0.8270266155805173,
+              "fasterPairs": 1
+            },
+            "completionWallNs": {
+              "stock": 44487.21875,
+              "candidate": 46423.6875,
+              "pairedPercent": -0.46166294276946407,
+              "fasterPairs": 5
+            }
+          }
+        },
+        "stockControl": {
+          "headroom": {
+            "submitCallerCpuNs": {
+              "stock": 7169.46875,
+              "candidate": 7168.140625,
+              "pairedPercent": 0.2229990347429156,
+              "fasterPairs": 4
+            },
+            "completionWallNs": {
+              "stock": 38769.46875,
+              "candidate": 38321.9375,
+              "pairedPercent": 0.7789261434537287,
+              "fasterPairs": 3
+            }
+          },
+          "steadyEviction": {
+            "submitCallerCpuNs": {
+              "stock": 18673.046875,
+              "candidate": 18525.15625,
+              "pairedPercent": 0.4316424501887073,
+              "fasterPairs": 3
+            },
+            "completionWallNs": {
+              "stock": 46533.671875,
+              "candidate": 44904.65625,
+              "pairedPercent": -0.24873948260158985,
+              "fasterPairs": 4
+            }
+          }
+        }
+      }
+    }
+  },
+  "rejectedPoolNameReuse": {
+    "sources": {
+      "stock": {
+        "revision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+        "allocatorSha256": "ca5c40f8b6017d27a3d3599d5a6fb94ac88f67056afbbde51b8819d081476cb1"
+      },
+      "candidate": {
+        "revision": "83db4bd5a207a523aa7bd73e6036d7292178b484",
+        "allocatorSha256": "2d018ca3a64075332cf775248669c7dad92b6507678cbf638fbf3179587698ee"
+      }
+    },
+    "status": "shelved",
+    "mixedPoolCallerCpuPercent": {
+      "primary": 4.989899833924993,
+      "repeat": 3.2139201901355663
+    },
+    "stockControlMixedPoolCallerCpuPercent": {
+      "primary": 0.14888889262558713,
+      "repeat": -0.03592966003773679
+    }
+  },
+  "rawArchive": "kvcr-vllm-deposit-pressure-raw.json.gz",
+  "rawSha256": "85dc42c10cc63692dcfbde7a5f8bb627aaf35eb227f98f7d4f82d51e42a8f4c0"
+}

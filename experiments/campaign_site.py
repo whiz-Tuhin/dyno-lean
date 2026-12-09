@@ -142,6 +142,22 @@ def kvcr_failover_snapshot() -> dict | None:
                                   f"{repeat['bare'][wall]['pairedPercent']:+.1f}%. "
                                   "128 keys per batch, free G2 slots. Serving remains unmeasured.",
                           **recorded_receipt(g2_name)})
+    pressure_name = "kvcr-vllm-deposit-pressure.json"
+    pressure = campaign_dashboard.read_json(campaign_dashboard.RESULTS / pressure_name)
+    if (pressure.get("kind") == "kvcr-vllm-deposit-pressure" and pressure.get("checkedAllocations") == 1536
+            and set(pressure.get("crossovers", {})) == {"primary", "repeat"}):
+        primary, repeat = (pressure["crossovers"][name]["summary"]["comparison"] for name in ("primary", "repeat"))
+        cpu = "submitCallerCpuNs"
+        wall = "completionWallNs"
+        measured = primary["headroom"][cpu]
+        followups.append({"title": "vLLM KVCR store under cache pressure", "stage": "Store caller CPU with free slots",
+                          "unit": "µs", "stock": measured["stock"] / 1000,
+                          "candidate": measured["candidate"] / 1000, "change": measured["pairedPercent"],
+                          "note": f"With free slots, repeat {repeat['headroom'][cpu]['pairedPercent']:+.1f}% caller CPU and "
+                                  f"{repeat['headroom'][wall]['pairedPercent']:+.1f}% completion. "
+                                  f"At steady eviction, caller CPU {primary['steadyEviction'][cpu]['pairedPercent']:+.1f}% and "
+                                  f"{repeat['steadyEviction'][cpu]['pairedPercent']:+.1f}%. Local native store fixture.",
+                          **recorded_receipt(pressure_name)})
     adoption_name = "kvcr-guard-failover-layout-cache.json"
     adoption = campaign_dashboard.read_json(campaign_dashboard.RESULTS / adoption_name)
     if adoption.get("leanVerdict", {}).get("status") == "accepted":

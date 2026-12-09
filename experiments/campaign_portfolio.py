@@ -89,6 +89,8 @@ def check_digest(track: str) -> str:
                        "experiments/kvcr_peer_partial_claims.py", "DynamoVerification/KvcrPeerPartialClaims.lean",
                        "DynamoVerification/KvcrG2Allocation.lean", "experiments/kvcr_g2_single_slot.py",
                        "experiments/results/kvcr-g2-single-slot.json", "experiments/results/kvcr-g2-single-slot-raw.json.gz",
+                       "experiments/kvcr_vllm_deposit_pressure.py", "experiments/results/kvcr-vllm-deposit-pressure.json",
+                       "experiments/results/kvcr-vllm-deposit-pressure-raw.json.gz",
                        "DynamoVerification/KvcrNvmeQueueDepth.lean", "experiments/results/kvcr-g3-nvme-depth.json",
                        "experiments/results/kvcr-g3-nvme-depth-ledgers.jsonl.gz"):
             digest.update((ROOT / source).read_bytes())

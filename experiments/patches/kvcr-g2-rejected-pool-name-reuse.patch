@@ -1,0 +1,34 @@
+diff --git a/src/kvcr/backends/local_dram_pools.py b/src/kvcr/backends/local_dram_pools.py
+index 89445e9..3da6893 100644
+--- a/src/kvcr/backends/local_dram_pools.py
++++ b/src/kvcr/backends/local_dram_pools.py
+@@ -734,14 +734,15 @@ class _LocalDramPools:
+             slots = self._free_slots[label.partition(":")[0]]
+             if slots:
+                 return [(label, slots.popleft())], [], False
+-        required = Counter(label.partition(":")[0] for label in layout)
++        pool_names = [label.partition(":")[0] for label in layout]
++        required = Counter(pool_names)
+         if all(
+             len(self._free_slots[name]) >= count for name, count in required.items()
+         ):
+             return (
+                 [
+-                    (label, self._free_slots[label.partition(":")[0]].popleft())
+-                    for label in layout
++                    (label, self._free_slots[name].popleft())
++                    for label, name in zip(layout, pool_names, strict=True)
+                 ],
+                 [],
+                 False,
+@@ -857,8 +858,8 @@ class _LocalDramPools:
+             self._free(residency.slots)
+         return (
+             [
+-                (label, self._free_slots[label.partition(":")[0]].popleft())
+-                for label in layout
++                (label, self._free_slots[name].popleft())
++                for label, name in zip(layout, pool_names, strict=True)
+             ],
+             [victim[0] for victim in victims],
+             False,

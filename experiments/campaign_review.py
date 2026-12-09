@@ -24,7 +24,7 @@ from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 
 
-REVIEW_SCHEMA_VERSION = 8
+REVIEW_SCHEMA_VERSION = 9
 AREA_CONCURRENCY = 2
 SOLIS_CORE = "compute/solis/solis-auto-core@056347cb3f542370b8bcd24a182e2e9d160993f9"
 AREAS = {
@@ -184,6 +184,9 @@ def hardware_in_flight(state: Path) -> dict:
                 "SUBMITTED", "PENDING", "RUNNING", "COMPLETING", "COMPLETED"} for job in submitted):
             active[experiment] = [{key: job[key] for key in ("jobId", "state", "collection", "sequence", "cluster")
                                    if key in job} for job in submitted]
+            if experiment == "deepseek-v41-1017-dspark-crossover":
+                for job, row in zip(submitted, active[experiment], strict=True):
+                    row["lastSlurmObservationAt"] = job.get("updatedAt")
             if experiment == collect_rubin_fixed_seed.BUDGET_TRACKER:
                 for job, row in zip(submitted, active[experiment], strict=True):
                     row["liveArms"] = {mode: {key: arm[key] for key in ("firstTextMs", "nativeReferenceMatches",
@@ -311,6 +314,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g3-nvme-depth.json",
         "kvcr-g3-nvme-locality.json",
         "kvcr-g2-single-slot.json",
+        "kvcr-vllm-deposit-pressure.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
         "kvcr-peer-single-piece-native-ucx.json",
@@ -455,6 +459,9 @@ def receipt_summary(path: Path) -> dict:
                        negativeControls=list(record["negativeControls"]))
     if record.get("kind") == "kvcr-g2-single-slot":
         summary.update({key: record[key] for key in ("scope", "sources", "leanVerdict", "crossovers", "verifiedKeys")})
+    if record.get("kind") == "kvcr-vllm-deposit-pressure":
+        summary.update({key: record[key] for key in ("scope", "sources", "crossovers", "checkedAllocations",
+                                                       "checkedEvictions", "rejectedPoolNameReuse")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":
         summary.update(scope=record["scope"], totals=record["totals"],
                        localities={name: {arm: {q: cell[arm]["deliverToCompletion_" + q]["medianPairedPct"]
@@ -733,7 +740,9 @@ When the input index has a new KVCR candidate benchmark, assess its caller CPU, 
 and control separately. Name the engine workload that would actually exercise the path before
 making a serving recommendation.
 Consult {hardware_index} when proposing more hardware work. Jobs in that file are already submitted or
-awaiting collection. Propose a follow-up conditional on their result. Use only checked artifacts to support measured claims.
+awaiting collection. When lastSlurmObservationAt is available, use it to distinguish a recent poll
+from a last-known state. Propose a follow-up conditional on the checked result.
+Use only checked artifacts to support measured claims.
 Use the checked route-length census when describing which prompts selected a path. Account for
 the exception in the independent repeat and distinguish path engagement from a static-policy comparison.
 Audit which avenues were parked or closed, what current evidence supports their bounds, and whether

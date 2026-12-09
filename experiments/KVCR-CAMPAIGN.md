@@ -265,7 +265,7 @@ The production protocol still needs a way to hand the descriptor to a compatible
 
 | Experiment | What Dyno-Lean checks | What we measure |
 | --- | --- | --- |
-| G2 deposit | A single piece takes the first slot in its own pool and retains its full label. When the pool is full, the existing allocator still decides how to evict or wait. | Count single-piece admissions and pool shortages in a real engine. Address the mixed-pool CPU increase before a serving comparison at matched load. |
+| G2 deposit | A single piece takes the first slot in its own pool and retains its full label. The pinned vLLM store fixture also checks FIFO eviction and exact bytes when the pool stays full. | Measure free-slot admissions, evictions, and store CPU under a real engine's steady cache occupancy before a matched serving crossover. Profile eviction if most admissions start with a full pool. |
 | Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Profile the remaining index adoption cost after the unique-hash holdout. A ≥5% paired improvement on a caught-up Guard is the bar for a recovery-latency claim. |
 | Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | The journal remains authoritative across a missed signal, a stale count, and reset. The next production replay must check command priority and per-lease descriptor cleanup. | The local fixture shows lower publish-to-mirror delay. Measure sustained publisher CPU and command, death, and promotion tails with production descriptor handoff. |
@@ -297,3 +297,18 @@ The [runner](kvcr_g2_single_slot.py) measured the caller's CPU from entry to ret
 | Two pieces in distinct pools | +2.86%, +2.92% | −2.45%, +1.47% |
 
 One bare piece went from **4.69 to 3.50 µs of caller CPU per key** in the first crossover. All 16 candidate pairs used less caller CPU for both one-piece shapes. The largest median caller-CPU drift in the one-piece stock controls was 0.93%. The mixed-pool increase repeated, so the patch stays on its campaign branch. The timed fixture uses free slots throughout. An engine comparison needs both the real admission mix and measurements after pools reach steady occupancy.
+
+### vLLM store with free slots and steady eviction
+
+The vLLM v0.35.0 adapter emits one unnamed piece for each stored block. The pinned SGLang Direct Linker instead forwards the list of pieces built by its cache layout, so a multi-piece page takes the general allocation path. [vLLM store adapter](https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/v1/kv_offload/tiering/kvcr/manager.py#L538-L557) · [SGLang offload preparation](https://github.com/linhu-nv/sglang/blob/b671a0a1e306e9da44313dccf36a458ccd304ded/python/sglang/srt/mem_cache/storage/kvcr/kvcr_direct_linker.py#L918-L961)
+
+The [vLLM store fixture](kvcr_vllm_deposit_pressure.py) runs the public release's digest-pinned `submit_store` and completion methods against real KVCR and NIXL UCX loopback. It supplies synthetic vLLM jobs and a FIFO policy. Each batch deposits 16 distinct 64 KiB blocks. The headroom arm has space for all 192 blocks. The eviction arm has 32 slots, fills them in the two warmup batches, then evicts one old block for every new block. Each crossover uses eight alternating stock/candidate pairs and eight stock-versus-stock pairs. The repeat uses different cores. Timed runs disable the allocation observer. A separate run records every selected slot and evicted key for Lean. [Summary and source digests](results/kvcr-vllm-deposit-pressure.json) · [Raw timings and witnesses](results/kvcr-vllm-deposit-pressure-raw.json.gz)
+
+| Pool at store submission | Paired caller CPU change | Paired completion wall-time change |
+| --- | ---: | ---: |
+| Free slots | −22.68%, −26.17% | −4.88%, −5.89% |
+| Steady FIFO eviction | +1.06%, +0.83% | −2.18%, −0.46% |
+
+Caller CPU fell in all 16 candidate pairs with free slots. With eviction it stayed near stock control drift, and completion improved in only five of eight pairs on each set of cores. Both implementations returned the correct completions and exact bytes across 24,576 deposits in the timing trials and warmups. Lean separately checked 1,536 slot allocations and 640 FIFO evictions across the four observed arms. The result isolates the store adapter on a CPU host. The rate of free-slot stores under a serving workload is still unknown.
+
+A [separate follow-up patch](patches/kvcr-g2-rejected-pool-name-reuse.patch) reused parsed pool names in the general path. Mixed-pool caller CPU increased 4.99% and 3.21%, compared with stock drift of +0.15% and −0.04%. Lean still accepted its allocation cases. The patch remains shelved because its timings failed the mixed-pool check.
