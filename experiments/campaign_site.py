@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+from functools import partial
 import hashlib
 import json
 from math import isfinite
@@ -36,6 +37,7 @@ from .collect_glm_nixl_native_drain import (
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
+from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
@@ -2161,8 +2163,41 @@ def snapshot(state: Path) -> dict:
             f"Rhea {kvcr_calibration['state']} · stock cache calibration")
         if collection != "checked" and descriptor.get("tritonProbe", {}).get("verifiedIntegers") == 32:
             status += " · native Triton probe passed"
+        receipt_name = f"{KVCR_ENGINE_CALIBRATION}-{kvcr_calibration['jobId']}.json"
+        receipt = campaign_dashboard.read_json(campaign_dashboard.RESULTS / receipt_name)
+        if collection == "checked" and receipt.get("qualified") is True:
+            profiles = receipt["profiles"]
+            evictions = [profiles[profile]["verdict"]["details"]["measuredEvictions"]
+                         for profile in ("headroom", "steadyEviction")]
+            status = f"Lean checked {evictions[0]} headroom evictions and {evictions[1]} at sustained pressure"
         hardware_checks.append({"title": "Rhea Dynamo/vLLM G2 serving calibration", **kvcr_calibration,
-                                "collection": collection, "status": status})
+                                "collection": collection, "status": status, **recorded_receipt(receipt_name)})
+    for order in ("abba", "baab"):
+        tracker = f"{KVCR_ENGINE_TIMED}-{order}.json"
+        job = cluster_job(state, tracker)
+        if not job:
+            continue
+        descriptor = campaign_dashboard.read_json(state / tracker)
+        collection = descriptor.get("collection", "pending")
+        name = f"{KVCR_ENGINE_TIMED}-{job['jobId']}.json"
+        status = f"Rhea {job['state'].lower()} · claim-safe parent vs allocator candidate"
+        row = {"title": f"Rhea KVCR fixed-offer serving {order.upper()}", **job, "collection": collection}
+        if collection == "checked":
+            captured = state / KVCR_ENGINE_TIMED / str(job["jobId"]) / "result.json"
+            try:
+                raw = captured.read_bytes()
+                receipt = json.loads(raw) if hashlib.sha256(raw).hexdigest() == descriptor.get("resultSha256") else {}
+            except (OSError, ValueError):
+                receipt = {}
+            if receipt.get("slurmJobId") == job["jobId"] and receipt.get("exactOutputLedgersMatched") is True:
+                status = ("Lean checked all offers · matched native writes" if receipt["matchedNativeWrites"]
+                          else "Lean checked all offers · native cache write volumes differed")
+                row["result"] = {key: receipt[key] for key in
+                                 ("offersPerRound", "offeredRps", "sameBuildControl", "medianPairedChangePercent",
+                                  "matchedNativeWrites", "rounds")}
+        elif collection == "unqualified":
+            status = "Capture did not pass the serving comparison checks"
+        hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
     triton_probe_name = "kvcr-rubin-triton-269113.json"
     triton_probe = campaign_dashboard.read_json(campaign_dashboard.RESULTS / triton_probe_name)
     if (triton_probe.get("kind") == "kvcr-rubin-triton-probe"
@@ -2339,7 +2374,9 @@ def main() -> None:
         from concurrent.futures import ThreadPoolExecutor
 
         collectors = (("KVCR ARM64", collect_kvcr_arm64), ("KVCR serving runtime", collect_kvcr_serving),
-                      ("KVCR engine calibration", collect_kvcr_engine), ("Rubin AgentX primer", collect_agentx_primer))
+                      ("KVCR engine calibration", collect_kvcr_engine), ("Rubin AgentX primer", collect_agentx_primer),
+                      ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
+                      ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
 
         def refresh(item):
             name, collect = item

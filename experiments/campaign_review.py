@@ -22,6 +22,7 @@ from . import (
 )
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 from .collect_cohort_readiness import NAME as COHORT_READINESS
+from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED
 
 
 REVIEW_SCHEMA_VERSION = 9
@@ -48,7 +49,7 @@ A/B that would distinguish the causes and what signal it must collect.""",
     "serving": (
         {"DYNAMO-FRONTIER.md", "ROUTER-CAMPAIGN.md", "ENGINE-SCHEDULING.md", "LIVE-SERVING.md",
          "CONDITIONAL-LENGTH-HOLDOUT.md", "COHORT-READINESS-OBSERVATION.md", "COHORT-READINESS-REPEAT.md",
-         "PRIORITY-MODELS.md", "KIMI-COLD-PREFILL.md"},
+         "PRIORITY-MODELS.md", "KIMI-COLD-PREFILL.md", "KVCR-CAMPAIGN.md"},
         """Choose one measurable prefill/decode, admission, routing, or KV transfer question. Tie it
 to the verified request and attempt events and name where coverage is missing. Propose the smallest
 matched baseline/candidate comparison with fixed offers, same runtime and allocation, engagement,
@@ -73,6 +74,7 @@ AREA_PRIORITY = {
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": ("glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
+                "kvcr-engine-timed", "kvcr-engine-calibration",
                 "generated-slot-routing",
                 "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
                 "glm-prefill-pool-timing-qualification",
@@ -174,6 +176,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups[collect_glm_nixl_native_drain.POLL_TRACKER] = [collect_glm_nixl_native_drain.POLL_TRACKER]
     groups[collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER] = [collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER]
     groups[collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER] = [collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER]
+    groups[KVCR_ENGINE_TIMED] = [f"{KVCR_ENGINE_TIMED}-{order}" for order in ("abba", "baab")]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -334,7 +337,8 @@ def review_inputs(state: Path) -> list[Path]:
     for pattern in ("gb300-loaded-ttft-pair-*.json", "gb300-loaded-itl-pair-*.json",
                     "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json",
                     "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json",
-                    "gb300-cohort-readiness-step-audit-*.json", "kvcr-journal-arm64-*.json"):
+                    "gb300-cohort-readiness-step-audit-*.json", "kvcr-journal-arm64-*.json",
+                    "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
@@ -368,6 +372,15 @@ def review_inputs(state: Path) -> list[Path]:
         path = state / "kvcr-journal-arm64" / job_id / "result.json"
         if (not (tracked / "results" / f"kvcr-journal-arm64-{job_id}.json").is_file() and path.is_file()
                 and hashlib.sha256(path.read_bytes()).hexdigest() == kvcr_arm64.get("resultSha256")):
+            hardware.append(path)
+    for order in ("abba", "baab"):
+        run = campaign_loop.campaign_serving.read(state / f"{KVCR_ENGINE_TIMED}-{order}.json")
+        job_id = str(run.get("jobId", ""))
+        if run.get("collection") != "checked" or not job_id.isdigit():
+            continue
+        path = state / KVCR_ENGINE_TIMED / job_id / "result.json"
+        if (not (tracked / "results" / f"{KVCR_ENGINE_TIMED}-{job_id}.json").is_file() and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == run.get("resultSha256")):
             hardware.append(path)
     hardware.extend(sorted((state / "deepseek-v41-routing").glob("*.json"))[-3:])
     early_pairs = [state / (prefix + "pair.json") for prefix in collect_early_receive.COHORTS]
@@ -504,6 +517,13 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-engine-warmup":
         summary.update({key: record[key] for key in ("slurmJobId", "scope", "attentionBackend", "completedOffers", "engineState",
                                                      "nativeReadyKeys", "nativeEvictions", "measuredPhaseCompleted", "failure")})
+    if record.get("kind") == "kvcr-engine-calibration":
+        summary.update({key: record[key] for key in ("attentionBackend", "measuredOffersPerProfile",
+                                                     "profiles", "qualified", "nativeArchiveSha256")})
+    if record.get("kind") == KVCR_ENGINE_TIMED:
+        summary.update({key: record[key] for key in ("mode", "offersPerRound", "offeredRps", "allocatedGpuCount",
+                                                     "sameBuildControl", "pairs", "medianPairedChangePercent",
+                                                     "matchedNativeWrites", "exactOutputLedgersMatched")})
     if record.get("kind") == "kvcr-serving-pressure-qualification":
         summary.update({key: record[key] for key in ("scope", "profiles", "negativeControls")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":

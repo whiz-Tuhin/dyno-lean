@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-engine-calibration",
+  "slurmJobId": "269310",
+  "runtimeJobId": "268790",
+  "imageSha256": "917c58e01d8210e234451d9cc28cf85a6c4af30d621a7cd68a5a54c1ec3a75ea",
+  "inputManifestSha256": "c75047a4e9eeec6a98af7576a7b667a1c9fefbcd0c8642818f3f1a66410d3644",
+  "assemblerSha256": "5a603db15dbc0b048c1fe2f39d97509b6e220f85c6da295b7332be39460ac64b",
+  "assemblerVersion": "ptxas: NVIDIA (R) Ptx optimizing assembler\nCopyright (c) 2005-2026 NVIDIA Corporation\nBuilt on Tue_Sep_01_08:47:20_PDT_2026\nCuda compilation tools, release 13.4, V13.4.92\nBuild cuda_13.4.r13.4/compiler.38855100_0",
+  "tritonProbe": {
+    "tritonVersion": "3.8.0",
+    "flashinferVersion": "0.7.6.post1",
+    "assemblerPath": "/usr/local/cuda/bin/ptxas",
+    "assemblerSha256": "5a603db15dbc0b048c1fe2f39d97509b6e220f85c6da295b7332be39460ac64b",
+    "gpuCapability": [
+      10,
+      7
+    ],
+    "verifiedIntegers": 32,
+    "sum": 1024
+  },
+  "attentionBackend": "TRITON_ATTN",
+  "measuredOffersPerProfile": 32,
+  "warmupOffersPerProfile": 20,
+  "profiles": {
+    "headroom": {
+      "verdict": {
+        "details": {
+          "events": 52,
+          "measuredAdmissions": 144,
+          "measuredEvictions": 0,
+          "slots": 1024
+        },
+        "reason": "kvcr_g2_serving_pressure_matches",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "allocatedAtStart": 90,
+      "allocatedAtEnd": 234
+    },
+    "steadyEviction": {
+      "verdict": {
+        "details": {
+          "events": 304,
+          "measuredAdmissions": 162,
+          "measuredEvictions": 162,
+          "slots": 32
+        },
+        "reason": "kvcr_g2_serving_pressure_matches",
+        "reward": 1,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "allocatedAtStart": 32,
+      "allocatedAtEnd": 32
+    }
+  },
+  "qualified": true,
+  "nativeArchiveSha256": "4e3783bb0c24c4bdc903e305f107807d05dda29a76dd63b1470dc1b3ca354181"
+}
