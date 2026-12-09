@@ -77,6 +77,19 @@ Hecate job `1523244` reproduced the bug on two Rubin GPUs using the pinned Tenso
 
 Hecate job `1523309` compares one rank reading from two distinct peers on the same Rubin tray. Serial operation waits for peer one before submitting peer two. Overlap submits both before waiting. Both arms register the same three GPUs, use disjoint destination ranges, clear those ranges before each trial, and compare every copied byte afterward. The experiment covers **1, 4, and 16 MiB per peer** at **0 and 200 µs polling delays**. Each cell has two serial-repeat controls and four comparisons across both run orders and peer orders. Lean checks terminal observations, offered trial counts, byte parity, and all four median changes against the serial-repeat drift. This measures the isolated transport primitive with one reader and two producers. A serving gain depends on how frequently the real workload uses multiple peers and how much transfer time it exposes. [Benchmark](glm_nixl_native_peer_overlap.py) · [Lean comparison](../DynamoVerification/NativePeerOverlap.lean) · [Dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#found-so-far)
 
+All **504 measured trials** passed their native byte and completion checks. Overlap beat serial-repeat drift across all four comparisons in each of the six cells. The table shows the ranges of the four median times from submission through both terminal observations. Zero polling delay still yields the host thread on an incomplete poll. [Checked Rubin transport receipt](results/glm-nixl-native-peer-overlap-1523309.json)
+
+| Payload per peer | Poll interval | Serial | Overlap | Median reduction across pairs |
+| --- | ---: | ---: | ---: | ---: |
+| 1 MiB | 0 µs | 142.7–144.0 µs | 76.2–79.1 µs | 45.1–47.0% |
+| 1 MiB | 200 µs | 537.3–539.0 µs | 275.5–277.7 µs | 48.4–48.9% |
+| 4 MiB | 0 µs | 141.1–144.5 µs | 134.3–135.4 µs | 4.6–6.6% |
+| 4 MiB | 200 µs | 537.6–542.1 µs | 275.0–276.9 µs | 48.5–49.1% |
+| 16 MiB | 0 µs | 425.6–429.3 µs | 366.9–368.2 µs | 13.7–14.5% |
+| 16 MiB | 200 µs | 539.3–541.6 µs | 533.1–535.2 µs | 1.1–1.4% |
+
+The size and polling sensitivity makes completion observation part of the next test. Measure CPU time and the first time both handles are observed complete on the same offered reads, then run cross-host peers with the real cluster transport. The one-tray run used a fixture lease and fresh descriptors for both arms outside timing. [Native benchmark](glm_nixl_native_peer_overlap.py)
+
 #### Matched capture packet
 
 `prepare_glm_c640_capture` takes the unchanged `config.yaml` from archived job `48819` and the pinned TensorRT-LLM source. It writes `stock-before`, `host-trace`, `gpu-profile`, and `stock-after` recipes. The stock controls are identical. Only the prefill diagnostic environment and packet mount change in `host-trace`. `gpu-profile` additionally sets the bounded Nsight window. All runs retain the same c640 command, 48-GPU layout, and 2.7 forced draft tokens per step. The recipes declare the Hugging Face checkpoint revision and runtime versions recorded independently in the archived prefill and decode fingerprints. [Packet builder](prepare_glm_c640_capture.py) · [Qualification](results/glm-c640-capture-packet-qualification.json)

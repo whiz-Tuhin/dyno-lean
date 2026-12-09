@@ -489,6 +489,14 @@ def snapshot(state: Path) -> dict:
                         job["cells"] = native["cells"]
                         cleared = sum(c["gainBeyondControlDriftInBothOrders"] for c in native["cells"])
                         status = f"{cleared}/{len(native['cells'])} isolated native transfer cells beat serial repeat drift"
+                        small = next(c for c in native["cells"] if c["pollUs"] == 200 and c["bytesPerPeer"] == 1 << 20)
+                        large = next(c for c in native["cells"] if c["pollUs"] == 200 and c["bytesPerPeer"] == 16 << 20)
+                        reductions = [
+                            [100 * row["savedNs"] / row["serialMedianNs"] for row in cell["contrasts"]]
+                            for cell in (small, large)
+                        ]
+                        status += (f" · at 200 µs polling, {min(reductions[0]):.1f}–{max(reductions[0]):.1f}% "
+                                   f"lower at 1 MiB per peer and {min(reductions[1]):.1f}–{max(reductions[1]):.1f}% at 16 MiB")
                         job.update(recorded_receipt(f"glm-nixl-native-peer-overlap-{job['jobId']}.json"))
             probe_status += f" · native peer overlap job {job['jobId']} · {status}"
             hardware_checks.append({"title": "Native NIXL peer overlap on Rubin", "status": status,
