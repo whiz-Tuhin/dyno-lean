@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-loaded-response-diagnostic",
+  "slurmJobId": "269996",
+  "offeredRps": 96,
+  "qualificationFailure": "The matched measured request or output ledger is incomplete",
+  "nativeArchiveSha256": "85acad3909ac175fcef1b41880cd1e733aaad3bc6368dfe466e4f3fc3d400129",
+  "rounds": [
+    {
+      "round": "control-1",
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "wallNs": 1297566053,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 10877927424,
+      "externalPromptTokens": 3328,
+      "localRestoredBlocks": 1482,
+      "computedPromptTokens": 82432,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 226
+    },
+    {
+      "round": "control-2",
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [
+        {
+          "ordinal": 58,
+          "prefixTokens": 1024,
+          "error": "timed out"
+        }
+      ],
+      "wallNs": 25630430636,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 447653871616,
+      "externalPromptTokens": 4096,
+      "localRestoredBlocks": 60988,
+      "computedPromptTokens": 80608,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 183
+    },
+    {
+      "round": "control-3",
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "wallNs": 1295209958,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 7853834240,
+      "externalPromptTokens": 11776,
+      "localRestoredBlocks": 1070,
+      "computedPromptTokens": 73984,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 180
+    },
+    {
+      "round": "selective-4",
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "wallNs": 1325123868,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 7971274752,
+      "externalPromptTokens": 5120,
+      "localRestoredBlocks": 1086,
+      "computedPromptTokens": 80640,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 102
+    },
+    {
+      "round": "selective-5",
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "wallNs": 1294857566,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 11333009408,
+      "externalPromptTokens": 2048,
+      "localRestoredBlocks": 1544,
+      "computedPromptTokens": 83712,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 116
+    },
+    {
+      "round": "control-6",
+      "primingAllocatedBlocks": 1460,
+      "offered": 120,
+      "errors": [],
+      "wallNs": 1278138903,
+      "locallyFilledBlocks": 0,
+      "tierReadBytes": 8954839040,
+      "externalPromptTokens": 10752,
+      "localRestoredBlocks": 1220,
+      "computedPromptTokens": 75008,
+      "gpuCachedPromptTokens": 0,
+      "promotionAllocationFailures": 175
+    }
+  ]
+}

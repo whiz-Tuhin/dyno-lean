@@ -78,7 +78,8 @@ AREA_PRIORITY = {
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": ("glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
-                KVCR_CAPACITY, KVCR_LOADED, "kvcr-loaded-priming-diagnostic", KVCR_SELECTIVE, KVCR_RETURNING,
+                KVCR_CAPACITY, KVCR_LOADED, "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
+                KVCR_SELECTIVE, KVCR_RETURNING,
                 "kvcr-engine-timed", "kvcr-engine-calibration",
                 "generated-slot-routing",
                 "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
@@ -351,7 +352,7 @@ def review_inputs(state: Path) -> list[Path]:
                     "gb300-cohort-readiness-step-audit-*.json", "kvcr-journal-arm64-*.json",
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
-                    "kvcr-loaded-primary-capacity-*.json"):
+                    "kvcr-loaded-primary-capacity-*.json", "kvcr-loaded-response-diagnostic-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
@@ -563,11 +564,11 @@ def receipt_summary(path: Path) -> dict:
         summary.update({key: record[key] for key in (
             "offeredRps", "offersPerRound", "ttftSloNs", "completionSloNs", "readsReducedInBothPairs", "drainedPriming",
             "sameBuildControl", "pairs", "medianTtftP90ChangeMs", "medianGoodputChange")})
-    if record.get("kind") == "kvcr-loaded-priming-diagnostic":
+    if record.get("kind") in ("kvcr-loaded-priming-diagnostic", "kvcr-loaded-response-diagnostic"):
         summary.update(offeredRps=record["offeredRps"], qualificationFailure=record["qualificationFailure"],
                        rounds=[{key: row[key] for key in ("round", "primingAllocatedBlocks", "expectedPrimingBlocks",
                                                          "localRestoredBlocks", "externalPromptTokens",
-                                                         "promotionAllocationFailures") if key in row}
+                                                         "promotionAllocationFailures", "errors") if key in row}
                                for row in record["rounds"]])
     if record.get("kind") == "kvcr-serving-pressure-qualification":
         summary.update({key: record[key] for key in ("scope", "profiles", "negativeControls")})

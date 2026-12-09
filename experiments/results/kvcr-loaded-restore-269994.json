@@ -1,0 +1,256 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-loaded-restore",
+  "slurmJobId": "269994",
+  "offeredRps": 32,
+  "offersPerRound": 120,
+  "allocatedGpuCount": 4,
+  "activeGpuCount": 1,
+  "ttftSloNs": 100000000,
+  "completionSloNs": 250000000,
+  "g2Slots": 2048,
+  "selectiveQualificationJobId": "269784",
+  "sameBuildControl": {
+    "controlRound": 1,
+    "comparisonRound": 2,
+    "ttftP90ChangeMs": 0.9987220000000008,
+    "completionP90ChangeMs": 1.0368909999999971,
+    "goodputChange": -0.01991689901309268,
+    "externalTokenChange": 0,
+    "kvcrReadBlockChange": 0,
+    "promotionAllocationFailureChange": 0,
+    "ttftP90ChangeByPrefixMs": {
+      "256": 2.9868140000000025,
+      "768": -0.31749599999999845,
+      "1024": -0.36011699999999536
+    }
+  },
+  "pairs": [
+    {
+      "controlRound": 3,
+      "comparisonRound": 4,
+      "ttftP90ChangeMs": -1.4419279999999972,
+      "completionP90ChangeMs": 4.596865000000001,
+      "goodputChange": 0.019612610576549727,
+      "externalTokenChange": -40960,
+      "kvcrReadBlockChange": -640,
+      "promotionAllocationFailureChange": 0,
+      "ttftP90ChangeByPrefixMs": {
+        "256": -7.229047999999999,
+        "768": -15.337923999999997,
+        "1024": -0.17968900000000332
+      }
+    },
+    {
+      "controlRound": 6,
+      "comparisonRound": 5,
+      "ttftP90ChangeMs": -1.0054429999999996,
+      "completionP90ChangeMs": 4.907024999999997,
+      "goodputChange": 0.018880350601719442,
+      "externalTokenChange": -40960,
+      "kvcrReadBlockChange": -640,
+      "promotionAllocationFailureChange": 0,
+      "ttftP90ChangeByPrefixMs": {
+        "256": -6.985429,
+        "768": -10.900952,
+        "1024": 0.45863400000000354
+      }
+    }
+  ],
+  "medianTtftP90ChangeMs": -1.2236854999999984,
+  "medianGoodputChange": 0.019246480589134585,
+  "readsReducedInBothPairs": true,
+  "allocationFailuresReducedInBothPairs": false,
+  "externalTokenReuseIncreasedInBothPairs": false,
+  "rounds": [
+    {
+      "arm": "control",
+      "primaryBytes": 134217728,
+      "leanVerdict": {
+        "details": {
+          "offered": 120,
+          "qualified": 120
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 120,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 9395240960,
+        "externalPromptTokens": 81920,
+        "localRestoredBlocks": 1280,
+        "computedPromptTokens": 3840,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 0
+      },
+      "offerTtftP90Ms": 39.462736,
+      "offerCompletionP90Ms": 40.687865,
+      "p90ByPrefixMs": {
+        "256": 33.159132,
+        "768": 38.981055,
+        "1024": 42.604122
+      },
+      "goodputPerAllocatedGpuSecond": 8.01088442926252
+    },
+    {
+      "arm": "control",
+      "primaryBytes": 134217728,
+      "leanVerdict": {
+        "details": {
+          "offered": 120,
+          "qualified": 120
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 120,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 9395240960,
+        "externalPromptTokens": 81920,
+        "localRestoredBlocks": 1280,
+        "computedPromptTokens": 3840,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 0
+      },
+      "offerTtftP90Ms": 40.461458,
+      "offerCompletionP90Ms": 41.724756,
+      "p90ByPrefixMs": {
+        "256": 36.145946,
+        "768": 38.663559,
+        "1024": 42.244005
+      },
+      "goodputPerAllocatedGpuSecond": 7.990967530249427
+    },
+    {
+      "arm": "control",
+      "primaryBytes": 134217728,
+      "leanVerdict": {
+        "details": {
+          "offered": 120,
+          "qualified": 120
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 120,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 9395240960,
+        "externalPromptTokens": 81920,
+        "localRestoredBlocks": 1280,
+        "computedPromptTokens": 3840,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 0
+      },
+      "offerTtftP90Ms": 36.837992,
+      "offerCompletionP90Ms": 37.60573,
+      "p90ByPrefixMs": {
+        "256": 30.154892,
+        "768": 37.362806,
+        "1024": 37.621622
+      },
+      "goodputPerAllocatedGpuSecond": 8.002389780334735
+    },
+    {
+      "arm": "selective",
+      "primaryBytes": 134217728,
+      "leanVerdict": {
+        "details": {
+          "offered": 120,
+          "qualified": 120
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 120,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 4697620480,
+        "externalPromptTokens": 40960,
+        "localRestoredBlocks": 640,
+        "computedPromptTokens": 44800,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 0
+      },
+      "offerTtftP90Ms": 35.396064,
+      "offerCompletionP90Ms": 42.202595,
+      "p90ByPrefixMs": {
+        "256": 22.925844,
+        "768": 22.024882,
+        "1024": 37.441933
+      },
+      "goodputPerAllocatedGpuSecond": 8.022002390911284
+    },
+    {
+      "arm": "selective",
+      "primaryBytes": 134217728,
+      "leanVerdict": {
+        "details": {
+          "offered": 120,
+          "qualified": 120
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 120,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 4697620480,
+        "externalPromptTokens": 40960,
+        "localRestoredBlocks": 640,
+        "computedPromptTokens": 44800,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 0
+      },
+      "offerTtftP90Ms": 36.313755,
+      "offerCompletionP90Ms": 43.120039,
+      "p90ByPrefixMs": {
+        "256": 23.423285,
+        "768": 23.888769,
+        "1024": 39.634374
+      },
+      "goodputPerAllocatedGpuSecond": 8.016640994683266
+    },
+    {
+      "arm": "control",
+      "primaryBytes": 134217728,
+      "leanVerdict": {
+        "details": {
+          "offered": 120,
+          "qualified": 120
+        },
+        "reason": "fixed_offer_ledger_conforms",
+        "reward": 120,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "native": {
+        "locallyFilledBlocks": 0,
+        "tierReadBytes": 9395240960,
+        "externalPromptTokens": 81920,
+        "localRestoredBlocks": 1280,
+        "computedPromptTokens": 3840,
+        "gpuCachedPromptTokens": 0,
+        "promotionAllocationFailures": 0
+      },
+      "offerTtftP90Ms": 37.319198,
+      "offerCompletionP90Ms": 38.213014,
+      "p90ByPrefixMs": {
+        "256": 30.408714,
+        "768": 34.789721,
+        "1024": 39.17574
+      },
+      "goodputPerAllocatedGpuSecond": 7.997760644081547
+    }
+  ],
+  "nativeArchiveSha256": "ea90e523c294e5a8b5abfe4f0593c8f5e640d2a485c8a829726696f12e8f7c85",
+  "inputManifestSha256": "57d6ba62357220bba8da71b2bf879a2df13055ffe09692d02718c9f03abe6497",
+  "drainedPriming": true
+}
