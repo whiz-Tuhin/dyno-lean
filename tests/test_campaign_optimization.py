@@ -132,6 +132,28 @@ class CampaignOptimizationTest(unittest.TestCase):
             self.assertEqual({k: result[k] for k in plan}, plan)
             self.assertTrue(result["finishedAt"])
 
+    def test_skeptic_can_hold_a_designer_approved_round_before_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory)
+            plan = {"summary": "Try overlapping two peer reads.", "outcome": "verified", "optimization": None}
+            objection = {"summary": "The observations cannot distinguish transfer wait from slot wait.",
+                         "outcome": "inconclusive", "measurementScope": "none", "optimization": None,
+                         "evidence": ["native-receipt.json"], "nextExperiment": "Join slot-ready and read events."}
+            with (
+                patch.object(campaign_loop.campaign_serving, "next_job", return_value=None),
+                patch.object(campaign_loop.campaign_portfolio, "next_track", return_value=None),
+                patch.object(campaign_loop, "show_status"),
+                patch.object(campaign_loop, "prepare_component_checkout", return_value=state),
+                patch.object(campaign_loop, "snapshot"),
+                patch.object(campaign_loop.subprocess, "check_output", return_value="codex test"),
+                patch.object(campaign_loop, "run_role", side_effect=[{}, plan, objection]) as roles,
+            ):
+                self.assertEqual(campaign_loop.run_round(state), 0)
+            self.assertEqual([call.args[0] for call in roles.call_args_list], ["source-reader", "designer", "skeptic"])
+            result = json.loads(next((state / "runs").glob("20*/result.json")).read_text())
+            self.assertEqual({key: result[key] for key in objection}, objection)
+            self.assertTrue(result["finishedAt"])
+
 
 if __name__ == "__main__":
     unittest.main()

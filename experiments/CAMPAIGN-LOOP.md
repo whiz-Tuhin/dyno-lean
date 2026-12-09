@@ -25,6 +25,8 @@ An automated component round skips a repeat when an earlier round retained a ben
 
 The source reader and designer receive the recent executor's evidence when a round ends inconclusively. When the same local preflight has already failed, they look for a changed input or a provisioned runtime before proposing another attempt. An independent experiment can proceed while the prerequisite remains open. Cluster records carry their last observation time so an old state can be checked before a new launch.
 
+When the skeptic finds that the proposed experiment cannot answer its question, the controller records the missing control and ends the round before starting the executor. The next designer can use that result to pick a smaller diagnostic or a different mechanism. A usable plan can still include a focused control that fits the round.
+
 These thresholds shortlist local changes for a matched serving run. GPU runs are a separate execution step, where throughput and latency can be measured on real model workers. Each new designer receives recent outcomes and proposed follow-ups.
 
 ## Follow the work

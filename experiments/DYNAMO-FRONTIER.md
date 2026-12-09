@@ -2,7 +2,11 @@
 
 The [system portfolio](CAMPAIGN-PORTFOLIO.md) covers KVCR, Atrium, SCALA, Dynamo Sandbox, and ARX.
 
-Maximize valid, SLO-qualified work per accelerator-second at a fixed offered workload and quality target. Measure the best sustainable goodput on the same hardware and report the distance to the applicable resource bound. Evaluate whether the agents help by running a conventional search with the same time and GPU budget.
+Maximize valid, SLO-qualified work per accelerator-second at a fixed offered workload and quality target. Measure the best sustainable goodput on the same hardware and report the distance to the applicable resource bound.
+
+Start from one benchmark point that matters and identify which requests could improve. Estimate the direct headroom from the recorded trace and check whether eliminating that work could move the user-visible metric above stock variation. When tuning one component has little headroom, test a change that could eliminate work or change which stages can overlap. Compare it with a second mechanism that predicts a different trace outcome. For first-token delay, a useful comparison is faster KV loading against scheduling eligible prefills earlier. Record when the last KV block becomes usable and when the GPU issues the first prefill forward to distinguish the two.
+
+Evaluate the campaign itself with a conventional preset sweep and an agent-directed track starting from the same strongest reproducible stock configuration, tuning trace, and wall-clock and GPU-hour budgets. Charge setup and failed attempts to both tracks. Select each track's best candidate before opening a held-out workload. Compare the replicated improvement in SLO goodput per allocated GPU-second on that holdout, with the same output-quality and regression checks. Record time and GPU-hours to the first qualifying result and which paths each track ruled out. The campaign has yet to publish this comparison.
 
 The router campaign is one part of this effort. Roadmap items guide integration and identify work already underway. A measured bottleneck can justify changing an existing component, splitting a responsibility across components, introducing a new path, or testing a change in an engine fork. Keep the incumbent configuration and implementation as controls. Start a new component only when the current interface prevents a measured opportunity or the existing design cannot satisfy the correctness constraint at the target cost. [Router campaign and first experiments](ROUTER-CAMPAIGN.md)
 
