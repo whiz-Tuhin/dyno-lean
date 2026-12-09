@@ -31,6 +31,15 @@ The evening SemiAnalysis agendas put Kimi GB300 and full GLM-5.3 in active compe
 
 The December 8 capacity check found zero idle nodes in Rhea `batch` and Hecate `batch-xdr`. The Lyris SSH master was unavailable. Reuse measured run archives and local checks while waiting for hardware on the pinned stacks.
 
+### Which changes could move the benchmark
+
+| Model and benchmark | What to isolate first | Evidence that would justify an A/B |
+| --- | --- | --- |
+| DeepSeek V4.1 Flash 1017, AgentPerf v2 on GB300 and Rubin | A returning turn waits behind a busy home worker despite another eligible worker with equivalent usable cache. Keep the production DSpark revision and compare both routes under the same cache observations. | Natural outputs repeat with the real drafter. Then quantify how often a safe move is possible and how much p90 first-token time it could save without losing completed work per GPU-second. The AA thread asks whether TokenSpeed's low-throughput AgentX behavior transfers to AgentPerf, which is an independent engine comparison. [AA engineering actions](https://nvidia.slack.com/archives/C0AC8DE6YPM/p1796768018031809) · [TokenSpeed question](https://nvidia.enterprise.slack.com/archives/C0C9UM0AE4S/p1796765066087949) |
+| Kimi K3.1 Pro, AgentX on GB300 | Match DFlash2 Preview v2 before allocating the competitive gap to Dynamo. Join accepted output tokens per target step with draft prepare, verify, admission, and GPU issue. Use the same 200–290 tokens/s/user region as the competition report. | A regular gap while runnable work exists points to moving admission or submission earlier. If replay time dominates, measure draft metadata and verify work on the GPU critical path per accepted token. The reported AMD draft-preparation fusion saved 54 µs per HIP-graph step in a replay; its serving effect was unmeasured. [Competitive thread](https://nvidia.slack.com/archives/C0AMFBS39E3/p1796629167486859) · [Fusion signal](https://nvidia.enterprise.slack.com/archives/C0BCRSQ040P/p1796780518551589) · [Published GB300 curves](https://inferencex.semianalysis.com/run/kimi-k31-pro-on-gb300-nvl72) |
+| Full GLM-5.3, AgentX on GB300 | Start from the TensorRT-LLM c640 point and measure eligible-to-submit delay separately from sustained inter-token time. Compare hybrid attention parallelism in its own matched engine test. | Going from 200 to 300 tokens/s/user on the same inverse-p90-ITL metric needs 1.67 ms less per inter-token interval. First-token handoff wins can help TTFT. Closing that decode gap requires a repeated stall or engine work with enough measured headroom on the steady decode path. [Topology discussion](https://nvidia.slack.com/archives/C0AM4K6338U/p1796332559817959) · [c640 evidence](https://github.com/SemiAnalysisAI/InferenceX/pull/5399) |
+| Amazon Ergo, AgentX on GB300 and Rubin | Compare visible full-prefix coverage with the reusable hybrid-cache boundary and the cost of a necessary host load. | Use a matched return turn that keeps the full prefix and changes only the last 512 tokens' window residency. Measure whether Dynamo chooses a worker with more realized reuse and wins first-token time at equal GPU cost. [Source screen and first serving comparison](#amazon-ergo) |
+
 | Lane | First change to test | Current state |
 | --- | --- | --- |
 | Kimi K3.1 Pro on Vera Rubin | Let TensorRT-LLM choose the initial decode rank through session-scoped Dynamo conversation affinity | First independent AgentX candidate. Exact worker call path checked and both arms passed dry-runs. The Dec 8 per-node check found zero idle nodes in Rhea `batch` and Hecate `batch-xdr`. |
@@ -66,6 +75,17 @@ The exact wheel's call path preserved prompt IDs and passed the same conversatio
 ## Amazon Ergo
 
 Ergo combines 16 full-attention layers with 48 sliding-window layers. The SGLang recipe exposes separate pool sizing and notes that FP8 KV changes attention numerics. For the initial Dynamo experiment, keep KV precision, cache pool sizing, DSpark draft and acceptance policy constant. Use the existing SGLang AgentX point, then issue returning turns to two eligible workers with the same visible prefix length and different local cache pressure. Capture per-worker reported prefix coverage, actual engine reuse, queue wait, and first-token time. If the pinned engine cannot expose the two pools separately, report the actual observable coverage and pause the route change. A shadow replay can check that a route override has current residency evidence for the required cache state before spending a full rack run. Compare p90 TTFT and SLO-qualified completions per GPU alongside exact output repeats on diagnostic inputs. [SGLang Ergo recipe](https://docs.sglang.io/cookbook/autoregressive/Amazon/Ergo#hybrid-swa-kv-cache-and-1m-context) · [NVIDIA's public AgentX context](https://developer.nvidia.com/blog/scale-coding-agents-with-amazon-ergo-on-nvidia-vera-rubin-and-nvidia-blackwell/)
+
+The SGLang source separates full-cache hits from the prefix usable by every cache component. Its radix event recorder emits page-level tokens, hashes, and storage medium without the window component's own match result. I exercised the upstream window validator in isolation from the local `4a70f37` checkout. Each control supplied the same four 256-token global-cache pages and used the model's 512-token window. [SGLang validator](https://github.com/sgl-project/sglang/blob/4a70f3760be5f55ae18ecc12fa49aef63b91de01/python/sglang/srt/mem_cache/unified_cache/components/swa.py#L312-L335) · [SGLang radix event recorder](https://github.com/sgl-project/sglang/blob/4a70f3760be5f55ae18ecc12fa49aef63b91de01/python/sglang/srt/mem_cache/events.py#L370-L432)
+
+| Window fixture | Device-use boundary | Boundary allowing host copies |
+| --- | ---: | ---: |
+| All window pages on device | 1,024 | 1,024 |
+| Page inside the trailing window missing | 512 | 512 |
+| Page outside the trailing window missing | 1,024 | 1,024 |
+| Page inside the trailing window has a host copy | 512 | 1,024 |
+
+The source-level check isolates the window validator with stubbed nodes. The submitted image's runtime events and actual reuse still need measurement. A candidate Dynamo hint would carry the engine-confirmed reusable boundary, whether a host load is needed, and the age of the observation alongside the existing prefix score. The Lean receipt should tie that observation to the same offer, worker and cache generation, reject stale evidence, and preserve the existing route when evidence is absent. Use the old-page and host-copy rows as controls. They distinguish needless prefills from useful host loads before the campaign evaluates routing speed.
 
 ## MiniMax M4 and M3.1 Flash
 
