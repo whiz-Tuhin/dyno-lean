@@ -127,7 +127,8 @@ private def summarizeNative (rows : List Row) : List (String × Json) := Id.run 
     ("maxRankIdealPeerOverlapNs", dist PrefillPoolTiming.Row.peerOverlapBound),
     ("latestPollAdvanceWithIdealPeerOverlapNs", DecodeWaitAudit.distribution (observed.map advanceLatestPoll)),
     ("p90ApplyingIdealPeerOverlapToLatestPollNs", toJson (replay advanceLatestPoll)),
-    ("p90RemovingObservedHostReadyToForwardNs", toJson (replay (maxRank · readyWait)))] ++ deviceDetails ++ streamDetails))]
+    ("p90RemovingObservedHostReadyToForwardNs", toJson (replay (maxRank · readyWait)))] ++ deviceDetails ++ streamDetails ++
+      PrefillPoolTiming.summarizeTransferWindows observed.flatten))]
 
 def summarize (rows : List Row) : List (String × Json) :=
   let matched := rows.filterMap (·.stages)

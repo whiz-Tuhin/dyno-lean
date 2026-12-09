@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 import yaml
 
 from dynosim.capture import json_bytes
-from .stage_glm_prefill_trace import REVISION, stage
+from .stage_glm_prefill_trace import REVISION, TRANSFER_ENV, stage
 
 
 BASELINE_SHA = "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99"
@@ -37,7 +37,7 @@ def read_baseline(path):
     return common
 
 
-def recipes(common, mounted_packet, delay, duration, pythonpath_tail):
+def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     for phase in ("host-trace", "gpu-profile"):
         config = by_phase[phase]
@@ -46,6 +46,8 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail):
         env.update(PYTHONPATH=f"{PROFILE_ROOT}/bootstrap" + (f":{pythonpath_tail}" if pythonpath_tail else ""),
                    DYNO_LEAN_GLM_PREFILL_TRACE="1", DYNO_LEAN_GLM_TRACE_SCOPE="glm-c640",
                    DYNO_LEAN_GLM_PREFILL_NVTX="1" if phase == "gpu-profile" else "0")
+        if observe_transfers:
+            env[TRANSFER_ENV] = "1"
     by_phase["gpu-profile"]["profiling"] = {"type": "nsys-time", "delay_secs": delay,
                                            "duration_secs": duration, "benchmark_duration_secs": 3600}
     return by_phase
@@ -79,14 +81,16 @@ def prepare(args):
     check_mount(args.mounted_packet)
     if args.delay_secs < 0 or args.duration_secs <= 0:
         raise ValueError("the launch-relative profile window must have nonnegative delay and positive duration")
+    mover = getattr(args, "mover", None)
     configs = recipes(read_baseline(args.baseline), args.mounted_packet, args.delay_secs, args.duration_secs,
-                      args.pythonpath_tail)
+                      args.pythonpath_tail, observe_transfers=mover is not None)
     args.output.mkdir(parents=True, exist_ok=False)
-    stage(args.source, args.output / "overlay")
+    stage(args.source, args.output / "overlay", mover=mover)
     record = {"schemaVersion": 1, "kind": "glm-c640-capture-packet", "sourceRevision": REVISION,
               "archivedConfigSha256": BASELINE_SHA, "identity": configs["stock-before"]["identity"],
               "phases": list(PHASES), "mountedPacket": str(args.mounted_packet),
               "profileDelaySecs": args.delay_secs, "profileDurationSecs": args.duration_secs,
+              "nativeTransferObservations": mover is not None,
               "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}
     return seal(args.output, configs, record)
 
@@ -99,6 +103,7 @@ def main():
     parser.add_argument("--delay-secs", type=int, required=True)
     parser.add_argument("--duration-secs", type=int, required=True)
     parser.add_argument("--pythonpath-tail", default="", help="original in-image PYTHONPATH if it is nonempty")
+    parser.add_argument("--mover", type=Path, help="pinned stock NIXL mover for transfer timing")
     args = parser.parse_args()
     print(json.dumps(prepare(args), sort_keys=True))
 

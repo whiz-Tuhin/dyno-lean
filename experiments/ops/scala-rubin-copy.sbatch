@@ -18,7 +18,7 @@ mkdir "$dir"
     printf '%s  %s\n' "$image_digest" "$image" | sha256sum --strict --check -
 ) > "$dir/input-check.txt"
 nvidia-smi --query-gpu=index,name,pci.bus_id,uuid,clocks.mem --format=csv,noheader > "$dir/gpus.csv"
-awk '/Rubin|VR200/ {rubin++} END {exit !(NR == 4 && rubin == 4)}' "$dir/gpus.csv"
+python3 -B "$stage/scala_rubin_copy.py" --check-inventory "$dir/gpus.csv"
 srun --ntasks=1 --container-image="$image" --container-mounts="$stage:$stage" --no-container-mount-home \
     env HOSTMEM=thp SIZE_GIB=4 REPEATS=3 python3 -B "$stage/scala_rubin_copy.py" \
     > "$dir/copy.jsonl" 2> "$dir/copy.log"

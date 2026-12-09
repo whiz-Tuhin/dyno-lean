@@ -54,6 +54,31 @@
   },
   "kind": "glm-c640-prefill-attribution-qualification",
   "measurementScope": "real archived client, OTel and runtime identity with simulated native rank log events",
+  "nativeTransferTimingQualification": {
+    "allocation": {
+      "concurrency": 640,
+      "gpus": 48,
+      "nodes": 12
+    },
+    "checkedNativeGlmGpuCaptures": 0,
+    "nativeCallsIdenticalWithObservation": 15,
+    "negativeControlVerdicts": {
+      "byteCountChanged": "invalid_prefill_pool_timing",
+      "pendingBeforeSubmit": "invalid_prefill_pool_timing",
+      "terminalOutsideRead": "invalid_prefill_pool_timing"
+    },
+    "observedTransferHandles": 6,
+    "overlayManifestSha256": "c327f35b523954bd72cfef24e2ccd0b0796301778a31eebf0c679b1b2a51ca8f",
+    "packetInputsSha256": "edfc83b65070e45800369579571040ed007f1b749554bc4f7f61ab5e89f395fd",
+    "remotePeerGroups": 3,
+    "renderedScriptSha256": {
+      "gpu-profile": "92f9b2b065e1eef5e5891ceeac30bc6d3e0e9c33a84a54c9a186873c176b4290",
+      "host-trace": "746fdfd148ffd7c7c9d08248baf7d69243582f2fe7b2394e2df5c650e14ea17e",
+      "stock-after": "089df75221f0144685adad93d5009fa71c0bf0cd0f675fa0357e28ee53c94af8",
+      "stock-before": "2842ae45f28cc217ccbd4bf76275237bc697cbfe353e899d770f13db01cfaa80"
+    },
+    "scope": "staged stock NIXL mover and pool adapter with CPU stand-in handles"
+  },
   "offersRetainedWithoutSimulatedNativeEvents": 92271,
   "overlayManifestSha256": "726bd1eb1e747d568188c96220d8106bdd8cd2e234c9b83dbe98b4320b3aa675",
   "placementCoverage": {

@@ -25,6 +25,8 @@ OVERLAP_MODULES = {
     "tensorrt_llm._torch.pyexecutor.kv_pool_adapter": "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py",
 }
 OVERLAP_MODE = os.environ.get("DYNO_LEAN_GLM_PEER_OVERLAP")
+if os.environ.get("DYNO_LEAN_GLM_NATIVE_TRANSFERS") == "1":
+    TRACE_MODULES["kv_pool.mover.nixl"] = "kv_pool/mover/nixl.py"
 PATCHED = OVERLAP_MODULES if OVERLAP_MODE is not None else TRACE_MODULES
 
 

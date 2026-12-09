@@ -13,6 +13,7 @@ from experiments.check_glm_c640_prefill_attribution import (
 from experiments.check_glm_pair_witness import LEAN
 from experiments.check_glm_prefill_trace import MARKER, join
 from experiments.qualify_glm_nsys_prefill import write_fixture
+from experiments.stage_glm_prefill_trace import MOVER
 
 
 HOST = "node1"
@@ -74,6 +75,33 @@ class GlmPrefillAttributionTest(unittest.TestCase):
             log.write_text("\n".join([*(IMPORT_MARKER + json.dumps(row) for row in imports), *event_lines]))
             with self.assertRaisesRegex(ValueError, "lacks a verified worker import"):
                 list(checked_events(log, HOST, "501", overlay))
+
+    def test_stock_transfer_capture_requires_mover_identity_and_remote_windows(self):
+        event = next(row for row in sample_events(TRACE) if row["event"] == "poolLoad")
+        overlay = {path: f"digest:{path}" for path in (*MODULES, MOVER)}
+        imports = [{"module": module, "sha256": overlay[path], "scope": event["scope"], "pid": event["pid"]}
+                   for path, module in MODULES.items() if module in RANK_MODULES]
+        mover = {"module": "kv_pool.mover.nixl", "sha256": overlay[MOVER],
+                 "scope": event["scope"], "pid": event["pid"]}
+        with TemporaryDirectory() as directory:
+            log = Path(directory) / "prefill.out"
+
+            def write(rows):
+                log.write_text("\n".join([*(IMPORT_MARKER + json.dumps(row) for row in rows),
+                                           MARKER + json.dumps(event)]))
+
+            write([*imports, mover])
+            with self.assertRaisesRegex(ValueError, "missing its native transfer windows"):
+                list(checked_events(log, HOST, "501", overlay))
+            for group in event["peerGroups"]:
+                group["observedTransfers"] = [{"bytes": group["bytes"], "submitBeforeNs": group["startNs"],
+                                               "submitAfterNs": group["startNs"] + 1,
+                                               "terminalObservedNs": group["endNs"]}]
+            write([*imports, {**mover, "pid": event["pid"] + 1}])
+            with self.assertRaisesRegex(ValueError, "lacks a verified worker import"):
+                list(checked_events(log, HOST, "501", overlay))
+            write([*imports, mover])
+            self.assertEqual(list(checked_events(log, HOST, "501", overlay)), [event])
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_checked_replay_retains_uncovered_offers_and_rejects_invalid_rank_budget(self):

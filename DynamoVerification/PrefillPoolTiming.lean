@@ -4,12 +4,22 @@ namespace DynamoVerification.PrefillPoolTiming
 
 open Lean
 
+/-- Host observations bracket the transfer. A terminal poll records when software saw success. -/
+structure TransferPollWindow where
+  bytes : Nat
+  submitBeforeNs : Nat
+  submitAfterNs : Nat
+  lastPendingBeforeNs : Option Nat := none
+  terminalObservedNs : Nat
+  deriving FromJson
+
 structure PeerGroup where
   peer : Nat
   tier : String
   startNs : Nat
   endNs : Nat
   bytes : Nat
+  observedTransfers : Option (List TransferPollWindow) := none
   deriving FromJson
 
 structure PeerReads where
@@ -64,13 +74,26 @@ private def sequential : List PeerGroup → Bool
   | [] | [_] => true
   | first :: next :: rest => first.endNs ≤ next.startNs && sequential (next :: rest)
 
+private def observationsOrdered : List TransferPollWindow → Bool
+  | [] | [_] => true
+  | first :: next :: rest => first.submitAfterNs ≤ next.submitBeforeNs &&
+      first.terminalObservedNs ≤ next.terminalObservedNs && observationsOrdered (next :: rest)
+
+private def PeerGroup.transfersValid (group : PeerGroup) (localPeer : Nat) : Bool :=
+  group.observedTransfers.all fun transfers =>
+    group.peer != localPeer && !transfers.isEmpty && (transfers.map (·.bytes)).sum == group.bytes &&
+    observationsOrdered transfers && transfers.all fun row =>
+      row.bytes > 0 && group.startNs ≤ row.submitBeforeNs && row.submitBeforeNs ≤ row.submitAfterNs &&
+      row.submitAfterNs ≤ row.terminalObservedNs && row.terminalObservedNs ≤ group.endNs &&
+      row.lastPendingBeforeNs.all (fun pending => row.submitAfterNs ≤ pending && pending ≤ row.terminalObservedNs)
+
 private def PeerReads.valid (reads : PeerReads) (start stop : Nat) : Bool :=
   let ids := reads.groups.map fun g => (g.peer, g.tier)
   reads.bytes > 0 && (reads.groups.map (·.bytes)).sum == reads.bytes &&
     ids.eraseDups == ids && sequential reads.groups &&
     reads.groups.all fun g =>
       (g.tier == "gpu" || g.tier == "host") && g.bytes > 0 &&
-        start ≤ g.startNs && g.startNs ≤ g.endNs && g.endNs ≤ stop
+        start ≤ g.startNs && g.startNs ≤ g.endNs && g.endNs ≤ stop && g.transfersValid reads.localPeer
 
 def Row.valid (r : Row) : Bool :=
   r.queuedNs ≤ r.dequeuedNs && r.dequeuedNs ≤ r.slotReadyNs && r.slotReadyNs ≤ r.readFinishedNs &&
@@ -124,6 +147,18 @@ private def summarizePeerReads (samples : List PeerReads) : List (String × Json
      ("multiPeerSerialReadTime", DecodeWaitAudit.distribution (multi.map (·.sum))),
      ("multiPeerIdealOverlapSavings", DecodeWaitAudit.distribution (multi.map fun ds => ds.sum - ds.foldl max 0))]
 
+private def observedOutstanding (transfers : List TransferPollWindow) : Nat :=
+  (transfers.foldl (fun (covered, priorEnd) row =>
+    (covered + (row.terminalObservedNs - max priorEnd row.submitBeforeNs), max priorEnd row.terminalObservedNs)) (0, 0)).1
+
+def summarizeTransferWindows (rows : List Row) : List (String × Json) :=
+  let peerGroups := (rows.filterMap (·.peerReads)).flatMap (·.groups)
+  let windows := peerGroups.filterMap (·.observedTransfers)
+  if windows.isEmpty then [] else
+    [("remoteGroupsWithNativeTransferWindows", toJson windows.length),
+     ("observedNativeTransfers", toJson (windows.map (·.length)).sum),
+     ("observedOutstandingUnionPerPeerGroupNs", DecodeWaitAudit.distribution (windows.map observedOutstanding))]
+
 def summarize (rows : List Row) : List (String × Json) :=
   let distribution := DecodeWaitAudit.distribution
   [("checkedRankLoads", toJson rows.length),
@@ -135,7 +170,7 @@ def summarize (rows : List Row) : List (String × Json) :=
    ("publishToPoll", distribution (rows.map fun r => r.polledNs - r.publishedNs)),
    ("pollToSchedule", distribution (rows.map fun r => r.scheduledNs - r.polledNs)),
    ("readyAndScheduledToHostForward", distribution (rows.map fun r => r.forwardNs - max r.polledNs r.scheduledNs))] ++
-  summarizePeerReads (rows.filterMap (·.peerReads))
+  summarizePeerReads (rows.filterMap (·.peerReads)) ++ summarizeTransferWindows rows
 
 def summarizeGpu (rows : List GpuRow) : List (String × Json) :=
   let distribution := DecodeWaitAudit.distribution

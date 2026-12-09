@@ -69,4 +69,30 @@ def summarize (pair : Pair) : List (String × Json) :=
     ("localToOppositeDecodeRateRatioMilli", toJson (pair.oppositeArm.windowNs * 1000 / pair.localArm.windowNs)),
     ("local", summarizedArm pair.localArm), ("opposite", summarizedArm pair.oppositeArm)]
 
+structure CopyExperiment where
+  soloOpposite : List (List Nat)
+  fourLocal : List (List Nat)
+  fourOpposite : List (List Nat)
+  deriving FromJson
+
+def CopyExperiment.valid (input : CopyExperiment) : Bool :=
+  input.soloOpposite.length == 2 && input.fourLocal.length == 4 && input.fourOpposite.length == 4 &&
+    (input.soloOpposite ++ input.fourLocal ++ input.fourOpposite).all (fun rates =>
+      rates.length == 3 && rates.all (· > 0))
+
+private def median (rates : List Nat) : Nat :=
+  (rates.mergeSort)[rates.length / 2]?.getD 0
+
+def CopyExperiment.summarize (input : CopyExperiment) : List (String × Json) :=
+  let localRates := input.fourLocal.map median
+  let oppositeRates := input.fourOpposite.map median
+  let soloRates := input.soloOpposite.map median
+  let noSharing := 2 * soloRates.sum
+  [ ("soloOppositeMilliGBps", toJson soloRates),
+    ("fourLocalMilliGBps", toJson localRates),
+    ("fourOppositeMilliGBps", toJson oppositeRates),
+    ("fourOppositeNoSharingProjectionMilliGBps", toJson noSharing),
+    ("oppositeFractionOfProjectionPermille", toJson (oppositeRates.map fun rate => rate * 1000 / noSharing)),
+    ("allOppositeBelowAllLocal", toJson (oppositeRates.all fun rate => localRates.all (· > rate))) ]
+
 end DynamoVerification.ScalaNuma

@@ -37,6 +37,7 @@ from .collect_glm_nixl_native_drain import (
     WIDE_POOL_TRACKER as GLM_WIDE_POOL_OVERLAP,
 )
 from .collect_cohort_readiness import NAME as COHORT_READINESS
+from .collect_scala_rubin_copy import TRACKER as SCALA_RUBIN_COPY, collect as collect_scala_rubin_copy
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
@@ -852,6 +853,29 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{local:,.0f} local vs {opposite:,.0f} forced-opposite decode tokens/s · "
                                            "matched bytes on sampled rank · one run order"),
                                 **recorded_receipt(scala_numa)})
+    if copy_job := cluster_job(state, f"{SCALA_RUBIN_COPY}.json"):
+        descriptor = read(state / f"{SCALA_RUBIN_COPY}.json")
+        collection = descriptor.get("collection", "pending")
+        status = f"Rhea {copy_job['state']} · one-tray copy-engine test in both run orders"
+        if collection in {"job_failed", "check_failed"}:
+            status += " · benchmark stopped before a checked result"
+        result_path = state / SCALA_RUBIN_COPY / copy_job["jobId"] / "result.json"
+        if collection == "checked" and result_path.is_file():
+            raw = result_path.read_bytes()
+            if hashlib.sha256(raw).hexdigest() == descriptor.get("resultSha256"):
+                result = json.loads(raw)
+                verdict = result.get("leanVerdict", {})
+                if (result.get("slurmJobId") == copy_job["jobId"]
+                        and verdict.get("reason") == "scala_copy_concurrency_checked"):
+                    rates = verdict["details"]
+                    local = rates["fourLocalMilliGBps"]
+                    opposite = rates["fourOppositeMilliGBps"]
+                    status = (f"{min(local) / 1000:,.1f}–{max(local) / 1000:,.1f} local vs "
+                              f"{min(opposite) / 1000:,.1f}–{max(opposite) / 1000:,.1f} opposite NUMA GB/s · "
+                              "four concurrent GPUs · synthetic copy traffic")
+                    copy_job.update(recorded_receipt(f"{SCALA_RUBIN_COPY}-{copy_job['jobId']}.json"))
+        hardware_checks.append({"title": "SCALA concurrent host-to-GPU copies on Rubin", "status": status,
+                                "collection": collection, **copy_job})
     glm_receipt = "glm53-c640-serving-trace-tail.json"
     glm = read(campaign_dashboard.RESULTS / glm_receipt)
     glm_verdict = glm.get("leanVerdict", {})
@@ -961,6 +985,8 @@ def snapshot(state: Path) -> dict:
                 fixture = "clock bracket and later-rank controls checked"
             if rehearsal.get("streamOrderingQualification"):
                 fixture = "clock, rank, and same-stream controls checked"
+            if rehearsal.get("nativeTransferTimingQualification"):
+                fixture += " · submit and poll timestamps checked with CPU stand-ins"
             hardware_checks.append({"title": "GLM stock prefill attribution",
                                     "state": "PREPARED", "collection": "archive and simulated rank events",
                                     "status": (f"{rehearsal['archiveAttemptBindings']:,} archived attempt bindings · "
@@ -2886,6 +2912,8 @@ def main() -> None:
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
         if (args.state / f"{GLM_PAIR_WITNESS}.json").is_file():
             collectors += (("GLM native pair witness", partial(collect_glm_native, name=GLM_PAIR_WITNESS)),)
+        if (args.state / f"{SCALA_RUBIN_COPY}.json").is_file():
+            collectors += (("SCALA Rubin copy benchmark", collect_scala_rubin_copy),)
 
         def refresh(item):
             name, collect = item

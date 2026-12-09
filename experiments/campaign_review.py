@@ -81,7 +81,7 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("glm53-c640-serving-trace-tail", "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": ("scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
+    "kernels": ("scala-rubin-copy", "scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
                 "glm-nixl-native-pool-overlap", "glm-nixl-cross-host-overlap",
                 "glm-nixl-native-peer-overlap",
                 "glm-peer-overlap-candidate-qualification",
@@ -426,6 +426,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.PAIR_WITNESS_TRACKER).glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / "scala-rubin-copy").glob("*/result.json"))[-3:])
     primer = campaign_loop.campaign_serving.read(state / "vera-rubin-agentx-primer-budget.json")
     if primer.get("collection") in {"checked", "inconclusive"} and str(primer.get("jobId", "")).isdigit():
         path = state / "vera-rubin-agentx-primer-budget" / str(primer["jobId"]) / "result.json"
@@ -832,13 +833,17 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["measurementScope"], archiveAttemptBindings=record["archiveAttemptBindings"],
                        checkedNativeServingCaptures=record["checkedNativeServingCaptures"],
                        deviceTimingQualification=record.get("deviceTimingQualification"),
-                       streamOrderingQualification=record.get("streamOrderingQualification"))
+                       streamOrderingQualification=record.get("streamOrderingQualification"),
+                       nativeTransferTimingQualification=record.get("nativeTransferTimingQualification"))
     if record.get("kind") == "scala-rhea-numa-diagnosis":
         summary.update(scope=record["scope"], slurmJobId=record["slurmJobId"],
                        placementAndDecode=record["leanVerdict"]["details"],
                        reverseOrderMeasured=record["reverseOrderMeasured"], prefillComparable=record["prefillComparable"],
                        requestOutputIdsChecked=record["requestOutputIdsChecked"],
                        productionGoodputMeasured=record["productionGoodputMeasured"])
+    if record.get("kind") == "scala-rhea-copy-concurrency":
+        summary.update(scope=record["scope"], slurmJobId=record["slurmJobId"],
+                       copyRate=record["leanVerdict"]["details"])
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
         timings = record["leanVerdict"]["details"]

@@ -15,18 +15,21 @@ import yaml
 
 from dynosim.capture import json_bytes
 from .prepare_glm_c640_capture import PHASES, PROFILE_ROOT, read_baseline
-from .stage_glm_prefill_trace import GRPC
+from .stage_glm_prefill_trace import GRPC, TRANSFER_ENV
 
 
 ENV = {"PYTHONPATH", "DYNO_LEAN_GLM_PREFILL_TRACE", "DYNO_LEAN_GLM_TRACE_SCOPE", "DYNO_LEAN_GLM_PREFILL_NVTX"}
 MODULE = "tensorrt_llm.grpc.openengine.servicer"
 
 
-def same_serving(config, baseline, phase):
+def same_serving(config, baseline, phase, *, observe_transfers=False):
     comparison = deepcopy(config)
     if phase in ("host-trace", "gpu-profile"):
         for name in ENV:
             comparison["roles"]["prefill"]["env"].pop(name)
+        transfer_flag = comparison["roles"]["prefill"]["env"].pop(TRANSFER_ENV, None)
+        if transfer_flag != ("1" if observe_transfers else None):
+            return False
         mounts = comparison.pop("container_mounts")
         if len(mounts) != 1 or set(mounts.values()) != {PROFILE_ROOT}:
             return False
@@ -93,11 +96,13 @@ def qualify(packet, baseline_path):
             raise ValueError(f"capture packet checksum mismatch for {name}")
     baseline = read_baseline(baseline_path)
     configs = {phase: yaml.safe_load((packet / f"{phase}.yaml").read_bytes()) for phase in PHASES}
-    if any(not same_serving(config, baseline, phase) for phase, config in configs.items()):
+    observe_transfers = manifest.get("nativeTransferObservations", False)
+    if any(not same_serving(config, baseline, phase, observe_transfers=observe_transfers)
+           for phase, config in configs.items()):
         raise ValueError("a capture phase changed the measured serving or workload configuration")
     counterexample = deepcopy(configs["gpu-profile"])
     counterexample["roles"]["decode"]["env"]["TLLM_SPEC_DECODE_FORCE_NUM_ACCEPTED_TOKENS"] = "3.7"
-    if same_serving(counterexample, baseline, "gpu-profile"):
+    if same_serving(counterexample, baseline, "gpu-profile", observe_transfers=observe_transfers):
         raise ValueError("changed accepted-draft setting was accepted")
     template = Path(__file__).with_name("glm_prefill_bootstrap.py").read_text()
     return {"schemaVersion": 1, "kind": "glm-c640-capture-packet-qualification", "archivedConfigSha256": manifest["archivedConfigSha256"],

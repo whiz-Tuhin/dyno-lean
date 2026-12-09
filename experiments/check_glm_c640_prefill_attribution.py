@@ -15,7 +15,7 @@ from .check_glm_pair_witness import LEAN
 from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events
 from .glm_nsys_prefill import collect_by_marker
 from .prepare_glm_c640_overlap import REFERENCE_STACK
-from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRPC, PROBE, REVISION
+from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRPC, MOVER, PROBE, REVISION
 
 
 IMPORT_MARKER = "DYNO_LEAN_GLM_IMPORT "
@@ -28,6 +28,9 @@ def checked_events(path, host, job, overlay):
     scope = f"glm-c640/{job}/{host}"
     imports = defaultdict(set)
     digests = {name: overlay[file] for file, name in MODULES.items()}
+    mover_module = "kv_pool.mover.nixl"
+    if MOVER in overlay:
+        digests[mover_module] = overlay[MOVER]
     with path.open(errors="replace") as stream:
         for line in stream:
             if IMPORT_MARKER not in line:
@@ -48,6 +51,11 @@ def checked_events(path, host, job, overlay):
             required = RPC_MODULES
         elif native in RANK_EVENTS:
             required = RANK_MODULES
+        if native == "poolLoad" and not row["failed"] and MOVER in overlay:
+            required = required | {mover_module}
+            if any(group["peer"] != row["localPeer"] and not group.get("observedTransfers")
+                   for group in row["peerGroups"]):
+                raise ValueError(f"a remote peer read is missing its native transfer windows in {path.name}")
         if row["scope"] != scope or row["hostname"] != host or not required <= imports[row["pid"]]:
             raise ValueError(f"native event lacks a verified worker import in {path.name}")
         yield row
@@ -90,6 +98,8 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
             or overlay_sha != planned["fileSha256"]["overlay/manifest.json"]):
         raise ValueError("expected a sealed stock c640 capture packet")
     overlay = read_json(overlay_path)["overlaySha256"]
+    if (MOVER in overlay) != planned.get("nativeTransferObservations", False):
+        raise ValueError("stock NIXL transfer capture does not match the sealed recipe")
     job, benchmark = read_json(job_path), read_json(benchmark_path)
     job_id = str(job["slurm_job_id"])
     versions = job["versions"]

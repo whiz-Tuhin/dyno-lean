@@ -16,6 +16,7 @@ NS_RANGE = "dyno_lean.glm_prefill"
 SCOPE = os.environ.get("DYNO_LEAN_GLM_TRACE_SCOPE")
 ENABLED = os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" and bool(SCOPE)
 NVTX = ENABLED and os.environ.get("DYNO_LEAN_GLM_PREFILL_NVTX") == "1"
+NATIVE_TRANSFERS = ENABLED and os.environ.get("DYNO_LEAN_GLM_NATIVE_TRANSFERS") == "1"
 STRIDE = 8
 WORKSPACE_STRIDE = 64
 EVENT_LIMIT = 100_000

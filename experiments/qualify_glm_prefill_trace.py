@@ -51,7 +51,8 @@ def build_adapter(path, probe, source_clock, np):
     return type("Pool", (), {name: scope[name] for name in needed})
 
 
-def drive(pool_class, probe, rpc, source_clock, np, native, client, *, early_schedule=False, failed=False):
+def drive(pool_class, probe, rpc, source_clock, np, native, client, *, early_schedule=False, failed=False,
+          native_move=None):
     pool = pool_class()
     pool._device = 0
     pool._lock = Lock()
@@ -75,6 +76,8 @@ def drive(pool_class, probe, rpc, source_clock, np, native, client, *, early_sch
     def move(_op, _gpu, _dst, location, _slots, *, info):
         if failed:
             raise RuntimeError("fixture transfer failure")
+        if native_move is not None:
+            return native_move(_op, _gpu, _dst, location, _slots, info=info)
         ticks = {(1, 1): 2, (1, 2): 3, (2, 1): 4}
         for _ in range(ticks[location]):
             source_clock.monotonic_ns()

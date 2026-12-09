@@ -1229,6 +1229,17 @@ def checkScalaNumaArtifact (input : Json) : Verdict :=
       ⟨.accepted, "scala_numa_pair_accounting_checked", ScalaNuma.summarize pair, none⟩
     else ⟨.rejected, "scala_numa_pair_accounting_mismatch", [], none⟩
 
+def checkScalaCopyExperimentArtifact (input : Json) : Verdict :=
+  let decoded : Except String ScalaNuma.CopyExperiment := do
+    header input "scala-copy-concurrency"
+    fromJson? input
+  match decoded with
+  | .error message => invalidInput message
+  | .ok experiment =>
+    if experiment.valid then
+      ⟨.accepted, "scala_copy_concurrency_checked", experiment.summarize, none⟩
+    else ⟨.rejected, "scala_copy_concurrency_mismatch", [], none⟩
+
 def checkSchedulerBudgetArtifact (input : Json) : Verdict :=
   let decoded : Except String (Nat × Nat × Nat × Array Nat) := do
     header input "scheduler-budget"

@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from .qualify_glm_nixl_descriptor_drain import MOVER_SHA256
 from .vllm_nixl_receive_probe import patch_source
 
 
@@ -14,6 +15,8 @@ ADAPTER = "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py"
 CONNECTOR = "tensorrt_llm/_torch/pyexecutor/connectors/kv_pool/__init__.py"
 GRPC = "tensorrt_llm/grpc/openengine/servicer.py"
 PROBE = "tensorrt_llm/dyno_lean_glm_prefill.py"
+MOVER = "kv_pool/mover/nixl.py"
+TRANSFER_ENV = "DYNO_LEAN_GLM_NATIVE_TRANSFERS"
 SOURCES = {
     EXECUTOR: "5d017565f398696f7faae38bfa34092d6938e4f69cb6980d4cf0636ec5d2462c",
     ADAPTER: "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
@@ -32,6 +35,7 @@ SLOT_WAIT = "                ready.synchronize()\n                t0 = time.mono
 POOL_READ = "                nbytes = self._read(grant, dst)"
 PEER_GROUP_START = "                t0 = time.monotonic()\n                if r == me:"
 PEER_GROUP_END = "                part[where][0] += nbytes"
+REMOTE_MOVE = "                    nbytes = self.mover.move(READ, self.gpu, dst[idx], layout, slot[idx], info=info)"
 POOL_PUBLISH = "                    self._load_done[rid] = failed\n                    s = self._stats"
 POOL_LOOKUP = "        grant = pool.acquire(keys[first:last])"
 
@@ -69,10 +73,15 @@ PATCHES = {
               (PEER_GROUP_START, "                t0 = time.monotonic()\n"
                                  "                group_start = time.monotonic_ns() if peer_groups is not None else None\n"
                                  "                if r == me:"),
-              (PEER_GROUP_END, "                if peer_groups is not None and nbytes:\n"
-                               "                    peer_groups.append(dict(peer=int(r), tier='gpu' if k == ON_GPU else 'host',\n"
-                               "                                            startNs=group_start, endNs=time.monotonic_ns(),\n"
-                               "                                            bytes=int(nbytes)))\n" + PEER_GROUP_END),
+              (REMOTE_MOVE, "                    if peer_groups is not None and dyno_trace.NATIVE_TRANSFERS:\n"
+                            "                        info['dyno_lean_transfer_windows'] = []\n" + REMOTE_MOVE),
+              (PEER_GROUP_END, "                if peer_groups is not None:\n"
+                               "                    observed = info.pop('dyno_lean_transfer_windows', None)\n"
+                               "                    if nbytes:\n"
+                               "                        peer_groups.append(dict(peer=int(r), tier='gpu' if k == ON_GPU else 'host',\n"
+                               "                                                startNs=group_start, endNs=time.monotonic_ns(),\n"
+                               "                                                bytes=int(nbytes), observedTransfers=observed))\n"
+                               + PEER_GROUP_END),
               ("    def load_finished(self, started_ids):\n"
                "        \"\"\"Requests whose blocks have arrived (or failed to), among the ones the engine parked.\"\"\"\n"
                "        with self._lock:",
@@ -111,6 +120,50 @@ PATCHES = {
                "                                    peerGroups=peer_groups)\n")),
 }
 
+MOVER_SUBMIT = """        t0 = time.perf_counter()
+        pending = []
+        failed = None
+        for i in range(0, la.size, self.max_ranges):"""
+MOVER_REQUEST = """                pending.append(
+                    self.agent.submit_transfer_requests(
+                        b.TransferRequest(nixl_op, ldesc, rdesc, remote.owner, None)
+                    )
+                )"""
+MOVER_WAIT = """        for st in pending:
+            while True:
+                state = st.wait(0)
+                if state == ok:
+                    break
+                if state != in_progress:
+                    failed = failed or f"transfer state {state}"
+                    break
+                time.sleep(self.poll_s)"""
+MOVER_PATCHES = (
+    (MOVER_SUBMIT, "        observed = info.get('dyno_lean_transfer_windows') if info is not None and op == READ else None\n"
+                   + MOVER_SUBMIT),
+    (MOVER_REQUEST, """                request = b.TransferRequest(nixl_op, ldesc, rdesc, remote.owner, None)
+                submitting = time.monotonic_ns() if observed is not None else None
+                pending.append(self.agent.submit_transfer_requests(request))
+                if observed is not None:
+                    observed.append(dict(submitBeforeNs=submitting, submitAfterNs=time.monotonic_ns(),
+                                         bytes=sum(n)))"""),
+    (MOVER_WAIT, """        for index, st in enumerate(pending):
+            transfer_window = observed[index] if observed is not None else None
+            while True:
+                polling = time.monotonic_ns() if transfer_window is not None else None
+                state = st.wait(0)
+                if state == ok:
+                    if transfer_window is not None:
+                        transfer_window['terminalObservedNs'] = time.monotonic_ns()
+                    break
+                if state != in_progress:
+                    failed = failed or f"transfer state {state}"
+                    break
+                if transfer_window is not None:
+                    transfer_window['lastPendingBeforeNs'] = polling
+                time.sleep(self.poll_s)"""),
+)
+
 
 def mirror_package(source, destination, replacements):
     destination.mkdir()
@@ -125,19 +178,25 @@ def mirror_package(source, destination, replacements):
             mirror_package(entry, target, under_entry)
 
 
-def stage(source, output, *, shadow_package=False):
-    originals = {name: (source / name).read_bytes() for name in SOURCES}
+def stage(source, output, *, shadow_package=False, mover=None):
+    source_hashes = dict(SOURCES)
+    originals = {name: (source / name).read_bytes() for name in source_hashes}
+    patches = dict(PATCHES)
+    if mover is not None:
+        source_hashes[MOVER] = MOVER_SHA256
+        originals[MOVER] = mover.read_bytes()
+        patches[MOVER] = MOVER_PATCHES
     for name, raw in originals.items():
-        if sha256(raw).hexdigest() != SOURCES[name]:
+        if sha256(raw).hexdigest() != source_hashes[name]:
             raise ValueError(f"{name} does not match the pinned source {REVISION}")
-    files = {name: patch_source(originals[name].decode(), edits, name) for name, edits in PATCHES.items()}
+    files = {name: patch_source(originals[name].decode(), edits, name) for name, edits in patches.items()}
     files[PROBE] = Path(__file__).with_name("trtllm_glm_prefill_trace.py").read_bytes()
     for name, raw in files.items():
         compile(raw, name, "exec")
     package = source / "tensorrt_llm"
-    if shadow_package and (not (package / "__init__.py").is_file()
+    if shadow_package and (mover is not None or not (package / "__init__.py").is_file()
                            or output.resolve().is_relative_to(package.resolve())):
-        raise ValueError("a shadow needs the full installed package and a directory outside that package")
+        raise ValueError("a shadow needs the full installed TensorRT-LLM package and its own directory; use the bootstrap for NIXL")
     output.mkdir(parents=True, exist_ok=False)
     if shadow_package:
         mirror_package(package, output / package.name, [Path(name).parts[1:] for name in files])
@@ -145,7 +204,7 @@ def stage(source, output, *, shadow_package=False):
         dest = output / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(raw)
-    manifest = {"sourceRevision": REVISION, "sourceSha256": SOURCES,
+    manifest = {"sourceRevision": REVISION, "sourceSha256": source_hashes,
                 "overlaySha256": {name: sha256(raw).hexdigest() for name, raw in files.items()}}
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     return manifest
@@ -156,8 +215,9 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--shadow-package", action="store_true", help="shadow an installed package without modifying it")
+    parser.add_argument("--mover", type=Path, help="pinned stock NIXL source for transfer observation")
     args = parser.parse_args()
-    print(json.dumps(stage(args.source, args.output, shadow_package=args.shadow_package), sort_keys=True))
+    print(json.dumps(stage(args.source, args.output, shadow_package=args.shadow_package, mover=args.mover), sort_keys=True))
 
 
 if __name__ == "__main__":
