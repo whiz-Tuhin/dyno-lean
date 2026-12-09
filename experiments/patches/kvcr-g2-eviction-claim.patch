@@ -1,0 +1,92 @@
+diff --git a/src/kvcr/backends/local_dram_pools.py b/src/kvcr/backends/local_dram_pools.py
+index c43e38f..a9d76c2 100644
+--- a/src/kvcr/backends/local_dram_pools.py
++++ b/src/kvcr/backends/local_dram_pools.py
+@@ -769,15 +769,23 @@ class _LocalDramPools:
+                 freed[pool] += count
+             refresh_deficient()
+
++        def still_evictable(
++            key: BlockKey, record: "_BlockRecord", residency: _LocalDramResidency
++        ) -> bool:
++            return (
++                self._kvcr._block_record_map.get(key) is record
++                and record.local_dram is residency
++                and self._queueable(residency)
++                and not record.pending_invalidation
++                and self._evictable.score(key) is not None
++            )
++
+         def take_approved() -> None:
+             kept = []
+             for victim in approved:
+                 key, record, residency, _ = victim
+                 if (
+-                    self._kvcr._block_record_map.get(key) is record
+-                    and record.local_dram is residency
+-                    and self._queueable(residency)
+-                    and self._evictable.score(key) is not None
++                    still_evictable(key, record, residency)
+                     and not deficient.isdisjoint(
+                         pool for pool, _ in residency.pool_counts
+                     )
+@@ -824,6 +832,9 @@ class _LocalDramPools:
+                     return None, [], True
+                 if decision[0] is PlacementAction.KEEP:
+                     continue
++                # The decision can fetch or replace its victim on the owner thread.
++                if not still_evictable(key, record, residency):
++                    continue
+                 # The scan offered this block for a short pool, but the policy
+                 # callback may have given that pool room since.
+                 if deficient.isdisjoint(pool for pool, _ in residency.pool_counts):
+@@ -833,12 +844,15 @@ class _LocalDramPools:
+
+         with state.lock:
+             # Policy runs unlocked; a source can claim a selected victim meanwhile.
+-            if any(residency.source_readers for _, _, residency, _ in victims):
++            if any(
++                residency.source_readers or not still_evictable(key, record, residency)
++                for key, record, residency, _ in victims
++            ):
+                 # Accept transient admission failure to avoid another policy scan.
+                 return None, [], False
+             for key, _, _, _ in victims:
+                 state.index.pop(key, None)
+-        for key, record, residency, size_bytes in victims:
++        for key, record, residency, _ in victims:
+             self._remove_evictable(key, residency)
+             if self._kvcr._key_history_enabled:
+                 self._kvcr._log_key_history(
+@@ -846,17 +860,21 @@ class _LocalDramPools:
+                 )
+             record.local_dram = None
+             self._residency_observer(key, record)
+-            self._kvcr._on_remove(self._kvcr._block_meta(key, record, size_bytes))
+-            self._kvcr._prune_block_record(key)
+             self._free(residency.slots)
+-        return (
+-            [
+-                (label, self._free_slots[label.partition(":")[0]].popleft())
+-                for label in layout
+-            ],
+-            [victim[0] for victim in victims],
+-            False,
+-        )
++        # Detach every victim and reserve the destination before policy hooks
++        # can get another claim or start another allocation on this thread.
++        locations = [
++            (label, self._free_slots[label.partition(":")[0]].popleft())
++            for label in layout
++        ]
++        for key, record, _, size_bytes in victims:
++            current = self._kvcr._block_record_map.get(key, record)
++            self._kvcr._on_remove(self._kvcr._block_meta(key, current, size_bytes))
++            self._kvcr._prune_block_record(key)
++        evicted = [
++            key for key, _, _, _ in victims if not self._kvcr._has_complete_local(key)
++        ]
++        return locations, evicted, False
+
+     @staticmethod
+     def _queueable(residency: _LocalDramResidency | None) -> bool:

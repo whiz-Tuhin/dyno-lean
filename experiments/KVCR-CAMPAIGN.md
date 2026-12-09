@@ -312,3 +312,23 @@ The [vLLM store fixture](kvcr_vllm_deposit_pressure.py) runs the public release'
 Caller CPU fell in all 16 candidate pairs with free slots. With eviction it stayed near stock control drift, and completion improved in only five of eight pairs on each set of cores. Both implementations returned the correct completions and exact bytes across 24,576 deposits in the timing trials and warmups. Lean separately checked 1,536 slot allocations and 640 FIFO evictions across the four observed arms. The result isolates the store adapter on a CPU host. The rate of free-slot stores under a serving workload is still unknown.
 
 A [separate follow-up patch](patches/kvcr-g2-rejected-pool-name-reuse.patch) reused parsed pool names in the general path. Mixed-pool caller CPU increased 4.99% and 3.21%, compared with stock drift of +0.15% and −0.04%. Lean still accepted its allocation cases. The patch remains shelved because its timings failed the mixed-pool check.
+
+### A policy callback can invalidate a pending eviction
+
+A successful public `fetch` gives the caller a reference to a slot and a claim that protects its bytes until release. KVCR's policy hooks can call back into KVCR on the same thread. Stock selected a victim, ran the hook, and then trusted the original selection even when the hook had just fetched that victim.
+
+```mermaid
+sequenceDiagram
+    participant A as G2 allocator
+    participant P as Eviction policy
+    participant F as Public KVCR fetch
+    A->>P: Ask whether key A can be evicted
+    P->>F: Fetch key A while deciding
+    F-->>P: Return a live claim on A's slot
+    P-->>A: Drop decision
+    Note over A: Stock overwrites A's slot<br/>Candidate sees the new claim and leaves A in place
+```
+
+The [native replay](kvcr_eviction_claim.py) used public policy hooks and actual NIXL bytes. Stock overwrote the claimed slot and rejected its release in all four cases. The [candidate](patches/kvcr-g2-eviction-claim.patch) rechecks victims after decisions and before committing, detaches the entire chosen group before removal hooks, and reserves the incoming slots before those hooks can reenter. Lean checked when the incoming deposit must fail, when another victim permits it to succeed, when a removal hook must see a miss, and when retry succeeds after release. Each expected outcome fixes the observed bytes and cache residency. The full local KVCR unit suite passed with 951 successes and one skip on this candidate. [Claim receipt](results/kvcr-eviction-claim.json) · [Lean checker](../DynamoVerification/KvcrG2Allocation.lean)
+
+The correctness candidate added **10.30% and 8.29%** caller CPU in two eight-pair steady-eviction crossovers. Headroom caller CPU moved −0.17% and +1.32%. The stock caller-CPU controls under eviction moved +0.57% and −0.66%. A [follow-up](patches/kvcr-g2-eviction-claim-recheck.patch) skips the final owner-thread recheck when no policy callback ran after selection. It passed the same four native cases and still cost **7.15% and 7.56%** caller CPU at steady eviction, against stock control moves of +0.04% and +0.80%. Both patches stay on private campaign branches. A separate [pool shortage bookkeeping candidate](patches/kvcr-g2-rejected-eviction-refresh.patch) moved eviction caller CPU −0.50% and +0.08% and missed the performance gate. [Raw paired timings](results/kvcr-eviction-claim-raw-timings.json.gz)

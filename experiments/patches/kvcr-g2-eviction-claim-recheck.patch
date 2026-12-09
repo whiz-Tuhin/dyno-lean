@@ -1,0 +1,36 @@
+diff --git a/src/kvcr/backends/local_dram_pools.py b/src/kvcr/backends/local_dram_pools.py
+index a9d76c2..cd80438 100644
+--- a/src/kvcr/backends/local_dram_pools.py
++++ b/src/kvcr/backends/local_dram_pools.py
+@@ -797,6 +797,7 @@ class _LocalDramPools:
+
+         refresh_deficient()
+         state = self._source_state
++        callback_after_victim = False
+         with closing(self._evictable.candidates(protected, deficient)) as candidates:
+             while deficient:
+                 key = next(candidates, None)
+@@ -815,6 +816,8 @@ class _LocalDramPools:
+                     if residency.source_readers:
+                         continue
+                 size_bytes = self._size_bytes(residency)
++                if victims:
++                    callback_after_victim = True
+                 decision, eviction_pending = self._kvcr._decide_eviction(
+                     self._kvcr._block_meta(key, record, size_bytes),
+                     CacheTier.LOCAL_G2,
+@@ -843,9 +846,12 @@ class _LocalDramPools:
+                 take((key, record, residency, size_bytes))
+
+         with state.lock:
+-            # Policy runs unlocked; a source can claim a selected victim meanwhile.
++            # The progress thread can acquire a reader even after the last
++            # decision. Owner-thread claims only need another check if a later
++            # policy callback ran after a victim's last validation.
+             if any(
+-                residency.source_readers or not still_evictable(key, record, residency)
++                residency.source_readers
++                or (callback_after_victim and not still_evictable(key, record, residency))
+                 for key, record, residency, _ in victims
+             ):
+                 # Accept transient admission failure to avoid another policy scan.

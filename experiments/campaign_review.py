@@ -315,6 +315,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g3-nvme-locality.json",
         "kvcr-g2-single-slot.json",
         "kvcr-vllm-deposit-pressure.json",
+        "kvcr-eviction-claim.json",
         "kvcr-peer-single-piece-submit.json",
         "kvcr-peer-single-piece-correctness.json",
         "kvcr-peer-single-piece-native-ucx.json",
@@ -462,6 +463,9 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-vllm-deposit-pressure":
         summary.update({key: record[key] for key in ("scope", "sources", "crossovers", "checkedAllocations",
                                                        "checkedEvictions", "rejectedPoolNameReuse")})
+    if record.get("kind") == "kvcr-eviction-claim":
+        summary.update({key: record[key] for key in ("scope", "sources", "leanVerdicts", "candidateTiming",
+                                                       "refreshScreen", "costFollowup")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":
         summary.update(scope=record["scope"], totals=record["totals"],
                        localities={name: {arm: {q: cell[arm]["deliverToCompletion_" + q]["medianPairedPct"]
@@ -739,6 +743,8 @@ identifies where each copy originated. Live files may change while this review r
 When the input index has a new KVCR candidate benchmark, assess its caller CPU, completion,
 and control separately. Name the engine workload that would actually exercise the path before
 making a serving recommendation.
+Check the KVCR eviction-claim receipt for overwritten bytes, release failures, callback ordering,
+and the measured cost of the correctness candidate before considering it for a serving experiment.
 Consult {hardware_index} when proposing more hardware work. Jobs in that file are already submitted or
 awaiting collection. When lastSlurmObservationAt is available, use it to distinguish a recent poll
 from a last-known state. Propose a follow-up conditional on the checked result.

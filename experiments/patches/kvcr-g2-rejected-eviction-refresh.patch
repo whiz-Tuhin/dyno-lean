@@ -1,0 +1,18 @@
+diff --git a/src/kvcr/backends/local_dram_pools.py b/src/kvcr/backends/local_dram_pools.py
+index c43e38f..b78c520 100644
+--- a/src/kvcr/backends/local_dram_pools.py
++++ b/src/kvcr/backends/local_dram_pools.py
+@@ -767,7 +767,12 @@ class _LocalDramPools:
+             victims.append(victim)
+             for pool, count in victim[2].pool_counts:
+                 freed[pool] += count
+-            refresh_deficient()
++                # The callback's changes have already been accounted for. Taking
++                # a victim only increases capacity in the pools it occupies.
++                if pool in deficient and (
++                    len(self._free_slots[pool]) + freed[pool] >= required[pool]
++                ):
++                    deficient.remove(pool)
+
+         def take_approved() -> None:
+             kept = []

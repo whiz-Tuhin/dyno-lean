@@ -229,6 +229,48 @@ def _kvcr_vllm_pressure_check(root: Path) -> dict:
     return {"status": "completed", "checkedAllocations": allocations, "checkedEvictions": evictions}
 
 
+def _kvcr_eviction_claim_check(root: Path) -> dict:
+    lean = root / ".lake/build/bin/dyno-lean"
+    if not lean.is_file():
+        return {"status": "unavailable", "reason": "Lean checker is missing"}
+    results = root / "experiments/results"
+    try:
+        receipt = json.loads((results / "kvcr-eviction-claim.json").read_bytes())
+        archive = (results / "kvcr-eviction-claim-raw-timings.json.gz").read_bytes()
+        if receipt["kind"] != "kvcr-eviction-claim" or hashlib.sha256(archive).hexdigest() != receipt["rawTimingSha256"]:
+            raise ValueError("KVCR eviction claim receipt or timing archive changed")
+        timings = json.loads(gzip.decompress(archive))
+        for lane in ("candidateTiming", "refreshScreen", "costFollowup"):
+            for name in ("primary", "repeat"):
+                trial = timings[lane][name]
+                crossover = receipt[lane]["crossovers"][name]
+                measured = {kind: kvcr_vllm_deposit_pressure.summarize(pairs, trial["keysPerBatch"])
+                            for kind, pairs in trial["runs"].items()}
+                if (trial["sources"] != receipt[lane]["sources"] or trial["cpus"] != crossover["cpus"]
+                        or measured != crossover["summary"]):
+                    raise ValueError("KVCR eviction timings disagree with raw comparison")
+        with tempfile.TemporaryDirectory(prefix="dyno-lean-portfolio-eviction-claim-") as directory:
+            witness = Path(directory) / "claim.json"
+            followup = receipt["costFollowup"]
+            replays = (
+                ("stock", receipt["observations"]["stock"], receipt["leanVerdicts"]["stock"], 1),
+                ("candidate", receipt["observations"]["candidate"], receipt["leanVerdicts"]["candidate"], 0),
+                ("cost follow-up", followup["nativeClaimWitness"], followup["leanClaimVerdict"], 0),
+            )
+            for arm, observations, expected, code in replays:
+                witness.write_text(json.dumps(observations))
+                result = subprocess.run([str(lean), "check-kvcr-eviction-claim", str(witness)],
+                                        capture_output=True, check=False, timeout=10)
+                verdict = json.loads(result.stdout)
+                if result.returncode != code or verdict != expected:
+                    raise ValueError(f"KVCR eviction claim verdict changed for {arm}")
+        stock_violations = len(receipt["leanVerdicts"]["stock"]["details"]["claimedBytesChanged"])
+        candidate_cases = receipt["leanVerdicts"]["candidate"]["details"]["cases"]
+    except (OSError, EOFError, KeyError, TypeError, ValueError, ZeroDivisionError, subprocess.SubprocessError) as error:
+        return {"status": "failed", "reason": str(error)}
+    return {"status": "completed", "stockClaimByteViolations": stock_violations, "checkedCandidateCases": candidate_cases}
+
+
 def run_kvcr(workspace: Path) -> dict[str, Any]:
     """Run Mocker KVCR ownership replays and the native journal witness when available."""
     root = _project_root(workspace)
@@ -328,6 +370,9 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
     vllm_pressure = _kvcr_vllm_pressure_check(root)
     if vllm_pressure["status"] == "failed":
         failures.append("Archived KVCR vLLM pressure comparison failed")
+    eviction_claim = _kvcr_eviction_claim_check(root)
+    if eviction_claim["status"] == "failed":
+        failures.append("Archived KVCR eviction claim witness failed")
     completed = replay_cases_present and guard_present and kvcr_ok and owner_ok and guard_ok and not failures
     metrics = {
         "kvcr_router_tests_passed": passed.get("kvcr_router") or 0,
@@ -346,6 +391,7 @@ def run_kvcr(workspace: Path) -> dict[str, Any]:
         "native_guard_wake": wake,
         "checked_g2_allocation_archive": g2_allocation,
         "checked_vllm_pressure_archive": vllm_pressure,
+        "checked_eviction_claim_archive": eviction_claim,
         "test_failures": failures,
     }
     return _result(

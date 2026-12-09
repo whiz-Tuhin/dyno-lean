@@ -125,6 +125,18 @@ def kvcr_failover_snapshot() -> dict | None:
                      "fenceAndDrain": measured["fenceAndDrainMs"],
                      "stockControlWarmReadPercent": stock_control["killToWarmReadMs"]["medianPairedPercent"]})
     followups = []
+    claim_name = "kvcr-eviction-claim.json"
+    claim = campaign_dashboard.read_json(campaign_dashboard.RESULTS / claim_name)
+    verdicts = claim.get("leanVerdicts", {})
+    if (claim.get("kind") == "kvcr-eviction-claim" and verdicts.get("stock", {}).get("status") == "rejected"
+            and verdicts.get("candidate", {}).get("status") == "accepted"):
+        failures = len(verdicts["stock"]["details"]["claimedBytesChanged"])
+        checked = verdicts["candidate"]["details"]["cases"]
+        followups.append({"title": "G2 eviction claim lifetime", "stage": "Native callback cases overwriting live claims",
+                          "unit": "cases", "stock": failures, "candidate": 0, "change": -100,
+                          "note": f"Lean checked {checked} callback schedules. Both the eviction-decision and removal-hook "
+                                  "replays used public KVCR fetch and real NIXL data. Correctness candidate.",
+                          **recorded_receipt(claim_name)})
     g2_name = "kvcr-g2-single-slot.json"
     g2 = campaign_dashboard.read_json(campaign_dashboard.RESULTS / g2_name)
     if (g2.get("kind") == "kvcr-g2-single-slot" and g2.get("leanVerdict", {}).get("status") == "accepted"

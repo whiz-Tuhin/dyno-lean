@@ -127,4 +127,57 @@ def checkPressure (input : Json) : Verdict :=
       ⟨.accepted, "kvcr_vllm_pressure_matches",
         [("checkedAllocations", toJson (384 : Nat)), ("checkedEvictions", toJson (160 : Nat))], some 1⟩
 
+/-- After callback-driven changes have been reconciled, taking a specific
+victim can clear an existing shortage in its pools. It cannot add one. -/
+theorem shortageAfterTaking (required available gained : Nat) :
+    available + gained < required ↔ available < required ∧ available + gained < required := by
+  omega
+
+structure ClaimOutcome where
+  victimsConsidered : List Nat
+  removalCallbacks : List Nat
+  fetchSucceeded : Bool
+  claimedSlot : Option Nat
+  observedPayload : Option Nat
+  incomingAdmitted : Bool
+  hits : List Bool
+  released : Option Bool
+  retryAdmitted : Option Bool
+  deriving DecidableEq, FromJson
+
+structure ClaimReplay where
+  selectedOnlyVictim : ClaimOutcome
+  selectedWithAlternate : ClaimOutcome
+  earlierVictimClaimedDuringLaterDecision : ClaimOutcome
+  laterVictimFetchedDuringRemovalHook : ClaimOutcome
+  deriving FromJson
+
+/-- The raw claimed slot belongs to key 1. Only released claims allow its
+storage to be reused. A different victim can still make the first deposit
+succeed, and a rejected operation can retry after the claim is released. -/
+def checkEvictionClaim (input : Json) : Verdict :=
+  match fromJson? input with
+  | .error message => invalidInput message
+  | .ok (replay : ClaimReplay) =>
+    let cases : List (String × ClaimOutcome × ClaimOutcome) := [
+      ("selectedOnlyVictim", replay.selectedOnlyVictim,
+        ⟨[1], [], true, some 0, some 1, false, [true, false], some true, some true⟩),
+      ("selectedWithAlternate", replay.selectedWithAlternate,
+        ⟨[1, 2], [2], true, some 0, some 1, true, [true, false, true], some true, none⟩),
+      ("earlierVictimClaimedDuringLaterDecision", replay.earlierVictimClaimedDuringLaterDecision,
+        ⟨[1, 2], [], true, some 0, some 1, false, [true, true, false], some true, some true⟩),
+      ("laterVictimFetchedDuringRemovalHook", replay.laterVictimFetchedDuringRemovalHook,
+        ⟨[1, 2], [1, 2], false, none, none, true, [false, false, true], none, none⟩)]
+    let bytesViolations := cases.filterMap fun (name, observed, expected) =>
+      if observed.claimedSlot.isSome && observed.observedPayload != expected.observedPayload then some name else none
+    let releaseViolations := cases.filterMap fun (name, observed, _) =>
+      if observed.fetchSucceeded && observed.released != some true then some name else none
+    let mismatches := cases.filterMap fun (name, observed, expected) =>
+      if observed == expected then none else some name
+    if mismatches.isEmpty then
+      ⟨.accepted, "kvcr_eviction_claim_lifetime_preserved", [("cases", toJson cases.length)], some 1⟩
+    else
+      ⟨.rejected, "kvcr_eviction_claim_lifetime_differs", [("mismatches", toJson mismatches),
+        ("claimedBytesChanged", toJson bytesViolations), ("releaseFailed", toJson releaseViolations)], some 0⟩
+
 end DynamoVerification.KvcrG2Allocation
