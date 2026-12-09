@@ -34,6 +34,7 @@ structure KernelInterval where
   deriving FromJson
 
 structure ExternalEventWait where
+  enqueueStartNs : Option Nat := none
   enqueueEndNs : Nat
   readyNs : Nat
   sourceStream : Nat
@@ -42,11 +43,20 @@ structure ExternalEventWait where
   eventSyncId : Nat
   deriving FromJson
 
+structure GraphLaunchStreamMarker where
+  startNs : Nat
+  endNs : Nat
+  contextId : Nat
+  nodeContextId : Nat
+  streamId : Nat
+  deriving FromJson
+
 structure KvReader where
   symbol : String
   graphId : Option Nat := none
   graphNodeId : Option Nat := none
   externalEvent : Option ExternalEventWait := none
+  launchStreamMarker : Option GraphLaunchStreamMarker := none
   deriving FromJson
 
 /-- All six profiler timestamps use one capture. A kernel can start before the API returns. -/
@@ -71,9 +81,16 @@ def GpuRow.valid (r : GpuRow) : Bool :=
     !reader.symbol.isEmpty &&
       (if r.graphLaunch then reader.graphId.any (· > 0) && reader.graphNodeId.any (· > 0)
        else reader.graphId.isNone && reader.graphNodeId.isNone) &&
-      reader.externalEvent.all fun event =>
+      reader.launchStreamMarker.all (fun marker =>
+        r.graphLaunch && marker.contextId == marker.nodeContextId && 0 < marker.streamId &&
+        r.markerStartNs ≤ marker.startNs && marker.startNs ≤ r.apiStartNs &&
+        r.apiEndNs ≤ marker.endNs && marker.endNs ≤ r.markerEndNs &&
+        reader.externalEvent.all (fun event =>
+          event.launchStream == marker.streamId && event.enqueueStartNs.any (fun start =>
+            r.markerStartNs ≤ start && start ≤ event.enqueueEndNs))) &&
+      reader.externalEvent.all (fun event =>
         event.eventSyncId > 0 && event.sourceStream != event.launchStream &&
-        event.enqueueEndNs ≤ r.apiStartNs && 0 < event.readyNs && event.readyNs ≤ r.kernelStartNs
+        event.enqueueEndNs ≤ r.apiStartNs && 0 < event.readyNs && event.readyNs ≤ r.kernelStartNs)
 
 structure AnchoredGpuIssue where
   markerPushedNs : Nat

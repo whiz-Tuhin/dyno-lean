@@ -4,7 +4,9 @@ import json
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from experiments.audit_glm_c640 import check
 from experiments.check_glm_c640_prefill_attribution import (
@@ -15,9 +17,11 @@ from experiments.check_glm_pair_witness import LEAN
 from experiments.check_glm_prefill_trace import MARKER, join
 from experiments.glm_c640_profile_window import NS, check_profile_window
 from experiments.glm_c640_tail_coverage import crossing_window, maximum_intersections
-from experiments.glm_nsys_prefill import PREFIX, collect_by_marker
+from experiments.glm_graph_launch_marker import GRAPH_STREAM_PREFIX, TORCH_CANARY_VERSION, mark_graph_replays
+from experiments.glm_nsys_prefill import PREFIX, Timeline, collect_by_marker, ranges
 from experiments.glm_phase_profile_control import checked_window
-from experiments.qualify_glm_kv_reader import qualify as qualify_kv_reader
+from experiments.qualify_glm_kv_reader import MARKER as GRAPH_FIXTURE_MARKER, SYMBOL as GRAPH_FIXTURE_SYMBOL
+from experiments.qualify_glm_kv_reader import qualify as qualify_kv_reader, write_reader_fixture
 from experiments.qualify_glm_c640_transfer_replay import simulated_ranks
 from experiments.qualify_glm_nsys_prefill import write_fixture
 from experiments.stage_glm_prefill_trace import MOVER
@@ -281,6 +285,68 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         result = qualify_kv_reader(LEAN)
         self.assertEqual(result["earliestGraphChildAdvanceNs"], 15)
         self.assertEqual(result["attestedKvReaderAdvanceNs"], 0)
+
+    def test_only_an_explicit_graph_launch_stream_can_link_a_wait_without_graph_activity(self):
+        with TemporaryDirectory() as directory:
+            profile = Path(directory) / "graph.sqlite"
+            write_reader_fixture(profile)
+            with closing(sqlite3.connect(profile)) as db, db:
+                db.execute("DROP TABLE CUPTI_ACTIVITY_KIND_GRAPH_TRACE")
+                db.execute("UPDATE CUPTI_ACTIVITY_KIND_RUNTIME SET start=1001 WHERE correlationId=91")
+                db.execute("""INSERT INTO NVTX_EVENTS VALUES
+                            (?, NULL, 1004, 1024, (71<<24)|13, (71<<24)|13, 59)""",
+                           (GRAPH_STREAM_PREFIX + "1/7",))
+                marker, = ranges(db, GRAPH_FIXTURE_MARKER)
+
+                def read(enabled=True):
+                    timeline = Timeline(db, consumer_symbols={GRAPH_FIXTURE_SYMBOL}, markers=[marker],
+                                        graph_launch_stream_markers=enabled)
+                    row, reason = timeline.first_kernel(marker, consumer=True)
+                    self.assertEqual(reason, "joined")
+                    return row["kvReader"]
+
+                baseline = read(False)
+                self.assertNotIn("launchStreamMarker", baseline)
+                self.assertIsNone(baseline["externalEvent"])
+                checked = read()
+                self.assertEqual(checked["launchStreamMarker"]["streamId"], 7)
+                self.assertEqual(checked["externalEvent"]["eventSyncId"], 43)
+                self.assertEqual(checked["externalEvent"]["enqueueStartNs"], 1001)
+
+                db.execute("UPDATE NVTX_EVENTS SET text=? WHERE start=1004", (GRAPH_STREAM_PREFIX + "1/8",))
+                self.assertIsNone(read()["externalEvent"])
+                db.execute("UPDATE NVTX_EVENTS SET text=? WHERE start=1004", (GRAPH_STREAM_PREFIX + "9/7",))
+                self.assertNotIn("launchStreamMarker", read())
+                db.execute("UPDATE NVTX_EVENTS SET text=? WHERE start=1004", (GRAPH_STREAM_PREFIX + "1/7",))
+                db.execute("UPDATE CUPTI_ACTIVITY_KIND_RUNTIME SET start=999 WHERE correlationId=91")
+                self.assertIsNone(read()["externalEvent"])
+                db.execute("INSERT INTO NVTX_EVENTS SELECT * FROM NVTX_EVENTS WHERE start=1004")
+                self.assertNotIn("launchStreamMarker", read())
+
+    def test_graph_replay_hooks_leave_no_range_or_registration_after_a_sampled_forward(self):
+        hooks, events = {}, []
+
+        def register(action, callback):
+            hooks[action] = callback
+            return SimpleNamespace(remove=lambda: hooks.pop(action))
+
+        graphs = SimpleNamespace(register_graph_replay_start_hook=lambda fn: register("start", fn),
+                                 register_graph_replay_end_hook=lambda fn: register("end", fn))
+        nvtx = SimpleNamespace(range_push=events.append, range_pop=lambda: events.append("pop"))
+        cuda = SimpleNamespace(graphs=graphs, nvtx=nvtx, current_stream=lambda: SimpleNamespace(cuda_stream=100))
+        torch = SimpleNamespace(__version__=TORCH_CANARY_VERSION, cuda=cuda)
+        with patch("experiments.glm_graph_launch_marker.bindings"), patch(
+            "experiments.glm_graph_launch_marker.stream_identity", side_effect=[(1, 20), ValueError("no stream ID")],
+        ):
+            with mark_graph_replays(torch):
+                hooks["start"](None)
+                hooks["end"](None)
+                # The PyTorch global hook runner catches the failed start and still calls end.
+                with self.assertRaises(ValueError):
+                    hooks["start"](None)
+                hooks["end"](None)
+        self.assertEqual(events, [GRAPH_STREAM_PREFIX + "1/20", "pop"])
+        self.assertEqual(hooks, {})
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_p90_target_does_not_treat_uncovered_or_unknown_offers_as_zero_opportunity(self):

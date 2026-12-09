@@ -17,7 +17,7 @@ from .glm_c640_tail_coverage import P90_TARGET_NS
 from .glm_nsys_prefill import attested_symbols, collect_by_marker
 from .glm_phase_profile_control import NS, checked_window
 from .prepare_glm_c640_overlap import REFERENCE_STACK
-from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRPC, MOVER, PROBE, REVISION
+from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRAPH_LAUNCH_PROBE, GRPC, MOVER, PROBE, REVISION
 
 
 IMPORT_MARKER = "DYNO_LEAN_GLM_IMPORT "
@@ -33,6 +33,9 @@ def checked_events(path, host, job, overlay):
     mover_module = "kv_pool.mover.nixl"
     if MOVER in overlay:
         digests[mover_module] = overlay[MOVER]
+    graph_module = "tensorrt_llm.dyno_lean_glm_graph_launch_marker"
+    if GRAPH_LAUNCH_PROBE in overlay:
+        digests[graph_module] = overlay[GRAPH_LAUNCH_PROBE]
     with path.open(errors="replace") as stream:
         for line in stream:
             if IMPORT_MARKER not in line:
@@ -53,6 +56,8 @@ def checked_events(path, host, job, overlay):
             required = RPC_MODULES
         elif native in RANK_EVENTS:
             required = RANK_MODULES
+        if native == "forward" and row.get("marker") and GRAPH_LAUNCH_PROBE in overlay:
+            required = required | {graph_module}
         if native == "poolLoad" and not row["failed"] and MOVER in overlay:
             required = required | {mover_module}
             if any(group["peer"] != row["localPeer"] and not group.get("observedTransfers")
@@ -82,9 +87,11 @@ def link_ranks(outcomes, linked):
     return dict(coverage)
 
 
-def attach_device_issues(profiles, anchors, linked, *, consumer_symbols=(), symbol_inventory=None):
+def attach_device_issues(profiles, anchors, linked, *, consumer_symbols=(), symbol_inventory=None,
+                         graph_launch_stream_markers=False):
     device, coverage = collect_by_marker(profiles, {marker: timing[:3] for marker, timing in anchors.items()},
-                                         consumer_symbols=consumer_symbols, symbol_inventory=symbol_inventory)
+                                         consumer_symbols=consumer_symbols, symbol_inventory=symbol_inventory,
+                                         graph_launch_stream_markers=graph_launch_stream_markers)
     for _, _, timing in linked:
         marker = timing.pop("deviceMarker", None)
         if marker in device:
@@ -110,7 +117,8 @@ def prefill_capture_sessions(workers, hosts, job):
     return sessions
 
 
-def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean, *, profiles=(), window_receipt=None):
+def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean, *, profiles=(),
+            window_receipt=None, reader_catalog=None):
     planned = read_json(packet / "packet.json")
     overlay_path = packet / "overlay/manifest.json"
     overlay_sha = audit.sha256(overlay_path)
@@ -121,6 +129,9 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     overlay = read_json(overlay_path)["overlaySha256"]
     if (MOVER in overlay) != planned.get("nativeTransferObservations", False):
         raise ValueError("stock NIXL transfer capture does not match the sealed recipe")
+    graph_launch_streams = planned.get("graphLaunchStreamMarkers", False)
+    if (GRAPH_LAUNCH_PROBE in overlay) != graph_launch_streams:
+        raise ValueError("graph launch-stream observations do not match the sealed recipe")
     job, benchmark = read_json(job_path), read_json(benchmark_path)
     job_id = str(job["slurm_job_id"])
     versions = job["versions"]
@@ -132,7 +143,14 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
         catalog_path = packet / catalog_name
         if audit.sha256(catalog_path) != catalog_sha:
             raise ValueError("KV-reader symbol catalog differs from the sealed recipe")
+        if reader_catalog is not None and audit.sha256(reader_catalog) != catalog_sha:
+            raise ValueError("an offline KV-reader catalog cannot override the sealed catalog")
         consumer_symbols = attested_symbols(read_json(catalog_path), REVISION, identity["container"]["image"])
+    elif reader_catalog is not None:
+        if not graph_launch_streams or not profiles:
+            raise ValueError("an offline catalog needs a sealed graph launch-stream capture and its CUDA exports")
+        catalog_sha = audit.sha256(reader_catalog)
+        consumer_symbols = attested_symbols(read_json(reader_catalog), REVISION, identity["container"]["image"])
     if (not re.fullmatch(r"[0-9]+", job_id) or job["outcome"] != "success" or job["conc"] != 640
             or benchmark["conc"] != 640 or benchmark["num_gpus"] != 48
             or job["recipe_fingerprint"] != benchmark["recipe_fingerprint"]
@@ -188,7 +206,8 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     if profiles:
         inventory = None if consumer_symbols else {}
         profiler = {"profilerCoverage": attach_device_issues(profiles, anchors, linked, consumer_symbols=consumer_symbols,
-                                                            symbol_inventory=inventory),
+                                                            symbol_inventory=inventory,
+                                                            graph_launch_stream_markers=graph_launch_streams),
                     "profilerTarget": "attested KV-reader symbols" if consumer_symbols else "first correlated forward kernel",
                     "profileInputs": [{"host": host, "sha256": audit.sha256(path)} for host, path in profiles]}
         if inventory is not None:
@@ -225,11 +244,13 @@ def main():
     parser.add_argument("--prefill-log", type=Path, action="append", required=True)
     parser.add_argument("--nsys", type=profile_path, action="append", default=[], metavar="HOST=SQLITE")
     parser.add_argument("--profile-window-receipt", type=Path, help="bench-side acknowledged Nsight window")
+    parser.add_argument("--kv-reader-symbols", type=Path, help="attested offline catalog for a sealed launch-stream capture")
     parser.add_argument("--lean", type=Path, default=LEAN)
     args = parser.parse_args()
     fingerprints = {"prefillFingerprint": args.prefill_fingerprint, "decodeFingerprint": args.decode_fingerprint}
     result = qualify(args.packet, args.job, args.benchmark, args.client, args.trace, args.prefill_log,
-                     fingerprints, args.lean, profiles=args.nsys, window_receipt=args.profile_window_receipt)
+                     fingerprints, args.lean, profiles=args.nsys, window_receipt=args.profile_window_receipt,
+                     reader_catalog=args.kv_reader_symbols)
     args.output.write_bytes(json_bytes(result))
     details = result["leanVerdict"]["details"]
     if decision := details.get("peerOverlapP90Decision"):

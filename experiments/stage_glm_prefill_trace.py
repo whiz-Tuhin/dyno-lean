@@ -15,6 +15,7 @@ ADAPTER = "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py"
 CONNECTOR = "tensorrt_llm/_torch/pyexecutor/connectors/kv_pool/__init__.py"
 GRPC = "tensorrt_llm/grpc/openengine/servicer.py"
 PROBE = "tensorrt_llm/dyno_lean_glm_prefill.py"
+GRAPH_LAUNCH_PROBE = "tensorrt_llm/dyno_lean_glm_graph_launch_marker.py"
 MOVER = "kv_pool/mover/nixl.py"
 TRANSFER_ENV = "DYNO_LEAN_GLM_NATIVE_TRANSFERS"
 SOURCES = {
@@ -178,7 +179,7 @@ def mirror_package(source, destination, replacements):
             mirror_package(entry, target, under_entry)
 
 
-def stage(source, output, *, shadow_package=False, mover=None):
+def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False):
     source_hashes = dict(SOURCES)
     originals = {name: (source / name).read_bytes() for name in source_hashes}
     patches = dict(PATCHES)
@@ -191,6 +192,8 @@ def stage(source, output, *, shadow_package=False, mover=None):
             raise ValueError(f"{name} does not match the pinned source {REVISION}")
     files = {name: patch_source(originals[name].decode(), edits, name) for name, edits in patches.items()}
     files[PROBE] = Path(__file__).with_name("trtllm_glm_prefill_trace.py").read_bytes()
+    if graph_launch_streams:
+        files[GRAPH_LAUNCH_PROBE] = Path(__file__).with_name("glm_graph_launch_marker.py").read_bytes()
     for name, raw in files.items():
         compile(raw, name, "exec")
     package = source / "tensorrt_llm"

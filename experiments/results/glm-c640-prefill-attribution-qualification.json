@@ -149,6 +149,24 @@
     "scope": "pinned adapter and forward observer with CPU stand-ins and simulated CUDA profiler export",
     "simulatedGraphAndEagerCudaJoins": 2
   },
+  "graphLaunchStreamPreparation": {
+    "allocation": {
+      "concurrency": 640,
+      "gpus": 48,
+      "nodes": 12
+    },
+    "nativeGlmServingCaptures": 0,
+    "nativeGraphStreamCanaryJobId": "275456",
+    "packetSha256": "d768bc75bce7808288ad471ae3f9899b048c1dfabb1d6c99accd490d143fe344",
+    "profileDurationSecs": 180,
+    "renderedScriptSha256": {
+      "gpu-profile": "4d9f0e076f8a8cea269d7977f2a50e5bf64bd7d5504c50f277d871153cecf6ad",
+      "host-trace": "7042d391c4e5bc84c73fa7058cc0268aa21390c4c4d9664efc9c6f28c3261ed4",
+      "stock-after": "acec489afc148ecb5e192586047a9a71483cb84047a56131c3fc978732d45e00",
+      "stock-before": "390a3cfa99bc0c552c05d6afefe78fd3a8ddcebbe06d674a830254ca6aea015b"
+    },
+    "scope": "sealed capture packet and local syntax-checked SRT renders"
+  },
   "kind": "glm-c640-prefill-attribution-qualification",
   "kvReaderTargetQualification": {
     "attestedKvReaderAdvanceNs": 0,

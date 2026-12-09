@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import re
 import sqlite3
 
+from .glm_graph_launch_marker import GRAPH_STREAM_PREFIX
+
 
 PREFIX = "dyno_lean.glm_prefill/"
 PUSH_POP_RANGE = 59
@@ -108,7 +110,8 @@ def in_marker_launch_keys(db, tables, markers):
 
 
 class Timeline:
-    def __init__(self, db, *, consumer_symbols=(), discover_symbols=False, markers=None):
+    def __init__(self, db, *, consumer_symbols=(), discover_symbols=False, markers=None,
+                 graph_launch_stream_markers=False):
         tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if not {"StringIds", "CUPTI_ACTIVITY_KIND_KERNEL"} <= tables or not set(API_TABLES) & tables:
             raise ValueError("Nsight export lacks CUDA API or kernel events")
@@ -148,9 +151,12 @@ class Timeline:
         self.predecessors = self.read_stream_predecessors(db) if "streamId" in columns else {}
         self.consumer_symbols = frozenset(consumer_symbols)
         self.graph_launches, self.event_waits = {}, {}
+        self.stream_marks, self.stream_mark_starts = {}, {}
         if self.consumer_symbols:
             self.graph_launches = self.read_graph_launches(db, tables, needed)
             self.event_waits = self.read_event_waits(db, tables, self.by_thread)
+            if graph_launch_stream_markers:
+                self.read_graph_stream_markers(db)
 
     @staticmethod
     def read_graph_launches(db, tables, needed):
@@ -192,25 +198,65 @@ class Timeline:
         for (thread, start, end, device, context, stream, sync), records in by_record.items():
             if len(records) == 1 and 0 <= start < end:
                 ready, source_stream, event = next(iter(records))
-                waits[(thread, device, context, stream)].append((end, ready, source_stream, event, sync))
+                waits[(thread, device, context, stream)].append((start, end, ready, source_stream, event, sync))
         return waits
 
-    def external_event_wait(self, kernel, call):
+    def read_graph_stream_markers(self, db):
+        by_thread = defaultdict(list)
+        for mark in ranges(db, GRAPH_STREAM_PREFIX):
+            if mark.thread in self.by_thread:
+                by_thread[mark.thread].append(mark)
+        for thread, marks in by_thread.items():
+            self.stream_marks[thread] = sorted(marks, key=lambda mark: mark.start)
+            self.stream_mark_starts[thread] = [mark.start for mark in self.stream_marks[thread]]
+
+    def graph_stream_marker(self, forward, kernel, call):
+        starts = self.stream_mark_starts.get(call.thread, ())
+        candidates = self.stream_marks.get(call.thread, ())[bisect_left(starts, forward.start):
+                                                            bisect_right(starts, call.start)]
+        stamped = [mark for mark in candidates if call.end <= mark.end <= forward.end]
+        if len(stamped) != 1:
+            return None
+        mark = stamped[0]
+        if mark.end_thread not in (None, 0, call.thread):
+            return None
+        ids = re.fullmatch(r"([0-9]+)/([0-9]+)", mark.text.removeprefix(GRAPH_STREAM_PREFIX))
+        if not ids:
+            return None
+        context, stream = map(int, ids.groups())
+        launches = self.by_thread[call.thread]
+        starts = self.api_starts[call.thread]
+        in_mark = launches[bisect_left(starts, mark.start):bisect_left(starts, mark.end)]
+        if context != kernel.context or stream == 0 or {api_key(row) for row in in_mark} != {api_key(call)}:
+            return None
+        native = self.graph_launches.get(api_key(call), ())
+        if native and (len(native) != 1 or native[0][:4] != (kernel.device, context, kernel.graph, stream)):
+            return None
+        return {"startNs": mark.start, "endNs": mark.end, "contextId": context,
+                "nodeContextId": kernel.context, "streamId": stream}
+
+    def external_event_wait(self, kernel, call, *, forward, stream_marker):
+        earliest_wait = forward.start if stream_marker is not None else 0
         if call.graph:
             candidates = self.graph_launches.get(api_key(call), ())
-            if len(candidates) != 1:
-                return None
-            device, context, graph, stream, start = candidates[0]
-            if (device, context, graph) != (kernel.device, kernel.context, kernel.graph) or not call.start <= start <= kernel.start:
+            if not candidates and stream_marker is not None:
+                stream, start = stream_marker["streamId"], kernel.start
+            elif len(candidates) == 1:
+                device, context, graph, stream, start = candidates[0]
+                if ((device, context, graph) != (kernel.device, kernel.context, kernel.graph)
+                        or not call.start <= start <= kernel.start):
+                    return None
+            else:
                 return None
         else:
             stream, start = kernel.stream, kernel.start
         waits = self.event_waits.get((call.thread, kernel.device, kernel.context, stream), ())
-        valid = [row for row in waits if row[0] <= call.start and row[1] <= start]
+        valid = [row for row in waits if earliest_wait <= row[0] and row[1] <= call.start and row[2] <= start]
         if valid:
-            wait_end, ready, source_stream, event, sync = max(valid, key=lambda row: row[1])
+            wait_start, wait_end, ready, source_stream, event, sync = max(valid, key=lambda row: row[2])
             return {"enqueueEndNs": wait_end, "readyNs": ready, "sourceStream": source_stream,
-                    "launchStream": stream, "eventId": event, "eventSyncId": sync}
+                    "launchStream": stream, "eventId": event, "eventSyncId": sync,
+                    **({"enqueueStartNs": wait_start} if stream_marker is not None else {})}
 
     @staticmethod
     def stream_key(kernel):
@@ -304,13 +350,17 @@ class Timeline:
                 return None, "ambiguous_kv_reader"
             if call.graph and not (kernel.graph and kernel.graph_node and kernel.graph > 0 and kernel.graph_node > 0):
                 return None, "missing_kv_reader_graph_identity"
+            stream_marker = self.graph_stream_marker(marker, kernel, call) if call.graph else None
             result["kvReader"] = {"symbol": kernel.symbol, "graphId": kernel.graph if call.graph else None,
                                   "graphNodeId": kernel.graph_node if call.graph else None,
-                                  "externalEvent": self.external_event_wait(kernel, call)}
+                                  "externalEvent": self.external_event_wait(kernel, call, forward=marker,
+                                                                            stream_marker=stream_marker)}
+            if stream_marker is not None:
+                result["kvReader"]["launchStreamMarker"] = stream_marker
         return result, "joined"
 
 
-def collect_by_marker(profiles, expected, *, consumer_symbols=(), symbol_inventory=None):
+def collect_by_marker(profiles, expected, *, consumer_symbols=(), symbol_inventory=None, graph_launch_stream_markers=False):
     results, reasons = {}, {}
     discovery = Counter()
     symbols = defaultdict(Counter)
@@ -321,7 +371,7 @@ def collect_by_marker(profiles, expected, *, consumer_symbols=(), symbol_invento
             if not matches:
                 continue
             timeline = Timeline(db, consumer_symbols=consumer_symbols, discover_symbols=symbol_inventory is not None,
-                                markers=matches)
+                                markers=matches, graph_launch_stream_markers=graph_launch_stream_markers)
             for mark in matches:
                 if mark.text in reasons:
                     raise ValueError("duplicate NVTX marker across profiler exports")

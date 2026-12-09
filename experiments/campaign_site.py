@@ -1039,6 +1039,20 @@ def snapshot(state: Path) -> dict:
                                "node export omits the host graph launch stream"),
                     **recorded_receipt(nsys_canary),
                 })
+        graph_track = "glm-c640-rubin-graph-stream-canary"
+        if graph_job := cluster_job(state, f"{graph_track}.json"):
+            receipt = f"{graph_track}-{graph_job['jobId']}.json"
+            status = f"Rhea {graph_job['state']} · launch-stream and independent-stream wait controls"
+            collection = "pending"
+            if checked := read(campaign_dashboard.RESULTS / receipt):
+                if checked.get("leanVerdict", {}).get("reason") == "prefill_gpu_timing_checked":
+                    collection = "native Rubin CUDA diagnostic"
+                    status = (f"{checked['sameStreamWaitsLinked']} launch-stream waits linked · "
+                              f"{checked['otherStreamWaitsCredited']} unrelated waits credited · "
+                              f"{checked['decoyReadyAfterKernel']} unrelated events completed after the graph began")
+            hardware_checks.append({"title": "GLM graph launch-stream identity on Rubin", "status": status,
+                                    "cluster": "Rhea", "collection": collection, **graph_job,
+                                    **recorded_receipt(receipt)})
         if rehearsal := read(campaign_dashboard.RESULTS / attribution):
             fixture = "collector checked on simulated rank events"
             if rehearsal.get("deviceTimingQualification"):
@@ -1067,6 +1081,9 @@ def snapshot(state: Path) -> dict:
             if phase_profile := rehearsal.get("phaseRelativeControlQualification"):
                 fixture += (f" · phase-relative capture acknowledged by {phase_profile['participants']} simulated "
                             "workers using the pinned SRT controller")
+            if graph_packet := rehearsal.get("graphLaunchStreamPreparation"):
+                fixture += (f" · {graph_packet['profileDurationSecs']} s packet with graph launch markers "
+                            "sealed and rendered locally")
             if tail := rehearsal.get("profileTailCoverageAudit"):
                 short = next(row for row in tail["rows"] if row["profileSecondsPerWorker"] == 45)
                 if "longCacheRichJoinedFullPrefill" in short:

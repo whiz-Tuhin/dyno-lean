@@ -1,0 +1,314 @@
+{
+  "cases": [
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 164030834,
+      "graphApiEndNs": 151758345,
+      "kernelStartNs": 164032114,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 176485647,
+      "graphApiEndNs": 164122329,
+      "kernelStartNs": 164127859,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 188926538,
+      "graphApiEndNs": 176548156,
+      "kernelStartNs": 188927786,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 201366406,
+      "graphApiEndNs": 188984141,
+      "kernelStartNs": 188988107,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 213803746,
+      "graphApiEndNs": 201425135,
+      "kernelStartNs": 213804994,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 226240862,
+      "graphApiEndNs": 213856574,
+      "kernelStartNs": 213861507,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 238677722,
+      "graphApiEndNs": 226292096,
+      "kernelStartNs": 238679258,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 251114614,
+      "graphApiEndNs": 238727600,
+      "kernelStartNs": 238732411,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 263557458,
+      "graphApiEndNs": 251172057,
+      "kernelStartNs": 263558706,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 275994670,
+      "graphApiEndNs": 263609116,
+      "kernelStartNs": 263613587,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 288430698,
+      "graphApiEndNs": 276045341,
+      "kernelStartNs": 288431946,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 300866182,
+      "graphApiEndNs": 288479493,
+      "kernelStartNs": 288484171,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 313304098,
+      "graphApiEndNs": 300918571,
+      "kernelStartNs": 313305314,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 325740574,
+      "graphApiEndNs": 313353741,
+      "kernelStartNs": 313358274,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 338176474,
+      "graphApiEndNs": 325789819,
+      "kernelStartNs": 338177690,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 350611382,
+      "graphApiEndNs": 338224498,
+      "kernelStartNs": 338229178,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 363048338,
+      "graphApiEndNs": 350661983,
+      "kernelStartNs": 363049586,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 375490094,
+      "graphApiEndNs": 363104421,
+      "kernelStartNs": 363109042,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 387926569,
+      "graphApiEndNs": 375539610,
+      "kernelStartNs": 387927785,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 400361669,
+      "graphApiEndNs": 387974216,
+      "kernelStartNs": 387978762,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 412797793,
+      "graphApiEndNs": 400419747,
+      "kernelStartNs": 412799041,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 425233373,
+      "graphApiEndNs": 412845491,
+      "kernelStartNs": 412850018,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    },
+    {
+      "annotatedLinked": true,
+      "childStreamId": 144,
+      "eventReadyNs": 437669433,
+      "graphApiEndNs": 425282726,
+      "kernelStartNs": 437670681,
+      "sameLaunchStream": true,
+      "stockLinked": false,
+      "waitStreamId": 20
+    },
+    {
+      "annotatedLinked": false,
+      "childStreamId": 144,
+      "eventReadyNs": 450105813,
+      "graphApiEndNs": 437720610,
+      "kernelStartNs": 437724922,
+      "sameLaunchStream": false,
+      "stockLinked": false,
+      "waitStreamId": 24
+    }
+  ],
+  "decoyReadyAfterKernel": 12,
+  "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
+  "inputManifestSha256": "33073c748998f08243283c54934333d39d5348c33b644f9c778200098a9fce52",
+  "kind": "glm-c640-rubin-graph-stream-canary",
+  "leanVerdict": {
+    "details": {
+      "attestedKvReaders": 24,
+      "attestedReaderGraphNodes": 24,
+      "attestedReadersWithObservedExternalEventWait": 12,
+      "checkedForwardMarkers": 24,
+      "firstKernelSpan": {
+        "maxNs": 1280,
+        "p50Ns": 1120,
+        "p90Ns": 1152,
+        "p99Ns": 1280
+      },
+      "graphLaunches": 24,
+      "kernelBeganBeforeApiReturn": 0,
+      "launchCall": {
+        "maxNs": 21658,
+        "p50Ns": 8074,
+        "p90Ns": 8852,
+        "p99Ns": 21658
+      },
+      "launchEntryToKernel": {
+        "maxNs": 12396276,
+        "p50Ns": 14113,
+        "p90Ns": 12396149,
+        "p99Ns": 12396276
+      },
+      "markerToLaunchEntry": {
+        "maxNs": 1211429,
+        "p50Ns": 34444,
+        "p90Ns": 43407,
+        "p99Ns": 1211429
+      }
+    },
+    "reason": "prefill_gpu_timing_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "nativeGlmServingCaptures": 0,
+  "nsysVersion": "2026.5.1.161-265138896106v0",
+  "otherStreamWaitsCredited": 0,
+  "runtime": {
+    "cudaVersion": "13.4",
+    "streams": {
+      "decoy": [
+        1,
+        24
+      ],
+      "source": [
+        1,
+        16
+      ],
+      "target": [
+        1,
+        20
+      ]
+    },
+    "torchGitVersion": "Unknown",
+    "torchVersion": "2.14.0a0+b2c75dd062.nv26.09"
+  },
+  "sameStreamWaitsLinked": 12,
+  "schemaVersion": 1,
+  "scope": "native alternate-stream controls on one Rubin GPU in the GLM image",
+  "slurmJobId": "275456",
+  "sqliteSha256": "794f032c261f377356b7b10deb06b8164b534534a6328395968ef6854ecc54ea",
+  "stockWaitsLinked": 0
+}

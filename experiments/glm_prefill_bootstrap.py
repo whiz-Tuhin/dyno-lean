@@ -20,6 +20,9 @@ TRACE_MODULES = {
 }
 MARKERS = "tensorrt_llm.dyno_lean_glm_prefill"
 PROBE = "tensorrt_llm/dyno_lean_glm_prefill.py"
+HELPERS = {MARKERS: PROBE}
+if os.environ.get("DYNO_LEAN_GLM_GRAPH_LAUNCH_STREAMS") == "1":
+    HELPERS["tensorrt_llm.dyno_lean_glm_graph_launch_marker"] = "tensorrt_llm/dyno_lean_glm_graph_launch_marker.py"
 OVERLAP_MODULES = {
     "kv_pool.mover.nixl": "kv_pool/mover/nixl.py",
     "tensorrt_llm._torch.pyexecutor.kv_pool_adapter": "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py",
@@ -43,7 +46,7 @@ class SealedSource(SourceFileLoader):
 
 class Overlay(MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        markers = fullname == MARKERS and OVERLAP_MODE is None
+        markers = fullname in HELPERS and OVERLAP_MODE is None
         if fullname not in PATCHED and not markers:
             return None
         try:
@@ -53,7 +56,7 @@ class Overlay(MetaPathFinder):
             if sha256(raw_manifest).hexdigest() != MANIFEST_HASH:
                 raise ValueError("the overlay manifest differs from the capture packet")
             manifest = json.loads(raw_manifest)
-            relative = PROBE if markers else PATCHED[fullname]
+            relative = HELPERS[fullname] if markers else PATCHED[fullname]
             replacement_file = PACKET / "overlay" / relative
             replacement = replacement_file.read_bytes()
             digest = sha256(replacement).hexdigest()

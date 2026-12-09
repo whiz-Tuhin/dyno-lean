@@ -49,7 +49,7 @@ def profile_settings(delay, duration, *, observe_reader_events=False):
 
 
 def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False,
-            observe_reader_events=False, phase_relative=False):
+            observe_reader_events=False, phase_relative=False, graph_launch_streams=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     for phase in ("host-trace", "gpu-profile"):
         config = by_phase[phase]
@@ -75,6 +75,8 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
         env["PYTHONPATH"] = f"{PROFILE_ROOT}/phase-client-bootstrap" + (f":{previous}" if previous else "")
         env["DYNO_LEAN_GLM_PHASE_LOG"] = PHASE_LOG
         gpu["roles"]["prefill"]["env"]["DYNO_LEAN_GLM_PHASE_EVENT_TRACE"] = str(int(observe_reader_events))
+        if graph_launch_streams:
+            gpu["roles"]["prefill"]["env"]["DYNO_LEAN_GLM_GRAPH_LAUNCH_STREAMS"] = "1"
     else:
         gpu["profiling"] = profile_settings(delay, duration, observe_reader_events=observe_reader_events)
     return by_phase
@@ -111,8 +113,11 @@ def prepare(args):
     mover = getattr(args, "mover", None)
     window_path = getattr(args, "profile_window_plan", None)
     phase_relative = getattr(args, "from_benchmark_phase", False)
+    graph_launch_streams = getattr(args, "graph_launch_streams", False)
     if phase_relative and (window_path is not None or args.duration_secs > 240 or args.delay_secs + args.duration_secs + 5 > 3600):
         raise ValueError("phase-relative capture must fit inside measured traffic without a worker-launch window plan")
+    if graph_launch_streams and (not phase_relative or mover is None):
+        raise ValueError("graph launch-stream markers require the phase-relative profile with native transfer observations")
     window = json.loads(window_path.read_bytes()) if window_path else None
     if window is not None:
         check_profile_window(window, args.delay_secs, args.duration_secs)
@@ -124,10 +129,11 @@ def prepare(args):
             raise ValueError("KV-reader attribution requires stock transfer observations")
         attested_symbols(catalog, REVISION, baseline["identity"]["container"]["image"])
     configs = recipes(baseline, args.mounted_packet, args.delay_secs, args.duration_secs, args.pythonpath_tail,
-                      observe_transfers=mover is not None, observe_reader_events=catalog is not None,
-                      phase_relative=phase_relative)
+                      observe_transfers=mover is not None,
+                      observe_reader_events=catalog is not None or graph_launch_streams,
+                      phase_relative=phase_relative, graph_launch_streams=graph_launch_streams)
     args.output.mkdir(parents=True, exist_ok=False)
-    stage(args.source, args.output / "overlay", mover=mover)
+    stage(args.source, args.output / "overlay", mover=mover, graph_launch_streams=graph_launch_streams)
     if window is not None:
         (args.output / "profile-window.json").write_bytes(json_bytes(window))
     if catalog is not None:
@@ -159,6 +165,7 @@ if destination := os.environ.get('DYNO_LEAN_GLM_PHASE_LOG'):
               **({"profileWindowBasis": "agentx-profiling-phase", "nsysBinary": f"{PROFILE_ROOT}/nsys-phase"}
                  if phase_relative else {}),
               "nativeTransferObservations": mover is not None,
+              **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
               "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}
     return seal(args.output, configs, record)
 
@@ -175,6 +182,7 @@ def main():
     parser.add_argument("--profile-window-plan", type=Path, help="checked worker-relative delay evidence")
     parser.add_argument("--kv-reader-symbols", type=Path, help="exact CUDA kernel symbols with pinned source attestations")
     parser.add_argument("--from-benchmark-phase", action="store_true", help="start the GPU capture relative to native AgentX profiling")
+    parser.add_argument("--graph-launch-streams", action="store_true", help="mark host graph launches and collect CUDA event completion")
     args = parser.parse_args()
     print(json.dumps(prepare(args), sort_keys=True))
 

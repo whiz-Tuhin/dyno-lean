@@ -16,6 +16,7 @@ NS_RANGE = "dyno_lean.glm_prefill"
 SCOPE = os.environ.get("DYNO_LEAN_GLM_TRACE_SCOPE")
 ENABLED = os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" and bool(SCOPE)
 NVTX = ENABLED and os.environ.get("DYNO_LEAN_GLM_PREFILL_NVTX") == "1"
+GRAPH_LAUNCH_STREAMS = NVTX and os.environ.get("DYNO_LEAN_GLM_GRAPH_LAUNCH_STREAMS") == "1"
 NATIVE_TRANSFERS = ENABLED and os.environ.get("DYNO_LEAN_GLM_NATIVE_TRANSFERS") == "1"
 STRIDE = 8
 WORKSPACE_STRIDE = 64
@@ -100,19 +101,26 @@ def forward(executor, batch):
         return
     marker = None
     enclosing = nullcontext()
+    graph_replays = nullcontext()
     if NVTX:
         from torch.cuda import nvtx
 
         marker = f"{NS_RANGE}/{SCOPE}/{os.getpid()}/{executor.global_rank}/{executor.iter_counter}/{monotonic_ns()}"
         enclosing = nvtx.range(marker)
-    tid, started = get_native_id(), monotonic_ns()
-    marker_pushed = None
-    try:
-        with enclosing:
-            if marker is not None:
-                marker_pushed = monotonic_ns()
-            yield
-    finally:
-        # Keep logging outside the measured range and preserve the pre-forward host timestamp.
-        emit("forward", rank=executor.global_rank, iteration=executor.iter_counter,
-             timestampNs=started, threadId=tid, marker=marker, markerPushedNs=marker_pushed, requests=rows)
+    if GRAPH_LAUNCH_STREAMS:
+        import torch
+        from tensorrt_llm.dyno_lean_glm_graph_launch_marker import mark_graph_replays
+
+        graph_replays = mark_graph_replays(torch)
+    with graph_replays:
+        tid, started = get_native_id(), monotonic_ns()
+        marker_pushed = None
+        try:
+            with enclosing:
+                if marker is not None:
+                    marker_pushed = monotonic_ns()
+                yield
+        finally:
+            # Keep logging outside the measured range and preserve the pre-forward host timestamp.
+            emit("forward", rank=executor.global_rank, iteration=executor.iter_counter,
+                 timestampNs=started, threadId=tid, marker=marker, markerPushedNs=marker_pushed, requests=rows)

@@ -276,6 +276,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-affinity-stock-observer.json",
         "glm53-c640-serving-trace-tail.json",
         "glm-c640-rubin-nsys-canary-275359.json",
+        "glm-c640-rubin-graph-stream-canary-275456.json",
         "scala-rhea-numa-272606.json",
         "glm-prefill-pool-timing-qualification.json",
         "glm-prefill-nsys-qualification.json",
@@ -850,6 +851,7 @@ def receipt_summary(path: Path) -> dict:
                        kvReaderTargetQualification=record.get("kvReaderTargetQualification"),
                        collectorScaleQualification=record.get("collectorScaleQualification"),
                        phaseRelativeControlQualification=record.get("phaseRelativeControlQualification"),
+                       graphLaunchStreamPreparation=record.get("graphLaunchStreamPreparation"),
                        profileTailCoverageAudit=record.get("profileTailCoverageAudit"),
                        profileWindowQualification=record.get("profileWindowQualification"))
     if record.get("kind") == "scala-rhea-numa-diagnosis":

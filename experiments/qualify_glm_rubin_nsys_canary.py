@@ -21,9 +21,9 @@ IMAGE = ("nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@"
 MARKER = "dyno_lean.c640_smoke.cuda_graph_consumer"
 
 
-def check(capture: Path, manifest: Path, lean: Path) -> dict:
+def check_capture_source(capture: Path, manifest: Path, job: str, manifest_sha: str) -> str:
     raw = manifest.read_bytes()
-    if sha256(raw).hexdigest() != MANIFEST:
+    if sha256(raw).hexdigest() != manifest_sha:
         raise ValueError("the smoke inputs are not from the sealed canary")
     names = [line.split("  ", 1)[1] for line in raw.decode().splitlines()]
     output = (capture / "inputs.log").read_text().splitlines()
@@ -39,12 +39,16 @@ def check(capture: Path, manifest: Path, lean: Path) -> dict:
     log = (capture / "smoke.log").read_text()
     version = re.search(r"NVIDIA Nsight Systems version (\S+)", log)
     wrapper = re.search(r"DYNO_LEAN_GLM_CUDA_PROFILE (\d+) \S+ --session-new=(\S+)", log)
-    if (IMAGE not in log or not version or not wrapper or wrapper.groups() != (JOB, ready.get("session"))
+    if (IMAGE not in log or not version or not wrapper or wrapper.groups() != (job, ready.get("session"))
             or not ready.get("ok") or not all(ack.get("ok") for ack in acks)
             or client.get("completed") != 1 or client.get("active") is not False
             or "10.7" not in (capture / "gpus.csv").read_text()):
         raise ValueError("the native wrapper, acknowledgments or Rubin inventory differ")
+    return version.group(1)
 
+
+def check(capture: Path, manifest: Path, lean: Path) -> dict:
+    version = check_capture_source(capture, manifest, JOB, MANIFEST)
     database = capture / "canary.sqlite"
     with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -78,7 +82,7 @@ def check(capture: Path, manifest: Path, lean: Path) -> dict:
     lean_result = verify(lean, rows, kind="prefill-gpu-timing")
     return {"schemaVersion": 1, "kind": "glm-c640-rubin-nsys-canary", "slurmJobId": JOB, "cluster": "Rhea",
             "scope": "native one-GPU CUDA graph and event smoke in the pinned GLM image on Rubin",
-            "image": IMAGE, "nsysVersion": version.group(1), "inputManifestSha256": MANIFEST,
+            "image": IMAGE, "nsysVersion": version, "inputManifestSha256": MANIFEST,
             "sqliteSha256": sha256(database.read_bytes()).hexdigest(), "tableCounts": counts,
             "observedKernelSymbol": symbol, "graphLaunchesJoined": len(rows), "graphLaunchActivityTable": graph_trace,
             "graphNodeStreams": dict(Counter(kernel.stream for kernel in graph_kernels)),
