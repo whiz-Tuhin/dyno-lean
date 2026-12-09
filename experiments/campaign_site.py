@@ -2237,6 +2237,8 @@ def snapshot(state: Path) -> dict:
                 receipt = campaign_dashboard.read_json(path)
                 if receipt.get("status") == "exact-gds-backend-read":
                     status = "Checked two exact GPU layer reads through GDS_MT"
+                elif receipt.get("phase") == "init-gds":
+                    status = "GDS backend initialization failed before any GPU read"
                 else:
                     status = f"Unqualified GDS preflight at {receipt['phase']}"
         hardware_checks.append({"title": "Rubin KVCR sparse SSD-to-GPU read probe", **gds, "status": status,

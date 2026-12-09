@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "kind": "kvcr-rubin-gds-sparse-probe",
+  "jobId": "270922",
+  "architecture": "aarch64",
+  "backend": "GDS_MT",
+  "destination": "VRAM",
+  "phase": "init-gds",
+  "nixlVersion": "1.5.2",
+  "kvcrVersion": "0.3.0",
+  "gpuName": "NVIDIA VR NVL72",
+  "cudaCapability": [
+    10,
+    7
+  ],
+  "coreSha256": "7bf41fc3f6a97e6d2a4fa9854885190c061f6ec571c63dc8c3d7663ff5d9663f",
+  "cuFileCompatMode": false,
+  "pageBytes": 65536,
+  "status": "unqualified",
+  "errorType": "KVCRStartupError",
+  "error": "NIXL_ERR_BACKEND",
+  "storage": {
+    "filesystem": "lustre"
+  },
+  "nativeGdsStatsCaptured": false,
+  "nativeCuFileErrorCode": 5001,
+  "nativeErrorExcerpt": "GDS_MT: error initializing GPU Direct Storage driver: error=5001",
+  "nativeErrorSource": "Slurm gds-270922.log, GDS_MT initialization, read back from Rhea",
+  "nativeArchiveSha256": "037c1164f0baf7bac7b5bb1e7bd6abfa906235bb5aef22bfe75bac6d5da0aa2d",
+  "slurm": {
+    "state": "FAILED",
+    "exitCode": "1:0",
+    "node": "rhea0153"
+  },
+  "verifiedLayerReads": 0
+}

@@ -238,6 +238,8 @@ All 16 matched p50 pairs improved. Lean accepted **16,384 deliveries** across th
 
 Rhea job `270922` isolates the GPU half of that gate. It uses the already checked ARM64 image, installs an exact two-layer disk index, and requests the two layers in reverse order into separate GPU slots. cuFile compatibility mode is disabled. It checks each returned byte, leaves the page disk-resident and records the actual scratch filesystem and any native GDS counters. The host spill above separately qualifies the eviction path. [Rubin launcher](ops/kvcr-serving-arm64/gds_sparse.sbatch) · [Private dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
 
+The job reached CUDA on `rhea0153` and loaded the pinned KVCR and NIXL. Creating `GDS_MT` failed with cuFile **5001 (`DRIVER_NOT_INITIALIZED`)** before the first read. The selected scratch mount was Lustre, and the node's advertised features identify its rack without identifying a GDS-capable configuration. This result identifies a driver initialization failure for this Rubin allocation. A direct-path rerun needs an allocation where `cuFileDriverOpen` first succeeds with compatibility disabled. [Native failure receipt](results/kvcr-rubin-gds-sparse-probe-270922.json) · [NVIDIA error enum](https://nvidia.github.io/cuda-python/cuda-bindings/13.3.2/module/generated/cuda.bindings.cufile.OpError.html)
+
 ```sh
 <kvcr-venv>/bin/python -B experiments/kvcr_g3_sparse_screen.py <stock> <g3-candidate> \
   --cpu 14 --comparison AB --output /tmp/kvcr-g3-ab.json
