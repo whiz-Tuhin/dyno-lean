@@ -184,6 +184,11 @@ def hardware_in_flight(state: Path) -> dict:
                 "SUBMITTED", "PENDING", "RUNNING", "COMPLETING", "COMPLETED"} for job in submitted):
             active[experiment] = [{key: job[key] for key in ("jobId", "state", "collection", "sequence", "cluster")
                                    if key in job} for job in submitted]
+            if experiment == collect_rubin_fixed_seed.BUDGET_TRACKER:
+                for job, row in zip(submitted, active[experiment], strict=True):
+                    row["liveArms"] = {mode: {key: arm[key] for key in ("firstTextMs", "nativeReferenceMatches",
+                                                                      "workerOutputSteps", "leanSchedulerBudget")}
+                                       for mode, arm in job.get("liveArms", {}).items()}
     readiness = campaign_loop.campaign_serving.read(state / f"{COHORT_READINESS}-status.json")
     jobs = readiness.get("jobs", {})
     if readiness.get("collection") == "pending" and jobs:

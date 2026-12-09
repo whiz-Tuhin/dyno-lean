@@ -49,6 +49,8 @@ The next Hecate job, `1522651`, runs **8,192 → 16,384 → 8,192** on one Rubin
 
 Rhea accepted the same fixed-seed packet as job `267590` on `backfill` on December 9. The copy of the container on Rhea matched the original sealed SHA-256, and the launcher rechecks the checkpoint metadata, input manifest, and image on the allocated node. Hecate job `1522651` is held as a backup for the Rhea submission. The existing collector follows the Rhea job and checks the three arms after Slurm completes. [Live status](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#vera-rubin)
 
+The first Rhea control reached first text in **24.73 seconds**. Lean checked its **126 positive scheduler returns** and confirmed that the largest return, **8,187 tokens**, fit the 8,192-token budget. Its native output digest differed from the archived Hecate reference. The running comparison retains the other two arms for diagnosis. The whole-crossover checker keeps the archived reference gate and reports same-tray output parity separately. [Lean crossover gate](../DynamoVerification/RubinBudgetCrossover.lean)
+
 ## AgentX cold-prefill crossover
 
 The bounded native AgentX qualification on Hecate completed four warmup requests and four profiling requests. The profiling requests used up to **1,961 uncached prompt tokens** each. The two cold warmup requests needed **65,755 and 314,827 uncached tokens** and took **4.027 and 11.300 seconds** to their first token. The native client issued those two requests within **0.081 ms** of one another. These observations identify where the token budget can matter. [Redacted native reference](results/vera-rubin-agentx-primer-reference-1509346.json)

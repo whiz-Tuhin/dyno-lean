@@ -23,6 +23,48 @@ ARM_FILES = ("worker.log", "frontend.log", "imports.json", "gpu-uuids.txt", "pro
              "native.jsonl", "before.prom", "after.prom")
 LEAN = DEFAULT_STATE.parent / "build/bin/dyno-lean"
 
+LIVE_BUDGET_ARM = """
+import hashlib, json, sys
+from pathlib import Path
+
+root, expected_manifest, *modes = sys.argv[1:]
+root = Path(root)
+if hashlib.sha256((root / 'inputs.sha256').read_bytes()).hexdigest() != expected_manifest:
+    raise ValueError('job input manifest changed')
+arms = {}
+for mode in modes:
+    folder = root / mode
+    checked = json.loads((folder / 'checked.json').read_bytes())
+    raw = (folder / 'schedule.json').read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    if mode != checked['mode'] or digest != checked['captureSha256']['schedule.json']:
+        raise ValueError('arm schedule does not match its checked receipt')
+    ledger = json.loads(raw)
+    schedule = checked['scheduler']
+    arms[mode] = {
+        'nativeReferenceMatches': checked['nativeReferenceMatches'],
+        'nativeTokenSha256': checked['nativeTokenSha256'],
+        'firstTextMs': checked['firstTextMs'],
+        'workerOutputSteps': checked['workerOutputSteps'],
+        'maxIssued': schedule['maxIssued'],
+        'scheduleSha256': digest,
+        'leanPayload': {
+            'kind': 'scheduler-budget', 'schemaVersion': 1,
+            'cap': min(schedule['nativeScheduledCap'], schedule['configuredBatchTokens']),
+            'recordedPositiveReturns': checked['workerOutputSteps'], 'recordedIssuedTokens': schedule['issuedTokens'],
+            'positiveStepTokens': [row[4] for row in ledger['steps'][ledger['begin']['seq']:] if row[4]],
+        },
+    }
+print(json.dumps(arms))
+"""
+
+
+def budget_verdict(payload: dict, path: Path, lean: Path = LEAN) -> tuple[int, dict]:
+    path.write_text(json.dumps(payload))
+    checked = subprocess.run([str(lean), "check-scheduler-budget", str(path)], capture_output=True,
+                             text=True, timeout=30)
+    return checked.returncode, json.loads(checked.stdout)
+
 
 def check_budget(capture: Path, result: dict, lean: Path = LEAN) -> dict:
     verdicts = {}
@@ -35,21 +77,72 @@ def check_budget(capture: Path, result: dict, lean: Path = LEAN) -> dict:
             ledger = json.loads(raw)
             schedule = arm["scheduler"]
             cap = min(schedule["nativeScheduledCap"], schedule["configuredBatchTokens"])
-            payload.write_text(json.dumps({
+            code, verdict = budget_verdict({
                 "kind": "scheduler-budget", "schemaVersion": 1, "cap": cap,
                 "recordedPositiveReturns": arm["workerOutputSteps"],
                 "recordedIssuedTokens": schedule["issuedTokens"],
                 "positiveStepTokens": [row[4] for row in ledger["steps"][ledger["begin"]["seq"]:] if row[4]],
-            }))
-            checked = subprocess.run([str(lean), "check-scheduler-budget", str(payload)], capture_output=True,
-                                     text=True, timeout=30)
-            verdict = json.loads(checked.stdout)
+            }, payload, lean)
             conforms = not schedule["stepsAboveNativeCap"] and not schedule["stepsAboveConfiguredBatchTokens"]
             expected = "scheduler_budget_conforms" if conforms else "scheduler_budget_cap_exceeded"
-            if (checked.returncode == 0) != conforms or verdict["reason"] != expected:
+            if (code == 0) != conforms or verdict["reason"] != expected:
                 raise ValueError(f"Lean disagrees with the matched budget ledger in {mode}")
             verdicts[mode] = verdict
     return verdicts
+
+
+def check_budget_crossover(capture: Path, result: dict, lean: Path = LEAN) -> dict:
+    plan = json.loads((capture / "diagnostic.json").read_bytes())
+    rows = []
+    for mode in BUDGET_ARMS:
+        arm = result["arms"][mode]
+        raw = (capture / mode / "offer.json").read_bytes()
+        if sha256(raw) != arm["captureSha256"]["offer.json"]:
+            raise ValueError("offer timing differs from the checked crossover arm")
+        schedule = arm["scheduler"]
+        rows.append({"mode": mode, "enginePid": arm["enginePid"], "nativeTokenSha256": arm["nativeTokenSha256"],
+                     "firstTextNs": json.loads(raw)["firstTextNs"], "configuredBudget": schedule["configuredBatchTokens"],
+                     "nativeCap": schedule["nativeScheduledCap"], "maxIssued": schedule["maxIssued"]})
+    with TemporaryDirectory() as temporary:
+        path = Path(temporary) / "budget-crossover.json"
+        path.write_text(json.dumps({"schemaVersion": 1, "kind": "rubin-fixed-seed-budget-crossover-audit",
+                                    "archivedTokenSha256": plan["reference"]["nativeTokenSha256"], "arms": rows}))
+        run = subprocess.run([str(lean), "check-rubin-budget-crossover", str(path)], capture_output=True,
+                             text=True, check=True, timeout=30)
+    verdict = json.loads(run.stdout)
+    details = verdict["details"]
+    comparisons = {"archivedParity": "exactReferenceParity", "nativeCapsClear": "nativeCapsClear",
+                   "candidateEngaged": "candidateEngaged", "firstTextGainBeyondControlDrift": "firstTextGainBeyondControlDrift"}
+    if (verdict["status"] != "accepted"
+            or any(details[proof] != result[metric] for proof, metric in comparisons.items())
+            or details["eligible"] != (result["status"] == "checked_diagnostic")):
+        raise ValueError("Lean disagrees with the sealed budget crossover verdict")
+    return verdict
+
+
+def collect_live_budget_arms(ssh: tuple, remote_job: str, job: dict, completed: list[str]) -> None:
+    live = job.setdefault("liveArms", {})
+    missing = [mode for mode in completed if mode not in live]
+    if not missing:
+        return
+    manifest = job["inputsManifestSha256"]
+    if not re.fullmatch(r"[0-9a-f]{64}", manifest) or not set(missing) <= set(BUDGET_ARMS):
+        raise ValueError("unexpected live budget arm or manifest")
+    remote = f"python3 -B - {remote_job} {manifest} {' '.join(missing)}"
+    response = subprocess.run([*ssh, remote], input=LIVE_BUDGET_ARM, capture_output=True,
+                              text=True, check=True, timeout=25)
+    arms = json.loads(response.stdout)
+    if set(arms) != set(missing):
+        raise ValueError("live collector returned unexpected budget arms")
+    with TemporaryDirectory() as temporary:
+        path = Path(temporary) / "live-budget.json"
+        for arm in arms.values():
+            code, verdict = budget_verdict(arm.pop("leanPayload"), path)
+            if (code == 0, verdict["reason"]) not in ((True, "scheduler_budget_conforms"),
+                                                      (False, "scheduler_budget_cap_exceeded")):
+                raise ValueError("live arm ledger failed the scheduler budget audit")
+            arm["leanSchedulerBudget"] = verdict
+    live.update(arms)
 
 
 def collect(state: Path, name: str = TRACKER) -> dict:
@@ -86,7 +179,12 @@ def collect(state: Path, name: str = TRACKER) -> dict:
             remote = f"cd {remote_job} 2>/dev/null || exit 0\n" + "\n".join(
                 f"if test -s {mode}/checked.json; then printf '%s\\n' {mode}; fi" for mode in order)
             progress = subprocess.run([*ssh, remote], capture_output=True, text=True, check=True, timeout=60)
-            job["completedArms"] = sum(mode in progress.stdout.splitlines() for mode in order)
+            completed = [mode for mode in order if mode in progress.stdout.splitlines()]
+            job["completedArms"] = len(completed)
+            try:
+                collect_live_budget_arms(ssh, remote_job, job, completed)
+            except (OSError, ValueError, LookupError, subprocess.SubprocessError) as error:
+                print(f"Live Rubin arm audit deferred ({type(error).__name__}).", flush=True)
         write_json(tracker, job)
         return job
 
@@ -136,6 +234,8 @@ def collect(state: Path, name: str = TRACKER) -> dict:
                 result = {"status": "partial", "performanceVerdict": "unscored", "arms": arms}
             if name == BUDGET_TRACKER:
                 result["leanSchedulerBudget"] = check_budget(capture, result)
+                if full:
+                    result["leanBudgetCrossover"] = check_budget_crossover(capture, result)
             result.update(slurmJobId=identifier, slurmState=status, slurmExitCode=exit_code)
             receipt = directory / "result.json"
             write_json(receipt, result)

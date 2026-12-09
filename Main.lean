@@ -6,6 +6,7 @@ import DynamoVerification.GeneratedLifecycle
 import DynamoVerification.KvcrGuardFailover
 import DynamoVerification.AffinityEngineAncestry
 import DynamoVerification.AffinityResetWire
+import DynamoVerification.RubinBudgetCrossover
 
 open Lean DynamoVerification.Artifact
 
@@ -33,6 +34,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-native-peer-overlap <receipt.json> | dyno-lean check-native-pool-poll <receipt.json>" ++
   " | dyno-lean check-glm-serving-overlap <receipt.json>" ++
   " | dyno-lean check-scheduler-budget <receipt.json>" ++
+  " | dyno-lean check-rubin-budget-crossover <receipt.json>" ++
   " | dyno-lean check-agentx-primer-budget <receipt.json>" ++
   " | dyno-lean check-cold-prefill-replay <receipt.json>" ++
   " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-decode-peer-registration <receipt.json>" ++
@@ -77,6 +79,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map checkResourceFloorArtifact
   | ["check-scheduler-budget", path] =>
     return (← readArtifact path).map checkSchedulerBudgetArtifact
+  | ["check-rubin-budget-crossover", path] =>
+    return (← readArtifact path).map DynamoVerification.RubinBudgetCrossover.check
   | ["check-decode-readiness", workloadPath, observationsPath] =>
     match ← readArtifact workloadPath with
     | .error message => return .error message

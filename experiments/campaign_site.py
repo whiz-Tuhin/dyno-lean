@@ -1784,6 +1784,13 @@ def snapshot(state: Path) -> dict:
         status = f"Slurm {job['state'].lower()} · 8,192 / 16,384 / 8,192 tokens on one tray"
         if job["completedArms"] is not None and job["state"] in {"RUNNING", "COMPLETING"}:
             status += f" · {job['completedArms']}/3 starts recorded"
+            live = tracker.get("liveArms", {})
+            if isinstance(live, dict) and live:
+                labels = {"control-before": "first control", "candidate": "candidate", "control-after": "second control"}
+                status += " · " + " / ".join(f"{labels[mode]} {live[mode]['firstTextMs'] / 1000:.2f} s to first text"
+                                             for mode in labels if mode in live)
+                if any(arm.get("nativeReferenceMatches") is False for arm in live.values()):
+                    status += " · archived native token parity failed"
         collection = tracker.get("collection")
         if collection in {"checked", "checked_partial"}:
             path = state / RUBIN_BUDGET_CROSSOVER / job["jobId"] / "result.json"
@@ -1799,6 +1806,14 @@ def snapshot(state: Path) -> dict:
                                            for arm in ("control-before", "candidate", "control-after"))
                         status += (f" · {counts['control-before']} / {counts['candidate']} / "
                                    f"{counts['control-after']} scheduler returns · first text {times} ms")
+                    elif (verdict := receipt.get("leanBudgetCrossover", {})).get("status") == "accepted":
+                        detail = verdict["details"]
+                        if detail["archivedParity"] is False:
+                            status += " · archived native token parity failed"
+                        if detail["withinTrayControlsRepeat"] is True:
+                            status += " · same-tray controls matched exactly"
+                        else:
+                            status += " · same-tray control outputs differed"
         hardware_checks.append({"title": title, "status": status, "collection": collection, **job})
         rubin = {**rubin, "workloads": [*rubin.get("workloads", []), {
             "model": "DeepSeek V4.1 Flash", "workload": title, "status": status, "jobId": job["jobId"],
