@@ -94,6 +94,14 @@ Hecate job `1523508` repeats the six payload and polling combinations with one r
 
 Rhea job `262859` times the pinned GLM pool adapter's read call on three Rubin GPUs. The same job was queued as `1523563` on Hecate and cancelled before allocation after Rhea offered an earlier start estimate. Both arms use the lease-drain fix, and `DYNO_LEAN_GLM_PEER_OVERLAP=1` switches on the candidate. The candidate overlaps at most two descriptors at a time. The peers must be distinct, each peer group must fit in one native transfer, and the physical destination ranges must be disjoint. Same-peer and local copies keep their serial ordering, and ineligible pairs fall back to serial reads. Both arms time grouping, descriptor construction, submission and completion observation. Seven CPU stand-in cases checked byte parity or the expected failure path before submission. They include a second-descriptor fault and an interrupted completion poll. The one-tray job tests the adapter with native transfers. Full GLM serving will also need to establish how often this path applies. [Candidate staging](stage_glm_peer_overlap.py) · [CPU qualification](results/glm-peer-overlap-candidate-qualification.json) · [Native runner](glm_nixl_native_pool_peer_overlap.py)
 
+The Rhea adapter test completed all **504 byte-checked trials**. Four of six conditions beat serial-repeat variation in both run orders, including all three at the stock 200 µs poll interval. At zero polling delay, the 1 MiB candidate was slower in three of four comparisons, and the 4 MiB gains fell within control variation. Only 16 MiB cleared the gate at zero. These timings cover the adapter's read call on a single tray. [Checked Rhea receipt](results/glm-nixl-native-pool-overlap-262859.json)
+
+| Payload per peer | Serial median at 200 µs | Overlap median at 200 µs | Paired reduction |
+| --- | ---: | ---: | ---: |
+| 1 MiB | 627.8–630.6 µs | 375.0–381.2 µs | 39.3–40.3% |
+| 4 MiB | 887.5–1,147.0 µs | 641.1–901.3 µs | 21.4–27.8% |
+| 16 MiB | 2,179.3–2,185.3 µs | 1,513.5–1,690.6 µs | 22.4–30.7% |
+
 #### Matched capture packet
 
 `prepare_glm_c640_capture` takes the unchanged `config.yaml` from archived job `48819` and the pinned TensorRT-LLM source. It writes `stock-before`, `host-trace`, `gpu-profile`, and `stock-after` recipes. The stock controls are identical. Only the prefill diagnostic environment and packet mount change in `host-trace`. `gpu-profile` additionally sets the bounded Nsight window. All runs retain the same c640 command, 48-GPU layout, and 2.7 forced draft tokens per step. The recipes declare the Hugging Face checkpoint revision and runtime versions recorded independently in the archived prefill and decode fingerprints. [Packet builder](prepare_glm_c640_capture.py) · [Qualification](results/glm-c640-capture-packet-qualification.json)

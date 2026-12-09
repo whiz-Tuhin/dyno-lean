@@ -505,12 +505,14 @@ def snapshot(state: Path) -> dict:
                         status = f"{cleared}/{len(native['cells'])} matched transfer cells beat serial repeat drift"
                         small = next(c for c in native["cells"] if c["pollUs"] == 200 and c["bytesPerPeer"] == 1 << 20)
                         large = next(c for c in native["cells"] if c["pollUs"] == 200 and c["bytesPerPeer"] == 16 << 20)
-                        reductions = [
-                            [100 * row["savedNs"] / row["serialMedianNs"] for row in cell["contrasts"]]
+                        elapsed_changes = [
+                            [-100 * row["savedNs"] / row["serialMedianNs"] for row in cell["contrasts"]]
                             for cell in (small, large)
                         ]
-                        status += (f" · at 200 µs polling, {min(reductions[0]):.1f}–{max(reductions[0]):.1f}% "
-                                   f"lower at 1 MiB per peer and {min(reductions[1]):.1f}–{max(reductions[1]):.1f}% at 16 MiB")
+                        small_change, large_change = elapsed_changes
+                        status += (f" · elapsed time at 200 µs polling changed "
+                                   f"{min(small_change):+.1f}% to {max(small_change):+.1f}% at 1 MiB per peer and "
+                                   f"{min(large_change):+.1f}% to {max(large_change):+.1f}% at 16 MiB")
                         job.update(recorded_receipt(f"{overlap_name}-{job['jobId']}.json"))
             elif collection in ("job_failed", "check_failed"):
                 status += " · waiting for a qualified receipt"
