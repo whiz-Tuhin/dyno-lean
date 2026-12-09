@@ -1,0 +1,119 @@
+{
+  "bindingSha256": "6803b9ce567333dac1794972a41bfce74b3d576698b84c51dfbb35dab8615d29",
+  "devices": [
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72"
+  ],
+  "kind": "glm-nixl-native-pair-witness",
+  "moverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+  "overlayManifestSha256": "50b442f0d30b251f32091b3dcd7a0d2b6dd7d14c595e45fbb30ce97849c363c1",
+  "regionsPerPeer": 64,
+  "schemaVersion": 1,
+  "scope": "Pinned GLM c640 Python pool path on one Rubin host with native NIXL and a fixture lease",
+  "tensorrtLlmVersion": "1.4.0rc5.dev202612011737",
+  "pairWitness": {
+    "overlap": {
+      "traceSha256": "a4a196962aabbf07939099bd5fbccfc26377aa28aff43d7e66aff3477b55de2f",
+      "observedPendingPairs": 58,
+      "pairedSubmissions": 58,
+      "sampledLoads": 58
+    },
+    "serial": {
+      "traceSha256": "707619284de65d00e35fe5b33f4a5efffaab90b0a4ae1036690d90165412376f",
+      "observedPendingPairs": 0,
+      "pairedSubmissions": 0,
+      "sampledLoads": 114
+    }
+  },
+  "cells": [
+    {
+      "pollUs": 200,
+      "bytesPerPeer": 268435456,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 103531494,
+          "overlapMedianNs": 26084173,
+          "savedNs": 10730977,
+          "serialCpuMedianNs": 139990113,
+          "serialMedianNs": 36815150
+        },
+        {
+          "overlapCpuMedianNs": 100773700,
+          "overlapMedianNs": 24805747,
+          "savedNs": 9582896,
+          "serialCpuMedianNs": 131475526,
+          "serialMedianNs": 34388643
+        },
+        {
+          "overlapCpuMedianNs": 90239259,
+          "overlapMedianNs": 21904293,
+          "savedNs": 13827248,
+          "serialCpuMedianNs": 127702308,
+          "serialMedianNs": 35731541
+        },
+        {
+          "overlapCpuMedianNs": 106286739,
+          "overlapMedianNs": 26814464,
+          "savedNs": 9369479,
+          "serialCpuMedianNs": 129489827,
+          "serialMedianNs": 36183943
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": true,
+      "maxSerialRepeatDriftNs": 1828938,
+      "serialRepeatDriftNs": [
+        53082,
+        1828938
+      ],
+      "trials": 84
+    },
+    {
+      "pollUs": 200,
+      "bytesPerPeer": 1073741824,
+      "contrasts": [
+        {
+          "overlapCpuMedianNs": 312854200,
+          "overlapMedianNs": 82877955,
+          "savedNs": 37375988,
+          "serialCpuMedianNs": 393318832,
+          "serialMedianNs": 120253943
+        },
+        {
+          "overlapCpuMedianNs": 310826050,
+          "overlapMedianNs": 83392404,
+          "savedNs": 38782794,
+          "serialCpuMedianNs": 402447552,
+          "serialMedianNs": 122175198
+        },
+        {
+          "overlapCpuMedianNs": 308750204,
+          "overlapMedianNs": 82513981,
+          "savedNs": 39411678,
+          "serialCpuMedianNs": 399082385,
+          "serialMedianNs": 121925659
+        },
+        {
+          "overlapCpuMedianNs": 311063421,
+          "overlapMedianNs": 82417842,
+          "savedNs": 38061168,
+          "serialCpuMedianNs": 394466050,
+          "serialMedianNs": 120479010
+        }
+      ],
+      "gainBeyondControlDriftInBothOrders": true,
+      "maxSerialRepeatDriftNs": 8816846,
+      "serialRepeatDriftNs": [
+        8816846,
+        6031567
+      ],
+      "trials": 84
+    }
+  ],
+  "rawSha256": "efe63a5d3677f0512d271a1fad2b71e13ea303e750d3407a1daf6b1d0fe2b764",
+  "slurmJobId": "273132",
+  "manifestSha256": "c92d2106b0baee622547a9cd6fb962578cc8ddbd24d0c4874fb24561fb159d60",
+  "cluster": "rhea",
+  "allocationNode": "rhea0240",
+  "archiveSha256": "ae8318b423200b4cdc18dcf687076bec165bf212c9c0784d452bb8f8bac56614"
+}
