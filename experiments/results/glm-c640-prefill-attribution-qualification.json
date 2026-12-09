@@ -195,6 +195,12 @@
     "additionalOffersRequired": 916,
     "alreadyUnderOrAtThreshold": 82129,
     "archivedJobId": "48819",
+    "assumption": "Even eliminating all prefill time visible in the window must let each included offer meet the threshold. Observed per-offer KV-reader advance is still required.",
+    "cohort": {
+      "minCacheReadPct": 50,
+      "minPromptTokens": 65536,
+      "requiresIndependentAttemptJoin": true
+    },
     "measuredOffers": 92272,
     "rawInputSha256": {
       "client": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
@@ -203,6 +209,52 @@
     "requiredOffersUnderOrAtThreshold": 83045,
     "rows": [
       {
+        "longCacheRichJoinedEnoughOverlap": 142,
+        "longCacheRichJoinedEnoughOverlapByWorker": {
+          "prefillWorker0": {
+            "offers": 37,
+            "startRelativeToMeasuredNs": 2753114178021
+          },
+          "prefillWorker1": {
+            "offers": 39,
+            "startRelativeToMeasuredNs": 1357508925751
+          },
+          "prefillWorker2": {
+            "offers": 32,
+            "startRelativeToMeasuredNs": 507955064648
+          },
+          "prefillWorker3": {
+            "offers": 34,
+            "startRelativeToMeasuredNs": 467856134851
+          }
+        },
+        "longCacheRichJoinedFullPrefill": 90,
+        "longCacheRichJoinedFullPrefillByWorker": {
+          "prefillWorker0": {
+            "offers": 24,
+            "startRelativeToMeasuredNs": 432745286517
+          },
+          "prefillWorker1": {
+            "offers": 28,
+            "startRelativeToMeasuredNs": 299940492252
+          },
+          "prefillWorker2": {
+            "offers": 18,
+            "startRelativeToMeasuredNs": 504986677338
+          },
+          "prefillWorker3": {
+            "offers": 20,
+            "startRelativeToMeasuredNs": 299286133412
+          }
+        },
+        "longCacheRichJoinedSharedStartEnoughOverlap": {
+          "offers": 93,
+          "startRelativeToMeasuredNs": 303312444349
+        },
+        "longCacheRichJoinedSharedStartFullPrefill": {
+          "offers": 68,
+          "startRelativeToMeasuredNs": 299940492252
+        },
         "maximumObservedCandidatesByWorker": {
           "prefillWorker0": 146,
           "prefillWorker1": 145,
@@ -213,6 +265,52 @@
         "upperCandidatesIncludingAllUnjoined": 667
       },
       {
+        "longCacheRichJoinedEnoughOverlap": 256,
+        "longCacheRichJoinedEnoughOverlapByWorker": {
+          "prefillWorker0": {
+            "offers": 71,
+            "startRelativeToMeasuredNs": 423350936664
+          },
+          "prefillWorker1": {
+            "offers": 61,
+            "startRelativeToMeasuredNs": 433816957502
+          },
+          "prefillWorker2": {
+            "offers": 59,
+            "startRelativeToMeasuredNs": 429984913961
+          },
+          "prefillWorker3": {
+            "offers": 65,
+            "startRelativeToMeasuredNs": 467949942088
+          }
+        },
+        "longCacheRichJoinedFullPrefill": 196,
+        "longCacheRichJoinedFullPrefillByWorker": {
+          "prefillWorker0": {
+            "offers": 52,
+            "startRelativeToMeasuredNs": 432609809736
+          },
+          "prefillWorker1": {
+            "offers": 49,
+            "startRelativeToMeasuredNs": 434068970170
+          },
+          "prefillWorker2": {
+            "offers": 45,
+            "startRelativeToMeasuredNs": 499978318302
+          },
+          "prefillWorker3": {
+            "offers": 50,
+            "startRelativeToMeasuredNs": 299806356003
+          }
+        },
+        "longCacheRichJoinedSharedStartEnoughOverlap": {
+          "offers": 236,
+          "startRelativeToMeasuredNs": 431542378300
+        },
+        "longCacheRichJoinedSharedStartFullPrefill": {
+          "offers": 172,
+          "startRelativeToMeasuredNs": 434677330010
+        },
         "maximumObservedCandidatesByWorker": {
           "prefillWorker0": 208,
           "prefillWorker1": 210,
@@ -223,6 +321,52 @@
         "upperCandidatesIncludingAllUnjoined": 915
       },
       {
+        "longCacheRichJoinedEnoughOverlap": 377,
+        "longCacheRichJoinedEnoughOverlapByWorker": {
+          "prefillWorker0": {
+            "offers": 104,
+            "startRelativeToMeasuredNs": 408350936664
+          },
+          "prefillWorker1": {
+            "offers": 84,
+            "startRelativeToMeasuredNs": 425967260297
+          },
+          "prefillWorker2": {
+            "offers": 91,
+            "startRelativeToMeasuredNs": 432389414395
+          },
+          "prefillWorker3": {
+            "offers": 98,
+            "startRelativeToMeasuredNs": 439533237380
+          }
+        },
+        "longCacheRichJoinedFullPrefill": 307,
+        "longCacheRichJoinedFullPrefillByWorker": {
+          "prefillWorker0": {
+            "offers": 86,
+            "startRelativeToMeasuredNs": 396413119571
+          },
+          "prefillWorker1": {
+            "offers": 74,
+            "startRelativeToMeasuredNs": 433699601309
+          },
+          "prefillWorker2": {
+            "offers": 68,
+            "startRelativeToMeasuredNs": 493165723723
+          },
+          "prefillWorker3": {
+            "offers": 79,
+            "startRelativeToMeasuredNs": 453712834230
+          }
+        },
+        "longCacheRichJoinedSharedStartEnoughOverlap": {
+          "offers": 356,
+          "startRelativeToMeasuredNs": 428525966984
+        },
+        "longCacheRichJoinedSharedStartFullPrefill": {
+          "offers": 284,
+          "startRelativeToMeasuredNs": 434671791101
+        },
         "maximumObservedCandidatesByWorker": {
           "prefillWorker0": 282,
           "prefillWorker1": 272,
@@ -233,6 +377,52 @@
         "upperCandidatesIncludingAllUnjoined": 1184
       },
       {
+        "longCacheRichJoinedEnoughOverlap": 492,
+        "longCacheRichJoinedEnoughOverlapByWorker": {
+          "prefillWorker0": {
+            "offers": 139,
+            "startRelativeToMeasuredNs": 393350936664
+          },
+          "prefillWorker1": {
+            "offers": 105,
+            "startRelativeToMeasuredNs": 418291990097
+          },
+          "prefillWorker2": {
+            "offers": 114,
+            "startRelativeToMeasuredNs": 417877970800
+          },
+          "prefillWorker3": {
+            "offers": 134,
+            "startRelativeToMeasuredNs": 425401925026
+          }
+        },
+        "longCacheRichJoinedFullPrefill": 432,
+        "longCacheRichJoinedFullPrefillByWorker": {
+          "prefillWorker0": {
+            "offers": 122,
+            "startRelativeToMeasuredNs": 394379958291
+          },
+          "prefillWorker1": {
+            "offers": 98,
+            "startRelativeToMeasuredNs": 420588535677
+          },
+          "prefillWorker2": {
+            "offers": 99,
+            "startRelativeToMeasuredNs": 421765098058
+          },
+          "prefillWorker3": {
+            "offers": 113,
+            "startRelativeToMeasuredNs": 299409963446
+          }
+        },
+        "longCacheRichJoinedSharedStartEnoughOverlap": {
+          "offers": 472,
+          "startRelativeToMeasuredNs": 425846998551
+        },
+        "longCacheRichJoinedSharedStartFullPrefill": {
+          "offers": 411,
+          "startRelativeToMeasuredNs": 421961726812
+        },
         "maximumObservedCandidatesByWorker": {
           "prefillWorker0": 346,
           "prefillWorker1": 325,
@@ -243,6 +433,52 @@
         "upperCandidatesIncludingAllUnjoined": 1425
       },
       {
+        "longCacheRichJoinedEnoughOverlap": 716,
+        "longCacheRichJoinedEnoughOverlapByWorker": {
+          "prefillWorker0": {
+            "offers": 197,
+            "startRelativeToMeasuredNs": 401353782040
+          },
+          "prefillWorker1": {
+            "offers": 146,
+            "startRelativeToMeasuredNs": 390724984268
+          },
+          "prefillWorker2": {
+            "offers": 173,
+            "startRelativeToMeasuredNs": 432470059980
+          },
+          "prefillWorker3": {
+            "offers": 200,
+            "startRelativeToMeasuredNs": 408832978965
+          }
+        },
+        "longCacheRichJoinedFullPrefill": 651,
+        "longCacheRichJoinedFullPrefillByWorker": {
+          "prefillWorker0": {
+            "offers": 181,
+            "startRelativeToMeasuredNs": 393161372478
+          },
+          "prefillWorker1": {
+            "offers": 139,
+            "startRelativeToMeasuredNs": 423163503740
+          },
+          "prefillWorker2": {
+            "offers": 149,
+            "startRelativeToMeasuredNs": 373383256782
+          },
+          "prefillWorker3": {
+            "offers": 182,
+            "startRelativeToMeasuredNs": 404217815351
+          }
+        },
+        "longCacheRichJoinedSharedStartEnoughOverlap": {
+          "offers": 692,
+          "startRelativeToMeasuredNs": 392412226172
+        },
+        "longCacheRichJoinedSharedStartFullPrefill": {
+          "offers": 630,
+          "startRelativeToMeasuredNs": 389671791101
+        },
         "maximumObservedCandidatesByWorker": {
           "prefillWorker0": 452,
           "prefillWorker1": 437,
@@ -251,6 +487,174 @@
         },
         "profileSecondsPerWorker": 90,
         "upperCandidatesIncludingAllUnjoined": 1891
+      },
+      {
+        "longCacheRichJoinedEnoughOverlap": 929,
+        "longCacheRichJoinedEnoughOverlapByWorker": {
+          "prefillWorker0": {
+            "offers": 250,
+            "startRelativeToMeasuredNs": 391580257060
+          },
+          "prefillWorker1": {
+            "offers": 187,
+            "startRelativeToMeasuredNs": 354490033197
+          },
+          "prefillWorker2": {
+            "offers": 222,
+            "startRelativeToMeasuredNs": 408832148375
+          },
+          "prefillWorker3": {
+            "offers": 270,
+            "startRelativeToMeasuredNs": 368911384195
+          }
+        },
+        "longCacheRichJoinedFullPrefill": 875,
+        "longCacheRichJoinedFullPrefillByWorker": {
+          "prefillWorker0": {
+            "offers": 235,
+            "startRelativeToMeasuredNs": 388853040004
+          },
+          "prefillWorker1": {
+            "offers": 178,
+            "startRelativeToMeasuredNs": 360588535677
+          },
+          "prefillWorker2": {
+            "offers": 208,
+            "startRelativeToMeasuredNs": 373358507579
+          },
+          "prefillWorker3": {
+            "offers": 254,
+            "startRelativeToMeasuredNs": 374217815351
+          }
+        },
+        "longCacheRichJoinedSharedStartEnoughOverlap": {
+          "offers": 904,
+          "startRelativeToMeasuredNs": 365846998551
+        },
+        "longCacheRichJoinedSharedStartFullPrefill": {
+          "offers": 851,
+          "startRelativeToMeasuredNs": 361765098058
+        },
+        "maximumObservedCandidatesByWorker": {
+          "prefillWorker0": 561,
+          "prefillWorker1": 529,
+          "prefillWorker2": 637,
+          "prefillWorker3": 485
+        },
+        "profileSecondsPerWorker": 120,
+        "upperCandidatesIncludingAllUnjoined": 2287
+      },
+      {
+        "longCacheRichJoinedEnoughOverlap": 1392,
+        "longCacheRichJoinedEnoughOverlapByWorker": {
+          "prefillWorker0": {
+            "offers": 371,
+            "startRelativeToMeasuredNs": 300029160663
+          },
+          "prefillWorker1": {
+            "offers": 285,
+            "startRelativeToMeasuredNs": 300724984268
+          },
+          "prefillWorker2": {
+            "offers": 334,
+            "startRelativeToMeasuredNs": 342470059980
+          },
+          "prefillWorker3": {
+            "offers": 402,
+            "startRelativeToMeasuredNs": 300615316540
+          }
+        },
+        "longCacheRichJoinedFullPrefill": 1344,
+        "longCacheRichJoinedFullPrefillByWorker": {
+          "prefillWorker0": {
+            "offers": 362,
+            "startRelativeToMeasuredNs": 299671791101
+          },
+          "prefillWorker1": {
+            "offers": 278,
+            "startRelativeToMeasuredNs": 299528953317
+          },
+          "prefillWorker2": {
+            "offers": 316,
+            "startRelativeToMeasuredNs": 358165723723
+          },
+          "prefillWorker3": {
+            "offers": 388,
+            "startRelativeToMeasuredNs": 299948106682
+          }
+        },
+        "longCacheRichJoinedSharedStartEnoughOverlap": {
+          "offers": 1380,
+          "startRelativeToMeasuredNs": 300615316540
+        },
+        "longCacheRichJoinedSharedStartFullPrefill": {
+          "offers": 1335,
+          "startRelativeToMeasuredNs": 299948106682
+        },
+        "maximumObservedCandidatesByWorker": {
+          "prefillWorker0": 717,
+          "prefillWorker1": 667,
+          "prefillWorker2": 814,
+          "prefillWorker3": 646
+        },
+        "profileSecondsPerWorker": 180,
+        "upperCandidatesIncludingAllUnjoined": 2919
+      },
+      {
+        "longCacheRichJoinedEnoughOverlap": 1759,
+        "longCacheRichJoinedEnoughOverlapByWorker": {
+          "prefillWorker0": {
+            "offers": 484,
+            "startRelativeToMeasuredNs": 301125970347
+          },
+          "prefillWorker1": {
+            "offers": 353,
+            "startRelativeToMeasuredNs": 300382337703
+          },
+          "prefillWorker2": {
+            "offers": 424,
+            "startRelativeToMeasuredNs": 297544629644
+          },
+          "prefillWorker3": {
+            "offers": 498,
+            "startRelativeToMeasuredNs": 299305316551
+          }
+        },
+        "longCacheRichJoinedFullPrefill": 1730,
+        "longCacheRichJoinedFullPrefillByWorker": {
+          "prefillWorker0": {
+            "offers": 474,
+            "startRelativeToMeasuredNs": 299353080573
+          },
+          "prefillWorker1": {
+            "offers": 347,
+            "startRelativeToMeasuredNs": 297624311009
+          },
+          "prefillWorker2": {
+            "offers": 419,
+            "startRelativeToMeasuredNs": 298165723723
+          },
+          "prefillWorker3": {
+            "offers": 490,
+            "startRelativeToMeasuredNs": 299918039992
+          }
+        },
+        "longCacheRichJoinedSharedStartEnoughOverlap": {
+          "offers": 1756,
+          "startRelativeToMeasuredNs": 300228161677
+        },
+        "longCacheRichJoinedSharedStartFullPrefill": {
+          "offers": 1729,
+          "startRelativeToMeasuredNs": 299918039992
+        },
+        "maximumObservedCandidatesByWorker": {
+          "prefillWorker0": 873,
+          "prefillWorker1": 773,
+          "prefillWorker2": 931,
+          "prefillWorker3": 763
+        },
+        "profileSecondsPerWorker": 240,
+        "upperCandidatesIncludingAllUnjoined": 3415
       }
     ],
     "scope": "archived nearest-rank threshold counterfactual, independent capture start per prefill worker",

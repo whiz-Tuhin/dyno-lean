@@ -13,7 +13,7 @@ from experiments.check_glm_c640_prefill_attribution import (
 from experiments.check_glm_pair_witness import LEAN
 from experiments.check_glm_prefill_trace import MARKER, join
 from experiments.glm_c640_profile_window import NS, check_profile_window
-from experiments.glm_c640_tail_coverage import maximum_intersections
+from experiments.glm_c640_tail_coverage import crossing_window, maximum_intersections
 from experiments.qualify_glm_kv_reader import qualify as qualify_kv_reader
 from experiments.qualify_glm_nsys_prefill import write_fixture
 from experiments.stage_glm_prefill_trace import MOVER
@@ -61,6 +61,14 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(maximum_intersections(spans, 2), 2)
         self.assertEqual(maximum_intersections(spans, 5), 3)
         self.assertEqual(maximum_intersections([], 15), 0)
+
+    def test_candidate_window_requires_enough_available_prefill_time(self):
+        targets = [(10, 20, 12), (22, 36, 4), (25, 32, 3), (31, 34, 1)]
+        measured = (0, 40)
+        self.assertEqual(crossing_window(targets, 7, measured), {"offers": 3, "startRelativeToMeasuredNs": 25})
+        self.assertEqual(crossing_window(targets, 7, measured, contain=True),
+                         {"offers": 1, "startRelativeToMeasuredNs": 25})
+        self.assertEqual(crossing_window(targets, 3, (0, 24)), {"offers": 0, "startRelativeToMeasuredNs": None})
 
     def test_ambiguous_or_unrelated_attempt_cannot_contribute_a_rank_wait(self):
         for trace_id, span_id, host in (("c" * 32, "f" * 16, HOST), (TRACE, "c" * 16, HOST),

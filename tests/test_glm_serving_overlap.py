@@ -1,4 +1,5 @@
 import copy
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -8,6 +9,7 @@ from zipfile import ZipFile
 
 from experiments.audit_glm_c640 import PROFILE
 from experiments.check_glm_c640_serving_result import profile_counts
+from experiments.glm_fixed_offers import check_sends, read_plan
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +26,8 @@ def comparison():
             "concurrency": 640, "gpuCount": 48, "completed": 200, "errors": 0, "warmup": 20, "records": 220,
             "durationNs": 3600 * 10**9, "ttftP90Ns": ttft * 10**6, "itlP90Ns": 5 * 10**6,
             "outputTokens": 20_000, "qualifiedRequests": 180, "evaluation": [{"id": "case-0", "passed": True}],
+            "matchedOffers": {"planSha256": "8" * 64, "sendReceiptSha256": str(index + 1) * 64,
+                              "matchedOffers": 220, "sendToleranceNs": 10_000_000, "maxSendDeviationNs": 1_000_000},
         })
     return {"schemaVersion": 1, "kind": "glm-serving-overlap", "arms": arms, "goodputContractSha256": "8" * 64}
 
@@ -41,6 +45,7 @@ class GlmServingPairTest(unittest.TestCase):
         request = comparison()
         code, verdict = self.verify(request)
         self.assertEqual((code, verdict["reason"]), (0, "glm_overlap_serving_gain_checked"))
+        self.assertTrue(verdict["details"]["fixedOffersChecked"])
         self.assertEqual(verdict["details"]["serialTtftP90SpreadNs"], 50 * 10**6)
         self.assertEqual([row["ttftChangeNs"] for row in verdict["details"]["pairs"]], [-500 * 10**6, -530 * 10**6])
         request["arms"][2]["ttftP90Ns"] = 8520 * 10**6
@@ -60,6 +65,7 @@ class GlmServingPairTest(unittest.TestCase):
         for instant, index in enumerate((1, 0, 3, 2), 5):
             reverse[index].update(jobId=str(30 + index), clientExportSha256=chr(97 + index) * 64,
                                   measuredWindow={"startNs": 2 * instant, "endNs": 2 * instant + 1})
+            reverse[index]["matchedOffers"]["sendReceiptSha256"] = chr(97 + index) * 64
         request["reverseArms"] = reverse
         code, verdict = self.verify(request)
         self.assertEqual((code, verdict["status"], verdict["details"]["balancedOrderChecked"]), (0, "accepted", True))
@@ -117,6 +123,20 @@ class GlmServingPairTest(unittest.TestCase):
         self.assertEqual((code, verdict["status"]), (3, "inconclusive"))
         self.assertIsNone(verdict["details"]["serialGoodputSpreadMicroRequestsPerSec"])
 
+    def test_order_and_matching_declared_digest_cannot_substitute_for_fixed_offers(self):
+        request = comparison()
+        for field, value in (("planSha256", "9" * 64), ("matchedOffers", 219),
+                             ("maxSendDeviationNs", 10_000_001), ("sendReceiptSha256", "1" * 64)):
+            with self.subTest(field=field):
+                corrupt = copy.deepcopy(request)
+                corrupt["arms"][1]["matchedOffers"][field] = value
+                code, verdict = self.verify(corrupt)
+                self.assertEqual((code, verdict["status"]), (1, "rejected"))
+        for arm in request["arms"]:
+            arm.pop("matchedOffers")
+        code, verdict = self.verify(request)
+        self.assertEqual((code, verdict["status"], verdict["details"]["fixedOffersChecked"]), (3, "inconclusive", False))
+
 
 class GlmServingProfileTest(unittest.TestCase):
     def test_native_profile_recomputes_tokens_quantiles_and_qualified_count(self):
@@ -136,6 +156,44 @@ class GlmServingProfileTest(unittest.TestCase):
                 export.writestr(PROFILE, "\n".join(json.dumps(r) for r in (row, second)))
             counts, tokens, qualified, ttft, itl = profile_counts(path, {"ttftNs": 550_000_000, "responseNs": 600_000_000})
         self.assertEqual((counts["profiling"], tokens, qualified, ttft, itl), (2, 6, 1, 590_000_000, 5_000_000))
+
+    def test_twelve_cheaper_turns_cannot_create_a_fixed_offer_gain(self):
+        def encode(payload):
+            return json.dumps(payload).encode()
+
+        bodies = [encode({"messages": [{"role": "user", "content": "word " * (1000 if i < 12 else 1)}],
+                          "max_tokens": 160}) for i in range(100)]
+        planned = [{"offerId": f"turn-{i}", "phase": "profiling", "scheduledNs": i * 10_000_000,
+                    "bodySha256": sha256(body).hexdigest()} for i, body in enumerate(bodies)]
+        plan = read_plan(encode({"schemaVersion": 1, "kind": "glm-fixed-offer-plan", "sendToleranceNs": 1_000_000,
+                                 "offers": planned}))
+        origin = 2_000_000_000
+        rows = [{"offerId": row["offerId"], "requestId": f"request-{i}", "bodySha256": row["bodySha256"],
+                 "sentUnixNs": origin + row["scheduledNs"] + 200_000} for i, row in enumerate(planned)]
+        receipt = {"schemaVersion": 1, "kind": "glm-observed-http-sends", "jobId": "500",
+                   "planSha256": plan[0], "scheduleOriginUnixNs": origin, "sends": rows}
+        records = [{"metadata": {"x_request_id": row["requestId"], "benchmark_phase": "profiling",
+                                 "request_start_ns": row["sentUnixNs"] - 1}} for row in rows]
+        with tempfile.TemporaryDirectory(prefix="glm-offer-test-") as directory:
+            client = Path(directory) / "client.zip"
+            with ZipFile(client, "w") as export:
+                export.writestr(PROFILE, "\n".join(json.dumps(row) for row in records))
+            allocation = (origin - 1_000_000, origin + 2_000_000_000)
+            matches = check_sends(plan, encode(receipt), client, "500", allocation)
+            self.assertEqual((matches["matchedOffers"], matches["maxSendDeviationNs"]), (100, 200_000))
+
+            substituted = copy.deepcopy(receipt)
+            for row in substituted["sends"][:12]:
+                row["bodySha256"] = sha256(bodies[-1]).hexdigest()
+            with self.assertRaisesRegex(ValueError, "body differs"):
+                check_sends(plan, encode(substituted), client, "500", allocation)
+
+            for field, value, error in (("requestId", "unjoined", "one-to-one"),
+                                        ("sentUnixNs", origin + 1_000_001, "arrival tolerance")):
+                corrupt = copy.deepcopy(receipt)
+                corrupt["sends"][0][field] = value
+                with self.assertRaisesRegex(ValueError, error):
+                    check_sends(plan, encode(corrupt), client, "500", allocation)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ from dynosim.capture import json_bytes, sha256
 from .audit_glm_c640 import PROFILE, PROFILE_WINDOW, load_one, sha256 as file_sha256
 from .check_glm_c640_overlap import qualify
 from .check_glm_pair_witness import LEAN
+from .glm_fixed_offers import PLAN_FILE, SEND_FILE, check_sends, read_plan
 from .prepare_glm_c640_overlap import MODES
 
 
@@ -113,8 +114,9 @@ def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
         window_path.write_bytes(archive.read(PROFILE_WINDOW))
     window = read_json(window_path)
     start, end = window["benchmark_start_time_unix"], window["benchmark_end_time_unix"]
-    if not datetime.fromisoformat(native_job["slurm_started_at"]).timestamp() <= start < end <= datetime.fromisoformat(
-            native_job["slurm_ended_at"]).timestamp():
+    allocated, released = (datetime.fromisoformat(native_job[field]).timestamp()
+                           for field in ("slurm_started_at", "slurm_ended_at"))
+    if not allocated <= start < end <= released:
         raise ValueError(f"the measured window belongs outside the Slurm allocation in {phase}")
     readback = qualify(packet, phase, job, window_path, sorted(directory.glob("prefill-*.log")), lean=lean)
     if not set(readback["measuredLoadsByHost"]) <= set(gpus):
@@ -141,6 +143,13 @@ def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
     contract = {"workloadSha256": require_digest(identity["workloadSha256"]),
                 "evaluationSuiteSha256": require_digest(evaluation["suiteSha256"]),
                 "runtimeIdentity": identity["runtimeIdentity"], "stack": expected, "dataset": benchmark["dataset"]}
+    offer_match = None
+    if plan_digest := planned.get("fileSha256", {}).get(PLAN_FILE):
+        plan = read_plan((packet / PLAN_FILE).read_bytes())
+        if plan[0] != plan_digest:
+            raise ValueError("the fixed-offer plan differs from the sealed packet")
+        offer_match = check_sends(plan, (directory / SEND_FILE).read_bytes(), client, job,
+                                  (nanos(allocated, "s"), nanos(released, "s")))
     return {
         "jobId": job, "contractSha256": sha256(json_bytes(contract)), "gpuInventorySha256": sha256(json_bytes(gpus)),
         "overlayManifestSha256": readback["overlayManifestSha256"],
@@ -154,7 +163,7 @@ def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
         "warmup": counts["warmup"], "durationNs": duration_ns, "outputTokens": tokens,
         "ttftP90Ns": p90_ttft, "itlP90Ns": p90_itl,
         "measuredWindow": {"startNs": nanos(start, "s"), "endNs": nanos(end, "s")},
-        "qualifiedRequests": qualified, "evaluation": evaluation["cases"],
+        "qualifiedRequests": qualified, "evaluation": evaluation["cases"], "matchedOffers": offer_match,
     }
 
 

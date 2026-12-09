@@ -997,6 +997,8 @@ def snapshot(state: Path) -> dict:
             archived_baseline = verifier["archivedBaseline"]
             method = ("both chronological orders required" if verifier.get("balancedOrderQualification")
                       else "four-arm checker exercised with synthetic controls")
+            if verifier.get("fixedOfferQualification"):
+                method += " · fixed HTTP sends required · changed workload rejected in fixture"
             hardware_checks.append({
                 "title": "GLM c640 Lean serving comparator",
                 "status": f"{archived_baseline['profiledRequests']:,} archived baseline requests reconciled · {method}",
@@ -1024,9 +1026,19 @@ def snapshot(state: Path) -> dict:
                            f"identified KV reader advanced {reader['attestedKvReaderAdvanceNs']} ns · "
                            "exact native reader symbols still needed")
             if tail := rehearsal.get("profileTailCoverageAudit"):
-                short = next(row for row in tail["rows"] if row["profileSecondsPerWorker"] == 15)
-                fixture += (f" · archive 15 s windows cover at most {short['upperCandidatesIncludingAllUnjoined']:,} "
-                            f"of {tail['additionalOffersRequired']:,} offers needed for the tested p90 cutoff")
+                short = next(row for row in tail["rows"] if row["profileSecondsPerWorker"] == 45)
+                if "longCacheRichJoinedFullPrefill" in short:
+                    fixture += (f" · archive 45 s windows fully cover at most {short['longCacheRichJoinedFullPrefill']:,} "
+                                f"of {tail['additionalOffersRequired']:,} joined targets needed for p90")
+                    if shared_row := next((row for row in tail["rows"]
+                                           if row.get("longCacheRichJoinedSharedStartFullPrefill", {}).get("offers", 0)
+                                           >= tail["additionalOffersRequired"]), None):
+                        shared = shared_row["longCacheRichJoinedSharedStartFullPrefill"]
+                        fixture += (f" · synchronized {shared_row['profileSecondsPerWorker']} s archive window "
+                                    f"covers {shared['offers']:,} targets before losses")
+                else:
+                    fixture += (f" · archive 45 s windows touch at most {short['upperCandidatesIncludingAllUnjoined']:,} "
+                                f"against {tail['additionalOffersRequired']:,} offers needed for p90")
             hardware_checks.append({"title": "GLM stock prefill attribution",
                                     "state": "PREPARED", "collection": "archive and simulated rank events",
                                     "status": (f"{rehearsal['archiveAttemptBindings']:,} archived attempt bindings · "

@@ -38,6 +38,17 @@
     "scope": "simulated matched-arm inputs and locally rendered serving recipes",
     "singleChronologicalOrder": "inconclusive"
   },
+  "fixedOfferQualification": {
+    "archiveHasExactSentBodyDigests": false,
+    "declaredWorkloadDigestAlone": "inconclusive",
+    "lateSendRejected": true,
+    "liveMatchedServingRuns": 0,
+    "matchedFixtureOffers": 100,
+    "mismatchedHttpRequestIdRejected": true,
+    "nativeSendCaptureQualified": false,
+    "scope": "local fixture using 100 planned HTTP bodies and synthetic native request records",
+    "substitutedOffersRejected": 12
+  },
   "kind": "glm-c640-serving-verifier-qualification",
   "liveMatchedServingRuns": 0,
   "measurementScope": "historical baseline re-accounting and synthetic four-arm controls",

@@ -14,6 +14,14 @@ structure MeasuredWindow where
   endNs : Nat
   deriving FromJson
 
+structure MatchedOffers where
+  planSha256 : String
+  sendReceiptSha256 : String
+  matchedOffers : Nat
+  sendToleranceNs : Nat
+  maxSendDeviationNs : Nat
+  deriving FromJson
+
 structure Arm where
   jobId : String
   overlapMode : Nat
@@ -35,6 +43,7 @@ structure Arm where
   qualifiedRequests : Option Nat := none
   evaluation : List QualityCase
   measuredWindow : Option MeasuredWindow := none
+  matchedOffers : Option MatchedOffers := none
   deriving FromJson
 
 structure Comparison where
@@ -54,13 +63,19 @@ private def Arm.valid (arm : Arm) : Bool :=
     arm.records == arm.completed + arm.errors + arm.warmup && arm.completed > 0 &&
     arm.durationNs > 0 && arm.ttftP90Ns > 0 && arm.itlP90Ns > 0 && arm.outputTokens > 0 &&
     arm.qualifiedRequests.all (· ≤ arm.completed) &&
+    arm.matchedOffers.all (fun proof =>
+      [proof.planSha256, proof.sendReceiptSha256].all RouteCalibration.isDigest &&
+        proof.matchedOffers == arm.records && proof.sendToleranceNs > 0 && proof.sendToleranceNs ≤ 10000000 &&
+        proof.maxSendDeviationNs ≤ proof.sendToleranceNs) &&
     !arm.evaluation.isEmpty && arm.evaluation.all (fun test => !test.id.isEmpty) &&
     decide (identifiers arm).Nodup
 
 private def Arm.matches (origin arm : Arm) : Bool :=
   arm.concurrency == origin.concurrency && arm.gpuCount == origin.gpuCount &&
     arm.contractSha256 == origin.contractSha256 && arm.gpuInventorySha256 == origin.gpuInventorySha256 &&
-    arm.overlayManifestSha256 == origin.overlayManifestSha256 && identifiers arm == identifiers origin
+    arm.overlayManifestSha256 == origin.overlayManifestSha256 && identifiers arm == identifiers origin &&
+    arm.matchedOffers.map (fun proof => (proof.planSha256, proof.matchedOffers, proof.sendToleranceNs)) ==
+      origin.matchedOffers.map (fun proof => (proof.planSha256, proof.matchedOffers, proof.sendToleranceNs))
 
 private def hasModes (arms : List Arm) : Bool :=
   match arms with
@@ -91,6 +106,7 @@ def Comparison.valid (input : Comparison) : Bool :=
     let all := input.arms ++ input.reverseArms.getD []
     hasModes input.arms && all.all Arm.valid && all.all (origin.matches ·) &&
       decide (all.map (·.jobId)).Nodup && decide (all.map (·.clientExportSha256)).Nodup &&
+      decide (all.filterMap (fun arm => arm.matchedOffers.map (·.sendReceiptSha256))).Nodup &&
       input.goodputContractSha256.all RouteCalibration.isDigest &&
       all.all (fun a => a.qualifiedRequests.isSome == input.goodputContractSha256.isSome) &&
       (!input.requireBalancedOrder.getD false || checkedOrder input.arms) &&
@@ -155,8 +171,10 @@ def evaluate (input : Comparison) : Option (Bool × List (String × Json)) := do
   if !input.valid then none else
     let (forwardGain, details) ← scoreFour input.arms
     let reverse ← input.reverseArms.mapM scoreFour
-    let gain := forwardGain && reverse.all Prod.fst && (!input.requireBalancedOrder.getD false || reverse.isSome)
+    let matched := (input.arms ++ input.reverseArms.getD []).all (·.matchedOffers.isSome)
+    let gain := matched && forwardGain && reverse.all Prod.fst && (!input.requireBalancedOrder.getD false || reverse.isSome)
     some (gain, details ++ [("balancedOrderChecked", toJson reverse.isSome),
+                            ("fixedOffersChecked", toJson matched),
                             ("reverseOrder", toJson (reverse.map fun (_, rows) => Json.mkObj rows))])
 
 end DynamoVerification.GlmServingOverlap

@@ -831,7 +831,8 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["measurementScope"], archivedBaseline=record["archivedBaseline"],
                        syntheticVerdict=record["syntheticLeanVerdict"]["reason"],
                        liveMatchedServingRuns=record["liveMatchedServingRuns"],
-                       balancedOrderQualification=record.get("balancedOrderQualification"))
+                       balancedOrderQualification=record.get("balancedOrderQualification"),
+                       fixedOfferQualification=record.get("fixedOfferQualification"))
     if record.get("kind") == "glm-c640-pair-witness-qualification":
         summary.update(scope=record["measurementScope"], stagedReadback=record["stagedReadback"],
                        readbackFixture=record["readbackFixture"], liveMatchedServingRuns=0)

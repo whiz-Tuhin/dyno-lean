@@ -23,6 +23,8 @@ def score_fixture(lean, directory):
                      "clientExportSha256": str(index) * 64, "concurrency": 504, "gpuCount": 28,
                      "completed": 100, "records": 100, "errors": 0, "warmup": 0, "durationNs": 1_000_000_000,
                      "ttftP90Ns": latency * 1_000_000, "itlP90Ns": 4_000_000, "outputTokens": 10_000,
+                     "matchedOffers": {"planSha256": "e" * 64, "sendReceiptSha256": str(index) * 64,
+                                       "matchedOffers": 100, "sendToleranceNs": 1_000_000, "maxSendDeviationNs": 100_000},
                      "qualifiedRequests": 90, "evaluation": [{"id": "fixture", "passed": True}]})
     base = {"schemaVersion": 1, "kind": "glm-serving-overlap", "goodputContractSha256": "d" * 64, "arms": arms}
     mixed = deepcopy(base)

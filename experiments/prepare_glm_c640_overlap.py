@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
+from .glm_fixed_offers import PLAN_FILE, read_plan
 from .prepare_glm_c640_capture import BASELINE_SHA, MODEL_REVISION, PROFILE_ROOT, check_mount, read_baseline, seal
 from .stage_glm_peer_overlap import ENABLE, WITNESS_EVERY, stage
 from .stage_glm_prefill_trace import REVISION
@@ -24,6 +25,10 @@ REFERENCE_STACK = {"inferencex": "32329f7d7f3d72d0f81adc7f9d1b6c8bf0ef26b6",
 
 def prepare(args):
     check_mount(args.mounted_packet)
+    plan_path = getattr(args, "offer_plan", None)
+    plan = plan_path.read_bytes() if plan_path is not None else None
+    if plan is not None:
+        read_plan(plan)
     archived = read_baseline(args.baseline)
     common = deepcopy(archived)
     common["model"]["hf_snapshot_path"] = SNAPSHOT
@@ -41,6 +46,8 @@ def prepare(args):
 
     args.output.mkdir(parents=True, exist_ok=False)
     overlay = stage(args.mover, args.adapter, args.output / "overlay")
+    if plan is not None:
+        (args.output / PLAN_FILE).write_bytes(plan)
     record = {
         "schemaVersion": 1,
         "kind": "glm-c640-overlap-serving-packet",
@@ -58,7 +65,7 @@ def prepare(args):
         "pairWitnessStride": WITNESS_STRIDE,
         "comparison": {
             "primary": "client p90 time to first token",
-            "controls": ["same physical nodes and GPU inventory", "same realized workload and evaluation inputs",
+            "controls": ["same physical nodes and GPU inventory", "same sealed offers and observed HTTP sends",
                          "same loaded serial and overlap code", "both temporal orders on the same allocation"],
             "servingChecks": ["measured-window candidate engagement", "valid AgentX evaluation", "error and output-quality parity",
                               "inter-token latency and goodput relative to serial variation"],
@@ -123,6 +130,7 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--mounted-packet", type=PurePosixPath, required=True)
     parser.add_argument("--pythonpath-tail", default="")
+    parser.add_argument("--offer-plan", type=Path, help="fixed-arrival offer ledger for a matched-workload claim")
     args = parser.parse_args()
     prepare(args)
     print(json.dumps(check_recipes(args.output, args.baseline), sort_keys=True))
