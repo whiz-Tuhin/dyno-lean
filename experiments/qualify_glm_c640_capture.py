@@ -15,7 +15,8 @@ import yaml
 
 from dynosim.capture import json_bytes
 from .glm_c640_profile_window import check_profile_window
-from .prepare_glm_c640_capture import PHASES, PROFILE_ROOT, read_baseline
+from .glm_nsys_prefill import attested_symbols
+from .prepare_glm_c640_capture import PHASES, PROFILE_ROOT, profile_settings, read_baseline
 from .stage_glm_prefill_trace import GRPC, TRANSFER_ENV
 
 
@@ -98,14 +99,19 @@ def qualify(packet, baseline_path):
     baseline = read_baseline(baseline_path)
     configs = {phase: yaml.safe_load((packet / f"{phase}.yaml").read_bytes()) for phase in PHASES}
     delay, duration = manifest["profileDelaySecs"], manifest["profileDurationSecs"]
-    if configs["gpu-profile"].get("profiling") != {"type": "nsys-time", "delay_secs": delay,
-                                                   "duration_secs": duration, "benchmark_duration_secs": 3600}:
+    has_catalog = "kv-reader-symbols.json" in manifest["fileSha256"]
+    observe_transfers = manifest.get("nativeTransferObservations", False)
+    if ((has_catalog and not observe_transfers) or configs["gpu-profile"].get("profiling") !=
+            profile_settings(delay, duration, observe_reader_events=has_catalog)):
         raise ValueError("the GPU profiling recipe differs from the declared window and measured workload duration")
     window_check = {}
     if "profile-window.json" in manifest["fileSha256"]:
         window = json.loads((packet / "profile-window.json").read_bytes())
         window_check["profileWindowBoundsRelativeToMeasuredStartNs"] = check_profile_window(window, delay, duration)
-    observe_transfers = manifest.get("nativeTransferObservations", False)
+    if has_catalog:
+        catalog = json.loads((packet / "kv-reader-symbols.json").read_bytes())
+        window_check["attestedKvReaderSymbols"] = len(attested_symbols(
+            catalog, manifest["sourceRevision"], baseline["identity"]["container"]["image"]))
     if any(not same_serving(config, baseline, phase, observe_transfers=observe_transfers)
            for phase, config in configs.items()):
         raise ValueError("a capture phase changed the measured serving or workload configuration")

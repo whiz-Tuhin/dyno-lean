@@ -33,6 +33,22 @@ structure KernelInterval where
   endNs : Nat
   deriving FromJson
 
+structure ExternalEventWait where
+  enqueueEndNs : Nat
+  readyNs : Nat
+  sourceStream : Nat
+  launchStream : Nat
+  eventId : Nat
+  eventSyncId : Nat
+  deriving FromJson
+
+structure KvReader where
+  symbol : String
+  graphId : Option Nat := none
+  graphNodeId : Option Nat := none
+  externalEvent : Option ExternalEventWait := none
+  deriving FromJson
+
 /-- All six profiler timestamps use one capture. A kernel can start before the API returns. -/
 structure GpuRow where
   markerStartNs : Nat
@@ -43,13 +59,21 @@ structure GpuRow where
   kernelEndNs : Nat
   graphLaunch : Bool
   sameStreamPredecessor : Option KernelInterval := none
+  kvReader : Option KvReader := none
   deriving FromJson
 
 def GpuRow.valid (r : GpuRow) : Bool :=
   r.markerStartNs ≤ r.apiStartNs && r.apiStartNs < r.apiEndNs && r.apiEndNs ≤ r.markerEndNs &&
   r.apiStartNs ≤ r.kernelStartNs && r.kernelStartNs < r.kernelEndNs &&
   r.sameStreamPredecessor.all (fun prior =>
-    !r.graphLaunch && prior.startNs < prior.endNs && prior.endNs ≤ r.kernelStartNs)
+    !r.graphLaunch && prior.startNs < prior.endNs && prior.endNs ≤ r.kernelStartNs) &&
+  r.kvReader.all fun reader =>
+    !reader.symbol.isEmpty &&
+      (if r.graphLaunch then reader.graphId.any (· > 0) && reader.graphNodeId.any (· > 0)
+       else reader.graphId.isNone && reader.graphNodeId.isNone) &&
+      reader.externalEvent.all fun event =>
+        event.eventSyncId > 0 && event.sourceStream != event.launchStream &&
+        event.enqueueEndNs ≤ r.apiStartNs && 0 < event.readyNs && event.readyNs ≤ r.kernelStartNs
 
 structure AnchoredGpuIssue where
   markerPushedNs : Nat
@@ -107,13 +131,25 @@ def Row.pollToKernelBounds (row : Row) : Option (Nat × Nat) :=
     let markerToKernel := issue.profiler.kernelStartNs - issue.profiler.markerStartNs
     (row.forwardNs - row.polledNs + markerToKernel, issue.markerPushedNs - row.polledNs + markerToKernel)
 
+private def Row.profilerCompletionBounds (row : Row) (issue : AnchoredGpuIssue) (completionNs : Nat) : Nat × Nat :=
+  let inHostClock (anchor : Nat) :=
+    (Int.ofNat anchor + Int.ofNat completionNs - Int.ofNat issue.profiler.markerStartNs).toNat
+  (inHostClock row.forwardNs, inHostClock issue.markerPushedNs)
+
 /-- Host-clock bracket for the end of the preceding recorded work on the same stream. -/
 def Row.sameStreamCompletion (row : Row) : Option (Nat × Nat) := do
   let issue ← row.gpuIssue
   let prior ← issue.profiler.sameStreamPredecessor
-  let inHostClock (anchor : Nat) :=
-    (Int.ofNat anchor + Int.ofNat prior.endNs - Int.ofNat issue.profiler.markerStartNs).toNat
-  return (inHostClock row.forwardNs, inHostClock issue.markerPushedNs)
+  return row.profilerCompletionBounds issue prior.endNs
+
+/-- A CUDA event on a different stream constrains the selected launch only when the trace links the wait. -/
+def Row.kvReaderDependencyCompletion (row : Row) : Option (Nat × Nat) := do
+  let issue ← row.gpuIssue
+  let reader ← issue.profiler.kvReader
+  let sameStreamEnd := (issue.profiler.sameStreamPredecessor.map (·.endNs)).getD 0
+  let eventReady := (reader.externalEvent.map (·.readyNs)).getD 0
+  let dependency := max sameStreamEnd eventReady
+  if dependency == 0 then none else some (row.profilerCompletionBounds issue dependency)
 
 def Row.sameStreamFloor (row : Row) : Option Nat := row.sameStreamCompletion.map Prod.fst
 
@@ -189,12 +225,17 @@ def summarize (rows : List Row) : List (String × Json) :=
 
 def summarizeGpu (rows : List GpuRow) : List (String × Json) :=
   let distribution := DecodeWaitAudit.distribution
+  let readers := rows.filterMap (·.kvReader)
   [("checkedForwardMarkers", toJson rows.length),
    ("graphLaunches", toJson (rows.countP (·.graphLaunch))),
    ("kernelBeganBeforeApiReturn", toJson (rows.countP fun r => r.kernelStartNs < r.apiEndNs)),
    ("markerToLaunchEntry", distribution (rows.map fun r => r.apiStartNs - r.markerStartNs)),
    ("launchCall", distribution (rows.map fun r => r.apiEndNs - r.apiStartNs)),
    ("launchEntryToKernel", distribution (rows.map fun r => r.kernelStartNs - r.apiStartNs)),
-   ("firstKernelSpan", distribution (rows.map fun r => r.kernelEndNs - r.kernelStartNs))]
+   ("firstKernelSpan", distribution (rows.map fun r => r.kernelEndNs - r.kernelStartNs))] ++
+  if readers.isEmpty then [] else [
+    ("attestedKvReaders", toJson readers.length),
+    ("attestedReaderGraphNodes", toJson (readers.countP (·.graphNodeId.isSome))),
+    ("attestedReadersWithObservedExternalEventWait", toJson (readers.countP (·.externalEvent.isSome)))]
 
 end DynamoVerification.PrefillPoolTiming

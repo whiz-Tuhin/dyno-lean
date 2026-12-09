@@ -997,6 +997,10 @@ def snapshot(state: Path) -> dict:
                 fixture = f"simulated rank events credit {kv:g} ms with KV limiting and {held:g} ms with fixed scheduling limiting"
             if rehearsal.get("profileWindowQualification"):
                 fixture += " · profiler delay checked against measured archive traffic"
+            if reader := rehearsal.get("kvReaderTargetQualification"):
+                fixture = (f"simulated graph setup advanced {reader['earliestGraphChildAdvanceNs']} ns · "
+                           f"identified KV reader advanced {reader['attestedKvReaderAdvanceNs']} ns · "
+                           "exact native reader symbols still needed")
             hardware_checks.append({"title": "GLM stock prefill attribution",
                                     "state": "PREPARED", "collection": "archive and simulated rank events",
                                     "status": (f"{rehearsal['archiveAttemptBindings']:,} archived attempt bindings · "

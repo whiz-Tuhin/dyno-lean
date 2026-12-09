@@ -13,6 +13,7 @@ from experiments.check_glm_c640_prefill_attribution import (
 from experiments.check_glm_pair_witness import LEAN
 from experiments.check_glm_prefill_trace import MARKER, join
 from experiments.glm_c640_profile_window import NS, check_profile_window
+from experiments.qualify_glm_kv_reader import qualify as qualify_kv_reader
 from experiments.qualify_glm_nsys_prefill import write_fixture
 from experiments.stage_glm_prefill_trace import MOVER
 
@@ -181,16 +182,41 @@ class GlmPrefillAttributionTest(unittest.TestCase):
                 self.assertEqual(replay["p90LowerWithFixedScheduleAndStreamNs"], 100 - high)
                 self.assertEqual(replay["p90UpperWithFixedScheduleAndStreamNs"], 100 - low)
 
+        for rank in ranks:
+            rank["scheduledNs"] = 20
+            profiler = rank["gpuIssue"]["profiler"]
+            profiler.pop("sameStreamPredecessor")
+            profiler.update({"graphLaunch": True, "kernelStartNs": 1010, "kernelEndNs": 1012,
+                             "kvReader": {"symbol": "attested_reader", "graphId": 1, "graphNodeId": 2,
+                                          "externalEvent": {"enqueueEndNs": 1000, "readyNs": 1007,
+                                                            "launchStream": 2, "sourceStream": 1,
+                                                            "eventId": 73, "eventSyncId": 43}}})
+        replay = native()["nativeTransferDependencyReplay"]
+        self.assertEqual(replay["offersWithAllFourObservedReaderDependencies"], 1)
+        self.assertEqual(replay["advanceOfLatestPollNs"]["p90Ns"], 8)
+        self.assertEqual(replay["advanceUpperWithFixedReaderDependenciesNs"]["p90Ns"], 0)
+        self.assertEqual(replay["p90LowerWithFixedReaderDependenciesNs"], 100)
+        del ranks[-1]["gpuIssue"]["profiler"]["kvReader"]["externalEvent"]
+        unproven = native()["nativeTransferDependencyReplay"]
+        self.assertEqual(unproven["offersWithAllFourAttestedKvReaders"], 1)
+        self.assertEqual(unproven["offersWithAllFourObservedReaderDependencies"], 0)
+        self.assertNotIn("p90LowerWithFixedReaderDependenciesNs", unproven)
+
         last = ranks[-1]
         last["peerReads"]["groups"][1].update(peer=1, tier="host")
         replay = native()["nativeTransferDependencyReplay"]
         self.assertEqual(replay["p90IfScheduleMovesWithReadinessNs"], 100)
-        del last["gpuIssue"]["profiler"]["sameStreamPredecessor"]
         replay = native()["nativeTransferDependencyReplay"]
         self.assertEqual(replay["offersWithAllFourStreamPredecessors"], 0)
         self.assertNotIn("p90LowerWithFixedScheduleAndStreamNs", replay)
         del last["peerReads"]["groups"][1]["observedTransfers"]
         self.assertNotIn("nativeTransferDependencyReplay", native())
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_graph_reader_does_not_inherit_the_setup_kernels_advance(self):
+        result = qualify_kv_reader(LEAN)
+        self.assertEqual(result["earliestGraphChildAdvanceNs"], 15)
+        self.assertEqual(result["attestedKvReaderAdvanceNs"], 0)
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_only_correlated_nsys_forward_markers_contribute_device_issue_bounds(self):

@@ -90,6 +90,8 @@ private structure TransferReplay where
   after : Nat
   schedule : Nat
   stream : Option (Nat × Nat)
+  attestedReaders : Bool
+  readerDependency : Option (Nat × Nat)
 
 private def transferReplay (ranks : List PrefillPoolTiming.Row) : Option TransferReplay := do
   if !(ranks.any fun rank => rank.peerReads.any (fun reads => reads.groups.any (·.observedTransfers.isSome))) then
@@ -98,9 +100,12 @@ private def transferReplay (ranks : List PrefillPoolTiming.Row) : Option Transfe
     let earlierPolls ← ranks.mapM fun rank => do
       let advance ← rank.observedRemoteOverlap
       return rank.polledNs - advance
-    let streams := (ranks.mapM PrefillPoolTiming.Row.sameStreamCompletion).map fun bounds =>
-      (maxNat (bounds.map Prod.fst), maxNat (bounds.map Prod.snd))
-    return ⟨maxNat (ranks.map (·.polledNs)), maxNat earlierPolls, maxNat (ranks.map (·.scheduledNs)), streams⟩
+    let commonBounds (dependency : PrefillPoolTiming.Row → Option (Nat × Nat)) :=
+      (ranks.mapM dependency).map fun bounds => (maxNat (bounds.map Prod.fst), maxNat (bounds.map Prod.snd))
+    let readers := ranks.all fun rank => rank.gpuIssue.any (·.profiler.kvReader.isSome)
+    return ⟨maxNat (ranks.map (·.polledNs)), maxNat earlierPolls, maxNat (ranks.map (·.scheduledNs)),
+      commonBounds PrefillPoolTiming.Row.sameStreamCompletion, readers,
+      commonBounds PrefillPoolTiming.Row.kvReaderDependencyCompletion⟩
 
 private def TransferReplay.advance (replay : TransferReplay) (floor : Nat) : Nat :=
   max replay.before floor - max replay.after floor
@@ -114,8 +119,11 @@ private def summarizeTransferReplay (rows : List Row) (tailCut : Nat) : List (St
   let replayP90 (saved : TransferReplay → Nat) :=
     p90 (estimates.map fun (measured, estimate) => measured - (estimate.map saved).getD 0)
   let withFixedSchedule := replayP90 fun estimate => estimate.advance estimate.schedule
-  let withFixedStream (choose : Nat × Nat → Nat) := replayP90 fun estimate =>
-    (estimate.stream.map fun stream => estimate.advance (max estimate.schedule (choose stream))).getD 0
+  let withFixedDependency (field : TransferReplay → Option (Nat × Nat)) (choose : Nat × Nat → Nat) :=
+    replayP90 fun estimate => ((field estimate).map fun span => estimate.advance (max estimate.schedule (choose span))).getD 0
+  let readers := covered.countP (·.attestedReaders)
+  let readerFloors := covered.filterMap fun estimate => estimate.readerDependency.map fun (lo, hi) =>
+    (estimate.advance (max estimate.schedule hi), estimate.advance (max estimate.schedule lo))
   return [("nativeTransferDependencyReplay", Json.mkObj ([
     ("offersWithCompleteFourRankTransferCoverage", toJson covered.length),
     ("tailOffersWithCompleteFourRankTransferCoverage",
@@ -129,11 +137,21 @@ private def summarizeTransferReplay (rows : List Row) (tailCut : Nat) : List (St
     ("offersWithAllFourStreamPredecessors", toJson withStreams.length),
     ("tailOffersWithAllFourStreamPredecessors", toJson (estimates.countP fun (ttft, estimate) =>
       ttft ≥ tailCut && estimate.any (·.stream.isSome)))] ++
-    if withStreams.isEmpty then [] else [
+    (if withStreams.isEmpty then [] else [
       ("advanceLowerWithFixedScheduleAndStreamNs", DecodeWaitAudit.distribution (withStreams.map Prod.fst)),
       ("advanceUpperWithFixedScheduleAndStreamNs", DecodeWaitAudit.distribution (withStreams.map Prod.snd)),
-      ("p90LowerWithFixedScheduleAndStreamNs", toJson (withFixedStream Prod.fst)),
-      ("p90UpperWithFixedScheduleAndStreamNs", toJson (withFixedStream Prod.snd))]))]
+      ("p90LowerWithFixedScheduleAndStreamNs", toJson (withFixedDependency (·.stream) Prod.fst)),
+      ("p90UpperWithFixedScheduleAndStreamNs", toJson (withFixedDependency (·.stream) Prod.snd))]) ++
+    (if readers == 0 then [] else [
+      ("offersWithAllFourAttestedKvReaders", toJson readers),
+      ("offersWithAllFourObservedReaderDependencies", toJson readerFloors.length),
+      ("tailOffersWithAllFourObservedReaderDependencies", toJson (estimates.countP fun (ttft, estimate) =>
+        ttft ≥ tailCut && estimate.any (·.readerDependency.isSome)))] ++
+      if readerFloors.isEmpty then [] else [
+        ("advanceLowerWithFixedReaderDependenciesNs", DecodeWaitAudit.distribution (readerFloors.map Prod.fst)),
+        ("advanceUpperWithFixedReaderDependenciesNs", DecodeWaitAudit.distribution (readerFloors.map Prod.snd)),
+        ("p90LowerWithFixedReaderDependenciesNs", toJson (withFixedDependency (·.readerDependency) Prod.fst)),
+        ("p90UpperWithFixedReaderDependenciesNs", toJson (withFixedDependency (·.readerDependency) Prod.snd))])))]
 
 private def summarizeNative (rows : List Row) : List (String × Json) := Id.run do
   let observed := rows.filterMap (·.prefillNative)

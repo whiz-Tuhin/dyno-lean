@@ -13,7 +13,7 @@ from . import audit_glm_c640 as audit
 from .check_glm_c640_serving_result import read_json
 from .check_glm_pair_witness import LEAN
 from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events
-from .glm_nsys_prefill import collect_by_marker
+from .glm_nsys_prefill import attested_symbols, collect_by_marker
 from .prepare_glm_c640_overlap import REFERENCE_STACK
 from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRPC, MOVER, PROBE, REVISION
 
@@ -80,8 +80,9 @@ def link_ranks(outcomes, linked):
     return dict(coverage)
 
 
-def attach_device_issues(profiles, anchors, linked):
-    device, coverage = collect_by_marker(profiles, {marker: timing[:3] for marker, timing in anchors.items()})
+def attach_device_issues(profiles, anchors, linked, *, consumer_symbols=()):
+    device, coverage = collect_by_marker(profiles, {marker: timing[:3] for marker, timing in anchors.items()},
+                                         consumer_symbols=consumer_symbols)
     for _, _, timing in linked:
         marker = timing.pop("deviceMarker", None)
         if marker in device:
@@ -104,6 +105,14 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     job_id = str(job["slurm_job_id"])
     versions = job["versions"]
     identity = planned["identity"]
+    catalog_name = "kv-reader-symbols.json"
+    catalog_sha = planned["fileSha256"].get(catalog_name)
+    consumer_symbols = ()
+    if catalog_sha is not None:
+        catalog_path = packet / catalog_name
+        if audit.sha256(catalog_path) != catalog_sha:
+            raise ValueError("KV-reader symbol catalog differs from the sealed recipe")
+        consumer_symbols = attested_symbols(read_json(catalog_path), REVISION, identity["container"]["image"])
     if (not re.fullmatch(r"[0-9]+", job_id) or job["outcome"] != "success" or job["conc"] != 640
             or benchmark["conc"] != 640 or benchmark["num_gpus"] != 48
             or job["recipe_fingerprint"] != benchmark["recipe_fingerprint"]
@@ -144,8 +153,11 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     _, native = join(events, attempts=attempts, linked_rows=linked, device_anchors=anchors)
     profiler = {}
     if profiles:
-        profiler = {"profilerCoverage": attach_device_issues(profiles, anchors, linked),
+        profiler = {"profilerCoverage": attach_device_issues(profiles, anchors, linked, consumer_symbols=consumer_symbols),
+                    "profilerTarget": "attested KV-reader symbols" if consumer_symbols else "first correlated forward kernel",
                     "profileInputs": [{"host": host, "sha256": audit.sha256(path)} for host, path in profiles]}
+        if catalog_sha is not None:
+            profiler["kvReaderSymbolCatalogSha256"] = catalog_sha
     rank_coverage = link_ranks(outcomes, linked)
     payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": [
         {key: row.get(key) for key in ("clientTtftNs", "reportedPrompt", "stages", "prefillNative")}
@@ -178,6 +190,9 @@ def main():
                      fingerprints, args.lean, profiles=args.nsys)
     args.output.write_bytes(json_bytes(result))
     checked = result["leanVerdict"]["details"].get("nativePrefill", {})
+    if args.nsys and result.get("kvReaderSymbolCatalogSha256"):
+        deps = checked.get("nativeTransferDependencyReplay", {})
+        return 0 if deps.get("offersWithAllFourObservedReaderDependencies") else 1
     required = "rankLoadsWithDeviceIssue" if args.nsys else "offersWithAllFourRanks"
     return 0 if checked.get(required) else 1
 

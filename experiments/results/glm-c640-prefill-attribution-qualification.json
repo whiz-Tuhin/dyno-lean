@@ -53,6 +53,82 @@
     "simulatedGraphAndEagerCudaJoins": 2
   },
   "kind": "glm-c640-prefill-attribution-qualification",
+  "kvReaderTargetQualification": {
+    "attestedKvReaderAdvanceNs": 0,
+    "checkedNativeGlmGpuCaptures": 0,
+    "controls": {
+      "eventCompletionAfterReader": "invalid_prefill_gpu_timing",
+      "missingGraphNode": "rejected",
+      "unlinkedEventGeneration": "omitted"
+    },
+    "earliestGraphChildAdvanceNs": 15,
+    "exactPinnedNativeSymbolsQualified": false,
+    "externalEvent": {
+      "enqueueEndNs": 1003,
+      "eventId": 73,
+      "eventSyncId": 43,
+      "launchStream": 7,
+      "readyNs": 1027,
+      "sourceStream": 3
+    },
+    "fixturePacket": {
+      "inputsManifestSha256": "7adb455dcc72a080ab6428e911fa55a95d27c6f0c7070b61df5b175eb31886ea",
+      "renderedScriptSha256": {
+        "gpu-profile": "6747101a7bf045a9085727c441e6c61043155e02684d4951d5a594c2d92d2ca4",
+        "host-trace": "255eaeeec7169df5503a8298241f94cda75a782b783e3299de2072c6d1e73f7d",
+        "stock-after": "9c599b36c9da7057039ef368c4f872041f667896102bb54e6a352cfebd500dd5",
+        "stock-before": "7ea59f965a1117d7e33fab5fbd9808c04cce1fdcd0de0e9088c7d790dbc335bc"
+      },
+      "scope": "sealed fake symbol rendered through pinned 48-GPU SRT recipe without submitting"
+    },
+    "fourRankConditionalReplay": {
+      "advanceWithFixedEventNs": 0,
+      "latestPollAdvanceNs": 8,
+      "oneRankMissingEventWithholdsWholeOffer": true
+    },
+    "readerGraphId": 23,
+    "readerGraphNodeId": 102,
+    "readerLeanVerdict": {
+      "details": {
+        "attestedKvReaders": 1,
+        "attestedReaderGraphNodes": 1,
+        "attestedReadersWithObservedExternalEventWait": 1,
+        "checkedForwardMarkers": 1,
+        "firstKernelSpan": {
+          "maxNs": 30,
+          "p50Ns": 30,
+          "p90Ns": 30,
+          "p99Ns": 30
+        },
+        "graphLaunches": 1,
+        "kernelBeganBeforeApiReturn": 0,
+        "launchCall": {
+          "maxNs": 15,
+          "p50Ns": 15,
+          "p90Ns": 15,
+          "p99Ns": 15
+        },
+        "launchEntryToKernel": {
+          "maxNs": 55,
+          "p50Ns": 55,
+          "p90Ns": 55,
+          "p99Ns": 55
+        },
+        "markerToLaunchEntry": {
+          "maxNs": 5,
+          "p50Ns": 5,
+          "p90Ns": 5,
+          "p99Ns": 5
+        }
+      },
+      "reason": "prefill_gpu_timing_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "scope": "simulated SQLite CUPTI rows for two graph children and an externally enqueued cross-stream wait",
+    "untargetedCapturePacketRequalified": true
+  },
   "measurementScope": "real archived client, OTel and runtime identity with simulated native rank log events",
   "nativeTransferDependencyReplayQualification": {
     "archiveAttemptBindings": 92178,

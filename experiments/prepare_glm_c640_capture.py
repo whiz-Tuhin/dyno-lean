@@ -10,6 +10,7 @@ import yaml
 
 from dynosim.capture import json_bytes
 from .glm_c640_profile_window import check_profile_window
+from .glm_nsys_prefill import attested_symbols
 from .stage_glm_prefill_trace import REVISION, TRANSFER_ENV, stage
 
 
@@ -38,7 +39,15 @@ def read_baseline(path):
     return common
 
 
-def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False):
+def profile_settings(delay, duration, *, observe_reader_events=False):
+    profile = {"type": "nsys-time", "delay_secs": delay, "duration_secs": duration, "benchmark_duration_secs": 3600}
+    if observe_reader_events:
+        profile["extra_nsys_args"] = ["--cuda-event-trace=true"]
+    return profile
+
+
+def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False,
+            observe_reader_events=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     for phase in ("host-trace", "gpu-profile"):
         config = by_phase[phase]
@@ -49,8 +58,7 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
                    DYNO_LEAN_GLM_PREFILL_NVTX="1" if phase == "gpu-profile" else "0")
         if observe_transfers:
             env[TRANSFER_ENV] = "1"
-    by_phase["gpu-profile"]["profiling"] = {"type": "nsys-time", "delay_secs": delay,
-                                           "duration_secs": duration, "benchmark_duration_secs": 3600}
+    by_phase["gpu-profile"]["profiling"] = profile_settings(delay, duration, observe_reader_events=observe_reader_events)
     return by_phase
 
 
@@ -87,12 +95,21 @@ def prepare(args):
     window = json.loads(window_path.read_bytes()) if window_path else None
     if window is not None:
         check_profile_window(window, args.delay_secs, args.duration_secs)
-    configs = recipes(read_baseline(args.baseline), args.mounted_packet, args.delay_secs, args.duration_secs,
-                      args.pythonpath_tail, observe_transfers=mover is not None)
+    baseline = read_baseline(args.baseline)
+    catalog_path = getattr(args, "kv_reader_symbols", None)
+    catalog = json.loads(catalog_path.read_bytes()) if catalog_path else None
+    if catalog is not None:
+        if mover is None:
+            raise ValueError("KV-reader attribution requires stock transfer observations")
+        attested_symbols(catalog, REVISION, baseline["identity"]["container"]["image"])
+    configs = recipes(baseline, args.mounted_packet, args.delay_secs, args.duration_secs, args.pythonpath_tail,
+                      observe_transfers=mover is not None, observe_reader_events=catalog is not None)
     args.output.mkdir(parents=True, exist_ok=False)
     stage(args.source, args.output / "overlay", mover=mover)
     if window is not None:
         (args.output / "profile-window.json").write_bytes(json_bytes(window))
+    if catalog is not None:
+        (args.output / "kv-reader-symbols.json").write_bytes(json_bytes(catalog))
     record = {"schemaVersion": 1, "kind": "glm-c640-capture-packet", "sourceRevision": REVISION,
               "archivedConfigSha256": BASELINE_SHA, "identity": configs["stock-before"]["identity"],
               "phases": list(PHASES), "mountedPacket": str(args.mounted_packet),
@@ -112,6 +129,7 @@ def main():
     parser.add_argument("--pythonpath-tail", default="", help="original in-image PYTHONPATH if it is nonempty")
     parser.add_argument("--mover", type=Path, help="pinned stock NIXL mover for transfer timing")
     parser.add_argument("--profile-window-plan", type=Path, help="checked worker-relative delay evidence")
+    parser.add_argument("--kv-reader-symbols", type=Path, help="exact CUDA kernel symbols with pinned source attestations")
     args = parser.parse_args()
     print(json.dumps(prepare(args), sort_keys=True))
 
