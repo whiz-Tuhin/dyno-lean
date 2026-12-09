@@ -18,7 +18,28 @@ structure PeerReads where
   groups : List PeerGroup
   deriving FromJson
 
+/-- All six profiler timestamps use one capture. A kernel can start before the API returns. -/
+structure GpuRow where
+  markerStartNs : Nat
+  markerEndNs : Nat
+  apiStartNs : Nat
+  apiEndNs : Nat
+  kernelStartNs : Nat
+  kernelEndNs : Nat
+  graphLaunch : Bool
+  deriving FromJson
+
+def GpuRow.valid (r : GpuRow) : Bool :=
+  r.markerStartNs ≤ r.apiStartNs && r.apiStartNs < r.apiEndNs && r.apiEndNs ≤ r.markerEndNs &&
+  r.apiStartNs ≤ r.kernelStartNs && r.kernelStartNs < r.kernelEndNs
+
+structure AnchoredGpuIssue where
+  markerPushedNs : Nat
+  profiler : GpuRow
+  deriving FromJson
+
 structure Row where
+  rank : Option Nat := none
   queuedNs : Nat
   dequeuedNs : Nat
   slotReadyNs : Nat
@@ -28,6 +49,7 @@ structure Row where
   scheduledNs : Nat
   forwardNs : Nat
   peerReads : Option PeerReads := none
+  gpuIssue : Option AnchoredGpuIssue := none
   deriving FromJson
 
 private def sequential : List PeerGroup → Bool
@@ -46,7 +68,19 @@ def Row.valid (r : Row) : Bool :=
   r.queuedNs ≤ r.dequeuedNs && r.dequeuedNs ≤ r.slotReadyNs && r.slotReadyNs ≤ r.readFinishedNs &&
   r.readFinishedNs ≤ r.publishedNs && r.publishedNs ≤ r.polledNs &&
   r.polledNs ≤ r.forwardNs && r.scheduledNs ≤ r.forwardNs &&
-  r.peerReads.all (·.valid r.slotReadyNs r.readFinishedNs)
+  r.peerReads.all (·.valid r.slotReadyNs r.readFinishedNs) &&
+  r.gpuIssue.all (fun timing => r.forwardNs ≤ timing.markerPushedNs && timing.profiler.valid)
+
+def Row.pollToKernelBounds (row : Row) : Option (Nat × Nat) :=
+  row.gpuIssue.map fun issue =>
+    let markerToKernel := issue.profiler.kernelStartNs - issue.profiler.markerStartNs
+    (row.forwardNs - row.polledNs + markerToKernel, issue.markerPushedNs - row.polledNs + markerToKernel)
+
+/-- Translate the profiler duration from a marker whose host timestamp is known only within a bracket. -/
+theorem pollToKernel_bounds (poll before marker after delta : Nat) (hp : poll ≤ before)
+    (hbefore : before ≤ marker) (hafter : marker ≤ after) :
+    before - poll + delta ≤ marker - poll + delta ∧ marker - poll + delta ≤ after - poll + delta := by
+  omega
 
 /-- A scheduler may choose the request before the pool is ready. That ordering adds no post-poll scheduling wait. -/
 theorem partitionAfterPoll (polled scheduled forward : Nat) (hp : polled ≤ forward)
@@ -88,21 +122,6 @@ def summarize (rows : List Row) : List (String × Json) :=
    ("pollToSchedule", distribution (rows.map fun r => r.scheduledNs - r.polledNs)),
    ("readyAndScheduledToHostForward", distribution (rows.map fun r => r.forwardNs - max r.polledNs r.scheduledNs))] ++
   summarizePeerReads (rows.filterMap (·.peerReads))
-
-/-- All six boundary timestamps are from one profiler capture. A kernel can start before the API returns. -/
-structure GpuRow where
-  markerStartNs : Nat
-  markerEndNs : Nat
-  apiStartNs : Nat
-  apiEndNs : Nat
-  kernelStartNs : Nat
-  kernelEndNs : Nat
-  graphLaunch : Bool
-  deriving FromJson
-
-def GpuRow.valid (r : GpuRow) : Bool :=
-  r.markerStartNs ≤ r.apiStartNs && r.apiStartNs < r.apiEndNs && r.apiEndNs ≤ r.markerEndNs &&
-  r.apiStartNs ≤ r.kernelStartNs && r.kernelStartNs < r.kernelEndNs
 
 def summarizeGpu (rows : List GpuRow) : List (String × Json) :=
   let distribution := DecodeWaitAudit.distribution

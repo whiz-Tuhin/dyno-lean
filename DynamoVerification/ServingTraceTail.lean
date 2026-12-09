@@ -29,7 +29,7 @@ def Row.valid (row : Row) : Bool :=
   row.clientTtftNs > 0 &&
     row.reportedPrompt.all (fun usage => 0 < usage.tokens && usage.cacheReadTokens ≤ usage.tokens) &&
     row.prefillNative.all (fun ranks =>
-      ranks.length == 4 && row.stages.any fun s =>
+      ranks.map (·.rank) == [some 0, some 1, some 2, some 3] && row.stages.any fun s =>
         ranks.all fun rank => rank.valid && rank.peerReads.isSome &&
           rank.forwardNs - rank.queuedNs ≤ s.prefillGenerateNs) &&
     row.stages.all fun s =>
@@ -46,6 +46,10 @@ private def p90 (values : List Nat) : Option Nat :=
 
 /-- Removing an observed interval can save at most that interval, with all other times held fixed. -/
 theorem removable (ttft stage : Nat) : ttft - (ttft - stage) ≤ stage := by omega
+
+/-- Progress on another dependency cannot advance readiness while the unmodified latest one remains. -/
+theorem unchanged_last_poll (last others advanced : Nat) (previous : others ≤ last)
+    (faster : advanced ≤ others) : max last others - max last advanced = 0 := by omega
 
 private def summarizeLongPromptHeadroom (rows : List Row) : List (String × Json) := Id.run do
   if !(rows.any (·.reportedPrompt.isSome)) then return []
@@ -75,18 +79,29 @@ private def summarizeNative (rows : List Row) : List (String × Json) := Id.run 
     (ranks.map interval).foldl max 0
   let dist (interval : PrefillPoolTiming.Row → Nat) :=
     DecodeWaitAudit.distribution (observed.map (maxRank · interval))
-  let replay (interval : PrefillPoolTiming.Row → Nat) :=
-    p90 (rows.map fun row => row.clientTtftNs - (row.prefillNative.map (maxRank · interval)).getD 0)
+  let replay (advance : List PrefillPoolTiming.Row → Nat) :=
+    p90 (rows.map fun row => row.clientTtftNs - (row.prefillNative.map advance).getD 0)
   let readyWait (rank : PrefillPoolTiming.Row) := rank.forwardNs - rank.polledNs
-  return [("nativePrefill", Json.mkObj [
+  let advanceLatestPoll (ranks : List PrefillPoolTiming.Row) :=
+    maxRank ranks (·.polledNs) - maxRank ranks (fun rank => rank.polledNs - rank.peerOverlapBound)
+  let device := observed.flatMap (fun ranks => ranks.filterMap PrefillPoolTiming.Row.pollToKernelBounds)
+  let deviceDetails := if device.isEmpty then [] else [
+    ("rankLoadsWithDeviceIssue", toJson device.length),
+    ("offersWithAllFourDeviceIssues", toJson (observed.countP fun ranks =>
+      ranks.all fun rank => rank.gpuIssue.isSome)),
+    ("pollToFirstKernelLowerNs", DecodeWaitAudit.distribution (device.map Prod.fst)),
+    ("pollToFirstKernelUpperNs", DecodeWaitAudit.distribution (device.map Prod.snd)),
+    ("markerHostBracketWidthNs", DecodeWaitAudit.distribution (device.map fun (lower, upper) => upper - lower))]
+  return [("nativePrefill", Json.mkObj ([
     ("offersWithAllFourRanks", toJson observed.length),
     ("offersWithoutAllFourRanks", toJson (rows.length - observed.length)),
     ("maxRankReadNs", dist (fun rank => rank.readFinishedNs - rank.slotReadyNs)),
     ("maxRankSlotFenceNs", dist (fun rank => rank.slotReadyNs - rank.dequeuedNs)),
     ("maxRankHostReadyToForwardNs", dist readyWait),
     ("maxRankIdealPeerOverlapNs", dist PrefillPoolTiming.Row.peerOverlapBound),
-    ("p90RemovingObservedIdealPeerOverlapNs", toJson (replay PrefillPoolTiming.Row.peerOverlapBound)),
-    ("p90RemovingObservedHostReadyToForwardNs", toJson (replay readyWait))])]
+    ("latestPollAdvanceWithIdealPeerOverlapNs", DecodeWaitAudit.distribution (observed.map advanceLatestPoll)),
+    ("p90ApplyingIdealPeerOverlapToLatestPollNs", toJson (replay advanceLatestPoll)),
+    ("p90RemovingObservedHostReadyToForwardNs", toJson (replay (maxRank · readyWait)))] ++ deviceDetails))]
 
 def summarize (rows : List Row) : List (String × Json) :=
   let matched := rows.filterMap (·.stages)

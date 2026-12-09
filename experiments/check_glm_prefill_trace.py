@@ -63,7 +63,7 @@ def workspace_samples(windows, rpc, expected_requests):
 
 
 def join(events, expected_requests=None, *, marker_identities=None, workspace_rows=None,
-         attempts=None, linked_rows=None):
+         attempts=None, linked_rows=None, device_anchors=None):
     sequence_by_process = defaultdict(set)
     rpc = defaultdict(list)
     rank_requests = defaultdict(lambda: defaultdict(list))
@@ -146,6 +146,11 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
         if "peerGroups" in load:
             accepted[-1]["peerReads"] = {"localPeer": load["localPeer"], "bytes": load["bytes"],
                                         "groups": load["peerGroups"]}
+        if marker and device_anchors is not None and forward.get("markerPushedNs") is not None:
+            anchor = (host, forward["pid"], forward["threadId"], forward["timestampNs"], forward["markerPushedNs"])
+            if device_anchors.setdefault(marker, anchor) != anchor:
+                raise ValueError("one NVTX marker belongs to multiple host timing records")
+            accepted[-1]["deviceMarker"] = marker
         if linked_rows is not None and attempts is not None:
             linked_rows.append((offer["externalId"], rank, accepted[-1]))
     summary = {"events": dict(event_counts), "rankLoadCoverage": dict(reasons), "joinedRequests": len(seen_requests),

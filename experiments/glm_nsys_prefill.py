@@ -124,8 +124,8 @@ class Timeline:
                 "kernelStartNs": kernel.start, "kernelEndNs": kernel.end, "graphLaunch": call.graph}, "joined"
 
 
-def collect(profiles, expected):
-    results, reasons = [], {}
+def collect_by_marker(profiles, expected):
+    results, reasons = {}, {}
     for host, path in profiles:
         uri = path.resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:
@@ -143,7 +143,12 @@ def collect(profiles, expected):
                 row, reason = timeline.first_kernel(mark)
                 reasons[mark.text] = reason
                 if row is not None:
-                    results.append(row)
+                    results[mark.text] = row
     coverage = Counter(reasons.values())
     coverage["missing_nvtx_marker"] = len(expected) - len(reasons)
     return results, dict(coverage)
+
+
+def collect(profiles, expected):
+    results, coverage = collect_by_marker(profiles, expected)
+    return list(results.values()), coverage

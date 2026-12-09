@@ -826,6 +826,10 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-pair-witness-qualification":
         summary.update(scope=record["measurementScope"], stagedReadback=record["stagedReadback"],
                        readbackFixture=record["readbackFixture"], liveMatchedServingRuns=0)
+    if record.get("kind") == "glm-c640-prefill-attribution-qualification":
+        summary.update(scope=record["measurementScope"], archiveAttemptBindings=record["archiveAttemptBindings"],
+                       checkedNativeServingCaptures=record["checkedNativeServingCaptures"],
+                       deviceTimingQualification=record.get("deviceTimingQualification"))
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
         timings = record["leanVerdict"]["details"]

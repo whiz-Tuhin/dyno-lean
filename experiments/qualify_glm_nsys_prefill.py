@@ -57,6 +57,8 @@ def perturb(path, name, statements, profiles, markers):
 
 
 def fixture(overlay, lean):
+    import numpy as np
+
     os.environ.update(DYNO_LEAN_GLM_TRACE_SCOPE="glm-nsys-fixture", DYNO_LEAN_GLM_PREFILL_TRACE="1",
                       DYNO_LEAN_GLM_PREFILL_NVTX="1")
     source_clock, events, emitted = clock(), [], set()
@@ -73,13 +75,15 @@ def fixture(overlay, lean):
     sys.modules["torch.cuda"] = torch.cuda
     worker = probe_module(overlay / PROBE, "glm_nsys_worker_fixture", 701, source_clock, events)
     rpc = probe_module(overlay / PROBE, "glm_nsys_rpc_fixture", 702, source_clock, events)
-    cls = build_adapter(overlay / ADAPTER, worker, source_clock)
+    cls = build_adapter(overlay / ADAPTER, worker, source_clock, np)
     sampled = (native for native in range(1, 4096) if worker.selected(native))
-    drive(cls, worker, rpc, source_clock, next(sampled), 101)
-    drive(cls, worker, rpc, source_clock, next(sampled), 102, early_schedule=True)
+    drive(cls, worker, rpc, source_clock, np, next(sampled), 101)
+    drive(cls, worker, rpc, source_clock, np, next(sampled), 102, early_schedule=True)
     markers = {}
     rows, _ = join(events, {"server-101", "server-102"}, marker_identities=markers)
-    if len(rows) != 2 or set(markers) != emitted:
+    forwards = [row for row in events if row["event"] == "forward"]
+    if (len(rows) != 2 or set(markers) != emitted
+            or not all(row["timestampNs"] < row["markerPushedNs"] for row in forwards)):
         raise ValueError("staged GLM forward markers did not match their corresponding rank events")
     host = next(iter(markers.values()))[0]
     with tempfile.TemporaryDirectory(prefix="glm-nsys-qualification-") as directory:
@@ -104,6 +108,7 @@ def fixture(overlay, lean):
             write_fixture(path, markers)
             controls[label] = perturb(path, label, statements, profiles, markers)
     return {"leanVerdict": positive, "profilerCoverage": coverage, "controls": controls,
+            "emittedHostMarkerBrackets": len(forwards),
             "invertedDeviceTimeControl": rejected["reason"]}
 
 

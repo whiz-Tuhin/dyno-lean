@@ -12,7 +12,8 @@ from dynosim.capture import json_bytes
 from . import audit_glm_c640 as audit
 from .check_glm_c640_serving_result import read_json
 from .check_glm_pair_witness import LEAN
-from .check_glm_prefill_trace import RANK_EVENTS, join, read_events
+from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events
+from .glm_nsys_prefill import collect_by_marker
 from .prepare_glm_c640_overlap import REFERENCE_STACK
 from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRPC, PROBE, REVISION
 
@@ -61,7 +62,7 @@ def link_ranks(outcomes, linked):
         if set(ranks) != set(range(4)) or any(len(rows) != 1 for rows in ranks.values()):
             coverage["missingOrRepeatedRank"] += 1
             continue
-        native = [ranks[rank][0] for rank in range(4)]
+        native = [{**ranks[rank][0], "rank": rank} for rank in range(4)]
         outcome = outcomes[request]
         if any(row["forwardNs"] - row["queuedNs"] > outcome["stages"]["prefillGenerateNs"] for row in native):
             coverage["outsidePrefillTimeBudget"] += 1
@@ -71,7 +72,16 @@ def link_ranks(outcomes, linked):
     return dict(coverage)
 
 
-def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean):
+def attach_device_issues(profiles, anchors, linked):
+    device, coverage = collect_by_marker(profiles, {marker: timing[:3] for marker, timing in anchors.items()})
+    for _, _, timing in linked:
+        marker = timing.pop("deviceMarker", None)
+        if marker in device:
+            timing["gpuIssue"] = {"markerPushedNs": anchors[marker][4], "profiler": device[marker]}
+    return coverage
+
+
+def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean, *, profiles=()):
     planned = read_json(packet / "packet.json")
     overlay_path = packet / "overlay/manifest.json"
     overlay_sha = audit.sha256(overlay_path)
@@ -120,7 +130,12 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     del groups
     events = (row for worker, path in workers.items() for row in checked_events(path, hosts[worker], job_id, overlay))
     linked = []
-    _, native = join(events, attempts=attempts, linked_rows=linked)
+    anchors = {} if profiles else None
+    _, native = join(events, attempts=attempts, linked_rows=linked, device_anchors=anchors)
+    profiler = {}
+    if profiles:
+        profiler = {"profilerCoverage": attach_device_issues(profiles, anchors, linked),
+                    "profileInputs": [{"host": host, "sha256": audit.sha256(path)} for host, path in profiles]}
     rank_coverage = link_ranks(outcomes, linked)
     payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": [
         {key: row.get(key) for key in ("clientTtftNs", "reportedPrompt", "stages", "prefillNative")}
@@ -134,7 +149,7 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     return {"schemaVersion": 1, "kind": "glm-c640-prefill-attribution", "slurmJobId": job_id,
             "measurementScope": "stock client and native prefill host timings",
             "clientCoverage": coverage, "placementCoverage": placement, "nativeCoverage": native,
-            "rankCoverage": rank_coverage, "leanVerdict": verdict, "overlayManifestSha256": overlay_sha,
+            "rankCoverage": rank_coverage, "leanVerdict": verdict, "overlayManifestSha256": overlay_sha, **profiler,
             "inputSha256": {name: audit.sha256(path) for name, path in (
                 ("job", job_path), ("benchmark", benchmark_path), ("client", client), ("trace", trace),
                 *workers.items(), *fingerprints.items())}}
@@ -145,12 +160,16 @@ def main():
     for name in ("packet", "job", "benchmark", "client", "trace", "prefill-fingerprint", "decode-fingerprint", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--prefill-log", type=Path, action="append", required=True)
+    parser.add_argument("--nsys", type=profile_path, action="append", default=[], metavar="HOST=SQLITE")
     parser.add_argument("--lean", type=Path, default=LEAN)
     args = parser.parse_args()
     fingerprints = {"prefillFingerprint": args.prefill_fingerprint, "decodeFingerprint": args.decode_fingerprint}
-    result = qualify(args.packet, args.job, args.benchmark, args.client, args.trace, args.prefill_log, fingerprints, args.lean)
+    result = qualify(args.packet, args.job, args.benchmark, args.client, args.trace, args.prefill_log,
+                     fingerprints, args.lean, profiles=args.nsys)
     args.output.write_bytes(json_bytes(result))
-    return 0 if result["rankCoverage"].get("offersWithAllFourRanks") else 1
+    checked = result["leanVerdict"]["details"].get("nativePrefill", {})
+    required = "rankLoadsWithDeviceIssue" if args.nsys else "offersWithAllFourRanks"
+    return 0 if checked.get(required) else 1
 
 
 if __name__ == "__main__":

@@ -105,10 +105,13 @@ def forward(executor, batch):
         marker = f"{NS_RANGE}/{SCOPE}/{os.getpid()}/{executor.global_rank}/{executor.iter_counter}/{monotonic_ns()}"
         enclosing = nvtx.range(marker)
     tid, started = get_native_id(), monotonic_ns()
+    marker_pushed = None
     try:
         with enclosing:
+            if marker is not None:
+                marker_pushed = monotonic_ns()
             yield
     finally:
         # Keep logging outside the measured range and preserve the pre-forward host timestamp.
         emit("forward", rank=executor.global_rank, iteration=executor.iter_counter,
-             timestampNs=started, threadId=tid, marker=marker, requests=rows)
+             timestampNs=started, threadId=tid, marker=marker, markerPushedNs=marker_pushed, requests=rows)

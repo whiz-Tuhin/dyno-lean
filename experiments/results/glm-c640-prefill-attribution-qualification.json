@@ -16,6 +16,31 @@
     "first_token_anchor_mismatch": 94,
     "joined": 92178
   },
+  "deviceTimingQualification": {
+    "checkedNativeGlmGpuCaptures": 0,
+    "controlsRejected": [
+      "launch_without_valid_kernel",
+      "possible_earlier_unresolved_launch",
+      "profiler_identity_mismatch"
+    ],
+    "emittedHostMarkerBrackets": 2,
+    "laterRankControl": {
+      "advanceOfLatestObservedPollNs": 0,
+      "otherRanksIdealSavingsNs": 8
+    },
+    "overlayManifestSha256": "b21944c7b27e94723c4d4ccb337feb5e61f5ffd8ee5334beb343a711da01d618",
+    "packetInputsSha256": "1cdfade2d1b5036097c5b16fb57602d599892a32a194d207384725db95dfcef6",
+    "profileWindowSecs": 15,
+    "rankDuplicateRejected": true,
+    "renderedScriptSha256": {
+      "gpu-profile": "ce5489d1b15aec021b876733d20c1a48699d6ffbdd3f5707f17a08525242c362",
+      "host-trace": "aae456fa7356e39671ae83b05e4cdea2ee8ddd9b6c4ab25e118de79328ec540d",
+      "stock-after": "e349e74230cbf9d00d042f342639a032ebf2df8615b3bd5dce4718db5480d72b",
+      "stock-before": "74fccc248c811a4d8f9abb4ba7dac8b1d00d95dd6dcec7982a49aa95284a2ffb"
+    },
+    "scope": "pinned adapter and forward observer with CPU stand-ins and simulated CUDA profiler export",
+    "simulatedGraphAndEagerCudaJoins": 2
+  },
   "kind": "glm-c640-prefill-attribution-qualification",
   "measurementScope": "real archived client, OTel and runtime identity with simulated native rank log events",
   "offersRetainedWithoutSimulatedNativeEvents": 92271,

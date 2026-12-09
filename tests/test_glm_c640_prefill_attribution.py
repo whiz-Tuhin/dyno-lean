@@ -6,10 +6,11 @@ import unittest
 
 from experiments.audit_glm_c640 import check
 from experiments.check_glm_c640_prefill_attribution import (
-    IMPORT_MARKER, MODULES, RANK_MODULES, RPC_MODULES, checked_events, link_ranks,
+    IMPORT_MARKER, MODULES, RANK_MODULES, RPC_MODULES, attach_device_issues, checked_events, link_ranks,
 )
 from experiments.check_glm_pair_witness import LEAN
 from experiments.check_glm_prefill_trace import MARKER, join
+from experiments.qualify_glm_nsys_prefill import write_fixture
 
 
 HOST = "node1"
@@ -82,9 +83,46 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(result["clientP90Ns"], 100)
         native = result["nativePrefill"]
         self.assertEqual(native["offersWithoutAllFourRanks"], 1)
-        self.assertEqual(native["p90RemovingObservedIdealPeerOverlapNs"], 92)
+        self.assertEqual(native["p90ApplyingIdealPeerOverlapToLatestPollNs"], 92)
         self.assertEqual(native["p90RemovingObservedHostReadyToForwardNs"], 93)
 
         modified = deepcopy(payload)
         modified["rows"][0]["prefillNative"][0]["forwardNs"] = 70
         check(LEAN, modified, "rejected")
+        modified = deepcopy(payload)
+        modified["rows"][0]["prefillNative"][1]["rank"] = 0
+        check(LEAN, modified, "rejected")
+
+        last = payload["rows"][0]["prefillNative"][3]
+        last["polledNs"] = 40
+        last["peerReads"]["groups"][1].update(peer=1, tier="host")
+        blocked = check(LEAN, payload, "accepted")["details"]["nativePrefill"]
+        self.assertEqual(blocked["maxRankIdealPeerOverlapNs"]["p90Ns"], 8)
+        self.assertEqual(blocked["latestPollAdvanceWithIdealPeerOverlapNs"]["p90Ns"], 0)
+        self.assertEqual(blocked["p90ApplyingIdealPeerOverlapToLatestPollNs"], 100)
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_only_correlated_nsys_forward_markers_contribute_device_issue_bounds(self):
+        events = list(sample_events(TRACE))
+        for row in events:
+            if row["event"] == "forward":
+                row.update(marker=f"dyno_lean.glm_prefill/{row['scope']}/{row['pid']}/4",
+                           markerPushedNs=44, threadId=row["pid"] + 100)
+        linked, anchors = [], {}
+        join(events, attempts=self.attempts, linked_rows=linked, device_anchors=anchors)
+        with TemporaryDirectory() as directory:
+            profiler = Path(directory) / "nsys.sqlite"
+            write_fixture(profiler, {marker: identity[:3] for marker, identity in list(anchors.items())[:-1]})
+            coverage = attach_device_issues([(HOST, profiler)], anchors, linked)
+        self.assertEqual(coverage, {"joined": 3, "missing_nvtx_marker": 1})
+        link_ranks(self.outcomes, linked)
+        payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": list(self.outcomes.values())}
+        native = check(LEAN, payload, "accepted")["details"]["nativePrefill"]
+        self.assertEqual(native["offersWithAllFourDeviceIssues"], 0)
+        self.assertEqual(native["rankLoadsWithDeviceIssue"], 3)
+        self.assertEqual(native["pollToFirstKernelLowerNs"]["p90Ns"], 67)
+        self.assertEqual(native["pollToFirstKernelUpperNs"]["p90Ns"], 69)
+        self.assertEqual(native["markerHostBracketWidthNs"]["p90Ns"], 2)
+
+        payload["rows"][0]["prefillNative"][0]["gpuIssue"]["markerPushedNs"] = 41
+        check(LEAN, payload, "rejected")
