@@ -170,10 +170,14 @@ def kvcr_failover_snapshot() -> dict | None:
     nvme = campaign_dashboard.read_json(campaign_dashboard.RESULTS / nvme_name)
     if nvme.get("kind") == "kvcr-g3-native-nvme" and nvme.get("verified") and len(nvme.get("crossovers", [])) >= 2:
         measured = nvme["crossovers"][0]["summary"]["AB"]["deliverToCompletion_p50"]
+        note = "Real POSIX direct I/O at queue depth one. All three 31-key crossovers reproduced the median gain."
+        if holdout := nvme.get("largerWorkingSet"):
+            change = holdout["summary"]["AB"]["deliverToCompletion_p50"]["medianPairedPct"]
+            note += f" The {holdout['keys']}-key holdout changed by {change:+.2f}%."
         followups.append({"title": "G3 sparse reads on NVMe", "stage": "Public delivery through completion",
                           "unit": "ms", "stock": measured["stockMedianNs"] / 1e6,
                           "candidate": measured["otherMedianNs"] / 1e6, "change": measured["medianPairedPct"],
-                          "note": "Real POSIX direct I/O at queue depth one. All three crossovers reproduced the median gain.",
+                          "note": note,
                           **recorded_receipt(nvme_name)})
     return {"blocks": result["blocks"], "pairsPerProfile": result["pairCount"], "runs": runs,
             "controlUrl": f"{RECEIPT_ROOT}/{control_name}", "followups": followups,

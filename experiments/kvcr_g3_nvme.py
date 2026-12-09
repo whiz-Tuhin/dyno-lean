@@ -29,6 +29,7 @@ parser.add_argument(
     "--cpus", type=int, required=True, nargs=3, metavar=("CALLER", "WORKER1", "WORKER2")
 )
 parser.add_argument("--pairs", type=int, default=10)
+parser.add_argument("--keys", type=int, default=31, help="Number of recovered keys read in each delivery")
 parser.add_argument(
     "--rounds",
     type=int,
@@ -37,8 +38,8 @@ parser.add_argument(
 )
 parser.add_argument("--output", type=Path, required=True)
 args = parser.parse_args()
-if args.rounds < 1 or args.pairs < 2 or len(set(args.cpus)) != 3:
-    parser.error("Require at least one round, two pairs and three distinct CPUs")
+if args.rounds < 1 or args.pairs < 2 or args.keys < 1 or len(set(args.cpus)) != 3:
+    parser.error("Require at least one key and round, two pairs, and three distinct CPUs")
 stock, candidate = args.stock.resolve(), args.candidate.resolve()
 file = Path("src/kvcr/backends/local_disk.py")
 base = "4efd043359cfa6971125f105cb4a8604c7a28479"
@@ -160,7 +161,7 @@ def nearest95(times):
 
 
 page = os.sysconf("SC_PAGE_SIZE")
-pages, layers, stripes = 31, 64, 3
+pages, layers, stripes = args.keys, 64, 3
 name = "g3-nvme-bench"
 num_slots = pages * layers
 layout = tuple(f"p:l{i}" for i in range(layers))
@@ -225,9 +226,10 @@ with (
             fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_DIRECT for fd in g3._direct_fds
         )
         records = {}
+        multiplier = 53 if math.gcd(53, num_slots) == 1 else num_slots - 1
         for i, key in enumerate(keys):
             # Coprime multiplier permutes all slots, including offsets across stripes.
-            slots = tuple(((i * layers + j) * 53) % num_slots for j in range(layers))
+            slots = tuple(((i * layers + j) * multiplier) % num_slots for j in range(layers))
             records[key] = _BlockRecord(g3=local_disk._G3Residency(layout, slots))
             for j, slot in enumerate(slots):
                 payload = expected[j][i * page : (i + 1) * page]
@@ -340,7 +342,7 @@ receipt = {
     "backendOptions": actual_options,
     "oDirectConfirmed": True,
     "pollSleepSeconds": 0.00005,
-    "probe": "31 recovered keys; one distinct 4KiB layer per key, 64 layer per key, three stripes",
+    "probe": f"{pages} recovered keys; one distinct {page}-byte layer per key, 64 layers per key, three stripes",
     "keys": pages,
     "layers": layers,
     "pageBytes": page,

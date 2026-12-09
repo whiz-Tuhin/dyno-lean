@@ -49,8 +49,8 @@ private def mapScan (f : Scan → Scan) : ScanResult → ScanResult
   | .success result => .success (f result)
 
 /-- Build the pending claim list and `unserved` indices before changing reader
-counts. A failed strict lookup returns an error, so the caller falls back with
-no partial claim side effects. -/
+counts. On fallback, `_try_local_source_write` discards the scratch
+`unserved` map. Only a successful scan makes its skips visible to the peer. -/
 def scanFrom (allowMissing : Bool) (requestIndex : Nat) :
     List RequestState → ScanResult
   | [] => .success {}
@@ -140,11 +140,16 @@ theorem callerFallbackHasNoPartialAccounting (lockAvailable allowMissing : Bool)
     | failed => simp [acquireReaders, hScan]
     | success result => simp [acquireReaders, hScan] at isFallback
 
-/-- A resident pending entry is not the same as an absent key: the real code
-cannot report it as `NOT_RESIDENT` and must leave the fetch to its caller. -/
+/-- A pending entry sends the whole fetch back to the caller, even with
+partial lookup enabled. -/
 example :
     acquireReaders true true [.hit 7, .pending, .hit 9] =
       { kind := .callerFallback } := by
+  decide
+
+/-- A true miss recorded before a pending entry is discarded on fallback. -/
+example :
+    acquireReaders true true [.absent, .pending] = { kind := .callerFallback } := by
   decide
 
 /-- In partial mode, true misses and incompatible layouts retain their original

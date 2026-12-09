@@ -415,6 +415,10 @@ def receipt_summary(path: Path) -> dict:
                        crossovers=[{arm: {q: crossover["summary"][arm]["deliverToCompletion_" + q]
                                           for q in ("p50", "p95")} for arm in ("AA", "AB")}
                                    for crossover in record["crossovers"]])
+        if holdout := record.get("largerWorkingSet"):
+            summary["largerWorkingSet"] = {"keys": holdout["keys"], "deliveries": holdout["checkedDeliveries"],
+                                           "completion": {arm: {q: holdout["summary"][arm]["deliverToCompletion_" + q]
+                                                                for q in ("p50", "p95")} for arm in ("AA", "AB")}}
     if record.get("kind") == "kvcr-peer-partial-claims-native-comparison":
         summary.update(leanVerdict=record["leanVerdict"]["status"], cases=record["leanVerdict"]["details"],
                        negativeControls=list(record["negativeControls"]))

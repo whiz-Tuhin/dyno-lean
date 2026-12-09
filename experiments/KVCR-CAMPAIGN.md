@@ -173,7 +173,9 @@ We timed the public `KVCR.deliver` call through completion using NIXL POSIX asyn
 | Fresh-file repeat, moved caller | 1.618 → 1.405 ms | −12.94% | 1.767 → 1.461 ms | 8/10 |
 | Independent rerun from the archived script | 1.609 → 1.413 ms | −12.58% | 1.720 → 1.465 ms | 9/10 |
 
-All 30 stock/candidate pairs improved p50. The median change in each stock-versus-stock control was within 0.15%. Tail latency varied more. Queue depths beyond one, larger working sets, and engine serving remain open.
+All 30 stock/candidate pairs improved p50. The median change in each stock-versus-stock control was within 0.15%. Tail latency varied more.
+
+A separate 256-key holdout expanded the working set to 64 MiB and each delivery to 1 MiB. In five matched pairs, median completion fell from **7.923 to 6.347 ms**, a **20.39% paired improvement**. Paired p95 improved **18.78%**, and the stock-versus-stock median changed **+0.63%**. Every one of the 1,280 deliveries returned the expected bytes. These results cover sparse reads at queue depth one. Simultaneous reads and engine serving remain open. [Larger working set and raw I/O counters](results/kvcr-g3-native-nvme.json)
 
 ```sh
 <kvcr-venv>/bin/python -B experiments/kvcr_g3_sparse_screen.py <stock> <g3-candidate> \
@@ -189,9 +191,9 @@ UCX_TLS=self,tcp UCX_NET_DEVICES=lo <kvcr-venv>/bin/python -B \
 
 | Experiment | What Dyno-Lean checks | What we measure |
 | --- | --- | --- |
-| Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Repeat with a unique router hash per recovered block and measure kill to first verified read. A ≥5% paired improvement on a caught-up Guard is the bar for a recovery-latency claim. |
+| Guard index adoption | Repeated layout validation can reuse a result only for the same complete ordered layout. Each recovered key must still validate its own slot IDs and claim its own slots. | Profile the remaining index adoption cost after the unique-hash holdout. A ≥5% paired improvement on a caught-up Guard is the bar for a recovery-latency claim. |
 | Dynamo serving failover | A guard promotes exactly the fully committed cache index. Kill the producer during a frame and reject truncated or old records. | Recovery duration, recovered blocks, and how many requests resume without a cold prefill. |
 | Guard wakeup | Recovery batches yield to pending control commands. A notified guard cannot miss committed work when it goes to sleep. | Publish-to-mirror delay and guard CPU at idle, with single arrivals, and in bursts. |
 | Peer source lookup | A named part must use its own slot. A single named lookup into repeated labels stays ambiguous, and a mixed hit/miss batch obeys the existing claim rules. | Time through verified NIXL completion for single-layer and multipart requests. Require ≥5% lower paired p95 on the target workload before a serving trial and check the control for regression. |
-| G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. | Measure larger working sets and simultaneous reads on physical SSD, then check engine TTFT at matched offered load. The completed queue-depth-one run establishes the local gain. |
+| G3 sparse reads | Selecting a stored piece must preserve its file, slot, offset, byte count, and requested order. Repeated and missing labels must follow existing fallback rules. | Measure simultaneous reads on physical SSD, then check engine TTFT at matched offered load. The 31-key repeated runs and the 256-key holdout establish the local gain at queue depth one. |
 | Peer KV fetch versus recompute | A request uses KV only once the transfer has committed to its own attempt. A retry cannot claim an earlier attempt's blocks. | Tail TTFT and qualified goodput under short and long prefixes, with cache hit rate and actual bytes restored recorded for both arms. |
