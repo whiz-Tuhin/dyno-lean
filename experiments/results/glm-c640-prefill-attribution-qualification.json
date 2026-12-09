@@ -17,6 +17,17 @@
     "joined": 92178
   },
   "deviceTimingQualification": {
+    "archiveRehearsal": {
+      "archiveAttempts": 92178,
+      "profiledRequestsRetained": 92272,
+      "profilerCoverage": {
+        "joined": 4,
+        "missing_nvtx_marker": 0
+      },
+      "scope": "actual archived client, OTel and fingerprints with simulated rank and Nsight events",
+      "simulatedOfferWithAllFourDeviceIssues": 1,
+      "simulatedQualifiedRankLoads": 4
+    },
     "checkedNativeGlmGpuCaptures": 0,
     "controlsRejected": [
       "launch_without_valid_kernel",
