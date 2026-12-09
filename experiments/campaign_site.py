@@ -38,6 +38,7 @@ from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
+from .collect_kvcr_returning_turn import TRACKER as KVCR_RETURNING, collect as collect_kvcr_returning
 from .collect_kvcr_serving_arm64 import PACKET as KVCR_SERVING_PACKET, TRACKER as KVCR_SERVING_ARM64, collect as collect_kvcr_serving
 from .collect_rubin_agentx_primer import TRACKER as RUBIN_AGENTX_PRIMER, collect as collect_agentx_primer
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
@@ -2198,6 +2199,25 @@ def snapshot(state: Path) -> dict:
         elif collection == "unqualified":
             status = "Capture did not pass the serving comparison checks"
         hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
+    if job := cluster_job(state, f"{KVCR_RETURNING}.json"):
+        descriptor = campaign_dashboard.read_json(state / f"{KVCR_RETURNING}.json")
+        collection = descriptor.get("collection", "pending")
+        name = f"{KVCR_RETURNING}-{job['jobId']}.json"
+        row = {"title": "Rhea KVCR returning-turn restore", **job, "collection": collection}
+        status = f"Rhea {job['state'].lower()} · same prompt with a retained or absent G2 prefix"
+        if collection == "checked":
+            path = state / KVCR_RETURNING / str(job["jobId"]) / "result.json"
+            try:
+                raw = path.read_bytes()
+                receipt = json.loads(raw) if hashlib.sha256(raw).hexdigest() == descriptor.get("resultSha256") else {}
+            except (OSError, ValueError):
+                receipt = {}
+            if receipt.get("slurmJobId") == job["jobId"] and receipt.get("leanVerdict", {}).get("status") == "accepted":
+                status = "Lean checked identical output and G2 restore versus recompute"
+                row["result"] = receipt["byPrefixTokens"]
+        elif collection == "unqualified":
+            status = "Capture did not pass the returning-turn checks"
+        hardware_checks.append({**row, "status": status, **recorded_receipt(name)})
     triton_probe_name = "kvcr-rubin-triton-269113.json"
     triton_probe = campaign_dashboard.read_json(campaign_dashboard.RESULTS / triton_probe_name)
     if (triton_probe.get("kind") == "kvcr-rubin-triton-probe"
@@ -2375,6 +2395,7 @@ def main() -> None:
 
         collectors = (("KVCR ARM64", collect_kvcr_arm64), ("KVCR serving runtime", collect_kvcr_serving),
                       ("KVCR engine calibration", collect_kvcr_engine), ("Rubin AgentX primer", collect_agentx_primer),
+                      ("KVCR returning-turn pilot", collect_kvcr_returning),
                       ("KVCR engine ABBA", partial(collect_kvcr_timed, mode="abba")),
                       ("KVCR engine BAAB", partial(collect_kvcr_timed, mode="baab")))
 

@@ -5,6 +5,7 @@ import DynamoVerification.GeneratedKvcrGuardWake
 import DynamoVerification.GeneratedLifecycle
 import DynamoVerification.KvcrGuardFailover
 import DynamoVerification.KvcrG2Allocation
+import DynamoVerification.KvcrReturningTurn
 import DynamoVerification.AffinityEngineAncestry
 import DynamoVerification.AffinityResetWire
 import DynamoVerification.RubinBudgetCrossover
@@ -53,6 +54,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-kvcr-vllm-pressure <receipt.json>" ++
   " | dyno-lean check-kvcr-g2-group-pressure <receipt.json>" ++
   " | dyno-lean check-kvcr-g2-serving-pressure <receipt.json>" ++
+  " | dyno-lean check-kvcr-returning-turn <receipt.json>" ++
   " | dyno-lean check-kvcr-eviction-claim <receipt.json>" ++
   " | dyno-lean check-kvcr-tier-metadata <receipt.json>" ++
   " | dyno-lean generate-slot-tests <depth> | dyno-lean generate-slot-routing-tests <depth>"
@@ -144,6 +146,8 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkGroupPressure
   | ["check-kvcr-g2-serving-pressure", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkServingPressure
+  | ["check-kvcr-returning-turn", path] =>
+    return (← readArtifact path).map DynamoVerification.KvcrReturningTurn.check
   | ["check-kvcr-eviction-claim", path] =>
     return (← readArtifact path).map DynamoVerification.KvcrG2Allocation.checkEvictionClaim
   | ["check-kvcr-tier-metadata", path] =>

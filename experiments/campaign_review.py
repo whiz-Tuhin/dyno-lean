@@ -23,6 +23,7 @@ from . import (
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED
+from .collect_kvcr_returning_turn import TRACKER as KVCR_RETURNING
 
 
 REVIEW_SCHEMA_VERSION = 9
@@ -74,7 +75,7 @@ AREA_PRIORITY = {
                 "gb300-sglang", "engine-replay-trtllm"),
     "serving": ("glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
-                "kvcr-engine-timed", "kvcr-engine-calibration",
+                KVCR_RETURNING, "kvcr-engine-timed", "kvcr-engine-calibration",
                 "generated-slot-routing",
                 "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
                 "glm-prefill-pool-timing-qualification",
@@ -177,6 +178,7 @@ def hardware_in_flight(state: Path) -> dict:
     groups[collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER] = [collect_glm_nixl_native_drain.POLL_CONTENTION_TRACKER]
     groups[collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER] = [collect_glm_nixl_native_drain.RUBIN_PORT_TRACKER]
     groups[KVCR_ENGINE_TIMED] = [f"{KVCR_ENGINE_TIMED}-{order}" for order in ("abba", "baab")]
+    groups[KVCR_RETURNING] = [KVCR_RETURNING]
     for prefix in SGLANG_PREFIXES:
         groups[prefix.removesuffix("-")] = [prefix + sequence for sequence in ("abba", "baab")]
     active = {}
@@ -338,7 +340,7 @@ def review_inputs(state: Path) -> list[Path]:
                     "gb300-split-budget-pair-*.json", "gb300-decode-readiness-*.json", "vera-rubin-*.json",
                     "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json",
                     "gb300-cohort-readiness-step-audit-*.json", "kvcr-journal-arm64-*.json",
-                    "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json"):
+                    "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json"):
         engine_replays.extend(sorted((tracked / "results").glob(pattern),
                                      key=lambda path: path.stat().st_mtime_ns)[-3:])
     scouting = sorted((state / "scouting").glob("*.md"))[-8:]
@@ -365,6 +367,13 @@ def review_inputs(state: Path) -> list[Path]:
     if primer.get("collection") in {"checked", "inconclusive"} and str(primer.get("jobId", "")).isdigit():
         path = state / "vera-rubin-agentx-primer-budget" / str(primer["jobId"]) / "result.json"
         if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == primer.get("resultSha256"):
+            hardware.append(path)
+    returning = campaign_loop.campaign_serving.read(state / f"{KVCR_RETURNING}.json")
+    job_id = str(returning.get("jobId", ""))
+    if returning.get("collection") == "checked" and job_id.isdigit():
+        path = state / KVCR_RETURNING / job_id / "result.json"
+        if (not (tracked / "results" / f"{KVCR_RETURNING}-{job_id}.json").is_file() and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == returning.get("resultSha256")):
             hardware.append(path)
     kvcr_arm64 = campaign_loop.campaign_serving.read(state / "kvcr-journal-arm64.json")
     if kvcr_arm64.get("collection") == "checked" and str(kvcr_arm64.get("jobId", "")).isdigit():
@@ -524,6 +533,8 @@ def receipt_summary(path: Path) -> dict:
         summary.update({key: record[key] for key in ("mode", "offersPerRound", "offeredRps", "allocatedGpuCount",
                                                      "sameBuildControl", "pairs", "medianPairedChangePercent",
                                                      "matchedNativeWrites", "exactOutputLedgersMatched")})
+    if record.get("kind") == KVCR_RETURNING:
+        summary.update({key: record[key] for key in ("scope", "leanVerdict", "g2Slots", "byPrefixTokens")})
     if record.get("kind") == "kvcr-serving-pressure-qualification":
         summary.update({key: record[key] for key in ("scope", "profiles", "negativeControls")})
     if record.get("kind") == "kvcr-g3-nvme-locality-screen":

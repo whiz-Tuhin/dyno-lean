@@ -23,8 +23,8 @@ SAMPLE = re.compile(r"([a-zA-Z_:][a-zA-Z0-9_:]*)\{(.*)\}\s+([^\s]+)(?:\s+\d+)?")
 LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"')
 
 
-def counters(exposition):
-    found = {key: {} for key in COUNTERS}
+def counters(exposition, definitions=COUNTERS):
+    found = {key: {} for key in definitions}
     for line in exposition.splitlines():
         match = SAMPLE.fullmatch(line)
         if not match:
@@ -32,7 +32,7 @@ def counters(exposition):
         metric, label_text, value_text = match.groups()
         labels = dict(LABEL.findall(label_text))
         series = tuple(sorted(labels.items()))
-        for key, (name, label, expected) in COUNTERS.items():
+        for key, (name, label, expected) in definitions.items():
             if metric == name and labels.get(label) == expected:
                 count = Decimal(value_text)
                 if (not count.is_finite() or count < 0 or count != count.to_integral_value()
@@ -42,9 +42,9 @@ def counters(exposition):
     return found
 
 
-def counter_delta(before, after):
+def counter_delta(before, after, definitions=COUNTERS):
     result = {}
-    for key in COUNTERS:
+    for key in definitions:
         initial, final = before[key], after[key]
         if any(final.get(series, -1) < value for series, value in initial.items()):
             raise ValueError(f"{key} reset or lost a metric series")

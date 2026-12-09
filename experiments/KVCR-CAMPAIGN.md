@@ -437,3 +437,17 @@ Both crossovers finished. Every round recorded **3,070 G2 fills and 22,533,898,2
 | Same parent build on `269436` | +2.91% | +2.84% | +0.002% |
 
 Latency changes are smaller than the measured same-build drift, and qualified goodput stayed about 8.01 requests per allocated GPU-second. The allocator's measured CPU savings remain a component result. At this load both builds meet the targets for every offer, so the experiment leaves the maximum sustainable load open. The returning-turn experiment targets a different cost by measuring when a cache restore saves enough prefill to improve first-token latency. [ABBA receipt](results/kvcr-engine-timed-269436.json) · [ABBA raw runs](results/kvcr-engine-timed-269436-raw.tar.gz) · [BAAB receipt](results/kvcr-engine-timed-269437.json) · [BAAB raw runs](results/kvcr-engine-timed-269437-raw.tar.gz)
+
+### Does restoring a returning prefix save time?
+
+Rhea job `269606` uses the already-qualified Dynamo and vLLM runtime with stock KVCR. Each probe follows one seed request and twelve unrelated 960-token requests. The intervening traffic fills more than the GPU cache can hold while the 512-slot G2 tier has room to keep the seeded prefix. The restore arm seeds the probe's 256- or 768-token prefix. The cold arm seeds a different prefix of the same length. Both arms submit identical probe tokens and run on the same worker configuration. The experiment starts four fresh workers in cold, restore, restore, cold order. [Launcher](ops/kvcr-serving-arm64/calibrate.sbatch) · [vLLM KV offloading guide](https://docs.vllm.ai/en/stable/features/kv_offloading_usage/)
+
+```mermaid
+flowchart LR
+    A[Seed target or decoy prefix] --> B[Replace GPU and primary host entries with unrelated traffic]
+    B --> C[Serve identical returning probe]
+    C --> D[Compare exact output, prompt-token sources, and restored blocks]
+    D --> E[Compare first-token latency once the expected path is verified]
+```
+
+Each probe gets a drained metric snapshot before and after the request. Lean checks the restored block and byte counts against vLLM's external, GPU-cached, and computed prompt-token counts. The wrong seed, a GPU-cache hit, or different output tokens makes the pair ineligible. This pilot measures isolated first-token latency. A goodput claim requires a subsequent fixed-offer run with returning turns competing for restore bandwidth and GPU time. [Lean checker](../DynamoVerification/KvcrReturningTurn.lean) · [Collector](collect_kvcr_returning_turn.py) · [Private dashboard](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)

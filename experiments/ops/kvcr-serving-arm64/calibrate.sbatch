@@ -8,7 +8,7 @@ runtime=${3:?checked Rhea preflight output directory}
 image_digest=${4:?checked squashfs SHA256}
 model=${5:?pinned calibration checkpoint}
 mode=${6:-calibration}
-case "$mode" in calibration|abba|baab) ;; *) exit 2 ;; esac
+case "$mode" in calibration|abba|baab|returning) ;; *) exit 2 ;; esac
 image="$runtime/vllm-v035-arm64.sqsh"
 test "$(uname -m)" = aarch64
 test "$(sha256sum "$stage/inputs.sha256" | cut -d' ' -f1)" = "$expected"
@@ -58,9 +58,7 @@ worker_selection:
     type: kvcr
 EOF
 
-if [[ $mode == calibration ]]; then
-    rounds=(headroom:stock steadyEviction:stock)
-else
+if [[ $mode != calibration ]]; then
     python3 - "$mode" <<'PY'
 import json
 from pathlib import Path
@@ -69,6 +67,13 @@ assert receipt['kind'] == 'kvcr-engine-calibration' and receipt['qualified'] is 
 assert receipt['attentionBackend'] == 'TRITON_ATTN'
 assert receipt['imageSha256'] == Path('/output/image-sha256.txt').read_text().strip()
 PY
+fi
+
+if [[ $mode == calibration ]]; then
+    rounds=(headroom:stock steadyEviction:stock)
+elif [[ $mode == returning ]]; then
+    rounds=(cold-1:stock restore-2:stock restore-3:stock cold-4:stock)
+else
     mapfile -t rounds < <(python3 - "$mode" <<'PY'
 import sys
 from experiments.kvcr_engine_timed import TIMED_ARMS
@@ -88,6 +93,9 @@ for round in "${rounds[@]}"; do
         profile=steadyEviction
         observer=(KVCR_KEY_HISTORY=0)
     fi
+    if [[ $mode == returning ]]; then
+        profile=returning
+    fi
     directory="/output/$name"
     mkdir -p "$directory/discovery" "$directory/prometheus"
     export PYTHONPATH="/runner:/runtime/overlay/$arm:/runtime/overlay/common"
@@ -100,9 +108,15 @@ for round in "${rounds[@]}"; do
 import json
 import sys
 from experiments.kvcr_engine_calibration import SLOTS
+profile = sys.argv[1]
+if profile == "returning":
+    from experiments.kvcr_returning_turn import G2_SLOTS
+    slots = G2_SLOTS
+else:
+    slots = SLOTS[profile]
 print(json.dumps({"kv_connector": "OffloadingConnector", "kv_role": "kv_both", "kv_connector_extra_config": {
     "spec_name": "TieringOffloadingSpec", "cpu_bytes_to_use": 134217728, "self_describing_kv_events": True,
-    "secondary_tiers": [{"type": "kvcr", "secondary_g2_slots": SLOTS[sys.argv[1]], "router_capabilities": ["router_hint"],
+    "secondary_tiers": [{"type": "kvcr", "secondary_g2_slots": slots, "router_capabilities": ["router_hint"],
                          "control_host": "127.0.0.1", "control_ports": [17771], "control_advertise_host": "127.0.0.1",
                          "operation_timeout_ms": 5000, "abandon_timeout_ms": 10000, "enable_telemetry": True}]
 }}))
@@ -135,6 +149,9 @@ PY
         if [[ $mode == calibration ]]; then
             python3 -B -m experiments.kvcr_engine_calibration "$profile" http://127.0.0.1:19022 \
                 "$directory/prometheus" "$directory/history.log" "$directory" "$frontend" "$worker"
+        elif [[ $mode == returning ]]; then
+            python3 -B -m experiments.kvcr_returning_turn "${name%-*}" http://127.0.0.1:19022 19022 \
+                "$directory/prometheus" "$directory" "$frontend" "$worker"
         else
             python3 -B -m experiments.kvcr_engine_timed http://127.0.0.1:19022 19022 \
                 "$directory/prometheus" "$directory" "$frontend" "$worker"
