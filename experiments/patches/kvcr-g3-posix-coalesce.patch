@@ -1,0 +1,68 @@
+diff --git a/src/kvcr/backends/local_disk.py b/src/kvcr/backends/local_disk.py
+index d7e786e..c42d247 100644
+--- a/src/kvcr/backends/local_disk.py
++++ b/src/kvcr/backends/local_disk.py
+@@ -9,6 +9,7 @@ from collections import deque
+ from collections.abc import Callable, Collection, Mapping
+ from contextlib import closing
+ from dataclasses import dataclass, field, replace
++from itertools import pairwise
+ from pathlib import Path
+ from typing import TYPE_CHECKING, Any, Literal
+
+@@ -190,6 +191,8 @@ class _G3:
+             raise ValueError("G3 file paths must be unique")
+         if slot_size <= 0 or slot_size % page_size:
+             raise ValueError("G3 slot size must be positive and page aligned")
++        # Linux limits the byte count of one read to INT_MAX rounded down to a page.
++        self._max_posix_read_size = ((1 << 31) - 1) // page_size * page_size
+         slots_per_file = config.capacity_bytes_per_file // slot_size
+         if slots_per_file < 1:
+             raise ValueError("G3 file capacity must contain at least one complete slot")
+@@ -520,6 +523,9 @@ class _G3:
+         accepted = []
+         memory_descriptors = []
+         file_descriptors = []
++        coalesce_posix_reads = (
++            self._config.backend == "POSIX" and len(self._direct_fds) == 1
++        )
+         for claim in claims:
+             refs = blocks[claim.key]
+             indices = _layout_indices(
+@@ -532,10 +538,33 @@ class _G3:
+             accepted.append(claim)
+             pieces = self._piece_slots(claim.residency)
+             for ref, index in zip(refs, indices, strict=True):
++                slots = pieces[index]
++                # One file and consecutive slots form a continuous source span.
++                # The destination is one registered memory element.
++                if (
++                    coalesce_posix_reads
++                    and len(slots) > 1
++                    and all(right == left + 1 for left, right in pairwise(slots))
++                ):
++                    memory = self._kvcr._address_descriptor(ref)
++                    if (
++                        memory.mem_type == "DRAM"
++                        and memory.size == len(slots) * self._slot_size
++                        and memory.size <= self._max_posix_read_size
++                    ):
++                        first_file_slot = self._descriptor(slots[0])
++                        memory_descriptors.append(memory)
++                        file_descriptors.append(
++                            _MemDescriptor(
++                                "FILE",
++                                first_file_slot.addr,
++                                memory.size,
++                                first_file_slot.device_Id,
++                            )
++                        )
++                        continue
+                 memory_descriptors.extend(self._memory_chunks(ref))
+-                file_descriptors.extend(
+-                    self._descriptor(slot) for slot in pieces[index]
+-                )
++                file_descriptors.extend(self._descriptor(slot) for slot in slots)
+         claims = tuple(accepted)
+         if rejected:
+             if kind == "fill":

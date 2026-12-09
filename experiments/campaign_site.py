@@ -362,6 +362,17 @@ def kvcr_failover_snapshot() -> dict | None:
                           "unit": "cases", "stock": details["peerChoicesRecovered"], "candidate": 0, "change": -100,
                           "note": f"Lean checked {details['cases']} source-selection cases. The comparison is against the adapter's disk veto.",
                           **recorded_receipt(query_name)})
+    coalesce_name = "kvcr-g3-posix-coalesce-mixed.json"
+    coalesce = campaign_dashboard.read_json(campaign_dashboard.RESULTS / coalesce_name)
+    if coalesce.get("leanVerdict", {}).get("status") == "accepted":
+        [measured] = [row for row in coalesce["comparisons"] if row["comparison"] == "ab"]
+        stock, candidate = measured["medianP50NS"]
+        followups.append({"title": "KVCR adjacent POSIX disk reads", "stage": "Native NVMe and DRAM delivery p50",
+                          "unit": "ms", "stock": stock / 1e6, "candidate": candidate / 1e6,
+                          "change": measured["medianPairedPercentP50NS"],
+                          "note": "Four dense disk keys and one DRAM key. The candidate sent 8 disk descriptors instead of 260. "
+                                  "Serving qualification needs a model with unequal KV pool sizes.",
+                          **recorded_receipt(coalesce_name)})
     batched_nvme_name = "kvcr-g3-batched-nvme.json"
     batched_nvme = campaign_dashboard.read_json(campaign_dashboard.RESULTS / batched_nvme_name)
     if batched_nvme.get("kind") == "kvcr-g3-batched-nvme" and batched_nvme.get("verified"):

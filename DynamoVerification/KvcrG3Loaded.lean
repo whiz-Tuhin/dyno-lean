@@ -15,6 +15,7 @@ private structure Offer where
 private structure Metrics where
   diskDeliveredBlocks : Nat
   diskDeliveredBytes : Nat
+  diskCompletedOperations : Nat
   tierReadBytes : Nat
   externalPromptTokens : Nat
   localRestoredBlocks : Nat
@@ -62,6 +63,9 @@ private def checkRound (receipt : Receipt) (stock row : Round) : Except String U
     if offer.ordinal != i || offer.dispatchDelayNs > 15_000_000 ||
         !(offer.outputIds.isEmpty || (offer.outputIds.size == 2 && offer.ttftNs > 0 && offer.elapsedNs ≥ offer.ttftNs)) then
       throw "g3_loaded_client_did_not_record_the_fixed_offer"
+    if !offer.outputIds.isEmpty &&
+        (i * 1_000_000_000 / receipt.offeredRps + offer.dispatchDelayNs + offer.elapsedNs > row.wallNs) then
+      throw "g3_loaded_response_ended_after_the_round"
   let allKeys := row.keysByOffer.toList.flatMap Array.toList
   if allKeys.eraseDups.length != allKeys.length then throw "g3_loaded_seed_keys_are_shared"
   let metrics := row.metrics
@@ -72,7 +76,8 @@ private def checkRound (receipt : Receipt) (stock row : Round) : Except String U
       (row.offers.all (fun o => !o.outputIds.isEmpty) &&
         metrics.externalPromptTokens + metrics.computedPromptTokens != expectedTokens) then
     throw "g3_loaded_native_bytes_or_prompt_accounting_disagree"
-  if row.arm == "skip" && (metrics.diskDeliveredBlocks != 0 || metrics.externalPromptTokens != 0) then
+  if row.arm == "skip" &&
+      (metrics.diskDeliveredBlocks != 0 || metrics.diskCompletedOperations != 0 || metrics.externalPromptTokens != 0) then
     throw "g3_loaded_skip_still_reads_disk"
 
 private def checkRows (receipt : Receipt) : Except String Verdict := do
@@ -86,12 +91,16 @@ private def checkRows (receipt : Receipt) : Except String Verdict := do
   let seedOutputs := stock.offers.map (·.outputIds)
   let quality := seedOutputs.all (·.size == 2) && receipt.rounds.all (fun r => r.offers.map (·.outputIds) == seedOutputs)
   let engaged := receipt.rounds.all (fun r => r.arm != "restore" || r.metrics.diskDeliveredBlocks > 0)
+  let reused := receipt.rounds.all (fun r => r.arm != "restore" || r.metrics.externalPromptTokens > 0)
   let counts := receipt.rounds.map (fun r => (r.offers.filter (qualifies receipt)).size)
+  let byWidth := receipt.rounds.map fun r => #[0, 256, 768].map fun width =>
+    (r.offers.filter (fun offer => receipt.prefixWidths[offer.ordinal]! == width && qualifies receipt offer)).size
   let rates := receipt.rounds.mapIdx (fun i r => counts[i]! * 1_000_000_000_000_000 / (r.wallNs * receipt.allocatedGpus))
   let drift := max rates[0]! rates[1]! - min rates[0]! rates[1]!
-  let gain := quality && engaged && rates[3]! > rates[2]! + drift && rates[4]! > rates[5]! + drift
+  let gain := quality && engaged && reused && rates[3]! > rates[2]! + drift && rates[4]! > rates[5]! + drift
   return ⟨.accepted, "fixed_g3_offers_and_native_storage_path_checked",
-    [("onTimeByRound", toJson counts), ("qualityMatches", toJson quality), ("storageEngaged", toJson engaged),
+    [("onTimeByRound", toJson counts), ("onTimeByPrefixWidth", toJson byWidth),
+     ("qualityMatches", toJson quality), ("storageEngaged", toJson engaged), ("creditedReuseInEveryRestore", toJson reused),
      ("goodputGainBeyondControlDrift", toJson gain)], none⟩
 
 def check (json : Json) : Verdict :=

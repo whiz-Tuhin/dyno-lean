@@ -356,6 +356,9 @@ def review_inputs(state: Path) -> list[Path]:
         "kvcr-g3-nvme-depth.json",
         "kvcr-g3-batched-nvme.json",
         "kvcr-g3-query-admission.json",
+        "kvcr-g3-posix-coalesce-experimental.json",
+        "kvcr-g3-posix-coalesce-one-file.json",
+        "kvcr-g3-posix-coalesce-mixed.json",
         "kvcr-g3-nvme-locality.json",
         "kvcr-sglang-g3-reachability.json",
         "kvcr-g2-single-slot.json",
@@ -611,6 +614,9 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kvcr-g3-query-admission":
         summary.update(scope="KVCR API and request-scoped hint replay with controlled transport",
                        source=record["source"], leanVerdict=record["leanVerdict"])
+    if record.get("kind") == "kvcr-g3-posix-coalesce":
+        summary.update(scope=record["scope"], sourceSha256=record["sourceSha256"],
+                       leanVerdict=record["leanVerdict"], comparisons=record["comparisons"])
     if record.get("kind") == KVCR_SGLANG_GRAPH:
         summary.update(scope=record["mode"], leanVerdict=record.get("leanVerdict"), sglangRevision=record["sglangRevision"],
                        outcomes=[{key: row[key] for key in ("case", "implementation", "firstEvent", "landed")}

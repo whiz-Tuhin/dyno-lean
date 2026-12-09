@@ -44,6 +44,7 @@ def capture(checkout, scenarios, candidate):
     scoped_request = "matching-request"
     other_request = "different-request"
     rows = []
+    peer_lifetime = {}
     with tempfile.TemporaryDirectory(prefix=f"{KIND}-") as tmp:
         runner = _new_g3_kvcr(
             Path(tmp), local, policy=G3FIFOPolicy(), key_adapter=_ConstantHashAdapter(),
@@ -103,9 +104,28 @@ def capture(checkout, scenarios, candidate):
             outcome = dict(_poll_until(runner, lambda done: handle in dict(done)))[handle][first]
             if not outcome.success or framework.raw[2 * page:] != b"a" * page:
                 raise RuntimeError("Explicit disk delivery did not preserve the exact bytes")
+            if candidate:
+                runner.submit_hint(hint, scoped_request)
+                timeline = [
+                    choices[runner.query([first], scoped_request)[0]],
+                    choices[runner.query([first], scoped_request, allow_g3=False)[0]],
+                    choices[runner.query([first], scoped_request)[0]],
+                ]
+                core._remote_fw_dram._fail_request_hint(scoped_request)
+                timeline.append(choices[runner.query([first], scoped_request)[0]])
+                sentinel = b"?" * page
+                framework.raw = framework.raw[:2 * page] + sentinel
+                handle = runner.deliver({first: [_mem_descriptor(2)]}, scoped_request)
+                expired = dict(_poll_until(runner, lambda done: handle in dict(done)))[handle][first]
+                runner.discard_hint(scoped_request)
+                timeline.append(choices[runner.query([first], scoped_request)[0]])
+                peer_lifetime = {
+                    "peerLifetime": timeline, "expiredDeliveryFailed": not expired.success,
+                    "expiredDestinationUnchanged": framework.raw[2 * page:] == sentinel,
+                }
         finally:
             runner.close()
-    return rows
+    return {"rows": rows, **peer_lifetime}
 
 
 def run(choices):
@@ -119,7 +139,7 @@ def run(choices):
         for path, arm in ((choices.stock, "stock"), (choices.candidate, "candidate"))
     )
     rows = []
-    for before, after in zip(stock, candidate, strict=True):
+    for before, after in zip(stock["rows"], candidate.pop("rows"), strict=True):
         if before["scenario"] != after["scenario"]:
             raise ValueError("The two checkouts ran different scenarios")
         stock_choice = before["default"]
@@ -128,7 +148,7 @@ def run(choices):
                      "candidateDefault": after["default"], "candidateVeto": after["veto"],
                      "operationsAdded": before["operationsAdded"] + after["operationsAdded"],
                      "diskClaimsAdded": before["diskClaimsAdded"] + after["diskClaimsAdded"]})
-    receipt = {"schemaVersion": 1, "kind": KIND, "rows": rows, "source": {
+    receipt = {"schemaVersion": 1, "kind": KIND, "rows": rows, **candidate, "source": {
         arm: {"revision": subprocess.check_output(["git", "-C", path, "rev-parse", "HEAD"], text=True).strip(),
               "apiSha256": sha256(path / "src/kvcr/api.py"), "coreSha256": sha256(path / "src/kvcr/runtime/core.py")}
         for arm, path in (("stock", choices.stock), ("candidate", choices.candidate))

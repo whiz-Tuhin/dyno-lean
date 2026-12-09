@@ -17,11 +17,13 @@ from .kvcr_g3_loaded import (ARMS, COMPLETION_SLO_NS, G2_SLOTS, G3_SLOTS, GATE_R
 from .kvcr_g3_returning_turn import BLOCK_BYTES, case_metrics
 from .kvcr_returning_turn import payload
 from .kvcr_serving_pressure import HEX, read_history
+from .kvcr_smoke import counter_delta, counters
 from .live_http_ab import percentile
 
 KIND = "kvcr-g3-loaded"
 TRACKER = f"{KIND}.json"
 ROUNDS = tuple(f"{arm}-{i}" for i, arm in enumerate(ARMS, 1))
+DISK_OPERATIONS = {"diskCompletedOperations": ("vllm:kvcr_duration_seconds_count", "scope", "g3_deliver")}
 FILES = ("order.txt", "inputs.sha256", "image-sha256.txt", "storage.json", "gpus.csv",
          *(f"{name}/{file}" for name in ROUNDS for file in (
              "probe.json", "backend.txt", "connector.json", "g3-admission.txt", "history.log", "end-history.ack",
@@ -77,24 +79,40 @@ def assess_round(files, name, arm, widths, seeds, churn, offers):
         gauges = g2_gauges(state)
         if gauges is None or gauges["local_g2_total_slots"] != G2_SLOTS or gauges["in_flight_ops"]:
             raise ValueError("The measurement counters did not bracket a drained worker")
+    operations = counter_delta(counters(before, DISK_OPERATIONS), counters(after, DISK_OPERATIONS), DISK_OPERATIONS)
     return {"arm": arm, "keysByOffer": [expected.get(i, []) for i in range(OFFERS)],
-            "historyThrough": len(history), "wallNs": data["wallNs"], "offers": ledger, "metrics": case_metrics(before, after)}
+            "historyThrough": len(history), "wallNs": data["wallNs"], "offers": ledger,
+            "metrics": {**case_metrics(before, after), **operations}}
 
 
 def summarize(capture, verdict):
     rows = []
-    qualified = verdict["details"]["onTimeByRound"]
-    for arm, count in zip(capture["rounds"], qualified, strict=True):
+    details = verdict["details"]
+    widths = capture["prefixWidths"]
+    qualified = zip(details["onTimeByRound"], details["onTimeByPrefixWidth"], strict=True)
+    for arm, (count, by_width) in zip(capture["rounds"], qualified, strict=True):
         complete = [offer for offer in arm["offers"] if len(offer["outputIds"]) == 2]
-        independent = sum(offer["ttftNs"] + offer["dispatchDelayNs"] <= TTFT_SLO_NS
-                          and offer["elapsedNs"] + offer["dispatchDelayNs"] <= COMPLETION_SLO_NS for offer in complete)
-        if independent != count:
+        on_time = [offer for offer in complete if offer["ttftNs"] + offer["dispatchDelayNs"] <= TTFT_SLO_NS
+                   and offer["elapsedNs"] + offer["dispatchDelayNs"] <= COMPLETION_SLO_NS]
+        cohorts = (0, 256, 768)
+        independent = [sum(widths[offer["ordinal"]] == width for offer in on_time) for width in cohorts]
+        if len(on_time) != count or independent != by_width:
             raise ValueError("The independent SLO count disagrees with Lean")
+        by_prefix = {}
+        for width, on_time_count in zip(cohorts, by_width, strict=True):
+            cohort = [offer for offer in complete if widths[offer["ordinal"]] == width]
+            by_prefix[str(width)] = {
+                "offered": widths.count(width), "completed": len(cohort), "onTime": on_time_count,
+                "offerTtftP90Ms": percentile([o["ttftNs"] + o["dispatchDelayNs"] for o in cohort], .9) if cohort else None,
+                "offerCompletionP90Ms": percentile([o["elapsedNs"] + o["dispatchDelayNs"] for o in cohort], .9) if cohort else None,
+            }
         rows.append({"arm": arm["arm"], "onTime": count, "failedOffers": OFFERS - len(complete),
+                     "byPrefixWidth": by_prefix,
                      "goodputPerAllocatedGpuSecond": count * 1e9 / (capture["allocatedGpus"] * arm["wallNs"]),
                      "offerTtftP90Ms": percentile([o["ttftNs"] + o["dispatchDelayNs"] for o in complete], .9) if complete else None,
                      "offerCompletionP90Ms": percentile([o["elapsedNs"] + o["dispatchDelayNs"] for o in complete], .9) if complete else None,
                      "diskReadBlocks": arm["metrics"]["diskDeliveredBlocks"],
+                     "diskCompletedOperations": arm["metrics"]["diskCompletedOperations"],
                      "externalPromptTokens": arm["metrics"]["externalPromptTokens"]})
 
     def compare(ref, candidate):
@@ -148,10 +166,11 @@ def inspect(files, job, runtime):
                "prefixWidths": widths, "rounds": rounds}
     verdict = checked(capture)
     details = verdict["details"]
+    qualified = details["qualityMatches"] and details["storageEngaged"] and details["creditedReuseInEveryRestore"]
     return {**capture, "jobId": job["jobId"], "adapterSha256": adapters.pop(),
             "scope": "fixed real Dynamo/vLLM offers with pre-verified disk keys and priming history disabled in the measured window",
             "filesystem": json.loads(files["storage.json"])["filesystems"][0]["fstype"],
-            "phase": "complete", "status": "qualified" if details["qualityMatches"] and details["storageEngaged"] else "diagnostic",
+            "phase": "complete", "status": "qualified" if qualified else "diagnostic",
             "leanVerdict": verdict, "comparisons": summarize(capture, verdict)}
 
 

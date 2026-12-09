@@ -1,0 +1,344 @@
+{
+  "baseRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+  "comparisons": [
+    {
+      "case": "dense",
+      "comparison": "aa",
+      "cpus": [
+        12,
+        13,
+        14
+      ],
+      "medianP50NS": [
+        5980755.0,
+        5894577.75
+      ],
+      "medianP95NS": [
+        6363288.0,
+        6306789.0
+      ],
+      "medianPairedPercentP50NS": -0.8876675167545867,
+      "medianPairedPercentP95NS": 0.7428533985119834,
+      "repeat": 0
+    },
+    {
+      "case": "dense",
+      "comparison": "ab",
+      "cpus": [
+        12,
+        13,
+        14
+      ],
+      "medianP50NS": [
+        5925929.75,
+        1321818.25
+      ],
+      "medianP95NS": [
+        6240344.5,
+        1433788.0
+      ],
+      "medianPairedPercentP50NS": -77.69402480808175,
+      "medianPairedPercentP95NS": -77.02393037085602,
+      "repeat": 0
+    },
+    {
+      "case": "striped",
+      "comparison": "aa",
+      "cpus": [
+        12,
+        13,
+        14
+      ],
+      "medianP50NS": [
+        5156399.5,
+        4974405.25
+      ],
+      "medianP95NS": [
+        5463313.0,
+        5385396.0
+      ],
+      "medianPairedPercentP50NS": -4.4135876866163715,
+      "medianPairedPercentP95NS": -1.5286337782806358,
+      "repeat": 0
+    },
+    {
+      "case": "striped",
+      "comparison": "ab",
+      "cpus": [
+        12,
+        13,
+        14
+      ],
+      "medianP50NS": [
+        5060510.25,
+        5156284.0
+      ],
+      "medianP95NS": [
+        5349280.5,
+        5432512.0
+      ],
+      "medianPairedPercentP50NS": 2.2713395898887545,
+      "medianPairedPercentP95NS": 1.7740542826970795,
+      "repeat": 0
+    },
+    {
+      "case": "fragmented",
+      "comparison": "aa",
+      "cpus": [
+        12,
+        13,
+        14
+      ],
+      "medianP50NS": [
+        5155677.0,
+        5203620.0
+      ],
+      "medianP95NS": [
+        5445873.5,
+        5747980.0
+      ],
+      "medianPairedPercentP50NS": 1.3620628177684058,
+      "medianPairedPercentP95NS": 3.2507853045124158,
+      "repeat": 0
+    },
+    {
+      "case": "fragmented",
+      "comparison": "ab",
+      "cpus": [
+        12,
+        13,
+        14
+      ],
+      "medianP50NS": [
+        5136856.25,
+        5278316.0
+      ],
+      "medianP95NS": [
+        5429394.5,
+        5493736.5
+      ],
+      "medianPairedPercentP50NS": 2.7567066694564435,
+      "medianPairedPercentP95NS": 0.18276590594042408,
+      "repeat": 0
+    },
+    {
+      "case": "single",
+      "comparison": "aa",
+      "cpus": [
+        12,
+        13,
+        14
+      ],
+      "medianP50NS": [
+        1212832.5,
+        1213926.75
+      ],
+      "medianP95NS": [
+        1274472.5,
+        1400270.5
+      ],
+      "medianPairedPercentP50NS": 0.08875181111238084,
+      "medianPairedPercentP95NS": 11.98723822079113,
+      "repeat": 0
+    },
+    {
+      "case": "single",
+      "comparison": "ab",
+      "cpus": [
+        12,
+        13,
+        14
+      ],
+      "medianP50NS": [
+        1215469.75,
+        1214821.25
+      ],
+      "medianP95NS": [
+        1312605.5,
+        1325186.5
+      ],
+      "medianPairedPercentP50NS": 0.0649273905870218,
+      "medianPairedPercentP95NS": 0.16056983409397096,
+      "repeat": 0
+    },
+    {
+      "case": "dense",
+      "comparison": "aa",
+      "cpus": [
+        20,
+        21,
+        22
+      ],
+      "medianP50NS": [
+        6079350.25,
+        5982148.0
+      ],
+      "medianP95NS": [
+        6542762.0,
+        6205794.0
+      ],
+      "medianPairedPercentP50NS": -1.3741534833516256,
+      "medianPairedPercentP95NS": -4.549810560150041,
+      "repeat": 1
+    },
+    {
+      "case": "dense",
+      "comparison": "ab",
+      "cpus": [
+        20,
+        21,
+        22
+      ],
+      "medianP50NS": [
+        6094432.5,
+        1318653.0
+      ],
+      "medianP95NS": [
+        6445497.0,
+        1431636.5
+      ],
+      "medianPairedPercentP50NS": -78.30339227185453,
+      "medianPairedPercentP95NS": -77.73862538067235,
+      "repeat": 1
+    },
+    {
+      "case": "striped",
+      "comparison": "aa",
+      "cpus": [
+        20,
+        21,
+        22
+      ],
+      "medianP50NS": [
+        5075068.25,
+        4241180.5
+      ],
+      "medianP95NS": [
+        5490835.0,
+        5391334.0
+      ],
+      "medianPairedPercentP50NS": -16.430572353662107,
+      "medianPairedPercentP95NS": -1.2530512742355948,
+      "repeat": 1
+    },
+    {
+      "case": "striped",
+      "comparison": "ab",
+      "cpus": [
+        20,
+        21,
+        22
+      ],
+      "medianP50NS": [
+        4667623.0,
+        4471070.0
+      ],
+      "medianP95NS": [
+        5416046.0,
+        5499731.0
+      ],
+      "medianPairedPercentP50NS": -2.3481389702829922,
+      "medianPairedPercentP95NS": 1.5285938564518764,
+      "repeat": 1
+    },
+    {
+      "case": "fragmented",
+      "comparison": "aa",
+      "cpus": [
+        20,
+        21,
+        22
+      ],
+      "medianP50NS": [
+        4703667.0,
+        5205606.25
+      ],
+      "medianP95NS": [
+        5327699.5,
+        5440635.0
+      ],
+      "medianPairedPercentP50NS": 11.524421526260598,
+      "medianPairedPercentP95NS": 1.2819418278222305,
+      "repeat": 1
+    },
+    {
+      "case": "fragmented",
+      "comparison": "ab",
+      "cpus": [
+        20,
+        21,
+        22
+      ],
+      "medianP50NS": [
+        5219194.75,
+        5248231.5
+      ],
+      "medianP95NS": [
+        5441806.5,
+        5522096.5
+      ],
+      "medianPairedPercentP50NS": 0.20125596514433686,
+      "medianPairedPercentP95NS": 1.9341390870369235,
+      "repeat": 1
+    },
+    {
+      "case": "single",
+      "comparison": "aa",
+      "cpus": [
+        20,
+        21,
+        22
+      ],
+      "medianP50NS": [
+        1209921.5,
+        1211572.75
+      ],
+      "medianP95NS": [
+        1304652.5,
+        1299410.5
+      ],
+      "medianPairedPercentP50NS": -0.07674326709623536,
+      "medianPairedPercentP95NS": 0.1528866392800421,
+      "repeat": 1
+    },
+    {
+      "case": "single",
+      "comparison": "ab",
+      "cpus": [
+        20,
+        21,
+        22
+      ],
+      "medianP50NS": [
+        1215582.25,
+        1216873.0
+      ],
+      "medianP95NS": [
+        1376893.5,
+        1329052.0
+      ],
+      "medianPairedPercentP50NS": 0.3929533353315473,
+      "medianPairedPercentP95NS": -3.4486816042604893,
+      "repeat": 1
+    }
+  ],
+  "kind": "kvcr-g3-posix-coalesce",
+  "leanVerdict": {
+    "details": {
+      "deliveries": 5120,
+      "physicalReadBytes": 4131389440
+    },
+    "reason": "POSIX native source and destination slots match",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "rawSha256": "3eb7bdc3de819513382ef989ba3cdb5daba2581322d8e0601e57a33ad7c6da7b",
+  "schemaVersion": 1,
+  "scope": "public KVCR delivery to host memory using native NIXL POSIX NVMe, one outstanding delivery",
+  "sourceSha256": {
+    "candidate": "9ae73a1802e398229894b3b5d3164a31006bc843c586010a5a02e96be2641855",
+    "stock": "dcc57859e23f19a84c461e8639348b56ba12fb551ea43423561bc17dfc3d624a"
+  },
+  "storageModel": "WD_BLACK SN850X 2000GB"
+}

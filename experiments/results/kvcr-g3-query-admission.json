@@ -1,4 +1,6 @@
 {
+  "expiredDeliveryFailed": true,
+  "expiredDestinationUnchanged": true,
   "kind": "kvcr-g3-query-admission",
   "leanVerdict": {
     "details": {
@@ -10,6 +12,13 @@
     "schemaVersion": 1,
     "status": "accepted"
   },
+  "peerLifetime": [
+    "disk",
+    "peer",
+    "peer",
+    "miss",
+    "disk"
+  ],
   "rows": [
     {
       "candidateDefault": "miss",

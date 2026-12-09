@@ -309,7 +309,7 @@ These timings cover isolated returning requests on Qwen3-0.6B with key-history c
 
 Rhea retry `272112` offers the same 120 requests at 96 requests/s in each of six rounds. The workload contains 60 cold requests, 30 returns with a 256-token prefix and 30 returns with a 768-token prefix. Each returning offer has a unique seeded prefix. All 480 seed blocks must be present in G3 and absent from G2 before timing. The 448 MiB primary staging tier holds 64 chunks, and each round first serves 180 unrelated churn chunks to displace the seeds from the GPU and primary tier. Two restore rounds establish same-build variation. The remaining four compare both treatment orders. The original job `271757` stopped before measuring offers because its sealed client lacked the token-ID capture option. The retry contains the corrected helper and checks its signature before launching the worker.
 
-The worker acknowledges that native key-history recording has stopped before the offer clock starts. Lean checks that all arms begin with the same disk keys, that the actual transfer bytes agree with engine token accounting, and that every offer is counted against the fixed 100 ms first-token and 250 ms completion limits. A response error counts as late. The promotion gate requires every offer to complete with matching token IDs, a real restore path in the controls, and goodput improvement beyond the stock-control drift in both directions. [Load driver](kvcr_g3_loaded.py) · [Lean gate](../DynamoVerification/KvcrG3Loaded.lean) · [Live status](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
+The worker acknowledges that native key-history recording has stopped before the offer clock starts. Lean checks that all arms begin with the same disk keys, that the actual transfer bytes agree with engine token accounting, and that every offer is counted against the fixed 100 ms first-token and 250 ms completion limits. A response error counts as late. The promotion gate requires exact output IDs from every offer, credited reuse in each restore round, and goodput improvement beyond stock-control drift in both directions. The receipt also reports on-time counts by prefix length so an aggregate increase cannot hide a change among returning requests. [Load driver](kvcr_g3_loaded.py) · [Lean gate](../DynamoVerification/KvcrG3Loaded.lean) · [Live status](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/#rubin-kvcr-serving)
 
 #### Excluding disk from lookup inside KVCR
 
@@ -324,7 +324,7 @@ flowchart LR
     D --> E["Eligible peer → reuse"]
 ```
 
-The local KVCR candidate `d0033f5` adds an opt-in `query(..., allow_g3=False)` keyword. The policy skips the disk branch before source selection. Lean proves that excluding disk never selects disk and preserves every default decision that already selects another outcome. It generates 64 cases covering local hits and fills, disk residency, pending invalidation, fresh and previously selected hints, and expired hints. The fixture runs the real KVCR lookup and hint handling with a controlled transport. In the one case where the adapter would hide an eligible peer, the candidate kept that choice. It also delivered exact bytes for an explicitly requested disk copy after a disk veto. The KVCR unit suite passed 951 tests with one skipped. A serving comparison of the new API needs a workload with remote hints and disk residency. [KVCR patch](patches/kvcr-g3-query-admission.patch) · [Lean model](../DynamoVerification/KvcrG3QueryAdmission.lean) · [Observed cases](results/kvcr-g3-query-admission.json)
+The local KVCR candidate `d0033f5` adds an opt-in `query(..., allow_g3=False)` keyword. The policy skips the disk branch before source selection. Lean proves that excluding disk never selects disk and preserves every default decision that already selects another outcome for the same starting state. It generates 64 cases covering local hits and fills, disk residency, pending invalidation, fresh and previously selected hints, and expired hints. The fixture runs real KVCR lookup and hint handling with a controlled transport. In the one case where the adapter would hide an eligible peer, the candidate kept that choice. A peer choice persists for that request. If the hint then fails, delivering in the same scope fails without touching the destination. Discarding the hint lets a default lookup see disk again. An unscoped explicit disk request delivered the expected bytes after a veto. The KVCR unit suite passed 951 tests with one skipped. A serving comparison of the new API needs a workload with remote hints and disk residency. [KVCR patch](patches/kvcr-g3-query-admission.patch) · [Lean model](../DynamoVerification/KvcrG3QueryAdmission.lean) · [Observed cases](results/kvcr-g3-query-admission.json)
 
 ### KVCR read planning for uniform disk slots
 
@@ -343,6 +343,31 @@ UCX_TLS=self,tcp UCX_NET_DEVICES=lo <kvcr-venv>/bin/python -B \
   experiments/kvcr_g3_nvme.py <stock> <g3-candidate> \
   --storage-root <ext4-nvme-scratch> --cpus 14 15 16 --output /tmp/kvcr-g3-nvme.json
 ```
+
+### Joining adjacent POSIX reads
+
+When KVCR registers pools with unequal block sizes, a large block can occupy many disk slots. If those slots are consecutive in one file, one read can fill the same continuous destination as a sequence of smaller reads. The candidate `7391155` joins each such piece on the POSIX host-memory path and retains the existing claim, completion, and deadline handling. Lean proves that combining adjacent source and destination spans preserves the ordered slot mapping. The checker expands the actual NIXL descriptors and compares them with the fixture layout.
+
+```mermaid
+flowchart LR
+    D["One file · adjacent disk slots"]
+    D -->|"Stock · one read per slot"| S["Same destination bytes"]
+    D -->|"Candidate · one read for the span"| S
+```
+
+| Public delivery | Stock p50 | Candidate p50 | Median paired change |
+| --- | ---: | ---: | ---: |
+| Four dense disk keys, first run | 5.93 ms | 1.32 ms | −77.69% |
+| Four dense disk keys, repeat | 6.09 ms | 1.32 ms | −78.30% |
+| Four dense disk keys and one DRAM key | 6.08 ms | 1.36 ms | −77.52% |
+
+The x86 tests used one delivery in flight on a WD_BLACK SN850X. Each disk key contained one 64-slot piece and one one-slot piece. The native disk descriptors fell from 260 to 8. The mixed case copied its DRAM key through real UCX loopback and verified every key and byte. Lean accepted 5,120 disk-only and 640 mixed deliveries for the one-file candidate. [Single-file patch](patches/kvcr-g3-posix-coalesce.patch) · [Lean checker](../DynamoVerification/KvcrPosixCoalesce.lean) · [Disk-only receipt](results/kvcr-g3-posix-coalesce-one-file.json) · [Mixed receipt](results/kvcr-g3-posix-coalesce-mixed.json)
+
+The first version added work to the striped path and its paired p50 increased 8.81% and 17.97%. The one-file version checks file count before scanning slots. Its striped p50 moved +2.27% and −2.35%, with larger swings in stock-only controls. Fragmented and one-slot cases showed no reproducible gain. An injected short file read left an unresolved native transfer and disk claim in both implementations. The existing Rubin vLLM workload uses a single pool size, so the next hardware comparison needs a real adapter with unequal pool sizes and measured dense disk placement. [Initial striped comparison](results/kvcr-g3-posix-coalesce-experimental.json) · [Short-read fault receipt](results/kvcr-posix-short-read.json)
+
+### Single-descriptor G2 deposits
+
+A separate prototype avoided generic indexing for a transfer containing just one descriptor. The helper itself used 23.6% less time. In six native public-API pairs, completion p50 for a 4 KiB deposit changed +0.07%, within the +0.10% change seen across stock controls. Both arms verified every returned buffer. The candidate stays shelved because the gain was too small to distinguish at the public API. [Raw paired timings](results/kvcr-g2-single-descriptor-native.json.gz)
 
 ## Waking the recovery Guard
 

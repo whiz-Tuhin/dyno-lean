@@ -1,0 +1,64 @@
+{
+  "baseRevision": "4efd043359cfa6971125f105cb4a8604c7a28479",
+  "comparisons": [
+    {
+      "case": "dense",
+      "comparison": "aa",
+      "cpus": [
+        5,
+        6,
+        7
+      ],
+      "medianP50NS": [
+        6039446.0,
+        6063097.5
+      ],
+      "medianP95NS": [
+        6228657.0,
+        6254140.0
+      ],
+      "medianPairedPercentP50NS": -0.00580849686443452,
+      "medianPairedPercentP95NS": -0.45093433355966606,
+      "repeat": 0
+    },
+    {
+      "case": "dense",
+      "comparison": "ab",
+      "cpus": [
+        5,
+        6,
+        7
+      ],
+      "medianP50NS": [
+        6074865.75,
+        1355900.5
+      ],
+      "medianP95NS": [
+        6246768.0,
+        1468482.5
+      ],
+      "medianPairedPercentP50NS": -77.52348728071854,
+      "medianPairedPercentP95NS": -76.55918692034504,
+      "repeat": 0
+    }
+  ],
+  "kind": "kvcr-g3-posix-coalesce",
+  "leanVerdict": {
+    "details": {
+      "deliveries": 640,
+      "physicalReadBytes": 681574400
+    },
+    "reason": "POSIX native source and destination slots match",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "rawSha256": "7ba133f4c4457e870287b08c169e588632c000a96610e800581fe3fd86e464a1",
+  "schemaVersion": 1,
+  "scope": "public KVCR delivery joining native UCX DRAM and NIXL POSIX NVMe, one outstanding delivery",
+  "sourceSha256": {
+    "candidate": "9ae73a1802e398229894b3b5d3164a31006bc843c586010a5a02e96be2641855",
+    "stock": "dcc57859e23f19a84c461e8639348b56ba12fb551ea43423561bc17dfc3d624a"
+  },
+  "storageModel": "WD_BLACK SN850X 2000GB"
+}

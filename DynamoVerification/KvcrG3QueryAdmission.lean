@@ -68,6 +68,9 @@ structure Capture where
   schemaVersion : Nat
   kind : String
   rows : List Row
+  peerLifetime : List Choice
+  expiredDeliveryFailed : Bool
+  expiredDestinationUnchanged : Bool
   deriving FromJson
 
 def check (json : Json) : Verdict :=
@@ -78,6 +81,9 @@ def check (json : Json) : Verdict :=
       invalidInput "Expected a G3 admission capture"
     else if capture.rows.map (·.scenario) != plans then
       ⟨.rejected, "G3 admission case set changed", [], none⟩
+    else if capture.peerLifetime != [.disk, .peer, .peer, .miss, .disk] ||
+        !capture.expiredDeliveryFailed || !capture.expiredDestinationUnchanged then
+      ⟨.rejected, "Scoped peer expiry or cleanup differed", [], none⟩
     else if let some failure := capture.rows.findIdx? (fun row =>
       let stock := choose true row.scenario
       row.stock != stock || row.candidateDefault != stock ||

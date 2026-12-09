@@ -1,0 +1,41 @@
+{
+  "stock": {
+    "result": {
+      "completions": [
+        false
+      ],
+      "prefixPages": 12,
+      "untouchedTail": true,
+      "diskClaims": 1,
+      "activeTransfers": 1
+    },
+    "sourceSha256": "dcc57859e23f19a84c461e8639348b56ba12fb551ea43423561bc17dfc3d624a",
+    "healthyDeliverCompleted": true,
+    "closeRefusedActiveTransfers": true,
+    "exitCode": 1
+  },
+  "candidate-one-file": {
+    "result": {
+      "completions": [
+        false
+      ],
+      "prefixPages": 12,
+      "untouchedTail": true,
+      "diskClaims": 1,
+      "activeTransfers": 1
+    },
+    "sourceSha256": "9ae73a1802e398229894b3b5d3164a31006bc843c586010a5a02e96be2641855",
+    "healthyDeliverCompleted": true,
+    "closeRefusedActiveTransfers": true,
+    "exitCode": 1
+  },
+  "fixture": {
+    "scriptSha256": "ba6398241bf9d0121dd85d8ae32703e458323166d127716918b30256571430cc",
+    "storage": "tmpfs",
+    "operationTimeoutMs": 100,
+    "abandonTimeoutMs": 300,
+    "observationMs": 800,
+    "backingPagesAfterTruncate": 12,
+    "requestedPages": 64
+  }
+}
