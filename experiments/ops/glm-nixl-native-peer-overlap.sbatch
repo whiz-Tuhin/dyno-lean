@@ -27,6 +27,11 @@ case "$profile" in
     extra+=(--wide-pool)
     result=wide-pool-overlap
     ;;
+  poll-pair)
+    test -d "$stage/overlay"
+    extra+=(--poll-pair)
+    result=pool-poll
+    ;;
   *) exit 2 ;;
 esac
 srun --mpi=none --nodes=1 --ntasks=1 --container-image="$image" --no-container-mount-home \

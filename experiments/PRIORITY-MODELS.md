@@ -108,6 +108,10 @@ The archive's `75,254` prefill rank-loads average **6.95 GiB** per load across i
 
 On Rhea all **504 wide-read trials** passed byte checks. All six size and polling combinations beat serial-repeat variation in both orders. At the 200 µs interval, median read time fell from **119 ms to 82–83 ms** for two 1 GiB payloads, or about **17 to 24 GiB/s** of application-level transfer throughput. The table gives the paired reductions at both poll settings. [Checked wide-read receipt](results/glm-nixl-wide-pool-overlap-263114.json)
 
+The next Rhea comparison holds two-peer overlap on and varies only the wait after an incomplete poll. In the earlier sequential cells, the median of the paired overlap medians was 296 µs with a zero-duration yield and 379 µs with the pinned 200 µs wait at 1 MiB per peer. At 4 and 16 MiB the same comparison favored the 200 µs wait. This motivates a payload-dependent hypothesis. [Earlier native receipt](results/glm-nixl-native-pool-overlap-262859.json)
+
+The new test compares both waits at 1, 4 and 16 MiB per peer. It reverses both peer order and run order, includes two 200 µs repeat controls per size, and checks every destination byte. Each of the 252 measured trials records elapsed time and process CPU time. Lean requires both handles to reach success before the fixture release. A size advances if all four contrasts beat stock elapsed-time drift and each candidate CPU median is within 5% above its stock median. The chosen 5% guard screens for extra polling cost. A serving test would still need to measure worker contention and workload incidence. [Native comparison](glm_nixl_native_peer_overlap.py) · [Lean checks](../DynamoVerification/NativePeerOverlap.lean) · [Live Rubin jobs](https://dyno-lean-performance-campaign.nvidia.chatgpt.site/lean#live)
+
 | Payload per peer | 0 µs poll | 200 µs poll |
 | --- | ---: | ---: |
 | 64 MiB | 29.1–30.7% | 28.1–29.7% |

@@ -72,8 +72,8 @@ def read_two(agent, requests, mode, poll_ns):
     return elapsed, cpu_elapsed, events
 
 
-def cell(agent, local, layouts, peer_values, size, poll_us, read_pool=None):
-    def trial(mode, sources):
+def make_trial(agent, local, layouts, peer_values, size, read_pool):
+    def trial(mode, sources, poll_us):
         local[:2 * size].zero_()
         torch.cuda.synchronize(0)
         if read_pool is None:
@@ -89,26 +89,52 @@ def cell(agent, local, layouts, peer_values, size, poll_us, read_pool=None):
             raise ValueError("one of the two native reads left an incorrect destination byte")
         return {"mode": mode, "elapsedNs": elapsed, "cpuNs": cpu_elapsed, "exactBytes": correct, "events": events}
 
+    return trial
+
+
+def cell(agent, local, layouts, peer_values, size, poll_us, read_pool=None):
+    trial = make_trial(agent, local, layouts, peer_values, size, read_pool)
     peers = layouts[1:]
     for mode in (SERIAL, OVERLAP):
-        trial(mode, peers)
+        trial(mode, peers, poll_us)
     controls, contrasts = [], []
     for order, sources in (((SERIAL, OVERLAP), peers), ((OVERLAP, SERIAL), peers[::-1])):
-        controls.append([trial(SERIAL, sources) for _ in range(2 * TRIALS)])
+        controls.append([trial(SERIAL, sources, poll_us) for _ in range(2 * TRIALS)])
         for pair in (order, order[::-1]):
-            contrasts.append([trial(mode, sources) for mode in pair for _ in range(TRIALS)])
+            contrasts.append([trial(mode, sources, poll_us) for mode in pair for _ in range(TRIALS)])
     return {"bytesPerPeer": size, "pollUs": poll_us, "serialControl": controls, "contrasts": contrasts}
+
+
+def poll_cell(agent, local, layouts, peer_values, size, read_pool):
+    trial = make_trial(agent, local, layouts, peer_values, size, read_pool)
+    peers = layouts[1:]
+    controls, contrasts = [], []
+    ranks = {layout.owner: index for index, layout in enumerate(peers, 1)}
+    for sources, initial in ((peers, (200, 0)), (peers[::-1], (0, 200))):
+        rank_order = [ranks[source.owner] for source in sources]
+        for poll_us in initial:
+            trial(OVERLAP, sources, poll_us)
+
+        def run_pair(order):
+            return [{"pollUs": poll_us, "peerOrder": rank_order, "trial": trial(OVERLAP, sources, poll_us)}
+                    for poll_us in order for _ in range(TRIALS)]
+
+        controls.append(run_pair((200, 200)))
+        contrasts.extend((run_pair(initial), run_pair(initial[::-1])))
+    return {"bytesPerPeer": size, "stockControl": controls, "contrasts": contrasts}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mover", type=Path, required=True)
     parser.add_argument("--pool-overlay", type=Path)
-    parser.add_argument("--wide-pool", action="store_true", help="time 64-region, 64 MiB to 1 GiB pool reads")
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument("--wide-pool", action="store_true", help="time 64-region, 64 MiB to 1 GiB pool reads")
+    profile.add_argument("--poll-pair", action="store_true", help="compare the polling delay with overlap held on")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if args.wide_pool and not args.pool_overlay:
-        parser.error("--wide-pool requires --pool-overlay")
+    if (args.wide_pool or args.poll_pair) and not args.pool_overlay:
+        parser.error("the selected profile requires --pool-overlay")
     mover_source = args.mover.read_bytes()
     if sha256(mover_source).hexdigest() != MOVER_SHA256 or torch.cuda.device_count() < 3:
         raise ValueError("expected the pinned GLM NIXL mover and three distinct visible GPUs")
@@ -127,6 +153,8 @@ def main():
         mover_source, adapter_source = files[MOVER], files[ADAPTER]
         benchmark = "glm-nixl-wide-pool-overlap" if args.wide_pool else "glm-nixl-native-pool-overlap"
         scope = "pinned pool adapter and NIXL on three GPUs on one host"
+        if args.poll_pair:
+            benchmark = "glm-nixl-pool-poll"
     mover = source_module(mover_source, "dyno_nixl_peer_overlap")
     tag = uuid4().hex
     tensors = [torch.full((sizes[-1] * (2 if device == 0 else 1),), value, dtype=torch.uint8, device=f"cuda:{device}")
@@ -155,9 +183,13 @@ def main():
             read_pool = pool_reader(adapter_source, mover, layouts, agents[0], regions) if args.pool_overlay else None
             cells = []
             for size in sizes:
-                for poll_us in POLL_US:
-                    cells.append(cell(agents[0], tensors[0], layouts, values, size, poll_us, read_pool))
-                    print(f"Checked native bytes for {size} bytes per peer at {poll_us} us polling", flush=True)
+                if args.poll_pair:
+                    cells.append(poll_cell(agents[0], tensors[0], layouts, values, size, read_pool))
+                    print(f"Checked matched polling and native bytes for {size} bytes per peer", flush=True)
+                else:
+                    for poll_us in POLL_US:
+                        cells.append(cell(agents[0], tensors[0], layouts, values, size, poll_us, read_pool))
+                        print(f"Checked native bytes for {size} bytes per peer at {poll_us} us polling", flush=True)
     executable = Path(inspect.getfile(binding))
     with executable.open("rb") as stream:
         binding_sha = file_digest(stream, "sha256").hexdigest()

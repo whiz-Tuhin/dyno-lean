@@ -23,9 +23,10 @@ PEER_TRACKER = "glm-nixl-native-peer-overlap"
 CROSS_HOST_TRACKER = "glm-nixl-cross-host-overlap"
 POOL_TRACKER = "glm-nixl-native-pool-overlap"
 WIDE_POOL_TRACKER = "glm-nixl-wide-pool-overlap"
+POLL_TRACKER = "glm-nixl-pool-poll"
 NATIVE_FILES = {TRACKER: "native-drain.json", PEER_TRACKER: "native-peer-overlap.json",
                 CROSS_HOST_TRACKER: "native-cross-host-overlap.json", POOL_TRACKER: "native-pool-overlap.json",
-                WIDE_POOL_TRACKER: "wide-pool-overlap.json"}
+                WIDE_POOL_TRACKER: "wide-pool-overlap.json", POLL_TRACKER: "pool-poll.json"}
 RUBIN_NAMES = {"NVIDIA VR NVL72", "NVIDIA Vera Rubin NVL72"}
 
 
@@ -83,7 +84,7 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
             or record.get("transport", "rdma") != transport
             or record.get("ucxTls") != {"rdma": "rc", "tcp": "tcp"}[transport] + ",cuda_copy,cuda_ipc,self,sm"):
         raise ValueError("cross-host receipt lacks the sealed three-host Rubin or UCX identity")
-    if kind in (POOL_TRACKER, WIDE_POOL_TRACKER) and record.get("overlayManifestSha256") != sha256(
+    if kind in (POOL_TRACKER, WIDE_POOL_TRACKER, POLL_TRACKER) and record.get("overlayManifestSha256") != sha256(
             (stage / "overlay/manifest.json").read_bytes()):
         raise ValueError("native pool receipt does not identify the submitted adapter and mover overlay")
     cells = record.pop("cells")
@@ -92,25 +93,32 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
         if record.get("regionsPerPeer") != 64:
             raise ValueError("wide-pool observations must use 64 descriptor regions per peer")
         sizes = (64, 256, 1024)
-    expected = [(size << 20, poll) for size in sizes for poll in (0, 200)]
-    if [(cell["bytesPerPeer"], cell["pollUs"]) for cell in cells] != expected:
+    if kind == POLL_TRACKER:
+        if record.get("regionsPerPeer") != 1:
+            raise ValueError("matched polling uses one descriptor region per peer")
+        expected = [(size << 20, None) for size in sizes]
+        check_kind, reason = "native-pool-poll", "native_pool_poll_pair_checked"
+    else:
+        expected = [(size << 20, poll) for size in sizes for poll in (0, 200)]
+        check_kind, reason = "native-peer-overlap", "native_peer_overlap_pair_checked"
+    if [(cell["bytesPerPeer"], cell.get("pollUs")) for cell in cells] != expected:
         raise ValueError("native peer overlap cells do not match the sealed comparison")
     verified = []
     with TemporaryDirectory(prefix="dyno-native-peer-overlap-") as temp:
         path = Path(temp) / "cell.json"
         for cell in cells:
-            path.write_text(json.dumps({"kind": "native-peer-overlap", "schemaVersion": 1, "cell": cell}))
-            run = subprocess.run([str(lean), "check-native-peer-overlap", str(path)], capture_output=True,
+            path.write_text(json.dumps({"kind": check_kind, "schemaVersion": 1, "cell": cell}))
+            run = subprocess.run([str(lean), f"check-{check_kind}", str(path)], capture_output=True,
                                  text=True, timeout=30)
             verdict = json.loads(run.stdout)
-            if run.returncode or verdict["reason"] != "native_peer_overlap_pair_checked":
+            if run.returncode or verdict["reason"] != reason:
                 raise ValueError("Lean rejected a native peer overlap comparison")
             result = verdict["details"]
             if kind in (CROSS_HOST_TRACKER, POOL_TRACKER, WIDE_POOL_TRACKER) and any(
                     pair.get(key, 0) <= 0 for pair in result["contrasts"]
                     for key in ("serialCpuMedianNs", "overlapCpuMedianNs")):
                 raise ValueError("native peer overlap CPU accounting is incomplete")
-            verified.append({"pollUs": cell["pollUs"], **result})
+            verified.append(result if kind == POLL_TRACKER else {"pollUs": cell["pollUs"], **result})
     return {**record, "cells": verified, "rawSha256": sha256(raw)}
 
 
@@ -183,6 +191,7 @@ if __name__ == "__main__":
     tracks.add_argument("--cross-host", dest="track", action="store_const", const=CROSS_HOST_TRACKER)
     tracks.add_argument("--pool-overlap", dest="track", action="store_const", const=POOL_TRACKER)
     tracks.add_argument("--wide-pool", dest="track", action="store_const", const=WIDE_POOL_TRACKER)
+    tracks.add_argument("--poll-pair", dest="track", action="store_const", const=POLL_TRACKER)
     args = parser.parse_args()
     while True:
         try:

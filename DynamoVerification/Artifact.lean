@@ -169,6 +169,18 @@ def checkNativePeerOverlap (input : Json) : Verdict :=
     else
       ⟨.rejected, "invalid_native_peer_overlap_pair", [], none⟩
 
+def checkNativePoolPoll (input : Json) : Verdict :=
+  let decoded : Except String NativePeerOverlap.PollCell := do
+    header input "native-pool-poll"
+    field input "cell"
+  match decoded with
+  | .error e => ⟨.invalidInput, e, [], none⟩
+  | .ok cell =>
+    if cell.valid then
+      ⟨.accepted, "native_pool_poll_pair_checked", NativePeerOverlap.summarizePoll cell, none⟩
+    else
+      ⟨.rejected, "invalid_native_pool_poll_pair", [], none⟩
+
 def checkGlmServingOverlap (input : Json) : Verdict :=
   let decoded : Except String GlmServingOverlap.Comparison := do
     header input "glm-serving-overlap"

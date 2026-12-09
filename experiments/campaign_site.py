@@ -26,7 +26,8 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_glm_nixl_native_drain import (
     CROSS_HOST_TRACKER as GLM_CROSS_HOST_OVERLAP, PEER_TRACKER as GLM_NATIVE_PEER_OVERLAP,
-    POOL_TRACKER as GLM_NATIVE_POOL_OVERLAP, TRACKER as GLM_NATIVE_DRAIN, WIDE_POOL_TRACKER as GLM_WIDE_POOL_OVERLAP,
+    POLL_TRACKER as GLM_POOL_POLL, POOL_TRACKER as GLM_NATIVE_POOL_OVERLAP, TRACKER as GLM_NATIVE_DRAIN,
+    WIDE_POOL_TRACKER as GLM_WIDE_POOL_OVERLAP,
 )
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_qwen8b_reference import KIND as QWEN8B_REFERENCE, MIXED_TRACKER as QWEN8B_MIXED_REFERENCE
@@ -550,6 +551,31 @@ def snapshot(state: Path) -> dict:
             probe_status += f" · native peer overlap on {overlap_place}, job {job['jobId']} · {status}"
             hardware_checks.append({"title": f"Native NIXL peer overlap on {overlap_place}", "status": status,
                                     "collection": collection, **job})
+        if poll_job := cluster_job(state, GLM_POOL_POLL + ".json"):
+            tracking = read(state / (GLM_POOL_POLL + ".json"))
+            collection = tracking.get("collection")
+            status = f"Slurm {poll_job['state'].lower()} · 200 µs vs 0 µs wait after an incomplete NIXL poll"
+            if collection == "checked":
+                path = state / GLM_POOL_POLL / poll_job["jobId"] / "result.json"
+                raw = path.read_bytes() if path.is_file() else b""
+                if hashlib.sha256(raw).hexdigest() == tracking.get("resultSha256"):
+                    native = json.loads(raw)
+                    if native.get("slurmJobId") == poll_job["jobId"]:
+                        poll_job["cells"] = native["cells"]
+                        passed = sum(cell["clearsDriftAndCpuGateInBothOrders"] for cell in native["cells"])
+                        shifts = []
+                        for cell in native["cells"]:
+                            changes_us = [-pair["savedNs"] / 1000 for pair in cell["contrasts"]]
+                            shifts.append(f"{min(changes_us):+.0f} to {max(changes_us):+.0f} µs at "
+                                          f"{cell['bytesPerPeer'] >> 20} MiB")
+                        status = (f"{passed}/{len(native['cells'])} payload sizes cleared repeat drift and the 5% CPU guard · "
+                                  f"{sum(cell['trials'] for cell in native['cells'])} byte-checked transfer trials · "
+                                  "elapsed change " + " · ".join(shifts))
+                        poll_job.update(recorded_receipt(f"{GLM_POOL_POLL}-{poll_job['jobId']}.json"))
+            elif collection in ("job_failed", "check_failed"):
+                status += " · runtime or evidence check failed"
+            hardware_checks.append({**poll_job, "title": "Native NIXL peer overlap with different poll delays on Rubin",
+                                    "cluster": tracking["cluster"], "status": status, "collection": collection})
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"
                                            f"{details['profiledRequests']:,} requests joined · {baseline_p90_ns / 1e9:.3f} s p90 · "

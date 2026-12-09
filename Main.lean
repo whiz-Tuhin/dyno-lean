@@ -22,7 +22,8 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-prefill-gpu-timing <receipt.json>" ++
   " | dyno-lean check-prefill-workspace <receipt.json>" ++
   " | dyno-lean check-kv-read-drain <receipt.json>" ++
-  " | dyno-lean check-native-peer-overlap <receipt.json> | dyno-lean check-glm-serving-overlap <receipt.json>" ++
+  " | dyno-lean check-native-peer-overlap <receipt.json> | dyno-lean check-native-pool-poll <receipt.json>" ++
+  " | dyno-lean check-glm-serving-overlap <receipt.json>" ++
   " | dyno-lean check-scheduler-budget <receipt.json>" ++
   " | dyno-lean check-cold-prefill-replay <receipt.json>" ++
   " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-decode-peer-registration <receipt.json>" ++
@@ -97,6 +98,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-prefill-workspace", path] => return (← readArtifact path).map checkPrefillWorkspace
   | ["check-kv-read-drain", path] => return (← readArtifact path).map checkKvReadDrain
   | ["check-native-peer-overlap", path] => return (← readArtifact path).map checkNativePeerOverlap
+  | ["check-native-pool-poll", path] => return (← readArtifact path).map checkNativePoolPoll
   | ["check-glm-serving-overlap", path] => return (← readArtifact path).map checkGlmServingOverlap
   | ["check-decode-peer-registration", path] =>
     return (← readArtifact path).map checkDecodePeerRegistration

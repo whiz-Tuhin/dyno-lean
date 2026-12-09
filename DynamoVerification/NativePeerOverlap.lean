@@ -68,4 +68,51 @@ def summarize (cell : Cell) : List (String × Json) :=
    ("contrasts", toJson (contrasts.map (·.2))),
    ("gainBeyondControlDriftInBothOrders", toJson (contrasts.all fun (saved, _) => saved > Int.ofNat drift))]
 
+structure PollTrial where
+  pollUs : Nat
+  peerOrder : List Nat
+  trial : Trial
+  deriving FromJson
+
+structure PollCell where
+  bytesPerPeer : Nat
+  stockControl : List (List PollTrial)
+  contrasts : List (List PollTrial)
+  deriving FromJson
+
+private def pollFollows (delays peers : List Nat) (trials : List PollTrial) : Bool :=
+  delays.flatMap (List.replicate 7) == trials.map (·.pollUs) && trials.all fun row =>
+    row.peerOrder == peers && row.trial.mode == "overlap" && row.trial.valid && (row.trial.cpuNs.getD 0 > 0)
+
+def PollCell.valid (cell : PollCell) : Bool :=
+  cell.bytesPerPeer > 0 &&
+    (match cell.stockControl with
+     | [forward, reverse] => pollFollows [200, 200] [1, 2] forward && pollFollows [200, 200] [2, 1] reverse
+     | _ => false) &&
+    (match cell.contrasts with
+     | [ab, ba, reverseBa, reverseAb] =>
+         pollFollows [200, 0] [1, 2] ab && pollFollows [0, 200] [1, 2] ba &&
+         pollFollows [0, 200] [2, 1] reverseBa && pollFollows [200, 0] [2, 1] reverseAb
+     | _ => false)
+
+def summarizePoll (cell : PollCell) : List (String × Json) :=
+  let elapsed := fun (rows : List PollTrial) => median (rows.map (·.trial.elapsedNs))
+  let cpu := fun (rows : List PollTrial) => median (rows.filterMap (·.trial.cpuNs))
+  let stockDrift := cell.stockControl.map fun rows => ((elapsed (rows.take 7) : Int) - elapsed (rows.drop 7)).natAbs
+  let maxDrift := stockDrift.foldl max 0
+  let results := cell.contrasts.map fun rows =>
+    let stock := rows.filter (·.pollUs == 200)
+    let fast := rows.filter (·.pollUs == 0)
+    let stockNs := elapsed stock
+    let fastNs := elapsed fast
+    let stockCpu := cpu stock
+    let fastCpu := cpu fast
+    let saved := (stockNs : Int) - fastNs
+    let passes := saved > Int.ofNat maxDrift && fastCpu * 100 ≤ stockCpu * 105
+    (passes, Json.mkObj [("stockMedianNs", toJson stockNs), ("fastMedianNs", toJson fastNs),
+      ("savedNs", toJson saved), ("stockCpuMedianNs", toJson stockCpu), ("fastCpuMedianNs", toJson fastCpu)])
+  [("bytesPerPeer", toJson cell.bytesPerPeer), ("trials", toJson ((cell.stockControl ++ cell.contrasts).map List.length).sum),
+   ("stockRepeatDriftNs", toJson stockDrift), ("maxStockRepeatDriftNs", toJson maxDrift),
+   ("contrasts", toJson (results.map (·.2))), ("clearsDriftAndCpuGateInBothOrders", toJson (results.all (·.1)))]
+
 end DynamoVerification.NativePeerOverlap
