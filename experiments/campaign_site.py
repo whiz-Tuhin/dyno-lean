@@ -2327,15 +2327,30 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=campaign_dashboard.DEFAULT_STATE)
     parser.add_argument("--credential", type=Path, help="owner-only Sites service credential file")
+    parser.add_argument("--collect-only", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.credential:
-        for name, collect in (("KVCR ARM64", collect_kvcr_arm64), ("KVCR serving runtime", collect_kvcr_serving),
-                              ("KVCR engine calibration", collect_kvcr_engine),
-                              ("Rubin AgentX primer", collect_agentx_primer)):
+    if args.collect_only:
+        from concurrent.futures import ThreadPoolExecutor
+
+        collectors = (("KVCR ARM64", collect_kvcr_arm64), ("KVCR serving runtime", collect_kvcr_serving),
+                      ("KVCR engine calibration", collect_kvcr_engine), ("Rubin AgentX primer", collect_agentx_primer))
+
+        def refresh(item):
+            name, collect = item
             try:
                 collect(args.state)
             except (subprocess.SubprocessError, OSError, ValueError, KeyError) as error:
                 print(f"{name} observation deferred ({type(error).__name__})", file=sys.stderr)
+        with ThreadPoolExecutor(max_workers=len(collectors)) as workers:
+            list(workers.map(refresh, collectors))
+        return
+    if args.credential:
+        # Preserve time to publish the last checked state if cluster queries stall.
+        try:
+            subprocess.run([sys.executable, "-B", "-m", "experiments.campaign_site", "--state", str(args.state),
+                            "--collect-only"], timeout=8, check=True)
+        except subprocess.SubprocessError as error:
+            print(f"Cluster observation deferred ({type(error).__name__})", file=sys.stderr)
     data = snapshot(args.state)
     if args.credential:
         publish(data, args.credential)

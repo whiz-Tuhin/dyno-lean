@@ -68,7 +68,7 @@ def check_capture(files, runtime, input_digest, job_id):
         config = json.loads(read("connector.json"))
         if offload_configuration(config) != capacity:
             raise ValueError("Wrong effective configured G2 size")
-        if not re.search(rb"Using.*TRITON_ATTN.*backend", read("backend.txt")):
+        if not re.search(rb"Using.*TRITON_ATTN.*backend|attention\s*\|.*\|\s*TRITON_ATTN\s*\|", read("backend.txt")):
             raise ValueError("The calibration did not select the intended Triton attention backend")
         start, end = (json.loads(read(f"{name}.json")) for name in ("before", "after"))
         for name, checkpoint in (("before", start), ("after", end)):
@@ -107,16 +107,18 @@ def collect(state):
     job_id, digest = job["jobId"], job["inputManifestSha256"]
     if job["cluster"] != "rhea" or not re.fullmatch(r"\d+", job_id) or not HEX.fullmatch(digest):
         raise ValueError("Invalid calibration job identity")
-    query = f"sacct -X -j {job_id} -nP -o JobIDRaw,State,ExitCode,NodeList,Account,Partition"
-    rows = subprocess.check_output([*SSH, query], timeout=15, text=True).splitlines()
-    matches = [row.split("|") for row in rows if row.startswith(job_id + "|")]
-    if len(matches) != 1:
-        return
-    _, status, code, node, account, partition = matches[0]
-    if (account, partition) != (job["account"], job["partition"]):
-        raise ValueError("Calibration job used an unexpected Slurm account or partition")
-    status = status.split()[0].rstrip("+")
-    job.update(state=status, exitCode=code, node=node, updatedAt=now())
+    if job["state"] not in TERMINAL:
+        query = f"sacct -X -j {job_id} -nP -o JobIDRaw,State,ExitCode,NodeList,Account,Partition"
+        rows = subprocess.check_output([*SSH, query], timeout=15, text=True).splitlines()
+        matches = [row.split("|") for row in rows if row.startswith(job_id + "|")]
+        if len(matches) != 1:
+            return
+        _, slurm, code, node, account, partition = matches[0]
+        if (account, partition) != (job["account"], job["partition"]):
+            raise ValueError("Calibration job used an unexpected Slurm account or partition")
+        job.update(state=slurm.split()[0].rstrip("+"), exitCode=code, node=node, updatedAt=now())
+        write_json(tracker, job)
+    status, code = job["state"], job["exitCode"]
     location = f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-kvcr-calibration-{digest[:12]}/calibration-{job_id}"
     if (status == "RUNNING" or status in TERMINAL) and not job.get("tritonProbe") and HEX.fullmatch(job.get("assemblerSha256", "")):
         path = f"{location}/triton-probe.json"
