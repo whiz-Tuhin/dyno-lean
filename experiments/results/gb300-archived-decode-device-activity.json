@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "kind": "gb300-archived-decode-device-activity",
+  "scope": "Replayed original GB300 vLLM profiler traces. CUDA intervals are from kernels associated with a decode-step marker and all captured kernels, copies and memory sets on that device during the same interval.",
+  "captures": [
+    {
+      "jobId": 4091387,
+      "sequence": "abba",
+      "arm": "baseline",
+      "previousDeviceReceiptSha256": "576bd5e9436973eca46c1ececb84fabe021d00d81a2bd64063de5647acd32d2f",
+      "kind": "decode-device-activity-audit",
+      "schemaVersion": 1,
+      "scope": "decode-step",
+      "rawTraceSha256": "924481e19a0ae22f342100135106ddb6af9ced953609b97a9eccd4dc79d7a88e",
+      "markedBatches": 95,
+      "batchesWithoutDevice": 1,
+      "leanVerdict": {
+        "details": {
+          "checkedBatches": 94,
+          "correlatedKernel": {
+            "maxNs": 1513925,
+            "p50Ns": 1473520,
+            "p90Ns": 1507884,
+            "p99Ns": 1513925
+          },
+          "noObservedActivity": {
+            "maxNs": 30795957,
+            "p50Ns": 28707030,
+            "p90Ns": 29673396,
+            "p99Ns": 30795957
+          },
+          "otherObservedActivity": {
+            "maxNs": 2272,
+            "p50Ns": 2239,
+            "p90Ns": 2240,
+            "p99Ns": 2272
+          },
+          "scope": "decode-step",
+          "span": {
+            "maxNs": 32278154,
+            "p50Ns": 30186495,
+            "p90Ns": 31161221,
+            "p99Ns": 32278154
+          },
+          "totalCorrelatedKernelNs": 136151142,
+          "totalObservedActivityNs": 136360695,
+          "totalSpanNs": 2841807690
+        },
+        "reason": "decode_device_activity_partition_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "jobId": 4091387,
+      "sequence": "abba",
+      "arm": "engineOnly",
+      "previousDeviceReceiptSha256": "576bd5e9436973eca46c1ececb84fabe021d00d81a2bd64063de5647acd32d2f",
+      "kind": "decode-device-activity-audit",
+      "schemaVersion": 1,
+      "scope": "decode-step",
+      "rawTraceSha256": "a2cd9ed20ae007dbdaf82521c52750e4c0a79ac65cd549b33dbb70a0237ef0bd",
+      "markedBatches": 95,
+      "batchesWithoutDevice": 1,
+      "leanVerdict": {
+        "details": {
+          "checkedBatches": 94,
+          "correlatedKernel": {
+            "maxNs": 1517379,
+            "p50Ns": 1478952,
+            "p90Ns": 1501006,
+            "p99Ns": 1517379
+          },
+          "noObservedActivity": {
+            "maxNs": 32411681,
+            "p50Ns": 28601432,
+            "p90Ns": 29790956,
+            "p99Ns": 32411681
+          },
+          "otherObservedActivity": {
+            "maxNs": 1943949,
+            "p50Ns": 2239,
+            "p90Ns": 2240,
+            "p99Ns": 1943949
+          },
+          "scope": "decode-step",
+          "span": {
+            "maxNs": 33839860,
+            "p50Ns": 30088866,
+            "p90Ns": 31138855,
+            "p99Ns": 33839860
+          },
+          "totalCorrelatedKernelNs": 136682062,
+          "totalObservedActivityNs": 138833558,
+          "totalSpanNs": 2842486416
+        },
+        "reason": "decode_device_activity_partition_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "jobId": 4091388,
+      "sequence": "baab",
+      "arm": "baseline",
+      "previousDeviceReceiptSha256": "70ab47c69d9b71c67779d6654981274e14c2a4045c15c6892ea69ca62038c0c7",
+      "kind": "decode-device-activity-audit",
+      "schemaVersion": 1,
+      "scope": "decode-step",
+      "rawTraceSha256": "ccc4b7422c219c3b28873d55d00902df9cdeadab5105fe28551deb00e533d742",
+      "markedBatches": 94,
+      "batchesWithoutDevice": 1,
+      "leanVerdict": {
+        "details": {
+          "checkedBatches": 93,
+          "correlatedKernel": {
+            "maxNs": 1512299,
+            "p50Ns": 1471649,
+            "p90Ns": 1502322,
+            "p99Ns": 1512299
+          },
+          "noObservedActivity": {
+            "maxNs": 30776432,
+            "p50Ns": 28655726,
+            "p90Ns": 29643857,
+            "p99Ns": 30776432
+          },
+          "otherObservedActivity": {
+            "maxNs": 2752,
+            "p50Ns": 2239,
+            "p90Ns": 2240,
+            "p99Ns": 2752
+          },
+          "scope": "decode-step",
+          "span": {
+            "maxNs": 32283179,
+            "p50Ns": 30125775,
+            "p90Ns": 31028441,
+            "p99Ns": 32283179
+          },
+          "totalCorrelatedKernelNs": 134752360,
+          "totalObservedActivityNs": 134960154,
+          "totalSpanNs": 2808287754
+        },
+        "reason": "decode_device_activity_partition_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "jobId": 4091388,
+      "sequence": "baab",
+      "arm": "engineOnly",
+      "previousDeviceReceiptSha256": "70ab47c69d9b71c67779d6654981274e14c2a4045c15c6892ea69ca62038c0c7",
+      "kind": "decode-device-activity-audit",
+      "schemaVersion": 1,
+      "scope": "decode-step",
+      "rawTraceSha256": "9df28b3ae6a2017e29c8a8241a9eae93322f689406987dabc3f580dae976a951",
+      "markedBatches": 95,
+      "batchesWithoutDevice": 1,
+      "leanVerdict": {
+        "details": {
+          "checkedBatches": 94,
+          "correlatedKernel": {
+            "maxNs": 1498996,
+            "p50Ns": 1470646,
+            "p90Ns": 1491834,
+            "p99Ns": 1498996
+          },
+          "noObservedActivity": {
+            "maxNs": 30050130,
+            "p50Ns": 27550042,
+            "p90Ns": 28703107,
+            "p99Ns": 30050130
+          },
+          "otherObservedActivity": {
+            "maxNs": 2273,
+            "p50Ns": 2239,
+            "p90Ns": 2240,
+            "p99Ns": 2273
+          },
+          "scope": "decode-step",
+          "span": {
+            "maxNs": 31394206,
+            "p50Ns": 28999389,
+            "p90Ns": 30116365,
+            "p99Ns": 31394206
+          },
+          "totalCorrelatedKernelNs": 136344640,
+          "totalObservedActivityNs": 136554614,
+          "totalSpanNs": 2733021548
+        },
+        "reason": "decode_device_activity_partition_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  ]
+}

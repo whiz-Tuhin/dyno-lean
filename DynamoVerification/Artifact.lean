@@ -1321,6 +1321,34 @@ def checkDeviceTimelineArtifacts (workload observations : Json) : Verdict :=
   | .ok verdict => verdict
   | .error message => invalidInput message
 
+def checkDeviceActivity (input : Json) : Verdict :=
+  let decoded : Except String (String × String × List DeviceTimeline.ActivityWindow) := do
+    header input "decode-device-activity"
+    return (← field input "sourceSha256", ← field input "scope", ← rows input "windows" fromJson?)
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (digest, scope, windows) =>
+    let coverage := windows.filterMap fun window => do
+      let (correlated, observed) ← window.coverage
+      some (window.spanNs, correlated, observed)
+    if !RouteCalibration.isDigest digest || !["decode-step", "ranked-model-forward"].contains scope ||
+        windows.isEmpty || !(windows.all DeviceTimeline.ActivityWindow.valid) ||
+        !decide ((windows.map (·.batch)).Nodup) || coverage.length != windows.length then
+      ⟨.rejected, "invalid_decode_device_activity_windows", [], none⟩
+    else
+      ⟨.accepted, "decode_device_activity_partition_checked", [
+        ("checkedBatches", toJson windows.length),
+        ("scope", toJson scope),
+        ("span", DecodeWaitAudit.distribution (coverage.map fun (span, _, _) => span)),
+        ("correlatedKernel", DecodeWaitAudit.distribution (coverage.map fun (_, correlated, _) => correlated)),
+        ("otherObservedActivity", DecodeWaitAudit.distribution (coverage.map fun (_, correlated, observed) =>
+          observed - correlated)),
+        ("noObservedActivity", DecodeWaitAudit.distribution (coverage.map fun (span, _, observed) =>
+          span - observed)),
+        ("totalSpanNs", toJson ((coverage.map fun (span, _, _) => span).sum)),
+        ("totalCorrelatedKernelNs", toJson ((coverage.map fun (_, correlated, _) => correlated).sum)),
+        ("totalObservedActivityNs", toJson ((coverage.map fun (_, _, observed) => observed).sum))], none⟩
+
 def checkPassiveHandoffArtifacts (workload observations : Json) : Verdict :=
   let decoded : Except String (List String × List (HandoffWake.PassiveTimeline × Option HandoffWake.ForwardWindow ×
       Option HandoffWake.FirstOutput)) := do

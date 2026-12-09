@@ -136,4 +136,40 @@ theorem reportWaitPartitions (connectorReady reported prepared : Nat)
     (reported - connectorReady) + (prepared - reported) = prepared - connectorReady := by
   omega
 
+structure ActivityInterval where
+  startNs : Nat
+  endNs : Nat
+  deriving Lean.FromJson
+
+/-- Count overlapping streams once by extending the rightmost covered boundary. -/
+def coveredNs (intervals : List ActivityInterval) : Nat :=
+  let ordered := intervals.mergeSort fun first second => first.startNs ≤ second.startNs
+  (ordered.foldl (fun (endNs, busy) interval =>
+    (max endNs interval.endNs, busy + (interval.endNs - max endNs interval.startNs))) (0, 0)).2
+
+structure ActivityWindow where
+  batch : Nat
+  spanNs : Nat
+  correlatedKernels : List ActivityInterval
+  observedActivity : List ActivityInterval
+  deriving Lean.FromJson
+
+def ActivityWindow.valid (window : ActivityWindow) : Bool :=
+  let contained (interval : ActivityInterval) :=
+    interval.startNs < interval.endNs && interval.endNs ≤ window.spanNs
+  window.batch > 0 && window.spanNs > 0 &&
+  window.correlatedKernels.all contained && window.observedActivity.all contained &&
+  window.correlatedKernels.any (·.startNs == 0) &&
+  window.correlatedKernels.any (·.endNs == window.spanNs)
+
+def ActivityWindow.coverage (window : ActivityWindow) : Option (Nat × Nat) :=
+  let correlated := coveredNs window.correlatedKernels
+  let observed := coveredNs (window.correlatedKernels ++ window.observedActivity)
+  if correlated ≤ observed ∧ observed ≤ window.spanNs then some (correlated, observed) else none
+
+theorem activityPartition (correlated observed span : Nat)
+    (included : correlated ≤ observed) (bounded : observed ≤ span) :
+    correlated + (observed - correlated) + (span - observed) = span := by
+  omega
+
 end DynamoVerification.DeviceTimeline

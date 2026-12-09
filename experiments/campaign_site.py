@@ -478,6 +478,18 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"AgentX c512 / c1280 · KV fetch report interval p90 {copy} ms · "
                                            f"reported ready to schedule p90 {ready} ms"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(kimi_wait_receipt)})
+    activity_receipt = "gb300-archived-decode-device-activity.json"
+    activity_captures = read(campaign_dashboard.RESULTS / activity_receipt).get("captures", [])
+    if len(activity_captures) == 4 and all(
+            capture.get("leanVerdict", {}).get("reason") == "decode_device_activity_partition_checked"
+            for capture in activity_captures):
+        windows = [capture["leanVerdict"]["details"] for capture in activity_captures]
+        gaps = [window["noObservedActivity"]["p50Ns"] / 1e6 for window in windows]
+        hardware_checks.append({"title": "Archived GB300 decode device activity",
+                                "status": (f"{sum(window['checkedBatches'] for window in windows)} profiled vLLM batches · "
+                                           f"median {min(gaps):.1f}–{max(gaps):.1f} ms per capture without observed device activity "
+                                           "inside the kernel span · Kimi capture pending"),
+                                "state": "COMPLETED", "collection": "checked", **recorded_receipt(activity_receipt)})
     registration_receipt = "kimi-k31-rubin-peer-registration.json"
     registration_runs = read(campaign_dashboard.RESULTS / registration_receipt).get("runs", [])
     if ([run.get("site") for run in registration_runs] == ["Rhea", "Hecate"] and

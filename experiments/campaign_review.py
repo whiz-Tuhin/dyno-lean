@@ -180,7 +180,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-mooncake-provenance-fixture.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
         "kimi-k31-ranked-nixl-push-qualification.json", "kimi-k31-ranked-first-decode-validation.json",
-        "kimi-k31-gb300-decode-wait-audit.json",
+        "kimi-k31-gb300-decode-wait-audit.json", "gb300-archived-decode-device-activity.json",
         "gb300-scoped-device-timeline-validation.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",

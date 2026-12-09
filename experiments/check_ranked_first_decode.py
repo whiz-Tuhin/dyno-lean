@@ -36,7 +36,7 @@ def receive_boundaries(events, pid):
     return boundaries
 
 
-def rank_samples(events):
+def ranked_markers(events):
     marks = [(event, decode_marker(event["name"][len(MARKER):])) for event in events
              if event.get("ph") == "X" and event.get("cat") == "user_annotation"
              and event["name"].startswith(MARKER)]
@@ -46,10 +46,12 @@ def rank_samples(events):
     if len(identities) != 1 or any(event["pid"] != row["pid"] for event, row in marks):
         raise ValueError("rank markers do not identify one profiled worker process")
     rank, pid, _ = next(iter(identities))
-    receives = receive_boundaries(events, pid)
     if len({(row["epoch"], row["batch"]) for _, row in marks}) != len(marks):
         raise ValueError("duplicate first forward on the same rank and batch")
+    return marks, rank, pid
 
+
+def ranked_profiler_batches(events, marks, *, include_kernel_intervals=False):
     # Reuse the legacy profiler correlation logic around the exact native
     # model-call marker. Convert each rank's local ordinal only for extraction.
     timed = [event for event in events if event.get("cat") in {"cuda_driver", "cuda_runtime", "kernel"}]
@@ -57,7 +59,15 @@ def rank_samples(events):
         mode = LAUNCH_MODES[row["mode"]]
         timed.append({**event, "name": BATCH + encode_marker([ordinal, 0, []])})
         timed.append({**event, "name": MODEL_FORWARD + mode})
-    timings, _ = decode_batches(timed, require_model_marker=True)
+    timings, _ = decode_batches(timed, require_model_marker=True,
+                                include_kernel_intervals=include_kernel_intervals)
+    return timings
+
+
+def rank_samples(events):
+    marks, rank, pid = ranked_markers(events)
+    receives = receive_boundaries(events, pid)
+    timings = ranked_profiler_batches(events, marks)
     samples = {}
     seen = set()
     for timing in timings:

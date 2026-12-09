@@ -9,6 +9,7 @@ from experiments import capture_ranked_first_decode as capture
 from experiments import check_ranked_first_decode as check
 from experiments import vllm_ranked_first_decode as trace
 from experiments.vllm_decode_gpu_trace import encode_marker
+from experiments.audit_decode_device_activity import activity_windows
 
 
 CHECKER = Path(".lake/build/bin/dyno-lean").resolve()
@@ -42,6 +43,13 @@ def receive_events(attempt, rank, notifications, ready):
 
 
 class RankedFirstDecodeTest(TestCase):
+    def test_device_activity_uses_the_ranked_model_scope(self):
+        row = {"epoch": "fixture", "batch": 11, "schedulerClock": "same-boot", "preparedNs": 1200,
+               "members": [["frontend-17", "engine-17", 1000, 2, 6]]}
+        scope, count, windows = activity_windows(worker_profile(row, 0, True))
+        self.assertEqual((scope, count), ("ranked-model-forward", 1))
+        self.assertEqual(windows[0]["correlatedKernels"], [{"startNs": 0, "endNs": 4000}])
+
     def test_failed_repeated_or_preempted_receiver_does_not_claim_readiness(self):
         def produce(failed=(), repeats=False, preemptions=0):
             request = SimpleNamespace(request_id="engine-17", num_preemptions=preemptions)

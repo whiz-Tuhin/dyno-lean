@@ -129,7 +129,8 @@ def profile_control(port: int, start: bool, *, host: str = "127.0.0.1", prefix: 
         connection.close()
 
 
-def decode_batches(events: list[dict], *, require_model_marker: bool = False) -> tuple[list[dict], dict]:
+def decode_batches(events: list[dict], *, require_model_marker: bool = False,
+                   include_kernel_intervals: bool = False) -> tuple[list[dict], dict]:
     launches = defaultdict(list)
     launch_correlations = defaultdict(int)
     kernels = defaultdict(list)
@@ -203,6 +204,10 @@ def decode_batches(events: list[dict], *, require_model_marker: bool = False) ->
             row.update(launchUs=launch["ts"], deviceStartUs=first["ts"],
                        deviceEndUs=max(k["ts"] + k["dur"] for _, k in pairs),
                        launchMode="graph" if "graph" in launch["name"].lower() else "kernel")
+            if include_kernel_intervals:
+                row["correlatedKernelIntervalsUs"] = [
+                    (kernel["ts"], kernel["ts"] + kernel["dur"]) for _, kernel in pairs
+                ]
             if calls:
                 submitted, _ = min(pairs, key=lambda pair: pair[0]["ts"])
                 row["firstModelLaunchUs"] = submitted["ts"]

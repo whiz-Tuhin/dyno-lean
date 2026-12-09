@@ -1,4 +1,5 @@
 from collections import deque
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,6 +10,7 @@ from unittest.mock import Mock, patch
 from queue import SimpleQueue
 
 from experiments.check_passive_handoff import compare_pairs, forward_bounds, output_bounds
+from experiments.audit_decode_device_activity import audit
 from experiments.gb300_engine_codesign import flush_readiness
 from experiments.live_engine_codesign import EARLY_RECEIVE_ORDERS, early_receive_enabled, early_receive_factors
 from experiments.vllm_early_receive import AFTER, BEFORE, ReceiveGate, observed_delta
@@ -19,6 +21,32 @@ from experiments.vllm_first_output import FirstOutput
 
 
 class EarlyReceiveTests(unittest.TestCase):
+    @unittest.skipUnless(Path(".lake/build/bin/dyno-lean").is_file(), "build Lean before CLI checks")
+    def test_device_coverage_merges_streams_and_retains_unobserved_time(self):
+        def event(name, category, start, duration, **args):
+            return {"ph": "X", "name": name, "cat": category, "ts": start, "dur": duration,
+                    "pid": 7, "tid": 8, "args": args}
+
+        events = [
+            event(BATCH + encode_marker([1, 1, [["attempt", "offer", 1]]]), "user_annotation", 10, 13),
+            event("cudaLaunchKernel", "cuda_runtime", 11, 1, correlation=1),
+            event("first", "kernel", 12, 4, correlation=1, device=0, stream=7),
+            event("cudaLaunchKernel", "cuda_runtime", 15, 1, correlation=2),
+            event("second", "kernel", 18, 4, correlation=2, device=0, stream=7),
+            event("copy", "gpu_memcpy", 15, 2, device=0, stream=8),
+            event("other device copy", "gpu_memcpy", 17, 1, device=1, stream=7),
+            event("tail copy", "gpu_memcpy", 21, 5, device=0, stream=8),
+        ]
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "trace.json"
+            path.write_text(json.dumps({"traceEvents": events}))
+            result = audit(path, Path(".lake/build/bin/dyno-lean").resolve())
+        self.assertEqual(result["leanVerdict"]["status"], "accepted")
+        details = result["leanVerdict"]["details"]
+        self.assertEqual(details["correlatedKernel"]["p50Ns"], 8000)
+        self.assertEqual(details["otherObservedActivity"]["p50Ns"], 1000)
+        self.assertEqual(details["noObservedActivity"]["p50Ns"], 1000)
+
     def test_decode_graph_arms_differ_only_in_graph_mode(self):
         worker = ["python", "--model", "example", "--enforce-eager"]
         control = decode_arguments(worker, False)

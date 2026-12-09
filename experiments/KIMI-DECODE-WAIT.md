@@ -80,3 +80,21 @@ python3 -B experiments/audit_kimi_decode_wait.py \
   --source-revision 5f368e82a9600bfa29a691a27179e85ac1896902 \
   --output /tmp/kimi-decode-wait.json
 ```
+
+### Measure kernel activity inside the device span
+
+The time from the first to the last correlated CUDA kernel includes gaps between kernels. For example, a kernel from 1 to 3 ms and another from 9 to 10 ms produce a 9 ms span with 3 ms of kernel activity. A copy on another stream can occupy part of the gap. Lean merges overlapping intervals and accounts for correlated kernels, other observed device activity, and time with no captured kernel, copy or memory-set event.
+
+```text
+First correlated kernel                        Last correlated kernel
+|==== kernel ====| ... gap ... |== copy ==| ... |==== kernel ====|
+|<------------------------ elapsed span ----------------------->|
+```
+
+On four archived GB300 vLLM captures from jobs `4091387` and `4091388`, the checker covered **375 decode batches**. Across the four captures, median batch spans were **29.0–30.2 ms**, median correlated kernel coverage was **1.47–1.48 ms**, and median time with no captured device activity was **27.6–28.7 ms**. The raw traces are the same ones used in the earlier off/on timeline comparison. In that experiment the profiler substantially reduced completions even on the controls. These are time partitions of marked windows, which can overlap, and provide neither full-run GPU utilization nor a bound on production savings. [Archived device activity receipt](results/gb300-archived-decode-device-activity.json) · [Profile overhead and matched early-receive results](CONDITIONAL-LENGTH-HOLDOUT.md#decode-device-trace-at-24-active-requests)
+
+Use the same reducer on each Kimi rank's bounded profile. With the ranked markers installed it limits the correlation to the model-forward annotation. Keep the original offer-to-rank timeline check for coverage. Compare identical profiler-off runs before treating an activity gap as an optimization target. Correlate a recurring gap with actual host submission while holding graph mode, decode capacity, and the drafter fixed. This distinguishes a host supply problem from a kernel that actually takes a long time. Run the matched serving comparison without the profiler.
+
+```sh
+python3 -B -m experiments.audit_decode_device_activity rank-0.pt.trace.json.gz --output /tmp/rank-0-device-activity.json
+```
