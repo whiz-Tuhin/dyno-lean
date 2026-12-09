@@ -19,6 +19,10 @@ REVERSE_ORDER = ("overlap-first", "serial-before", "serial-after", "overlap-repe
 SNAPSHOT = f"/hf/hub/models--nvidia--GLM-5.3-NVFP4/snapshots/{MODEL_REVISION}"
 ARM_TIME_LIMIT = "02:15:00"
 WITNESS_STRIDE = 128
+CLIENT_BOOTSTRAP = "client-bootstrap"
+CLIENT_STARTUP = f"{CLIENT_BOOTSTRAP}/sitecustomize.py"
+SENDS_ENV = "DYNO_LEAN_AGENTX_HTTP_SENDS"
+SENDS_DIR = "/logs/agentic/dyno-lean-http-sends"
 REFERENCE_STACK = {"inferencex": "32329f7d7f3d72d0f81adc7f9d1b6c8bf0ef26b6",
                    "srtSlurm": "e2b674a7c3b1b0d01cef607fdeff823a06253b58", "agentxHarness": "1.0.14"}
 
@@ -27,6 +31,7 @@ def prepare(args):
     check_mount(args.mounted_packet)
     plan_path = getattr(args, "offer_plan", None)
     plan = plan_path.read_bytes() if plan_path is not None else None
+    capture_sends = plan is not None or getattr(args, "capture_sends", False)
     if plan is not None:
         read_plan(plan)
     archived = read_baseline(args.baseline)
@@ -38,6 +43,11 @@ def prepare(args):
     env["PYTHONPATH"] = f"{PROFILE_ROOT}/bootstrap" + (f":{args.pythonpath_tail}" if args.pythonpath_tail else "")
     env["DYNO_LEAN_GLM_TRACE_SCOPE"] = "glm-c640-overlap"
     env[WITNESS_EVERY] = str(WITNESS_STRIDE)
+    if capture_sends:
+        client = common["benchmark"]["env"]
+        previous = client.get("PYTHONPATH")
+        client["PYTHONPATH"] = f"{PROFILE_ROOT}/{CLIENT_BOOTSTRAP}" + (f":{previous}" if previous else "")
+        client[SENDS_ENV] = SENDS_DIR
     configs = {}
     for phase, mode in MODES.items():
         config = deepcopy(common)
@@ -48,6 +58,21 @@ def prepare(args):
     overlay = stage(args.mover, args.adapter, args.output / "overlay")
     if plan is not None:
         (args.output / PLAN_FILE).write_bytes(plan)
+    if capture_sends:
+        bootstrap = args.output / CLIENT_BOOTSTRAP
+        bootstrap.mkdir()
+        recorder = Path(__file__).with_name("glm_agentx_send_capture.py")
+        (bootstrap / recorder.name).write_bytes(recorder.read_bytes())
+        client_startup = f"""import os
+
+if destination := os.environ.get({SENDS_ENV!r}):
+    try:
+        from glm_agentx_send_capture import install
+        install(destination, os.environ['SLURM_JOB_ID'])
+    except Exception as error:
+        raise SystemExit(f'Could not initialize sealed AgentX HTTP capture: {{error}}') from error
+"""
+        (bootstrap / "sitecustomize.py").write_text(client_startup)
     record = {
         "schemaVersion": 1,
         "kind": "glm-c640-overlap-serving-packet",
@@ -111,6 +136,17 @@ def check_recipes(packet, baseline_path):
         raise ValueError("unexpected prefill bootstrap settings")
     if "PYTHONPATH" in archived["roles"]["prefill"]["env"]:
         env["PYTHONPATH"] = archived["roles"]["prefill"]["env"]["PYTHONPATH"]
+    if PLAN_FILE in manifest["fileSha256"] and CLIENT_STARTUP not in manifest["fileSha256"]:
+        raise ValueError("a fixed-offer packet requires benchmark-side send capture")
+    if CLIENT_STARTUP in manifest["fileSha256"]:
+        client = common["benchmark"]["env"]
+        archived_client = archived["benchmark"]["env"]
+        previous = archived_client.get("PYTHONPATH")
+        expected = f"{PROFILE_ROOT}/{CLIENT_BOOTSTRAP}" + (f":{previous}" if previous else "")
+        if client.pop(SENDS_ENV) != SENDS_DIR or client.pop("PYTHONPATH") != expected:
+            raise ValueError("unexpected AgentX HTTP capture bootstrap")
+        if "PYTHONPATH" in archived_client:
+            client["PYTHONPATH"] = archived_client["PYTHONPATH"]
     if common["model"].pop("hf_snapshot_path") != SNAPSHOT:
         raise ValueError("the model snapshot is not pinned to the archived revision")
     if common["slurm"].pop("time_limit") != ARM_TIME_LIMIT:
@@ -131,6 +167,7 @@ def main():
     parser.add_argument("--mounted-packet", type=PurePosixPath, required=True)
     parser.add_argument("--pythonpath-tail", default="")
     parser.add_argument("--offer-plan", type=Path, help="fixed-arrival offer ledger for a matched-workload claim")
+    parser.add_argument("--capture-sends", action="store_true", help="record native HTTP sends without a fixed-plan verdict")
     args = parser.parse_args()
     prepare(args)
     print(json.dumps(check_recipes(args.output, args.baseline), sort_keys=True))

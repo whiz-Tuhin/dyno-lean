@@ -997,8 +997,10 @@ def snapshot(state: Path) -> dict:
             archived_baseline = verifier["archivedBaseline"]
             method = ("both chronological orders required" if verifier.get("balancedOrderQualification")
                       else "four-arm checker exercised with synthetic controls")
-            if verifier.get("fixedOfferQualification"):
+            if fixed := verifier.get("fixedOfferQualification"):
                 method += " · fixed HTTP sends required · changed workload rejected in fixture"
+                if loopback := fixed.get("loopbackTransportQualification"):
+                    method += f" · {loopback['accepted']['matchedOffers']} real loopback sends matched client and server"
             hardware_checks.append({
                 "title": "GLM c640 Lean serving comparator",
                 "status": f"{archived_baseline['profiledRequests']:,} archived baseline requests reconciled · {method}",

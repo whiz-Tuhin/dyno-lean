@@ -43,6 +43,31 @@
     "declaredWorkloadDigestAlone": "inconclusive",
     "lateSendRejected": true,
     "liveMatchedServingRuns": 0,
+    "loopbackTransportQualification": {
+      "accepted": {
+        "matchedOffers": 24,
+        "maxSendDeviationNs": 6028813,
+        "planSha256": "2b6cf3e31b6c4966e75d820bd4df17a6992f9952a96e6a47d3f63f86fa550cb6",
+        "sendReceiptSha256": "b028de0dc89dc7afc920b9a6e6a56f39ffb2728fb5552e122ad25a82871e2c97",
+        "sendToleranceNs": 10000000
+      },
+      "agentxVersion": "1.0.14",
+      "aiohttpVersion": "3.13.5",
+      "captureSourceSha256": "c9492e70d080f342b745cf9711bdf1dcf61dcd602633df0a45bc9f22c67013ca",
+      "changedSendRejected": true,
+      "clientAndPeerDigestsMatched": true,
+      "clusterPreflight": "pending",
+      "localSrtRenders": {
+        "overlap-first": "fd87dbd034ca75aa8f3a12c98229a3b206033ee5e4817648ae148e493be123d5",
+        "overlap-repeat": "ff7fea2fd7255c48693c91e78da950682755083fc3bc2818d70c916ca7aab0d6",
+        "serial-after": "c962e0a5f832000565570ae505d60456ce0dc83b68b24f00b89c7468f6e8b4f1",
+        "serial-before": "0578179ecce455e275b041f75ebf3ac2038b08308128bbf37eb869048260a35d"
+      },
+      "profileSends": 20,
+      "scope": "pinned AgentX HTTP client and synthetic single-turn plan against a local HTTP server",
+      "startupCaptureActivated": true,
+      "warmupSends": 4
+    },
     "matchedFixtureOffers": 100,
     "mismatchedHttpRequestIdRejected": true,
     "nativeSendCaptureQualified": false,

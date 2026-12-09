@@ -1,11 +1,15 @@
 """Validate observed HTTP sends against a sealed GLM fixed-arrival workload."""
 
+import argparse
 from hashlib import sha256
 import json
+from pathlib import Path
 import re
 from zipfile import ZipFile
 
+from dynosim.capture import json_bytes
 from .audit_glm_c640 import PROFILE
+from .glm_agentx_send_capture import KIND as JOURNAL_KIND
 
 
 PLAN_FILE = "fixed-offers.json"
@@ -32,6 +36,52 @@ def read_plan(raw):
     if not any(phase == "profiling" for phase, _, _ in offers.values()):
         raise ValueError("the offer plan needs at least one measured request")
     return sha256(raw).hexdigest(), tolerance, offers
+
+
+def sealed_plan(packet, manifest):
+    digest = manifest.get("fileSha256", {}).get(PLAN_FILE)
+    if digest is None:
+        return None
+    plan = read_plan((packet / PLAN_FILE).read_bytes())
+    if plan[0] != digest:
+        raise ValueError("the fixed-offer plan differs from the sealed packet")
+    return plan
+
+
+def profile_metadata(client):
+    with ZipFile(client) as archive, archive.open(PROFILE) as profile:
+        for line in profile:
+            yield json.loads(line)["metadata"]
+
+
+def normalize_journals(plan, journals, client, job_id, schedule_origin_ns):
+    """Join each captured body to the one-turn Mooncake session used as its logical offer ID."""
+    plan_digest, _, offers = plan
+    request_to_offer = {}
+    for meta in profile_metadata(client):
+        offer_id, request_id = meta["conversation_id"], meta["x_request_id"]
+        if (meta["turn_index"] != 0 or offer_id not in offers or request_id in request_to_offer
+                or offers[offer_id][0] != meta["benchmark_phase"]):
+            raise ValueError("the native profile differs from the sealed single-turn offer identities")
+        request_to_offer[request_id] = offer_id
+
+    sends = []
+    seen = set()
+    for path in sorted(journals.glob("*.jsonl")):
+        with path.open("rb") as stream:
+            for line in stream:
+                row = json.loads(line)
+                request_id = row["requestId"]
+                offer_id = request_to_offer.pop(request_id, None)
+                if row["kind"] != JOURNAL_KIND or row["jobId"] != job_id or offer_id is None or offer_id in seen:
+                    raise ValueError("HTTP journal has a stale, duplicate, or unprofiled send")
+                seen.add(offer_id)
+                sends.append({"offerId": offer_id, "requestId": request_id,
+                              "sentUnixNs": row["sentUnixNs"], "bodySha256": row["bodySha256"]})
+    if request_to_offer or seen != offers.keys():
+        raise ValueError("HTTP journals and the native profile do not cover all sealed offers")
+    return {"schemaVersion": 1, "kind": "glm-observed-http-sends", "jobId": job_id, "planSha256": plan_digest,
+            "scheduleOriginUnixNs": schedule_origin_ns, "sends": sorted(sends, key=lambda row: row["offerId"])}
 
 
 def check_sends(plan, raw, client, job, allocation):
@@ -68,15 +118,28 @@ def check_sends(plan, raw, client, job, allocation):
     if witnessed != offers.keys():
         raise ValueError("observed HTTP sends omit sealed offers")
 
-    with ZipFile(client) as archive, archive.open(PROFILE) as profile:
-        for line in profile:
-            meta = json.loads(line)["metadata"]
-            observation = sent_by_request.pop(meta["x_request_id"], None)
-            began = meta.get("request_start_ns")
-            if (observation is None or meta["benchmark_phase"] != observation[0]
-                    or type(began) is not int or not start <= began <= observation[1]):
-                raise ValueError("HTTP sends do not join one-to-one to the native profile, phase and client clock")
+    for meta in profile_metadata(client):
+        observation = sent_by_request.pop(meta["x_request_id"], None)
+        began = meta.get("request_start_ns")
+        if (observation is None or meta["benchmark_phase"] != observation[0]
+                or type(began) is not int or not start <= began <= observation[1]):
+            raise ValueError("HTTP sends do not join one-to-one to the native profile, phase and client clock")
     if sent_by_request:
         raise ValueError("the native profile omits observed HTTP sends")
     return {"planSha256": plan_digest, "sendReceiptSha256": sha256(raw).hexdigest(), "matchedOffers": len(witnessed),
             "sendToleranceNs": tolerance, "maxSendDeviationNs": max_deviation}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("packet", "journals", "client", "output"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--job-id", required=True)
+    parser.add_argument("--schedule-origin-ns", type=int, required=True)
+    args = parser.parse_args()
+    manifest = json.loads((args.packet / "packet.json").read_bytes())
+    plan = sealed_plan(args.packet, manifest)
+    if plan is None:
+        raise ValueError("the packet needs a sealed fixed-offer plan")
+    receipt = normalize_journals(plan, args.journals, args.client, args.job_id, args.schedule_origin_ns)
+    args.output.write_bytes(json_bytes(receipt))

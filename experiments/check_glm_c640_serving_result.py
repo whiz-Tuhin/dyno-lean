@@ -15,7 +15,7 @@ from dynosim.capture import json_bytes, sha256
 from .audit_glm_c640 import PROFILE, PROFILE_WINDOW, load_one, sha256 as file_sha256
 from .check_glm_c640_overlap import qualify
 from .check_glm_pair_witness import LEAN
-from .glm_fixed_offers import PLAN_FILE, SEND_FILE, check_sends, read_plan
+from .glm_fixed_offers import SEND_FILE, check_sends, sealed_plan
 from .prepare_glm_c640_overlap import MODES
 
 
@@ -144,10 +144,7 @@ def normalize_arm(packet, phase, directory, slo, window_path, *, lean=LEAN):
                 "evaluationSuiteSha256": require_digest(evaluation["suiteSha256"]),
                 "runtimeIdentity": identity["runtimeIdentity"], "stack": expected, "dataset": benchmark["dataset"]}
     offer_match = None
-    if plan_digest := planned.get("fileSha256", {}).get(PLAN_FILE):
-        plan = read_plan((packet / PLAN_FILE).read_bytes())
-        if plan[0] != plan_digest:
-            raise ValueError("the fixed-offer plan differs from the sealed packet")
+    if plan := sealed_plan(packet, planned):
         offer_match = check_sends(plan, (directory / SEND_FILE).read_bytes(), client, job,
                                   (nanos(allocated, "s"), nanos(released, "s")))
     return {
