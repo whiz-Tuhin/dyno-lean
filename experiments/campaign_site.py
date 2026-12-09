@@ -1053,6 +1053,20 @@ def snapshot(state: Path) -> dict:
             hardware_checks.append({"title": "GLM graph launch-stream identity on Rubin", "status": status,
                                     "cluster": "Rhea", "collection": collection, **graph_job,
                                     **recorded_receipt(receipt)})
+        ordering_track = "glm-rubin-executor-ordering-canary"
+        if ordering_job := cluster_job(state, f"{ordering_track}.json"):
+            receipt = f"{ordering_track}-{ordering_job['jobId']}.json"
+            status = f"Rhea {ordering_job['state']} · checking executor wait ownership"
+            collection = "pending"
+            if checked := read(campaign_dashboard.RESULTS / receipt):
+                if checked.get("leanVerdict", {}).get("reason") == "prefill_gpu_timing_checked":
+                    collection = "native Rubin CUDA diagnostic"
+                    counts = checked["creditedByControl"]
+                    status = (f"{counts.get('matching', 0)} waits before their own forward linked · "
+                              f"{counts.get('other-stream', 0) + counts.get('different-forward', 0)} decoy waits credited")
+            hardware_checks.append({"title": "GLM waits issued before the sampled forward", "status": status,
+                                    "cluster": "Rhea", "collection": collection, **ordering_job,
+                                    **recorded_receipt(receipt)})
         if rehearsal := read(campaign_dashboard.RESULTS / attribution):
             fixture = "collector checked on simulated rank events"
             if rehearsal.get("deviceTimingQualification"):

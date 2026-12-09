@@ -86,8 +86,25 @@ def workspace(executor, candidates, admitted, generation):
          candidates=contexts, admitted=[int(req.request_id) for req in admitted])
 
 
+def forward_marker(executor):
+    return f"{NS_RANGE}/{SCOPE}/{os.getpid()}/{executor.global_rank}/{executor.iter_counter}/{monotonic_ns()}"
+
+
 @contextmanager
-def forward(executor, batch):
+def executor_ordering_wait(executor, batch):
+    if not GRAPH_LAUNCH_STREAMS or not context_rows(batch):
+        yield None
+        return
+    from torch.cuda import nvtx
+    from tensorrt_llm.dyno_lean_glm_graph_launch_marker import ORDERING_WAIT_PREFIX
+
+    marker = forward_marker(executor)
+    with nvtx.range(ORDERING_WAIT_PREFIX + marker):
+        yield marker
+
+
+@contextmanager
+def forward(executor, batch, ordering_marker=None):
     rows = context_rows(batch)
     sampled_workspace = bool(batch.context_requests) and workspace_sample(executor)
     if not rows and not sampled_workspace:
@@ -105,7 +122,7 @@ def forward(executor, batch):
     if NVTX:
         from torch.cuda import nvtx
 
-        marker = f"{NS_RANGE}/{SCOPE}/{os.getpid()}/{executor.global_rank}/{executor.iter_counter}/{monotonic_ns()}"
+        marker = ordering_marker or forward_marker(executor)
         enclosing = nvtx.range(marker)
     if GRAPH_LAUNCH_STREAMS:
         import torch

@@ -277,6 +277,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm53-c640-serving-trace-tail.json",
         "glm-c640-rubin-nsys-canary-275359.json",
         "glm-c640-rubin-graph-stream-canary-275456.json",
+        "glm-rubin-executor-ordering-canary-275630.json",
         "scala-rhea-numa-272606.json",
         "glm-prefill-pool-timing-qualification.json",
         "glm-prefill-nsys-qualification.json",
@@ -841,6 +842,10 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-pair-witness-qualification":
         summary.update(scope=record["measurementScope"], stagedReadback=record["stagedReadback"],
                        readbackFixture=record["readbackFixture"], liveMatchedServingRuns=0)
+    if record.get("kind") == "glm-executor-ordering-canary":
+        summary.update(slurmJobId=record["slurmJobId"], creditedByControl=record["creditedByControl"],
+                       checkedForwardMarkers=record["leanVerdict"]["details"]["checkedForwardMarkers"],
+                       nativeGlmServingCaptures=record["nativeGlmServingCaptures"])
     if record.get("kind") == "glm-c640-prefill-attribution-qualification":
         summary.update(scope=record["measurementScope"], archiveAttemptBindings=record["archiveAttemptBindings"],
                        checkedNativeServingCaptures=record["checkedNativeServingCaptures"],

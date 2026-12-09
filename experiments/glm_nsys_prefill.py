@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import re
 import sqlite3
 
-from .glm_graph_launch_marker import GRAPH_STREAM_PREFIX
+from .glm_graph_launch_marker import GRAPH_STREAM_PREFIX, ORDERING_WAIT_PREFIX
 
 
 PREFIX = "dyno_lean.glm_prefill/"
@@ -126,6 +126,7 @@ class Timeline:
             self.by_thread[call.thread].append(call)
             self.by_correlation[key].append(call)
         self.api_starts = {}
+        self.graph_launch_stream_markers = graph_launch_stream_markers
         for thread, calls in self.by_thread.items():
             calls.sort(key=lambda row: row.start)
             self.api_starts[thread] = [row.start for row in calls]
@@ -150,13 +151,20 @@ class Timeline:
                 self.kernels[key].append(Kernel(start, end, device, context, pid >> 24, stream_id, name, graph_id, graph_node))
         self.predecessors = self.read_stream_predecessors(db) if "streamId" in columns else {}
         self.consumer_symbols = frozenset(consumer_symbols)
-        self.graph_launches, self.event_waits = {}, {}
+        self.graph_launches, self.event_waits, self.event_wait_starts = {}, {}, {}
         self.stream_marks, self.stream_mark_starts = {}, {}
+        self.ordering_marks = defaultdict(list)
         if self.consumer_symbols:
             self.graph_launches = self.read_graph_launches(db, tables, needed)
             self.event_waits = self.read_event_waits(db, tables, self.by_thread)
+            for key, waits in self.event_waits.items():
+                waits.sort(key=lambda row: row[0])
+                self.event_wait_starts[key] = [row[0] for row in waits]
             if graph_launch_stream_markers:
                 self.read_graph_stream_markers(db)
+                for mark in ranges(db, ORDERING_WAIT_PREFIX):
+                    if mark.thread in self.by_thread:
+                        self.ordering_marks[mark.text.removeprefix(ORDERING_WAIT_PREFIX)].append(mark)
 
     @staticmethod
     def read_graph_launches(db, tables, needed):
@@ -236,7 +244,7 @@ class Timeline:
                 "nodeContextId": kernel.context, "streamId": stream}
 
     def external_event_wait(self, kernel, call, *, forward, stream_marker):
-        earliest_wait = forward.start if stream_marker is not None else 0
+        earliest_wait = forward.start if call.graph and self.graph_launch_stream_markers else 0
         if call.graph:
             candidates = self.graph_launches.get(api_key(call), ())
             if not candidates and stream_marker is not None:
@@ -250,13 +258,30 @@ class Timeline:
                 return None
         else:
             stream, start = kernel.stream, kernel.start
-        waits = self.event_waits.get((call.thread, kernel.device, kernel.context, stream), ())
-        valid = [row for row in waits if earliest_wait <= row[0] and row[1] <= call.start and row[2] <= start]
+        key = call.thread, kernel.device, kernel.context, stream
+        waits, starts = self.event_waits.get(key, ()), self.event_wait_starts.get(key, ())
+        within_forward = waits[bisect_left(starts, earliest_wait):bisect_left(starts, call.start)]
+        valid = [(row, None) for row in within_forward if row[1] <= call.start and row[2] <= start]
+        if stream_marker is not None:
+            marks = self.ordering_marks.get(forward.text, ())
+            if len(marks) == 1:
+                mark = marks[0]
+                if (mark.thread == call.thread and mark.end_thread in (None, 0, call.thread)
+                        and 0 <= mark.start < mark.end <= forward.start):
+                    inside = waits[bisect_left(starts, mark.start):bisect_left(starts, mark.end)]
+                    marked = [row for row in inside if row[1] <= mark.end]
+                    if len(marked) == 1 and marked[0][2] <= start:
+                        valid.append((marked[0], mark))
         if valid:
-            wait_start, wait_end, ready, source_stream, event, sync = max(valid, key=lambda row: row[2])
+            wait, ordering_mark = max(valid, key=lambda pair: pair[0][2])
+            wait_start, wait_end, ready, source_stream, event, sync = wait
             return {"enqueueEndNs": wait_end, "readyNs": ready, "sourceStream": source_stream,
                     "launchStream": stream, "eventId": event, "eventSyncId": sync,
-                    **({"enqueueStartNs": wait_start} if stream_marker is not None else {})}
+                    **({"enqueueStartNs": wait_start} if stream_marker is not None else {}),
+                    **({"orderingWaitMarker": {"startNs": ordering_mark.start, "endNs": ordering_mark.end,
+                                               "threadId": ordering_mark.thread,
+                                               "forwardMarkerId": ordering_mark.text.removeprefix(ORDERING_WAIT_PREFIX)}}
+                       if ordering_mark is not None else {})}
 
     @staticmethod
     def stream_key(kernel):
@@ -351,10 +376,12 @@ class Timeline:
             if call.graph and not (kernel.graph and kernel.graph_node and kernel.graph > 0 and kernel.graph_node > 0):
                 return None, "missing_kv_reader_graph_identity"
             stream_marker = self.graph_stream_marker(marker, kernel, call) if call.graph else None
+            event = self.external_event_wait(kernel, call, forward=marker, stream_marker=stream_marker)
             result["kvReader"] = {"symbol": kernel.symbol, "graphId": kernel.graph if call.graph else None,
                                   "graphNodeId": kernel.graph_node if call.graph else None,
-                                  "externalEvent": self.external_event_wait(kernel, call, forward=marker,
-                                                                            stream_marker=stream_marker)}
+                                  "externalEvent": event}
+            if event and "orderingWaitMarker" in event:
+                result.update(forwardMarkerId=marker.text, profilerThreadId=marker.thread)
             if stream_marker is not None:
                 result["kvReader"]["launchStreamMarker"] = stream_marker
         return result, "joined"

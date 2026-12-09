@@ -14,10 +14,12 @@ from experiments.check_glm_c640_prefill_attribution import (
     prefill_capture_sessions,
 )
 from experiments.check_glm_pair_witness import LEAN
-from experiments.check_glm_prefill_trace import MARKER, join
+from experiments.check_glm_prefill_trace import MARKER, join, verify
 from experiments.glm_c640_profile_window import NS, check_profile_window
 from experiments.glm_c640_tail_coverage import crossing_window, maximum_intersections
-from experiments.glm_graph_launch_marker import GRAPH_STREAM_PREFIX, TORCH_CANARY_VERSION, mark_graph_replays
+from experiments.glm_graph_launch_marker import (
+    GRAPH_STREAM_PREFIX, ORDERING_WAIT_PREFIX, TORCH_CANARY_VERSION, mark_graph_replays,
+)
 from experiments.glm_nsys_prefill import PREFIX, Timeline, collect_by_marker, ranges
 from experiments.glm_phase_profile_control import checked_window
 from experiments.qualify_glm_kv_reader import MARKER as GRAPH_FIXTURE_MARKER, SYMBOL as GRAPH_FIXTURE_SYMBOL
@@ -322,6 +324,55 @@ class GlmPrefillAttributionTest(unittest.TestCase):
                 self.assertIsNone(read()["externalEvent"])
                 db.execute("INSERT INTO NVTX_EVENTS SELECT * FROM NVTX_EVENTS WHERE start=1004")
                 self.assertNotIn("launchStreamMarker", read())
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_only_the_wait_marked_for_this_forward_can_precede_the_forward_range(self):
+        with TemporaryDirectory() as directory:
+            profile = Path(directory) / "ordering-wait.sqlite"
+            write_reader_fixture(profile)
+            with closing(sqlite3.connect(profile)) as db, db:
+                db.executescript("""
+                    UPDATE CUPTI_ACTIVITY_KIND_RUNTIME SET end=998 WHERE correlationId=91;
+                    INSERT INTO CUPTI_ACTIVITY_KIND_RUNTIME VALUES (989,990,(71<<24)|13,92,22,0);
+                    INSERT INTO CUPTI_ACTIVITY_KIND_SYNCHRONIZATION VALUES (71<<24,92,0,1,7,44,74);
+                    INSERT INTO CUPTI_ACTIVITY_KIND_CUDA_EVENT VALUES (71<<24,0,1,3,44,74,1029);
+                """)
+                db.executemany("INSERT INTO NVTX_EVENTS VALUES (?,NULL,?,?,(71<<24)|13,(71<<24)|13,59)", [
+                    (GRAPH_STREAM_PREFIX + "1/7", 1004, 1024),
+                    (ORDERING_WAIT_PREFIX + GRAPH_FIXTURE_MARKER, 995, 999),
+                    (ORDERING_WAIT_PREFIX + GRAPH_FIXTURE_MARKER + "/prior", 988, 991),
+                ])
+                marker, = ranges(db, GRAPH_FIXTURE_MARKER)
+
+                def read():
+                    timeline = Timeline(db, consumer_symbols={GRAPH_FIXTURE_SYMBOL}, markers=[marker],
+                                        graph_launch_stream_markers=True)
+                    row, reason = timeline.first_kernel(marker, consumer=True)
+                    self.assertEqual(reason, "joined")
+                    return row
+
+                row = read()
+                event = row["kvReader"]["externalEvent"]
+                self.assertEqual(event["eventSyncId"], 43)
+                self.assertEqual(event["orderingWaitMarker"], {"startNs": 995, "endNs": 999,
+                                 "threadId": marker.thread, "forwardMarkerId": marker.text})
+                verify(LEAN, [row], kind="prefill-gpu-timing")
+                row["forwardMarkerId"] += "/wrong-forward"
+                verify(LEAN, [row], "rejected", kind="prefill-gpu-timing")
+                row["forwardMarkerId"] = marker.text
+                del event["orderingWaitMarker"]
+                verify(LEAN, [row], "rejected", kind="prefill-gpu-timing")
+
+                db.execute("UPDATE CUPTI_ACTIVITY_KIND_SYNCHRONIZATION SET streamId=6 WHERE correlationId=91")
+                self.assertIsNone(read()["kvReader"]["externalEvent"])
+                db.execute("UPDATE CUPTI_ACTIVITY_KIND_SYNCHRONIZATION SET streamId=7 WHERE correlationId=91")
+                db.execute("UPDATE NVTX_EVENTS SET endGlobalTid=(71<<24)|19 WHERE start=995")
+                self.assertIsNone(read()["kvReader"]["externalEvent"])
+                db.execute("UPDATE NVTX_EVENTS SET endGlobalTid=(71<<24)|13 WHERE start=995")
+                db.execute("INSERT INTO NVTX_EVENTS SELECT * FROM NVTX_EVENTS WHERE start=995")
+                self.assertIsNone(read()["kvReader"]["externalEvent"])
+                db.execute("DELETE FROM NVTX_EVENTS WHERE start=1004")
+                self.assertIsNone(read()["kvReader"]["externalEvent"])
 
     def test_graph_replay_hooks_leave_no_range_or_registration_after_a_sampled_forward(self):
         hooks, events = {}, []

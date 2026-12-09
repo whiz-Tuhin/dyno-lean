@@ -28,9 +28,16 @@ structure PeerReads where
   groups : List PeerGroup
   deriving FromJson
 
-structure KernelInterval where
+structure TraceInterval where
   startNs : Nat
   endNs : Nat
+  deriving FromJson
+
+structure OrderingWaitMarker where
+  startNs : Nat
+  endNs : Nat
+  forwardMarkerId : String
+  threadId : Nat
   deriving FromJson
 
 structure ExternalEventWait where
@@ -41,6 +48,7 @@ structure ExternalEventWait where
   launchStream : Nat
   eventId : Nat
   eventSyncId : Nat
+  orderingWaitMarker : Option OrderingWaitMarker := none
   deriving FromJson
 
 structure GraphLaunchStreamMarker where
@@ -68,8 +76,10 @@ structure GpuRow where
   kernelStartNs : Nat
   kernelEndNs : Nat
   graphLaunch : Bool
-  sameStreamPredecessor : Option KernelInterval := none
+  sameStreamPredecessor : Option TraceInterval := none
   kvReader : Option KvReader := none
+  forwardMarkerId : Option String := none
+  profilerThreadId : Option Nat := none
   deriving FromJson
 
 def GpuRow.valid (r : GpuRow) : Bool :=
@@ -87,9 +97,15 @@ def GpuRow.valid (r : GpuRow) : Bool :=
         r.apiEndNs ≤ marker.endNs && marker.endNs ≤ r.markerEndNs &&
         reader.externalEvent.all (fun event =>
           event.launchStream == marker.streamId && event.enqueueStartNs.any (fun start =>
-            r.markerStartNs ≤ start && start ≤ event.enqueueEndNs))) &&
+            start < event.enqueueEndNs && (match event.orderingWaitMarker with
+            | none => r.markerStartNs ≤ start
+            | some ordering => ordering.startNs ≤ start && event.enqueueEndNs ≤ ordering.endNs &&
+                ordering.endNs ≤ r.markerStartNs && !ordering.forwardMarkerId.isEmpty &&
+                r.forwardMarkerId == some ordering.forwardMarkerId && 0 < ordering.threadId &&
+                r.profilerThreadId == some ordering.threadId)))) &&
       reader.externalEvent.all (fun event =>
         event.eventSyncId > 0 && event.sourceStream != event.launchStream &&
+        (event.orderingWaitMarker.isNone || reader.launchStreamMarker.isSome) &&
         event.enqueueEndNs ≤ r.apiStartNs && 0 < event.readyNs && event.readyNs ≤ r.kernelStartNs)
 
 structure AnchoredGpuIssue where

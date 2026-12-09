@@ -1,0 +1,238 @@
+{
+  "cases": [
+    {
+      "control": "matching",
+      "credited": true,
+      "kernelStartNs": 124955028,
+      "waitReadyNs": 124953748,
+      "waitStream": 20
+    },
+    {
+      "control": "other-stream",
+      "credited": false,
+      "kernelStartNs": 125105782,
+      "waitReadyNs": 137405500,
+      "waitStream": 24
+    },
+    {
+      "control": "different-forward",
+      "credited": false,
+      "kernelStartNs": 149841732,
+      "waitReadyNs": 149840516,
+      "waitStream": 20
+    },
+    {
+      "control": "matching",
+      "credited": true,
+      "kernelStartNs": 162274988,
+      "waitReadyNs": 162273740,
+      "waitStream": 20
+    },
+    {
+      "control": "other-stream",
+      "credited": false,
+      "kernelStartNs": 162352364,
+      "waitReadyNs": 174703923,
+      "waitStream": 24
+    },
+    {
+      "control": "different-forward",
+      "credited": false,
+      "kernelStartNs": 187136571,
+      "waitReadyNs": 187135035,
+      "waitStream": 20
+    },
+    {
+      "control": "matching",
+      "credited": true,
+      "kernelStartNs": 199621059,
+      "waitReadyNs": 199619523,
+      "waitStream": 20
+    },
+    {
+      "control": "other-stream",
+      "credited": false,
+      "kernelStartNs": 199735332,
+      "waitReadyNs": 212065355,
+      "waitStream": 24
+    },
+    {
+      "control": "different-forward",
+      "credited": false,
+      "kernelStartNs": 224499250,
+      "waitReadyNs": 224498002,
+      "waitStream": 20
+    },
+    {
+      "control": "matching",
+      "credited": true,
+      "kernelStartNs": 236931770,
+      "waitReadyNs": 236930522,
+      "waitStream": 20
+    },
+    {
+      "control": "other-stream",
+      "credited": false,
+      "kernelStartNs": 237000827,
+      "waitReadyNs": 249359618,
+      "waitStream": 24
+    },
+    {
+      "control": "different-forward",
+      "credited": false,
+      "kernelStartNs": 261790665,
+      "waitReadyNs": 261789417,
+      "waitStream": 20
+    },
+    {
+      "control": "matching",
+      "credited": true,
+      "kernelStartNs": 274222705,
+      "waitReadyNs": 274221489,
+      "waitStream": 20
+    },
+    {
+      "control": "other-stream",
+      "credited": false,
+      "kernelStartNs": 274290482,
+      "waitReadyNs": 286650392,
+      "waitStream": 24
+    },
+    {
+      "control": "different-forward",
+      "credited": false,
+      "kernelStartNs": 299080800,
+      "waitReadyNs": 299079552,
+      "waitStream": 20
+    },
+    {
+      "control": "matching",
+      "credited": true,
+      "kernelStartNs": 311510568,
+      "waitReadyNs": 311509352,
+      "waitStream": 20
+    },
+    {
+      "control": "other-stream",
+      "credited": false,
+      "kernelStartNs": 311576424,
+      "waitReadyNs": 323938799,
+      "waitStream": 24
+    },
+    {
+      "control": "different-forward",
+      "credited": false,
+      "kernelStartNs": 336370231,
+      "waitReadyNs": 336369015,
+      "waitStream": 20
+    },
+    {
+      "control": "matching",
+      "credited": true,
+      "kernelStartNs": 348801439,
+      "waitReadyNs": 348800223,
+      "waitStream": 20
+    },
+    {
+      "control": "other-stream",
+      "credited": false,
+      "kernelStartNs": 348868543,
+      "waitReadyNs": 361229958,
+      "waitStream": 24
+    },
+    {
+      "control": "different-forward",
+      "credited": false,
+      "kernelStartNs": 373661774,
+      "waitReadyNs": 373660558,
+      "waitStream": 20
+    },
+    {
+      "control": "matching",
+      "credited": true,
+      "kernelStartNs": 386093109,
+      "waitReadyNs": 386091861,
+      "waitStream": 20
+    },
+    {
+      "control": "other-stream",
+      "credited": false,
+      "kernelStartNs": 386159638,
+      "waitReadyNs": 398521565,
+      "waitStream": 24
+    },
+    {
+      "control": "different-forward",
+      "credited": false,
+      "kernelStartNs": 410952773,
+      "waitReadyNs": 410951525,
+      "waitStream": 20
+    }
+  ],
+  "creditedByControl": {
+    "different-forward": 0,
+    "matching": 8,
+    "other-stream": 0
+  },
+  "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
+  "inputManifestSha256": "147f39f084e8dd2713e0a25635d01045e41be5ddf9276b1fa52f8c62bd4bda0c",
+  "kind": "glm-executor-ordering-canary",
+  "leanVerdict": {
+    "details": {
+      "attestedKvReaders": 24,
+      "attestedReaderGraphNodes": 24,
+      "attestedReadersWithObservedExternalEventWait": 8,
+      "checkedForwardMarkers": 24,
+      "firstKernelSpan": {
+        "maxNs": 1216,
+        "p50Ns": 1056,
+        "p90Ns": 1056,
+        "p99Ns": 1216
+      },
+      "graphLaunches": 24,
+      "kernelBeganBeforeApiReturn": 0,
+      "launchCall": {
+        "maxNs": 27685,
+        "p50Ns": 8491,
+        "p90Ns": 9528,
+        "p99Ns": 27685
+      },
+      "launchEntryToKernel": {
+        "maxNs": 12376888,
+        "p50Ns": 12364103,
+        "p90Ns": 12375242,
+        "p99Ns": 12376888
+      },
+      "markerToLaunchEntry": {
+        "maxNs": 65473,
+        "p50Ns": 9398,
+        "p90Ns": 19620,
+        "p99Ns": 65473
+      }
+    },
+    "reason": "prefill_gpu_timing_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "nativeGlmServingCaptures": 0,
+  "nsysVersion": "2026.5.1.161-265138896106v0",
+  "schemaVersion": 1,
+  "scope": "native wait controls on one Rubin GPU in the GLM image",
+  "slurmJobId": "275630",
+  "sqliteSha256": "5436621327399fbfe22e1adef3fbe3302724b2a0fe311b4ee6e14a151d341e16",
+  "streams": {
+    "decoy": [
+      1,
+      24
+    ],
+    "source": [
+      1,
+      16
+    ],
+    "target": [
+      1,
+      20
+    ]
+  }
+}

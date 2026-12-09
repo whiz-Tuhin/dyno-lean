@@ -7,6 +7,7 @@ from threading import get_ident
 
 
 GRAPH_STREAM_PREFIX = "dyno_lean.glm_graph_launch_stream/v1/"
+ORDERING_WAIT_PREFIX = "dyno_lean.glm_executor_ordering_wait/v1/"
 TORCH_CANARY_VERSION = "2.14.0a0+b2c75dd062.nv26.09"
 
 

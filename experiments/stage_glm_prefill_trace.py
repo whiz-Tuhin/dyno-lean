@@ -28,6 +28,11 @@ TRACE_IMPORT = "from tensorrt_llm import dyno_lean_glm_prefill as dyno_trace\n"
 LOGGER = "from tensorrt_llm.logger import logger\n"
 FORWARD = ("                outputs = forward(scheduled_requests, self.resource_manager,\n"
            "                                  new_tensors_device, cache_indirection_buffer)")
+ORDERING_WAIT = ("            if not self._loop_on_execution_stream:\n"
+                 "                self._stream_ordering_events[0].record(current_cuda_stream())\n"
+                 "                self.execution_stream.wait_event(\n"
+                 "                    self._stream_ordering_events[0])\n"
+                 "            self._attach_encoder_output_to_execution_stream(scheduled_requests)")
 SCHEDULED = "        return scheduled_batch, iter_stats"
 WORKSPACE_GATE = ("        scheduled_context_requests = self._cap_context_by_total_kv_len(\n"
                   "            scheduled_context_requests)")
@@ -121,6 +126,17 @@ PATCHES = {
                "                                    peerGroups=peer_groups)\n")),
 }
 
+ORDERING_WAIT_PATCHES = (
+    (ORDERING_WAIT, "            ordering_marker = None\n"
+                    "            if not self._loop_on_execution_stream:\n"
+                    "                self._stream_ordering_events[0].record(current_cuda_stream())\n"
+                    "                with dyno_trace.executor_ordering_wait(self, scheduled_requests) as ordering_marker:\n"
+                    "                    self.execution_stream.wait_event(self._stream_ordering_events[0])\n"
+                    "            self._attach_encoder_output_to_execution_stream(scheduled_requests)"),
+    ("with dyno_trace.forward(self, scheduled_requests):",
+     "with dyno_trace.forward(self, scheduled_requests, ordering_marker):"),
+)
+
 MOVER_SUBMIT = """        t0 = time.perf_counter()
         pending = []
         failed = None
@@ -183,6 +199,8 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
     source_hashes = dict(SOURCES)
     originals = {name: (source / name).read_bytes() for name in source_hashes}
     patches = dict(PATCHES)
+    if graph_launch_streams:
+        patches[EXECUTOR] += ORDERING_WAIT_PATCHES
     if mover is not None:
         source_hashes[MOVER] = MOVER_SHA256
         originals[MOVER] = mover.read_bytes()
