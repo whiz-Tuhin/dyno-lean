@@ -402,13 +402,21 @@ def snapshot(state: Path) -> dict:
     if glm_verdict.get("reason") == "serving_trace_tail_checked":
         details = glm_verdict["details"]
         baseline = details["clientP90Ns"]
+        glm_probe_receipt = "glm-prefill-pool-timing-qualification.json"
+        glm_probe = read(campaign_dashboard.RESULTS / glm_probe_receipt).get("leanVerdict", {})
+        probe_status = (" · prefill KV trace checked in a CPU fixture, GPU capture pending"
+                        if glm_probe.get("reason") == "prefill_pool_timing_checked" else "")
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"
                                            f"{details['profiledRequests']:,} requests joined · {baseline / 1e9:.3f} s p90 · "
                                            f"removing decode admission changes p90 by "
                                            f"{(baseline - details['p90WithoutDecodeAdmissionNs']) / 1e6:.1f} ms · "
-                                           f"prefill engine interval p90 {details['prefillGenerateNs']['p90Ns'] / 1e9:.3f} s"),
+                                           f"prefill engine interval p90 {details['prefillGenerateNs']['p90Ns'] / 1e9:.3f} s"
+                                           f"{probe_status}"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(glm_receipt)})
+        if probe_status:
+            hardware_checks.append({"title": "GLM-5.3 prefill KV trace qualification", "status": probe_status.removeprefix(" · "),
+                                    "state": "COMPLETED", "collection": "checked", **recorded_receipt(glm_probe_receipt)})
     provenance_receipt = "kimi-k31-mooncake-provenance-fixture.json"
     provenance = read(campaign_dashboard.RESULTS / provenance_receipt)
     provenance_verdict = provenance.get("leanVerdict", {})

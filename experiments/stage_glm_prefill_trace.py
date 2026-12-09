@@ -1,0 +1,141 @@
+"""Build the trace-only overlay for the TensorRT-LLM image used in GLM c640."""
+
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+
+from .vllm_nixl_receive_probe import patch_source
+
+
+REVISION = "095d87ef8f5402c8e436749da04f4b0d28d086bd"
+EXECUTOR = "tensorrt_llm/_torch/pyexecutor/py_executor.py"
+ADAPTER = "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py"
+CONNECTOR = "tensorrt_llm/_torch/pyexecutor/connectors/kv_pool/__init__.py"
+GRPC = "tensorrt_llm/grpc/openengine/servicer.py"
+PROBE = "tensorrt_llm/dyno_lean_glm_prefill.py"
+SOURCES = {
+    EXECUTOR: "5d017565f398696f7faae38bfa34092d6938e4f69cb6980d4cf0636ec5d2462c",
+    ADAPTER: "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
+    CONNECTOR: "424a7d3833f87a804ccf2c4abe7f95f102ded57c91cae49737617e196e688238",
+    GRPC: "1068a80fdc7a36a686ffe3746f1c4c4bcd1c7e9569a0bb4169fa43044f2feb7f",
+}
+TRACE_IMPORT = "from tensorrt_llm import dyno_lean_glm_prefill as dyno_trace\n"
+LOGGER = "from tensorrt_llm.logger import logger\n"
+FORWARD = ("                outputs = forward(scheduled_requests, self.resource_manager,\n"
+           "                                  new_tensors_device, cache_indirection_buffer)")
+SCHEDULED = "        return scheduled_batch, iter_stats"
+RPC = "        local_request.bind_engine(result_handle)"
+SLOT_WAIT = "                ready.synchronize()\n                t0 = time.monotonic()"
+POOL_READ = "                nbytes = self._read(grant, dst)"
+POOL_PUBLISH = "                    self._load_done[rid] = failed\n                    s = self._stats"
+POOL_LOOKUP = "        grant = pool.acquire(keys[first:last])"
+
+PATCHES = {
+    GRPC: ((LOGGER, LOGGER + TRACE_IMPORT),
+           (RPC, RPC + "\n        if dyno_trace.ENABLED and format_state.is_context_only:\n"
+                       "            dyno_trace.rpc(request_id, result_handle.request_id, trace_headers)")),
+    CONNECTOR: ((LOGGER, LOGGER + TRACE_IMPORT + "from time import monotonic_ns\n"),
+                (POOL_LOOKUP, "        traced = dyno_trace.selected(int(request.request_id))\n"
+                              "        lookup_started = monotonic_ns() if traced else None\n"
+                              + POOL_LOOKUP + "\n"
+                              "        if traced:\n"
+                              "            dyno_trace.emit('lookup', nativeId=int(request.request_id),\n"
+                              "                            clientId=int(request.py_client_id),\n"
+                              "                            startedNs=lookup_started, timestampNs=monotonic_ns(),\n"
+                              "                            grantedBlocks=int(grant.n) if grant else 0)")),
+    EXECUTOR: ((LOGGER, LOGGER + TRACE_IMPORT),
+               (SCHEDULED, "        if dyno_trace.ENABLED:\n"
+                           "            dyno_trace.scheduled(self, scheduled_batch)\n" + SCHEDULED),
+               (FORWARD, "                if dyno_trace.ENABLED:\n"
+                         "                    with dyno_trace.forward(self, scheduled_requests):\n"
+                         "                        outputs = forward(scheduled_requests, self.resource_manager,\n"
+                         "                                          new_tensors_device, cache_indirection_buffer)\n"
+                         "                else:\n" + "\n".join("    " + line for line in FORWARD.splitlines()))),
+    ADAPTER: (("from ...logger import logger\n", "from ...logger import logger\n" + TRACE_IMPORT),
+              ("    def load_finished(self, started_ids):\n"
+               "        \"\"\"Requests whose blocks have arrived (or failed to), among the ones the engine parked.\"\"\"\n"
+               "        with self._lock:",
+               "    def load_finished(self, started_ids):\n"
+               "        \"\"\"Requests whose blocks have arrived (or failed to), among the ones the engine parked.\"\"\"\n"
+               "        observed = []\n        with self._lock:"),
+              ("                    self._load_failed.add(rid)\n                out.append(rid)\n        return out",
+               "                    self._load_failed.add(rid)\n"
+               "                if dyno_trace.selected(int(rid)):\n"
+               "                    observed.append((int(rid), failed, time.monotonic_ns()))\n"
+               "                out.append(rid)\n"
+               "        for rid, failed, at in observed:\n"
+               "            dyno_trace.emit('poolPolled', nativeId=rid, rank=mpi_rank(), failed=failed, timestampNs=at)\n"
+               "        return out"),
+              ("            rid, grant, dst, ready, queued_at = job\n            failed, nbytes = False, 0",
+               "            rid, grant, dst, ready, queued_at = job\n"
+               "            traced = dyno_trace.selected(int(rid))\n"
+               "            dequeued = time.monotonic_ns() if traced else None\n"
+               "            slot_ready, read_finished = None, None\n"
+               "            failed, nbytes = False, 0"),
+              (SLOT_WAIT, SLOT_WAIT + "\n                if traced:\n                    slot_ready = time.monotonic_ns()"),
+              (POOL_READ, POOL_READ + "\n                if traced:\n                    read_finished = time.monotonic_ns()"),
+              (POOL_PUBLISH, "                    self._load_done[rid] = failed\n"
+                             "                    published_at = time.monotonic_ns() if traced else None\n"
+                             "                    s = self._stats"),
+              ("                    s.read_max = max(s.read_max, t1 - t0)\n",
+               "                    s.read_max = max(s.read_max, t1 - t0)\n"
+               "                if traced:\n"
+               "                    dyno_trace.emit('poolLoad', nativeId=int(rid), rank=mpi_rank(),\n"
+               "                                    queuedNs=round(queued_at * 1_000_000_000),\n"
+               "                                    dequeuedNs=dequeued, slotReadyNs=slot_ready,\n"
+               "                                    readFinishedNs=read_finished, timestampNs=published_at,\n"
+               "                                    failed=failed, bytes=int(nbytes))\n")),
+}
+
+
+def mirror_package(source, destination, replacements):
+    destination.mkdir()
+    for entry in source.iterdir():
+        if entry.name == "__pycache__":
+            continue
+        target = destination / entry.name
+        under_entry = [parts[1:] for parts in replacements if parts[0] == entry.name]
+        if not under_entry:
+            target.symlink_to(entry.resolve(), target_is_directory=entry.is_dir())
+        elif entry.is_dir():
+            mirror_package(entry, target, under_entry)
+
+
+def stage(source, output, *, shadow_package=False):
+    originals = {name: (source / name).read_bytes() for name in SOURCES}
+    for name, raw in originals.items():
+        if sha256(raw).hexdigest() != SOURCES[name]:
+            raise ValueError(f"{name} does not match the pinned source {REVISION}")
+    files = {name: patch_source(originals[name].decode(), edits, name) for name, edits in PATCHES.items()}
+    files[PROBE] = Path(__file__).with_name("trtllm_glm_prefill_trace.py").read_bytes()
+    for name, raw in files.items():
+        compile(raw, name, "exec")
+    package = source / "tensorrt_llm"
+    if shadow_package and (not (package / "__init__.py").is_file()
+                           or output.resolve().is_relative_to(package.resolve())):
+        raise ValueError("a shadow needs the full installed package and a directory outside that package")
+    output.mkdir(parents=True, exist_ok=False)
+    if shadow_package:
+        mirror_package(package, output / package.name, [Path(name).parts[1:] for name in files])
+    for name, raw in files.items():
+        dest = output / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(raw)
+    manifest = {"sourceRevision": REVISION, "sourceSha256": SOURCES,
+                "overlaySha256": {name: sha256(raw).hexdigest() for name, raw in files.items()}}
+    (output / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    return manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--shadow-package", action="store_true", help="shadow an installed package without modifying it")
+    args = parser.parse_args()
+    print(json.dumps(stage(args.source, args.output, shadow_package=args.shadow_package), sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

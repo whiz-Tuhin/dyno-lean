@@ -1,0 +1,76 @@
+{
+  "events": {
+    "forward": 3,
+    "poolLoad": 3,
+    "poolPolled": 3,
+    "rpc": 3,
+    "scheduled": 3
+  },
+  "expectedRequestsWithoutJoinedLoad": 1,
+  "invertedSlotFenceControl": "invalid_prefill_pool_timing",
+  "joinedRequests": 2,
+  "kind": "glm-prefill-pool-timing-qualification",
+  "leanVerdict": {
+    "details": {
+      "checkedRankLoads": 2,
+      "moverQueue": {
+        "maxNs": 1000000,
+        "p50Ns": 1000000,
+        "p90Ns": 1000000,
+        "p99Ns": 1000000
+      },
+      "pollToSchedule": {
+        "maxNs": 1000000,
+        "p50Ns": 0,
+        "p90Ns": 1000000,
+        "p99Ns": 1000000
+      },
+      "publishToPoll": {
+        "maxNs": 2000000,
+        "p50Ns": 1000000,
+        "p90Ns": 2000000,
+        "p99Ns": 2000000
+      },
+      "read": {
+        "maxNs": 2000000,
+        "p50Ns": 2000000,
+        "p90Ns": 2000000,
+        "p99Ns": 2000000
+      },
+      "readToPublish": {
+        "maxNs": 3000000,
+        "p50Ns": 3000000,
+        "p90Ns": 3000000,
+        "p99Ns": 3000000
+      },
+      "readyAndScheduledToHostForward": {
+        "maxNs": 1000000,
+        "p50Ns": 1000000,
+        "p90Ns": 1000000,
+        "p99Ns": 1000000
+      },
+      "scheduledBeforePoll": 1,
+      "slotFence": {
+        "maxNs": 4000000,
+        "p50Ns": 4000000,
+        "p90Ns": 4000000,
+        "p99Ns": 4000000
+      }
+    },
+    "reason": "prefill_pool_timing_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "nvtxMarkers": 0,
+  "overlayManifestSha256": "809204898f9617d2eb5e174614312dbc7068a9ac9d4269fde73cde0886878e49",
+  "rankLoadCoverage": {
+    "failedOrEmptyRead": 1,
+    "recordedNativeLoads": 3
+  },
+  "schemaVersion": 1,
+  "scope": "pinned pool start, drain and poll methods with CPU stand-ins",
+  "unrelatedLedgerRejected": true,
+  "unrelatedWorkerRejected": true,
+  "wrongForwardRankRejected": true
+}

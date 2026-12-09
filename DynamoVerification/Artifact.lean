@@ -2,6 +2,7 @@ import Lean.Data.Json
 import DynamoVerification.AffinityTail
 import DynamoVerification.ColdPrefillReplay
 import DynamoVerification.PrefillReuseShadow
+import DynamoVerification.PrefillPoolTiming
 import DynamoVerification.DecodeReadiness
 import DynamoVerification.DecodeWaitAudit
 import DynamoVerification.DeviceTimeline
@@ -88,6 +89,18 @@ private def rows (json : Json) (key : String) (decode : Json → Except String �
   let values : Array Json ← field json key
   values.toList.zipIdx.mapM fun (value, index) =>
     (decode value).mapError (fun message => s!"{key}[{index}]: {message}")
+
+def checkPrefillPoolTiming (input : Json) : Verdict :=
+  let decoded : Except String (List PrefillPoolTiming.Row) := do
+    header input "prefill-pool-timing"
+    field input "rows"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok measurements =>
+    if measurements.isEmpty || !(measurements.all PrefillPoolTiming.Row.valid) then
+      ⟨.rejected, "invalid_prefill_pool_timing", [], none⟩
+    else
+      ⟨.accepted, "prefill_pool_timing_checked", PrefillPoolTiming.summarize measurements, none⟩
 
 def checkServingTraceTail (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.Row) := do
