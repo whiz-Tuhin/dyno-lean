@@ -22,6 +22,7 @@ import DynamoVerification.QualityControls
 import DynamoVerification.ResidencyAudit
 import DynamoVerification.ResourceFloor
 import DynamoVerification.PrefillWorkspace
+import DynamoVerification.KvReadDrain
 import DynamoVerification.RouteCalibration
 import DynamoVerification.SessionRouting
 import DynamoVerification.ServingTraceTail
@@ -140,6 +141,18 @@ def checkPrefillWorkspace (input : Json) : Verdict :=
       ⟨.rejected, "prefill_workspace_admission_mismatch", [], none⟩
     else
       ⟨.accepted, "prefill_workspace_policy_checked", PrefillWorkspace.summarize samples, none⟩
+
+def checkKvReadDrain (input : Json) : Verdict :=
+  let decoded : Except String (List KvReadDrain.Event) := do
+    header input "kv-read-drain"
+    field input "rows"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok events =>
+    match KvReadDrain.check events with
+    | none => ⟨.rejected, "invalid_kv_read_lease_or_publication_order", [], none⟩
+    | some state =>
+      ⟨.accepted, "kv_read_drained_before_release", [("submitted", toJson state.submitted.length)], some 1⟩
 
 def checkDecodeWaitAudit (input : Json) : Verdict :=
   let decoded : Except String (String × List DecodeWaitAudit.Row) := do

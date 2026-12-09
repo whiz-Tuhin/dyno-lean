@@ -445,6 +445,14 @@ def snapshot(state: Path) -> dict:
                             "if prefill time halves for long cache-heavy prompts · "
                             f"{low['p90WithoutPrefillNs'] / 1e9:.2f} s "
                             f"even removing all prefill for long low-cache prompts{probe_status}")
+        drain_receipt = "glm-nixl-descriptor-drain-qualification.json"
+        drain = read(campaign_dashboard.RESULTS / drain_receipt).get("cases", {}).get("descriptor-fails", {})
+        if (drain.get("stock", {}).get("leanVerdict", {}).get("status") == "rejected"
+                and drain.get("candidate", {}).get("leanVerdict", {}).get("reason") == "kv_read_drained_before_release"):
+            probe_status += " · KV lease ordering fix checked under injected failure in the CPU fixture"
+            hardware_checks.append({"title": "GLM KV lease ordering under descriptor failure",
+                                    "status": "Candidate drained the outstanding transfer before releasing the lease",
+                                    "state": "COMPLETED", "collection": "checked", **recorded_receipt(drain_receipt)})
         hardware_checks.append({"title": "GLM-5.3 c640 first-token trace audit",
                                 "status": (f"GB300 AgentX job {glm['slurmJobId']} · {details['joinedRequests']:,}/"
                                            f"{details['profiledRequests']:,} requests joined · {baseline / 1e9:.3f} s p90 · "

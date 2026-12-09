@@ -20,6 +20,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-prefill-pool-timing <receipt.json>" ++
   " | dyno-lean check-prefill-gpu-timing <receipt.json>" ++
   " | dyno-lean check-prefill-workspace <receipt.json>" ++
+  " | dyno-lean check-kv-read-drain <receipt.json>" ++
   " | dyno-lean check-scheduler-budget <receipt.json>" ++
   " | dyno-lean check-cold-prefill-replay <receipt.json>" ++
   " | dyno-lean check-prefill-reuse-shadow <receipt.json> | dyno-lean check-decode-peer-registration <receipt.json>" ++
@@ -91,6 +92,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-prefill-pool-timing", path] => return (← readArtifact path).map checkPrefillPoolTiming
   | ["check-prefill-gpu-timing", path] => return (← readArtifact path).map checkPrefillGpuTiming
   | ["check-prefill-workspace", path] => return (← readArtifact path).map checkPrefillWorkspace
+  | ["check-kv-read-drain", path] => return (← readArtifact path).map checkKvReadDrain
   | ["check-decode-peer-registration", path] =>
     return (← readArtifact path).map checkDecodePeerRegistration
   | ["check-device-activity", path] => return (← readArtifact path).map checkDeviceActivity

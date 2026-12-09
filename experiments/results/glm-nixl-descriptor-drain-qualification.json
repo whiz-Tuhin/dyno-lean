@@ -1,0 +1,291 @@
+{
+  "candidateMoverSha256": "f14b24d35aff65baf02b05c6f23227ca80856da3a93d9411298a7b3ce57b9b7e",
+  "cases": {
+    "descriptor-fails": {
+      "candidate": {
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submissionFailed"
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": true
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 1
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      },
+      "stock": {
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submissionFailed"
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": true
+          }
+        ],
+        "leanVerdict": {
+          "details": {},
+          "reason": "invalid_kv_read_lease_or_publication_order",
+          "reward": null,
+          "schemaVersion": 1,
+          "status": "rejected"
+        }
+      }
+    },
+    "submission-fails": {
+      "candidate": {
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submissionFailed"
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": true
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 1
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      },
+      "stock": {
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submissionFailed"
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": true
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 1
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      }
+    },
+    "success": {
+      "candidate": {
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 2
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      },
+      "stock": {
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": false
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 2
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      }
+    },
+    "transfer-fails": {
+      "candidate": {
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": true,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": true
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 2
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      },
+      "stock": {
+        "events": [
+          {
+            "event": "submitted",
+            "transfer": 1
+          },
+          {
+            "event": "submitted",
+            "transfer": 2
+          },
+          {
+            "event": "terminal",
+            "failed": false,
+            "transfer": 1
+          },
+          {
+            "event": "terminal",
+            "failed": true,
+            "transfer": 2
+          },
+          {
+            "event": "leaseReleased"
+          },
+          {
+            "event": "published",
+            "failed": true
+          }
+        ],
+        "leanVerdict": {
+          "details": {
+            "submitted": 2
+          },
+          "reason": "kv_read_drained_before_release",
+          "reward": 1,
+          "schemaVersion": 1,
+          "status": "accepted"
+        }
+      }
+    }
+  },
+  "kind": "glm-nixl-descriptor-drain-qualification",
+  "schemaVersion": 1,
+  "scope": "pinned Python mover and pool methods with a CPU transfer-handle fixture",
+  "stockAdapterSha256": "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
+  "stockMoverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab"
+}

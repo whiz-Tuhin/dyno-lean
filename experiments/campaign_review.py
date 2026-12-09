@@ -58,7 +58,8 @@ REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
     "modelling": ("glm53-c640-serving-trace-tail", "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
-    "kernels": ("glm-prefill-nsys-qualification", "kimi-k31-ranked-worker-scope-validation", "gb300-ranked-dispatch-validation",
+    "kernels": ("glm-nixl-descriptor-drain-qualification", "glm-prefill-nsys-qualification",
+                "kimi-k31-ranked-worker-scope-validation", "gb300-ranked-dispatch-validation",
                 "kimi-k31-ranked-first-decode-validation", "kimi-k31-gb300-decode-wait-audit", "gb300-scoped-device-timeline-validation",
                 collect_sglang_graph_smoke.COMPACT_SERVING_PREFIX + "pair-",
                 collect_sglang_graph_smoke.GRAPH_PADDING_PREFIX + "pair-", collect_early_receive.PREFIX,
@@ -195,6 +196,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-prefill-pool-timing-qualification.json",
         "glm-prefill-nsys-qualification.json",
         "glm-c640-capture-packet-qualification.json",
+        "glm-nixl-descriptor-drain-qualification.json",
         "gb300-scoped-device-timeline-validation.json",
         "deepseek-v41-routing-4095969.json", "deepseek-v41-routing-4096419.json", "deepseek-v41-routing-4096637.json",
         "deepseek-v41-routing-4096993.json",
@@ -330,6 +332,12 @@ def receipt_summary(path: Path) -> dict:
                        matchedServingAndWorkload=record.get("matchedServingAndWorkload"))
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
+    if record.get("kind") == "glm-nixl-descriptor-drain-qualification":
+        summary["scope"] = record["scope"]
+        summary["transferDrainCases"] = {
+            name: {arm: data["leanVerdict"]["reason"] for arm, data in arms.items()}
+            for name, arms in record["cases"].items()
+        }
     if record.get("kind") == "glm53-c640-serving-trace-tail":
         summary["prefillPlacementCoverage"] = record.get("prefillPlacementCoverage")
         summary["longPromptPrefillHeadroom"] = record["leanVerdict"]["details"].get("longPromptPrefillHeadroom")
