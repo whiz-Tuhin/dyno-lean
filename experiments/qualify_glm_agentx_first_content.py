@@ -58,8 +58,8 @@ async def qualify():
                system_message=None, user_context_message=None)
     stock_body = endpoint.format_payload(offer)
 
-    def terminal_request(name, *, changed_stop=False, incomplete=False):
-        record = request(name)
+    def terminal_request(name, *, changed_stop=False, incomplete=False, opt_in=False):
+        record = request(name, opt_in=opt_in)
         record.responses = [
             frame({"reasoning_content": "fixture reasoning"}, 180, token_ids=[8]),
             frame({"content": "fixture output"}, 230, token_ids=[21, 34]),
@@ -128,6 +128,24 @@ async def qualify():
             raise
     else:
         raise ValueError("the journal accepted a stop shape from different HTTP bytes")
+    with TemporaryDirectory(prefix="dyno-agentx-joint-content-") as directory:
+        Parser.parse_request_record, ChatEndpoint.format_payload = native_parser, native_format
+        install(directory, "48819", annotate_tokens=False)
+        joint_outputs = []
+        install_output_parity(joint_outputs.append)
+        try:
+            joint_body = deepcopy(endpoint.format_payload(offer))
+            joint_body["nvext"]["extra_fields"].remove("completion_token_ids")
+            joint_result = await Parser.parse_request_record(reader, terminal_request("joint", opt_in=True))
+            joint_rows = [json.loads(line) for path in Path(directory).glob("*.jsonl") for line in path.read_bytes().splitlines()]
+            if (joint_body != stock_body or joint_result.responses != plain_output.responses
+                    or [row["result"] for row in joint_outputs] != [exact] or len(joint_rows) != 1
+                    or joint_rows[0].get("firstContentTokenIds") != [8]
+                    or not joint_rows[0].get("priorFramesMetadataOnly")):
+                raise ValueError("joint content and output recorders changed an observed request or response")
+        finally:
+            Parser.parse_request_record, ChatEndpoint.format_payload = native_parser, native_format
+            ChatEndpoint._parse_json_response = native_frame
     return {"schemaVersion": 1, "kind": "glm-agentx-first-content-qualification", "nativeSourceSha256": SOURCE_HASHES,
             "nativeParsedResponsesPreserved": True, "usageAndRoleOnlyFramesSkipped": True,
             "reasoningFirstContentNs": first["ttftNs"], "firstNonReasoningOutputNs": first["ttfoNs"],
@@ -136,6 +154,7 @@ async def qualify():
             "diagnosticRequestPreservedStockFields": True,
             "earlierTokenOnlyFrameExcludedFromFirstPosition": True,
             "ambiguousFrameDigestWithheld": True, "missingPayloadDistinguished": True,
+            "jointFirstContentAndCompletionDigestPreserved": True,
             "outputParityQualification": {"tokenCount": exact["completionTokenCount"],
                 "orderedTokenDigest": exact["completionTokenSha256"], "terminalReason": exact["finishReason"],
                 "changedStopDetected": True, "missingStopWithheld": True, "nativeParsedResponsesPreserved": True,

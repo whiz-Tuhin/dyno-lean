@@ -179,6 +179,18 @@ def checkFrontendWireTokens (input : Json) : Verdict :=
     else
       ⟨.rejected, "frontend_wire_projection_or_token_mismatch", [], none⟩
 
+def checkJointHostCeiling (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.JointHostOffer × Nat) := do
+    header input "serving-joint-host-ceiling"
+    return (← field input "offers", ← field input "targetNs")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (offers, target) =>
+    if target == 0 || offers.isEmpty || !offers.all (·.valid) ||
+        (Std.HashSet.ofList (offers.map (·.offerId))).size != offers.length then
+      ⟨.rejected, "invalid_joint_host_ceiling_evidence", [], none⟩
+    else ⟨.accepted, "joint_host_ceiling_checked", ServingTraceTail.jointHostCeiling offers target, none⟩
+
 def checkServingFirstTokenChain (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.FirstTokenChain) := do
     header input "serving-first-token-chain"

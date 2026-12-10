@@ -25,8 +25,8 @@ from .glm_phase_profile_control import seconds_ns
 from .pin_glm_rubin_dataset import WORKLOAD
 from .prepare_glm_c640_capture import (
     ARM_TIME_LIMIT,
-    CLIENT_BOOTSTRAP, FIRST_TOKEN_CHAIN_EVENT_LIMIT, PHASES, PREFILL_HOST_EVENT_LIMIT, checked_sidecar_pair,
-    read_baseline, recipes,
+    CLIENT_BOOTSTRAP, FIRST_TOKEN_CHAIN_EVENT_LIMIT, JOINT_PREFILL_HOST_EVENT_LIMIT, PHASES,
+    PREFILL_HOST_EVENT_LIMIT, checked_sidecar_pair, read_baseline, recipes,
 )
 from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY
 from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, FIRST_TOKEN_ENV, GRPC, PROBE
@@ -103,7 +103,7 @@ def loader_fixture(template, *, first_token=False):
             **({"driftedOpenEngineDependencyRejected": True} if first_token else {})}
 
 
-def check_prefill_host_recorder(packet, configs):
+def check_prefill_host_recorder(packet, configs, *, joint=False):
     readback = {}
     for phase in ("host-trace", "gpu-profile"):
         environment = {name: str(value) for name, value in configs[phase]["roles"]["prefill"]["env"].items()}
@@ -112,11 +112,13 @@ def check_prefill_host_recorder(packet, configs):
             "tensorrt_llm.logger": SimpleNamespace(logger=logger),
         }):
             probe = runpy.run_path(str(packet / "overlay" / PROBE))
-        if not probe["ENABLED"] or not probe["NATIVE_TRANSFERS"] or probe["FIRST_TOKEN"]:
-            raise ValueError("prefill capture changed the observer or enabled the token recorder")
+        if (not probe["ENABLED"] or not probe["NATIVE_TRANSFERS"]
+                or probe["FIRST_TOKEN"] != (joint and phase == "host-trace")):
+            raise ValueError("prefill or token recording is enabled in the wrong role or phase")
         readback[phase] = {"stride": probe["STRIDE"], "eventsPerProcess": probe["EVENT_LIMIT"],
                            "selectedControlIds": sum(probe["selected"](i) for i in range(256)), "nvtx": probe["NVTX"]}
-    if (readback["host-trace"] != {"stride": 1, "eventsPerProcess": PREFILL_HOST_EVENT_LIMIT,
+    host_limit = JOINT_PREFILL_HOST_EVENT_LIMIT if joint else PREFILL_HOST_EVENT_LIMIT
+    if (readback["host-trace"] != {"stride": 1, "eventsPerProcess": host_limit,
                                   "selectedControlIds": 256, "nvtx": False}
             or readback["gpu-profile"]["stride"] != 8 or not readback["gpu-profile"]["nvtx"]
             or not 0 < readback["gpu-profile"]["selectedControlIds"] < 256):
@@ -146,9 +148,13 @@ def qualify(packet, baseline_path, *, source=None):
     chain = manifest.get("firstTokenChainCapture")
     sidecar_pair = manifest.get("firstTokenSidecarPair")
     full_prefill = manifest.get("fullPrefillHostCapture")
-    if full_prefill is not None and (capture_first_token or not observe_transfers or full_prefill != {
-            "stride": 1, "eventsPerProcess": PREFILL_HOST_EVENT_LIMIT}):
-        raise ValueError("full prefill host capture must have its sealed event budget and remain separate from token capture")
+    joint = full_prefill is not None and capture_first_token
+    host_limit = JOINT_PREFILL_HOST_EVENT_LIMIT if joint else PREFILL_HOST_EVENT_LIMIT
+    if full_prefill is not None and (not observe_transfers or full_prefill != {
+            "stride": 1, "eventsPerProcess": host_limit}):
+        raise ValueError("full prefill host capture must use the sealed event budget and native transfer observations")
+    if joint and (chain is None or sidecar_pair is None or not capture_output_parity):
+        raise ValueError("joint host capture needs the complete token chain, matched sidecars and exact-output parity")
     if chain is not None and (not capture_first_token or not capture_first_content or chain != {
             "httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1,
             "eventsPerProcess": FIRST_TOKEN_CHAIN_EVENT_LIMIT}):
@@ -216,7 +222,8 @@ def qualify(packet, baseline_path, *, source=None):
             **({"httpCaptureArms": list(PHASES)} if capture_sends else {}),
             **({"outputParityArms": list(PHASES), "workload": WORKLOAD} if capture_output_parity else {}),
             **({"firstTokenChainCapture": chain} if chain is not None else {}),
-            **({"fullPrefillHostCapture": check_prefill_host_recorder(packet, configs)} if full_prefill is not None else {}),
+            **({"fullPrefillHostCapture": check_prefill_host_recorder(packet, configs, joint=joint)}
+               if full_prefill is not None else {}),
             "profileDurationSecs": duration, "loader": loader_fixture(template, first_token=capture_first_token),
             **window_check, **first_token_check}
 

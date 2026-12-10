@@ -235,8 +235,9 @@ def correlate(groups, outcomes, endpoint_hosts, *, attempts=None, first_token_at
                 request = next(iter(group["http"])).request
                 prefill = next(iter(group[("engine.generate", "prefill")]))
                 decode = next(iter(group[("engine.generate", "decode")]))
-                first_token_attempts[trace_id, request] = {"offerId": key, "prefillSpanId": prefill.span_id,
-                                                          "decodeSpanId": decode.span_id}
+                token_attempt = {"offerId": key, "prefillSpanId": prefill.span_id, "decodeSpanId": decode.span_id}
+                if first_token_attempts.setdefault((trace_id, request), token_attempt) != token_attempt:
+                    raise ValueError("one first-token attempt identifies multiple client offers")
             if row["stages"] is not None and endpoint_hosts:
                 placement, status = prefill_placement(group, endpoint_hosts)
                 placement_reasons[status] += 1

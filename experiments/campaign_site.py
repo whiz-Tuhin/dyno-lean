@@ -1932,6 +1932,13 @@ def snapshot(state: Path) -> dict:
                                            f"{allocation['ranksPerPrefillWorker']} ranks · unsampled host trace · "
                                            f"{host['eventsPerProcess']:,} events per process · separate sampled CUDA profile"),
                                 **recorded_receipt(full_prefill_packet)})
+    joint_prefill_packet = "glm-c640-joint-host-packet.json"
+    joint_prefill = read(campaign_dashboard.RESULTS / joint_prefill_packet)
+    if joint_prefill.get("status") == "recipe_schema_checked":
+        hardware_checks.append({"title": "GB300 GLM joint prefill and first-token trace", "state": "CHECKED",
+                                "collection": "Sealed recipe and CPU fixture · GPU run pending",
+                                "status": "48 GPUs · same-offer KV timing and token ancestry · exact-output and stock controls",
+                                **recorded_receipt(joint_prefill_packet)})
     host_scale_receipt = "glm-prefill-host-scale-qualification.json"
     host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)
     if host_scale.get("fullLeanReplay", {}).get("reason") == "serving_trace_tail_checked":

@@ -856,6 +856,12 @@ theorem parallel_advance_le (beforeA beforeB afterA afterB cap : Nat)
     (advanceA : beforeA ≤ afterA + cap) (advanceB : beforeB ≤ afterB + cap) :
     max beforeA beforeB - max afterA afterB ≤ cap := by omega
 
+private def Row.hostPeerBudget (row : Row) : Option Nat :=
+  if row.reportedPrompt.any (fun prompt => !prompt.eligibleForPeerOverlap) then some 0
+  else row.prefillNative.bind fun ranks =>
+    (ranks.mapM PrefillPoolTiming.Row.observedCandidateOverlap).map fun savings =>
+      min ((row.stages.map (·.prefillGenerateNs)).getD row.clientTtftNs) (maxNat savings)
+
 /-- A one-sided screen for the staged peer pairs. Give observed ranks their best
 pairing at fixed service times, and let every downstream dependency move freely.
 Without complete rank evidence the whole observed prefill remains available. -/
@@ -865,9 +871,8 @@ def hostPeerOverlapCeiling (rows : List Row) (target : Nat) : Json :=
       (row.clientTtftNs, 0, false, false)
     else
       let prefill := (row.stages.map (·.prefillGenerateNs)).getD row.clientTtftNs
-      let complete := row.prefillNative.bind fun ranks =>
-        (ranks.mapM PrefillPoolTiming.Row.observedCandidateOverlap).map maxNat
-      (row.clientTtftNs, min prefill (complete.getD prefill), complete.isSome, complete.isNone)
+      let complete := row.hostPeerBudget
+      (row.clientTtftNs, complete.getD prefill, complete.isSome, complete.isNone)
   let baseline := budgets.countP fun (ttft, _, _, _) => ttft ≤ target
   let needed := (90 * rows.length + 99) / 100
   let adjusted := budgets.map fun (ttft, budget, _, _) => ttft - budget
@@ -885,6 +890,48 @@ def hostPeerOverlapCeiling (rows : List Row) (target : Nat) : Json :=
     ("offersWithCompleteHostPairEvidence", toJson (budgets.countP fun (_, _, complete, _) => complete)),
     ("offersWithUnobservedHostAllowance", toJson (budgets.countP fun (_, _, _, unobserved) => unobserved)),
     ("optimisticP90Ns", toJson (p90 adjusted))]
+
+structure JointHostOffer where
+  offerId : String
+  timing : Row
+  firstToken : Option FirstTokenChain := none
+  deriving FromJson
+
+def JointHostOffer.valid (offer : JointHostOffer) : Bool :=
+  !offer.offerId.isEmpty && offer.timing.valid && offer.firstToken.all fun chain =>
+    chain.valid && chain.offerId == offer.offerId && offer.timing.stages.isSome
+
+/-- Upper bounds for two direct interventions on one measured offer ledger. Missing
+    observations can contribute only to the scenario with unobserved allowance. -/
+def jointHostCeiling (offers : List JointHostOffer) (target : Nat) : List (String × Json) :=
+  let amounts := offers.map fun offer =>
+    let timing := offer.timing
+    let prefill := timing.hostPeerBudget
+    let decode := (offer.firstToken.bind fun chain => timing.stages.map fun stages =>
+      min stages.decodeGenerateNs (chain.rpcYieldNs - chain.decodeImportNs))
+    (timing.clientTtftNs, prefill, decode,
+      (timing.stages.map (·.prefillGenerateNs)).getD timing.clientTtftNs,
+      (timing.stages.map (·.decodeGenerateNs)).getD timing.clientTtftNs)
+  let baseline := amounts.map (·.1)
+  let crossings (times : List Nat) := times.countP (· ≤ target)
+  let already := crossings baseline
+  let needed := (90 * baseline.length + 99) / 100
+  let report (times : List Nat) := Json.mkObj
+    [("optimisticP90Ns", toJson (p90 times)), ("additionalCrossings", toJson (crossings times - already))]
+  let jointKnown := amounts.map fun (ttft, prefill, decode, _, _) => ttft - prefill.getD 0 - decode.getD 0
+  let jointPossible := amounts.map fun (ttft, prefill, decode, prefillLimit, decodeLimit) =>
+    ttft - prefill.getD prefillLimit - decode.getD decodeLimit
+  let classification := if needed ≤ already then "baseline_meets_target"
+    else if crossings jointPossible < needed then "even_joint_ceiling_misses_target"
+    else if crossings jointKnown < needed then "unobserved_paths_can_change_target_decision"
+    else "target_possible_with_observed_headroom"
+  [("targetNs", toJson target), ("offers", toJson baseline.length), ("baselineP90Ns", toJson (p90 baseline)),
+   ("classification", toJson classification), ("additionalCrossingsRequired", toJson (needed - already)),
+   ("offersWithBothObservedPaths", toJson (offers.countP fun offer =>
+      offer.timing.prefillNative.isSome && offer.timing.hostPeerBudget.isSome && offer.firstToken.isSome)),
+   ("observedPrefillOnly", report (amounts.map fun (ttft, prefill, _, _, _) => ttft - prefill.getD 0)),
+   ("observedDecodeOnly", report (amounts.map fun (ttft, _, decode, _, _) => ttft - decode.getD 0)),
+   ("jointWithObservedPaths", report jointKnown), ("jointWithUnobservedAllowance", report jointPossible)]
 
 /-- Keep all client offers in the order statistic. The last scenario gives the
 uncovered offers every possible saving in the targeted prefill stage. -/

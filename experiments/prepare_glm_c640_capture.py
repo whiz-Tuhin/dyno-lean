@@ -37,6 +37,7 @@ PHASE_ENV = "DYNO_LEAN_GLM_PHASE_LOG"
 NATIVE_COMMAND = "bash /infmax-workspace/benchmarks/srt_agentic.sh"
 FIRST_TOKEN_CHAIN_EVENT_LIMIT = 600_000
 PREFILL_HOST_EVENT_LIMIT = 800_000
+JOINT_PREFILL_HOST_EVENT_LIMIT = 1_000_000
 ARM_TIME_LIMIT = "02:15:00"
 
 
@@ -91,10 +92,13 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
             decode_env.update(PYTHONPATH=f"{PROFILE_ROOT}/bootstrap" + (f":{previous}" if previous else ""),
                               DYNO_LEAN_GLM_TRACE_SCOPE="glm-c640", **{FIRST_TOKEN_ENV: "1"})
             if capture_first_token_chain:
-                env.update(DYNO_LEAN_GLM_PREFILL_TRACE="0", DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE="1")
-                decode_env["DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE"] = "1"
                 for role_env in (env, decode_env):
-                    role_env["DYNO_LEAN_GLM_FIRST_TOKEN_EVENT_LIMIT"] = str(FIRST_TOKEN_CHAIN_EVENT_LIMIT)
+                    role_env.update(DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE="1",
+                                    DYNO_LEAN_GLM_FIRST_TOKEN_EVENT_LIMIT=str(FIRST_TOKEN_CHAIN_EVENT_LIMIT))
+                if full_prefill_host_capture:
+                    env["DYNO_LEAN_GLM_FIRST_TOKEN_EVENT_LIMIT"] = str(JOINT_PREFILL_HOST_EVENT_LIMIT)
+                else:
+                    env["DYNO_LEAN_GLM_PREFILL_TRACE"] = "0"
     for phase, config in by_phase.items():
         if matched_sidecars:
             config.setdefault("container_mounts", {})[str(mounted_packet)] = PROFILE_ROOT
@@ -194,13 +198,16 @@ def prepare(args):
     capture_first_token_chain = getattr(args, "capture_first_token_chain", False)
     capture_first_token = getattr(args, "capture_first_token", False) or capture_first_token_chain
     full_prefill_host_capture = getattr(args, "full_prefill_host_capture", False)
-    if full_prefill_host_capture and (capture_first_token or mover is None):
-        raise ValueError("full prefill host capture requires native transfer observations in a separate token-free diagnostic")
+    joint = full_prefill_host_capture and capture_first_token
+    if full_prefill_host_capture and mover is None:
+        raise ValueError("full prefill host capture requires native transfer observations")
     if capture_output_parity and not (full_prefill_host_capture and capture_sends and phase_relative):
         raise ValueError("output parity requires a phase-relative full prefill packet with HTTP send capture")
     sidecar_directory = getattr(args, "first_token_sidecars", None)
     if sidecar_directory and not capture_first_token_chain:
         raise ValueError("the matched sidecar pair requires first-token chain capture")
+    if joint and not (capture_first_token_chain and capture_output_parity and sidecar_directory):
+        raise ValueError("joint host capture requires full token identity, exact-output controls and matched ARM64 sidecars")
     sidecar_pair = checked_sidecar_pair(sidecar_directory) if sidecar_directory else None
     if not phase_relative and delay_ns % NS:
         raise ValueError("fractional offsets require the benchmark phase clock")
@@ -269,7 +276,7 @@ if first_content := os.environ.get({FIRST_CONTENT_ENV!r}):
     try:
         from glm_agentx_first_content_capture import install as install_first_content
         install_first_content(first_content, os.environ['SLURM_JOB_ID'],
-                              annotate_tokens=os.environ.get({TOKEN_IDS_ENV!r}) == '1')
+                              annotate_tokens=os.environ.get({TOKEN_IDS_ENV!r}) == '1' and not os.environ.get({OUTPUT_ENV!r}))
     except Exception as error:
         raise SystemExit(f'Could not initialize sealed AgentX first-content capture: {{error}}') from error
 if output_parity := os.environ.get({OUTPUT_ENV!r}):
@@ -311,7 +318,8 @@ if output_parity := os.environ.get({OUTPUT_ENV!r}):
                                             "eventsPerProcess": FIRST_TOKEN_CHAIN_EVENT_LIMIT}}
                  if capture_first_token_chain else {}),
               **({"firstTokenSidecarPair": sidecar_pair} if sidecar_pair else {}),
-              **({"fullPrefillHostCapture": {"stride": 1, "eventsPerProcess": PREFILL_HOST_EVENT_LIMIT}}
+              **({"fullPrefillHostCapture": {"stride": 1, "eventsPerProcess":
+                                            JOINT_PREFILL_HOST_EVENT_LIMIT if joint else PREFILL_HOST_EVENT_LIMIT}}
                  if full_prefill_host_capture else {}),
               "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}
     return seal(args.output, configs, record)

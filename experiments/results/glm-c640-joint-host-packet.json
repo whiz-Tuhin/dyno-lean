@@ -1,0 +1,69 @@
+{
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "archivedSlurmJobId": "48819",
+  "inputManifestSha256": "0f9fe70b127487bf92eb1c2314744583f348403e2f8cbc8c8af4d8c630a2a048",
+  "kind": "glm-c640-joint-host-packet",
+  "nativeFixture": {
+    "changedStopDetected": true,
+    "firstTokenChain": {
+      "details": {
+        "decodeImportToResultP90Ns": 1,
+        "decodeReceiveToImportP90Ns": 1,
+        "engineResultToRpcYieldP90Ns": 1,
+        "joinedOffers": 1,
+        "prefillResultToHandoffP90Ns": 1
+      },
+      "reason": "serving_first_token_chain_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "jointClientFirstTokenAndCompletionDigest": true,
+    "sourceDriftRejected": true,
+    "traceTruncationRejected": true
+  },
+  "nextGate": "Verify the real 12-host GB300 site render, run the matched stock controls and the joint host arm, and measure diagnostic overhead before using the p90 ceilings.",
+  "packetSha256": "28810bf99b50a7ab4b554edd2fe68c646a87569cc1518b06e8e25a81dbf46ba8",
+  "recorderReadback": {
+    "decodeHost": {
+      "completionTokenIds": true,
+      "decodeSamplingStride": 1,
+      "eventsPerProcess": 600000,
+      "httpSendJournal": "/logs/agentic/dyno-lean-http-sends"
+    },
+    "prefillHost": {
+      "eventsPerProcess": 1000000,
+      "nvtx": false,
+      "selectedControlIds": 256,
+      "stride": 1
+    },
+    "separateGpu": {
+      "eventsPerProcess": 100000,
+      "nvtx": true,
+      "selectedControlIds": 43,
+      "stride": 8
+    }
+  },
+  "renderedArms": [
+    "stock-before",
+    "host-trace",
+    "gpu-profile",
+    "stock-after"
+  ],
+  "schemaVersion": 1,
+  "scope": "Pinned SRT rendering, formatter and client parser fixtures, and Lean bound regression tests on CPU.",
+  "sidecarPair": {
+    "binariesSha256": {
+      "candidate": "8033cfeceb24f07bc4fbdb3e9c4fda56d998c10b0e91bcd892f1f2f6a00f40e2",
+      "stock": "366c5a6a0c93b0999d62b77361fc9db4abab6ab04128d0d2b6f628682baa6eb9"
+    },
+    "buildJobId": "277269",
+    "buildReceiptSha256": "4c8838e339f000f6b92dfb10e1866419b2ead8b06ef9d00cdab697c495deecc7"
+  },
+  "sourceRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
+  "status": "recipe_schema_checked"
+}

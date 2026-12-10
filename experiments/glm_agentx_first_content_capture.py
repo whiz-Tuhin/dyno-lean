@@ -69,12 +69,17 @@ def metadata_frame(value):
 
 def first_chat_frame(endpoint, raw_responses, first, *, with_token_ids=False):
     matches = []
-    for index, response in enumerate(raw_responses):
-        if response.perf_ns != first.perf_ns:
-            continue
-        value = response.get_json()
-        if isinstance(value, dict) and endpoint._parse_json_response(response.perf_ns, value) == first:
-            matches.append((index, value))
+    # Looking for the selected frame reparses it after the native parser has recorded its tokens.
+    prior_output = _OUTPUT.set(None)
+    try:
+        for index, response in enumerate(raw_responses):
+            if response.perf_ns != first.perf_ns:
+                continue
+            value = response.get_json()
+            if isinstance(value, dict) and endpoint._parse_json_response(response.perf_ns, value) == first:
+                matches.append((index, value))
+    finally:
+        _OUTPUT.reset(prior_output)
     if len(matches) != 1:
         return {"matchingFrames": len(matches)}
     # Digest the same JSON object used by the native endpoint. No response strings are retained.

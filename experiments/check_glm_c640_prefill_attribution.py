@@ -11,17 +11,18 @@ from zipfile import BadZipFile, ZipFile
 from dynosim.capture import json_bytes
 from . import audit_glm_c640 as audit
 from .check_glm_c640_serving_result import read_json
+from .check_glm_first_token_tap import read_content_journal, reconcile_client, summarize as summarize_tokens
 from .check_glm_pair_witness import LEAN
 from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events, verify
 from .check_glm_prefill_observer_envelope import qualify as qualify_observers
 from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY
 from .glm_agentx_send_capture import SENDS_DIR
 from .glm_c640_tail_coverage import P90_TARGET_NS
-from .glm_fixed_offers import audit_observed_sends
+from .glm_fixed_offers import audit_observed_sends, read_journals
 from .glm_nsys_prefill import attested_symbols, collect_by_marker
 from .glm_phase_profile_control import NS, checked_window, seconds_ns
 from .prepare_glm_c640_overlap import REFERENCE_STACK
-from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRAPH_LAUNCH_PROBE, GRPC, MOVER, PROBE, REVISION
+from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRAPH_LAUNCH_PROBE, GRPC, MOVER, PROBE, RESULT, REVISION
 
 
 IMPORT_MARKER = "DYNO_LEAN_GLM_IMPORT "
@@ -31,7 +32,7 @@ RPC_MODULES = {MODULES[file] for file in (PROBE, GRPC)}
 
 
 def checked_events(path, host, job, overlay):
-    scope = f"glm-c640/{job}/{host}"
+    scope = f"glm-c640/{job}/"
     imports = defaultdict(set)
     digests = {name: overlay[file] for file, name in MODULES.items()}
     mover_module = "kv_pool.mover.nixl"
@@ -40,6 +41,9 @@ def checked_events(path, host, job, overlay):
     graph_module = "tensorrt_llm.dyno_lean_glm_graph_launch_marker"
     if GRAPH_LAUNCH_PROBE in overlay:
         digests[graph_module] = overlay[GRAPH_LAUNCH_PROBE]
+    result_module = RESULT.removesuffix(".py").replace("/", ".")
+    if RESULT in overlay:
+        digests[result_module] = overlay[RESULT]
     with path.open(errors="replace") as stream:
         for line in stream:
             if IMPORT_MARKER not in line:
@@ -49,10 +53,11 @@ def checked_events(path, host, job, overlay):
                 line = json.loads(line).get("message", "")
             row = json.JSONDecoder().raw_decode(line.split(IMPORT_MARKER, 1)[1])[0]
             module = row["module"]
-            if (row["scope"] != scope or "overlapMode" in row
+            if (not row["scope"].startswith(scope) or (host is not None and row["scope"] != scope + host)
+                    or "overlapMode" in row
                     or module in digests and row["sha256"] != digests[module]):
                 raise ValueError(f"unexpected import identity in {path.name}")
-            imports[row["pid"]].add(module)
+            imports[row["scope"], row["pid"]].add(module)
     for row in read_events((path,)):
         native = row["event"]
         required = {MODULES[PROBE]}
@@ -60,6 +65,12 @@ def checked_events(path, host, job, overlay):
             required = RPC_MODULES
         elif native in (*RANK_EVENTS, "workspace", "workspaceForward"):
             required = RANK_MODULES
+        elif native == "firstTokenContextResult":
+            required |= {result_module}
+        elif native == "firstTokenImport":
+            required |= {MODULES[EXECUTOR]}
+        elif native.startswith("firstToken"):
+            required = RPC_MODULES
         if native == "forward" and row.get("marker") and GRAPH_LAUNCH_PROBE in overlay:
             required = required | {graph_module}
         if native == "poolLoad" and not row["failed"] and MOVER in overlay:
@@ -67,7 +78,8 @@ def checked_events(path, host, job, overlay):
             if any(group["peer"] != row["localPeer"] and not group.get("observedTransfers")
                    for group in row["peerGroups"]):
                 raise ValueError(f"a remote peer read is missing its native transfer windows in {path.name}")
-        if row["scope"] != scope or row["hostname"] != host or not required <= imports[row["pid"]]:
+        if (row["scope"] != scope + row["hostname"] or (host is not None and row["hostname"] != host)
+                or not required <= imports[row["scope"], row["pid"]]):
             raise ValueError(f"native event lacks a verified worker import in {path.name}")
         yield row
 
@@ -159,7 +171,8 @@ def match_profile_observer(receipt, job, input_digests, send_digest, *, phase="g
 
 
 def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean, *, profiles=(),
-            window_receipt=None, reader_catalog=None, send_journals=None, observer_runs=None, host_ceiling=False):
+            window_receipt=None, reader_catalog=None, send_journals=None, observer_runs=None, host_ceiling=False,
+            first_content=None, decode_logs=()):
     planned = read_json(packet / "packet.json")
     overlay_path = packet / "overlay/manifest.json"
     overlay_sha = audit.sha256(overlay_path)
@@ -171,6 +184,10 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
                          or not planned.get("peerPairEligibilityObservations") or observer_runs is None
                          or planned.get("outputParityJournal") != OUTPUT_DIRECTORY):
         raise ValueError("the host ceiling needs the sealed full host trace and its exact-output stock controls")
+    joint = first_content is not None
+    if joint != bool(decode_logs) or (joint and (not host_ceiling or not planned.get("firstTokenChainCapture")
+                                                or not planned.get("firstTokenSidecarPair"))):
+        raise ValueError("joint attribution requires the sealed combined host trace, first content and decode logs")
     overlay = read_json(overlay_path)["overlaySha256"]
     if (MOVER in overlay) != planned.get("nativeTransferObservations", False):
         raise ValueError("stock NIXL transfer capture does not match the sealed recipe")
@@ -208,7 +225,7 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
         if (fingerprint["model"]["hf_revision"] != identity["model"]["revision"]
                 or fingerprint["frameworks"] != identity["frameworks"]):
             raise ValueError(f"checkpoint or framework versions drifted in {file.name}")
-    outcomes, phases = audit.clients(client)
+    outcomes, phases = audit.clients(client, include_first_output=joint)
     accounting = benchmark["request_accounting"]
     with ZipFile(client) as archive:
         window = json.loads(archive.read(audit.PROFILE_WINDOW))
@@ -263,7 +280,9 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
         raise ValueError("the profiler window receipt requires a phase-relative GPU capture packet")
     groups, _ = audit.traces(trace, outcomes)
     attempts = {}
-    coverage, placement = audit.correlate(groups, outcomes, endpoints, attempts=attempts)
+    token_attempts = {} if joint else None
+    coverage, placement = audit.correlate(groups, outcomes, endpoints, attempts=attempts,
+                                          first_token_attempts=token_attempts)
     del groups
     linked = []
     workspace_rows = []
@@ -307,11 +326,31 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
             or details.get("nativePrefill", {}).get("offersWithAllFourRanks", 0) != rank_coverage.get("offersWithAllFourRanks", 0)
             or abs(details["clientP90Ns"] - benchmark["request_metrics"]["latency"]["ttft"]["p90"] * 1e9) > audit.NS_PER_MS):
         raise ValueError("Lean and native benchmark reports disagree about the joined window")
+    token_evidence = {}
+    if joint:
+        sends, _ = read_journals(send_journals, job_id)
+        bound = {}
+        content = reconcile_client(read_content_journal(first_content), outcomes, sends, job_id, bound_tokens=bound)
+        checked_chains = {}
+        sources = [(path, hosts[worker]) for worker, path in workers.items()] + [(path, None) for path in decode_logs]
+        token_events = (row for path, host in sources for row in checked_events(path, host, job_id, overlay)
+                        if row["event"].startswith("firstToken") or row["event"] == "limit")
+        token_summary = summarize_tokens(token_events, job_id, attempts=token_attempts, bound_tokens=bound,
+                                         lean=lean, checked_chains=checked_chains)
+        token_evidence = {"firstTokenEvidence": token_summary, "firstContentCoverage": content,
+                          "tokenInputSha256": {str(path): audit.sha256(path) for path in
+                                               (*decode_logs, *sorted(first_content.glob("*.jsonl")))}}
+        if "hostPeerOverlapTargetNs" in payload:
+            witness = {"schemaVersion": 1, "kind": "serving-joint-host-ceiling", "targetNs": P90_TARGET_NS,
+                       "offers": [{"offerId": offer, "timing": row, "firstToken": checked_chains.get(offer)}
+                                  for offer, row in zip(outcomes, payload["rows"], strict=True)]}
+            token_evidence["jointHostCeiling"] = audit.check(lean, witness, "accepted",
+                                                           command="check-serving-joint-host-ceiling")
     return {"schemaVersion": 1, "kind": "glm-c640-prefill-attribution", "slurmJobId": job_id,
             "measurementScope": "stock client and native prefill host timings",
             "clientCoverage": coverage, "placementCoverage": placement, "nativeCoverage": native,
             "rankCoverage": rank_coverage, "leanVerdict": verdict, "overlayManifestSha256": overlay_sha,
-            **workspace, **http, **profiler,
+            **workspace, **http, **profiler, **token_evidence,
             **({"matchedObserverComparison": comparison} if comparison else {}),
             "inputSha256": input_digests | {name: audit.sha256(path) for name, path in (
                 ("trace", trace), *workers.items(), *fingerprints.items())}}
@@ -329,13 +368,16 @@ def main():
     parser.add_argument("--observer-runs", type=Path, help="matched arm directories with exact completion digests")
     parser.add_argument("--host-ceiling", action="store_true",
                         help="screen peer overlap from the full host trace and two exact-output stock controls")
+    parser.add_argument("--first-content", type=Path, help="native first-content journal for a joint host trace")
+    parser.add_argument("--decode-log", type=Path, action="append", default=[], help="decode logs for the joint host trace")
     parser.add_argument("--lean", type=Path, default=LEAN)
     args = parser.parse_args()
     fingerprints = {"prefillFingerprint": args.prefill_fingerprint, "decodeFingerprint": args.decode_fingerprint}
     result = qualify(args.packet, args.job, args.benchmark, args.client, args.trace, args.prefill_log,
                      fingerprints, args.lean, profiles=args.nsys, window_receipt=args.profile_window_receipt,
                      reader_catalog=args.kv_reader_symbols, send_journals=args.send_journals,
-                     observer_runs=args.observer_runs, host_ceiling=args.host_ceiling)
+                     observer_runs=args.observer_runs, host_ceiling=args.host_ceiling,
+                     first_content=args.first_content, decode_logs=args.decode_log)
     args.output.write_bytes(json_bytes(result))
     details = result["leanVerdict"]["details"]
     if decision := details.get("peerOverlapP90Decision"):

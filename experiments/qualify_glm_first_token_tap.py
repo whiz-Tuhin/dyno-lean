@@ -171,6 +171,7 @@ def tap_fixture(packet, source):
         bound_tokens = {"offer": 9329}
         proof = summarize(events, "48819", attempts=attempts, bound_tokens=bound_tokens)["chainLeanVerdict"]
         if proof["details"] != {"joinedOffers": 1, "prefillResultToHandoffP90Ns": 1,
+                                "decodeReceiveToImportP90Ns": 1,
                                 "decodeImportToResultP90Ns": 1, "engineResultToRpcYieldP90Ns": 1}:
             raise ValueError("the checker did not preserve the separately clocked intervals")
         stale = [{**row, "contextId": "stale"} if row["event"] == "firstTokenImport" else row for row in events]

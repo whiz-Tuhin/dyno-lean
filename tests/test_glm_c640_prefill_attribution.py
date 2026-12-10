@@ -519,6 +519,44 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(partial["offersWithUnobservedHostAllowance"], 2)
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_joint_host_ceiling_binds_both_advances_to_one_offer(self):
+        ms = 1_000_000
+        timing = {"clientTtftNs": 111 * ms,
+                  "stages": {"serverTtftNs": 110 * ms, "prefillGenerateNs": 60 * ms,
+                             "decodeGenerateNs": 12 * ms, "decodeAdmissionNs": 2 * ms},
+                  "reportedPrompt": {"tokens": 65536, "cacheReadTokens": 32768},
+                  "prefillNative": simulated_ranks(38, single_descriptor=True)}
+        for rank in timing["prefillNative"]:
+            del rank["gpuIssue"]
+        chain = {"offerId": "slow", "traceId": "trace", "internalRequestId": "native", "prefillSpanId": "a",
+                 "decodeSpanId": "b", "contextId": "context", "tokenIds": [8] * 7,
+                 "prefillClock": "prefill", "decodeClock": "decode", "prefillResultNs": 100, "prefillHandoffNs": 200,
+                 "decodeReceiveNs": 100 * ms, "decodeImportNs": 101 * ms,
+                 "engineResultNs": 103 * ms, "rpcYieldNs": 105 * ms}
+        slow = {"offerId": "slow", "timing": timing, "firstToken": chain}
+        fast = {"offerId": "fast", "timing": {"clientTtftNs": 80 * ms}}
+
+        def screen(offers, expected="accepted"):
+            payload = {"schemaVersion": 1, "kind": "serving-joint-host-ceiling", "targetNs": 100 * ms,
+                       "offers": offers}
+            return check(LEAN, payload, expected, command="check-serving-joint-host-ceiling")
+
+        result = screen([slow, fast])["details"]
+        self.assertEqual(result["offersWithBothObservedPaths"], 1)
+        self.assertEqual(result["observedPrefillOnly"]["additionalCrossings"], 0)
+        self.assertEqual(result["observedDecodeOnly"]["additionalCrossings"], 0)
+        self.assertEqual(result["jointWithObservedPaths"], {"additionalCrossings": 1, "optimisticP90Ns": 99 * ms})
+        self.assertEqual(result["classification"], "target_possible_with_observed_headroom")
+
+        missing = screen([dict(slow, firstToken=None), fast])["details"]
+        self.assertEqual(missing["offers"], 2)
+        self.assertEqual(missing["classification"], "unobserved_paths_can_change_target_decision")
+        self.assertEqual(missing["jointWithObservedPaths"]["additionalCrossings"], 0)
+        self.assertEqual(missing["jointWithUnobservedAllowance"]["additionalCrossings"], 1)
+        screen([dict(slow, firstToken=dict(chain, offerId="fast")), fast], "rejected")
+        screen([slow, slow], "rejected")
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_clock_shift_cannot_be_scored_as_prefill_progress(self):
         ms = 1_000_000
         offer = {"clientTtftNs": 105 * ms,

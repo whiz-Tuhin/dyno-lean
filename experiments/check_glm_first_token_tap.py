@@ -154,7 +154,7 @@ def check_local_release_ceiling(offers, chains, target, lean=LEAN):
 
 
 def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow_rejected=False,
-              release_profile=None):
+              release_profile=None, checked_chains=None):
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected the numeric Slurm job ID of one host-trace arm")
     if (attempts is None) != (bound_tokens is None):
@@ -250,6 +250,8 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         report["chainLeanVerdict"] = check(lean, payload, expected if chains else "inconclusive",
                                           command="check-serving-first-token-chain")
         report["clientOffersWithBoundFirstWireToken"] = len(bound_tokens)
+        if checked_chains is not None and report["chainLeanVerdict"]["status"] == "accepted":
+            checked_chains.update((chain["offerId"], chain) for chain in chains)
     if release_profile is not None:
         offers, target = release_profile
         report["clockLocalReleaseCeiling"] = check_local_release_ceiling(offers, chains, target, lean)
