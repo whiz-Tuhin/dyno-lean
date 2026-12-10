@@ -852,6 +852,21 @@ def snapshot(state: Path) -> dict:
                   for direction in ("forward", "reverse")}
     rubin = read(state / "vera-rubin.json")
     hardware_checks = []
+    admission_expiry_receipt = "dynamo-admission-expiry-cpu.json"
+    expiry = read(campaign_dashboard.RESULTS / admission_expiry_receipt)
+    expiry_runs = expiry.get("runs", [])
+    if expiry_runs and all(all(run.get(f"{arm}LeanVerdict", {}).get("status") == "accepted"
+                              for arm in ("baseline", "candidate")) for run in expiry_runs):
+        cells = [next(case for case in run["cases"] if case["shape"] == "root" and case["backlog"] == 8192)
+                 for run in expiry_runs]
+        stock = sorted(case["medianBaselineNsPerOperation"] / 1000 for case in cells)
+        candidate = sorted(case["medianCandidateNsPerOperation"] / 1000 for case in cells)
+        hardware_checks.append({"title": "Dynamo shared admission queue deadline shortcut",
+                                "status": (f"{stock[0]:.1f}–{stock[-1]:.1f} µs stock to "
+                                           f"{candidate[-1]:.3f} µs candidate with 8,192 other queued requests · "
+                                           "36 deadline and dispatch cases per build"),
+                                "state": "CHECKED", "collection": "Paired native CPU queue benchmark",
+                                **recorded_receipt(admission_expiry_receipt)})
     sandbox_receipt = "sandbox-receipt-lean.json"
     sandbox = read(campaign_dashboard.RESULTS / sandbox_receipt)
     sandbox_verdict = sandbox.get("proof", {}).get("verdict", {})

@@ -28,7 +28,7 @@ class Experiment:
     description: str
     default_patch: Path
     binary: str
-    feature: str
+    feature: str | None
     artifact_kind: str
     checker_command: str
     unit: str
@@ -45,9 +45,10 @@ def sha256(path: Path) -> str:
 
 
 def build(experiment: Experiment, adapter: Path, target: Path) -> Path:
+    features = ["--features", experiment.feature] if experiment.feature else []
     subprocess.run(
         ["cargo", "build", "--release", "--locked", "--bin", experiment.binary,
-         "--features", experiment.feature, "--manifest-path", adapter / "Cargo.toml", "--target-dir", target],
+         *features, "--manifest-path", adapter / "Cargo.toml", "--target-dir", target],
         cwd=ROOT, check=True,
     )
     return target / "release" / experiment.binary
@@ -169,48 +170,44 @@ def run(experiment: Experiment, output_dir: Path, patch: Path, cpu: int, pairs: 
         workspace = Path(temporary)
         candidate_source = workspace / "vendor" / "dynamo"
         candidate_adapter = workspace / "rust-adapter"
+        candidate_source.parent.mkdir()
         subprocess.run(
-            ["git", "worktree", "add", "--detach", candidate_source, revision],
-            cwd=DYNAMO, check=True,
+            ["git", "clone", "--shared", "--no-checkout", DYNAMO, candidate_source],
+            check=True,
         )
-        try:
-            subprocess.run(["git", "apply", "--check", patch], cwd=candidate_source, check=True)
-            subprocess.run(["git", "apply", patch], cwd=candidate_source, check=True)
-            candidate_adapter.mkdir()
-            for name in ("Cargo.toml", "Cargo.lock", "build.rs"):
-                shutil.copy2(ADAPTER / name, candidate_adapter / name)
-            shutil.copytree(ADAPTER / "src", candidate_adapter / "src")
-            target.mkdir(parents=True, exist_ok=True)
-            baseline = workspace / f"{experiment.binary}-baseline"
-            candidate = workspace / f"{experiment.binary}-candidate"
-            with (target / ".dyno-lean-paired-build.lock").open("a") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
-                shutil.copy2(build(experiment, ADAPTER, target), baseline)
-            shutil.copy2(build(experiment, candidate_adapter, workspace / "candidate-target"), candidate)
-            observations = {arm: output_dir / f"{arm}.observations.json"
-                            for arm in ("baseline", "candidate")}
-            report["baselineLeanVerdict"] = observe(experiment, baseline, observations["baseline"])
-            report["candidateLeanVerdict"] = observe(experiment, candidate, observations["candidate"])
-            if observations["baseline"].read_bytes() != observations["candidate"].read_bytes():
-                raise ValueError("baseline and candidate public observations differ")
-            report["observationSha256"] = sha256(observations["baseline"])
-            report["baselineBinarySha256"] = sha256(baseline)
-            report["candidateBinarySha256"] = sha256(candidate)
+        subprocess.run(["git", "checkout", "--detach", revision], cwd=candidate_source, check=True)
+        subprocess.run(["git", "apply", "--check", patch], cwd=candidate_source, check=True)
+        subprocess.run(["git", "apply", patch], cwd=candidate_source, check=True)
+        candidate_adapter.mkdir()
+        for name in ("Cargo.toml", "Cargo.lock", "build.rs"):
+            shutil.copy2(ADAPTER / name, candidate_adapter / name)
+        shutil.copytree(ADAPTER / "src", candidate_adapter / "src")
+        target.mkdir(parents=True, exist_ok=True)
+        baseline = workspace / f"{experiment.binary}-baseline"
+        candidate = workspace / f"{experiment.binary}-candidate"
+        with (target / ".dyno-lean-paired-build.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            shutil.copy2(build(experiment, ADAPTER, target), baseline)
+        shutil.copy2(build(experiment, candidate_adapter, workspace / "candidate-target"), candidate)
+        observations = {arm: output_dir / f"{arm}.observations.json"
+                        for arm in ("baseline", "candidate")}
+        report["baselineLeanVerdict"] = observe(experiment, baseline, observations["baseline"])
+        report["candidateLeanVerdict"] = observe(experiment, candidate, observations["candidate"])
+        if observations["baseline"].read_bytes() != observations["candidate"].read_bytes():
+            raise ValueError("baseline and candidate public observations differ")
+        report["observationSha256"] = sha256(observations["baseline"])
+        report["baselineBinarySha256"] = sha256(baseline)
+        report["candidateBinarySha256"] = sha256(candidate)
 
-            previous_affinity = os.sched_getaffinity(0)
-            os.sched_setaffinity(0, {cpu})
-            try:
-                report["cases"] = [
-                    compare(baseline, candidate, pairs, sample_ms, index, shape, count, experiment.unit)
-                    for index, (shape, count) in enumerate(experiment.matrix)
-                ]
-            finally:
-                os.sched_setaffinity(0, previous_affinity)
+        previous_affinity = os.sched_getaffinity(0)
+        os.sched_setaffinity(0, {cpu})
+        try:
+            report["cases"] = [
+                compare(baseline, candidate, pairs, sample_ms, index, shape, count, experiment.unit)
+                for index, (shape, count) in enumerate(experiment.matrix)
+            ]
         finally:
-            subprocess.run(
-                ["git", "worktree", "remove", "--force", candidate_source],
-                cwd=DYNAMO, check=True,
-            )
+            os.sched_setaffinity(0, previous_affinity)
     (output_dir / "results.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
 
 

@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import DynamoVerification.AdmissionExpiry
 import DynamoVerification.AgentXPrimerBudget
 import DynamoVerification.AffinityTail
 import DynamoVerification.ColdPrefillReplay
@@ -256,6 +257,18 @@ def checkPrefillObserverEnvelope (input : Json) : Verdict :=
       ⟨.accepted, "prefill_observer_envelope_checked",
         ServingTraceTail.prefillObserverEnvelope before observed after, none⟩
   | .ok _ => ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
+
+def checkAdmissionExpiry (input : Json) : Verdict :=
+  let decoded : Except String (List AdmissionExpiry.Observation) := do
+    header input "admission-expiry-observations"
+    rows input "cases" fromJson?
+  match decoded with
+  | .error message => invalidInput message
+  | .ok observed =>
+    if observed = AdmissionExpiry.cases then
+      ⟨.accepted, "admission_expiry_matches_oracle", [("casesChecked", toJson observed.length)], none⟩
+    else
+      ⟨.rejected, "admission_expiry_differs_from_oracle", [], none⟩
 
 def checkPrefillWorkspace (input : Json) : Verdict :=
   let decoded : Except String (List PrefillWorkspace.Sample) := do

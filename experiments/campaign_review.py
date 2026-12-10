@@ -105,7 +105,7 @@ AREA_PRIORITY = {
                 "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
                 KVCR_SELECTIVE, KVCR_RETURNING,
                 "kvcr-engine-timed", "kvcr-engine-calibration",
-                "generated-slot-routing",
+                "dynamo-admission-expiry-cpu", "generated-slot-routing",
                 "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
                 "glm-prefill-pool-timing-qualification",
                 "deepseek-v41-affinity-engine-cache-clear", "deepseek-v41-affinity-native-reset-wire",
@@ -263,6 +263,7 @@ def review_inputs(state: Path) -> list[Path]:
                                          "KIMI-COLD-PREFILL.md", "KVCR-CAMPAIGN.md")]
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
+        "dynamo-admission-expiry-cpu.json",
         "sandbox-receipt-lean.json",
         "kimi-k31-rubin-peer-registration.json", "kimi-k31-decode-affinity-executor-call.json",
         "kimi-k31-gb300-cold-prefill-replay.json",
@@ -642,6 +643,14 @@ def receipt_summary(path: Path) -> dict:
                                          if cell["capMs"] in record["fixedCapsMs"]],
                            "leanStatus": window["leanVerdict"]["status"],
                        } for window in record["windows"]])
+    if record.get("kind") == "dynamo-admission-expiry-cpu":
+        summary.update(scope=record["measurementScope"], upstreamQueueSha=record["publicMainQueueBlobSha"],
+                       upstreamUnitTests=record["upstreamUnitTests"],
+                       runs=[{
+                           "cpu": run["cpu"], "casesChecked": run["baselineLeanVerdict"]["details"]["casesChecked"],
+                           "cases": [{key: case[key] for key in ("shape", "backlog", "medianBaselineNsPerOperation",
+                               "medianCandidateNsPerOperation", "pairedBootstrap95Interval")} for case in run["cases"]],
+                       } for run in record["runs"]])
     if record.get("kind") == "glm-agentx-journal-write-qualification":
         summary.update({key: record[key] for key in ("scope", "sends", "median", "journalBytesIdentical", "nativeLoopback",
                                                     "forkIsolationChecked", "phaseMirrorChecked", "shortWriteRejected")})

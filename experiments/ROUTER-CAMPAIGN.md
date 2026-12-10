@@ -34,6 +34,22 @@ The first conditional comparison uses the sealed short/long prompt mix from `408
 
 Native tests cover API and failure behavior. Lean checks the invariants and comparisons we can express from the traces. The first scenario additions should cover prefill-only cancellation, decode bypass, and stale handoff completion because those cases can misstate capacity or client latency. Keep those checks beside the experiment that needs them.
 
+## Expire a single shared queue head
+
+An explicit deadline can be stored anywhere in a class's heaps. The pinned queue normally scans its entries when deadlines expire. When the class has only a shared queue, exactly one deadline is due, and the due request is already the root, the candidate removes it directly and updates the deadline index and token counts. A buried deadline, a separate lane, or several simultaneous expirations still uses the ordinary removal path. The queue source at the campaign revision matched the file on public main when checked. [Current Dynamo queue source](https://github.com/ai-dynamo/dynamo/blob/main/lib/router/admission/src/queue.rs) · [Private candidate patch](patches/pop-single-expired-shared-queue-root.patch)
+
+| Other queued requests | Stock median time | Candidate median time |
+| ---: | ---: | ---: |
+| 128 | 0.509–0.521 µs | 0.074 µs |
+| 2,048 | 7.33–7.46 µs | 0.114 µs |
+| 8,192 | 29.75–30.12 µs | 0.132 µs |
+
+Each row includes 16 alternating-order pairs on each of two logical CPUs, using separate locked Rust release builds. The timer covers the native expiry call. The buried and simultaneous-expiry controls had at most **1.3%** higher median paired CPU time. Both builds passed **23 upstream admission tests** and matched **36 Lean cases** for inclusive expiry, deadline indexing, queued token accounting, and subsequent dispatch order. The standalone measurements leave the frequency of the shortcut and its effect on router or serving latency open. A matched router test should count eligible expiry events and measure time from their due timestamp to the next dispatch under mixed deadline load. [Raw pairs and native outcomes](results/dynamo-admission-expiry-cpu.json)
+
+```sh
+python3 -B -m experiments.compare_admission_expiry --output .lake/admission-expiry-measurement --pairs 16 --sample-ms 20
+```
+
 ## Branches
 
 | Branch | Work |

@@ -1,0 +1,41 @@
+diff --git a/lib/router/admission/src/queue.rs b/lib/router/admission/src/queue.rs
+--- a/lib/router/admission/src/queue.rs
++++ b/lib/router/admission/src/queue.rs
+@@ -1530,16 +1530,31 @@
+     /// An expired entry spends no DRR credit.
+     ///
+     /// With head expiry they leave from the lane roots, earliest first, in O(log n) each.
+-    /// Otherwise they are the class's explicit deadlines, removed with one scan of the class
+-    /// and a rebuild of each heap that held one; explicit deadlines are expected to stay rare.
++    /// Explicit deadlines normally use one scan of the class. A single expired shared head
++    /// with no separate lanes can leave directly without rebuilding any indexes.
+     pub fn take_expired(&mut self, class_index: usize, now: Instant) -> Vec<PolicyQueueEntry<T>> {
+         let now_key = DueKey::new(self.deadline_origin, now);
+         let class = &mut self.classes[class_index];
+         if !class.head_expiry {
+-            let expired = class
+-                .due_entries
+-                .range(..=(now_key, u64::MAX))
+-                .map(|&(_, enqueue_seq)| enqueue_seq)
++            let mut due = class.due_entries.range(..=(now_key, u64::MAX));
++            let Some(&(_, first_seq)) = due.next() else {
++                return Vec::new();
++            };
++            if class.ready_by_lane.is_empty()
++                && class.pending.peek().is_some_and(|head| head.enqueue_seq == first_seq)
++                && due.clone().next().is_none()
++            {
++                let entry = class.pop_expiring_root(None);
++                subtract_stats(&class.stats.0, entry.snapshot());
++                self.pending_count -= 1;
++                remove_due_time(&mut class.due_entries, &entry);
++                if class.ready_is_empty() {
++                    class.deficit = 0;
++                }
++                return vec![entry];
++            }
++            let expired = std::iter::once(first_seq)
++                .chain(due.map(|&(_, enqueue_seq)| enqueue_seq))
+                 .collect();
+             return self.take_sequences(class_index, &expired).0;
+         }

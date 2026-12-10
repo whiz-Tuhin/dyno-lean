@@ -1,0 +1,2742 @@
+{
+  "kind": "dynamo-admission-expiry-cpu",
+  "schemaVersion": 1,
+  "measurementScope": "Native Rust PolicyQueue explicit deadline removal, release A/B on two individual x86 logical CPUs",
+  "publicMainQueueBlobSha": "8a55831398f9ea39cac2cc5e5306322344bc4c13",
+  "upstreamUnitTests": {
+    "baseline": 23,
+    "candidate": 23
+  },
+  "controls": {
+    "accountingMismatch": "admission_expiry_differs_from_oracle",
+    "lostDeadlineIndex": "admission_expiry_differs_from_oracle"
+  },
+  "runs": [
+    {
+      "baselineBinarySha256": "f73982598c3c53fab7d516faed24776f8e8e1dc9e3b02317ca6d1cfa8be656d2",
+      "baselineLeanVerdict": {
+        "details": {
+          "casesChecked": 36
+        },
+        "reason": "admission_expiry_matches_oracle",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "baselineTargetSampleMs": 20,
+      "benchmarkSourceSha256": "d0117b41f2bbb7330dc7935d350e0a290f88a27407edb43131840d420bbe6d8c",
+      "candidateBinarySha256": "519e0665245b650e9294561f74280ee4bafebdd2d21ed52dd48624c21b2508ca",
+      "candidateLeanVerdict": {
+        "details": {
+          "casesChecked": 36
+        },
+        "reason": "admission_expiry_matches_oracle",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "cargoLockSha256": "a7c13cf6c7482f1934d6b5cfd865753e5b7fe5847bacc06e1eb781628b0f3b90",
+      "cases": [
+        {
+          "backlog": 128,
+          "checksum": 765340000,
+          "iterationsPerSample": 76534,
+          "medianBaselineNsPerOperation": 520.6963571745891,
+          "medianCandidateNsPerOperation": 74.46490448689471,
+          "medianPairedRatio": 0.1428439986262814,
+          "pairedBootstrap95Interval": [
+            0.1392425165019646,
+            0.14361794996610747
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 515.5754566597852,
+              "candidate": 74.41990487887736,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 549.5370684924347,
+              "candidate": 74.37084171740665,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 547.0258316565187,
+              "candidate": 74.62922361303472,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 566.7511171505474,
+              "candidate": 79.29069433193091,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 545.5386625552043,
+              "candidate": 74.74206235137325,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 520.6349334936107,
+              "candidate": 74.75643504847518,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 516.0787362479421,
+              "candidate": 74.28136514490292,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 516.1326338620744,
+              "candidate": 74.45811012099198,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 516.3014477225809,
+              "candidate": 74.15015548645047,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 518.6825724514595,
+              "candidate": 74.47169885279745,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 532.3518305589672,
+              "candidate": 74.65468941908172,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 516.3349753050932,
+              "candidate": 73.60933702668095,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 548.4807275197951,
+              "candidate": 74.30684401703817,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 519.2859513418873,
+              "candidate": 74.95458227715787,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 523.8518566911438,
+              "candidate": 74.41723939686936,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 520.7577808555675,
+              "candidate": 74.53438994433846,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "root"
+        },
+        {
+          "backlog": 2048,
+          "checksum": 53300000,
+          "iterationsPerSample": 5330,
+          "medianBaselineNsPerOperation": 7463.646435272045,
+          "medianCandidateNsPerOperation": 113.5122889305816,
+          "medianPairedRatio": 0.015216730103013495,
+          "pairedBootstrap95Interval": [
+            0.015143206238931242,
+            0.015318302260650367
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 7480.21894934334,
+              "candidate": 113.52626641651032,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7508.329455909944,
+              "candidate": 113.44746716697937,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7445.834521575985,
+              "candidate": 113.14390243902439,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7559.435459662289,
+              "candidate": 113.68386491557223,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7483.434333958724,
+              "candidate": 116.70506566604128,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7468.565103189493,
+              "candidate": 113.83208255159475,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7515.705065666041,
+              "candidate": 114.33883677298311,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7433.810881801126,
+              "candidate": 113.51013133208255,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7452.60243902439,
+              "candidate": 113.4296435272045,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7355.601125703564,
+              "candidate": 113.8030018761726,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7381.339774859287,
+              "candidate": 111.72232645403378,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7459.518761726079,
+              "candidate": 111.79624765478424,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7346.3626641651035,
+              "candidate": 113.49136960600376,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7544.409005628518,
+              "candidate": 112.85590994371482,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7467.774108818011,
+              "candidate": 114.39362101313321,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7400.941651031895,
+              "candidate": 113.51444652908067,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "root"
+        },
+        {
+          "backlog": 8192,
+          "checksum": 10240000,
+          "iterationsPerSample": 1024,
+          "medianBaselineNsPerOperation": 30119.56396484375,
+          "medianCandidateNsPerOperation": 132.31689453125,
+          "medianPairedRatio": 0.0043784669693228105,
+          "pairedBootstrap95Interval": [
+            0.00435711652648182,
+            0.004496798167096287
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 30070.583984375,
+              "candidate": 132.19140625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29911.009765625,
+              "candidate": 139.615234375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30226.1005859375,
+              "candidate": 132.6201171875,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30080.8017578125,
+              "candidate": 131.08984375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30178.822265625,
+              "candidate": 138.470703125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30153.41015625,
+              "candidate": 131.4658203125,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30336.6142578125,
+              "candidate": 132.2265625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30250.0908203125,
+              "candidate": 131.447265625,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30091.021484375,
+              "candidate": 140.8564453125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30148.1064453125,
+              "candidate": 131.1923828125,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29976.7548828125,
+              "candidate": 144.09765625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30081.37890625,
+              "candidate": 130.984375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30056.646484375,
+              "candidate": 132.4072265625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30235.234375,
+              "candidate": 135.58203125,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30564.95703125,
+              "candidate": 132.9326171875,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30036.015625,
+              "candidate": 131.2373046875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "root"
+        },
+        {
+          "backlog": 8192,
+          "checksum": 10240000,
+          "iterationsPerSample": 1024,
+          "medianBaselineNsPerOperation": 29796.09326171875,
+          "medianCandidateNsPerOperation": 30177.4970703125,
+          "medianPairedRatio": 1.0128915805608096,
+          "pairedBootstrap95Interval": [
+            1.0103768959422463,
+            1.0145703276062097
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 30095.498046875,
+              "candidate": 30407.7958984375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29809.087890625,
+              "candidate": 30187.7431640625,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29941.3564453125,
+              "candidate": 30532.6162109375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30153.5947265625,
+              "candidate": 30583.779296875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29954.310546875,
+              "candidate": 30172.7236328125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29797.759765625,
+              "candidate": 30329.345703125,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29689.4091796875,
+              "candidate": 29995.6337890625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29792.5693359375,
+              "candidate": 30182.2705078125,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29794.4267578125,
+              "candidate": 30201.201171875,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29768.5830078125,
+              "candidate": 30137.6357421875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29696.953125,
+              "candidate": 30129.6474609375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29792.88671875,
+              "candidate": 30019.7412109375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29804.2548828125,
+              "candidate": 30089.087890625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29830.4990234375,
+              "candidate": 30140.734375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29660.029296875,
+              "candidate": 30351.5517578125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29599.3154296875,
+              "candidate": 30089.5107421875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "buried"
+        },
+        {
+          "backlog": 8192,
+          "checksum": 71640000,
+          "iterationsPerSample": 7164,
+          "medianBaselineNsPerOperation": 5595.911850921273,
+          "medianCandidateNsPerOperation": 5403.623673925182,
+          "medianPairedRatio": 0.9688608478883706,
+          "pairedBootstrap95Interval": [
+            0.961377375593609,
+            0.9785565929903716
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 5622.566582914573,
+              "candidate": 5470.424902289224,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5580.840591848129,
+              "candidate": 5570.65982691234,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5576.627861529872,
+              "candidate": 5361.243858179788,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5599.428531546622,
+              "candidate": 5513.370603015075,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5589.935510887773,
+              "candidate": 5525.535734226689,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5589.866415410385,
+              "candidate": 5380.341568955891,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5592.395170295924,
+              "candidate": 5384.73003908431,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5580.390145170296,
+              "candidate": 5531.326493579006,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5560.407453936348,
+              "candidate": 5372.385817978783,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5647.974176437744,
+              "candidate": 5526.8623673925185,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5600.7529313232835,
+              "candidate": 5475.277219430486,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5581.385538805137,
+              "candidate": 5422.517308766052,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5608.14405360134,
+              "candidate": 5371.8673925181465,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5601.486599664991,
+              "candidate": 5379.894332774986,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5684.631351200446,
+              "candidate": 5381.14126186488,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5610.233807928532,
+              "candidate": 5359.749860413177,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "mixed"
+        },
+        {
+          "backlog": 8192,
+          "checksum": 20481024,
+          "iterationsPerSample": 1024,
+          "medianBaselineNsPerOperation": 30668.65185546875,
+          "medianCandidateNsPerOperation": 30902.51220703125,
+          "medianPairedRatio": 1.0069073146823988,
+          "pairedBootstrap95Interval": [
+            1.0019894190083054,
+            1.0111142545508371
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 31270.298828125,
+              "candidate": 31323.5703125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30843.1015625,
+              "candidate": 31163.6904296875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30670.6025390625,
+              "candidate": 30882.3193359375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30666.701171875,
+              "candidate": 30838.38671875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30874.94921875,
+              "candidate": 30892.158203125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30750.6865234375,
+              "candidate": 30789.236328125,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30588.392578125,
+              "candidate": 31167.3203125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30974.3955078125,
+              "candidate": 31188.4814453125,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30765.7724609375,
+              "candidate": 31181.150390625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30767.873046875,
+              "candidate": 30681.4677734375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30589.568359375,
+              "candidate": 30650.423828125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30321.490234375,
+              "candidate": 31016.7548828125,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30341.58203125,
+              "candidate": 30588.958984375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30573.0693359375,
+              "candidate": 30912.8662109375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30435.234375,
+              "candidate": 30637.265625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30428.5419921875,
+              "candidate": 30934.5625,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "multiple"
+        },
+        {
+          "backlog": 8192,
+          "checksum": 0,
+          "iterationsPerSample": 1907244,
+          "medianBaselineNsPerOperation": 19.448959860405907,
+          "medianCandidateNsPerOperation": 17.89645242035104,
+          "medianPairedRatio": 0.9161023049770294,
+          "pairedBootstrap95Interval": [
+            0.9065281891680033,
+            0.9260748695929658
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 19.405694289771,
+              "candidate": 17.588020200876237,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.42613373013626,
+              "candidate": 17.938142681272033,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.039510938296306,
+              "candidate": 18.144043446984234,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.420202134598405,
+              "candidate": 17.608752209995156,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.59267089056251,
+              "candidate": 17.60591722925855,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.080656696259105,
+              "candidate": 17.595436137169653,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.413965386704586,
+              "candidate": 17.581530207985974,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.539762610342464,
+              "candidate": 17.58523974908297,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.71925930819549,
+              "candidate": 17.951252173292982,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.082925414891854,
+              "candidate": 17.81154063140322,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.477465389850487,
+              "candidate": 18.13181166122426,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.610057758734595,
+              "candidate": 18.160381681630668,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.155452579743336,
+              "candidate": 18.02405303149466,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.752733787601375,
+              "candidate": 17.976774340357082,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.73824481817743,
+              "candidate": 18.065410089112877,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.47178599067555,
+              "candidate": 17.854762159430045,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "not_due"
+        }
+      ],
+      "checkerSha256": "11274c42efe3f73eaf36fcd2effa53072030c07f5a548bddb672b23719577571",
+      "cpu": {
+        "architecture": "x86_64",
+        "index": 0,
+        "maxFrequencyKhz": 5500000,
+        "model": "Intel(R) Core(TM) Ultra 9 285K"
+      },
+      "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+      "observationSha256": "8faf2d97178fd1942d82147a2a8682aa6868f29db26a835379b49e34a88ff1cd",
+      "pairsPerCase": 16,
+      "patchSha256": "8d64b2f0ce7acb1f868ac0f1e75fcb07a93132cf870922fb941d5848eef2d73c",
+      "runnerSha256": "e124c520e6afcd617c3102d2d2d069b76fe4fdab04054f71ce78e2bc87e46639",
+      "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: x86_64-unknown-linux-gnu\nrelease: 1.96.1\nLLVM version: 22.1.2",
+      "schemaVersion": 1
+    },
+    {
+      "baselineBinarySha256": "f73982598c3c53fab7d516faed24776f8e8e1dc9e3b02317ca6d1cfa8be656d2",
+      "baselineLeanVerdict": {
+        "details": {
+          "casesChecked": 36
+        },
+        "reason": "admission_expiry_matches_oracle",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "baselineTargetSampleMs": 20,
+      "benchmarkSourceSha256": "d0117b41f2bbb7330dc7935d350e0a290f88a27407edb43131840d420bbe6d8c",
+      "candidateBinarySha256": "4e030dedcfa11725f32526c4a3fbd5d4943ab102d22f8967e9eb9cb54422f05c",
+      "candidateLeanVerdict": {
+        "details": {
+          "casesChecked": 36
+        },
+        "reason": "admission_expiry_matches_oracle",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "cargoLockSha256": "a7c13cf6c7482f1934d6b5cfd865753e5b7fe5847bacc06e1eb781628b0f3b90",
+      "cases": [
+        {
+          "backlog": 128,
+          "checksum": 764600000,
+          "iterationsPerSample": 76460,
+          "medianBaselineNsPerOperation": 509.3511443892231,
+          "medianCandidateNsPerOperation": 73.50656552445723,
+          "medianPairedRatio": 0.14428982810842456,
+          "pairedBootstrap95Interval": [
+            0.1436146576309506,
+            0.14469923290732176
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 509.3660476065917,
+              "candidate": 74.27843316766936,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 524.0359272822391,
+              "candidate": 74.60479989537014,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 515.8400993983782,
+              "candidate": 73.85965210567618,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 512.7771514517394,
+              "candidate": 73.66874182579126,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 509.33624117185457,
+              "candidate": 73.19370912895631,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 508.8979989537013,
+              "candidate": 73.49417996337955,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 534.7640857964949,
+              "candidate": 73.50534920219722,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 509.1928066963118,
+              "candidate": 73.22511116923882,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 509.1805911587758,
+              "candidate": 73.65557154067486,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 512.345147789694,
+              "candidate": 74.23989013863458,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 508.1179440230186,
+              "candidate": 73.37284854826054,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 508.00394977766155,
+              "candidate": 73.50778184671724,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 507.84922835469524,
+              "candidate": 78.04538320690557,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 510.3771776092074,
+              "candidate": 73.19985613392623,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 509.4026026680617,
+              "candidate": 73.4448731362804,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 507.5845670939053,
+              "candidate": 73.49571017525504,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "root"
+        },
+        {
+          "backlog": 2048,
+          "checksum": 54360000,
+          "iterationsPerSample": 5436,
+          "medianBaselineNsPerOperation": 7329.952446651951,
+          "medianCandidateNsPerOperation": 113.49862030905078,
+          "medianPairedRatio": 0.015495602711166422,
+          "pairedBootstrap95Interval": [
+            0.015371429760188111,
+            0.01581930569992536
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 7326.5066225165565,
+              "candidate": 121.38686534216336,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7341.626931567329,
+              "candidate": 116.13944076526857,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7293.2853200883,
+              "candidate": 112.71192052980132,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7307.942420897719,
+              "candidate": 113.38079470198676,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7279.437821927888,
+              "candidate": 113.28587196467991,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7341.237858719647,
+              "candidate": 113.61644591611478,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7271.172921265636,
+              "candidate": 112.42016188373805,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7287.025386313466,
+              "candidate": 119.29966887417218,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7286.547645327447,
+              "candidate": 115.88815305371597,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7333.398270787344,
+              "candidate": 112.6243561442237,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7436.1513980868285,
+              "candidate": 113.6480868285504,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7376.101545253863,
+              "candidate": 114.87637969094922,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7348.3445548197205,
+              "candidate": 112.95456217807211,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7280.742089771891,
+              "candidate": 120.06401766004414,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 7401.169610007359,
+              "candidate": 112.44002943340692,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 7400.061994113318,
+              "candidate": 113.23693892568065,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "root"
+        },
+        {
+          "backlog": 8192,
+          "checksum": 10240000,
+          "iterationsPerSample": 1024,
+          "medianBaselineNsPerOperation": 29751.5869140625,
+          "medianCandidateNsPerOperation": 131.53857421875,
+          "medianPairedRatio": 0.004446213998974519,
+          "pairedBootstrap95Interval": [
+            0.004401943917972968,
+            0.004523506845859507
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 29741.068359375,
+              "candidate": 139.7548828125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29640.6806640625,
+              "candidate": 146.6875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29639.4267578125,
+              "candidate": 131.484375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29815.3330078125,
+              "candidate": 130.6640625,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29419.7265625,
+              "candidate": 135.3076171875,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30197.4013671875,
+              "candidate": 134.966796875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29665.8837890625,
+              "candidate": 131.5615234375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29479.658203125,
+              "candidate": 131.3701171875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29555.779296875,
+              "candidate": 130.6396484375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29824.7451171875,
+              "candidate": 130.1044921875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30158.892578125,
+              "candidate": 138.0068359375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30279.3720703125,
+              "candidate": 135.6279296875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30000.48828125,
+              "candidate": 131.515625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30095.810546875,
+              "candidate": 131.4521484375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 29579.583984375,
+              "candidate": 132.2509765625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 29762.10546875,
+              "candidate": 131.25,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "root"
+        },
+        {
+          "backlog": 8192,
+          "checksum": 10240000,
+          "iterationsPerSample": 1024,
+          "medianBaselineNsPerOperation": 30229.419921875,
+          "medianCandidateNsPerOperation": 30624.2353515625,
+          "medianPairedRatio": 1.0122067743832228,
+          "pairedBootstrap95Interval": [
+            1.0104056346876797,
+            1.0151871117909885
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 30172.3818359375,
+              "candidate": 30639.0205078125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30219.6416015625,
+              "candidate": 30576.537109375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30136.3447265625,
+              "candidate": 30765.265625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30883.9287109375,
+              "candidate": 30630.328125,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30158.64453125,
+              "candidate": 30601.7880859375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30142.9453125,
+              "candidate": 30515.2666015625,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30345.92578125,
+              "candidate": 30674.21484375,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30693.0244140625,
+              "candidate": 31258.5029296875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30222.4423828125,
+              "candidate": 30405.4580078125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30674.1044921875,
+              "candidate": 30683.638671875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30039.1826171875,
+              "candidate": 30618.142578125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30292.50390625,
+              "candidate": 30657.8828125,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30299.5810546875,
+              "candidate": 30579.61328125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30094.3408203125,
+              "candidate": 30526.2265625,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30236.3974609375,
+              "candidate": 30551.0263671875,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30317.197265625,
+              "candidate": 30777.6279296875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "buried"
+        },
+        {
+          "backlog": 8192,
+          "checksum": 35600000,
+          "iterationsPerSample": 3560,
+          "medianBaselineNsPerOperation": 5685.874157303371,
+          "medianCandidateNsPerOperation": 5472.14761235955,
+          "medianPairedRatio": 0.9631121014291265,
+          "pairedBootstrap95Interval": [
+            0.9621987027997473,
+            0.9837869353733627
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 5672.058426966292,
+              "candidate": 5461.041573033708,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5684.679213483146,
+              "candidate": 5610.376123595505,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5694.637640449439,
+              "candidate": 5602.310112359551,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5675.326123595506,
+              "candidate": 5467.238764044944,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5714.0817415730335,
+              "candidate": 5461.101123595506,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5675.318820224719,
+              "candidate": 5626.132865168539,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5721.940730337079,
+              "candidate": 5471.5491573033705,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5662.193820224719,
+              "candidate": 5461.831460674157,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5686.855337078651,
+              "candidate": 5472.74606741573,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5684.89297752809,
+              "candidate": 5469.334550561798,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5729.42106741573,
+              "candidate": 5731.620224719101,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5698.43202247191,
+              "candidate": 5467.3362359550565,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5680.167415730337,
+              "candidate": 5465.449719101123,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5686.898876404494,
+              "candidate": 5475.855056179776,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 5687.388483146067,
+              "candidate": 5479.382584269663,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 5676.952808988764,
+              "candidate": 5641.986797752809,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "mixed"
+        },
+        {
+          "backlog": 8192,
+          "checksum": 20481024,
+          "iterationsPerSample": 1024,
+          "medianBaselineNsPerOperation": 30968.15380859375,
+          "medianCandidateNsPerOperation": 31325.15576171875,
+          "medianPairedRatio": 1.009355257449569,
+          "pairedBootstrap95Interval": [
+            1.0066906906618434,
+            1.0163173468125797
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 30833.27734375,
+              "candidate": 31368.080078125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30922.595703125,
+              "candidate": 31149.4248046875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30920.8330078125,
+              "candidate": 31294.8603515625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 31002.720703125,
+              "candidate": 31273.537109375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 31020.9501953125,
+              "candidate": 31210.60546875,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30905.169921875,
+              "candidate": 31129.7763671875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 31020.3935546875,
+              "candidate": 31430.6982421875,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30876.61328125,
+              "candidate": 31402.130859375,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30941.7822265625,
+              "candidate": 31528.29296875,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30843.326171875,
+              "candidate": 31346.607421875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 31302.916015625,
+              "candidate": 31274.244140625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 31228.0048828125,
+              "candidate": 31354.1826171875,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 30994.525390625,
+              "candidate": 31303.7041015625,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 30828.0498046875,
+              "candidate": 31943.994140625,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 31126.8212890625,
+              "candidate": 31346.736328125,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 31137.876953125,
+              "candidate": 31227.78515625,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "multiple"
+        },
+        {
+          "backlog": 8192,
+          "checksum": 0,
+          "iterationsPerSample": 2005876,
+          "medianBaselineNsPerOperation": 19.517512797401235,
+          "medianCandidateNsPerOperation": 18.04494719514068,
+          "medianPairedRatio": 0.9169243163898124,
+          "pairedBootstrap95Interval": [
+            0.9135625624027041,
+            0.9287627462362327
+          ],
+          "samplesNsPerOperation": [
+            {
+              "baseline": 19.783281219776296,
+              "candidate": 18.124097900368717,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.797888802697674,
+              "candidate": 18.102361761145755,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.866649782937728,
+              "candidate": 18.149427482057714,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.541069836819425,
+              "candidate": 18.14901768603842,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.69915488295388,
+              "candidate": 17.833138239851316,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.47802855211389,
+              "candidate": 17.74349012600978,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.800409895726357,
+              "candidate": 17.99453705014667,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.48634362243728,
+              "candidate": 17.79433624012651,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.39879733343437,
+              "candidate": 18.053859760025045,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.584748010345603,
+              "candidate": 17.973248097090746,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.185479062514332,
+              "candidate": 18.053101986364062,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.54338603183846,
+              "candidate": 17.982688361593638,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.493955757983045,
+              "candidate": 18.036792403917293,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.049363968660078,
+              "candidate": 18.091986742949214,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            },
+            {
+              "baseline": 19.45052485796729,
+              "candidate": 17.792236409429098,
+              "order": [
+                "baseline",
+                "candidate"
+              ]
+            },
+            {
+              "baseline": 19.131880036452902,
+              "candidate": 18.054063660964086,
+              "order": [
+                "candidate",
+                "baseline"
+              ]
+            }
+          ],
+          "shape": "not_due"
+        }
+      ],
+      "checkerSha256": "11274c42efe3f73eaf36fcd2effa53072030c07f5a548bddb672b23719577571",
+      "cpu": {
+        "architecture": "x86_64",
+        "index": 2,
+        "maxFrequencyKhz": 5500000,
+        "model": "Intel(R) Core(TM) Ultra 9 285K"
+      },
+      "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+      "observationSha256": "8faf2d97178fd1942d82147a2a8682aa6868f29db26a835379b49e34a88ff1cd",
+      "pairsPerCase": 16,
+      "patchSha256": "8d64b2f0ce7acb1f868ac0f1e75fcb07a93132cf870922fb941d5848eef2d73c",
+      "runnerSha256": "e124c520e6afcd617c3102d2d2d069b76fe4fdab04054f71ce78e2bc87e46639",
+      "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: x86_64-unknown-linux-gnu\nrelease: 1.96.1\nLLVM version: 22.1.2",
+      "schemaVersion": 1
+    }
+  ],
+  "nativeObservations": {
+    "cases": [
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 0,
+        "queuedCachedTokens": 0,
+        "queuedRawTokens": 0,
+        "shape": "root"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 0,
+        "queuedCachedTokens": 0,
+        "queuedRawTokens": 0,
+        "shape": "root"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10000
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 1,
+        "queuedCachedTokens": 8,
+        "queuedRawTokens": 17,
+        "shape": "root"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [
+          0,
+          1
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 2,
+        "queuedCachedTokens": 16,
+        "queuedRawTokens": 34,
+        "shape": "root"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [
+          0,
+          1
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 2,
+        "queuedCachedTokens": 16,
+        "queuedRawTokens": 34,
+        "shape": "root"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10000,
+          0,
+          1
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 3,
+        "queuedCachedTokens": 24,
+        "queuedRawTokens": 51,
+        "shape": "root"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 9,
+        "queuedCachedTokens": 72,
+        "queuedRawTokens": 153,
+        "shape": "root"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 9,
+        "queuedCachedTokens": 72,
+        "queuedRawTokens": 153,
+        "shape": "root"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10000,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 10,
+        "queuedCachedTokens": 80,
+        "queuedRawTokens": 170,
+        "shape": "root"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [
+          10002
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 1,
+        "queuedCachedTokens": 8,
+        "queuedRawTokens": 17,
+        "shape": "buried"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [
+          10002
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 1,
+        "queuedCachedTokens": 8,
+        "queuedRawTokens": 17,
+        "shape": "buried"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10002,
+          10000
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 2,
+        "queuedCachedTokens": 16,
+        "queuedRawTokens": 34,
+        "shape": "buried"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [
+          10002,
+          0,
+          1
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 3,
+        "queuedCachedTokens": 24,
+        "queuedRawTokens": 51,
+        "shape": "buried"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [
+          10002,
+          0,
+          1
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 3,
+        "queuedCachedTokens": 24,
+        "queuedRawTokens": 51,
+        "shape": "buried"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10002,
+          10000,
+          0,
+          1
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 4,
+        "queuedCachedTokens": 32,
+        "queuedRawTokens": 68,
+        "shape": "buried"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [
+          10002,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 10,
+        "queuedCachedTokens": 80,
+        "queuedRawTokens": 170,
+        "shape": "buried"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [
+          10002,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 10,
+        "queuedCachedTokens": 80,
+        "queuedRawTokens": 170,
+        "shape": "buried"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10002,
+          10000,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 11,
+        "queuedCachedTokens": 88,
+        "queuedRawTokens": 187,
+        "shape": "buried"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 0,
+        "queuedCachedTokens": 0,
+        "queuedRawTokens": 0,
+        "shape": "mixed"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 0,
+        "queuedCachedTokens": 0,
+        "queuedRawTokens": 0,
+        "shape": "mixed"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10000
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 1,
+        "queuedCachedTokens": 8,
+        "queuedRawTokens": 17,
+        "shape": "mixed"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [
+          0,
+          1
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 2,
+        "queuedCachedTokens": 16,
+        "queuedRawTokens": 34,
+        "shape": "mixed"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [
+          0,
+          1
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 2,
+        "queuedCachedTokens": 16,
+        "queuedRawTokens": 34,
+        "shape": "mixed"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10000,
+          0,
+          1
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 3,
+        "queuedCachedTokens": 24,
+        "queuedRawTokens": 51,
+        "shape": "mixed"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 9,
+        "queuedCachedTokens": 72,
+        "queuedRawTokens": 153,
+        "shape": "mixed"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [
+          10000
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 9,
+        "queuedCachedTokens": 72,
+        "queuedRawTokens": 153,
+        "shape": "mixed"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10000,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 10,
+        "queuedCachedTokens": 80,
+        "queuedRawTokens": 170,
+        "shape": "mixed"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [],
+        "expired": [
+          10000,
+          10001
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 0,
+        "queuedCachedTokens": 0,
+        "queuedRawTokens": 0,
+        "shape": "multiple"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [],
+        "expired": [
+          10000,
+          10001
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 0,
+        "queuedCachedTokens": 0,
+        "queuedRawTokens": 0,
+        "shape": "multiple"
+      },
+      {
+        "backlog": 0,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10000,
+          10001
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 2,
+        "queuedCachedTokens": 16,
+        "queuedRawTokens": 34,
+        "shape": "multiple"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [
+          0,
+          1
+        ],
+        "expired": [
+          10000,
+          10001
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 2,
+        "queuedCachedTokens": 16,
+        "queuedRawTokens": 34,
+        "shape": "multiple"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [
+          0,
+          1
+        ],
+        "expired": [
+          10000,
+          10001
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 2,
+        "queuedCachedTokens": 16,
+        "queuedRawTokens": 34,
+        "shape": "multiple"
+      },
+      {
+        "backlog": 2,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10000,
+          10001,
+          0,
+          1
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 4,
+        "queuedCachedTokens": 32,
+        "queuedRawTokens": 68,
+        "shape": "multiple"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": -1,
+        "dispatchOrder": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [
+          10000,
+          10001
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 9,
+        "queuedCachedTokens": 72,
+        "queuedRawTokens": 153,
+        "shape": "multiple"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": 0,
+        "dispatchOrder": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [
+          10000,
+          10001
+        ],
+        "explicitDeadlineStillIndexed": false,
+        "pending": 9,
+        "queuedCachedTokens": 72,
+        "queuedRawTokens": 153,
+        "shape": "multiple"
+      },
+      {
+        "backlog": 9,
+        "deadlineOffsetNs": 1,
+        "dispatchOrder": [
+          10000,
+          10001,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "expired": [],
+        "explicitDeadlineStillIndexed": true,
+        "pending": 11,
+        "queuedCachedTokens": 88,
+        "queuedRawTokens": 187,
+        "shape": "multiple"
+      }
+    ],
+    "kind": "admission-expiry-observations",
+    "schemaVersion": 1
+  }
+}
