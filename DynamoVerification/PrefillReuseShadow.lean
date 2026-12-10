@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import DynamoVerification.RouteCalibration
 
 namespace DynamoVerification.PrefillReuseShadow
 
@@ -128,6 +129,7 @@ structure StageTiming where
   spans : List TimingSpan
   storeLookupTiming : Option StoreLookupTiming
   pendingGates : Option (List PendingGateSample)
+  schedulerClock : Option String
   deriving FromJson
 
 def StageTiming.valid (timing : StageTiming) : Bool :=
@@ -135,6 +137,7 @@ def StageTiming.valid (timing : StageTiming) : Bool :=
   timing.consideredNs ≤ timing.scheduledNs && timing.spans.length ≤ 64 &&
   timing.storeLookupTiming.all (·.valid timing.createdNs timing.scheduledNs) &&
   timing.pendingGates.all (validPendingGates · timing.spans) &&
+  timing.schedulerClock.all RouteCalibration.isDigest &&
   spansValid timing.scheduledNs timing.consideredNs timing.spans
 
 def StageTiming.totalFor (timing : StageTiming) (kind : String) : Nat :=
@@ -156,11 +159,62 @@ theorem StageTiming.spanBudget (timing : StageTiming) (checked : timing.valid = 
     (timing.spans.map TimingSpan.elapsedNs).sum ≤ timing.scheduledNs - timing.consideredNs :=
   orderedSpansFit _ _ _ (Bool.and_eq_true_iff.mp checked).2
 
+private def StageTiming.singleRemoteWait (timing : StageTiming) : Option TimingSpan :=
+  match timing.spans.filter (·.kind == "remotePending") with
+  | [span] => some span
+  | _ => none
+
+structure WorkerStoreLoad where
+  index : Nat
+  clock : Option String
+  submittedNs : Nat
+  startedNs : Nat
+  returnedNs : Nat
+  keys : Nat
+  deriving FromJson
+
+structure StoreTransfers where
+  expectedWorkers : Nat
+  loads : List WorkerStoreLoad
+  deriving FromJson
+
+private def StoreTransfers.complete (capture : StoreTransfers) : Bool :=
+  capture.expectedWorkers == capture.loads.length && capture.loads.any (·.keys > 0)
+
+private def StoreTransfers.valid (capture : StoreTransfers) (timing : StageTiming) : Bool :=
+  0 < capture.expectedWorkers && decide (capture.loads.map (·.index)).Nodup &&
+  capture.loads.all (fun load =>
+    load.index < capture.expectedWorkers && load.clock.all RouteCalibration.isDigest &&
+    load.submittedNs ≤ load.startedNs && load.startedNs ≤ load.returnedNs &&
+    (timing.singleRemoteWait.all fun wait =>
+      if timing.schedulerClock.isSome && load.clock == timing.schedulerClock
+      then wait.startNs ≤ load.submittedNs && load.returnedNs ≤ wait.endNs
+      else true))
+
+private def StoreTransfers.localDeliveryNs (capture : StoreTransfers) (timing : StageTiming) : Option Nat := do
+  if !capture.complete || timing.schedulerClock.isNone ||
+      !capture.loads.all (fun load => load.clock == timing.schedulerClock) then none
+  else
+    let wait ← timing.singleRemoteWait
+    let last := capture.loads.foldl (fun last load => max last load.returnedNs) 0
+    some (wait.endNs - last)
+
+theorem StoreTransfers.otherClockPreventsDelivery (capture : StoreTransfers) (timing : StageTiming)
+    (load : WorkerStoreLoad) (member : load ∈ capture.loads)
+    (different : load.clock ≠ timing.schedulerClock) :
+    capture.localDeliveryNs timing = none := by
+  have unequal : capture.loads.all (fun worker => worker.clock == timing.schedulerClock) = false := by
+    cases h : capture.loads.all (fun worker => worker.clock == timing.schedulerClock)
+    · rfl
+    · exact False.elim (different (beq_iff_eq.mp (List.all_eq_true.mp h load member)))
+  simp [StoreTransfers.localDeliveryNs, unequal]
+
 structure NativeReuse where
   localTokens : Nat
   externalTokens : Nat
   storeLookup : Option StoreLookup
   timing : Option StageTiming
+  storeTransfers : Option StoreTransfers
   deriving FromJson
 
 def NativeReuse.total (native : NativeReuse) : Nat := native.localTokens + native.externalTokens
@@ -189,7 +243,8 @@ def Row.valid (row : Row) : Bool :=
   !row.offerId.isEmpty && row.promptTokens > 0 &&
   row.native.all (fun native =>
     native.total ≤ row.promptTokens && native.storeLookup.all (·.valid row.promptTokens) &&
-    native.timing.all StageTiming.valid) &&
+    native.timing.all StageTiming.valid &&
+    native.storeTransfers.all (fun capture => native.timing.any capture.valid)) &&
   match row.routerSelectedTokens, row.routerBestTokens with
   | some selected, some best => selected ≤ best && best ≤ row.promptTokens
   | none, none => true
@@ -239,6 +294,23 @@ private def pendingGatesSummary (sample : List StageTiming) : List (String × Js
     [("pendingQueueGates", Json.mkObj (coverage ++ reasons.map (fun reason =>
       (reason, toJson (byOffer.countP (fun samples => samples.any (·.reason == reason)))))))]
 
+private def storeTransferSummary (natives : List NativeReuse) : List (String × Json) :=
+  let captures := natives.filterMap fun native => do
+    let timings ← native.timing
+    let transfers ← native.storeTransfers
+    return (transfers, timings)
+  if captures.isEmpty then []
+  else
+    let loads := captures.flatMap (·.1.loads)
+    let delivery := captures.filterMap (fun (transfer, timing) => transfer.localDeliveryNs timing)
+    [("storeTransferTiming", Json.mkObj [
+      ("offers", toJson captures.length), ("completeOffers", toJson (captures.countP (·.1.complete))),
+      ("workerLoads", toJson loads.length), ("sameClockDeliveryOffers", toJson delivery.length),
+      ("workerSubmitToReadStartP90Ns", p90 (loads.map fun l => l.startedNs - l.submittedNs)),
+      ("workerReadStartToReturnP90Ns", p90 (loads.filterMap fun l =>
+        if l.keys > 0 then some (l.returnedNs - l.startedNs) else none)),
+      ("lastRankReturnToSchedulerP90Ns", p90 delivery)])]
+
 private def timingSummary (natives : List NativeReuse) : Json :=
   let sample := natives.filterMap (·.timing)
   let stageP90 := fun (duration : StageTiming → Nat) => p90 (sample.map duration)
@@ -255,7 +327,7 @@ private def timingSummary (natives : List NativeReuse) : Json :=
     ("remotePendingP90Ns", stageP90 (·.totalFor "remotePending")),
     ("otherAfterConsiderationP90Ns", stageP90 (fun t =>
       t.scheduledNs - t.consideredNs - (t.spans.map TimingSpan.elapsedNs).sum))] ++
-    storeTimingSummary sample ++ pendingGatesSummary sample
+    storeTimingSummary sample ++ pendingGatesSummary sample ++ storeTransferSummary natives
 
 def summarize (rows : List Row) : List (String × Json) :=
   let routerZeros := rows.filter (fun row => row.routerSelectedTokens == some 0)

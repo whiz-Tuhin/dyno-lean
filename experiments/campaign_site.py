@@ -2076,6 +2076,16 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{gates['sampledOffers']} matched cases · separates capacity stops from "
                                            "polls that clear initial queue checks · loaded capture pending"),
                                 **recorded_receipt(gate_receipt)})
+    load_timing_receipt = "kimi-prefill-store-load-timing-fixture.json"
+    load_fixture = read(campaign_dashboard.RESULTS / load_timing_receipt)
+    load_verdict = load_fixture.get("leanVerdict", {})
+    if load_verdict.get("reason") == "prefill_stage_timing_checked" and load_fixture.get("matchedNativeOutcomes"):
+        transfers = load_verdict["details"]["timingByReuse"]["cacheHit"]["storeTransferTiming"]
+        hardware_checks.append({"title": "Kimi Mooncake reads and scheduler notification", "state": "CHECKED",
+                                "collection": "Pinned worker methods with scripted transport and clocks",
+                                "status": (f"{transfers['offers']} scripted offers · {transfers['completeOffers']} complete "
+                                           f"rank sets · {transfers['sameClockDeliveryOffers']} comparable with scheduler"),
+                                **recorded_receipt(load_timing_receipt)})
     store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
     store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
     windows = store_ceiling.get("windows", [])

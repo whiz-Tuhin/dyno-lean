@@ -170,3 +170,18 @@ python3 -B -m experiments.qualify_kimi_prefill_queue_gates /path/to/int96c /tmp/
 ```
 
 Enable `DYNO_LEAN_PREFILL_QUEUE_GATES=1` and `DYNO_LEAN_PREFILL_STAGE_TIMING=1` with the existing scoped shadow. Join the capture with the same native attempt and verify the observer against fresh stock repeats. The pinned engine's `VLLM_K31_LOAD_TRACE_DIR=step` trace publishes host-wall-clock load queue, completion and drain timestamps. These timestamps need clock alignment and per-worker success and coverage before supplying a store-ready bound. The lease used in the exposed-wait calculation is the destination KV allocation's validity through GPU issue. A source store lease that expires after a successful copy does not establish its lifetime.
+
+#### Separate returned store reads from scheduler notification
+
+In the pinned Mooncake worker, the existing load trace stamps completion after both a successful batch and a failed batch. A separate opt-in observer emits a return marker only when every GET in that worker's load returned successfully, or when no keys were required on that rank. It captures submission, receive-thread start after any GPU fence, and return on a monotonic clock. The scheduler shadow already records when it first received the aggregate notification. These observations time host boundaries. They leave destination lifetime and first dependent GPU issue to separate measurements.
+
+Join by launch scope, native attempt and the independently registered DP, PP, PCP and TP ranks. A worker must have exactly one async submission and one returned record from the same process and clock. The collector leaves a missing contributor or ambiguous retry unresolved. Lean checks time ordering for each worker, and computes final-rank-return to scheduler delay only with complete coverage, one scheduler wait and the same monotonic clock on every contributor. Multi-node runs still provide durations within each worker. Joining across nodes requires an independently calibrated clock mapping.
+
+The native-worker fixture ran the same pinned methods with telemetry off and on. Both builds completed the same GET calls and reported the same errors. Among six scripted offers, two had complete results, one also shared the scheduler's clock, and the failed, missing-rank and repeated-submission cases supplied no complete timing. Lean rejected a return timestamp after the scheduler's notification. [Matched trace fixture](results/kimi-prefill-store-load-timing-fixture.json)
+
+```sh
+python3 -B -m experiments.stage_kimi_prefill_reuse /path/to/int96c /tmp/kimi-store-observer --queue-gates --store-load-timing
+python3 -B -m experiments.qualify_kimi_store_load_timing /path/to/int96c /tmp/kimi-store-load-timing.json
+```
+
+Enable `DYNO_LEAN_PREFILL_STORE_LOAD_TIMING=1` with stage timing on the same isolated prefill workers. Give the engine scope a unique value per prefill deployment start. Pass the worker logs to the existing shadow checker with repeated `--store-worker-log` arguments. Pass `--store-worker-topology` with a `kimi-store-load-topology` version 1 registry whose `groups` carry `scope`, `engineDpRank` and the expected `workers` with `ppRank`, `pcpRank` and `tpRank`. Build that registry from the launch layout and check that every captured process belongs to the selected run. Keep the same complete arrival cohort when comparing the stock and observer starts.

@@ -1,8 +1,12 @@
 """Read the scheduler's actual per-request cache statistics on the prefill role."""
 
+from functools import cache
+from hashlib import sha256
 import json
 import logging
 import os
+from pathlib import Path
+from socket import gethostname
 from time import monotonic_ns
 
 
@@ -10,12 +14,45 @@ SCOPE = os.environ.get("DYNO_LEAN_PREFILL_REUSE_SCOPE")
 CAPTURE_STORE = bool(SCOPE) and os.environ.get("DYNO_LEAN_MOONCAKE_PROVENANCE") == "1"
 CAPTURE_TIMING = bool(SCOPE) and os.environ.get("DYNO_LEAN_PREFILL_STAGE_TIMING") == "1"
 CAPTURE_QUEUE_GATES = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_QUEUE_GATES") == "1"
+CAPTURE_STORE_LOADS = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_STORE_LOAD_TIMING") == "1"
 MARKER = "DYNO_LEAN_PREFILL_NATIVE "
+STORE_LOAD_MARKER = "DYNO_LEAN_PREFILL_STORE_LOAD "
 LOGGER = logging.getLogger("vllm.dyno_lean.prefill_shadow")
 LOOKUP_EXTENSION = b"dyno-lean-lookup-provenance-v1"
 REPLY_MAGIC = b"\x00DLP\x01"
 OUTCOMES = ("unavailable", "checked_miss", "checked_hit", "lease_lost")
 MAX_TIMING_SPANS = 64
+
+
+@cache
+def clock_domain():
+    # Match the ranked-forward capture's Linux clock identity.
+    try:
+        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        namespace = os.readlink("/proc/self/ns/time")
+    except OSError:
+        return None
+    return sha256(f"{gethostname()}\n{boot}\n{namespace}".encode()).hexdigest()
+
+
+def store_load_submitted(meta, worker, load_spec):
+    record = {"schemaVersion": 1, "scope": SCOPE, "attemptId": meta.req_id, "dpRank": worker.dp_rank,
+              "ppRank": worker.pp_rank, "pcpRank": worker.pcp_rank, "tpRank": worker.tp_rank,
+              "pid": os.getpid(), "clock": clock_domain(), "submittedNs": monotonic_ns(),
+              "sameStep": bool(getattr(load_spec, "k31_same_step", False))}
+    meta.dyno_lean_store_load = record
+    LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps({**record, "phase": "submitted"}, separators=(",", ":")))
+
+
+def store_load_started(meta):
+    if capture := getattr(meta, "dyno_lean_store_load", None):
+        capture["startedNs"] = monotonic_ns()
+
+
+def store_load_returned(meta, key_count):
+    if capture := getattr(meta, "dyno_lean_store_load", None):
+        row = {**capture, "phase": "returned", "returnedNs": monotonic_ns(), "keys": key_count}
+        LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps(row, separators=(",", ":")))
 
 
 class PrefillTiming:
@@ -52,6 +89,8 @@ class PrefillTiming:
             timing["storeLookupTiming"] = self.store_lookup
         if CAPTURE_QUEUE_GATES:
             timing["pendingGates"] = list(self.first_pending_gates.values())
+        if CAPTURE_STORE_LOADS:
+            timing["schedulerClock"] = clock_domain()
         return {"timing": timing}
 
 

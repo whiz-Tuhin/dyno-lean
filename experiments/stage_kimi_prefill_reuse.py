@@ -15,8 +15,8 @@ REQUEST_QUEUE = "vllm/v1/core/sched/request_queue.py"
 REQUEST_QUEUE_SHA256 = "db8d25daf9580d581f18c6b631a6576dfaa7d1474398cd8dc4db1d29745c214d"
 
 
-def stage(source, output, stage_timing=False, queue_gates=False):
-    stage_timing = stage_timing or queue_gates
+def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False):
+    stage_timing = stage_timing or queue_gates or store_load_timing
     probe = Path(__file__).with_name("vllm_prefill_reuse_shadow.py").read_bytes()
     files = {PROBE: probe}
     request_begin = "        return cls(\n            request_id=request.request_id,"
@@ -99,6 +99,27 @@ def stage(source, output, stage_timing=False, queue_gates=False):
     if stage_timing:
         for name, replacements in mooncake.TIMING_EDITS.items():
             edits[f"{mooncake.STORE_PATH}/{name}"] += replacements
+    if store_load_timing:
+        submit = "            _K31_LT.stamp(request.req_id, 0)\n"
+        start = "        _K31_LT.stamp(req_id, 1)\n"
+        no_keys = ("        if not key_list:\n"
+                   "            self.set_finished_request(req_id)\n"
+                   "            self.request_queue.task_done()\n"
+                   "            return\n")
+        stop = "                    break\n        except Exception as e:\n            self._report_load_error(req_id, current_batch_block_ids)"
+        edits[f"{mooncake.STORE_PATH}/worker.py"] += (
+            (submit, submit + "            if prefill_shadow.CAPTURE_STORE_LOADS:\n"
+             "                prefill_shadow.store_load_submitted(request, self, load_spec)\n"),
+            (start, start + "        if prefill_shadow.CAPTURE_STORE_LOADS:\n"
+             "            prefill_shadow.store_load_started(req_meta)\n"),
+            (no_keys, no_keys.replace("            self.set_finished_request", "            if prefill_shadow.CAPTURE_STORE_LOADS:\n"
+             "                prefill_shadow.store_load_returned(req_meta, 0)\n"
+             "            self.set_finished_request")),
+            (stop, stop.replace("        except", "            else:\n"
+             "                if prefill_shadow.CAPTURE_STORE_LOADS:\n"
+             "                    prefill_shadow.store_load_returned(req_meta, len(key_list_c))\n"
+             "        except")),
+        )
     sources = {name: SOURCE[name] for name in (REQUEST, SCHEDULER)}
     sources.update({f"{mooncake.STORE_PATH}/{name}": digest for name, digest in mooncake.SOURCE.items()})
     if queue_gates:
@@ -120,6 +141,8 @@ def stage(source, output, stage_timing=False, queue_gates=False):
                 "overlaySha256": {name: sha256(raw).hexdigest() for name, raw in files.items()}}
     if queue_gates:
         manifest["queueGates"] = True
+    if store_load_timing:
+        manifest["storeLoadTiming"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
@@ -130,8 +153,9 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--stage-timing", action="store_true")
     parser.add_argument("--queue-gates", action="store_true", help="include the optional prefill pending gate observer")
+    parser.add_argument("--store-load-timing", action="store_true", help="include rank-local store load timing")
     args = parser.parse_args()
-    stage(args.source, args.output, args.stage_timing, args.queue_gates)
+    stage(args.source, args.output, args.stage_timing, args.queue_gates, args.store_load_timing)
 
 
 if __name__ == "__main__":

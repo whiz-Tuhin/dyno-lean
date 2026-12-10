@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 from dynosim.capture import sha256
 from .check_handoff_isolation import frontend_trace
+from .kimi_store_load_join import capture_join, worker_registry
 from .live_engine_codesign import load_plan
 from .prepare_ranked_first_decode import nonnegative
 from .vllm_prefill_reuse_shadow import MARKER as NATIVE_MARKER
@@ -49,7 +50,7 @@ def registry(layout):
     return source
 
 
-def join(frontend, routes, native, layout):
+def join(frontend, routes, native, layout, store_capture=None):
     expected = {}
     rows = {}
     for offer, trace in frontend.items():
@@ -95,11 +96,13 @@ def join(frontend, routes, native, layout):
             rows[request]["native"] = {"localTokens": event["localCachedTokens"],
                                        "externalTokens": event["externalCachedTokens"],
                                        "storeLookup": event.get("storeLookup"), "timing": event.get("timing")}
+            if store_capture is not None:
+                rows[request]["native"]["storeTransfers"] = store_capture(event)
     return list(rows.values()), sum(stage == "route" for _, stage in seen)
 
 
 def check(plan_path, frontend_path, router_path, native_paths, topology_path, count, checker,
-          require_stage_timing=False):
+          require_stage_timing=False, store_worker_topology=None, store_worker_logs=()):
     plan, plan_digest = load_plan(plan_path)
     if not 0 < count <= len(plan["requests"]):
         raise ValueError("capture requires a nonempty fixed prefix of the sealed plan")
@@ -110,8 +113,17 @@ def check(plan_path, frontend_path, router_path, native_paths, topology_path, co
     raw_topology = topology_path.read_bytes()
     raw_router = router_path.read_bytes()
     raw_native = [path.read_bytes() for path in native_paths]
+    worker_digest = {}
+    store_capture = None
+    if store_worker_topology is not None:
+        raw_workers = store_worker_topology.read_bytes()
+        raw_loads = [path.read_bytes() for path in store_worker_logs]
+        store_capture = capture_join(worker_registry(json.loads(raw_workers)), raw_loads)
+        worker_digest = {"storeTopologySha256": sha256(raw_workers),
+                         "storeLoadLogSha256": [sha256(raw) for raw in raw_loads]}
     ordered_frontend = {offer: frontend[offer] for offer in offers}
-    joined, route_rows = join(ordered_frontend, raw_router, raw_native, registry(json.loads(raw_topology)))
+    joined, route_rows = join(ordered_frontend, raw_router, raw_native,
+                              registry(json.loads(raw_topology)), store_capture)
     with TemporaryDirectory(prefix="dyno-prefill-shadow-") as folder:
         inputs = Path(folder) / "evidence.json"
         inputs.write_text(json.dumps({"schemaVersion": 1, "kind": "prefill-reuse-shadow", "offers": joined,
@@ -122,7 +134,7 @@ def check(plan_path, frontend_path, router_path, native_paths, topology_path, co
     return {"kind": "prefill-reuse-shadow-check", "schemaVersion": 1, "matchedRouterRows": route_rows,
             "sources": {"planSha256": plan_digest, "frontendTraceSha256": trace_digest["sha256"],
                         "topologySha256": sha256(raw_topology), "routerLogSha256": sha256(raw_router),
-                        "engineLogSha256": [sha256(raw) for raw in raw_native]}, "leanVerdict": verdict}
+                        "engineLogSha256": [sha256(raw) for raw in raw_native], **worker_digest}, "leanVerdict": verdict}
 
 
 def main():
@@ -133,12 +145,17 @@ def main():
     parser.add_argument("--frontend-trace", type=Path, required=True)
     parser.add_argument("--router-log", type=Path, required=True)
     parser.add_argument("--native-log", type=Path, action="append", default=[])
+    parser.add_argument("--store-worker-topology", type=Path)
+    parser.add_argument("--store-worker-log", type=Path, action="append", default=[])
     parser.add_argument("--topology", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--checker", type=Path, default=Path(".lake/build/bin/dyno-lean"))
     args = parser.parse_args()
+    if args.store_worker_log and args.store_worker_topology is None:
+        parser.error("--store-worker-log requires --store-worker-topology")
     result = check(args.plan, args.frontend_trace, args.router_log, args.native_log, args.topology, args.count,
-                   args.checker.resolve(), args.require_stage_timing)
+                   args.checker.resolve(), args.require_stage_timing, args.store_worker_topology,
+                   args.store_worker_log)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     raise SystemExit(0 if result["leanVerdict"]["status"] == "accepted" else 1)
 
