@@ -11,6 +11,7 @@ import DynamoVerification.DeviceTimeline
 import DynamoVerification.EngineReplay
 import DynamoVerification.Envelope
 import DynamoVerification.Expiry
+import DynamoVerification.GlmArrivalReplay
 import DynamoVerification.HandoffReplay
 import DynamoVerification.HandoffWake
 import DynamoVerification.HashLayout
@@ -239,6 +240,18 @@ def checkServingStageAdvance (input : Json) : Verdict :=
     else
       ⟨.accepted, "serving_stage_advance_checked",
         [("screen", ServingTraceTail.jointStageAdvanceScreen offers target prefill decode)], none⟩
+
+def checkGlmArrivalReplay (input : Json) : Verdict :=
+  let decoded : Except String (List (List GlmArrivalReplay.Turn) × Nat × List Nat) := do
+    header input "glm-arrival-replay"
+    return (← field input "chains", ← field input "sendToleranceNs", ← field input "addedServiceNs")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (chains, tolerance, caps) =>
+    if chains.isEmpty || !chains.all GlmArrivalReplay.validChain || tolerance == 0 || caps.head? != some 0 then
+      ⟨.rejected, "invalid_glm_arrival_chains", [], none⟩
+    else
+      ⟨.accepted, "glm_arrival_replay_checked", [("scenarios", GlmArrivalReplay.screen chains tolerance caps)], none⟩
 
 def checkPrefillObserverEnvelope (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.PrefillObserverArm) := do

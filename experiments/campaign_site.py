@@ -1702,6 +1702,18 @@ def snapshot(state: Path) -> dict:
                                                "changed bytes and foreign markers withheld"),
                                     "state": "CHECKED", "collection": "Pinned client and synthetic four-arm rehearsal · live capture pending",
                                     **recorded_receipt(observer_receipt)})
+    arrivals_receipt = "glm-c640-arrival-replay.json"
+    arrivals = read(campaign_dashboard.RESULTS / arrivals_receipt)
+    arrival_verdict = arrivals.get("leanVerdict", {})
+    if arrival_verdict.get("status") == "accepted" and arrivals.get("independentReplayMatched"):
+        scenario = next(row for row in arrival_verdict["details"]["scenarios"] if row["addedServiceNs"] == 25_000_000)
+        warmup, timed = (scenario["zeroClientDispatch"][phase]["lateOffers"] for phase in ("warmup", "profiling"))
+        carried = arrivals["links"]["warmup->profiling"]
+        hardware_checks.append({"title": "GLM c640 AgentX continuation arrivals",
+                                "status": (f"{carried:,} executions crossed into profiling · a modeled 25 ms response delay moved "
+                                           f"{warmup:,} warmup and {timed:,} timed starts beyond 10 ms"),
+                                "state": "CHECKED", "collection": "Archived GB300 timestamps and modeled continuation delays",
+                                **recorded_receipt(arrivals_receipt)})
     journal_receipt = "glm-agentx-journal-write-qualification.json"
     journal = read(campaign_dashboard.RESULTS / journal_receipt)
     if journal.get("journalBytesIdentical") and journal.get("nativeLoopback", {}).get("clientAndPeerDigestsMatched"):

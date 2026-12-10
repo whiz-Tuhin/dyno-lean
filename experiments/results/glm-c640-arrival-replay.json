@@ -1,0 +1,224 @@
+{
+  "archiveRequestCounts": {
+    "profiling": 92272,
+    "warmup": 7085
+  },
+  "clientExportSha256": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
+  "contiguousChains": 12111,
+  "executionCount": 12111,
+  "independentReplayMatched": true,
+  "kind": "glm-c640-arrival-replay",
+  "leanInputSha256": "a1341b67ae637b00c40d529659b95a349a0740d9c1bd69487efcf1179f21b6da",
+  "leanVerdict": {
+    "details": {
+      "scenarios": [
+        {
+          "addedServiceNs": 0,
+          "retainClientDispatch": {
+            "profiling": {
+              "lateOffers": 0,
+              "maxDelayNs": 0,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 0,
+              "maxDelayNs": 0,
+              "offers": 7085
+            }
+          },
+          "zeroClientDispatch": {
+            "profiling": {
+              "lateOffers": 0,
+              "maxDelayNs": 0,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 0,
+              "maxDelayNs": 0,
+              "offers": 7085
+            }
+          }
+        },
+        {
+          "addedServiceNs": 10000000,
+          "retainClientDispatch": {
+            "profiling": {
+              "lateOffers": 0,
+              "maxDelayNs": 9561820,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 3920,
+              "maxDelayNs": 84899836,
+              "offers": 7085
+            }
+          },
+          "zeroClientDispatch": {
+            "profiling": {
+              "lateOffers": 0,
+              "maxDelayNs": 8938970,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 3917,
+              "maxDelayNs": 77134268,
+              "offers": 7085
+            }
+          }
+        },
+        {
+          "addedServiceNs": 25000000,
+          "retainClientDispatch": {
+            "profiling": {
+              "lateOffers": 466,
+              "maxDelayNs": 24561820,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 4787,
+              "maxDelayNs": 219899836,
+              "offers": 7085
+            }
+          },
+          "zeroClientDispatch": {
+            "profiling": {
+              "lateOffers": 466,
+              "maxDelayNs": 23938970,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 4787,
+              "maxDelayNs": 212134268,
+              "offers": 7085
+            }
+          }
+        },
+        {
+          "addedServiceNs": 50000000,
+          "retainClientDispatch": {
+            "profiling": {
+              "lateOffers": 468,
+              "maxDelayNs": 49561820,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 4787,
+              "maxDelayNs": 444899836,
+              "offers": 7085
+            }
+          },
+          "zeroClientDispatch": {
+            "profiling": {
+              "lateOffers": 467,
+              "maxDelayNs": 48938970,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 4787,
+              "maxDelayNs": 437134268,
+              "offers": 7085
+            }
+          }
+        },
+        {
+          "addedServiceNs": 100000000,
+          "retainClientDispatch": {
+            "profiling": {
+              "lateOffers": 470,
+              "maxDelayNs": 99561820,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 4788,
+              "maxDelayNs": 916773304,
+              "offers": 7085
+            }
+          },
+          "zeroClientDispatch": {
+            "profiling": {
+              "lateOffers": 470,
+              "maxDelayNs": 98938970,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 4788,
+              "maxDelayNs": 887134268,
+              "offers": 7085
+            }
+          }
+        },
+        {
+          "addedServiceNs": 240000000,
+          "retainClientDispatch": {
+            "profiling": {
+              "lateOffers": 487,
+              "maxDelayNs": 239561820,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 4788,
+              "maxDelayNs": 2316773304,
+              "offers": 7085
+            }
+          },
+          "zeroClientDispatch": {
+            "profiling": {
+              "lateOffers": 487,
+              "maxDelayNs": 238938970,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 4788,
+              "maxDelayNs": 2282238950,
+              "offers": 7085
+            }
+          }
+        },
+        {
+          "addedServiceNs": 500000000,
+          "retainClientDispatch": {
+            "profiling": {
+              "lateOffers": 2140,
+              "maxDelayNs": 1337938350,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 4792,
+              "maxDelayNs": 4916773304,
+              "offers": 7085
+            }
+          },
+          "zeroClientDispatch": {
+            "profiling": {
+              "lateOffers": 2118,
+              "maxDelayNs": 1326702632,
+              "offers": 92272
+            },
+            "warmup": {
+              "lateOffers": 4792,
+              "maxDelayNs": 4882238950,
+              "offers": 7085
+            }
+          }
+        }
+      ]
+    },
+    "reason": "glm_arrival_replay_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "links": {
+    "profiling->profiling": 80788,
+    "warmup->profiling": 932,
+    "warmup->warmup": 5526
+  },
+  "peakInFlightRequests": {
+    "profiling": 535,
+    "warmup": 1005
+  },
+  "referenceJob": "48819",
+  "schemaVersion": 1,
+  "scope": "Archived client start and completion clocks; modeled same-execution continuation delays",
+  "sendToleranceNs": 10000000
+}

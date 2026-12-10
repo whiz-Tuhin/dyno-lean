@@ -25,6 +25,7 @@ class PlannedOffer(NamedTuple):
     body_sha256: str
     conversation_id: str
     turn_index: int
+    carries_across_phases: bool = False
 
     @property
     def native_key(self):
@@ -38,6 +39,11 @@ def read_plan(raw):
     tolerance = plan["sendToleranceNs"]
     if type(tolerance) is not int or not 0 < tolerance <= MAX_SEND_TOLERANCE_NS:
         raise ValueError("declare a positive send tolerance of at most 10 ms")
+    carried = plan.get("carryConversationsAcrossPhases", [])
+    if (not isinstance(carried, list) or any(not isinstance(name, str) or not name for name in carried)
+            or len(set(carried)) != len(carried)):
+        raise ValueError("continued conversations must be distinct, nonempty IDs")
+    carry_turns = {name: defaultdict(list) for name in carried}
     offers = {}
     native_keys = set()
     for row in plan["offers"]:
@@ -51,13 +57,19 @@ def read_plan(raw):
         if (("conversationId" in row) != ("turnIndex" in row) or not isinstance(conversation, str) or not conversation
                 or type(turn) is not int or turn < 0):
             raise ValueError("specify both a valid conversation ID and turn index for an explicit turn")
-        offer = PlannedOffer(phase, scheduled, digest, conversation, turn)
+        carries = conversation in carry_turns
+        if carries:
+            carry_turns[conversation][phase].append(turn)
+        offer = PlannedOffer(phase, scheduled, digest, conversation, turn, carries)
         if offer.native_key in native_keys:
             raise ValueError("the fixed plan repeats a conversation turn in the same phase")
         native_keys.add(offer.native_key)
         offers[offer_id] = offer
     if not any(offer.phase == "profiling" for offer in offers.values()):
         raise ValueError("the offer plan needs at least one measured request")
+    if any(set(turns) != PHASES or max(turns["warmup"]) + 1 != min(turns["profiling"])
+           for turns in carry_turns.values()):
+        raise ValueError("a carried conversation must progress across adjacent warmup and profiling turns")
     return sha256(raw).hexdigest(), tolerance, offers
 
 
@@ -257,6 +269,8 @@ def check_sends(plan, raw, client, job, allocation):
     origins = phase_origins(receipt, offers)
     if any(not start <= origin < end for origin in origins.values()):
         raise ValueError("the offer schedule origin is outside the allocation")
+    if "phaseOriginsUnixNs" not in receipt and any(offer.carries_across_phases for offer in offers.values()):
+        raise ValueError("continued conversations require both native scheduler phase clocks")
     witnessed = set()
     sent_by_request = {}
     conversation_sends = defaultdict(list)
@@ -279,7 +293,7 @@ def check_sends(plan, raw, client, job, allocation):
         if deviation > tolerance:
             raise ValueError(f"HTTP send missed its sealed arrival tolerance for {offer_id}")
         max_deviation = max(max_deviation, deviation)
-        sent_by_request[request_id] = (offer.native_key, sent)
+        sent_by_request[request_id] = (offer, sent)
         conversation_sends[offer.phase, offer.conversation_id].append((offer.turn_index, offer.scheduled_ns, sent))
         witnessed.add(offer_id)
     if witnessed != offers.keys():
@@ -290,16 +304,35 @@ def check_sends(plan, raw, client, job, allocation):
             if previous_offset > offset or previous_sent >= sent:
                 raise ValueError(f"HTTP sends violate the conversation turn order in {conversation}")
 
+    carried_turns = defaultdict(list)
     for meta in profile_metadata(client):
         observation = sent_by_request.pop(meta["x_request_id"], None)
         began = meta.get("request_start_ns")
-        if (observation is None or native_key(meta) != observation[0]
+        if (observation is None or native_key(meta) != observation[0].native_key
                 or type(began) is not int or not start <= began <= observation[1]):
             raise ValueError("HTTP sends do not join one-to-one to the native profile, turn and client clock")
+        offer, sent = observation
+        if offer.carries_across_phases:
+            execution, completed = meta.get("x_correlation_id"), meta.get("request_end_ns")
+            if (not isinstance(execution, str) or not execution or type(completed) is not int
+                    or not origins[offer.phase] <= began <= sent <= completed <= end
+                    or meta.get("was_cancelled") or meta.get("context_overflow_skip")):
+                raise ValueError("a carried conversation lacks native execution or completion evidence")
+            carried_turns[offer.conversation_id].append((offer.turn_index, execution, sent, completed))
     if sent_by_request:
         raise ValueError("the native profile omits observed HTTP sends")
+    claimed_executions = set()
+    for turns in carried_turns.values():
+        turns.sort()
+        execution = turns[0][1]
+        if execution in claimed_executions or any(row[1] != execution for row in turns):
+            raise ValueError("the native execution changed or was reused across carried conversations")
+        if any(previous[3] > next_turn[2] for previous, next_turn in zip(turns, turns[1:])):
+            raise ValueError("a carried continuation sent before its predecessor completed")
+        claimed_executions.add(execution)
     return {"planSha256": plan_digest, "sendReceiptSha256": sha256(raw).hexdigest(), "matchedOffers": len(witnessed),
-            "sendToleranceNs": tolerance, "maxSendDeviationNs": max_deviation}
+            "sendToleranceNs": tolerance, "maxSendDeviationNs": max_deviation,
+            **({"carriedExecutions": len(claimed_executions)} if carried_turns else {})}
 
 
 if __name__ == "__main__":

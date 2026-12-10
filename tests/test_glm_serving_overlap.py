@@ -9,9 +9,10 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from experiments.audit_glm_c640 import PROFILE, PROFILE_WINDOW
+from experiments.audit_glm_c640 import PROFILE, PROFILE_WINDOW, check
 from experiments.check_glm_c640_serving_result import normalize_arm, profile_counts
 from experiments.glm_agentx_send_capture import KIND as HTTP_KIND, PHASE_KIND
+from experiments.glm_c640_arrival_replay import COMMAND as ARRIVAL_REPLAY, recompute
 from experiments.glm_fixed_offers import PlannedOffer, audit_observed_sends, check_sends, phase_origins, read_plan
 from experiments.pin_glm_rubin_dataset import MARKER, WORKLOAD, install
 from experiments.prepare_glm_rubin_overlap import ALLOCATION, PACKET_KIND
@@ -328,6 +329,60 @@ class GlmServingProfileTest(unittest.TestCase):
         raw_plan["offers"][1]["turnIndex"] = 0
         with self.assertRaisesRegex(ValueError, "repeats a conversation turn"):
             read_plan(json.dumps(raw_plan).encode())
+
+    def test_fixed_arrivals_require_the_same_native_execution_across_declared_phase_boundary(self):
+        origins = {"warmup": 10_000, "profiling": 11_000}
+        phases = list(origins)
+        planned = [{"offerId": phase, "phase": phase, "conversationId": "session", "turnIndex": turn,
+                    "scheduledNs": 100, "bodySha256": "d" * 64} for turn, phase in enumerate(phases, 6)]
+        raw_plan = {"schemaVersion": 1, "kind": "glm-fixed-offer-plan", "sendToleranceNs": 10,
+                    "carryConversationsAcrossPhases": ["session"], "offers": planned}
+        plan = read_plan(json.dumps(raw_plan).encode())
+        sends = [{"offerId": row["offerId"], "requestId": row["phase"], "bodySha256": row["bodySha256"],
+                  "sentUnixNs": origins[row["phase"]] + row["scheduledNs"]} for row in planned]
+        receipt = {"schemaVersion": 1, "kind": "glm-observed-http-sends", "jobId": "500", "planSha256": plan[0],
+                   "phaseOriginsUnixNs": origins, "sends": sends}
+        records = [{"x_request_id": row["offerId"], "conversation_id": row["conversationId"],
+                    "turn_index": row["turnIndex"], "benchmark_phase": row["phase"],
+                    "request_start_ns": sent["sentUnixNs"] - 1, "request_end_ns": sent["sentUnixNs"] + 10,
+                    "x_correlation_id": "execution"} for row, sent in zip(planned, sends)]
+        with tempfile.TemporaryDirectory(prefix="glm-carried-conversation-") as directory:
+            client = Path(directory) / "client.zip"
+
+            def verify():
+                with ZipFile(client, "w") as export:
+                    export.writestr(PROFILE, "\n".join(json.dumps({"metadata": row}) for row in records))
+                return check_sends(plan, json.dumps(receipt).encode(), client, "500", (0, 20_000))
+
+            self.assertEqual(verify()["carriedExecutions"], 1)
+            records[1]["x_correlation_id"] = "replacement"
+            with self.assertRaisesRegex(ValueError, "native execution changed"):
+                verify()
+            records[1]["x_correlation_id"] = "execution"
+            records[0]["request_end_ns"] = sends[1]["sentUnixNs"] + 1
+            with self.assertRaisesRegex(ValueError, "before its predecessor completed"):
+                verify()
+        planned[1]["turnIndex"] += 1
+        with self.assertRaisesRegex(ValueError, "adjacent warmup and profiling turns"):
+            read_plan(json.dumps(raw_plan).encode())
+
+
+@unittest.skipUnless(LEAN.is_file(), "run lake build to exercise the arrival replay")
+class GlmArrivalReplayTest(unittest.TestCase):
+    def test_warmup_delay_carries_into_profiling_and_keeps_independent_offers_fixed(self):
+        chains = [[{"profiled": False, "startNs": 0, "durationNs": 100, "clientDispatchNs": 0},
+                   {"profiled": True, "startNs": 115, "durationNs": 20, "clientDispatchNs": 10}],
+                  [{"profiled": True, "startNs": 120, "durationNs": 20, "clientDispatchNs": 0}]]
+        payload = {"schemaVersion": 1, "kind": "glm-arrival-replay", "chains": chains,
+                   "sendToleranceNs": 10, "addedServiceNs": [0, 20]}
+        verdict = check(LEAN, payload, "accepted", command=ARRIVAL_REPLAY)
+        scenario = verdict["details"]["scenarios"][1]
+        self.assertEqual(scenario["zeroClientDispatch"]["profiling"], {"offers": 2, "lateOffers": 0, "maxDelayNs": 5})
+        self.assertEqual(scenario["retainClientDispatch"]["profiling"], {"offers": 2, "lateOffers": 1, "maxDelayNs": 15})
+        self.assertEqual(scenario["retainClientDispatch"], recompute(chains, 20, 10, True))
+        chains[0][1]["startNs"] = 109
+        rejected = check(LEAN, payload, "rejected", command=ARRIVAL_REPLAY)
+        self.assertEqual(rejected["reason"], "invalid_glm_arrival_chains")
 
 
 if __name__ == "__main__":
