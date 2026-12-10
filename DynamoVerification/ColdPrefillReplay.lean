@@ -165,4 +165,50 @@ def summarize (offers : List Offer) (windows : List Window) (ranks : Nat) : List
    ("observed", toJson (windows.map (observedWindow offers ranks))),
    ("models", toJson models)]
 
+structure SpillChunk where
+  startMs : Nat
+  endMs : Nat
+  deriving FromJson
+
+structure SpillMove where
+  offerIndex : Nat
+  peerRank : Nat
+  chunks : List SpillChunk
+  deriving FromJson
+
+private def serviceMs (offer : Offer) (rate floorMs : Nat) : Nat :=
+  (offer.uncachedTokens * 1000 + rate - 1) / rate + floorMs
+
+private def disjoint (intervals : List SpillChunk) : Bool :=
+  let sorted := intervals.mergeSort (fun a b => a.startMs ≤ b.startMs)
+  (sorted.zip sorted.tail).all (fun (a, b) => a.endMs ≤ b.startMs)
+
+def checkSpill (offers : List Offer) (windows : List Window) (ranks rate floorMs : Nat)
+    (moves : List SpillMove) : Option (List (String × Json)) := do
+  if rate == 0 || !valid offers windows ranks || !(moves.map (·.offerIndex)).Nodup then none else
+  let stock := (replay offers ranks rate floorMs 0 .recorded).reverse.toArray
+  let validMove := fun move : SpillMove => match stock[move.offerIndex]? with
+    | none => false
+    | some row => move.peerRank < ranks && move.peerRank != row.rank &&
+      row.offer.promptTokens == row.offer.uncachedTokens && !move.chunks.isEmpty &&
+      move.chunks.all (fun chunk => row.offer.arrivalMs ≤ chunk.startMs && chunk.startMs < chunk.endMs &&
+        chunk.endMs + 50 < row.completionMs) &&
+      (move.chunks.map (fun chunk => chunk.endMs - chunk.startMs)).sum == serviceMs row.offer rate floorMs
+  if !moves.all validMove then none else
+  let reserved := stock.foldl (fun (busy : Array (List SpillChunk)) row =>
+    let duration := serviceMs row.offer rate floorMs
+    if duration == 0 then busy else
+      busy.modify row.rank (⟨row.completionMs - duration, row.completionMs⟩ :: ·)) (Array.replicate ranks [])
+  let intervals := moves.foldl (fun (busy : Array (List SpillChunk)) move =>
+    busy.modify move.peerRank (move.chunks ++ ·)) reserved
+  if !intervals.all disjoint then none else
+  let byOffer := Std.HashMap.ofList (moves.map fun move => (move.offerIndex, move))
+  let candidate := stock.toList.zipIdx.map fun (row, index) => match byOffer[index]? with
+    | none => row
+    | some move => {row with rank := move.peerRank, completionMs := move.chunks.foldl (fun t c => max t c.endMs) 0}
+  some [("inputRows", toJson stock.size), ("movedColdOffers", toJson moves.length),
+        ("chunks", toJson (moves.map (·.chunks.length)).sum),
+        ("recordedPlacement", toJson (windows.map (replayWindow stock.toList ranks))),
+        ("spillPlacement", toJson (windows.map (replayWindow candidate ranks)))]
+
 end DynamoVerification.ColdPrefillReplay

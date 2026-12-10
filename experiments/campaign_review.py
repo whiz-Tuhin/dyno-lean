@@ -80,7 +80,7 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm-c640-first-token-provenance", "kimi-k31-gb300-cold-prefill-replay",
+    "modelling": ("glm-c640-first-token-provenance", "kimi-cold-prefill-idle-spill-replay", "kimi-k31-gb300-cold-prefill-replay",
                   "glm53-c640-serving-trace-tail", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("scala-k3-residency", "scala-rubin-copy", "scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
@@ -263,6 +263,7 @@ def review_inputs(state: Path) -> list[Path]:
         "sandbox-receipt-lean.json",
         "kimi-k31-rubin-peer-registration.json", "kimi-k31-decode-affinity-executor-call.json",
         "kimi-k31-gb300-cold-prefill-replay.json",
+        "kimi-cold-prefill-idle-spill-replay.json",
         "kimi-prefill-reuse-shadow-native-fixture.json", "kimi-k31-mooncake-lookup-audit.json",
         "kimi-k31-mooncake-provenance-fixture.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
@@ -619,6 +620,8 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], packetSha256=record["packetSha256"], cases=record["cases"])
     if record.get("kind") == "kimi-k31-gb300-cold-prefill-replay" and (budgets := record.get("warmWaitBudgetScreen")):
         summary["warmWaitBudgetScreen"] = budgets
+    if record.get("kind") == "kimi-cold-prefill-idle-spill-replay":
+        summary.update({key: record[key] for key in ("scope", "sourceSha256", "targetBurstP90Ms", "burstOffers", "controls", "summary")})
     if record.get("kind") == "glm-agentx-journal-write-qualification":
         summary.update({key: record[key] for key in ("scope", "sends", "median", "journalBytesIdentical", "nativeLoopback",
                                                     "forkIsolationChecked", "phaseMirrorChecked", "shortWriteRejected")})

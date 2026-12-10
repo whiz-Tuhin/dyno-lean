@@ -1,0 +1,1635 @@
+{
+  "burstOffers": 1453,
+  "controls": {
+    "missingWorkRejected": "invalid_cold_prefill_spill_schedule",
+    "occupiedSlotRejected": "invalid_cold_prefill_spill_schedule",
+    "warmMoveRejected": "invalid_cold_prefill_spill_schedule"
+  },
+  "kind": "kimi-cold-prefill-idle-spill-replay",
+  "models": [
+    {
+      "burstCrossingsNeeded": 452,
+      "burstCrossingsUpperIgnoringSpillCompetition": 9,
+      "floorMs": 0,
+      "leanVerdict": {
+        "details": {
+          "chunks": 199,
+          "inputRows": 31345,
+          "movedColdOffers": 154,
+          "recordedPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 115944000000,
+                "p50Ns": 1768000000,
+                "p90Ns": 13162000000,
+                "p99Ns": 104584000000
+              },
+              "modeledPrefill": {
+                "maxNs": 115973000000,
+                "p50Ns": 1888000000,
+                "p90Ns": 14749000000,
+                "p99Ns": 111178000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 577790,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 531339000000,
+                "p50Ns": 35690000000,
+                "p90Ns": 204491000000,
+                "p99Ns": 436841000000
+              },
+              "modeledPrefill": {
+                "maxNs": 541848000000,
+                "p50Ns": 46074000000,
+                "p90Ns": 218713000000,
+                "p99Ns": 438750000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2451258,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 534435000000,
+                "p50Ns": 156647000000,
+                "p90Ns": 287504000000,
+                "p99Ns": 475330000000
+              },
+              "modeledPrefill": {
+                "maxNs": 534863000000,
+                "p50Ns": 156973000000,
+                "p90Ns": 287519000000,
+                "p99Ns": 477706000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 483341000000,
+                "p50Ns": 254865000000,
+                "p90Ns": 330450000000,
+                "p99Ns": 422951000000
+              },
+              "modeledPrefill": {
+                "maxNs": 483341000000,
+                "p50Ns": 255955000000,
+                "p90Ns": 333044000000,
+                "p99Ns": 422575000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 521172000000,
+                "p50Ns": 302107000000,
+                "p90Ns": 371693000000,
+                "p99Ns": 458338000000
+              },
+              "modeledPrefill": {
+                "maxNs": 525722000000,
+                "p50Ns": 302574000000,
+                "p90Ns": 372825000000,
+                "p99Ns": 459908000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3668732,
+              "window": "late"
+            }
+          ],
+          "spillPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 115944000000,
+                "p50Ns": 1768000000,
+                "p90Ns": 13162000000,
+                "p99Ns": 104584000000
+              },
+              "modeledPrefill": {
+                "maxNs": 115973000000,
+                "p50Ns": 1603000000,
+                "p90Ns": 13171000000,
+                "p99Ns": 104584000000
+              },
+              "moved": 39,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 556508,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 531339000000,
+                "p50Ns": 35690000000,
+                "p90Ns": 204491000000,
+                "p99Ns": 436841000000
+              },
+              "modeledPrefill": {
+                "maxNs": 541848000000,
+                "p50Ns": 45698000000,
+                "p90Ns": 218610000000,
+                "p99Ns": 438750000000
+              },
+              "moved": 12,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2441818,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 534435000000,
+                "p50Ns": 156647000000,
+                "p90Ns": 287504000000,
+                "p99Ns": 475330000000
+              },
+              "modeledPrefill": {
+                "maxNs": 534863000000,
+                "p50Ns": 156973000000,
+                "p90Ns": 287519000000,
+                "p99Ns": 477706000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 483341000000,
+                "p50Ns": 254865000000,
+                "p90Ns": 330450000000,
+                "p99Ns": 422951000000
+              },
+              "modeledPrefill": {
+                "maxNs": 483341000000,
+                "p50Ns": 255955000000,
+                "p90Ns": 333044000000,
+                "p99Ns": 422575000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 521172000000,
+                "p50Ns": 302107000000,
+                "p90Ns": 371693000000,
+                "p99Ns": 458338000000
+              },
+              "modeledPrefill": {
+                "maxNs": 525722000000,
+                "p50Ns": 302574000000,
+                "p90Ns": 372204000000,
+                "p99Ns": 455302000000
+              },
+              "moved": 103,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3507561,
+              "window": "late"
+            }
+          ]
+        },
+        "reason": "cold_prefill_spill_schedule_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "rate": 4500
+    },
+    {
+      "burstCrossingsNeeded": 493,
+      "burstCrossingsUpperIgnoringSpillCompetition": 0,
+      "floorMs": 250,
+      "leanVerdict": {
+        "details": {
+          "chunks": 185,
+          "inputRows": 31345,
+          "movedColdOffers": 149,
+          "recordedPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 116694000000,
+                "p50Ns": 3358000000,
+                "p90Ns": 15287000000,
+                "p99Ns": 107834000000
+              },
+              "modeledPrefill": {
+                "maxNs": 116902000000,
+                "p50Ns": 3433000000,
+                "p90Ns": 16556000000,
+                "p99Ns": 113083000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 577790,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 540570000000,
+                "p50Ns": 44371000000,
+                "p90Ns": 214777000000,
+                "p99Ns": 447178000000
+              },
+              "modeledPrefill": {
+                "maxNs": 550829000000,
+                "p50Ns": 54776000000,
+                "p90Ns": 229091000000,
+                "p99Ns": 450357000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2451258,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 546666000000,
+                "p50Ns": 185903000000,
+                "p90Ns": 313325000000,
+                "p99Ns": 493561000000
+              },
+              "modeledPrefill": {
+                "maxNs": 546844000000,
+                "p50Ns": 186365000000,
+                "p90Ns": 313710000000,
+                "p99Ns": 495437000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 585921000000,
+                "p50Ns": 346132000000,
+                "p90Ns": 416887000000,
+                "p99Ns": 553285000000
+              },
+              "modeledPrefill": {
+                "maxNs": 585921000000,
+                "p50Ns": 346506000000,
+                "p90Ns": 420415000000,
+                "p99Ns": 552209000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 735408000000,
+                "p50Ns": 487268000000,
+                "p90Ns": 585311000000,
+                "p99Ns": 681192000000
+              },
+              "modeledPrefill": {
+                "maxNs": 735408000000,
+                "p50Ns": 487343000000,
+                "p90Ns": 586530000000,
+                "p99Ns": 685133000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3668732,
+              "window": "late"
+            }
+          ],
+          "spillPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 116694000000,
+                "p50Ns": 3358000000,
+                "p90Ns": 15287000000,
+                "p99Ns": 107834000000
+              },
+              "modeledPrefill": {
+                "maxNs": 116694000000,
+                "p50Ns": 3265000000,
+                "p90Ns": 15126000000,
+                "p99Ns": 107834000000
+              },
+              "moved": 42,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 556508,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 540570000000,
+                "p50Ns": 44371000000,
+                "p90Ns": 214777000000,
+                "p99Ns": 447178000000
+              },
+              "modeledPrefill": {
+                "maxNs": 550829000000,
+                "p50Ns": 54776000000,
+                "p90Ns": 229091000000,
+                "p99Ns": 450357000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2451258,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 546666000000,
+                "p50Ns": 185903000000,
+                "p90Ns": 313325000000,
+                "p99Ns": 493561000000
+              },
+              "modeledPrefill": {
+                "maxNs": 546844000000,
+                "p50Ns": 186365000000,
+                "p90Ns": 313710000000,
+                "p99Ns": 495437000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 585921000000,
+                "p50Ns": 346132000000,
+                "p90Ns": 416887000000,
+                "p99Ns": 553285000000
+              },
+              "modeledPrefill": {
+                "maxNs": 585921000000,
+                "p50Ns": 346506000000,
+                "p90Ns": 420415000000,
+                "p99Ns": 552209000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 735408000000,
+                "p50Ns": 487268000000,
+                "p90Ns": 585311000000,
+                "p99Ns": 681192000000
+              },
+              "modeledPrefill": {
+                "maxNs": 735408000000,
+                "p50Ns": 487343000000,
+                "p90Ns": 586530000000,
+                "p99Ns": 672896000000
+              },
+              "moved": 107,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3506220,
+              "window": "late"
+            }
+          ]
+        },
+        "reason": "cold_prefill_spill_schedule_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "rate": 4500
+    },
+    {
+      "burstCrossingsNeeded": 271,
+      "burstCrossingsUpperIgnoringSpillCompetition": 10,
+      "floorMs": 0,
+      "leanVerdict": {
+        "details": {
+          "chunks": 2358,
+          "inputRows": 31345,
+          "movedColdOffers": 978,
+          "recordedPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 86881000000,
+                "p50Ns": 619000000,
+                "p90Ns": 7619000000,
+                "p99Ns": 73128000000
+              },
+              "modeledPrefill": {
+                "maxNs": 86980000000,
+                "p50Ns": 709000000,
+                "p90Ns": 9663000000,
+                "p99Ns": 80449000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 577790,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 392693000000,
+                "p50Ns": 26387000000,
+                "p90Ns": 152269000000,
+                "p99Ns": 325458000000
+              },
+              "modeledPrefill": {
+                "maxNs": 403297000000,
+                "p50Ns": 32416000000,
+                "p90Ns": 158678000000,
+                "p99Ns": 327176000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2451258,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 391474000000,
+                "p50Ns": 94115000000,
+                "p90Ns": 188553000000,
+                "p99Ns": 329896000000
+              },
+              "modeledPrefill": {
+                "maxNs": 392047000000,
+                "p50Ns": 94408000000,
+                "p90Ns": 190357000000,
+                "p99Ns": 330473000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 296068000000,
+                "p50Ns": 97968000000,
+                "p90Ns": 157501000000,
+                "p99Ns": 213114000000
+              },
+              "modeledPrefill": {
+                "maxNs": 296068000000,
+                "p50Ns": 98570000000,
+                "p90Ns": 158414000000,
+                "p99Ns": 213815000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 184088000000,
+                "p50Ns": 19560000000,
+                "p90Ns": 69024000000,
+                "p99Ns": 136490000000
+              },
+              "modeledPrefill": {
+                "maxNs": 184088000000,
+                "p50Ns": 20137000000,
+                "p90Ns": 69746000000,
+                "p99Ns": 137266000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3668732,
+              "window": "late"
+            }
+          ],
+          "spillPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 86881000000,
+                "p50Ns": 619000000,
+                "p90Ns": 7619000000,
+                "p99Ns": 73128000000
+              },
+              "modeledPrefill": {
+                "maxNs": 86980000000,
+                "p50Ns": 606000000,
+                "p90Ns": 7679000000,
+                "p99Ns": 73128000000
+              },
+              "moved": 36,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 556508,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 392693000000,
+                "p50Ns": 26387000000,
+                "p90Ns": 152269000000,
+                "p99Ns": 325458000000
+              },
+              "modeledPrefill": {
+                "maxNs": 403297000000,
+                "p50Ns": 31006000000,
+                "p90Ns": 158678000000,
+                "p99Ns": 327176000000
+              },
+              "moved": 33,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2435779,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 391474000000,
+                "p50Ns": 94115000000,
+                "p90Ns": 188553000000,
+                "p99Ns": 329896000000
+              },
+              "modeledPrefill": {
+                "maxNs": 392047000000,
+                "p50Ns": 94408000000,
+                "p90Ns": 190357000000,
+                "p99Ns": 330473000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 296068000000,
+                "p50Ns": 97968000000,
+                "p90Ns": 157501000000,
+                "p99Ns": 213114000000
+              },
+              "modeledPrefill": {
+                "maxNs": 296068000000,
+                "p50Ns": 98570000000,
+                "p90Ns": 158305000000,
+                "p99Ns": 213815000000
+              },
+              "moved": 9,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3130365,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 184088000000,
+                "p50Ns": 19560000000,
+                "p90Ns": 69024000000,
+                "p99Ns": 136490000000
+              },
+              "modeledPrefill": {
+                "maxNs": 184088000000,
+                "p50Ns": 18361000000,
+                "p90Ns": 67548000000,
+                "p99Ns": 133007000000
+              },
+              "moved": 900,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3540633,
+              "window": "late"
+            }
+          ]
+        },
+        "reason": "cold_prefill_spill_schedule_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "rate": 6000
+    },
+    {
+      "burstCrossingsNeeded": 342,
+      "burstCrossingsUpperIgnoringSpillCompetition": 8,
+      "floorMs": 250,
+      "leanVerdict": {
+        "details": {
+          "chunks": 197,
+          "inputRows": 31345,
+          "movedColdOffers": 167,
+          "recordedPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 87381000000,
+                "p50Ns": 1535000000,
+                "p90Ns": 9113000000,
+                "p99Ns": 76378000000
+              },
+              "modeledPrefill": {
+                "maxNs": 87381000000,
+                "p50Ns": 1633000000,
+                "p90Ns": 11188000000,
+                "p99Ns": 82699000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 577790,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 400943000000,
+                "p50Ns": 30731000000,
+                "p90Ns": 160652000000,
+                "p99Ns": 335191000000
+              },
+              "modeledPrefill": {
+                "maxNs": 411297000000,
+                "p50Ns": 38324000000,
+                "p90Ns": 167643000000,
+                "p99Ns": 335681000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2451258,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 402724000000,
+                "p50Ns": 123053000000,
+                "p90Ns": 212913000000,
+                "p99Ns": 343505000000
+              },
+              "modeledPrefill": {
+                "maxNs": 403047000000,
+                "p50Ns": 123391000000,
+                "p90Ns": 214850000000,
+                "p99Ns": 344304000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 360530000000,
+                "p50Ns": 178601000000,
+                "p90Ns": 236005000000,
+                "p99Ns": 309105000000
+              },
+              "modeledPrefill": {
+                "maxNs": 360530000000,
+                "p50Ns": 179205000000,
+                "p90Ns": 237755000000,
+                "p99Ns": 308872000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 336998000000,
+                "p50Ns": 183022000000,
+                "p90Ns": 231567000000,
+                "p99Ns": 290588000000
+              },
+              "modeledPrefill": {
+                "maxNs": 341351000000,
+                "p50Ns": 183276000000,
+                "p90Ns": 231995000000,
+                "p99Ns": 291501000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3668732,
+              "window": "late"
+            }
+          ],
+          "spillPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 87381000000,
+                "p50Ns": 1535000000,
+                "p90Ns": 9113000000,
+                "p99Ns": 76378000000
+              },
+              "modeledPrefill": {
+                "maxNs": 87381000000,
+                "p50Ns": 1444000000,
+                "p90Ns": 9471000000,
+                "p99Ns": 76378000000
+              },
+              "moved": 39,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 556508,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 400943000000,
+                "p50Ns": 30731000000,
+                "p90Ns": 160652000000,
+                "p99Ns": 335191000000
+              },
+              "modeledPrefill": {
+                "maxNs": 411297000000,
+                "p50Ns": 37958000000,
+                "p90Ns": 167643000000,
+                "p99Ns": 335681000000
+              },
+              "moved": 10,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2451258,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 402724000000,
+                "p50Ns": 123053000000,
+                "p90Ns": 212913000000,
+                "p99Ns": 343505000000
+              },
+              "modeledPrefill": {
+                "maxNs": 403047000000,
+                "p50Ns": 123391000000,
+                "p90Ns": 214850000000,
+                "p99Ns": 344304000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 360530000000,
+                "p50Ns": 178601000000,
+                "p90Ns": 236005000000,
+                "p99Ns": 309105000000
+              },
+              "modeledPrefill": {
+                "maxNs": 360530000000,
+                "p50Ns": 179205000000,
+                "p90Ns": 237755000000,
+                "p99Ns": 308872000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 336998000000,
+                "p50Ns": 183022000000,
+                "p90Ns": 231567000000,
+                "p99Ns": 290588000000
+              },
+              "modeledPrefill": {
+                "maxNs": 341351000000,
+                "p50Ns": 183276000000,
+                "p90Ns": 231354000000,
+                "p99Ns": 290062000000
+              },
+              "moved": 118,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3505928,
+              "window": "late"
+            }
+          ]
+        },
+        "reason": "cold_prefill_spill_schedule_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "rate": 6000
+    },
+    {
+      "burstCrossingsNeeded": 193,
+      "burstCrossingsUpperIgnoringSpillCompetition": 10,
+      "floorMs": 0,
+      "leanVerdict": {
+        "details": {
+          "chunks": 3967,
+          "inputRows": 31345,
+          "movedColdOffers": 1975,
+          "recordedPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 69462000000,
+                "p50Ns": 405000000,
+                "p90Ns": 4563000000,
+                "p99Ns": 56776000000
+              },
+              "modeledPrefill": {
+                "maxNs": 69584000000,
+                "p50Ns": 433000000,
+                "p90Ns": 6667000000,
+                "p99Ns": 62263000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 577790,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 310846000000,
+                "p50Ns": 19099000000,
+                "p90Ns": 118247000000,
+                "p99Ns": 259511000000
+              },
+              "modeledPrefill": {
+                "maxNs": 321507000000,
+                "p50Ns": 24144000000,
+                "p90Ns": 123946000000,
+                "p99Ns": 260622000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2451258,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 307038000000,
+                "p50Ns": 57835000000,
+                "p90Ns": 138622000000,
+                "p99Ns": 258826000000
+              },
+              "modeledPrefill": {
+                "maxNs": 307698000000,
+                "p50Ns": 58338000000,
+                "p90Ns": 139214000000,
+                "p99Ns": 261465000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 206531000000,
+                "p50Ns": 20479000000,
+                "p90Ns": 68592000000,
+                "p99Ns": 116892000000
+              },
+              "modeledPrefill": {
+                "maxNs": 206531000000,
+                "p50Ns": 21063000000,
+                "p90Ns": 69317000000,
+                "p99Ns": 116863000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 132969000000,
+                "p50Ns": 2352000000,
+                "p90Ns": 26750000000,
+                "p99Ns": 75821000000
+              },
+              "modeledPrefill": {
+                "maxNs": 137605000000,
+                "p50Ns": 2767000000,
+                "p90Ns": 27465000000,
+                "p99Ns": 77443000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3668732,
+              "window": "late"
+            }
+          ],
+          "spillPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 69462000000,
+                "p50Ns": 405000000,
+                "p90Ns": 4563000000,
+                "p99Ns": 56776000000
+              },
+              "modeledPrefill": {
+                "maxNs": 69584000000,
+                "p50Ns": 406000000,
+                "p90Ns": 4768000000,
+                "p99Ns": 56776000000
+              },
+              "moved": 30,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 556508,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 310846000000,
+                "p50Ns": 19099000000,
+                "p90Ns": 118247000000,
+                "p99Ns": 259511000000
+              },
+              "modeledPrefill": {
+                "maxNs": 321507000000,
+                "p50Ns": 23651000000,
+                "p90Ns": 123946000000,
+                "p99Ns": 259511000000
+              },
+              "moved": 45,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2445219,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 307038000000,
+                "p50Ns": 57835000000,
+                "p90Ns": 138622000000,
+                "p99Ns": 258826000000
+              },
+              "modeledPrefill": {
+                "maxNs": 307038000000,
+                "p50Ns": 58338000000,
+                "p90Ns": 139214000000,
+                "p99Ns": 255769000000
+              },
+              "moved": 12,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 206531000000,
+                "p50Ns": 20479000000,
+                "p90Ns": 68592000000,
+                "p99Ns": 116892000000
+              },
+              "modeledPrefill": {
+                "maxNs": 206531000000,
+                "p50Ns": 20079000000,
+                "p90Ns": 66622000000,
+                "p99Ns": 114891000000
+              },
+              "moved": 526,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2937610,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 132969000000,
+                "p50Ns": 2352000000,
+                "p90Ns": 26750000000,
+                "p99Ns": 75821000000
+              },
+              "modeledPrefill": {
+                "maxNs": 132969000000,
+                "p50Ns": 1909000000,
+                "p90Ns": 24710000000,
+                "p99Ns": 73065000000
+              },
+              "moved": 1362,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3662595,
+              "window": "late"
+            }
+          ]
+        },
+        "reason": "cold_prefill_spill_schedule_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "rate": 7500
+    },
+    {
+      "burstCrossingsNeeded": 236,
+      "burstCrossingsUpperIgnoringSpillCompetition": 8,
+      "floorMs": 250,
+      "leanVerdict": {
+        "details": {
+          "chunks": 1900,
+          "inputRows": 31345,
+          "movedColdOffers": 802,
+          "recordedPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 69962000000,
+                "p50Ns": 864000000,
+                "p90Ns": 6294000000,
+                "p99Ns": 57933000000
+              },
+              "modeledPrefill": {
+                "maxNs": 69962000000,
+                "p50Ns": 919000000,
+                "p90Ns": 7981000000,
+                "p99Ns": 64262000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 577790,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 318096000000,
+                "p50Ns": 23871000000,
+                "p90Ns": 124967000000,
+                "p99Ns": 268365000000
+              },
+              "modeledPrefill": {
+                "maxNs": 328507000000,
+                "p50Ns": 30160000000,
+                "p90Ns": 134142000000,
+                "p99Ns": 269164000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2451258,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 317288000000,
+                "p50Ns": 85731000000,
+                "p90Ns": 154405000000,
+                "p99Ns": 271326000000
+              },
+              "modeledPrefill": {
+                "maxNs": 317698000000,
+                "p50Ns": 86068000000,
+                "p90Ns": 156440000000,
+                "p99Ns": 273594000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 228930000000,
+                "p50Ns": 87473000000,
+                "p90Ns": 138688000000,
+                "p99Ns": 176611000000
+              },
+              "modeledPrefill": {
+                "maxNs": 229346000000,
+                "p50Ns": 87896000000,
+                "p90Ns": 139730000000,
+                "p99Ns": 176558000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 167479000000,
+                "p50Ns": 18150000000,
+                "p90Ns": 61626000000,
+                "p99Ns": 113593000000
+              },
+              "modeledPrefill": {
+                "maxNs": 168672000000,
+                "p50Ns": 18669000000,
+                "p90Ns": 62182000000,
+                "p99Ns": 115213000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3668732,
+              "window": "late"
+            }
+          ],
+          "spillPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 69962000000,
+                "p50Ns": 864000000,
+                "p90Ns": 6294000000,
+                "p99Ns": 57933000000
+              },
+              "modeledPrefill": {
+                "maxNs": 69962000000,
+                "p50Ns": 824000000,
+                "p90Ns": 6565000000,
+                "p99Ns": 57933000000
+              },
+              "moved": 37,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 556508,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 318096000000,
+                "p50Ns": 23871000000,
+                "p90Ns": 124967000000,
+                "p99Ns": 268365000000
+              },
+              "modeledPrefill": {
+                "maxNs": 328507000000,
+                "p50Ns": 29219000000,
+                "p90Ns": 134142000000,
+                "p99Ns": 269164000000
+              },
+              "moved": 24,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2445219,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 317288000000,
+                "p50Ns": 85731000000,
+                "p90Ns": 154405000000,
+                "p99Ns": 271326000000
+              },
+              "modeledPrefill": {
+                "maxNs": 317698000000,
+                "p50Ns": 86068000000,
+                "p90Ns": 156440000000,
+                "p99Ns": 273594000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 228930000000,
+                "p50Ns": 87473000000,
+                "p90Ns": 138688000000,
+                "p99Ns": 176611000000
+              },
+              "modeledPrefill": {
+                "maxNs": 229346000000,
+                "p50Ns": 87896000000,
+                "p90Ns": 139222000000,
+                "p99Ns": 176420000000
+              },
+              "moved": 41,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2973355,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 167479000000,
+                "p50Ns": 18150000000,
+                "p90Ns": 61626000000,
+                "p99Ns": 113593000000
+              },
+              "modeledPrefill": {
+                "maxNs": 168672000000,
+                "p50Ns": 17994000000,
+                "p90Ns": 60260000000,
+                "p99Ns": 109201000000
+              },
+              "moved": 700,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3660405,
+              "window": "late"
+            }
+          ]
+        },
+        "reason": "cold_prefill_spill_schedule_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "rate": 7500
+    },
+    {
+      "burstCrossingsNeeded": 147,
+      "burstCrossingsUpperIgnoringSpillCompetition": 10,
+      "floorMs": 0,
+      "leanVerdict": {
+        "details": {
+          "chunks": 4011,
+          "inputRows": 31345,
+          "movedColdOffers": 2215,
+          "recordedPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 57849000000,
+                "p50Ns": 303000000,
+                "p90Ns": 3214000000,
+                "p99Ns": 44239000000
+              },
+              "modeledPrefill": {
+                "maxNs": 57987000000,
+                "p50Ns": 338000000,
+                "p90Ns": 4374000000,
+                "p99Ns": 49875000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 577790,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 256580000000,
+                "p50Ns": 14507000000,
+                "p90Ns": 94022000000,
+                "p99Ns": 215763000000
+              },
+              "modeledPrefill": {
+                "maxNs": 267279000000,
+                "p50Ns": 19130000000,
+                "p90Ns": 100828000000,
+                "p99Ns": 216346000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2451258,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 252562000000,
+                "p50Ns": 34086000000,
+                "p90Ns": 103069000000,
+                "p99Ns": 209423000000
+              },
+              "modeledPrefill": {
+                "maxNs": 252562000000,
+                "p50Ns": 34435000000,
+                "p90Ns": 103877000000,
+                "p99Ns": 209853000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 147136000000,
+                "p50Ns": 2591000000,
+                "p90Ns": 32865000000,
+                "p99Ns": 66483000000
+              },
+              "modeledPrefill": {
+                "maxNs": 147136000000,
+                "p50Ns": 3049000000,
+                "p90Ns": 33355000000,
+                "p99Ns": 67036000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 103868000000,
+                "p50Ns": 907000000,
+                "p90Ns": 17851000000,
+                "p99Ns": 57278000000
+              },
+              "modeledPrefill": {
+                "maxNs": 108525000000,
+                "p50Ns": 1095000000,
+                "p90Ns": 18447000000,
+                "p99Ns": 58382000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3668732,
+              "window": "late"
+            }
+          ],
+          "spillPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 57849000000,
+                "p50Ns": 303000000,
+                "p90Ns": 3214000000,
+                "p99Ns": 44239000000
+              },
+              "modeledPrefill": {
+                "maxNs": 57987000000,
+                "p50Ns": 338000000,
+                "p90Ns": 3554000000,
+                "p99Ns": 46904000000
+              },
+              "moved": 22,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 556508,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 256580000000,
+                "p50Ns": 14507000000,
+                "p90Ns": 94022000000,
+                "p99Ns": 215763000000
+              },
+              "modeledPrefill": {
+                "maxNs": 267279000000,
+                "p50Ns": 18100000000,
+                "p90Ns": 100602000000,
+                "p99Ns": 215733000000
+              },
+              "moved": 56,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2440483,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 252562000000,
+                "p50Ns": 34086000000,
+                "p90Ns": 103069000000,
+                "p99Ns": 209423000000
+              },
+              "modeledPrefill": {
+                "maxNs": 252562000000,
+                "p50Ns": 34435000000,
+                "p90Ns": 99015000000,
+                "p99Ns": 205839000000
+              },
+              "moved": 62,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1556626,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 147136000000,
+                "p50Ns": 2591000000,
+                "p90Ns": 32865000000,
+                "p99Ns": 66483000000
+              },
+              "modeledPrefill": {
+                "maxNs": 147136000000,
+                "p50Ns": 2184000000,
+                "p90Ns": 30261000000,
+                "p99Ns": 65767000000
+              },
+              "moved": 877,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2948559,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 103868000000,
+                "p50Ns": 907000000,
+                "p90Ns": 17851000000,
+                "p99Ns": 57278000000
+              },
+              "modeledPrefill": {
+                "maxNs": 103868000000,
+                "p50Ns": 811000000,
+                "p90Ns": 16607000000,
+                "p99Ns": 56444000000
+              },
+              "moved": 1198,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3832987,
+              "window": "late"
+            }
+          ]
+        },
+        "reason": "cold_prefill_spill_schedule_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "rate": 9000
+    },
+    {
+      "burstCrossingsNeeded": 179,
+      "burstCrossingsUpperIgnoringSpillCompetition": 7,
+      "floorMs": 250,
+      "leanVerdict": {
+        "details": {
+          "chunks": 3609,
+          "inputRows": 31345,
+          "movedColdOffers": 1914,
+          "recordedPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 58349000000,
+                "p50Ns": 639000000,
+                "p90Ns": 4093000000,
+                "p99Ns": 47239000000
+              },
+              "modeledPrefill": {
+                "maxNs": 58349000000,
+                "p50Ns": 675000000,
+                "p90Ns": 5910000000,
+                "p99Ns": 52098000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 577790,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 263830000000,
+                "p50Ns": 19117000000,
+                "p90Ns": 101274000000,
+                "p99Ns": 224290000000
+              },
+              "modeledPrefill": {
+                "maxNs": 274279000000,
+                "p50Ns": 24833000000,
+                "p90Ns": 112102000000,
+                "p99Ns": 224833000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2451258,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 261293000000,
+                "p50Ns": 61522000000,
+                "p90Ns": 121001000000,
+                "p99Ns": 219839000000
+              },
+              "modeledPrefill": {
+                "maxNs": 261761000000,
+                "p50Ns": 62347000000,
+                "p90Ns": 122455000000,
+                "p99Ns": 220708000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 164886000000,
+                "p50Ns": 34131000000,
+                "p90Ns": 76893000000,
+                "p99Ns": 111789000000
+              },
+              "modeledPrefill": {
+                "maxNs": 164886000000,
+                "p50Ns": 34471000000,
+                "p90Ns": 77571000000,
+                "p99Ns": 112150000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3178794,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 115671000000,
+                "p50Ns": 3826000000,
+                "p90Ns": 25809000000,
+                "p99Ns": 68468000000
+              },
+              "modeledPrefill": {
+                "maxNs": 120078000000,
+                "p50Ns": 4259000000,
+                "p90Ns": 26369000000,
+                "p99Ns": 69444000000
+              },
+              "moved": 0,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3668732,
+              "window": "late"
+            }
+          ],
+          "spillPlacement": [
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 58349000000,
+                "p50Ns": 639000000,
+                "p90Ns": 4093000000,
+                "p99Ns": 47239000000
+              },
+              "modeledPrefill": {
+                "maxNs": 58349000000,
+                "p50Ns": 636000000,
+                "p90Ns": 4624000000,
+                "p99Ns": 47239000000
+              },
+              "moved": 33,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 556508,
+              "window": "preBurst"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 263830000000,
+                "p50Ns": 19117000000,
+                "p90Ns": 101274000000,
+                "p99Ns": 224290000000
+              },
+              "modeledPrefill": {
+                "maxNs": 274279000000,
+                "p50Ns": 23949000000,
+                "p90Ns": 112102000000,
+                "p99Ns": 224706000000
+              },
+              "moved": 34,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2445219,
+              "window": "burst20s"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 261293000000,
+                "p50Ns": 61522000000,
+                "p90Ns": 121001000000,
+                "p99Ns": 219839000000
+              },
+              "modeledPrefill": {
+                "maxNs": 261293000000,
+                "p50Ns": 62347000000,
+                "p90Ns": 122455000000,
+                "p99Ns": 219315000000
+              },
+              "moved": 8,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 1607624,
+              "window": "drain"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 164886000000,
+                "p50Ns": 34131000000,
+                "p90Ns": 76893000000,
+                "p99Ns": 111789000000
+              },
+              "modeledPrefill": {
+                "maxNs": 164886000000,
+                "p50Ns": 33720000000,
+                "p90Ns": 76231000000,
+                "p99Ns": 108523000000
+              },
+              "moved": 436,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 2789671,
+              "window": "middle"
+            },
+            {
+              "modeledCacheHitPrefill": {
+                "maxNs": 115671000000,
+                "p50Ns": 3826000000,
+                "p90Ns": 25809000000,
+                "p99Ns": 68468000000
+              },
+              "modeledPrefill": {
+                "maxNs": 115671000000,
+                "p50Ns": 3222000000,
+                "p90Ns": 24224000000,
+                "p99Ns": 66089000000
+              },
+              "moved": 1403,
+              "movedCacheHits": 0,
+              "peakRankUncachedTokens": 3774956,
+              "window": "late"
+            }
+          ]
+        },
+        "reason": "cold_prefill_spill_schedule_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "rate": 9000
+    }
+  ],
+  "schemaVersion": 1,
+  "scope": "Archived Kimi arrivals with modeled FIFO service and all stock rank intervals reserved",
+  "sourceSha256": "dab310c29cfbdb85056b10a9e4755a3a5a14d5b159b09c48e5436f55fbadfbcc",
+  "summary": {
+    "bestModelCellsReachingTarget": 0,
+    "burstCrossingsNeededRange": [
+      147,
+      493
+    ],
+    "offerRows": 31345,
+    "upperCrossingsRange": [
+      0,
+      10
+    ]
+  },
+  "targetBurstP90Ms": 71633
+}

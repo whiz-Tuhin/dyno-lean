@@ -374,6 +374,21 @@ def checkColdPrefillReplay (input : Json) : Verdict :=
     else
       ⟨.rejected, "invalid_cold_prefill_replay_inputs", [], none⟩
 
+def checkColdPrefillSpill (input : Json) : Verdict :=
+  let decoded : Except String (String × Nat × Nat × Nat × List ColdPrefillReplay.Window ×
+      List ColdPrefillReplay.Offer × List ColdPrefillReplay.SpillMove) := do
+    header input "cold-prefill-spill"
+    return (← field input "sourceSha256", ← field input "ranks", ← field input "rate", ← field input "floorMs",
+      ← field input "windows", ← field input "offers", ← field input "moves")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (digest, ranks, rate, floorMs, windows, offers, moves) =>
+    let summary := if RouteCalibration.isDigest digest then ColdPrefillReplay.checkSpill offers windows ranks rate floorMs moves
+                   else none
+    match summary with
+    | none => ⟨.rejected, "invalid_cold_prefill_spill_schedule", [], none⟩
+    | some details => ⟨.accepted, "cold_prefill_spill_schedule_checked", details, none⟩
+
 def checkPrefillReuseShadow (input : Json) : Verdict :=
   let decoded : Except String (List PrefillReuseShadow.Row) := do
     header input "prefill-reuse-shadow"

@@ -1665,6 +1665,17 @@ def snapshot(state: Path) -> dict:
                                                f"modeled burst p90 reduction · pressure-only worst warm delay {worst / 1000:.1f} s"),
                                     "state": "CHECKED", "collection": "Archived arrivals and fixed-rate queue model",
                                     **recorded_receipt(cold_receipt)})
+    idle_prefill_receipt = "kimi-cold-prefill-idle-spill-replay.json"
+    idle_prefill = read(campaign_dashboard.RESULTS / idle_prefill_receipt)
+    if (summary := idle_prefill.get("summary")) and idle_prefill.get("models") and all(
+            cell["leanVerdict"]["reason"] == "cold_prefill_spill_schedule_checked" for cell in idle_prefill["models"]):
+        low, high = summary["burstCrossingsNeededRange"]
+        maximum = summary["upperCrossingsRange"][1]
+        hardware_checks.append({"title": "Kimi cold prefill capacity in idle queue slots",
+                                "status": (f"At most {maximum} additional burst requests fit by "
+                                           f"{idle_prefill['targetBurstP90Ms'] / 1e3:.2f} s · {low} to {high} needed"),
+                                "state": "CHECKED", "collection": "Archived arrivals and reserved stock intervals",
+                                **recorded_receipt(idle_prefill_receipt)})
     ranked_receipt = "kimi-k31-ranked-worker-scope-validation.json"
     ranked = read(campaign_dashboard.RESULTS / ranked_receipt)
     if ranked.get("controlVerdicts") == {"withSyntheticCuda": "accepted", "nativeCpuOnly": "rejected",
