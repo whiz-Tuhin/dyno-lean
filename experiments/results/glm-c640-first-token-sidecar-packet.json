@@ -29,15 +29,17 @@
   "nativeEngineAndModelPreserved": true,
   "tokenIdOptInOnlyOnHostTrace": true,
   "expectedProfiledOffers": 92272,
-  "inputManifestSha256": "14e59042d8133a1712214d771fd36cc7fe9f78094328ce3b99dafef09fb7cb68",
+  "inputManifestSha256": "e906d3f6900e68d36ea1239bbe9d7c48221bfbfdb018d97e29aaad52c7878423",
   "firstTokenRecorder": {
     "eventsPerProcess": 600000,
     "expectedWarmupOffers": 7085,
-    "fixtureReceiptSha256": "1eaaa19f1acdec5f50d9171cd57338235643c6c94f0505c63e30681a2dd875f6",
+    "fixtureReceiptSha256": "04716a1ed7c12df884b2876ab3aa36a4ae53c9be3fb991e373e8e3ef5b63c6f6",
     "nominalDecodeEvents": 496785,
     "nominalDecodeEventsPerAttempt": 5,
     "previousEventsPerProcess": 100000,
     "truncatedTraceRejected": true
   },
-  "retiredInputManifestSha256": "dd75d984245534ca739c5ae6514ca8166087deb35f6d57f20fccf93d4ea04cda"
+  "retiredInputManifestSha256": "dd75d984245534ca739c5ae6514ca8166087deb35f6d57f20fccf93d4ea04cda",
+  "agentxJournalQualificationSha256": "a41c9699cf609176ca2f6626146cd5cd5543a5d62eb3c3db5bc41dbbfb9760ac",
+  "agentxJournalSourceSha256": "eb49e0e78ba7275c2a43853b859f631160feed4ae8e118e4fff6de83ebb03a25"
 }

@@ -1599,6 +1599,15 @@ def snapshot(state: Path) -> dict:
                                 "status": "Stock-repeat comparison flagged a TTFT shift, a changed request body, and different nodes",
                                 "state": "CHECKED", "collection": "Synthetic calibration controls · live measurements pending",
                                 **recorded_receipt(observer_receipt)})
+    journal_receipt = "glm-agentx-journal-write-qualification.json"
+    journal = read(campaign_dashboard.RESULTS / journal_receipt)
+    if journal.get("journalBytesIdentical") and journal.get("nativeLoopback", {}).get("clientAndPeerDigestsMatched"):
+        original, reused = (journal["median"][mode]["cpuNs"] / 1e6 for mode in ("original", "reused"))
+        hardware_checks.append({"title": "AgentX HTTP journal recorder cost",
+                                "status": (f"{journal['sends']:,} local writes · CPU time {original:.0f} to {reused:.0f} ms · "
+                                           "identical journals and verified native HTTP digests"),
+                                "state": "CHECKED", "collection": "Paired desk filesystem benchmark and pinned loopback",
+                                **recorded_receipt(journal_receipt)})
     for previous_id, cause in (("276924", "offline model registration"), ("276973", "prefill metrics port collision")):
         if model_smoke and model_smoke["jobId"] == previous_id:
             continue

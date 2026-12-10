@@ -287,6 +287,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-full-prefill-host-packet.json",
         "glm-prefill-host-scale-qualification.json",
         "glm-prefill-observer-envelope-qualification.json",
+        "glm-agentx-journal-write-qualification.json",
         "glm-c640-workspace-engagement.json",
         "glm-c640-rubin-nsys-canary-275359.json",
         "glm-c640-rubin-graph-stream-canary-275456.json",
@@ -616,6 +617,9 @@ def receipt_summary(path: Path) -> dict:
                                                     "missingRankRejected", "fullLeanReplay")})
     if record.get("kind") == "glm-prefill-observer-envelope-qualification":
         summary.update(scope=record["scope"], packetSha256=record["packetSha256"], cases=record["cases"])
+    if record.get("kind") == "glm-agentx-journal-write-qualification":
+        summary.update({key: record[key] for key in ("scope", "sends", "median", "journalBytesIdentical", "nativeLoopback",
+                                                    "forkIsolationChecked", "phaseMirrorChecked", "shortWriteRejected")})
     if record.get("kind") == "deepseek-affinity-native-tail-qualification":
         summary.update(scope=record["scope"], nativeQueueNs=[r["nativeQueueNs"] for r in record["warmCases"]],
                        coldCases=record["coldCases"], negativeControls=record["negativeControls"],

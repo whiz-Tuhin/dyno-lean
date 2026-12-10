@@ -1,0 +1,80 @@
+{
+  "baselineRevision": "460a4b76507c6eeeef891425ec4c74612c63c9f8",
+  "forkIsolationChecked": true,
+  "journalBytesIdentical": true,
+  "kind": "glm-agentx-journal-write-qualification",
+  "measurements": [
+    {
+      "cpuNs": 650193759,
+      "journalSha256": "9eb91311bfac2f7bd6690e6426e8c07ab0c883e1dbe1d58eeacf31a1df39566b",
+      "mode": "original",
+      "pair": 1,
+      "wallNs": 650251869
+    },
+    {
+      "cpuNs": 180826698,
+      "journalSha256": "9eb91311bfac2f7bd6690e6426e8c07ab0c883e1dbe1d58eeacf31a1df39566b",
+      "mode": "reused",
+      "pair": 1,
+      "wallNs": 180834074
+    },
+    {
+      "cpuNs": 183413524,
+      "journalSha256": "9eb91311bfac2f7bd6690e6426e8c07ab0c883e1dbe1d58eeacf31a1df39566b",
+      "mode": "reused",
+      "pair": 2,
+      "wallNs": 183420518
+    },
+    {
+      "cpuNs": 621532812,
+      "journalSha256": "9eb91311bfac2f7bd6690e6426e8c07ab0c883e1dbe1d58eeacf31a1df39566b",
+      "mode": "original",
+      "pair": 2,
+      "wallNs": 622066085
+    },
+    {
+      "cpuNs": 607750825,
+      "journalSha256": "9eb91311bfac2f7bd6690e6426e8c07ab0c883e1dbe1d58eeacf31a1df39566b",
+      "mode": "original",
+      "pair": 3,
+      "wallNs": 608119975
+    },
+    {
+      "cpuNs": 171491572,
+      "journalSha256": "9eb91311bfac2f7bd6690e6426e8c07ab0c883e1dbe1d58eeacf31a1df39566b",
+      "mode": "reused",
+      "pair": 3,
+      "wallNs": 171527279
+    }
+  ],
+  "median": {
+    "original": {
+      "cpuNs": 621532812,
+      "wallNs": 622066085
+    },
+    "reused": {
+      "cpuNs": 180826698,
+      "wallNs": 180834074
+    }
+  },
+  "nativeLoopback": {
+    "accepted": {
+      "matchedOffers": 24,
+      "maxSendDeviationNs": 5756646,
+      "planSha256": "2b6cf3e31b6c4966e75d820bd4df17a6992f9952a96e6a47d3f63f86fa550cb6",
+      "sendReceiptSha256": "d7568238e21fbd605d877d11c386e5047ff3921ca0aa81839ef7fed1e3c8a9ea",
+      "sendToleranceNs": 10000000
+    },
+    "agentxVersion": "1.0.14",
+    "changedSendRejected": true,
+    "clientAndPeerDigestsMatched": true,
+    "profileSends": 20,
+    "scope": "pinned AgentX HTTP client and synthetic single-turn plan against a local HTTP server",
+    "warmupSends": 4
+  },
+  "phaseMirrorChecked": true,
+  "schemaVersion": 1,
+  "scope": "Matched recorder writes on the desk filesystem with synthetic HTTP body digests",
+  "sends": 99357,
+  "shortWriteRejected": true
+}

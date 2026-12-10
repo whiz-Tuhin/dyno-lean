@@ -82,13 +82,14 @@ def qualify():
         url = f"http://127.0.0.1:{server.server_port}/v1/chat/completions"
 
         async def run(substitute, job):
-            install(directory, job)
+            close_journals = install(directory, job)
             client = aiohttp_client.AioHttpClient(timeout=10)
             try:
                 return await exercise(Path(directory), client, url, server_hashes, bodies, offers, plan, job,
                                       substitute=substitute)
             finally:
                 await client.close()
+                close_journals()
                 server_hashes.clear()
                 aiohttp_client.create_aiohttp_trace_config = aiohttp_trace.create_aiohttp_trace_config
                 publisher.PhasePublisher.publish_phase_start = original_publish

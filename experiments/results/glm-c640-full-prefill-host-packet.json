@@ -33,7 +33,7 @@
   },
   "httpSendJournalInAllArms": true,
   "identicalStockControls": true,
-  "inputManifestSha256": "e46c419ffe0c6e854f7e04784d4d2236a8e0b740f8d1e2fb9981575474f4fa04",
+  "inputManifestSha256": "5c6aab2929376aae569491aa599d87a4d251608c3ad749d095135a1e8787ee98",
   "kind": "glm-c640-full-prefill-host-packet",
   "nativeFixture": {
     "callsPreserved": 15,
@@ -51,5 +51,7 @@
   "scope": "Sealed stock-side recipes and a pinned NIXL fixture using CPU stand-in transfer handles. Hardware capture pending.",
   "sourceRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
   "srtSourceRevision": "e2b674a7c3b1b0d01cef607fdeff823a06253b58",
-  "status": "recipe_schema_checked"
+  "status": "recipe_schema_checked",
+  "agentxJournalQualificationSha256": "a41c9699cf609176ca2f6626146cd5cd5543a5d62eb3c3db5bc41dbbfb9760ac",
+  "agentxJournalSourceSha256": "eb49e0e78ba7275c2a43853b859f631160feed4ae8e118e4fff6de83ebb03a25"
 }

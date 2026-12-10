@@ -1,5 +1,6 @@
 """Record digests of complete request bodies in the pinned AgentX HTTP transport."""
 
+import atexit
 from functools import wraps
 from hashlib import sha256
 from importlib.metadata import version
@@ -7,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import socket
+from threading import Lock
 from time import time_ns
 from urllib.parse import urlsplit, urlunsplit
 
@@ -23,6 +25,38 @@ PHASE_KIND = "agentx-phase-start"
 JOURNAL_DIR = "dyno-lean-http-sends"
 SENDS_ENV = "DYNO_LEAN_AGENTX_HTTP_SENDS"
 SENDS_DIR = f"/logs/agentic/{JOURNAL_DIR}"
+
+
+def append_journals(job_id, output):
+    prefix = f"{job_id}-{socket.gethostname()}-{time_ns()}"
+    descriptors = {}
+    lock = Lock()
+
+    def close():
+        with lock:
+            for fd in descriptors.values():
+                os.close(fd)
+            descriptors.clear()
+
+    def reset_after_fork():
+        nonlocal lock
+        lock = Lock()
+        close()
+
+    def emit(row, destination=output):
+        line = json.dumps({"kind": KIND, "jobId": job_id, **row}, separators=(",", ":")).encode() + b"\n"
+        with lock:
+            fd = descriptors.get(destination)
+            if fd is None:
+                path = destination / f"{prefix}-{os.getpid()}.jsonl"
+                fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+                descriptors[destination] = fd
+            if os.write(fd, line) != len(line):
+                raise OSError("short append in the AgentX HTTP journal")
+
+    os.register_at_fork(after_in_child=reset_after_fork)
+    atexit.register(close)
+    return emit, close
 
 
 def capture_factory(factory, emit):
@@ -114,14 +148,7 @@ def install(output, job_id, preconnect_path=None, *, capture_http=True, rubin=Fa
         if phase_mirror == output:
             raise ValueError("the phase mirror needs its own directory")
         phase_mirror.mkdir(mode=0o700, parents=True, exist_ok=True)
-    prefix = f"{job_id}-{socket.gethostname()}-{time_ns()}"
-
-    def emit(row, destination=output):
-        path = destination / f"{prefix}-{os.getpid()}.jsonl"
-        line = json.dumps({"kind": KIND, "jobId": job_id, **row}, separators=(",", ":")).encode() + b"\n"
-        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-        with os.fdopen(fd, "wb", buffering=0) as journal:
-            journal.write(line)
+    emit, close_journals = append_journals(job_id, output)
 
     if capture_http:
         aiohttp_client.create_aiohttp_trace_config = capture_factory(aiohttp_trace.create_aiohttp_trace_config, emit)
@@ -137,3 +164,4 @@ def install(output, job_id, preconnect_path=None, *, capture_http=True, rubin=Fa
         return await original_publish(self, config, stats)
 
     publisher.PhasePublisher.publish_phase_start = publish_phase_start
+    return close_journals
