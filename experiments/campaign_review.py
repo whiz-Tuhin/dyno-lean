@@ -304,6 +304,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-full-prefill-host-packet.json",
         "glm-c640-arrival-replay.json",
         "glm-adp-elision-cpu.json",
+        "glm-rubin-bootstrap-recovery-280149-280190.json",
         "glm-prefill-host-scale-qualification.json",
         "glm-prefill-observer-envelope-qualification.json",
         "glm-agentx-journal-write-qualification.json",

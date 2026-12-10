@@ -158,7 +158,7 @@ def checked_sidecar_pair(directory):
     return {"buildJobId": identifier, "buildReceiptSha256": sha256(receipt).hexdigest(), "binariesSha256": binaries}
 
 
-def seal(output, configs, record):
+def seal_overlay_bootstrap(output):
     manifest_hash = sha256((output / "overlay/manifest.json").read_bytes()).hexdigest()
     bootstrap = output / "bootstrap"
     bootstrap.mkdir()
@@ -166,6 +166,10 @@ def seal(output, configs, record):
     module = module.replace("__DYNO_LEAN_MANIFEST_SHA256__", manifest_hash)
     compile(module, "sitecustomize.py", "exec")
     (bootstrap / "sitecustomize.py").write_text(module)
+
+
+def seal(output, configs, record):
+    seal_overlay_bootstrap(output)
     for phase, config in configs.items():
         (output / f"{phase}.yaml").write_text(yaml.safe_dump(config, sort_keys=False))
     hashes = {path.relative_to(output).as_posix(): sha256(path.read_bytes()).hexdigest()

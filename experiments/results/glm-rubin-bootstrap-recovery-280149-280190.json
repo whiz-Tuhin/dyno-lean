@@ -1,0 +1,35 @@
+{
+  "error": "the overlay manifest differs from the capture packet",
+  "jobs": [
+    {
+      "actualOverlaySha256": "7e3652a53434e8257470e03f4214bd12fbce2d71d3327b1c3f9f2fd265cfe9c6",
+      "checkedRetryImportHooks": 8,
+      "elapsed": "00:02:09",
+      "exitCode": "1:0",
+      "expectedOverlaySha256": "3600acb7e0efcb7fd03b34d65874cfca48fedc44ddfd1c5553a40a3d371fb615",
+      "inputManifestSha256": "58323fd149eff2bde2dd78b9d1fe379e8250a4d1c4343673cdaf262c5952eb36",
+      "jobId": "280149",
+      "profile": "padding-elision",
+      "retryInputManifestSha256": "0b483ef1e95b07e81c208b912157fc77a661ff7df40b6ef5296254644be58aa1",
+      "retryJobId": "280256",
+      "state": "FAILED"
+    },
+    {
+      "actualOverlaySha256": "589501d5a84ade9d3ee4177c884f41f1052304704f7d6d274c4775aba09ed7e3",
+      "checkedRetryImportHooks": 8,
+      "elapsed": "00:02:09",
+      "exitCode": "1:0",
+      "expectedOverlaySha256": "b6adf3137212d4d36bbdd64a64573731b0cd0dad39e65c500bd8e7d5fe540524",
+      "inputManifestSha256": "d69935d3b45e26e790388c0a2a45bc97d6d1620d4ca7625e476b6c32991a85ff",
+      "jobId": "280190",
+      "profile": "receive-poll",
+      "retryInputManifestSha256": "9c1ac986a410b3ccbcd3f1e97e4ed3fbb1414b21f5f0a4cc77f7d9ce2fb0e1b6",
+      "retryJobId": "280262",
+      "state": "FAILED"
+    }
+  ],
+  "kind": "glm-rubin-bootstrap-recovery",
+  "schemaVersion": 1,
+  "scope": "Both Rhea jobs stopped before serving because their bootstrap was sealed against an older overlay manifest",
+  "status": "startup_failure_retried"
+}

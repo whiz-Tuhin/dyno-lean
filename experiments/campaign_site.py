@@ -1823,6 +1823,15 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**batch, "title": "Rhea GLM idle intake batching", "collection": tracker["collection"],
                                 "status": label, **recorded_receipt(f"{GLM_RUBIN_IDLE_BATCH}-{job_id}.json")})
     hardware_checks.extend(glm_rubin_handoff_rows(state))
+    recovery_name = "glm-rubin-bootstrap-recovery-280149-280190.json"
+    recovery = read(campaign_dashboard.RESULTS / recovery_name)
+    if recovery.get("status") == "startup_failure_retried":
+        names = {"padding-elision": "GLM padding skip startup", "receive-poll": "GLM receive readiness startup"}
+        for job in recovery["jobs"]:
+            hardware_checks.append({"title": names[job["profile"]], "jobId": job["jobId"], "state": "FAILED",
+                                    "collection": "Startup failure",
+                                    "status": f"Overlay digest mismatch · retried as {job['retryJobId']}",
+                                    **recorded_receipt(recovery_name)})
     padding_fixture_name = "glm-adp-elision-cpu.json"
     padding_fixture = read(campaign_dashboard.RESULTS / padding_fixture_name)
     padding_verdict = padding_fixture.get("leanVerdict", {})

@@ -1,6 +1,9 @@
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
@@ -14,7 +17,7 @@ from experiments.glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPU
 from experiments.glm_agentx_send_capture import JOURNAL_DIR, KIND, PHASE_KIND, SENDS_DIR
 from experiments.glm_c640_observer_launch import DIRECTIVES, launch_plan, phase_name, submit_once
 from experiments.pin_glm_rubin_dataset import MARKER, WORKLOAD
-from experiments.prepare_glm_c640_capture import ARM_TIME_LIMIT, BASELINE_SHA
+from experiments.prepare_glm_c640_capture import ARM_TIME_LIMIT, BASELINE_SHA, seal_overlay_bootstrap
 from experiments.prepare_glm_c640_overlap import REFERENCE_STACK
 
 
@@ -107,6 +110,24 @@ def fixture(root, packet=None, *, output_parity=False):
 
 @unittest.skipUnless(LEAN.is_file(), "build the Lean CLI first")
 class PrefillObserverEnvelopeTest(unittest.TestCase):
+    def test_bootstrap_is_sealed_to_the_prepared_overlay(self):
+        with TemporaryDirectory() as scratch:
+            packet = Path(scratch)
+            helper = packet / "overlay/tensorrt_llm/dyno_lean_glm_prefill.py"
+            helper.parent.mkdir(parents=True)
+            helper.write_text("qualified = True\n")
+            manifest = packet / "overlay/manifest.json"
+            manifest.write_bytes(json_bytes({"overlaySha256": {
+                helper.relative_to(packet / "overlay").as_posix(): sha256(helper.read_bytes())}}))
+            seal_overlay_bootstrap(packet)
+            env = {**os.environ, "PYTHONPATH": str(packet / "bootstrap"), "DYNO_LEAN_GLM_FIRST_TOKEN": "1"}
+            command = [sys.executable, "-B", "-c", "import sitecustomize as s; s.Overlay().find_spec(s.MARKERS)"]
+            self.assertEqual(subprocess.run(command, env=env, capture_output=True, timeout=10).returncode, 0)
+            manifest.write_bytes(manifest.read_bytes() + b"\n")
+            rejected = subprocess.run(command, env=env, capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("the overlay manifest differs from the capture packet", rejected.stderr)
+
     def test_matched_repeats_report_overhead_and_detect_changed_bodies_and_nodes(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
