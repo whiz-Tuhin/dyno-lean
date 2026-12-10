@@ -2631,6 +2631,20 @@ def snapshot(state: Path) -> dict:
                                     "status": (f"{durations[1]['screenedJoins']:,} offers · p90 {baseline:.3f} s · "
                                                f"{load:.3f} s without reported store load · {queue:.3f} s without queue and lookup"),
                                     **recorded_receipt(kimi_wait_receipt)})
+    store_pressure_receipt = "kimi-mooncake-store-pressure.json"
+    store_pressure = read(campaign_dashboard.RESULTS / store_pressure_receipt)
+    store_pressure_verdict = store_pressure.get("leanVerdict", {})
+    if (store_pressure_verdict.get("reason") == "mooncake_store_pressure_admission_checked"
+            and store_pressure_verdict.get("status") == "accepted"
+            and store_pressure.get("negativeControls") == {"duplicatePin": "rejected", "impossibleRankCount": "rejected",
+                                                           "falseAdmission": "rejected", "missingRef": "rejected"}):
+        scenarios = store_pressure_verdict["details"]["scenarios"]
+        before, after = scenarios["shared-store-only"][0], scenarios["shared-store-only"][-1]
+        hardware_checks.append({"title": "Kimi Mooncake store pins can delay KV allocation",
+                                "state": "CHECKED", "collection": "Pinned C56 vLLM allocator on CPU · scripted store acknowledgements",
+                                "status": (f"{sum(map(len, scenarios.values()))} checked states · {before['free']} → {after['free']} free blocks "
+                                           "after both saves finished · next allocation admitted · live effect unmeasured"),
+                                **recorded_receipt(store_pressure_receipt)})
     activity_receipt = "gb300-archived-decode-device-activity.json"
     activity_captures = read(campaign_dashboard.RESULTS / activity_receipt).get("captures", [])
     if len(activity_captures) == 4 and all(

@@ -1,0 +1,830 @@
+{
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "kind": "kimi-mooncake-store-pressure",
+  "leanVerdict": {
+    "details": {
+      "scenarios": {
+        "active-owner": [
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "both-saves-queued",
+            "storeOnly": 0
+          },
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "one-rank-left-on-first-save",
+            "storeOnly": 0
+          },
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "first-save-retired",
+            "storeOnly": 0
+          },
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "one-rank-left-on-second-save",
+            "storeOnly": 0
+          },
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "both-saves-retired",
+            "storeOnly": 0
+          },
+          {
+            "admitted": true,
+            "free": 4,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "request-released",
+            "storeOnly": 0
+          }
+        ],
+        "reserved-capacity-control": [
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 5,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "both-saves-queued",
+            "storeOnly": 1
+          },
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 5,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "one-rank-left-on-first-save",
+            "storeOnly": 1
+          },
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 5,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "first-save-retired",
+            "storeOnly": 1
+          },
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 5,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "one-rank-left-on-second-save",
+            "storeOnly": 1
+          },
+          {
+            "admitted": false,
+            "free": 4,
+            "needed": 5,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "both-saves-retired",
+            "storeOnly": 0
+          }
+        ],
+        "shared-store-only": [
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": true,
+            "stage": "both-saves-queued",
+            "storeOnly": 1
+          },
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": true,
+            "stage": "one-rank-left-on-first-save",
+            "storeOnly": 1
+          },
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": true,
+            "stage": "first-save-retired",
+            "storeOnly": 1
+          },
+          {
+            "admitted": false,
+            "free": 3,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": true,
+            "stage": "one-rank-left-on-second-save",
+            "storeOnly": 1
+          },
+          {
+            "admitted": true,
+            "free": 4,
+            "needed": 4,
+            "retiringStoresCouldCoverDeficit": false,
+            "stage": "both-saves-retired",
+            "storeOnly": 0
+          }
+        ]
+      }
+    },
+    "reason": "mooncake_store_pressure_admission_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "measurementScope": "pinned C56 vLLM allocator on CPU with scripted store acknowledgements",
+  "negativeControls": {
+    "duplicatePin": "rejected",
+    "falseAdmission": "rejected",
+    "impossibleRankCount": "rejected",
+    "missingRef": "rejected"
+  },
+  "ranks": 8,
+  "scenarios": [
+    {
+      "enqueuedSaves": [
+        1,
+        2
+      ],
+      "name": "shared-store-only",
+      "steps": [
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 2
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 1,
+              "pendingRanks": 8
+            },
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 8
+            }
+          ],
+          "stage": "both-saves-queued",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 2
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 1,
+              "pendingRanks": 1
+            },
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 8
+            }
+          ],
+          "stage": "one-rank-left-on-first-save",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 1
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 8
+            }
+          ],
+          "stage": "first-save-retired",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 1
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 1
+            }
+          ],
+          "stage": "one-rank-left-on-second-save",
+          "watermark": 1
+        },
+        {
+          "admitted": true,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 0
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [],
+          "stage": "both-saves-retired",
+          "watermark": 1
+        }
+      ]
+    },
+    {
+      "enqueuedSaves": [
+        1,
+        2
+      ],
+      "name": "active-owner",
+      "steps": [
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 3
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 1,
+              "pendingRanks": 8
+            },
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 8
+            }
+          ],
+          "stage": "both-saves-queued",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 3
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 1,
+              "pendingRanks": 1
+            },
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 8
+            }
+          ],
+          "stage": "one-rank-left-on-first-save",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 2
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 8
+            }
+          ],
+          "stage": "first-save-retired",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 2
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 1
+            }
+          ],
+          "stage": "one-rank-left-on-second-save",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 1
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [],
+          "stage": "both-saves-retired",
+          "watermark": 1
+        },
+        {
+          "admitted": true,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 0
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "reserved": 1,
+          "saves": [],
+          "stage": "request-released",
+          "watermark": 1
+        }
+      ]
+    },
+    {
+      "enqueuedSaves": [
+        1,
+        2
+      ],
+      "name": "reserved-capacity-control",
+      "steps": [
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 2
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 2,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 1,
+              "pendingRanks": 8
+            },
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 8
+            }
+          ],
+          "stage": "both-saves-queued",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 2
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 2,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 1,
+              "pendingRanks": 1
+            },
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 8
+            }
+          ],
+          "stage": "one-rank-left-on-first-save",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 1
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 2,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 8
+            }
+          ],
+          "stage": "first-save-retired",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 1
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            2,
+            3,
+            4
+          ],
+          "reserved": 2,
+          "saves": [
+            {
+              "blocks": [
+                1
+              ],
+              "id": 2,
+              "pendingRanks": 1
+            }
+          ],
+          "stage": "one-rank-left-on-second-save",
+          "watermark": 1
+        },
+        {
+          "admitted": false,
+          "allocation": 2,
+          "blocks": [
+            {
+              "id": 1,
+              "refs": 0
+            },
+            {
+              "id": 2,
+              "refs": 0
+            },
+            {
+              "id": 3,
+              "refs": 0
+            },
+            {
+              "id": 4,
+              "refs": 0
+            }
+          ],
+          "freeIds": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "reserved": 2,
+          "saves": [],
+          "stage": "both-saves-retired",
+          "watermark": 1
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1,
+  "sourceSha256": {
+    "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "fb34104f4778d18740d6a511875580d696054cdefd852ccda5c3dcc6c42bb159",
+    "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "639657d67571c0dbc242e2b0dad78cf1d3d900caa9e883716484d3e108760ed5",
+    "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "224ec2363a386c18fac2941d49f046f61548964282a43bc1f5e1d2556d865723",
+    "vllm/v1/core/block_pool.py": "30d66bd2ee5c79974e17e883aeaddb19fdc66137d7deddd68211b9ef782ab8f1",
+    "vllm/v1/core/kv_cache_manager.py": "a7dc8d3967a1ba8d39af7870d724b4907271da1892a23881cb1158fd500124fa"
+  }
+}

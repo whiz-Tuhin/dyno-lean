@@ -81,7 +81,7 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("kimi-k31-gb300-decode-wait-audit", "glm-c640-decode-window-audit", "kimi-agentx-archived-decode-ceiling",
+    "modelling": ("kimi-mooncake-store-pressure", "kimi-k31-gb300-decode-wait-audit", "glm-c640-decode-window-audit", "kimi-agentx-archived-decode-ceiling",
                   "glm-c640-first-token-provenance", "kimi-agentx-worker-prefill-otel",
                   "kimi-agentx-archived-frontend-timing", "kimi-agentx-stock-prefill-fixture",
                   "kimi-agentx-store-get-fixture", "kimi-stock-prefill-screen-fixture", "kimi-store-exposed-wait",
@@ -318,7 +318,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
         "kimi-k31-ranked-native-forward-qualification.json", "kimi-k31-ranked-nixl-push-qualification.json",
         "kimi-k31-ranked-first-decode-validation.json",
-        "kimi-k31-gb300-decode-wait-audit.json", "gb300-archived-decode-submission-gaps.json",
+        "kimi-mooncake-store-pressure.json", "kimi-k31-gb300-decode-wait-audit.json", "gb300-archived-decode-submission-gaps.json",
         "gb300-archived-decode-device-activity.json", "gb300-qwen8b-native-forward-cadence.json",
         "ergo-sglang-hybrid-window-reuse.json", "ergo-arm64-native-prefill-trace.json",
         "ergo-prefill-serving-join.json",
@@ -788,6 +788,9 @@ def receipt_summary(path: Path) -> dict:
             "profilingOffersAsReported", "recipeBodyCapture", "packagedCsvHasExactOfferLedger")}
         ht1 = next(cohort["leanVerdict"]["details"] for cohort in record["cohorts"] if cohort["concurrency"] == 1280)
         summary.update({key: ht1[key] for key in ("screenedJoins", "screenedEndToEnd", "screenedPrefill")})
+    if record.get("kind") == "kimi-mooncake-store-pressure":
+        summary.update({key: record[key] for key in ("engineRevision", "measurementScope", "negativeControls")})
+        summary["storePressureScenarios"] = record["leanVerdict"]["details"]["scenarios"]
     if record.get("kind") == "glm-c640-rank-tape-scale":
         summary.update({key: record[key] for key in ("measurementScope", "tapeBytes", "matchedVectors", "targetVectors",
                                                      "median", "missingRankAndWrongIterationUncredited")})

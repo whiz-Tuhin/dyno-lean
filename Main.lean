@@ -27,6 +27,7 @@ import DynamoVerification.AffinityResetWire
 import DynamoVerification.RubinBudgetCrossover
 import DynamoVerification.SandboxReceipt
 import DynamoVerification.NativeConsumer
+import DynamoVerification.KimiStorePressure
 
 open Lean DynamoVerification.Artifact
 
@@ -69,6 +70,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-glm-arrival-replay <receipt.json>" ++
   " | dyno-lean check-cohort-wait-upper-bound <receipt.json>" ++
   " | dyno-lean check-kimi-decode-capacity <receipt.json>" ++
+  " | dyno-lean check-kimi-store-pressure <receipt.json>" ++
   " | dyno-lean check-cohort-first-token-path <receipt.json>" ++
   " | dyno-lean check-prefill-observer-envelope <receipt.json>" ++
   " | dyno-lean check-prefill-pool-timing <receipt.json>" ++
@@ -223,6 +225,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-glm-arrival-replay", path] => return (← readArtifact path).map checkGlmArrivalReplay
   | ["check-cohort-wait-upper-bound", path] => return (← readArtifact path).map checkCohortWaitUpperBound
   | ["check-kimi-decode-capacity", path] => return (← readArtifact path).map checkKimiDecodeCapacity
+  | ["check-kimi-store-pressure", path] => return (← readArtifact path).map DynamoVerification.KimiStorePressure.check
   | ["check-cohort-first-token-path", path] => return (← readArtifact path).map checkCohortFirstTokenPath
   | ["check-prefill-observer-envelope", path] => return (← readArtifact path).map checkPrefillObserverEnvelope
   | ["check-prefill-pool-timing", path] => return (← readArtifact path).map checkPrefillPoolTiming
