@@ -59,11 +59,46 @@ private def spansValid (scheduledNs : Nat) (previousNs : Nat) : List TimingSpan 
       previousNs ≤ span.startNs && span.startNs ≤ span.endNs && span.endNs ≤ scheduledNs &&
       spansValid scheduledNs span.endNs rest
 
+structure LookupCapacity where
+  poll : Nat
+  observedNs : Nat
+  running : Nat
+  activeLimit : Nat
+  tokenBudget : Int
+  inputBudget : Int
+  draftSlots : Nat
+  stepLoads : Nat
+  stepLoadLimit : Option Nat
+  admitsInflight : Bool
+  deriving FromJson
+
+def LookupCapacity.computeBlocked (g : LookupCapacity) : Bool :=
+  g.activeLimit ≤ g.running || g.tokenBudget ≤ 0 || g.inputBudget ≤ (g.draftSlots : Int)
+
+def LookupCapacity.loadBlocked (g : LookupCapacity) : Bool :=
+  !g.admitsInflight || g.stepLoadLimit.any (· ≤ g.stepLoads)
+
+def LookupCapacity.blocksProgress (g : LookupCapacity) (asyncLoad : Bool) : Bool :=
+  if asyncLoad then g.loadBlocked else g.computeBlocked
+
+theorem LookupCapacity.bothBlocked (g : LookupCapacity) (compute : g.computeBlocked = true)
+    (load : g.loadBlocked = true) (asyncLoad : Bool) : g.blocksProgress asyncLoad = true := by
+  cases asyncLoad <;> simp [blocksProgress, compute, load]
+
 structure LookupPending where
   firstNs : Nat
   lastNs : Nat
   polls : Nat
+  gates : Option (List LookupCapacity)
   deriving FromJson
+
+private def LookupPending.validGates (pending : LookupPending) (gates : List LookupCapacity) : Bool :=
+  gates.length ≤ 8 &&
+  gates.all (fun g => 0 < g.poll && g.poll ≤ pending.polls && pending.firstNs ≤ g.observedNs &&
+    g.observedNs ≤ pending.lastNs && (g.poll != 1 || g.observedNs == pending.firstNs) &&
+    (g.poll != pending.polls || g.observedNs == pending.lastNs) &&
+    g.stepLoadLimit.all (0 < ·)) &&
+  decide (gates.Pairwise fun earlier later => earlier.poll < later.poll ∧ earlier.observedNs ≤ later.observedNs)
 
 structure StoreLookupTiming where
   submittedNs : Nat
@@ -81,7 +116,8 @@ def StoreLookupTiming.valid (lookup : StoreLookupTiming) (createdNs scheduledNs 
   lookup.observedNs ≤ lookup.consumedNs && lookup.consumedNs ≤ scheduledNs &&
   lookup.origin.all (fun origin => origin == "prefetch" || origin == "admission") &&
   lookup.pending.all (fun pending => lookup.origin.isSome && pending.polls > 0 &&
-    lookup.submittedNs ≤ pending.firstNs && pending.firstNs ≤ pending.lastNs && pending.lastNs ≤ lookup.observedNs)
+    lookup.submittedNs ≤ pending.firstNs && pending.firstNs ≤ pending.lastNs && pending.lastNs ≤ lookup.observedNs &&
+    pending.gates.all pending.validGates)
 
 theorem StoreLookupTiming.elapsedBreakdown (lookup : StoreLookupTiming) (createdNs scheduledNs : Nat)
     (checked : lookup.valid createdNs scheduledNs = true) :
@@ -813,6 +849,17 @@ private def storeTimingSummary (sample : List StageTiming) : List (String × Jso
   else
     let classified := jobs.filter (·.origin.isSome)
     let pending := classified.filterMap fun job => job.pending.map (job, ·)
+    let capacity := pending.filterMap fun (_, p) => p.gates.map (p.polls, ·)
+    let blocked := fun (g : LookupCapacity) => g.computeBlocked && g.loadBlocked
+    let gates := capacity.flatMap Prod.snd
+    let capacityDetail := if capacity.isEmpty then [] else [
+      ("capacitySamples", toJson gates.length),
+      ("pollsWithBothCapacityGatesClosed", toJson (gates.countP blocked)),
+      ("fullySampledLookupsBlockedAtAllPolls", toJson (capacity.countP fun (polls, samples) =>
+        polls == samples.length && samples.all blocked)),
+      ("lookupsWithAnOpenCapacityGate", toJson (capacity.countP fun (_, samples) => samples.any (!blocked ·))),
+      ("lookupsWithIncompleteCapacitySamples", toJson (capacity.countP fun (polls, samples) =>
+        polls != samples.length))]
     let detail := if classified.isEmpty then [] else [
       ("prefetchedLookups", toJson (classified.countP fun job => job.origin == some "prefetch")),
       ("admissionLookups", toJson (classified.countP fun job => job.origin == some "admission")),
@@ -833,7 +880,7 @@ private def storeTimingSummary (sample : List StageTiming) : List (String × Jso
     ("executorQueueP90Ns", p90 (jobs.map fun job => job.startedNs - job.submittedNs)),
     ("clientOperationP90Ns", p90 (jobs.map fun job => job.returnedNs - job.startedNs)),
     ("returnToFirstObservedP90Ns", p90 (jobs.map fun job => job.observedNs - job.returnedNs)),
-    ("firstObservedToConsumeP90Ns", p90 (jobs.map fun job => job.consumedNs - job.observedNs))] ++ detail))]
+    ("firstObservedToConsumeP90Ns", p90 (jobs.map fun job => job.consumedNs - job.observedNs))] ++ detail ++ capacityDetail))]
 
 private def pendingGatesSummary (sample : List StageTiming) : List (String × Json) :=
   let byOffer := sample.filterMap (·.pendingGates)

@@ -472,6 +472,7 @@ class PrefillTiming:
         self.scheduled_ns = None
         self.remote_started_ns = None
         self.store_lookup = None
+        self.lookup_poll = None
         self.incomplete = None
         self.spans = []
         self.first_pending_gates = {}
@@ -525,6 +526,7 @@ class LookupTiming:
         self.first_pending_ns = None
         self.last_pending_ns = None
         self.pending_polls = 0
+        self.gates = []
 
     def run(self, lookup, *args):
         self.started_ns = monotonic_ns()
@@ -553,6 +555,22 @@ def lookup_pending(request, future, checked_ns):
         capture.first_pending_ns = checked_ns
     capture.last_pending_ns = checked_ns
     capture.pending_polls += 1
+    timing.lookup_poll = capture
+
+
+def lookup_capacity(request, scheduler, running, token_budget, input_budget, draft_slots, step_loads):
+    timing = active_timing(request)
+    if timing is None or timing.lookup_poll is None:
+        return
+    capture, timing.lookup_poll = timing.lookup_poll, None
+    if capture.pending_polls <= 8:
+        capture.gates.append({
+            "poll": capture.pending_polls, "observedNs": capture.last_pending_ns,
+            "running": running, "activeLimit": scheduler.max_num_active_reqs, "tokenBudget": token_budget,
+            "inputBudget": input_budget, "draftSlots": draft_slots, "stepLoads": step_loads,
+            "stepLoadLimit": scheduler.scheduler_config.max_async_kv_loads_per_step or None,
+            "admitsInflight": scheduler._admits_inflight_kv_load(),
+        })
 
 
 def lookup_observed(request, future, result, *, consumed):
@@ -580,7 +598,7 @@ def lookup_observed(request, future, result, *, consumed):
             timing.store_lookup["origin"] = capture.origin
         if capture.pending_polls:
             timing.store_lookup["pending"] = {"firstNs": capture.first_pending_ns, "lastNs": capture.last_pending_ns,
-                                               "polls": capture.pending_polls}
+                                               "polls": capture.pending_polls, "gates": capture.gates}
 
 
 def enqueued(request):
@@ -589,8 +607,11 @@ def enqueued(request):
 
 
 def considered(request):
-    if (timing := active_timing(request)) and timing.considered_ns is None:
-        timing.considered_ns = monotonic_ns()
+    if timing := active_timing(request):
+        if CAPTURE_LOOKUP_SERVICE:
+            timing.lookup_poll = None
+        if timing.considered_ns is None:
+            timing.considered_ns = monotonic_ns()
 
 
 def scheduled(request):

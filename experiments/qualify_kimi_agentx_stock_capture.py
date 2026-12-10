@@ -67,6 +67,7 @@ if os.environ.get("DYNO_LEAN_FIXTURE_STORE_PRESSURE") == "1":
     files.append(("vllm/v1/core/kv_cache_manager.py", b"prefill_shadow.store_allocation_denied"))
     files.append(("vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py", b"prefill_shadow.store_save_retired"))
 if os.environ.get("DYNO_LEAN_FIXTURE_LOOKUP_SERVICE") == "1":
+    files.append(("vllm/v1/core/sched/scheduler.py", b"dyno_lean_prefill_reuse_shadow.lookup_capacity"))
     files.append(("vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py", b"prefill_shadow.lookup_pending"))
     files.append(("vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py", b"observer_request=request"))
 for file, symbol in files:
@@ -301,7 +302,9 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
             raise ValueError("the staged decode observer cannot check the first turn after readiness")
     store_pressure = bool(manifest.get("storePressure"))
     lookup_service = bool(manifest.get("lookupService"))
+    lookup_capacity = bool(manifest.get("lookupCapacity"))
     if (store_pressure != bool(plan.get("storePressure")) or lookup_service != bool(plan.get("lookupService"))
+            or lookup_capacity != bool(plan.get("lookupCapacity")) or lookup_capacity != lookup_service
             or (store_pressure or lookup_service) and (decode_handoff or prefix_forward)):
         raise ValueError("prefill diagnostics must use the isolated observer sealed in the plan")
     verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal, store_pressure, lookup_service)
@@ -346,6 +349,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "prefixCausalReports": prefix_causal,
         "storePressure": store_pressure,
         "lookupService": lookup_service,
+        "lookupCapacity": lookup_capacity,
         "promptEndForward": prompt_end,
         "promptEndFixedDrafts": fixed_drafts,
         "decodeHandoff": decode_handoff,

@@ -275,6 +275,8 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
                 "stockProfilingWindow": {"burstOffsetUs": plan["burstOffsetNs"] // 1000,
                                          "durationUs": plan["durationSeconds"] * 1_000_000},
                 "offers": [rows[request] for request in sorted(rows)]}
+    if plan.get("lookupCapacity") is True:
+        require_lookup_capacity(artifact["offers"])
     verdict = check(lean, artifact, ("accepted", "inconclusive"), command="check-prefill-reuse-shadow")
     capacity = ({"decodeCapacity": check_capacity(artifact["offers"], turn_rows, lean)}
                 if plan.get("decodeCapacity") is True else {})
@@ -284,6 +286,14 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
             "profilingOffers": len(rows), "frontendPlacementsJoined": len(complete),
             "missingBeforeNativeJoin": dict(Counter(missing.values())), "sources": sources,
             "leanInputSha256": sha256(json_bytes(artifact)), "leanVerdict": verdict}
+
+
+def require_lookup_capacity(offers):
+    for offer in offers:
+        lookup = ((offer.get("native") or {}).get("timing") or {}).get("storeLookupTiming") or {}
+        pending = lookup.get("pending")
+        if pending is not None and (not isinstance(pending, dict) or not isinstance(pending.get("gates"), list)):
+            raise ValueError("the sealed lookup plan requires capacity samples on pending lookups")
 
 
 def main():

@@ -424,11 +424,21 @@ def agentx_lookup_service_edits(imports):
     # native two submission sites and the same nonblocking future decision.
     worker_import = (mooncake.IMPORT, mooncake.WITH_SHADOW)
     scheduler_import = (imports, imports + "from vllm.v1 import dyno_lean_prefill_reuse_shadow as prefill_shadow\n")
+    no_lookup_result = ("                        if ext_tokens is None:\n"
+                        "                            # The request cannot be scheduled because\n")
     prefetch_args = (
         "        self, req_id: str, num_tokens: int, block_hashes: list[BlockHash]\n"
         "    ) -> bool:\n        \"\"\"Start a lookup for a newly added request;"
     )
     return {
+        SCHEDULER: (scheduler_import,
+            (no_lookup_result, no_lookup_result.replace(
+                "                            # The request", "                            if dyno_lean_prefill_reuse_shadow.CAPTURE_LOOKUP_SERVICE:\n"
+                "                                dyno_lean_prefill_reuse_shadow.lookup_capacity(\n"
+                "                                    request, self, num_running, token_budget, input_budget,\n"
+                "                                    draft_slots, num_async_kv_loads,\n"
+                "                                )\n"
+                "                            # The request")),),
         STORE_WORKER: (worker_import,
             ("        non_block: bool = False,\n", "        non_block: bool = False,\n        *,\n        observer_request=None,\n"),
             ("                future=self.executor.submit(\n"

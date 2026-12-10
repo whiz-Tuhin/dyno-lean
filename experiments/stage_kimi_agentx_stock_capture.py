@@ -183,6 +183,7 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_DECODE_OVERLAY"):
         diagnostics["storePressure"] = True
     if lookup_service:
         diagnostics["lookupService"] = True
+        diagnostics["lookupCapacity"] = True
     plan = json_bytes({"schemaVersion": 1, "kind": KIND, "model": MODEL, "concurrency": CONCURRENCY,
                        "durationSeconds": duration_seconds, "burstOffsetNs": burst_offset_us * 1000,
                        **diagnostics, "outputParity": True})

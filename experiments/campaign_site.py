@@ -2628,10 +2628,13 @@ def snapshot(state: Path) -> dict:
             baseline = initial["observedP90Ns"] / 1e9
             load = stages["p90WithoutStoreLoadNs"] / 1e9
             queue = stages["p90WithoutQueueAndLookupNs"] / 1e9
+            full = ht1.get("fullProfileTtftP90NsAsReported")
+            full_context = f" · full run reported {full / 1e9:.3f} s p90" if full else ""
             hardware_checks.append({"title": "Kimi c1280 archived prefill queue and store-load sensitivity",
                                     "state": "CHECKED", "collection": "SOLIS vLLM Rust frontend · partial archive joined by prompt length and time",
                                     "status": (f"{durations[1]['screenedJoins']:,} offers · p90 {baseline:.3f} s · "
-                                               f"{load:.3f} s without reported store load · {queue:.3f} s without queue and lookup"),
+                                               f"{load:.3f} s without reported store load · {queue:.3f} s without queue and lookup"
+                                               f"{full_context}"),
                                     **recorded_receipt(kimi_wait_receipt)})
     store_pressure_receipt = "kimi-mooncake-store-pressure.json"
     store_pressure = read(campaign_dashboard.RESULTS / store_pressure_receipt)
@@ -2663,9 +2666,14 @@ def snapshot(state: Path) -> dict:
     if (lookup_launch.get("localSlurmDryRunPassed") and lookup_launch.get("lookupService")
             and lookup_observer.get("matchedNativeOutcomes")
             and lookup_observer.get("leanVerdict", {}).get("status") == "accepted"):
+        timing = lookup_observer["leanVerdict"]["details"]["timingByReuse"]["cacheHit"]["storeLookupPipeline"]
+        capacity = timing.get("capacitySamples")
+        check_status = f"{len(lookup_observer['cases'])} native CPU cases checked"
+        if capacity is not None:
+            check_status += f" · {capacity} scripted scheduler capacity checks"
         hardware_checks.append({"title": "Kimi AgentX Mooncake lookup timing",
                                 "state": "STAGED", "collection": "C56 CPU replay and local Slurm dry run",
-                                "status": (f"{len(lookup_observer['cases'])} native CPU cases checked · "
+                                "status": (f"{check_status} · "
                                            f"{lookup_launch['allocatedGpus']} GB300 GPUs per arm · live submission pending"),
                                 **recorded_receipt(lookup_receipt)})
     sglang_reference_receipt = "gb300-sglang-qwen8b-compact-reference-stage.json"

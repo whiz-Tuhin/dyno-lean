@@ -10,18 +10,19 @@ import json
 import logging
 from pathlib import Path
 from threading import BoundedSemaphore
-from types import SimpleNamespace as NS
+from types import MethodType, SimpleNamespace as NS
 from unittest.mock import patch
 
 from dynosim.capture import json_bytes, sha256
 from . import vllm_prefill_reuse_shadow as shadow
 from .audit_glm_c640 import check
 from .check_glm_pair_witness import LEAN
+from .check_kimi_agentx_stock_prefill import require_lookup_capacity
 from .check_prefill_reuse_shadow import ROUTER_MARKER, join
 from .qualify_kimi_agentx_stock_capture import verify_loader
 from .stage_kimi_prefill_reuse import (
-    AGENTX_REVISION, AGENTX_STORE_DATA_SHA256, AGENTX_STORE_SCHEDULER_SHA256, AGENTX_STORE_WORKER_SHA256,
-    STORE_DATA, STORE_SCHEDULER, STORE_WORKER,
+    AGENTX_REVISION, AGENTX_SCHEDULER_SHA256, AGENTX_STORE_DATA_SHA256, AGENTX_STORE_SCHEDULER_SHA256,
+    AGENTX_STORE_WORKER_SHA256, SCHEDULER, STORE_DATA, STORE_SCHEDULER, STORE_WORKER,
 )
 
 
@@ -61,6 +62,30 @@ def native_methods(source, overlay=None):
     return native
 
 
+def waiting_paths(source, overlay=None):
+    raw = (source / SCHEDULER).read_bytes()
+    if sha256(raw) != AGENTX_SCHEDULER_SHA256:
+        raise ValueError("expected the pinned C56 vLLM scheduler")
+    tree = ast.parse((overlay / SCHEDULER).read_bytes() if overlay is not None else raw)
+    scheduler, = [node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Scheduler"]
+    schedule, = [node for node in scheduler.body if getattr(node, "name", None) == "schedule"]
+    limit, = [node for node in scheduler.body if getattr(node, "name", None) == "_admits_inflight_kv_load"]
+    skip, = [node for node in ast.walk(schedule) if isinstance(node, ast.If) and ast.unparse(node.test) == "ext_tokens is None"]
+    if not isinstance(skip.body[-1], ast.Continue):
+        raise ValueError("expected the native pending branch to skip this wait pass")
+    skip.body[-1] = ast.Return(value=ast.Constant(True))
+    module = ast.parse("""def pending(self, request, request_queue, ext_tokens, num_running, token_budget,
+            input_budget, draft_slots, num_async_kv_loads, skip_request):
+    return False
+""")
+    module.body[0].body.insert(0, skip)
+    module.body.append(limit)
+    native = {"dyno_lean_prefill_reuse_shadow": shadow, "KV_FETCH_IN_PROGRESS": "loading",
+              "KV_FETCH_COMPLETED_WAITING": "loaded"}
+    exec(compile(ast.fix_missing_locations(module), str(source / SCHEDULER), "exec"), native)
+    return native
+
+
 class Executor:
     def __init__(self):
         self.queue = deque()
@@ -81,7 +106,7 @@ class Executor:
                 future.set_result(result)
 
 
-def exercise(native, case, capture):
+def exercise(native, waiting, case, capture):
     now = NS(ns=100)
     native["time"] = NS(monotonic=lambda: now.ns / 1e9)
     client = native["LookupKeyClient"]()
@@ -100,6 +125,10 @@ def exercise(native, case, capture):
     scheduler.parallel_config = NS(data_parallel_index=0)
     sent, log = [], []
     service = NS(ns=20)
+    engine = NS(max_num_active_reqs=32, scheduler_config=NS(max_async_kv_loads_per_step=2, max_num_inflight_kv_loads=4),
+                _kv_fetch_counts={"loading": 3, "loaded": 0}, _aborted_kv_loads=[])
+    engine._admits_inflight_kv_load = MethodType(waiting["_admits_inflight_kv_load"], engine)
+    skips = []
 
     def request():
         return NS(request_id="attempt-" + case, num_tokens=32, num_prompt_tokens=32,
@@ -118,6 +147,25 @@ def exercise(native, case, capture):
     client._request = transport
     offer = request()
     engine_input = NS(external_req_id=case, resumable=False)
+
+    def check_waiting(at, second=False):
+        now.ns = at
+        shadow.considered(offer)
+        result = scheduler.get_num_new_matched_tokens(offer, 0)
+        running, budget, load_count = 32, 64, 2
+        if case == "cap-fallback":
+            engine.scheduler_config.max_async_kv_loads_per_step = 0
+            if second:
+                running = 31
+                engine._aborted_kv_loads[:] = [1]
+        if case == "signature-changed":
+            running, budget = 31, 0
+        skipped = waiting["pending"](engine, offer, "waiting", result[0], running, budget, 64, 1,
+                                     load_count, skips.append)
+        if skipped != (result[0] is None):
+            raise ValueError(f"{case}: native wait branch disagreed with the lookup result")
+        return result
+
     with (patch.object(shadow, "SCOPE", SCOPE), patch.object(shadow, "CAPTURE_TIMING", True),
           patch.object(shadow, "CAPTURE_LOOKUP_SERVICE", capture), patch.object(shadow, "CAPTURE_PREFILL_WINDOW", True),
           patch.object(shadow, "monotonic_ns", side_effect=lambda: now.ns),
@@ -145,10 +193,12 @@ def exercise(native, case, capture):
             shadow.enqueued(offer)
         now.ns = 200
         shadow.considered(offer)
-        now.ns = 230
-        first = scheduler.get_num_new_matched_tokens(offer, 0)
-        now.ns = 270
-        second = scheduler.get_num_new_matched_tokens(offer, 0)
+        first = check_waiting(230)
+        second = check_waiting(270, second=True)
+        if case == "signature-changed":
+            for at in range(301, 308):
+                if check_waiting(at) != (None, False):
+                    raise ValueError("the sample-cap case did not stay pending")
         now.ns = 450
         if case == "cap-fallback":
             service.ns = 5
@@ -174,25 +224,28 @@ def exercise(native, case, capture):
             or (case == "transport-timeout" and breaker != ["failure"])):
         raise ValueError(f"wrong circuit breaker effect for {case}")
     line, = log
-    return line, {"initialMatch": first, "finalMatch": final, "rpcs": len(sent), "breaker": breaker}
+    return line, {"initialMatch": first, "finalMatch": final, "rpcs": len(sent), "breaker": breaker, "skips": len(skips)}
 
 
 def qualify(source, packet, lean):
-    manifest = json.loads((packet / "capture-manifest.json").read_bytes())
-    if manifest.get("lookupService") is not True:
+    raw_manifest = (packet / "capture-manifest.json").read_bytes()
+    manifest = json.loads(raw_manifest)
+    if manifest.get("lookupService") is not True or manifest.get("lookupCapacity") is not True:
         raise ValueError("expected a C56 packet with lookup service observation")
     verify_loader(packet, source, False, False, False, store_pressure=bool(manifest.get("storePressure")), lookup_service=True)
     stock = native_methods(source)
     observed = native_methods(source, packet / "prefill-overlay")
+    stock_waiting = waiting_paths(source)
+    observed_waiting = waiting_paths(source, packet / "prefill-overlay")
     cases, lines = {}, []
 
     def timing(marker):
         return json.loads(marker.removeprefix(shadow.MARKER))["timing"].get("storeLookupTiming")
 
     for name in CASES:
-        _, baseline = exercise(stock, name, False)
-        silent, disabled = exercise(observed, name, False)
-        line, enabled = exercise(observed, name, True)
+        _, baseline = exercise(stock, stock_waiting, name, False)
+        silent, disabled = exercise(observed, observed_waiting, name, False)
+        line, enabled = exercise(observed, observed_waiting, name, True)
         if baseline != enabled or baseline != disabled or timing(silent) is not None:
             raise ValueError(f"lookup observation changed C56 behavior in {name}")
         lines.append(line)
@@ -200,7 +253,7 @@ def qualify(source, packet, lean):
     expected = {"prefetched-pending": ("prefetch", 120, 450, 550, 700, 230, 270, 2),
                 "prefetched-ready": ("prefetch", 120, 130, 150, 230, None, None, 0),
                 "cap-fallback": ("admission", 230, 530, 630, 700, 230, 270, 2),
-                "signature-changed": ("admission", 230, 450, 550, 700, 230, 270, 2)}
+                "signature-changed": ("admission", 230, 450, 550, 700, 230, 307, 9)}
     for name, case in cases.items():
         current = case["timing"]
         actual = None
@@ -217,21 +270,44 @@ def qualify(source, packet, lean):
         "evidence": {"stage": "route", "routerSelectedTokens": 0, "routerBestTokens": 0},
     }).encode() for case in cases)
     rows, _ = join(frontend, routes, ["\n".join(lines).encode()], {(SCOPE, 0): (101, 0)})
+    require_lookup_capacity(rows)
     payload = {"schemaVersion": 1, "kind": "prefill-reuse-shadow", "requireStageTiming": True, "offers": rows}
     verdict = check(lean, payload, "accepted", command="check-prefill-reuse-shadow")
     pipeline = verdict["details"]["timingByReuse"]["cacheHit"]["storeLookupPipeline"]
     if (pipeline["prefetchedLookups"], pipeline["admissionLookups"], pipeline["observedPendingLookups"],
-            pipeline["pendingPolls"], pipeline["executorQueueAfterFirstPendingP90Ns"]) != (2, 2, 3, 6, 300):
+            pipeline["pendingPolls"], pipeline["executorQueueAfterFirstPendingP90Ns"]) != (2, 2, 3, 13, 300):
         raise ValueError(f"Lean did not reproduce the native lookup timing breakdown: {pipeline}")
+    capacity = ("capacitySamples", "pollsWithBothCapacityGatesClosed", "fullySampledLookupsBlockedAtAllPolls",
+                "lookupsWithAnOpenCapacityGate", "lookupsWithIncompleteCapacitySamples")
+    if tuple(pipeline[key] for key in capacity) != (12, 10, 1, 1, 1):
+        raise ValueError(f"Lean did not distinguish closed, open and incomplete capacity samples: {pipeline}")
     negatives = {}
     for name, field, value in (("beforeConsideration", "firstNs", 180), ("afterConsume", "lastNs", 750), ("noPolls", "polls", 0)):
         corrupted = deepcopy(payload)
         timed = next(row for row in corrupted["offers"] if row["offerId"] == "prefetched-pending")
         timed["native"]["timing"]["storeLookupTiming"]["pending"][field] = value
         negatives[name] = check(lean, corrupted, "rejected", command="check-prefill-reuse-shadow")["reason"]
+    for name, field, value in (("duplicatePoll", "poll", 1), ("unorderedGate", "observedNs", 229),
+                              ("unlimitedEncodedAsZero", "stepLoadLimit", 0)):
+        corrupted = deepcopy(payload)
+        timed = next(row for row in corrupted["offers"] if row["offerId"] == "prefetched-pending")
+        timed["native"]["timing"]["storeLookupTiming"]["pending"]["gates"][1][field] = value
+        negatives[name] = check(lean, corrupted, "rejected", command="check-prefill-reuse-shadow")["reason"]
+    previous_format = deepcopy(rows)
+    timed = next(row for row in previous_format if row["offerId"] == "prefetched-pending")
+    timed["native"]["timing"]["storeLookupTiming"]["pending"].pop("gates")
+    try:
+        require_lookup_capacity(previous_format)
+    except ValueError as error:
+        if "requires capacity samples" not in str(error):
+            raise
+        negatives["unsealedTimingOnly"] = "rejected"
+    else:
+        raise ValueError("a capacity packet accepted timing from the previous observer")
     return {"kind": "kimi-agentx-lookup-service-qualification", "schemaVersion": 1,
-            "measurementScope": "pinned C56 Mooncake client, scheduler and wire codec with scripted clocks and replies",
+            "measurementScope": "pinned C56 lookup client, waiting branch and wire codec with scripted capacity, clocks and replies",
             "engineRevision": AGENTX_REVISION, "windowPlanSha256": manifest["windowPlanSha256"],
+            "captureManifestSha256": sha256(raw_manifest),
             "matchedNativeOutcomes": True, "cases": cases, "negativeControls": negatives, "leanVerdict": verdict}
 
 

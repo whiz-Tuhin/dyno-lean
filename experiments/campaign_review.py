@@ -791,7 +791,8 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kimi-k31-gb300-decode-wait-audit" and record.get("originalHt1"):
         summary["originalHt1"] = {key: record["originalHt1"][key] for key in (
             "run", "frontendAsReported", "engineOverlay", "roles", "concurrency", "profileSeconds",
-            "profilingOffersAsReported", "recipeBodyCapture", "packagedCsvHasExactOfferLedger")}
+            "profilingOffersAsReported", "fullProfileTtftP90NsAsReported", "recipeBodyCapture",
+            "packagedCsvHasExactOfferLedger") if key in record["originalHt1"]}
         ht1 = next(cohort["leanVerdict"]["details"] for cohort in record["cohorts"] if cohort["concurrency"] == 1280)
         summary.update({key: ht1[key] for key in ("screenedJoins", "screenedEndToEnd", "screenedPrefill")})
     if record.get("kind") == "kimi-mooncake-store-pressure":

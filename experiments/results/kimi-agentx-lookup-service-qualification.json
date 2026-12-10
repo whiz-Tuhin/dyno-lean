@@ -1,4 +1,5 @@
 {
+  "captureManifestSha256": "9c1c3f4e30f8f64857ea873d99ae250fcc501fcbfdcb401512f0c9b15341a1cc",
   "cases": {
     "cap-fallback": {
       "breaker": [
@@ -13,12 +14,39 @@
         false
       ],
       "rpcs": 17,
+      "skips": 2,
       "timing": {
         "consumedNs": 700,
         "observedNs": 700,
         "origin": "admission",
         "pending": {
           "firstNs": 230,
+          "gates": [
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 230,
+              "poll": 1,
+              "running": 32,
+              "stepLoadLimit": null,
+              "stepLoads": 2,
+              "tokenBudget": 64
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": false,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 270,
+              "poll": 2,
+              "running": 31,
+              "stepLoadLimit": null,
+              "stepLoads": 2,
+              "tokenBudget": 64
+            }
+          ],
           "lastNs": 270,
           "polls": 2
         },
@@ -40,6 +68,7 @@
         true
       ],
       "rpcs": 1,
+      "skips": 0,
       "timing": null
     },
     "prefetched-pending": {
@@ -55,12 +84,39 @@
         false
       ],
       "rpcs": 1,
+      "skips": 2,
       "timing": {
         "consumedNs": 700,
         "observedNs": 700,
         "origin": "prefetch",
         "pending": {
           "firstNs": 230,
+          "gates": [
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 230,
+              "poll": 1,
+              "running": 32,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 64
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 270,
+              "poll": 2,
+              "running": 32,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 64
+            }
+          ],
           "lastNs": 270,
           "polls": 2
         },
@@ -82,6 +138,7 @@
         true
       ],
       "rpcs": 1,
+      "skips": 0,
       "timing": {
         "consumedNs": 230,
         "observedNs": 230,
@@ -102,6 +159,7 @@
         false
       ],
       "rpcs": 0,
+      "skips": 0,
       "timing": null
     },
     "signature-changed": {
@@ -117,14 +175,113 @@
         false
       ],
       "rpcs": 2,
+      "skips": 9,
       "timing": {
         "consumedNs": 700,
         "observedNs": 700,
         "origin": "admission",
         "pending": {
           "firstNs": 230,
-          "lastNs": 270,
-          "polls": 2
+          "gates": [
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 230,
+              "poll": 1,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 270,
+              "poll": 2,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 301,
+              "poll": 3,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 302,
+              "poll": 4,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 303,
+              "poll": 5,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 304,
+              "poll": 6,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 305,
+              "poll": 7,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 306,
+              "poll": 8,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            }
+          ],
+          "lastNs": 307,
+          "polls": 9
         },
         "returnedNs": 550,
         "startedNs": 450,
@@ -144,6 +301,7 @@
         false
       ],
       "rpcs": 1,
+      "skips": 2,
       "timing": null
     }
   },
@@ -158,7 +316,7 @@
       "observed",
       "stock-after"
     ],
-    "captureManifestSha256": "2c4a7e4968f2b81c8e9c96731528770bd2083449cd6d22728e5c3c1d6fb1fa31",
+    "captureManifestSha256": "9c1c3f4e30f8f64857ea873d99ae250fcc501fcbfdcb401512f0c9b15341a1cc",
     "clientVersion": "1.0.14",
     "decodeCapacity": false,
     "decodeCapacityCoverage": false,
@@ -170,6 +328,7 @@
     "layout": "1P5D",
     "localSlurmDryRunPassed": true,
     "localSlurmRendererRevision": "2d9079c678e059c41d9186bbb7b14a16c414b8bc",
+    "lookupCapacity": true,
     "lookupService": true,
     "multiDpLogRejected": true,
     "onlyTracedArmInstrumentsPrefill": true,
@@ -182,9 +341,9 @@
     "promptEndFixedDrafts": false,
     "promptEndForward": false,
     "recipesSha256": {
-      "observed": "ffd8396857e8b50e23cec861584c7f32e2a4800cf06d715b78ea0b5b13d21dad",
-      "stock-after": "f8f6c26b95d315b60eb9057c32c5423a27fa1f9c8d34e1225ab1b4353aace5fc",
-      "stock-before": "e5443242c4d5af123a423fe26eff778937ee7538dfb520448fcba457ffb201c8"
+      "observed": "46a916c3f52fc39a477ad10e58a73d6b06b1575ba4ef1ea1c5088d7ef051de08",
+      "stock-after": "504c30e516b3a7025c140c2403009265bc6525bc0c1399770694f39f05e902f7",
+      "stock-before": "77e53db6e693d683c739e5cc2d0bb981ec879fda5197f8e709be07d1aaa7e12c"
     },
     "referenceSlurmJobId": "45722",
     "roles": {
@@ -203,7 +362,7 @@
     "scope": "Archived 1P5D recipe validation and CPU import against pinned engine source files",
     "slurmNodes": 12,
     "storePressure": false,
-    "windowPlanSha256": "d8d53d37d21dd2420d26ec9bc7ef6c6db9bf8dc72cd2005868509c5435f76ae5",
+    "windowPlanSha256": "16fe2052a50df35a3e80ed9e8c40717cb316ccbf1718c8810bf1a45400fcc573",
     "workerRegistrationLogSha256": "2051aef5d556ff520c2ea1f8652d9cf66365dc4a92af5380da1d3020c73713d4"
   },
   "leanVerdict": {
@@ -235,14 +394,19 @@
           "remotePendingP90Ns": 0,
           "storeLookupPipeline": {
             "admissionLookups": 2,
+            "capacitySamples": 12,
             "clientOperationAfterFirstPendingP90Ns": 100,
             "clientOperationP90Ns": 100,
             "executorQueueAfterFirstPendingP90Ns": 300,
             "executorQueueP90Ns": 330,
             "firstObservedToConsumeP90Ns": 0,
             "firstPendingToConsumeP90Ns": 470,
+            "fullySampledLookupsBlockedAtAllPolls": 1,
+            "lookupsWithAnOpenCapacityGate": 1,
+            "lookupsWithIncompleteCapacitySamples": 1,
             "observedPendingLookups": 3,
-            "pendingPolls": 6,
+            "pendingPolls": 13,
+            "pollsWithBothCapacityGatesClosed": 10,
             "prefetchedLookups": 2,
             "returnAfterFirstConsiderationP90Ns": 430,
             "returnToFirstObservedP90Ns": 150,
@@ -288,13 +452,17 @@
     "status": "accepted"
   },
   "matchedNativeOutcomes": true,
-  "measurementScope": "pinned C56 Mooncake client, scheduler and wire codec with scripted clocks and replies",
+  "measurementScope": "pinned C56 lookup client, waiting branch and wire codec with scripted capacity, clocks and replies",
   "negativeControls": {
     "afterConsume": "invalid_prefill_reuse_shadow_evidence",
     "beforeConsideration": "invalid_prefill_reuse_shadow_evidence",
-    "noPolls": "invalid_prefill_reuse_shadow_evidence"
+    "duplicatePoll": "invalid_prefill_reuse_shadow_evidence",
+    "noPolls": "invalid_prefill_reuse_shadow_evidence",
+    "unlimitedEncodedAsZero": "invalid_prefill_reuse_shadow_evidence",
+    "unorderedGate": "invalid_prefill_reuse_shadow_evidence",
+    "unsealedTimingOnly": "rejected"
   },
-  "nextGate": "Replay on the pinned recipe and join the exact offer, engine attempt, and lookup future. Credit only pending lookup time that overlaps an earlier eligible prefill batch with token and KV-block budget. Measure observer overhead against both stock arms before choosing a serving candidate.",
+  "nextGate": "Collect the C56 observed arm bracketed by fresh stock runs. Join exact offer and attempt IDs. A closed compute gate and a closed async-load gate eliminate that recorded pass as an opportunity. An open gate needs a matching KV-block and workspace budget, transfer readiness, and earliest GPU issue. Count only exposed earlier admission in the matched native trace, above observer overhead and stock variation.",
   "schemaVersion": 1,
-  "windowPlanSha256": "d8d53d37d21dd2420d26ec9bc7ef6c6db9bf8dc72cd2005868509c5435f76ae5"
+  "windowPlanSha256": "16fe2052a50df35a3e80ed9e8c40717cb316ccbf1718c8810bf1a45400fcc573"
 }
