@@ -1,8 +1,59 @@
 """Bounded CUDA stream checkpoints in a single vLLM worker."""
 
 from contextlib import contextmanager
+from collections import deque
+from dataclasses import dataclass
 from math import isfinite
 from time import monotonic_ns
+
+
+@dataclass
+class PendingForward:
+    begin: object
+    end: object
+    dispatch: list
+    enqueued_ns: int
+    begin_seen_ns: int | None = None
+
+
+class ForwardCompletionBounds:
+    """Bracket a forward on one CUDA stream without synchronizing the serving path."""
+
+    def __init__(self, cuda, stream, capacity, *, clock=monotonic_ns):
+        self.stream = stream
+        self.clock = clock
+        self.pending = deque()
+        self.pool = [(cuda.Event(), cuda.Event()) for _ in range(capacity)]
+        # Initialize CUDA event handles during runner setup instead of a live offer.
+        for begin, end in self.pool:
+            begin.record(stream)
+            end.record(stream)
+
+    @contextmanager
+    def forward(self, mode, stream, dispatch):
+        if not dispatch or mode == "ubatch" or stream != self.stream or not self.pool:
+            yield
+            return
+        begin, end = self.pool.pop()
+        enqueued = self.clock()
+        begin.record(stream)
+        yield
+        end.record(stream)
+        self.pending.append(PendingForward(begin, end, dispatch, enqueued))
+
+    def poll(self):
+        while self.pending:
+            head = self.pending[0]
+            if head.begin_seen_ns is None and head.begin.query():
+                head.begin_seen_ns = self.clock()
+            if not head.end.query():
+                break
+            ended = self.clock()
+            begun = head.begin_seen_ns if head.begin_seen_ns is not None else ended
+            self.pending.popleft()
+            self.pool.append((head.begin, head.end))
+            yield head.dispatch, {"streamStartEnqueuedNs": head.enqueued_ns, "streamStartSeenNs": begun,
+                                  "streamEndSeenNs": ended}
 
 
 class RankedForwardEvents:

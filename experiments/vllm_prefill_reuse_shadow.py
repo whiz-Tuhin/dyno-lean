@@ -1,6 +1,7 @@
 """Read the scheduler's actual per-request cache statistics on the prefill role."""
 
 from collections import OrderedDict
+from contextlib import nullcontext
 from functools import cache
 from hashlib import sha256
 import json
@@ -19,6 +20,7 @@ CAPTURE_TIMING = bool(SCOPE) and os.environ.get("DYNO_LEAN_PREFILL_STAGE_TIMING"
 CAPTURE_QUEUE_GATES = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_QUEUE_GATES") == "1"
 CAPTURE_STORE_LOADS = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_STORE_LOAD_TIMING") == "1"
 CAPTURE_DESTINATION = CAPTURE_STORE_LOADS and os.environ.get("DYNO_LEAN_PREFILL_DESTINATION") == "1"
+CAPTURE_DEVICE_FORWARD = CAPTURE_DESTINATION and os.environ.get("DYNO_LEAN_PREFILL_DEVICE_FORWARD") == "1"
 MARKER = "DYNO_LEAN_PREFILL_NATIVE "
 STORE_LOAD_MARKER = "DYNO_LEAN_PREFILL_STORE_LOAD "
 STORE_REPORT_MARKER = "DYNO_LEAN_PREFILL_STORE_REPORT "
@@ -30,6 +32,7 @@ MAX_TIMING_SPANS = 64
 _forward_lock = Lock()
 _pending_forwards = OrderedDict()
 _FORWARD_CAPACITY = 4096
+_DEVICE_BATCH_CAPACITY = 128
 
 
 @cache
@@ -161,9 +164,9 @@ def store_blocks_installed(runner, attempt, block_ids):
 def store_first_forward(runner, input_batch, output, mode):
     marks = []
     if not _pending_forwards or runner.pcp_manager is not None:
-        return
+        return marks
     if len(input_batch.req_ids) != len(input_batch.is_prefilling_np) or len(input_batch.req_ids) != len(input_batch.num_scheduled_tokens):
-        return
+        return marks
     with _forward_lock:
         for attempt, prefill, tokens in zip(input_batch.req_ids, input_batch.is_prefilling_np,
                                             input_batch.num_scheduled_tokens, strict=True):
@@ -175,9 +178,38 @@ def store_first_forward(runner, input_batch, output, mode):
                 marks.append({**capture, "phase": "first_forward", "mode": mode, "scheduledTokens": int(tokens)})
     if marks:
         host_issue = monotonic_ns()
-        for mark in marks:
-            row = {**mark, "hostIssueNs": host_issue}
+        for row in marks:
+            row["hostIssueNs"] = host_issue
             LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps(row, separators=(",", ":")))
+    return marks
+
+
+def setup_store_forward(runner):
+    from torch import cuda
+    from .vllm_ranked_forward_events import ForwardCompletionBounds
+
+    stream = cuda.current_stream(runner.device)
+    runner.dyno_lean_store_cuda = cuda
+    runner.dyno_lean_store_forward = ForwardCompletionBounds(cuda, stream, _DEVICE_BATCH_CAPACITY)
+
+
+def poll_store_forward(runner):
+    if capture := getattr(runner, "dyno_lean_store_forward", None):
+        for dispatch, bounds in capture.poll():
+            for member in dispatch:
+                row = {**member, **bounds, "phase": "device_forward"}
+                LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps(row, separators=(",", ":")))
+
+
+def store_forward_region(runner, input_batch, output, mode, dummy_run):
+    if dummy_run or not CAPTURE_DESTINATION:
+        return nullcontext()
+    dispatch = store_first_forward(runner, input_batch, output, mode)
+    capture = getattr(runner, "dyno_lean_store_forward", None)
+    if CAPTURE_DEVICE_FORWARD and capture is not None and dispatch:
+        stream = runner.dyno_lean_store_cuda.current_stream(runner.device)
+        return capture.forward(mode, stream, dispatch)
+    return nullcontext()
 
 
 class PrefillTiming:

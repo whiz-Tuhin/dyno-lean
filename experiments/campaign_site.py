@@ -2106,6 +2106,16 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{matches['allRanksMatchedFirstHostForward']} of {matches['offers']} cases "
                                            "matched through host dispatch · recycled block IDs withheld"),
                                 **recorded_receipt(destination_receipt)})
+    device_forward_receipt = "kimi-device-forward-fixture.json"
+    forward = read(campaign_dashboard.RESULTS / device_forward_receipt)
+    forward_verdict = forward.get("leanVerdict", {})
+    if forward_verdict.get("reason") == "prefill_stage_timing_checked" and forward.get("matchedNativeOutcomes"):
+        checked = forward_verdict["details"]["timingByReuse"]["cacheHit"]["storeDestination"]
+        hardware_checks.append({"title": "Kimi device stream at first prefill forward", "state": "CHECKED",
+                                "collection": "Pinned forward hooks with scripted CUDA event completion",
+                                "status": (f"{checked['allRanksMatchedDeviceForward']} of {checked['offers']} "
+                                           "cases matched through stream completion · loaded verification pending"),
+                                **recorded_receipt(device_forward_receipt)})
     store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
     store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
     windows = store_ceiling.get("windows", [])

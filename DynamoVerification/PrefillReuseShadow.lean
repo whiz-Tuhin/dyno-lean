@@ -196,11 +196,31 @@ structure CausalStoreWitness where
   upper : StoreReference
   deriving FromJson
 
+structure DeviceForwardBounds where
+  streamStartEnqueuedNs : Nat
+  streamStartSeenNs : Nat
+  streamEndSeenNs : Nat
+  deriving FromJson
+
+def DeviceForwardBounds.valid (b : DeviceForwardBounds) (hostIssueNs : Nat) : Bool :=
+  hostIssueNs ≤ b.streamStartEnqueuedNs && b.streamStartEnqueuedNs ≤ b.streamStartSeenNs &&
+  b.streamStartSeenNs ≤ b.streamEndSeenNs
+
+/-- An ordered CUDA-stream operation between the two markers is inside the host bracket. -/
+theorem DeviceForwardBounds.encloses
+    (b : DeviceForwardBounds) (startEvent operation endEvent : Nat)
+    (recorded : b.streamStartEnqueuedNs ≤ startEvent)
+    (afterBegin : startEvent ≤ operation) (beforeEnd : operation ≤ endEvent)
+    (seenComplete : endEvent ≤ b.streamEndSeenNs) :
+    b.streamStartEnqueuedNs ≤ operation ∧ operation ≤ b.streamEndSeenNs :=
+  ⟨Nat.le_trans recorded afterBegin, Nat.le_trans beforeEnd seenComplete⟩
+
 structure DestinationForward where
   installedSlots : String
   hostIssueNs : Nat
   mode : String
   scheduledTokens : Nat
+  device : Option DeviceForwardBounds
   deriving FromJson
 
 structure WorkerStoreLoad where
@@ -234,6 +254,7 @@ private def StoreTransfers.valid (capture : StoreTransfers) (timing : StageTimin
       load.loadedSlots.isSome && RouteCalibration.isDigest f.installedSlots &&
       ["full", "eager", "piecewise", "ubatch"].contains f.mode && 0 < f.scheduledTokens &&
       load.returnedNs ≤ f.hostIssueNs &&
+      f.device.all (fun b => load.clock.isSome && f.mode != "ubatch" && b.valid f.hostIssueNs) &&
       (timing.schedulerClock.isNone || timing.schedulerClock != load.clock || timing.scheduledNs ≤ f.hostIssueNs)) &&
     load.reportedNs.all (fun reported =>
       timing.schedulerClock.isSome && timing.singleRemoteWait.any (fun wait =>
@@ -286,6 +307,10 @@ private def NativeReuse.destinationForwardMatches (native : NativeReuse) : Bool 
   (native.timing.bind (·.destination)).any fun observed =>
     observed.retained && native.storeTransfers.any (fun capture =>
       capture.complete && capture.loads.all (·.installedMatches observed.reserved.slots))
+
+private def NativeReuse.destinationDeviceMatches (native : NativeReuse) : Bool :=
+  native.destinationForwardMatches && native.storeTransfers.any (fun capture =>
+    capture.loads.all (fun load => load.firstForward.any (·.device.isSome)))
 
 theorem loadedSlotsAgreeThroughObservedForward (native : NativeReuse) (d : DestinationObservation)
     (capture : StoreTransfers) (admitted : (native.timing.bind (·.destination)) = some d)
@@ -476,9 +501,29 @@ private def destinationSummary (natives : List NativeReuse) : List (String × Js
   if captured.isEmpty then []
   else
     let kept := captured.countP (fun n => n.timing.any (fun t => t.destination.any (·.retained)))
-    [("storeDestination", Json.mkObj [
+    let anyDevice := captured.any (fun n => n.storeTransfers.any (fun capture =>
+      capture.loads.any (fun load => load.firstForward.any (·.device.isSome))))
+    let deviceCounts := if anyDevice then
+      [("allRanksMatchedDeviceForward", toJson (captured.countP (·.destinationDeviceMatches)))] else []
+    [("storeDestination", Json.mkObj ([
       ("offers", toJson captured.length), ("retainedAtSchedule", toJson kept),
-      ("allRanksMatchedFirstHostForward", toJson (captured.countP (·.destinationForwardMatches)))])]
+      ("allRanksMatchedFirstHostForward", toJson (captured.countP (·.destinationForwardMatches)))] ++ deviceCounts))]
+
+private def deviceStreamEvidence (rows : List Row) : List (String × Json) :=
+  let bounded := rows.filterMap fun row => do
+    let native ← row.native
+    let transfers ← native.storeTransfers
+    if !native.destinationDeviceMatches then none
+    else
+      let ranks := transfers.loads.filterMap fun load => do
+        let forward ← load.firstForward
+        let b ← forward.device
+        return Json.mkObj [
+          ("workerIndex", toJson load.index), ("workerClock", toJson load.clock),
+          ("hostIssueNs", toJson forward.hostIssueNs), ("streamStartEnqueuedNs", toJson b.streamStartEnqueuedNs),
+          ("streamStartSeenNs", toJson b.streamStartSeenNs), ("streamEndSeenNs", toJson b.streamEndSeenNs)]
+      return Json.mkObj [("offerId", toJson row.offerId), ("ranks", toJson ranks)]
+  if bounded.isEmpty then [] else [("deviceStreamBounds", toJson bounded)]
 
 private def timingSummary (natives : List NativeReuse) : Json :=
   let sample := natives.filterMap (·.timing)
@@ -528,6 +573,6 @@ def summarize (rows : List Row) : List (String × Json) :=
      ("cacheHit", timingSummary (natives.filter (·.total > 0))),
      ("checkedMiss", timingSummary (natives.filter NativeReuse.zeroWithCheckedStoreMiss)),
      ("unconfirmedZero", timingSummary (natives.filter (fun native =>
-       native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++ causalDeliverySummary rows
+       native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++ causalDeliverySummary rows ++ deviceStreamEvidence rows
 
 end DynamoVerification.PrefillReuseShadow

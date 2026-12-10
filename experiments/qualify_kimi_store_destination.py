@@ -19,6 +19,7 @@ from .qualify_kimi_store_load_timing import CLOCK_A, LEAN_COMMAND, SCOPE
 from .stage_kimi_first_decode import MODEL_RUNNER, SCHEDULER
 from .stage_kimi_prefill_reuse import BLOCK_POOL, stage
 from . import vllm_prefill_reuse_shadow as shadow
+from .vllm_ranked_forward_events import ForwardCompletionBounds
 
 
 KIND = "kimi-store-destination-fixture"
@@ -53,7 +54,7 @@ def excerpt(path, name, method, label, width):
     raise ValueError(f"missing pinned {name}.{method} observation")
 
 
-def exercise(pool, paths, case, enabled):
+def exercise(pool, paths, case, enabled, device=False):
     portions, calls, lines = [], [], []
     queue = Record(append_n=portions.extend, prepend_n=lambda blocks: portions.__setitem__(slice(0, 0), blocks),
                    popleft_n=lambda count: [portions.pop(0) for _ in range(count)], remove=portions.remove)
@@ -85,17 +86,47 @@ def exercise(pool, paths, case, enabled):
         schedule = excerpt(paths / SCHEDULER, "Scheduler", "schedule", "scheduled_new_reqs.append(request)", 3)
         # Find the native call and keep only the observer immediately before it.
         model = functions(paths / MODEL_RUNNER, "GPUModelRunner")["execute_model"]
-        branches = [body for node in ast.walk(model) if isinstance(node, ast.If) for body in (node.body, node.orelse)
-                    if body and ast.unparse(body[-1]) == "model_output = self.model(**model_inputs)"]
-        branch, = branches
-        forward = compile(ast.Module(body=branch[-2:], type_ignores=[]), str(paths / MODEL_RUNNER), "exec")
+        if device:
+            wrapped, = [node for node in ast.walk(model) if isinstance(node, ast.With) and
+                        ast.unparse(node.body[-1]) == "model_output = self.model(**model_inputs)"]
+            forward = compile(ast.Module(body=[wrapped], type_ignores=[]), str(paths / MODEL_RUNNER), "exec")
+        else:
+            branches = [body for node in ast.walk(model) if isinstance(node, ast.If) for body in (node.body, node.orelse)
+                        if body and ast.unparse(body[-1]) == "model_output = self.model(**model_inputs)"]
+            branch, = branches
+            forward = compile(ast.Module(body=branch[-2:], type_ignores=[]), str(paths / MODEL_RUNNER), "exec")
     install = excerpt(paths / MODEL_RUNNER, "GPUModelRunner", "add_requests",
                       "self.block_tables.append_block_ids(req_index, block_ids, overwrite=True)", 2 if enabled else 1)
     sched_env = {"dyno_lean_prefill_reuse_shadow": shadow, "self": scheduler, "request": req,
                  "RequestStatus": Record(WAITING_FOR_REMOTE_KVS="remote"), "scheduled_new_reqs": []}
     now = 10
+    if device:
+        class Event:
+            def record(self, stream):
+                calls_on_stream.append(stream)
+
+            def query(self):
+                return now >= self.earliest_ns
+
+        events = []
+        calls_on_stream = []
+        def event():
+            item = Event()
+            item.earliest_ns = 170 if not events else 200
+            events.append(item)
+            return item
+
+        stream = object()
+        use_stream = object() if case == "foreign_stream" else stream
+        runner.device = "scripted"
+        runner.dyno_lean_store_cuda = Record(Event=event, current_stream=lambda _: use_stream)
+        runner.dyno_lean_store_forward = ForwardCompletionBounds(runner.dyno_lean_store_cuda, stream, 1,
+                                                                clock=lambda: now)
+        if case == "pool_exhausted":
+            runner.dyno_lean_store_forward.pool.clear()
     with (patch.object(shadow, "SCOPE", SCOPE), patch.object(shadow, "CAPTURE_TIMING", enabled),
           patch.object(shadow, "CAPTURE_STORE_LOADS", enabled), patch.object(shadow, "CAPTURE_DESTINATION", enabled),
+          patch.object(shadow, "CAPTURE_DEVICE_FORWARD", enabled and device),
           patch.object(shadow, "clock_domain", return_value=CLOCK_A),
           patch.object(shadow, "monotonic_ns", side_effect=lambda: now),
           patch.object(shadow, "uuid4", return_value=Record(hex="fixed-fixture-pool")),
@@ -136,7 +167,33 @@ def exercise(pool, paths, case, enabled):
                 exec(forward, runner_env)
             else:
                 runner.model()
+        if device and enabled:
+            for now in ((150, 180) if case == "device_unobserved" else (150, 180, 220)):
+                shadow.poll_store_forward(runner)
+            records = [line for line in lines if line.startswith(shadow.STORE_LOAD_MARKER)]
+            raw = [json.loads(line.removeprefix(shadow.STORE_LOAD_MARKER)) for line in records]
+            completed = [row for row in raw if row["phase"] == "device_forward"]
+            saw_checkpoint = case not in {"forward_missing", "foreign_stream", "pool_exhausted", "pcp_unqualified"}
+            if len(calls_on_stream) != (4 if saw_checkpoint else 2):
+                raise ValueError(f"unexpected CUDA event placement for {case}")
+            if len(completed) != int(saw_checkpoint and case != "device_unobserved"):
+                raise ValueError(f"device evidence had wrong coverage for {case}")
     return lines, (calls, live.ref_cnt, len(portions))
+
+
+def join_fixture(cases, captures, worker_logs):
+    frontend = {case: {"request_id": case, "input_tokens": 32,
+                       "worker": {"prefill_worker_id": 1, "prefill_dp_rank": 0}} for case in cases}
+    routes = "\n".join(ROUTER_MARKER + json.dumps({"schemaVersion": 1, "requestId": case, "workerId": 1,
+        "dpRank": 0, "promptTokens": 32, "evidence": {"stage": "route", "routerSelectedTokens": 0,
+                                                  "routerBestTokens": 0}}) for case in cases)
+    workers = worker_registry({"schemaVersion": 1, "kind": "kimi-store-load-topology", "groups": [{
+        "scope": SCOPE, "engineDpRank": 0, "workers": [{"ppRank": 0, "pcpRank": 0, "tpRank": 0}]}]})
+    rows, matched = join(frontend, routes.encode(), ["\n".join(captures).encode()], {(SCOPE, 0): (1, 0)},
+                         capture_join(workers, ["\n".join(worker_logs).encode()]))
+    if matched != len(cases):
+        raise ValueError("the fixture did not join the complete offer cohort")
+    return rows
 
 
 def qualify(source, checker):
@@ -152,20 +209,11 @@ def qualify(source, checker):
                 raise ValueError(f"the observer changed the block allocator or host call in {case}")
             captures.extend(line for line in lines if line.startswith(shadow.MARKER))
             worker_logs.extend(line for line in lines if line.startswith(shadow.STORE_LOAD_MARKER))
-
-    frontend = {case: {"request_id": case, "input_tokens": 32,
-                       "worker": {"prefill_worker_id": 1, "prefill_dp_rank": 0}} for case in CASES}
-    routes = "\n".join(ROUTER_MARKER + json.dumps({"schemaVersion": 1, "requestId": case, "workerId": 1,
-        "dpRank": 0, "promptTokens": 32, "evidence": {"stage": "route", "routerSelectedTokens": 0,
-                                                  "routerBestTokens": 0}}) for case in CASES)
-    workers = worker_registry({"schemaVersion": 1, "kind": "kimi-store-load-topology", "groups": [{
-        "scope": SCOPE, "engineDpRank": 0, "workers": [{"ppRank": 0, "pcpRank": 0, "tpRank": 0}]}]})
-    rows, matched = join(frontend, routes.encode(), ["\n".join(captures).encode()], {(SCOPE, 0): (1, 0)},
-                         capture_join(workers, ["\n".join(worker_logs).encode()]))
+    rows = join_fixture(CASES, captures, worker_logs)
     data = {"schemaVersion": 1, "kind": "prefill-reuse-shadow", "requireStageTiming": True, "offers": rows}
     verdict = check(checker, data, "accepted", command=LEAN_COMMAND)
     counts = verdict["details"]["timingByReuse"]["cacheHit"]["storeDestination"]
-    if matched != len(CASES) or counts != {"offers": 8, "retainedAtSchedule": 6, "allRanksMatchedFirstHostForward": 2}:
+    if counts != {"offers": 8, "retainedAtSchedule": 6, "allRanksMatchedFirstHostForward": 2}:
         raise ValueError(f"destination rows were misclassified: {counts}")
     by_case = {}
     for row in rows:

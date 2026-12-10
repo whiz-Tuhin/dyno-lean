@@ -4,8 +4,9 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+from textwrap import indent
 
-from .stage_kimi_first_decode import MODEL_RUNNER, REQUEST, REVISION, SCHEDULER, SOURCE
+from .stage_kimi_first_decode import MODEL_RUNNER, NATIVE_EVENTS, REQUEST, REVISION, SCHEDULER, SOURCE
 from . import stage_kimi_mooncake_provenance as mooncake
 from .vllm_nixl_receive_probe import patch_source
 
@@ -22,7 +23,8 @@ KV_CACHE_MANAGER_SHA256 = "fd237b8fb838dbda01ce76b6a1efb2428c43892b95cea73812ea6
 
 
 def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False, causal_store_clocks=False,
-          destination=False):
+          destination=False, device_forward=False):
+    destination = destination or device_forward
     store_load_timing = store_load_timing or causal_store_clocks or destination
     stage_timing = stage_timing or queue_gates or store_load_timing
     probe = Path(__file__).with_name("vllm_prefill_reuse_shadow.py").read_bytes()
@@ -174,17 +176,37 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
             (runner_blocks, runner_blocks + "            if prefill_shadow.CAPTURE_DESTINATION:\n"
              "                prefill_shadow.store_blocks_installed(self, req_id, block_ids)\n"),
         )
-        for indent, mode, call in (
+        for indentation, mode, call in (
             (12, "full", "model_output = self.cudagraph_manager.run_fullgraph(batch_desc)\n"),
-            (20, "ubatch", "model_output = self.ubatch_runner.run(\n"),
-            (20, "piecewise", "model_output = self.cudagraph_manager.run_pw_graph(\n"),
+            (20, "ubatch", "model_output = self.ubatch_runner.run(\n"
+                          "                        self.model, model_inputs, ubatch_state\n                    )\n"),
+            (20, "piecewise", "model_output = self.cudagraph_manager.run_pw_graph(\n"
+                             "                        self.model, model_inputs\n                    )\n"),
             (20, "eager", "model_output = self.model(**model_inputs)\n"),
         ):
-            spaces = " " * indent
-            edits[MODEL_RUNNER] += ((spaces + call,
-                spaces + "if prefill_shadow.CAPTURE_DESTINATION and not dummy_run:\n"
-                + spaces + f"    prefill_shadow.store_first_forward(self, input_batch, scheduler_output, {mode!r})\n"
-                + spaces + call),)
+            spaces = " " * indentation
+            if device_forward:
+                replacement = spaces + (f"with prefill_shadow.store_forward_region(self, input_batch, "
+                                         f"scheduler_output, {mode!r}, dummy_run):\n") + indent(spaces + call, "    ")
+            else:
+                replacement = (spaces + "if prefill_shadow.CAPTURE_DESTINATION and not dummy_run:\n"
+                               + spaces + f"    prefill_shadow.store_first_forward(self, input_batch, scheduler_output, {mode!r})\n"
+                               + spaces + call)
+            edits[MODEL_RUNNER] += ((spaces + call, replacement),)
+    if device_forward:
+        files[NATIVE_EVENTS] = Path(__file__).with_name("vllm_ranked_forward_events.py").read_bytes()
+        initialize = "            self.kv_connector = get_kv_connector(self.vllm_config, kv_caches_dict)\n"
+        poll = "            self._k31_exec_calls = getattr(self, \"_k31_exec_calls\", 0) + 1\n"
+        drain = "        torch.accelerator.synchronize()\n        if current_platform.is_rocm():\n"
+        edits[MODEL_RUNNER] += (
+            (initialize, initialize + "            if prefill_shadow.CAPTURE_DEVICE_FORWARD:\n"
+             "                prefill_shadow.setup_store_forward(self)\n"),
+            (poll, poll + "            if prefill_shadow.CAPTURE_DEVICE_FORWARD:\n"
+             "                prefill_shadow.poll_store_forward(self)\n"),
+            (drain, drain.replace("        if current_platform",
+             "        if prefill_shadow.CAPTURE_DEVICE_FORWARD:\n"
+             "            prefill_shadow.poll_store_forward(self)\n        if current_platform")),
+        )
     for name, digest in sources.items():
         raw = (source / name).read_bytes()
         if sha256(raw).hexdigest() != digest:
@@ -208,6 +230,8 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         manifest["causalStoreClocks"] = True
     if destination:
         manifest["destination"] = True
+    if device_forward:
+        manifest["deviceForward"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
@@ -221,9 +245,10 @@ def main():
     parser.add_argument("--store-load-timing", action="store_true", help="include rank-local store load timing")
     parser.add_argument("--causal-store-clocks", action="store_true", help="include per-worker receive reports in the scheduler process")
     parser.add_argument("--destination", action="store_true", help="include allocator and model input table observations")
+    parser.add_argument("--device-forward", action="store_true", help="include bounded CUDA stream checkpoints")
     args = parser.parse_args()
     stage(args.source, args.output, args.stage_timing, args.queue_gates, args.store_load_timing,
-          args.causal_store_clocks, args.destination)
+          args.causal_store_clocks, args.destination, args.device_forward)
 
 
 if __name__ == "__main__":

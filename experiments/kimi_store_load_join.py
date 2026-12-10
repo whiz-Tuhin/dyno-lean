@@ -57,7 +57,7 @@ def records(raw_logs, marker):
 def load_events(raw_logs):
     grouped = defaultdict(lambda: defaultdict(list))
     for row in records(raw_logs, STORE_LOAD_MARKER):
-        if (row["phase"] not in {"submitted", "returned", "first_forward"} or not nonnegative(row["dpRank"])
+        if (row["phase"] not in {"submitted", "returned", "first_forward", "device_forward"} or not nonnegative(row["dpRank"])
                 or not nonnegative(row["pid"]) or row["pid"] == 0):
             raise ValueError("invalid Kimi store load event")
         key = (row["scope"], row["dpRank"], row["attemptId"])
@@ -99,6 +99,13 @@ def matched_load(records):
                 raise ValueError("the first forward does not match the store load process and reservation")
             load["firstForward"] = {key: forward[key] for key in ("installedSlots", "hostIssueNs",
                                                                   "mode", "scheduledTokens")}
+            device = [row for row in records if row["phase"] == "device_forward"]
+            if len(device) == 1:
+                observed, = device
+                if any(observed[key] != forward[key] for key in (*identity, *load["firstForward"])):
+                    raise ValueError("device stream brackets belong to a different host forward")
+                load["firstForward"]["device"] = {key: observed[key] for key in (
+                    "streamStartEnqueuedNs", "streamStartSeenNs", "streamEndSeenNs")}
     return load
 
 

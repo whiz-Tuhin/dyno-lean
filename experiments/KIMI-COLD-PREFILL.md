@@ -212,6 +212,19 @@ python3 -B -m experiments.qualify_kimi_store_destination /path/to/int96c /tmp/ki
 
 Enable `DYNO_LEAN_PREFILL_DESTINATION=1` along with stage and store-load timing. Use the same prefill scope and worker registry. The bounded worker observer retains up to 4,096 unmatched destinations per process. The receipt leaves missing evidence unqualified.
 
+#### Observe the matched forward's CUDA stream
+
+The `--device-forward` overlay records CUDA events on the stream around the model call that contains the matched prefill row. A time sampled before recording the first event gives a lower bound. A later successful query of the final event gives an upper bound. The worker polls during normal execution and once after its existing device synchronization at shutdown. It does not synchronize the serving path. The pool accommodates 128 pending forward batches per worker. A foreign stream, microbatched forward or exhausted pool gives no device bracket.
+
+The checker requires the same worker process, attempt, loaded prefix, installed table and first host forward before accepting the CUDA interval. The result is an interval on that worker's monotonic clock for operations on the observed stream. It leaves the exact kernel's identity and the bytes it read open. The scripted fixture accepted **two of nine** cases, withheld a host-forward-only case with a pending event, and rejected both a device bracket before its host enqueue and an end timestamp before the first event was seen. [Device stream fixture](results/kimi-device-forward-fixture.json)
+
+```sh
+python3 -B -m experiments.stage_kimi_prefill_reuse /path/to/int96c /tmp/kimi-prefill-observers --queue-gates --causal-store-clocks --device-forward
+python3 -B -m experiments.qualify_kimi_device_forward /path/to/int96c /tmp/kimi-device-forward.json
+```
+
+Enable `DYNO_LEAN_PREFILL_DEVICE_FORWARD=1` with the existing stage, store-load and destination flags. Retain coordinator and worker logs through clean shutdown. Treat the observer start as a diagnostic and compare its throughput, output parity and latency against both bracket stock repeats before using its timing. Keep unjoined or overly wide intervals in the comparison as unresolved observations.
+
 ### Decision for a loaded residency test
 
 The December 10 Astra review prioritized one stock dependency capture over a residency comparison. Bracket the observer start with fresh stock repeats and check output parity, tail latency and qualified goodput. The historical HT1 jobs served vLLM int-5. The observer is qualified on int-96c. The HT1 export has no native attempt ID, so attach each observed wait to the offer from the run that produced it. To investigate the historical configuration, port the observer to the exact int-5 source and first reproduce its operating point. To run the int-96c observer, seal a new stock baseline and derive the crossing counts from that run's fixed burst and held-out arrival cohorts.
