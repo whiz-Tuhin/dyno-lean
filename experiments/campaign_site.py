@@ -1962,6 +1962,15 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{details['cases']} cases on {details['world']} fixture ranks · "
                                            f"unchanged vote width{readiness}"),
                                 **recorded_receipt(first_token_vote_name)})
+    selective_flush_name = "glm-first-token-flush-qualification.json"
+    selective_flush = read(campaign_dashboard.RESULTS / selective_flush_name)
+    if selective_flush.get("leanVerdict", {}).get("reason") == "first_token_flush_checked":
+        details = selective_flush["leanVerdict"]["details"]
+        hardware_checks.append({"title": "GLM selective first-token publication", "state": "CHECKED",
+                                "collection": "Pinned executor and 32-rank CPU fixture",
+                                "status": (f"{details['cases']} cases · per-request order and terminal cleanup preserved · "
+                                           f"{details['emptyEarlyGathers']} authorized cases gathered no early token"),
+                                **recorded_receipt(selective_flush_name)})
     host_scale_receipt = "glm-prefill-host-scale-qualification.json"
     host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)
     if host_scale.get("fullLeanReplay", {}).get("reason") == "serving_trace_tail_checked":

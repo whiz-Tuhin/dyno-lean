@@ -105,7 +105,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-c640-merged-flush-qualification", "glm-first-token-queue-vote-qualification",
+    "serving": ("glm-first-token-flush-qualification", "glm-c640-merged-flush-qualification", "glm-first-token-queue-vote-qualification",
                 "kimi-agentx-causal-reports-fixture", "kimi-agentx-prefix-destination-fixture",
                 "kimi-agentx-prefix-forward-fixture", "kimi-agentx-prefix-replay-fixture",
                 "kimi-agentx-worker-prefill-otel", "kimi-agentx-lyris-1p5d-stock-launch-fixture",
@@ -330,6 +330,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-joint-host-packet.json",
         "glm-c640-merged-flush-qualification.json",
         "glm-first-token-queue-vote-qualification.json",
+        "glm-first-token-flush-qualification.json",
         "glm-c640-arrival-replay.json",
         "glm-adp-elision-cpu.json",
         "glm-rubin-dep16-padding-qualification.json",
@@ -740,6 +741,9 @@ def receipt_summary(path: Path) -> dict:
         summary.update({key: record[key] for key in ("scope", "runtimeSettings", "nativeEarlyResponseOption",
                                                      "leanVerdict", "negativeControls", "nextGate", "nativeReadinessPaths")
                         if key in record})
+    if record.get("kind") == "glm-first-token-flush-qualification":
+        summary.update({key: record[key] for key in ("measurementScope", "leanVerdict", "negativeControls",
+                                                     "wholeBufferMovedCleanup", "nextGate")})
     if record.get("kind") == "glm-prefill-host-scale-qualification":
         summary.update({key: record[key] for key in ("scope", "offers", "workers", "ranksPerWorker", "summary", "median",
                                                     "missingRankRejected", "fullLeanReplay")})

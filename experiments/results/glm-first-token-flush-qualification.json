@@ -1,0 +1,32 @@
+{
+  "archivedSlurmJobId": "48819",
+  "candidateSha256": "16f5e4accd65ea83e83717e3439ddd7f43190684e19400c2e34ab31b2f2aa5e9",
+  "engineRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
+  "executorSha256": "5d017565f398696f7faae38bfa34092d6938e4f69cb6980d4cf0636ec5d2462c",
+  "kind": "glm-first-token-flush-qualification",
+  "leanVerdict": {
+    "details": {
+      "cases": 38,
+      "earlyResponses": 33,
+      "emptyEarlyGathers": 4,
+      "world": 32
+    },
+    "reason": "first_token_flush_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "measurementScope": "Pinned PyExecutor response and flush methods with scripted responses and a 32-thread blocking CPU collective",
+  "negativeControls": {
+    "duplicate_token_delivered": "invalid_first_token_flush",
+    "empty_rank_skips_collective": "invalid_first_token_flush",
+    "whole_buffer_unmerged": "invalid_first_token_flush"
+  },
+  "nextGate": "Validate one owner per request in the loaded trace and measure the added gather and steady decoding before a serving claim.",
+  "schemaVersion": 1,
+  "wholeBufferMovedCleanup": [
+    1,
+    3
+  ],
+  "witnessSha256": "4abba3e4c8449618cff1d41b8c0d104e17d74b57def36d999efb89c6376474db"
+}

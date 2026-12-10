@@ -239,6 +239,58 @@ def FirstTokenQueueVoteCase.valid (row : FirstTokenQueueVoteCase) (world maxBatc
     row.earlyResponses == row.responsePrepared.map (fun ready => ready && gather) &&
     row.lateResponses == row.responsePrepared.map (fun ready => ready && !gather)
 
+structure FirstTokenFlushResponse where
+  request : Nat
+  sequence : Nat
+  firstToken : Bool := false
+  terminal : Bool := false
+  deriving FromJson, BEq
+
+structure FirstTokenFlushRank where
+  pending : List FirstTokenFlushResponse
+  normal : List FirstTokenFlushResponse
+  terminations : List Nat
+  stockCalls : List (List FirstTokenFlushResponse)
+  candidateCalls : List (List FirstTokenFlushResponse)
+  stockEarlyCleanup : List Nat
+  stockLateCleanup : List Nat
+  candidateEarlyCleanup : List Nat
+  candidateLateCleanup : List Nat
+  deriving FromJson
+
+def FirstTokenFlushRank.movable (row : FirstTokenFlushRank) (response : FirstTokenFlushResponse) : Bool :=
+  response.firstToken && !response.terminal && !row.terminations.contains response.request &&
+    row.pending.countP (fun item => item.request == response.request) == 1
+
+def FirstTokenFlushRank.valid (row : FirstTokenFlushRank) (authorized : Bool) : Bool :=
+  let expectedStock := row.pending ++ row.normal
+  let expectedCandidate := if authorized then
+    [row.pending.filter row.movable, row.pending.filter (fun item => !row.movable item) ++ row.normal]
+    else [expectedStock]
+  row.stockCalls == [expectedStock] && row.candidateCalls == expectedCandidate &&
+    row.stockEarlyCleanup.isEmpty && row.stockLateCleanup == row.terminations &&
+    row.candidateEarlyCleanup.isEmpty && row.candidateLateCleanup == row.terminations
+
+structure FirstTokenFlushCase where
+  name : String
+  authorized : Bool
+  ranks : List FirstTokenFlushRank
+  stockDelivered : List (List FirstTokenFlushResponse)
+  candidateDelivered : List (List FirstTokenFlushResponse)
+  deriving FromJson
+
+def FirstTokenFlushCase.valid (row : FirstTokenFlushCase) (world : Nat) : Bool :=
+  let requests := row.ranks.flatMap fun rank =>
+    ((rank.pending ++ rank.normal).map (·.request) ++ rank.terminations).eraseDups
+  let stock := row.ranks.flatMap (fun rank => rank.stockCalls.flatten)
+  let gather := fun index => row.ranks.flatMap (fun rank => rank.candidateCalls[index]?.getD [])
+  let candidate := if row.authorized then [gather 0, gather 1] else [gather 0]
+  !row.name.isEmpty && row.ranks.length == world && requests.Nodup &&
+    row.ranks.all (fun rank => rank.valid row.authorized) &&
+    row.stockDelivered == [stock] && row.candidateDelivered == candidate &&
+    requests.all (fun id => stock.filter (fun item => item.request == id) ==
+      candidate.flatten.filter (fun item => item.request == id))
+
 theorem splitImportToEngineResult {imported prepared start done result : Nat}
     (prep : imported ≤ prepared) (queued : prepared ≤ start) (gathered : start ≤ done) (ready : done ≤ result) :
     (prepared - imported) + (start - prepared) + (done - start) + (result - done) = result - imported := by omega
