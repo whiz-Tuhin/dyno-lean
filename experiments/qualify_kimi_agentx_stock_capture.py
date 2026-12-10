@@ -305,6 +305,11 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         raise ValueError("decode capture before the report differs from the sealed plan")
     if before_report and b'"firstPendingTurnSeq"' not in observer.read_bytes():
         raise ValueError("the staged decode observer cannot check turns before the report")
+    rank_anchors = bool(manifest.get("decodeRankClockAnchors"))
+    if rank_anchors != bool(plan.get("decodeRankClockAnchors")) or (rank_anchors and not before_report):
+        raise ValueError("decode rank-clock evidence differs from the sealed plan")
+    if rank_anchors and b'"reportExpectedRanks"' not in observer.read_bytes():
+        raise ValueError("the staged observer cannot verify the aggregation behind rank-clock references")
     store_pressure = bool(manifest.get("storePressure"))
     lookup_service = bool(manifest.get("lookupService"))
     lookup_capacity = bool(manifest.get("lookupCapacity"))
@@ -361,6 +366,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "decodeCapacity": decode_capacity,
         "decodeCapacityCoverage": capacity_coverage,
         "decodeBeforeReport": before_report,
+        "decodeRankClockAnchors": rank_anchors,
         "outputParityEnabledInAllArms": output_parity,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,

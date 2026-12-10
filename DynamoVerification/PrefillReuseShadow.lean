@@ -483,6 +483,7 @@ structure DecodeHandoff where
   admittedNs : Nat
   firstResultNs : Nat
   externalTokens : Nat
+  reportExpectedRanks : Option Nat
   workers : List DecodeNixlReturn
   deriving FromJson
 

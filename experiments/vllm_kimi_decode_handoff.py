@@ -76,6 +76,8 @@ def reported(scheduler, request, output):
     elif "pendingNs" in trace and "readyNs" not in trace and not request.num_preemptions:
         trace["readyNs"] = monotonic_ns()
         trace["firstObservedTurnSeq"] = getattr(scheduler, "dyno_lean_turn_seq", 0) + 1
+        if expected := getattr(output, "expected_finished_count", None):
+            trace["reportExpectedRanks"] = expected
 
 
 def open_turn(scheduler):

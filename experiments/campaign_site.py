@@ -2376,9 +2376,15 @@ def snapshot(state: Path) -> dict:
     if (decode_launch.get("decodeBeforeReport") and decode_launch.get("localSlurmDryRunPassed")
             and before_report.get("spareSlot", {}).get("additionalCrossings") == 1
             and before_report.get("fullBatch", {}).get("additionalCrossings") == 0):
+        timing_status = "Earlier batch recovered · one crossing with a spare slot · zero with a full batch"
+        anchor_checks = before_report.get("rankClockAnchors", {})
+        if (decode_launch.get("decodeRankClockAnchors")
+                and anchor_checks.get("earlierReportReference", {}).get("additionalCrossings") == 1
+                and anchor_checks.get("laterPendingReference", {}).get("crossingUpperBound", {}).get("maxAdditionalCrossings") == 0):
+            timing_status = "Split-host replay · one crossing with an earlier completion bound · zero with a later readiness bound"
         hardware_checks.append({"title": "Kimi AgentX decode capacity before the KV completion report",
                                 "state": "STAGED", "collection": "C56 ten-offer CPU replay and local Slurm dry run",
-                                "status": ("Earlier batch recovered · one crossing with a spare slot · zero with a full batch · "
+                                "status": (f"{timing_status} · "
                                            f"{decode_launch['allocatedGpus']} GB300 GPUs per arm · live measurement pending"),
                                 **recorded_receipt(capacity_receipt)})
     bracket_receipt = "kimi-agentx-observer-bracket-fixture.json"

@@ -70,6 +70,72 @@
       "recordedTurns": 3,
       "targetNs": 882
     },
+    "rankClockAnchors": {
+      "earlierReportReference": {
+        "additionalCrossings": 1,
+        "assignedEarlierTurns": 1,
+        "baselineP90Ns": 980,
+        "crossingUpperBound": {
+          "checkedLateOffers": 2,
+          "maxAdditionalCrossings": 1,
+          "relaxedPlacementCrossings": 1,
+          "unscoredLateOffersGranted": 0
+        },
+        "crossingsNeeded": 1,
+        "offers": 10,
+        "projectedP90Ns": 680,
+        "rankClockAnchors": {
+          "offersWithBounds": 2,
+          "reportedUpperBoundTightened": 2
+        },
+        "recordedTurns": 4,
+        "targetNs": 882
+      },
+      "laterPendingReference": {
+        "additionalCrossings": 0,
+        "assignedEarlierTurns": 0,
+        "baselineP90Ns": 980,
+        "crossingUpperBound": {
+          "checkedLateOffers": 2,
+          "maxAdditionalCrossings": 0,
+          "relaxedPlacementCrossings": 0,
+          "unscoredLateOffersGranted": 0
+        },
+        "crossingsNeeded": 1,
+        "offers": 10,
+        "projectedP90Ns": 980,
+        "rankClockAnchors": {
+          "offersWithBounds": 2,
+          "reportedUpperBoundTightened": 0
+        },
+        "recordedTurns": 4,
+        "targetNs": 882
+      },
+      "negativeControls": {
+        "differentSchedulerPid": "invalid_kimi_decode_capacity_witness",
+        "differentWorkerClock": "invalid_kimi_decode_capacity_witness",
+        "differentWorkerPid": "invalid_kimi_decode_capacity_witness",
+        "equalReturnStamp": "invalid_kimi_decode_capacity_witness",
+        "forgedReturnBound": "invalid_kimi_decode_capacity_witness",
+        "incompleteNativeAggregation": "invalid_kimi_decode_capacity_witness"
+      },
+      "tiedReturnUncredited": {
+        "additionalCrossings": 0,
+        "assignedEarlierTurns": 0,
+        "baselineP90Ns": 980,
+        "crossingUpperBound": {
+          "checkedLateOffers": 2,
+          "maxAdditionalCrossings": 1,
+          "relaxedPlacementCrossings": 1,
+          "unscoredLateOffersGranted": 0
+        },
+        "crossingsNeeded": 1,
+        "offers": 10,
+        "projectedP90Ns": 980,
+        "recordedTurns": 4,
+        "targetNs": 882
+      }
+    },
     "spareSlot": {
       "additionalCrossings": 1,
       "assignedEarlierTurns": 1,
@@ -112,12 +178,13 @@
       "observed",
       "stock-after"
     ],
-    "captureManifestSha256": "994c5ad7e980cf7e5d0ac951f644c4738e66ca34c9a31a0604d2bef52c845b86",
+    "captureManifestSha256": "f22184fe8f67d80d6a5e0ddd201692aa016a47cd55a2b37d2b6d20d4eef63a91",
     "clientVersion": "1.0.14",
     "decodeBeforeReport": true,
     "decodeCapacity": true,
     "decodeCapacityCoverage": true,
     "decodeHandoff": true,
+    "decodeRankClockAnchors": true,
     "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
     "installedFilesUnchanged": true,
     "installedSourceDriftRejected": true,
@@ -138,9 +205,9 @@
     "promptEndFixedDrafts": true,
     "promptEndForward": true,
     "recipesSha256": {
-      "observed": "4c7c0488577930d312cdd1bbbae8571ce95308f6abe10becf559292260fa08f6",
-      "stock-after": "2b45fab830c33921a518e0c0b7d722e85fb83fba508c5d8aa069090ebfb97ae4",
-      "stock-before": "895746d7d95ba4767a7c9bb248549ac272fd833c2a913eaf2e510c8d883d00bd"
+      "observed": "fb33cfb96d09c81067e787adefba437c3e2c2aea29370ccb450046fe7ec5521a",
+      "stock-after": "0383ac16091997414ffb9af406eba9b820f7a6606801ae99df23414c99ff1165",
+      "stock-before": "b6713cf1f0ccdda2e6bd64cf2396e14593f5aef7dcf8585e297d1380e4fbebae"
     },
     "referenceSlurmJobId": "45722",
     "roles": {
@@ -159,12 +226,12 @@
     "scope": "Archived 1P5D recipe validation and CPU import against pinned engine source files",
     "slurmNodes": 12,
     "storePressure": false,
-    "windowPlanSha256": "2c098a038d0c63d71aa23035830d51db5d8155951ecd81c85d5a635e2035a2cc",
+    "windowPlanSha256": "44b9d2663a671150ea9cc48247993d8903e51ea3c0707757421f035ef6f4f26f",
     "workerRegistrationLogSha256": "2051aef5d556ff520c2ea1f8652d9cf66365dc4a92af5380da1d3020c73713d4"
   },
   "decodeObserverSha256": {
     "vllm/v1/core/sched/scheduler.py": "69dd62340b7a3e05dfe08b717de4e0fd0c6875d7fe24a5a0d71db74fade8d828",
-    "vllm/v1/dyno_lean_kimi_decode_handoff.py": "0292861a28bc4cd3168a25ab7f0348393c0f849f759428c8910c55a46551f986"
+    "vllm/v1/dyno_lean_kimi_decode_handoff.py": "e3d78cb661b7d1802073c0e7ac8c859a44c7324b081871e98907eb4a2b37cf30"
   },
   "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
   "invalidCutAndOverbookedMatchingRejected": true,
@@ -175,6 +242,11 @@
     "maxAdditionalCrossings": 2,
     "relaxedPlacementCrossings": 0,
     "unscoredLateOffersGranted": 2
+  },
+  "nativeReportAggregation": {
+    "eighthReleased": true,
+    "sevenReportsWithheld": true,
+    "sourceSha256": "5a32fd7ae1dae059d69e94478d4150cb7f262fa1716fd25cc24f58485bff8a3c"
   },
   "overlappingActiveSlotAndSharedBudgetsRejected": true,
   "partialRanksWithheld": true,

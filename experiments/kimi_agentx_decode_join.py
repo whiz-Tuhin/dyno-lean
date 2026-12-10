@@ -21,7 +21,7 @@ def decode_handoffs(logs, frontend):
             workers[(row["decodeEngine"], row["decodeAttempt"])].append({key: row[key] for key in WORKER_FIELDS})
         elif row["phase"] == "scheduler":
             scheduler = {key: row[key] for key in SCHEDULER_FIELDS}
-            for key in ("stockTurn", "firstObservedTurnSeq", "firstPendingTurnSeq"):
+            for key in ("stockTurn", "firstObservedTurnSeq", "firstPendingTurnSeq", "reportExpectedRanks"):
                 if key in row:
                     scheduler[key] = row[key]
             schedulers[row["requestId"]].append(scheduler)

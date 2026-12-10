@@ -2,6 +2,7 @@
 
 from bisect import bisect_left
 from collections import defaultdict, deque
+from itertools import groupby
 
 from dynosim.capture import json_bytes, sha256
 from .audit_glm_c640 import check
@@ -36,10 +37,63 @@ def readiness(stock):
     if not pull:
         return stock.get("firstObservedTurnSeq"), reported, reported, reported, None
     handoff = pull["handoff"]
+    if bounds := pull.get("bounds"):
+        return pull["firstTurn"], handoff["pendingNs"], bounds["earliestNs"], bounds["latestNs"], reported
     local = [rank["returnedNs"] for rank in handoff["workers"] if rank["clock"] == handoff["clock"]]
     earliest = max([handoff["pendingNs"], *local])
     latest = earliest if len(local) == len(handoff["workers"]) else reported
     return pull["firstTurn"], handoff["pendingNs"], earliest, latest, reported
+
+
+def rank_anchors(entries, witnesses, lower):
+    # A strict worker-clock order is required. Process a whole timestamp
+    # group before making any member available as a reference.
+    field, reference, index = ("pendingNs", "beforeOffer", 0) if lower else ("readyNs", "afterOffer", 1)
+    best = None
+    for _, same_time in groupby(entries, key=lambda entry: entry[0]):
+        tied = list(same_time)
+        for _, offer, rank, _ in tied:
+            low_high_ref = witnesses[offer][rank]
+            if best is not None and (best[0] > low_high_ref[index] if lower else best[0] < low_high_ref[index]):
+                low_high_ref[index] = best[0]
+                low_high_ref[2][reference] = best[1]
+        for _, offer, _, handoff in tied:
+            candidate = (handoff[field], offer)
+            best = candidate if best is None else (max(best, candidate) if lower else min(best, candidate))
+
+
+def add_clock_anchors(offers):
+    groups = defaultdict(list)
+    witnesses = defaultdict(dict)
+    for offer in offers:
+        stock = offer["stock"]
+        if not stock or not (pull := stock.get("pendingPull")):
+            continue
+        handoff = pull["handoff"]
+        if handoff.get("reportExpectedRanks") != 8:
+            continue
+        for rank in handoff["workers"]:
+            if rank["clock"] != handoff["clock"]:
+                identity = (*group(stock), rank["tpRank"], rank["clock"], rank["pid"])
+                offer_id = offer["offerId"]
+                groups[identity].append((rank["returnedNs"], offer_id, rank["tpRank"], handoff))
+                witnesses[offer_id][rank["tpRank"]] = [handoff["pendingNs"], handoff["readyNs"], {"tpRank": rank["tpRank"]}]
+    for entries in groups.values():
+        entries.sort(key=lambda entry: (entry[0], entry[1]))
+        rank_anchors(entries, witnesses, lower=True)
+        rank_anchors(reversed(entries), witnesses, lower=False)
+    for offer in offers:
+        ranks = witnesses.get(offer["offerId"])
+        if not ranks:
+            continue
+        refs = [ref for _, _, ref in ranks.values() if len(ref) > 1]
+        if not refs:
+            continue
+        pull = offer["stock"]["pendingPull"]
+        handoff = pull["handoff"]
+        local = [rank["returnedNs"] for rank in handoff["workers"] if rank["clock"] == handoff["clock"]]
+        pull["bounds"] = {"earliestNs": max([*local, *(lo for lo, _, _ in ranks.values())]),
+                          "latestNs": max([*local, *(hi for _, hi, _ in ranks.values())]), "anchors": refs}
 
 
 def earlier_turn(turns, openings, active, consumed, stock, needed):
@@ -184,6 +238,8 @@ def check_capacity(rows, turns, lean, *, before_report=False):
                 "reason": "missing decode turns" if not turns else "missing original frontend first-token timings"}
     offers = [{"offerId": row["offerId"], "frontendTtftNs": row["frontendTtftNs"], "stock": stock_admission(row, before_report)}
               for row in rows]
+    if before_report:
+        add_clock_anchors(offers)
     claims = propose(offers, turns)
     artifact = {"schemaVersion": 1, "kind": "kimi-decode-capacity", "offers": offers, "turns": turns, "claims": claims,
                 "cut": maximum_crossing_cut(offers, turns)}

@@ -3,19 +3,21 @@
 import argparse
 import ast
 from copy import deepcopy
+from itertools import chain
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as Record
 from unittest.mock import patch
 
-from dynosim.capture import json_bytes
+from dynosim.capture import json_bytes, sha256
 from . import vllm_kimi_decode_handoff as handoff
 from .audit_glm_c640 import check
 from .check_glm_pair_witness import LEAN
 from .kimi_agentx_decode_join import decode_handoffs
 from .qualify_kimi_decode_handoff import hooks
-from .replay_kimi_decode_capacity import COMMAND, check_capacity, maximum_crossing_cut, propose
+from .replay_kimi_decode_capacity import COMMAND, add_clock_anchors, check_capacity, maximum_crossing_cut, propose, stock_admission
 from .stage_kimi_decode_handoff import PROBE, SCHEDULER, stage
+from .stage_kimi_prefill_reuse import AGENTX_CONNECTOR_OUTPUT_SHA256, CONNECTOR_OUTPUT
 
 
 def staged_turns(path):
@@ -40,7 +42,8 @@ def capture(path, *, report=90, early_slots=1, last_rank_at=88, foreign_rank=Fal
     scheduler = Record(requests=requests, max_num_active_reqs=4, max_num_running_reqs=5, max_prefill_context_pages=1,
                        running=[object(), object(), object()], num_waiting_for_streaming_input=0,
                        _pause_state=Record(name="UNPAUSED"), connector=connector)
-    environment = {"handoff": handoff, "self": scheduler, "kv_connector_output": Record(failed_recving=()),
+    environment = {"handoff": handoff, "self": scheduler,
+                   "kv_connector_output": Record(failed_recving=(), expected_finished_count=8),
                    "scheduler_output": Record(total_num_scheduled_tokens=17), "token_budget": 5, "input_budget": 7,
                    "prefill_context_pages": 0, "preempted_reqs": (), "num_new_tokens": 5, "draft_slots": 2,
                    "context_pages": 1, "new_token_ids": [9], "output_is_stale": False, "num_external_computed_tokens": 63,
@@ -105,7 +108,7 @@ def check_before_report(path, lean):
     delayed_report = check_capacity(rows, turns, lean)["leanVerdict"]["details"]["replay"]
     full, _, _ = run(early_slots=0)
     late, _, _ = run(rank_at=120)
-    split, _, _ = run(rank_at=3_500, foreign=True)
+    split, split_rows, split_turns = run(rank_at=3_500, foreign=True)
     omitted, _, _ = run(omit_early=True)
     if tuple(x["additionalCrossings"] for x in (spare, delayed_report, full, late, split, omitted)) != (1, 1, 0, 0, 0, 0):
         raise ValueError("the same stock trace did not distinguish before- and after-report capacity")
@@ -118,7 +121,83 @@ def check_before_report(path, lean):
             or omitted["crossingUpperBound"]["unscoredLateOffersGranted"] != 2):
         raise ValueError("Lean credited missing readiness or used it to rule out a possible admission")
     return {"spareSlot": spare, "afterReportControl": delayed_report, "fullBatch": full, "lateRank": late,
-            "splitClock": split, "missingTurn": omitted}
+            "splitClock": split, "missingTurn": omitted, "rankClockAnchors": check_rank_anchors(split_rows, split_turns, lean)}
+
+
+def reference_offer(rows, *, pending, report, foreign_return, first_turn=1):
+    # Add one independently completed offer without changing the ten stock TTFTs.
+    candidate = deepcopy(rows[-1]["native"]["decodeHandoff"])
+    candidate.update(pendingNs=pending, readyNs=report, firstPendingTurnSeq=first_turn,
+                     firstObservedTurnSeq=first_turn, decodeAttempt=handoff.digest("decode-anchor"),
+                     prefillAttempt=handoff.digest("prefill-anchor"))
+    for rank in candidate["workers"]:
+        rank.update(decodeAttempt=candidate["decodeAttempt"], prefillAttempt=candidate["prefillAttempt"],
+                    returnedNs=report - 2 if rank["clock"] == candidate["clock"] else foreign_return)
+    return [{**rows[0], "native": {"decodeHandoff": candidate}}, *rows[1:]]
+
+
+def check_rank_anchors(rows, turns, lean):
+    def replay(offers):
+        return check_capacity(offers, turns, lean, before_report=True)["leanVerdict"]["details"]["replay"]
+
+    upper_rows = reference_offer(rows, pending=80, report=95, foreign_return=4_000)
+    upper = replay(upper_rows)
+    lower = replay(reference_offer(rows, pending=105, report=140, foreign_return=3_200, first_turn=2))
+    tied = replay(reference_offer(rows, pending=80, report=95, foreign_return=3_500))
+    if (upper["additionalCrossings"] != 1 or upper["rankClockAnchors"]["reportedUpperBoundTightened"] != 2
+            or lower["additionalCrossings"] != 0 or lower["crossingUpperBound"]["maxAdditionalCrossings"] != 0
+            or tied["additionalCrossings"] != 0 or tied["crossingUpperBound"]["maxAdditionalCrossings"] != 1):
+        raise ValueError("the checked rank-clock references did not distinguish known from possible earlier readiness")
+
+    offers = [{"offerId": row["offerId"], "frontendTtftNs": row["frontendTtftNs"], "stock": stock_admission(row, True)}
+              for row in upper_rows]
+    add_clock_anchors(offers)
+    artifact = {"schemaVersion": 1, "kind": "kimi-decode-capacity", "offers": offers, "turns": turns,
+                "claims": propose(offers, turns), "cut": maximum_crossing_cut(offers, turns)}
+    expected = check(lean, artifact, "accepted", command=COMMAND)["details"]["replay"]
+    if expected != upper:
+        raise ValueError("independent replay disagreed about the earlier stock batch")
+    controls = {}
+    for name, field, value in (("differentWorkerClock", "clock", "c" * 64), ("differentWorkerPid", "pid", 9000),
+                               ("equalReturnStamp", "returnedNs", 3500)):
+        bad = deepcopy(artifact)
+        bad["offers"][0]["stock"]["pendingPull"]["handoff"]["workers"][-1][field] = value
+        controls[name] = check(lean, bad, "rejected", command=COMMAND)["reason"]
+    bad = deepcopy(artifact)
+    bad["offers"][0]["stock"]["schedulerPid"] += 1
+    controls["differentSchedulerPid"] = check(lean, bad, "rejected", command=COMMAND)["reason"]
+    bad = deepcopy(artifact)
+    bad["offers"][0]["stock"]["pendingPull"]["handoff"]["reportExpectedRanks"] = 7
+    controls["incompleteNativeAggregation"] = check(lean, bad, "rejected", command=COMMAND)["reason"]
+    bad = deepcopy(artifact)
+    bad["offers"][-1]["stock"]["pendingPull"]["bounds"]["latestNs"] = 94
+    controls["forgedReturnBound"] = check(lean, bad, "rejected", command=COMMAND)["reason"]
+    return {"earlierReportReference": upper, "laterPendingReference": lower, "tiedReturnUncredited": tied,
+            "negativeControls": controls}
+
+
+def native_aggregation(source):
+    path = source / CONNECTOR_OUTPUT
+    raw = path.read_bytes()
+    if sha256(raw) != AGENTX_CONNECTOR_OUTPUT_SHA256:
+        raise ValueError("the rank-clock fixture requires the pinned C56 completion aggregator")
+    aggregator, = [node for node in ast.parse(raw).body if isinstance(node, ast.ClassDef) and node.name == "KVOutputAggregator"]
+    tree = ast.parse("from __future__ import annotations")
+    tree.body.append(aggregator)
+    ns = {"chain": chain, "KVConnectorOutput": Record}
+    exec(compile(tree, str(path), "exec"), ns)
+    output = ns["KVOutputAggregator"].from_connector(Record(get_finished_count=lambda: None), 8)
+
+    def worker(done):
+        return Record(kv_connector_output=Record(expected_finished_count=0, finished_sending=None,
+            finished_recving={"offer"} if done else None, kv_connector_stats=None, kv_connector_worker_meta=None,
+            kv_cache_events=None, invalid_block_ids=set(), failed_recving=set()))
+
+    first = output.aggregate([worker(rank < 7) for rank in range(8)]).kv_connector_output
+    last = output.aggregate([worker(rank == 7) for rank in range(8)]).kv_connector_output
+    if first.finished_recving or last.finished_recving != {"offer"} or last.expected_finished_count != 8:
+        raise ValueError("the pinned aggregator did not withhold completion until the eighth worker reported")
+    return {"sourceSha256": sha256(raw), "sevenReportsWithheld": True, "eighthReleased": True}
 
 
 def qualify(source, lean):
@@ -214,6 +293,7 @@ def qualify(source, lean):
         raise ValueError("missing turn coverage was used to rule out a possible crossing")
     return {"schemaVersion": 1, "kind": "kimi-agentx-decode-capacity-fixture", "engineRevision": manifest["engineRevision"],
             "decodeObserverSha256": {path: manifest["overlaySha256"][path] for path in (PROBE, SCHEDULER)},
+            "nativeReportAggregation": native_aggregation(source),
             "scope": "Pinned scheduler hooks with scripted stock batches and NIXL readiness",
             "singleSlotReplay": single, "twoSlotReplay": both,
             "overlappingActiveSlotAndSharedBudgetsRejected": True,

@@ -990,7 +990,7 @@ def receipt_summary(path: Path) -> dict:
                        overlappingActiveSlotAndSharedBudgetsRejected=record["overlappingActiveSlotAndSharedBudgetsRejected"],
                        **{key: record[key] for key in ("sharedTurnUpperBound", "alternatePlacementUpperBound", "missingTurnUpperBound",
                                                        "variablePaddingPreservedInUpperBound", "beforeReport",
-                                                       "beforeReportLaunch") if key in record})
+                                                       "beforeReportLaunch", "nativeReportAggregation") if key in record})
     if record.get("kind") == "kimi-agentx-observer-bracket-fixture":
         summary.update({key: record[key] for key in ("scope", "matchedRepeatsAccepted", "differentRepeatedOutputOrderWithheld",
                                                     "changedFinishReasonWithheld", "offerTimingDriftWithheld",

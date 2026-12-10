@@ -21,9 +21,22 @@ structure Turn where
   unpausedNoPreemption : Bool
   deriving FromJson
 
+structure RankAnchor where
+  tpRank : Nat
+  beforeOffer : Option String
+  afterOffer : Option String
+  deriving FromJson
+
+structure PullBounds where
+  anchors : List RankAnchor
+  earliestNs : Nat
+  latestNs : Nat
+  deriving FromJson
+
 structure PendingPull where
   firstTurn : Nat
   handoff : PrefillReuseShadow.DecodeHandoff
+  bounds : Option PullBounds
   deriving FromJson
 
 structure StockAdmission where
@@ -86,11 +99,59 @@ private def StockAdmission.validPull (s : StockAdmission) (ttft : Nat) (p : Pend
     handoff.admittedNs == s.admittedNs && handoff.firstResultNs == s.firstResultNs
 
 private def PendingPull.earliestReturn (p : PendingPull) : Nat :=
-  p.handoff.workers.foldl (fun latest rank =>
+  (p.bounds.map (·.earliestNs)).getD <| p.handoff.workers.foldl (fun latest rank =>
     if rank.clock == p.handoff.clock then max latest rank.returnedNs else latest) p.handoff.pendingNs
 
 private def PendingPull.latestReturn (p : PendingPull) : Nat :=
-  if p.handoff.workers.all (·.clock == p.handoff.clock) then p.earliestReturn else p.handoff.readyNs
+  (p.bounds.map (·.latestNs)).getD <|
+    if p.handoff.workers.all (·.clock == p.handoff.clock) then p.earliestReturn else p.handoff.readyNs
+
+private def clockAnchor (byOffer : Std.HashMap String Offer) (stock : StockAdmission) (pull : PendingPull)
+    (rank : PrefillReuseShadow.DecodeNixlReturn) (offerId : String) :
+    Option (PrefillReuseShadow.DecodeHandoff × PrefillReuseShadow.DecodeNixlReturn) := do
+  let offer ← byOffer[offerId]?
+  let s ← offer.stock
+  let p ← s.pendingPull
+  let observed ← p.handoff.workers.find? (·.tpRank == rank.tpRank)
+  if s.decodeEngine != stock.decodeEngine || s.clock != stock.clock || s.schedulerPid != stock.schedulerPid ||
+      p.handoff.reportExpectedRanks != some 8 || p.handoff.decodeAttempt == pull.handoff.decodeAttempt ||
+      observed.clock != rank.clock || observed.pid != rank.pid then
+    none
+  else some (p.handoff, observed)
+
+private def checkedBounds (byOffer : Std.HashMap String Offer) (s : StockAdmission) (p : PendingPull)
+    (w : PullBounds) : Option (Nat × Nat) := do
+  let bounds := Std.HashMap.ofList (w.anchors.map fun a => (a.tpRank, a))
+  let d := p.handoff
+  if d.reportExpectedRanks != some 8 || w.anchors.isEmpty || w.anchors.length != bounds.size ||
+      !w.anchors.all (fun a => d.workers.any (fun rank => rank.tpRank == a.tpRank && rank.clock != d.clock) &&
+        (a.beforeOffer.isSome || a.afterOffer.isSome)) then none else
+    let mut earliest := d.pendingNs
+    let mut latest := d.pendingNs
+    for rank in d.workers do
+      if rank.clock == d.clock then
+        earliest := max earliest rank.returnedNs
+        latest := max latest rank.returnedNs
+      else
+        let a := bounds[rank.tpRank]?
+        let mut lo := d.pendingNs
+        let mut hi := d.readyNs
+        if let some reference := a.bind (·.beforeOffer) then
+          let (source, observed) ← clockAnchor byOffer s p rank reference
+          if !(observed.returnedNs < rank.returnedNs) then return ← none
+          lo := max lo source.pendingNs
+        if let some reference := a.bind (·.afterOffer) then
+          let (source, observed) ← clockAnchor byOffer s p rank reference
+          if !(rank.returnedNs < observed.returnedNs) then return ← none
+          hi := min hi source.readyNs
+        if hi < lo then return ← none
+        earliest := max earliest lo
+        latest := max latest hi
+    return (earliest, latest)
+
+private def StockAdmission.validBounds (s : StockAdmission) (byOffer : Std.HashMap String Offer) : Bool :=
+  s.pendingPull.all (fun p => p.bounds.all (fun witness =>
+    checkedBounds byOffer s p witness == some (witness.earliestNs, witness.latestNs)))
 
 private def StockAdmission.firstTurn (s : StockAdmission) : Option Nat :=
   s.pendingPull.map (·.firstTurn) <|> s.firstObservedTurnSeq
@@ -224,7 +285,8 @@ def check (offers : List Offer) (turns : List Turn) (claims : List Claim) (cut :
   let byOffer := Std.HashMap.ofList (offers.map fun o => (o.offerId, o))
   let byTurn := Std.HashMap.ofList (turns.map fun t => (t.key, t))
   if offers.isEmpty || byOffer.size != offers.length || byTurn.size != turns.length ||
-      !offers.all (·.valid) || !turns.all (·.valid) then none else
+      !offers.all (·.valid) || !offers.all (fun o => o.stock.all (·.validBounds byOffer)) ||
+      !turns.all (·.valid) then none else
     let mut used : Std.HashMap TurnKey Use := {}
     let mut advanced : Std.HashMap String Nat := {}
     for claim in claims do
@@ -240,11 +302,15 @@ def check (offers : List Offer) (turns : List Turn) (claims : List Claim) (cut :
     let revised := offers.map fun o => o.frontendTtftNs - (advanced[o.offerId]?.getD 0)
     let atTarget := offers.countP (fun o => o.frontendTtftNs ≤ target)
     let upper ← cut.mapM (checkCut offers byTurn target)
+    let witnessed := offers.filterMap fun o => o.stock.bind (·.pendingPull) |>.filter (·.bounds.isSome)
+    let anchors := if witnessed.isEmpty then [] else [("rankClockAnchors", Json.mkObj [
+      ("offersWithBounds", toJson witnessed.length),
+      ("reportedUpperBoundTightened", toJson (witnessed.countP (fun p => p.latestReturn < p.handoff.readyNs)))])]
     return Json.mkObj <| [
       ("offers", toJson offers.length), ("recordedTurns", toJson turns.length), ("assignedEarlierTurns", toJson advanced.size),
       ("baselineP90Ns", toJson baseline), ("targetNs", toJson target), ("projectedP90Ns", toJson (p90 revised)),
       ("crossingsNeeded", toJson ((90 * offers.length + 99) / 100 - atTarget)),
       ("additionalCrossings", toJson (revised.countP (· ≤ target) - atTarget))] ++
-      (upper.map (fun bound => [("crossingUpperBound", bound)])).getD []
+      (upper.map (fun bound => [("crossingUpperBound", bound)])).getD [] ++ anchors
 
 end DynamoVerification.DecodeAdmissionCapacity

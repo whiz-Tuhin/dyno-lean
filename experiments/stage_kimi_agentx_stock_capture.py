@@ -181,6 +181,7 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_DECODE_OVERLAY"):
     diagnostics.update(decodeHandoff=standard, decodeCapacity=standard, decodeCapacityCoverage=standard)
     if standard:
         diagnostics["decodeBeforeReport"] = True
+        diagnostics["decodeRankClockAnchors"] = True
     if store_pressure:
         diagnostics["storePressure"] = True
     if lookup_service:
