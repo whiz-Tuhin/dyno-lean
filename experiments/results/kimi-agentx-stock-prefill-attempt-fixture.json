@@ -19,24 +19,54 @@
         "discovery": {
           "completeOffers": 1,
           "crossingsNeeded": 1,
+          "nativeZeroReuse": {
+            "enqueueToScheduleP90Ns": 888,
+            "offers": 1,
+            "removeEnqueueToSchedule": {
+              "additionalCrossings": 1,
+              "decision": "headroom_unresolved",
+              "optimisticP90Ns": 2112
+            },
+            "removeScheduleToResult": {
+              "additionalCrossings": 1,
+              "decision": "headroom_unresolved",
+              "optimisticP90Ns": 2500
+            },
+            "scheduleToResultP90Ns": 500
+          },
           "observedP90Ns": 3000,
           "offers": 1,
           "qualifiedReadOffers": 0,
           "readService": {
-            "additionalCrossings": 1,
-            "decision": "headroom_unresolved",
-            "optimisticP90Ns": 2700
+            "additionalCrossings": 0,
+            "decision": "even_optimistic_ceiling_misses_target",
+            "optimisticP90Ns": 3000
           },
           "targetP90Ns": 2700,
           "wholePendingInterval": {
-            "additionalCrossings": 1,
-            "decision": "headroom_unresolved",
-            "optimisticP90Ns": 2700
+            "additionalCrossings": 0,
+            "decision": "even_optimistic_ceiling_misses_target",
+            "optimisticP90Ns": 3000
           }
         },
         "fullRun": {
           "completeOffers": 3,
           "crossingsNeeded": 1,
+          "nativeZeroReuse": {
+            "enqueueToScheduleP90Ns": 888,
+            "offers": 1,
+            "removeEnqueueToSchedule": {
+              "additionalCrossings": 0,
+              "decision": "even_optimistic_ceiling_misses_target",
+              "optimisticP90Ns": 4000
+            },
+            "removeScheduleToResult": {
+              "additionalCrossings": 0,
+              "decision": "even_optimistic_ceiling_misses_target",
+              "optimisticP90Ns": 4000
+            },
+            "scheduleToResultP90Ns": 500
+          },
           "observedP90Ns": 4000,
           "offers": 3,
           "qualifiedReadOffers": 0,
@@ -55,6 +85,21 @@
         "heldOut": {
           "completeOffers": 1,
           "crossingsNeeded": 1,
+          "nativeZeroReuse": {
+            "enqueueToScheduleP90Ns": null,
+            "offers": 0,
+            "removeEnqueueToSchedule": {
+              "additionalCrossings": 0,
+              "decision": "even_optimistic_ceiling_misses_target",
+              "optimisticP90Ns": 4000
+            },
+            "removeScheduleToResult": {
+              "additionalCrossings": 0,
+              "decision": "even_optimistic_ceiling_misses_target",
+              "optimisticP90Ns": 4000
+            },
+            "scheduleToResultP90Ns": null
+          },
           "observedP90Ns": 4000,
           "offers": 1,
           "qualifiedReadOffers": 0,
@@ -79,11 +124,11 @@
           "externalLookupP90Ns": 70,
           "firstConsiderationToScheduleP90Ns": 800,
           "localLookupP90Ns": 30,
-          "nativeOffers": 3,
+          "nativeOffers": 2,
           "otherAfterConsiderationP90Ns": 400,
-          "remotePendingOffers": 3,
+          "remotePendingOffers": 2,
           "remotePendingP90Ns": 300,
-          "timedOffers": 3
+          "timedOffers": 2
         },
         "checkedMiss": {
           "createdToEnqueueP90Ns": null,
@@ -99,17 +144,17 @@
           "timedOffers": 0
         },
         "unconfirmedZero": {
-          "createdToEnqueueP90Ns": null,
-          "createdToScheduleP90Ns": null,
-          "enqueueToFirstConsiderationP90Ns": null,
-          "externalLookupP90Ns": null,
-          "firstConsiderationToScheduleP90Ns": null,
-          "localLookupP90Ns": null,
-          "nativeOffers": 0,
-          "otherAfterConsiderationP90Ns": null,
+          "createdToEnqueueP90Ns": 12,
+          "createdToScheduleP90Ns": 900,
+          "enqueueToFirstConsiderationP90Ns": 88,
+          "externalLookupP90Ns": 30,
+          "firstConsiderationToScheduleP90Ns": 800,
+          "localLookupP90Ns": 10,
+          "nativeOffers": 1,
+          "otherAfterConsiderationP90Ns": 760,
           "remotePendingOffers": 0,
-          "remotePendingP90Ns": null,
-          "timedOffers": 0
+          "remotePendingP90Ns": 0,
+          "timedOffers": 1
         }
       },
       "wireReuseDisagreesWithNative": 0,
@@ -156,6 +201,21 @@
         "heldOut": {
           "completeOffers": 1,
           "crossingsNeeded": 1,
+          "nativeZeroReuse": {
+            "enqueueToScheduleP90Ns": null,
+            "offers": 0,
+            "removeEnqueueToSchedule": {
+              "additionalCrossings": 0,
+              "decision": "even_optimistic_ceiling_misses_target",
+              "optimisticP90Ns": 4000
+            },
+            "removeScheduleToResult": {
+              "additionalCrossings": 0,
+              "decision": "even_optimistic_ceiling_misses_target",
+              "optimisticP90Ns": 4000
+            },
+            "scheduleToResultP90Ns": null
+          },
           "observedP90Ns": 4000,
           "offers": 1,
           "qualifiedReadOffers": 0,
@@ -180,11 +240,11 @@
           "externalLookupP90Ns": 70,
           "firstConsiderationToScheduleP90Ns": 800,
           "localLookupP90Ns": 30,
-          "nativeOffers": 3,
+          "nativeOffers": 2,
           "otherAfterConsiderationP90Ns": 400,
-          "remotePendingOffers": 3,
+          "remotePendingOffers": 2,
           "remotePendingP90Ns": 300,
-          "timedOffers": 3
+          "timedOffers": 2
         },
         "checkedMiss": {
           "createdToEnqueueP90Ns": null,
@@ -200,17 +260,17 @@
           "timedOffers": 0
         },
         "unconfirmedZero": {
-          "createdToEnqueueP90Ns": null,
-          "createdToScheduleP90Ns": null,
-          "enqueueToFirstConsiderationP90Ns": null,
-          "externalLookupP90Ns": null,
-          "firstConsiderationToScheduleP90Ns": null,
-          "localLookupP90Ns": null,
-          "nativeOffers": 0,
-          "otherAfterConsiderationP90Ns": null,
+          "createdToEnqueueP90Ns": 12,
+          "createdToScheduleP90Ns": 900,
+          "enqueueToFirstConsiderationP90Ns": 88,
+          "externalLookupP90Ns": 30,
+          "firstConsiderationToScheduleP90Ns": 800,
+          "localLookupP90Ns": 10,
+          "nativeOffers": 1,
+          "otherAfterConsiderationP90Ns": 760,
           "remotePendingOffers": 0,
-          "remotePendingP90Ns": null,
-          "timedOffers": 0
+          "remotePendingP90Ns": 0,
+          "timedOffers": 1
         }
       },
       "wireReuseDisagreesWithNative": 0,

@@ -2142,10 +2142,12 @@ def snapshot(state: Path) -> dict:
             and attempts.get("refusedRetainedWithAndWithoutClientRecord")):
         windows = attempts["refusedControlVerdict"]["details"]["stockFrontendTtftScreen"]
         full = windows["fullRun"]
+        control = attempts["completeControlVerdict"]["details"]["stockFrontendTtftScreen"]
+        stage_check = " · native prefill stage split checked" if control["discovery"].get("nativeZeroReuse") else ""
         hardware_checks.append({"title": "Kimi AgentX full-run stock offer coverage", "state": "CHECKED",
                                 "collection": "Pinned client over CPU loopback with scripted worker endpoints",
                                 "status": (f"{full['completeOffers']}/{full['offers']} fixture offers joined · refused "
-                                           "connection retained · affected p90 windows inconclusive"),
+                                           f"connection retained · affected p90 windows inconclusive{stage_check}"),
                                 **recorded_receipt(agentx_attempt_receipt)})
     agentx_launch_receipt = "kimi-agentx-lyris-stock-launch-fixture.json"
     agentx_launch = read(campaign_dashboard.RESULTS / agentx_launch_receipt)

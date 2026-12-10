@@ -818,9 +818,11 @@ def receipt_summary(path: Path) -> dict:
                        missingEndpointInconclusive=record["missingEndpointInconclusive"],
                        sourceDriftRejected=record["sourceDriftRejected"])
     if record.get("kind") == "kimi-agentx-stock-prefill-attempt-fixture":
+        complete_windows = record["completeControlVerdict"]["details"]["stockFrontendTtftScreen"]
         summary.update(scope=record["scope"], engineRevision=record["engineRevision"], clientVersion=record["clientVersion"],
                        refusedRetainedWithAndWithoutClientRecord=record["refusedRetainedWithAndWithoutClientRecord"],
                        missingNativeEndpointInconclusive=record["missingNativeEndpointInconclusive"],
+                       scriptedOpeningNativeZeroStages=complete_windows["discovery"].get("nativeZeroReuse"),
                        windows=record["refusedControlVerdict"]["details"]["stockFrontendTtftScreen"])
     if record.get("kind") == "kimi-agentx-lyris-stock-launch-fixture":
         summary.update({key: record[key] for key in (

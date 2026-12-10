@@ -495,14 +495,20 @@ private structure PrefillScreenRow where
   readCap : Nat
   pendingCap : Nat
   qualifiedRead : Bool
+  nativeZeroReuse : Bool
+  enqueueToScheduleNs : Nat
+  scheduleToResultNs : Nat
 
 private def Row.prefillScreenRow (row : Row) (anchors : Std.HashMap StoreReference StoreAnchor) (frontend : Bool) :
     Option PrefillScreenRow := do
-  let timing ← row.native.bind (·.timing)
+  let native ← row.native
+  let timing ← native.timing
+  let completed ← timing.completedNs
   let duration ← row.screenDuration frontend
   let cap := min (timing.scheduledNs - timing.enqueuedNs) (timing.totalFor "remotePending")
   let known := row.readCeiling anchors
-  return ⟨duration, min cap (known.getD cap), cap, known.isSome⟩
+  return ⟨duration, min cap (known.getD cap), cap, known.isSome, native.total == 0,
+    timing.scheduledNs - timing.enqueuedNs, completed - timing.scheduledNs⟩
 
 private def prefillWindowScreen (offers : List Row) (anchors : Std.HashMap StoreReference StoreAnchor)
     (frontend : Bool := false) : Json :=
@@ -522,11 +528,19 @@ private def prefillWindowScreen (offers : List Row) (anchors : Std.HashMap Store
       Json.mkObj [("optimisticP90Ns", toJson p),
         ("additionalCrossings", toJson ((initial.zip revised).countP (fun (a, b) => target < a && b ≤ target))),
         ("decision", toJson (if p > target then "even_optimistic_ceiling_misses_target" else "headroom_unresolved"))]
-    Json.mkObj [("offers", toJson sample.length), ("completeOffers", toJson sample.length),
+    let zeroStages := if frontend then
+      let zero := sample.filter (·.nativeZeroReuse)
+      [("nativeZeroReuse", Json.mkObj [
+        ("offers", toJson zero.length), ("enqueueToScheduleP90Ns", p90 (zero.map (·.enqueueToScheduleNs))),
+        ("scheduleToResultP90Ns", p90 (zero.map (·.scheduleToResultNs))),
+        ("removeEnqueueToSchedule", evaluate (fun row => if row.nativeZeroReuse then row.enqueueToScheduleNs else 0)),
+        ("removeScheduleToResult", evaluate (fun row => if row.nativeZeroReuse then row.scheduleToResultNs else 0))])]
+      else []
+    Json.mkObj ([("offers", toJson sample.length), ("completeOffers", toJson sample.length),
       ("qualifiedReadOffers", toJson (sample.countP (·.qualifiedRead))),
       ("observedP90Ns", toJson baseline), ("targetP90Ns", toJson target),
       ("crossingsNeeded", toJson (rank + 1 - initial.countP (· ≤ target))),
-      ("readService", evaluate (·.readCap)), ("wholePendingInterval", evaluate (·.pendingCap))]
+      ("readService", evaluate (·.readCap)), ("wholePendingInterval", evaluate (·.pendingCap))] ++ zeroStages)
 
 private def stockPrefillScreen (rows : List Row) (profiling : Option StockProfilingWindow) : List (String × Json) :=
   let anchors := storeAnchors rows

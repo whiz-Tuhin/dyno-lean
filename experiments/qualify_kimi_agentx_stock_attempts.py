@@ -23,7 +23,7 @@ from .vllm_prefill_reuse_shadow import PREFILL_RESULT_MARKER
 
 
 JOB = "501"
-SUCCESS = ("hit-outside", "hit-opening", "hit-following")
+SUCCESS = ("hit-outside", "zero-reuse-opening", "hit-following")
 REFUSED = "connection-refused"
 
 
@@ -183,6 +183,12 @@ def qualify(source, lean):
         if (control["status"] != "accepted" or (windows["fullRun"]["offers"], windows["fullRun"]["observedP90Ns"],
                 windows["discovery"]["observedP90Ns"], windows["heldOut"]["observedP90Ns"]) != (3, 4000, 3000, 4000)):
             raise ValueError("complete fixture did not reproduce the frontend TTFT windows")
+        zero = windows["discovery"]["nativeZeroReuse"]
+        if (zero["offers"], zero["enqueueToScheduleP90Ns"], zero["scheduleToResultP90Ns"],
+                zero["removeEnqueueToSchedule"]["optimisticP90Ns"], zero["removeScheduleToResult"]["optimisticP90Ns"],
+                windows["fullRun"]["nativeZeroReuse"]["removeScheduleToResult"]["optimisticP90Ns"],
+                windows["heldOut"]["nativeZeroReuse"]["offers"]) != (1, 888, 500, 2112, 2500, 4000, 0):
+            raise ValueError("native zero-reuse stages did not preserve the all-offer TTFT denominator")
         missing = inspect(clean, (incomplete,))["leanVerdict"]
         if missing["status"] != "inconclusive" or missing["details"]["stockFrontendTtftScreen"]["heldOut"]["completeOffers"] != 0:
             raise ValueError("a missing native endpoint qualified")
