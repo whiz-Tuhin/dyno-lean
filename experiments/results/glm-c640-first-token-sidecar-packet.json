@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-c640-first-token-sidecar-packet",
+  "status": "recipe_schema_checked",
+  "scope": "Pinned SRT schema and sealed inputs for a loaded GB300 capture. No GPU allocation or serving measurement.",
+  "archivedSlurmJobId": "48819",
+  "archivedConfigSha256": "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99",
+  "sourceRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
+  "srtSourceRevision": "e2b674a7c3b1b0d01cef607fdeff823a06253b58",
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "sidecarPair": {
+    "binariesSha256": {
+      "candidate": "8033cfeceb24f07bc4fbdb3e9c4fda56d998c10b0e91bcd892f1f2f6a00f40e2",
+      "stock": "366c5a6a0c93b0999d62b77361fc9db4abab6ab04128d0d2b6f628682baa6eb9"
+    },
+    "buildJobId": "277269",
+    "buildReceiptSha256": "4c8838e339f000f6b92dfb10e1866419b2ead8b06ef9d00cdab697c495deecc7"
+  },
+  "sidecarByPhase": {
+    "stock-before": "stock",
+    "host-trace": "candidate",
+    "gpu-profile": "stock",
+    "stock-after": "stock"
+  },
+  "nativeEngineAndModelPreserved": true,
+  "tokenIdOptInOnlyOnHostTrace": true,
+  "expectedProfiledOffers": 92272,
+  "inputManifestSha256": "dd75d984245534ca739c5ae6514ca8166087deb35f6d57f20fccf93d4ea04cda"
+}

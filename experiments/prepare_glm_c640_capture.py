@@ -3,10 +3,12 @@
 import argparse
 from copy import deepcopy
 from decimal import Decimal
-from hashlib import sha256
+from hashlib import file_digest, sha256
 import json
 from pathlib import Path, PurePosixPath
+import re
 from shlex import join
+import shutil
 
 import yaml
 
@@ -119,6 +121,22 @@ def check_mount(mounted_packet):
         raise ValueError("the runtime packet must be a dedicated absolute shared-filesystem path")
 
 
+def checked_sidecar_pair(directory):
+    receipt = (directory / "result.json").read_bytes()
+    record = json.loads(receipt)
+    binaries = record.get("binariesSha256", {})
+    identifier = record.get("slurmJobId", "")
+    if (record.get("kind") != "glm-openengine-arm64" or record.get("status") != "arm64_build_checked"
+            or not re.fullmatch(r"[0-9]+", identifier) or set(binaries) != {"stock", "candidate"}
+            or len(set(binaries.values())) != 2):
+        raise ValueError("the capture needs a verified stock and candidate ARM64 sidecar build")
+    for arm, digest in binaries.items():
+        with (directory / arm).open("rb") as stream:
+            if file_digest(stream, "sha256").hexdigest() != digest:
+                raise ValueError(f"the {arm} sidecar differs from its build receipt")
+    return {"buildJobId": identifier, "buildReceiptSha256": sha256(receipt).hexdigest(), "binariesSha256": binaries}
+
+
 def seal(output, configs, record):
     manifest_hash = sha256((output / "overlay/manifest.json").read_bytes()).hexdigest()
     bootstrap = output / "bootstrap"
@@ -149,6 +167,10 @@ def prepare(args):
     capture_sends = getattr(args, "capture_sends", False)
     capture_first_token_chain = getattr(args, "capture_first_token_chain", False)
     capture_first_token = getattr(args, "capture_first_token", False) or capture_first_token_chain
+    sidecar_directory = getattr(args, "first_token_sidecars", None)
+    if sidecar_directory and not capture_first_token_chain:
+        raise ValueError("the matched sidecar pair requires first-token chain capture")
+    sidecar_pair = checked_sidecar_pair(sidecar_directory) if sidecar_directory else None
     if not phase_relative and delay_ns % NS:
         raise ValueError("fractional offsets require the benchmark phase clock")
     delay = format(Decimal(delay_ns) / NS, "f") if delay_ns % NS else delay_ns // NS
@@ -173,6 +195,20 @@ def prepare(args):
                       capture_first_token=capture_first_token, capture_first_content=capture_first_token,
                       capture_first_token_chain=capture_first_token_chain)
     args.output.mkdir(parents=True, exist_ok=False)
+    if sidecar_pair:
+        sidecars = args.output / "sidecars"
+        sidecars.mkdir()
+        for arm in sidecar_pair["binariesSha256"]:
+            executable = sidecars / arm
+            shutil.copyfile(sidecar_directory / arm, executable)
+            executable.chmod(0o700)
+        (sidecars / "result.json").write_bytes((sidecar_directory / "result.json").read_bytes())
+        if checked_sidecar_pair(sidecars) != sidecar_pair:
+            raise ValueError("the ARM64 build receipt or binaries changed during staging")
+        for phase, config in configs.items():
+            config.setdefault("container_mounts", {})[str(args.mounted_packet)] = PROFILE_ROOT
+            arm = "candidate" if phase == "host-trace" else "stock"
+            config["dynamo"]["sidecar_binary"] = f"{PROFILE_ROOT}/sidecars/{arm}"
     stage(args.source, args.output / "overlay", mover=mover, graph_launch_streams=graph_launch_streams,
           first_token=capture_first_token)
     if window is not None:
@@ -225,6 +261,7 @@ if first_content := os.environ.get({FIRST_CONTENT_ENV!r}):
                  if capture_first_token else {}),
               **({"firstTokenChainCapture": {"httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1}}
                  if capture_first_token_chain else {}),
+              **({"firstTokenSidecarPair": sidecar_pair} if sidecar_pair else {}),
               "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}
     return seal(args.output, configs, record)
 
@@ -246,6 +283,8 @@ def main():
     parser.add_argument("--capture-first-token", action="store_true", help="record first-token OpenEngine boundaries in the host trace")
     parser.add_argument("--capture-first-token-chain", action="store_true",
                         help="capture unsampled worker tokens, diagnostic client IDs and HTTP body digests in the host trace")
+    parser.add_argument("--first-token-sidecars", type=Path,
+                        help="verified ARM64 build receipt and both binaries for the trace and its stock controls")
     args = parser.parse_args()
     print(json.dumps(prepare(args), sort_keys=True))
 

@@ -94,7 +94,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-rubin-model-token-pair", "glm-openengine-trace-context", "glm-openengine-arm64", "glm-rubin-model-token-smoke", "glm-c640-frontend-arm64", "glm-c640-frontend-wire-qualification", "glm-agentx-first-content-qualification", "glm-c640-first-token", "glm-c640-prefill-attribution-qualification", "glm-c640-workspace-engagement", "glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
+    "serving": ("glm-rubin-model-token-pair", "glm-c640-first-token-sidecar-packet", "glm-openengine-trace-context", "glm-openengine-arm64", "glm-rubin-model-token-smoke", "glm-c640-frontend-arm64", "glm-c640-frontend-wire-qualification", "glm-agentx-first-content-qualification", "glm-c640-first-token", "glm-c640-prefill-attribution-qualification", "glm-c640-workspace-engagement", "glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
                 KVCR_CAPACITY, KVCR_LOADED, KVCR_BUDGET, KVCR_PROMOTION_TRACE, KVCR_OUTPUT_ISOLATION,
                 "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
@@ -281,6 +281,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-frontend-wire-qualification.json",
         "glm-c640-frontend-arm64-276778.json",
         "glm-openengine-trace-context.json",
+        "glm-c640-first-token-sidecar-packet.json",
         "glm-c640-workspace-engagement.json",
         "glm-c640-rubin-nsys-canary-275359.json",
         "glm-c640-rubin-graph-stream-canary-275456.json",
@@ -596,6 +597,10 @@ def receipt_summary(path: Path) -> dict:
                        exactResponseAndTokenParity=record["exactResponseAndTokenParity"],
                        arms={arm: {"status": result["status"], "provenance": result.get("nativeFirstTokenProvenance", {})}
                              for arm, result in record["armResults"].items()})
+    if record.get("kind") == "glm-c640-first-token-sidecar-packet":
+        summary.update(scope=record["scope"], sidecarPair=record["sidecarPair"], allocation=record["allocation"],
+                       archivedSlurmJobId=record["archivedSlurmJobId"], sidecarByPhase=record["sidecarByPhase"],
+                       expectedProfiledOffers=record["expectedProfiledOffers"])
     if record.get("kind") == "deepseek-affinity-native-tail-qualification":
         summary.update(scope=record["scope"], nativeQueueNs=[r["nativeQueueNs"] for r in record["warmCases"]],
                        coldCases=record["coldCases"], negativeControls=record["negativeControls"],

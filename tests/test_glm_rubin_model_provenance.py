@@ -9,6 +9,7 @@ from experiments.check_glm_first_token_tap import check_local_release_ceiling
 from experiments.check_glm_prefill_trace import MARKER
 from experiments.collect_glm_openengine_arm64 import ACCOUNT, IMAGE, TRACKER, collect_locked
 from experiments.glm_rubin_model_token_smoke import ARMS, PAIR_KIND, TRACE_FILES, launch_commands, native_provenance, qualify_pair
+from experiments.prepare_glm_c640_capture import checked_sidecar_pair
 
 
 def attributes(**values):
@@ -16,6 +17,19 @@ def attributes(**values):
 
 
 class ModelProvenanceTest(unittest.TestCase):
+    def test_loaded_packet_rejects_a_sidecar_that_differs_from_the_build_receipt(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "stock").write_bytes(b"stock fixture")
+            (root / "candidate").write_bytes(b"candidate fixture")
+            digests = {arm: sha256((root / arm).read_bytes()).hexdigest() for arm in ("stock", "candidate")}
+            (root / "result.json").write_text(json.dumps({"kind": "glm-openengine-arm64", "status": "arm64_build_checked",
+                                                        "slurmJobId": "7", "binariesSha256": digests}))
+            self.assertEqual(checked_sidecar_pair(root)["binariesSha256"], digests)
+            (root / "candidate").write_bytes((root / "stock").read_bytes())
+            with self.assertRaisesRegex(ValueError, "candidate sidecar differs"):
+                checked_sidecar_pair(root)
+
     def test_clock_local_ceiling_never_credits_time_before_decode_import(self):
         offer = {"clientTtftNs": 100, "stages": {"decodeGenerateNs": 60}}
         chain = {"offerId": "measured", "traceId": "trace", "internalRequestId": "request", "prefillSpanId": "a",

@@ -1,0 +1,239 @@
+{
+  "armResults": {
+    "candidate": {
+      "arms": {
+        "diagnostic": {
+          "bodySha256": "add974cda7bc3f4527ba6f578d6fd269d11dc3054fe713ed163619baed722f61",
+          "requestId": "glm-smoke-277323-diagnostic",
+          "responseSha256": "4614852d26a4afc6bf90f3079d8efad54ddbfe63579edaa1c9078e037a24dbef",
+          "sseFrames": 9,
+          "traceIdSent": "124aae5101aa3e10e3c83f5984d98f2f"
+        },
+        "stock-after": {
+          "bodySha256": "ec8ed918bc76b1a1d26ca376b8b86ae69aa8ac514db41ec19961892b1701ace7",
+          "requestId": "glm-smoke-277323-stock-after",
+          "responseSha256": "d72c1e95a1379fa67116cd3513d598b7c1cc4cb5d294a6fd84dff6801df4dee2",
+          "sseFrames": 9,
+          "traceIdSent": "b8d7a14df30e7c8d89c12bc4ad4a6657"
+        },
+        "stock-before": {
+          "bodySha256": "ec8ed918bc76b1a1d26ca376b8b86ae69aa8ac514db41ec19961892b1701ace7",
+          "requestId": "glm-smoke-277323-stock-before",
+          "responseSha256": "025ade67e043b24431e80b67412813a29aa54cb4cb17452cf712e266bd2fef03",
+          "sseFrames": 9,
+          "traceIdSent": "65fb6cde611b07914a64c7746660aacc"
+        },
+        "warmup": {
+          "bodySha256": "ec8ed918bc76b1a1d26ca376b8b86ae69aa8ac514db41ec19961892b1701ace7",
+          "requestId": "glm-smoke-277323-warmup",
+          "responseSha256": "7390bd0c1e7352629bbcc1f1a41e74f8d56bff85ee0d56486c56b237102ad95c",
+          "sseFrames": 9,
+          "traceIdSent": "8fed955d0212a845e729abb0a5b46122"
+        }
+      },
+      "clientFirstContentTokenIds": [
+        785
+      ],
+      "diagnosticProjectionMatched": true,
+      "firstWirePositionVerified": true,
+      "kind": "glm-rubin-model-token-smoke",
+      "measurementScope": "One Rubin node, native GLM-5.3, separate prefill/decode roles, and a bounded diagnostic request",
+      "nativeFirstTokenProvenance": {
+        "duplicatedLocalScopeSuffixes": 0,
+        "hostTrace": {
+          "chainLeanVerdict": {
+            "details": {
+              "decodeImportToResultP90Ns": 78808125,
+              "engineResultToRpcYieldP90Ns": 126649,
+              "joinedOffers": 1,
+              "prefillResultToHandoffP90Ns": 511671
+            },
+            "reason": "serving_first_token_chain_checked",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "accepted"
+          },
+          "clientOffersWithBoundFirstWireToken": 1,
+          "coverage": {
+            "engineToRpc": 4,
+            "prefillHandoffToRpcTokenMatch": 4,
+            "rpcTokenCarriesText": 0
+          },
+          "engineToRpcByHoldbackAndUpdate": [
+            {
+              "holdback": "noStopHoldback",
+              "p50Ns": 144881,
+              "p90Ns": 163826,
+              "p99Ns": 163826,
+              "requests": 4,
+              "update": "sameUpdate"
+            }
+          ],
+          "eventCounts": {
+            "firstTokenContextResult": 4,
+            "firstTokenEngineResult": 4,
+            "firstTokenHandoff": 4,
+            "firstTokenHandoffReceive": 4,
+            "firstTokenImport": 4,
+            "firstTokenRpcYield": 4
+          },
+          "importToEngineResult": {
+            "p50Ns": 78808125,
+            "p90Ns": 82160894,
+            "p99Ns": 82160894,
+            "requests": 4
+          },
+          "kind": "glm-c640-first-token-host-observations",
+          "measurementScope": "One instrumented host-trace arm. Each interval uses its recorder's local monotonic clock.",
+          "schemaVersion": 1,
+          "slurmJobId": "277323",
+          "status": "engine_rpc_observed"
+        },
+        "observedSpans": {
+          "engine.generate": 8,
+          "handle_payload": 8,
+          "http-request": 4,
+          "request.dispatch": 8,
+          "request.lifecycle": 4,
+          "request.preprocessing": 4,
+          "response.streaming": 4,
+          "response.streaming.decode": 4,
+          "response.streaming.prefill": 4,
+          "router.route_request": 8,
+          "worker.admission": 8,
+          "worker.operation.decode": 4,
+          "worker.operation.prefill": 4
+        },
+        "reason": "serving_first_token_chain_checked",
+        "status": "accepted"
+      },
+      "schemaVersion": 1,
+      "sidecarBinarySha256": "8033cfeceb24f07bc4fbdb3e9c4fda56d998c10b0e91bcd892f1f2f6a00f40e2",
+      "slurmJobId": "277323",
+      "status": "model_smoke_checked",
+      "stockFramesRepeated": true,
+      "traceArtifacts": {
+        "first-token-events.log": "b3af2f141c32978f777d801cef702dfc2a0756d4751234db63f4ea5dbbdc30e3",
+        "native-spans.jsonl": "d14d58895e400c75b85e347c1a63d3e53a6d18f1ee5e1857ff88283ee99664a6"
+      }
+    },
+    "stock": {
+      "arms": {
+        "diagnostic": {
+          "bodySha256": "add974cda7bc3f4527ba6f578d6fd269d11dc3054fe713ed163619baed722f61",
+          "requestId": "glm-smoke-277323-diagnostic",
+          "responseSha256": "4b25e0c7be84623aa0d910805fab073ac53d4865c57d01b04bfb3128a594f1cc",
+          "sseFrames": 9,
+          "traceIdSent": "124aae5101aa3e10e3c83f5984d98f2f"
+        },
+        "stock-after": {
+          "bodySha256": "ec8ed918bc76b1a1d26ca376b8b86ae69aa8ac514db41ec19961892b1701ace7",
+          "requestId": "glm-smoke-277323-stock-after",
+          "responseSha256": "3762ff40bd8ade21adb6c5f75ce7abc8dc0a4d02e3c3711f78290dbd5b691d10",
+          "sseFrames": 9,
+          "traceIdSent": "b8d7a14df30e7c8d89c12bc4ad4a6657"
+        },
+        "stock-before": {
+          "bodySha256": "ec8ed918bc76b1a1d26ca376b8b86ae69aa8ac514db41ec19961892b1701ace7",
+          "requestId": "glm-smoke-277323-stock-before",
+          "responseSha256": "f84d40208229519d9525e16a4c827e5d4301ba94488b071ccec2b941fcdcd247",
+          "sseFrames": 9,
+          "traceIdSent": "65fb6cde611b07914a64c7746660aacc"
+        },
+        "warmup": {
+          "bodySha256": "ec8ed918bc76b1a1d26ca376b8b86ae69aa8ac514db41ec19961892b1701ace7",
+          "requestId": "glm-smoke-277323-warmup",
+          "responseSha256": "d050040b6b8d1ca8174a4acaef7d6e72e4af8424b81efe1241f538a1f7563fb2",
+          "sseFrames": 9,
+          "traceIdSent": "8fed955d0212a845e729abb0a5b46122"
+        }
+      },
+      "clientFirstContentTokenIds": [
+        785
+      ],
+      "diagnosticProjectionMatched": true,
+      "firstWirePositionVerified": true,
+      "kind": "glm-rubin-model-token-smoke",
+      "measurementScope": "One Rubin node, native GLM-5.3, separate prefill/decode roles, and a bounded diagnostic request",
+      "nativeFirstTokenProvenance": {
+        "duplicatedLocalScopeSuffixes": 0,
+        "hostTrace": {
+          "chainLeanVerdict": {
+            "details": {},
+            "reason": "no_independently_joined_first_token_chain",
+            "reward": null,
+            "schemaVersion": 1,
+            "status": "inconclusive"
+          },
+          "clientOffersWithBoundFirstWireToken": 1,
+          "coverage": {},
+          "engineToRpcByHoldbackAndUpdate": [],
+          "eventCounts": {
+            "firstTokenContextResult": 4,
+            "firstTokenImport": 4
+          },
+          "importToEngineResult": {
+            "requests": 0
+          },
+          "kind": "glm-c640-first-token-host-observations",
+          "measurementScope": "One instrumented host-trace arm. Each interval uses its recorder's local monotonic clock.",
+          "schemaVersion": 1,
+          "slurmJobId": "277323",
+          "status": "inconclusive"
+        },
+        "observedSpans": {
+          "engine.generate": 8,
+          "handle_payload": 8,
+          "http-request": 4,
+          "request.dispatch": 8,
+          "request.lifecycle": 4,
+          "request.preprocessing": 4,
+          "response.streaming": 4,
+          "response.streaming.decode": 4,
+          "response.streaming.prefill": 4,
+          "router.route_request": 8,
+          "worker.admission": 8,
+          "worker.operation.decode": 4,
+          "worker.operation.prefill": 4
+        },
+        "reason": "no_independently_joined_first_token_chain",
+        "status": "inconclusive"
+      },
+      "schemaVersion": 1,
+      "sidecarBinarySha256": "366c5a6a0c93b0999d62b77361fc9db4abab6ab04128d0d2b6f628682baa6eb9",
+      "slurmJobId": "277323",
+      "status": "model_smoke_checked",
+      "stockFramesRepeated": true,
+      "traceArtifacts": {
+        "first-token-events.log": "c3ce60c7e96779225559736f283056971b15c89eb9f64d4c1f9ee97f1ec05ca3",
+        "native-spans.jsonl": "5334364250654a3dd119b3bd6b240c6b99dfe1681502a25c6d3aedd20657f2ec"
+      }
+    }
+  },
+  "exactResponseAndTokenParity": true,
+  "kind": "glm-rubin-model-token-pair",
+  "measurementScope": "Matched stock and candidate sidecars in one Rubin allocation. Bounded token-identity diagnostic.",
+  "order": [
+    "stock",
+    "candidate"
+  ],
+  "schemaVersion": 1,
+  "sidecarPair": {
+    "binariesSha256": {
+      "candidate": "8033cfeceb24f07bc4fbdb3e9c4fda56d998c10b0e91bcd892f1f2f6a00f40e2",
+      "stock": "366c5a6a0c93b0999d62b77361fc9db4abab6ab04128d0d2b6f628682baa6eb9"
+    },
+    "buildJobId": "277269",
+    "buildReceiptSha256": "4c8838e339f000f6b92dfb10e1866419b2ead8b06ef9d00cdab697c495deecc7"
+  },
+  "slurmJobId": "277323",
+  "status": "sidecar_pair_checked",
+  "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
+  "inputManifestSha256": "7765b34aa221f1b3cd6e5479e1f2668d496f90cca9edc358f06ec803e8d5de1a",
+  "slurmState": "COMPLETED",
+  "slurmExitCode": "0:0",
+  "account": "coreai_mlperf_inference",
+  "partition": "backfill",
+  "node": "rhea0119",
+  "elapsed": "00:09:15"
+}

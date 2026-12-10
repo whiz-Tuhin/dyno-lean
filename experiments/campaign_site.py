@@ -1517,6 +1517,15 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**pair, "title": "Rhea GLM OpenEngine sidecar comparison", "cluster": "rhea",
                                 "collection": tracker["collection"], "status": label,
                                 **recorded_receipt(f"{GLM_RUBIN_MODEL_PAIR}-{job_id}.json")})
+    loaded_packet = "glm-c640-first-token-sidecar-packet.json"
+    recipe = read(campaign_dashboard.RESULTS / loaded_packet)
+    if recipe.get("status") == "recipe_schema_checked":
+        plan = recipe["allocation"]
+        hardware_checks.append({"title": "GB300 GLM first-token trace recipe", "state": "CHECKED",
+                                "collection": "Sealed recipe · GPU run pending",
+                                "status": (f"{plan['gpus']} GPUs · concurrency {plan['concurrency']} · "
+                                           "matched sidecars and pinned SRT schema verified"),
+                                **recorded_receipt(loaded_packet)})
     for previous_id, cause in (("276924", "offline model registration"), ("276973", "prefill metrics port collision")):
         if model_smoke and model_smoke["jobId"] == previous_id:
             continue
