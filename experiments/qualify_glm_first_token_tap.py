@@ -245,6 +245,7 @@ def selective_flush_cost_fixture():
     content, output = result["firstContent"], result["firstOutput"]
     if ((content["additionalCrossingsRequired"], content["additionalCrossingsWithFreeRelease"],
          content["maxExtraCostOnNewCrossingsNs"], content["maxUniformExtraLatencyAcrossAllOffersNs"]) != (2, 2, 15, 0)
+            or content["coverageDecision"] != "covered_free_release_reaches_target"
             or output["classification"] != "free_release_misses_target" or output["maxExtraCostOnNewCrossingsNs"] is not None):
         raise ValueError("the cost screen confused local cost slack with a fleet-wide penalty or later first output")
     unbound = deepcopy(chains)
@@ -266,13 +267,39 @@ def selective_flush_cost_fixture():
         chain["responseGather"]["rankWaitNs"][31] = 0
     busy_result = check_local_release_ceiling(offers, busy, 110)["details"][scope]
     if (busy_result["eligibleOffersWithAllRankWaits"] != 3 or
-            busy_result["firstContent"]["additionalCrossingsWithFreeRelease"] != 0):
+            busy_result["firstContent"]["additionalCrossingsWithFreeRelease"] != 0 or
+            busy_result["firstContent"]["optimisticAdditionalCrossings"] != 2):
         raise ValueError("a blocked peer must leave the credited first-token advance at zero")
     partial = deepcopy(chains)
     del partial[1]["responseGather"]["rankWaitNs"]
     partial_result = check_local_release_ceiling(offers, partial, 110)["details"][scope]
-    if partial_result["eligibleOffersWithAllRankWaits"] != 2 or partial_result["firstContent"]["additionalCrossingsWithFreeRelease"] != 1:
+    partial_content = partial_result["firstContent"]
+    if (partial_result["eligibleOffersWithAllRankWaits"] != 2 or partial_content["additionalCrossingsWithFreeRelease"] != 1
+            or partial_content["optimisticAdditionalCrossings"] != 2
+            or partial_content["coverageDecision"] != "incomplete_observations_can_change_target_decision"):
         raise ValueError("the cost screen treated missing peer durations as available slack")
+    response = partial[1]["responseGather"]
+    response["observedRankWaitNs"] = [35] + [None] * 30 + [0]
+    slow_peer = check_local_release_ceiling(offers, partial, 110)["details"][scope]
+    if (slow_peer["eligibleOffersWithPartialRankWaits"] != 1
+            or slow_peer["firstContent"]["additionalCrossingsWithFreeRelease"] != 1
+            or slow_peer["firstContent"]["optimisticAdditionalCrossings"] != 2
+            or slow_peer["firstContent"]["coverageDecision"] != "incomplete_observations_can_change_target_decision"):
+        raise ValueError("an untimed rank could be the critical rank even with a checked zero-wait peer")
+    response["transferQueue"]["mergedNs"] = 90
+    response["observedRankWaitNs"][0] = 5
+    producer_limited = check_local_release_ceiling(offers, partial, 110)["details"][scope]["firstContent"]
+    if (producer_limited["optimisticAdditionalCrossings"] != 1
+            or producer_limited["coverageDecision"] != "optimistic_selective_release_misses_target"):
+        raise ValueError("incomplete peer coverage must respect the producer's measured pre-gather interval")
+    response["observedRankWaitNs"][0] = 4
+    try:
+        check_local_release_ceiling(offers, partial, 110)
+    except ValueError as error:
+        if "invalid_serving_first_token_evidence" not in str(error):
+            raise
+    else:
+        raise ValueError("an incomplete tape cannot contradict the producing rank's measured wait")
     chains[1]["responseGather"]["transferQueue"]["selectiveEligible"] = False
     held = check_local_release_ceiling(offers, chains, 110)["details"][scope]
     if held["eligibleOffers"] != 2 or held["firstContent"]["classification"] != "free_release_misses_target":
@@ -287,7 +314,10 @@ def selective_flush_cost_fixture():
         raise ValueError("the cost screen accepted selective eligibility without an observed transfer merge")
     return {"eligibleAndHeldResponsesDifferentiated": True, "eligibilityWithoutMergeRejected": True,
             "unboundOwnerUncredited": True, "duplicateOwnerRejected": True, "fixedCostScreen": result,
-            "busyPeerCreditedZero": True, "missingPeerDataUncredited": True}
+            "busyPeerCreditedZero": True, "missingPeerDataUncredited": True,
+            "partialEvidence": {"withoutPeerTiming": partial_content, "withZeroWaitPeer": slow_peer["firstContent"],
+                                "withInsufficientProducerWait": producer_limited,
+                                "inconsistentProducerRejected": True}}
 
 
 def rank_timing_fixture(tap):
@@ -310,7 +340,12 @@ def rank_timing_fixture(tap):
         partial, _ = join_rank_tapes(Path(directory), files, {(12, 4)})
         if partial:
             raise ValueError("a partial rank tape must give the collective zero credit")
-    return {"completeRankVectorVerified": True, "busyPeerRecorded": True, "partialTapeUncredited": True}
+        del files[29]
+        partial, hashes = join_rank_tapes(Path(directory), files, {(12, 4)}, keep_partial=True)
+        if partial != {(12, 4): [35] * 29 + [None, 35, None]} or len(hashes) != 31:
+            raise ValueError("the optimistic join lost valid peer timings around a missing or partial tape")
+    return {"completeRankVectorVerified": True, "busyPeerRecorded": True, "partialTapeUncredited": True,
+            "partialPeersPreservedForCeiling": True}
 
 
 def tap_fixture(packet, source):

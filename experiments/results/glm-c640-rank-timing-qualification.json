@@ -8,6 +8,7 @@
   "fixture": {
     "busyPeerRecorded": true,
     "completeRankVectorVerified": true,
+    "partialPeersPreservedForCeiling": true,
     "partialTapeUncredited": true
   },
   "identicalStockControls": true,
@@ -15,8 +16,50 @@
   "kind": "glm-c640-rank-timing-qualification",
   "measurementScope": "Pinned executor CPU fixture, 32 buffered rank journals, Lean replay of scripted offsets, and offline Slurm rendering",
   "missingPeerDataUncredited": true,
-  "nextGate": "Check all-rank coverage, matched stock variation, and first-token ownership on the 48-GPU stock bracket. Apply the conservative minimum delay across the complete rank vector before pricing the selective release.",
+  "nextGate": "Run the matched 48-GPU stock bracket. Use complete rank vectors for the free-release witness and the producer pre-gather wait for the optimistic ceiling. Price a selective release only when the covered witness reaches the target.",
   "packetSha256": "c37f7fa1a818cdde7d97746e98160de40e9d3fea9c1dffc4575f72efda1e0db1",
+  "partialRankEvidence": {
+    "inconsistentProducerRejected": true,
+    "withInsufficientProducerWait": {
+      "additionalCrossingsRequired": 2,
+      "additionalCrossingsWithFreeRelease": 1,
+      "baselineP90Ns": 130,
+      "classification": "free_release_misses_target",
+      "coverageDecision": "optimistic_selective_release_misses_target",
+      "freeReleaseP90Ns": 120,
+      "maxExtraCostOnNewCrossingsNs": null,
+      "maxUniformExtraLatencyAcrossAllOffersNs": null,
+      "offers": 4,
+      "optimisticAdditionalCrossings": 1,
+      "optimisticReleaseP90Ns": 115
+    },
+    "withZeroWaitPeer": {
+      "additionalCrossingsRequired": 2,
+      "additionalCrossingsWithFreeRelease": 1,
+      "baselineP90Ns": 130,
+      "classification": "free_release_misses_target",
+      "coverageDecision": "incomplete_observations_can_change_target_decision",
+      "freeReleaseP90Ns": 120,
+      "maxExtraCostOnNewCrossingsNs": null,
+      "maxUniformExtraLatencyAcrossAllOffersNs": null,
+      "offers": 4,
+      "optimisticAdditionalCrossings": 2,
+      "optimisticReleaseP90Ns": 110
+    },
+    "withoutPeerTiming": {
+      "additionalCrossingsRequired": 2,
+      "additionalCrossingsWithFreeRelease": 1,
+      "baselineP90Ns": 130,
+      "classification": "free_release_misses_target",
+      "coverageDecision": "incomplete_observations_can_change_target_decision",
+      "freeReleaseP90Ns": 120,
+      "maxExtraCostOnNewCrossingsNs": null,
+      "maxUniformExtraLatencyAcrossAllOffersNs": null,
+      "offers": 4,
+      "optimisticAdditionalCrossings": 2,
+      "optimisticReleaseP90Ns": 110
+    }
+  },
   "renderedArmsSha256": {
     "gpu-profile": "b018e2f90023f3ef4de187b9e76f6eeb100ff19284e96720a3217116cf1ce18d",
     "host-trace": "56201d711f7bad22e07298d3081835954ab6abc65a3a0bd337be3410094ea814",

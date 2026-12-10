@@ -302,13 +302,17 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         files = {rank: names[0] for rank, names in tape_files.items() if len(names) == 1 and rank not in failed_tapes}
         targets = {(row["producerOrdinal"], row["iteration"]) for row in joined_gathers.values()
                    if "uniqueOwner" in row and row.get("transferQueue", {}).get("selectiveEligible")}
-        waits, tape_hashes = join_rank_tapes(rank_timing, files, targets)
+        waits, tape_hashes = join_rank_tapes(rank_timing, files, targets, keep_partial=True)
         for gather in joined_gathers.values():
             queue = gather.get("transferQueue", {})
             if ("uniqueOwner" in gather and queue.get("selectiveEligible")
                     and (vector := waits.get((gather["producerOrdinal"], gather["iteration"]))) is not None):
-                if vector[gather["rank"]] != gather["startNs"] - queue["mergedNs"]:
+                producer = vector[gather["rank"]]
+                if producer is not None and producer != gather["startNs"] - queue["mergedNs"]:
                     producer_coverage["rankTapeProducerDisagrees"] += 1
+                elif None in vector:
+                    gather["observedRankWaitNs"] = vector
+                    producer_coverage["partialRankWaitsVerified"] += 1
                 else:
                     gather["rankWaitNs"] = vector
                     producer_coverage["allRankWaitsVerified"] += 1

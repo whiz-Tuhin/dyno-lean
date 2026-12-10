@@ -9,14 +9,16 @@ WORLD = 32
 LIMIT = 2_000_000
 
 
-def join_rank_tapes(directory, files, targets):
-    """Return 32 same-ordinal durations for covered gathers and hashes of the input bytes."""
-    if set(files) != set(range(WORLD)) or not targets:
+def join_rank_tapes(directory, files, targets, *, keep_partial=False):
+    """Join same-ordinal durations, retaining absent ranks only for an optimistic bound."""
+    if not targets or not set(files) <= set(range(WORLD)) or (not keep_partial and len(files) != WORLD):
         return {}, {}
     joined, hashes = {}, {}
     for rank, name in sorted(files.items()):
         path = directory / name
         if path.parent != directory or path.is_symlink() or not path.is_file():
+            if keep_partial:
+                continue
             return {}, {}
         digest = sha256()
         previous = 0
@@ -36,4 +38,4 @@ def join_rank_tapes(directory, files, targets):
                             waits = joined[key] = [None] * WORLD
                         waits[rank] = wait
         hashes[name] = digest.hexdigest()
-    return {key: waits for key, waits in joined.items() if None not in waits}, hashes
+    return {key: waits for key, waits in joined.items() if keep_partial or None not in waits}, hashes

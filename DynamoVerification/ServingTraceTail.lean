@@ -151,6 +151,7 @@ structure FirstTokenResponseGather where
   producerOrdinal : Option Nat := none
   uniqueOwner : Option FirstTokenGatherOwner := none
   rankWaitNs : Option (List Nat) := none
+  observedRankWaitNs : Option (List (Option Nat)) := none
   deriving FromJson
 
 def FirstTokenResponseGather.valid (row : FirstTokenResponseGather) (imported result : Nat) : Bool :=
@@ -161,6 +162,10 @@ def FirstTokenResponseGather.valid (row : FirstTokenResponseGather) (imported re
       row.producerOrdinal == some owner.rootOrdinal && row.iteration == owner.rootIteration && owner.contributors == [row.rank]) &&
     row.rankWaitNs.all (fun waits => row.uniqueOwner.isSome && waits.length == 32 &&
       (row.transferQueue.bind (·.mergedNs)).any (fun merged => waits[row.rank]? == some (row.startNs - merged))) &&
+    row.observedRankWaitNs.all (fun waits => row.rankWaitNs.isNone && row.uniqueOwner.isSome &&
+      waits.length == 32 && waits.any (·.isSome) && waits.any (·.isNone) &&
+      (row.transferQueue.bind (·.mergedNs)).any (fun merged =>
+        (waits[row.rank]?.join).all (· == row.startNs - merged))) &&
     row.transferQueue.all (fun q => row.preparedNs ≤ q.queuedNs && q.queuedNs ≤ row.startNs &&
       q.mergedNs.all (fun merged => row.mode == "tp-gather" && q.queuedNs ≤ merged && merged ≤ row.startNs) &&
       (q.selectiveEligible.isNone || q.mergedNs.isSome))
@@ -855,6 +860,11 @@ theorem rankArrivalShift {earlyA earlyB stockA stockB slack : Nat}
     (a : earlyA + slack ≤ stockA) (b : earlyB + slack ≤ stockB) :
     max earlyA earlyB + slack ≤ max stockA stockB := by omega
 
+/-- The same local waits can put either rank on the collective's critical path. -/
+theorem rankLocalWaitsDoNotFixCollectiveAdvance :
+    0 - 0 = 35 - 35 ∧ 35 - 0 = 35 - 0 ∧
+    (max 0 35 - max 0 0 ≠ max 35 35 - max 35 0) := by decide
+
 private def FirstTokenOffer.selectiveFlushEligibility (offer : FirstTokenOffer) : Option Bool := do
   let chain ← offer.localChain
   let gather ← chain.responseGather
@@ -869,8 +879,17 @@ private def FirstTokenOffer.rankLocalFlushAdvance (offer : FirstTokenOffer) : Op
   let gather ← chain.responseGather
   let waits ← gather.rankWaitNs
   let producer ← offer.mergedFlushAdvance
-  return min producer (waits.mergeSort.headD 0)
-private def selectiveFlushCost (elapsed advances : List Nat) (target : Nat) : Json :=
+  return waits.foldl min producer
+
+private def FirstTokenOffer.selectiveFlushCeiling (offer : FirstTokenOffer) (eligible : Option Bool) : Nat :=
+  if eligible == some false || offer.localChain.any (fun chain =>
+      chain.formatter.any (fun formatter => 0 < formatter.laterEngineUpdates)) then 0
+  else
+    -- Only the producing rank's pre-gather interval is removed in this model.
+    -- A peer's local wait cannot bound the collective above without a shared arrival clock.
+    offer.mergedFlushAdvance.getD (offer.optimisticAdvance.getD (offer.decodeIntervalNs.getD offer.clientTtftNs))
+
+private def selectiveFlushCost (elapsed advances ceilings : List Nat) (target : Nat) : Json :=
   let revised := List.zipWith Nat.sub elapsed advances
   let required := (90 * elapsed.length + 99) / 100 - elapsed.countP (· ≤ target)
   let margins := ((elapsed.zip revised).filterMap fun (before, after) =>
@@ -881,22 +900,32 @@ private def selectiveFlushCost (elapsed advances : List Nat) (target : Nat) : Js
     if value ≤ target then some (target - value) else none
   let classification := if required == 0 then "baseline_meets_target"
     else if localMaximum.isSome then "free_release_can_reach_target" else "free_release_misses_target"
+  let optimistic := List.zipWith Nat.sub elapsed ceilings
+  let optimisticCrossings := optimistic.countP (· ≤ target) - elapsed.countP (· ≤ target)
+  let coverageDecision := if required == 0 then "baseline_meets_target"
+    else if localMaximum.isSome then "covered_free_release_reaches_target"
+    else if optimisticCrossings < required then "optimistic_selective_release_misses_target"
+    else "incomplete_observations_can_change_target_decision"
   Json.mkObj [("offers", toJson elapsed.length), ("baselineP90Ns", toJson (p90 elapsed)),
     ("freeReleaseP90Ns", toJson newP90), ("additionalCrossingsRequired", toJson required),
     ("additionalCrossingsWithFreeRelease", toJson margins.length), ("classification", toJson classification),
     ("maxExtraCostOnNewCrossingsNs", toJson localMaximum),
-    ("maxUniformExtraLatencyAcrossAllOffersNs", toJson uniformMaximum)]
+    ("maxUniformExtraLatencyAcrossAllOffersNs", toJson uniformMaximum),
+    ("coverageDecision", toJson coverageDecision), ("optimisticReleaseP90Ns", toJson (p90 optimistic)),
+    ("optimisticAdditionalCrossings", toJson optimisticCrossings)]
 
 private def selectiveFlushCostEnvelope (offers : List FirstTokenOffer) (target : Nat) : List (String × Json) :=
   let eligibility := offers.map (·.selectiveFlushEligibility)
   if eligibility.all (·.isNone) then [] else
     let advances := List.zipWith (fun offer eligible =>
       if eligible == some true && offer.hasGatherOwner then offer.rankLocalFlushAdvance.getD 0 else 0) offers eligibility
-    let firstContent := selectiveFlushCost (offers.map (·.clientTtftNs)) advances target
+    let ceilings := List.zipWith FirstTokenOffer.selectiveFlushCeiling offers eligibility
+    let firstContent := selectiveFlushCost (offers.map (·.clientTtftNs)) advances ceilings target
     let firstOutput := if offers.all (·.clientTtfoNs.isSome) then
-      let outputAdvances := List.zipWith (fun offer advance =>
-        if offer.clientTtfoNs == some offer.clientTtftNs then advance else 0) offers advances
-      [("firstOutput", selectiveFlushCost (offers.filterMap (·.clientTtfoNs)) outputAdvances target)]
+      let sameOutput := fun bounds => List.zipWith (fun offer bound =>
+        if offer.clientTtfoNs == some offer.clientTtftNs then bound else 0) offers bounds
+      [("firstOutput", selectiveFlushCost (offers.filterMap (·.clientTtfoNs)) (sameOutput advances)
+         (sameOutput ceilings) target)]
       else []
     [("selectiveFlushCostEnvelope", Json.mkObj ([
       ("targetNs", toJson target), ("offersWithObservedEligibility", toJson (eligibility.countP (·.isSome))),
@@ -905,6 +934,8 @@ private def selectiveFlushCostEnvelope (offers : List FirstTokenOffer) (target :
         flag == some true && offer.hasGatherOwner))),
       ("eligibleOffersWithAllRankWaits", toJson ((offers.zip eligibility).countP (fun (offer, flag) =>
         flag == some true && offer.localChain.any (fun chain => chain.responseGather.any (·.rankWaitNs.isSome))))),
+      ("eligibleOffersWithPartialRankWaits", toJson (offers.countP (fun offer =>
+        offer.localChain.any (fun chain => chain.responseGather.any (·.observedRankWaitNs.isSome))))),
       ("firstContent", firstContent)] ++ firstOutput))]
 
 /-- Widening the clock and release bounds cannot lower the optimistic savings. -/

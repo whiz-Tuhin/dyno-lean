@@ -769,6 +769,8 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-rank-timing-qualification":
         summary.update({key: record[key] for key in ("measurementScope", "allocation", "fixture",
                                                      "busyPeerCreditedZero", "missingPeerDataUncredited", "nextGate")})
+        if record.get("partialRankEvidence"):
+            summary["partialRankEvidence"] = record["partialRankEvidence"]
     if record.get("kind") == "glm-c640-rank-tape-scale":
         summary.update({key: record[key] for key in ("measurementScope", "tapeBytes", "matchedVectors", "targetVectors",
                                                      "median", "missingRankAndWrongIterationUncredited")})
