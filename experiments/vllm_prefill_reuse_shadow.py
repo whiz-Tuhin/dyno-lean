@@ -35,6 +35,7 @@ OUTCOMES = ("unavailable", "checked_miss", "checked_hit", "lease_lost")
 MAX_TIMING_SPANS = 64
 _forward_lock = Lock()
 _pending_forwards = OrderedDict()
+_pending_store_reports = OrderedDict()
 _FORWARD_CAPACITY = 4096
 _DEVICE_BATCH_CAPACITY = 128
 
@@ -60,6 +61,7 @@ def store_load_submitted(meta, worker, load_spec):
         record["counts"] = [len(group) for group in meta.block_ids]
         with _forward_lock:
             _pending_forwards.pop(meta.req_id, None)
+            _pending_store_reports.pop(meta.req_id, None)
     meta.dyno_lean_store_load = record
     LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps({**record, "phase": "submitted"}, separators=(",", ":")))
 
@@ -82,6 +84,14 @@ def store_load_returned(meta, key_count, *, returned_ns=None, get_batches=None):
                     _pending_forwards.move_to_end(meta.req_id)
                     if len(_pending_forwards) > _FORWARD_CAPACITY:
                         _pending_forwards.popitem(last=False)
+                    if CAPTURE_PREFIX_FORWARD and row["clock"] is not None:
+                        token = slots_digest([row[key] for key in ("scope", "attemptId", "tpRank", "pid", "clock",
+                                                                   "submittedNs", "returnedNs", "loadedSlots")])
+                        row["readToken"] = token
+                        _pending_store_reports[meta.req_id] = token
+                        _pending_store_reports.move_to_end(meta.req_id)
+                        if len(_pending_store_reports) > _FORWARD_CAPACITY:
+                            _pending_store_reports.popitem(last=False)
             else:
                 row.pop("loadedSlots")
         LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps(row, separators=(",", ":")))
@@ -102,6 +112,53 @@ def store_worker_report(output_index, result):
     for attempt in sorted(result.finished_recving):
         payload = {**row, "attemptId": attempt, "failed": attempt in failed}
         LOGGER.info("%s%s", STORE_REPORT_MARKER, json.dumps(payload, separators=(",", ":")))
+
+
+def stage_mooncake_report(worker, completed, failed):
+    with _forward_lock:
+        acknowledgements = {}
+        for attempt in completed:
+            token = _pending_store_reports.pop(attempt, None)
+            if token and attempt not in failed:
+                acknowledgements[attempt] = token
+    if acknowledgements:
+        pending = getattr(worker, "dyno_lean_store_acknowledgements", {})
+        pending.update(acknowledgements)
+        worker.dyno_lean_store_acknowledgements = pending
+
+
+def take_mooncake_report(worker):
+    pending = getattr(worker, "dyno_lean_store_acknowledgements", {})
+    worker.dyno_lean_store_acknowledgements = {}
+    return pending
+
+
+def observe_mooncake_report(output_index, result):
+    metadata = result.kv_connector_worker_meta
+    mixed = type(metadata).__name__ == "MultiKVConnectorWorkerMetadata"
+    children = list(metadata.metadata) if mixed else [metadata]
+    changed = False
+    for index, child in enumerate(children):
+        tokens = getattr(child, "dyno_lean_store_acknowledgements", None)
+        if type(child).__name__ != "MooncakeStoreWorkerMetadata" or not tokens:
+            continue
+        changed = True
+        observed = monotonic_ns()
+        for attempt, token in tokens.items():
+            if attempt not in (result.finished_recving or ()):
+                continue
+            payload = {"schemaVersion": 1, "scope": SCOPE, "outputIndex": output_index,
+                       "attemptId": attempt, "clock": clock_domain(), "observedNs": observed,
+                       "failed": attempt in (result.failed_recving or ()), "readToken": token}
+            LOGGER.info("%s%s", STORE_REPORT_MARKER, json.dumps(payload, separators=(",", ":")))
+        child.dyno_lean_store_acknowledgements = {}
+        if not child.completed_saves:
+            children[index] = None
+    if changed:
+        if mixed and any(child is not None for child in children):
+            metadata.metadata = tuple(children)
+        else:
+            result.kv_connector_worker_meta = None if mixed else children[0]
 
 
 def slots_digest(groups):

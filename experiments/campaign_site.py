@@ -2189,6 +2189,15 @@ def snapshot(state: Path) -> dict:
                                 "collection": "Pinned allocator, Mooncake worker and runner with scripted state",
                                 "status": "All-rank split load matched through first result · five broken or incomplete cases did not qualify",
                                 **recorded_receipt(prefix_destination_receipt)})
+    causal_reports_receipt = "kimi-agentx-causal-reports-fixture.json"
+    causal_reports = read(campaign_dashboard.RESULTS / causal_reports_receipt)
+    if (causal_reports.get("stockAggregationPreserved") and causal_reports.get("reportedTokenTamperRejected")
+            and causal_reports.get("unrelatedFailedAndMismatchedReportsWithheld")):
+        hardware_checks.append({"title": "Kimi AgentX Mooncake completion across worker clocks", "state": "CHECKED",
+                                "collection": "Pinned connector output path with scripted clocks",
+                                "status": ("Mooncake-specific reports preserve stock aggregation · "
+                                           "unrelated NIXL, failed reads and mismatched reports leave no timing bound"),
+                                **recorded_receipt(causal_reports_receipt)})
     agentx_get_receipt = "kimi-agentx-store-get-fixture.json"
     agentx_get = read(campaign_dashboard.RESULTS / agentx_get_receipt)
     get_verdict = agentx_get.get("leanVerdict", {})

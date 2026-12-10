@@ -26,6 +26,9 @@ STORE_WORKER = f"{mooncake.STORE_PATH}/worker.py"
 AGENTX_STORE_WORKER_SHA256 = "224ec2363a386c18fac2941d49f046f61548964282a43bc1f5e1d2556d865723"
 AGENTX_MODEL_RUNNER_SHA256 = "98a68f1691fb593ed47275a31b7a7db425c5e427cf8bac9d0f5f6d1a0d4b3caa"
 AGENTX_KV_CACHE_MANAGER_SHA256 = "a7dc8d3967a1ba8d39af7870d724b4907271da1892a23881cb1158fd500124fa"
+AGENTX_CONNECTOR_OUTPUT_SHA256 = "5a32fd7ae1dae059d69e94478d4150cb7f262fa1716fd25cc24f58485bff8a3c"
+STORE_DATA = f"{mooncake.STORE_PATH}/data.py"
+AGENTX_STORE_DATA_SHA256 = "fb34104f4778d18740d6a511875580d696054cdefd852ccda5c3dcc6c42bb159"
 
 
 def agentx_store_edits():
@@ -304,6 +307,23 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         sources[MODEL_RUNNER] = AGENTX_MODEL_RUNNER_SHA256
         files[NATIVE_EVENTS] = Path(__file__).with_name("vllm_ranked_forward_events.py").read_bytes()
         edits[MODEL_RUNNER] = agentx_prefix_forward_edits(imports)
+        sources.update({CONNECTOR_OUTPUT: AGENTX_CONNECTOR_OUTPUT_SHA256, STORE_DATA: AGENTX_STORE_DATA_SHA256})
+        edits[STORE_DATA] = ((
+            "    completed_saves: dict[int, int] = field(default_factory=dict)\n",
+            "    completed_saves: dict[int, int] = field(default_factory=dict)\n"
+            "    dyno_lean_store_acknowledgements: dict[str, str] = field(default_factory=dict)\n",
+        ),)
+        edits[STORE_WORKER] += agentx_store_report_edits()
+        observations = "        for o in outputs:\n            assert o is not None\n            kv_outputs.append(o.kv_connector_output)\n"
+        edits[CONNECTOR_OUTPUT] = (
+            (imports, imports + "from vllm.v1 import dyno_lean_prefill_reuse_shadow as prefill_shadow\n"),
+            (observations, "        for output_index, o in enumerate(outputs):\n"
+             "            assert o is not None\n"
+             "            kv_output = o.kv_connector_output\n"
+             "            if prefill_shadow.CAPTURE_PREFIX_FORWARD and kv_output is not None:\n"
+             "                prefill_shadow.observe_mooncake_report(output_index, kv_output)\n"
+             "            kv_outputs.append(kv_output)\n"),
+        )
     for name, digest in sources.items():
         raw = (source / name).read_bytes()
         if sha256(raw).hexdigest() != digest:
@@ -336,6 +356,7 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
     if prefix_forward:
         manifest["prefixForward"] = True
         manifest["prefixDestination"] = True
+        manifest["prefixCausalReports"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
@@ -369,6 +390,30 @@ def agentx_prefix_forward_edits(imports):
                       + spaces + f"    self, input_batch, scheduler_output, {mode!r}, dummy_run\n"
                       + spaces + "):\n" + indent(original, "    ")))
     return tuple(edits)
+
+
+def agentx_store_report_edits():
+    transfers = ("        return KVConnectorTransferResults(\n"
+                 "            finished_sending=done_sending,\n"
+                 "            finished_recving=done_recving,\n"
+                 "            failed_recving=failed_recving,\n"
+                 "        )\n")
+    metadata = ("        if self.kv_send_thread is None:\n"
+                "            return None\n"
+                "        completed_saves = self.kv_send_thread.take_completed_saves()\n"
+                "        if not completed_saves:\n"
+                "            return None\n"
+                "        return MooncakeStoreWorkerMetadata(completed_saves=completed_saves)\n")
+    return (
+        (transfers, "        if prefill_shadow.CAPTURE_PREFIX_FORWARD:\n"
+         "            prefill_shadow.stage_mooncake_report(self, done_recving, failed_recving)\n" + transfers),
+        (metadata, "        if prefill_shadow.CAPTURE_PREFIX_FORWARD:\n"
+         "            received = prefill_shadow.take_mooncake_report(self)\n"
+         "            if received:\n"
+         "                saves = self.kv_send_thread.take_completed_saves() if self.kv_send_thread is not None else {}\n"
+         "                return MooncakeStoreWorkerMetadata(completed_saves=saves, dyno_lean_store_acknowledgements=received)\n"
+         + metadata),
+    )
 
 
 def main():

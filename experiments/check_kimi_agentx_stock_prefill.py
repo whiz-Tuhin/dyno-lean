@@ -206,8 +206,8 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
             # The independent leader log has established PP1, TP8 and DP1.
             # The runner capture admits only PCP1 and verifies rank coordinates.
             group, = layout
-            ranks = {(0, 0, tp): None for tp in range(8)}
-            store_capture = capture_join({group: ranks}, raw_logs)
+            ranks = {(0, 0, tp): tp for tp in range(8)}
+            store_capture = capture_join({group: ranks}, raw_logs, native, require_read_token=True)
     joined, _ = join(complete, b"", native, layout, store_capture,
                      {request: planned[request][0] for request in complete}, prefix_forwards=forward_rows)
     rows = {row["offerId"]: row for row in joined}

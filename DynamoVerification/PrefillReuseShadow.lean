@@ -240,6 +240,8 @@ structure WorkerStoreLoad where
   keys : Nat
   getBatches : Option Nat
   reportedNs : Option Nat
+  readToken : Option String
+  reportedReadToken : Option String
   causalWitness : Option CausalStoreWitness
   loadedSlots : Option String
   firstForward : Option DestinationForward
@@ -259,6 +261,9 @@ private def StoreTransfers.valid (capture : StoreTransfers) (timing : StageTimin
     load.index < capture.expectedWorkers && load.clock.all RouteCalibration.isDigest &&
     load.submittedNs ≤ load.startedNs && load.startedNs ≤ load.returnedNs &&
     load.getBatches.all (fun batches => 0 < batches && batches ≤ load.keys) &&
+    load.readToken.all (fun token => RouteCalibration.isDigest token &&
+      (load.reportedNs.isNone || load.reportedReadToken == some token)) &&
+    load.reportedReadToken.all (fun token => load.reportedNs.isSome && load.readToken == some token) &&
     load.loadedSlots.all RouteCalibration.isDigest &&
     load.firstForward.all (fun f =>
       load.loadedSlots.isSome && RouteCalibration.isDigest f.installedSlots &&

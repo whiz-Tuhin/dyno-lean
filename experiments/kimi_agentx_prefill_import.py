@@ -15,6 +15,8 @@ MODEL_RUNNER = "vllm/v1/worker/gpu/model_runner.py"
 FORWARD_EVENTS = "vllm/v1/vllm_ranked_forward_events.py"
 BLOCK_POOL = "vllm/v1/core/block_pool.py"
 KV_CACHE_MANAGER = "vllm/v1/core/kv_cache_manager.py"
+CONNECTOR_OUTPUT = "vllm/distributed/kv_transfer/kv_connector/utils.py"
+STORE_DATA = "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py"
 ORIGINALS = frozenset((
     "vllm/v1/request.py",
     "vllm/v1/core/sched/scheduler.py",
@@ -54,6 +56,8 @@ def install(overlay):
     originals, staged = metadata["sourceSha256"], metadata["overlaySha256"]
     expected_originals = ORIGINALS | {MODEL_RUNNER, BLOCK_POOL, KV_CACHE_MANAGER} if metadata.get("prefixDestination") else (
         ORIGINALS | {MODEL_RUNNER} if metadata.get("prefixForward") else ORIGINALS)
+    if metadata.get("prefixCausalReports"):
+        expected_originals = expected_originals | {CONNECTOR_OUTPUT, STORE_DATA}
     expected_modules = {OBSERVER, FORWARD_EVENTS} if metadata.get("prefixForward") else {OBSERVER}
     expected_staged = (expected_originals - {KV_CACHE_MANAGER}) | expected_modules
     if (metadata["engineRevision"] != ENGINE_REVISION or originals.keys() != expected_originals

@@ -6,7 +6,7 @@ from itertools import accumulate
 import json
 
 from .prepare_ranked_first_decode import nonnegative
-from .vllm_prefill_reuse_shadow import STORE_LOAD_MARKER, STORE_REPORT_MARKER
+from .vllm_prefill_reuse_shadow import STORE_LOAD_MARKER, STORE_REPORT_MARKER, slots_digest
 
 
 RANK_FIELDS = ("ppRank", "pcpRank", "tpRank")
@@ -94,6 +94,12 @@ def matched_load(records):
             raise ValueError("the store return does not match the submitted destination")
         load["loadedSlots"] = result["loadedSlots"]
         load["pid"] = result["pid"]
+        if "readToken" in result:
+            token = slots_digest([result[key] for key in ("scope", "attemptId", "tpRank", "pid", "clock",
+                                                          "submittedNs", "returnedNs", "loadedSlots")])
+            if result["readToken"] != token:
+                raise ValueError("the Mooncake report token does not identify this worker return")
+            load["readToken"] = token
         forwards = [row for row in records if row["phase"] == "first_forward"]
         if len(forwards) == 1:
             forward, = forwards
@@ -112,7 +118,7 @@ def matched_load(records):
     return load
 
 
-def capture_join(groups, logs, report_logs=()):
+def capture_join(groups, logs, report_logs=(), *, require_read_token=False):
     by_attempt = load_events(logs)
     reports = report_events(report_logs)
     joined_reports = set()
@@ -134,12 +140,17 @@ def capture_join(groups, logs, report_logs=()):
             if transfer := matched_load(observations.get(rank, [])):
                 key = scope, attempt, output_index
                 candidates = reports.get(key, [])
+                token = transfer.get("readToken")
                 if (single_wait and len(candidates) == 1 and not candidates[0]["failed"]
+                        and (not require_read_token or token is not None)
+                        and candidates[0].get("readToken") == token
                         and timing.get("schedulerClock") == candidates[0]["clock"] and candidates[0]["clock"]):
                     if key in joined_reports:
                         raise ValueError("the same receive report joined multiple scheduler attempts")
                     joined_reports.add(key)
                     transfer["reportedNs"] = candidates[0]["observedNs"]
+                    if token is not None:
+                        transfer["reportedReadToken"] = token
                 if "loadedSlots" in transfer:
                     transfer["tpRank"] = rank[2]
                 workers.append({"index": index, **transfer})

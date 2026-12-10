@@ -18,13 +18,14 @@
   "multiDpLogRejected": true,
   "onlyTracedArmInstrumentsPrefill": true,
   "powerCollectionEnabled": false,
+  "prefixCausalReports": true,
   "prefixDestination": true,
   "prefixForward": true,
   "prefixReplayDecision": true,
   "recipesSha256": {
-    "observed": "770609bad711b3f68f1243f79006b06b145d1212d2ea5c209b1d7a3e6d71879e",
-    "stock-after": "c0479e936b3608b47276231738b8c86bf014d63fdb1fe03601ae07d67c95e0d3",
-    "stock-before": "3fd80b82361f2b09b706f8cdb2c5535b67fca3e560792516b879e27e1ccbd716"
+    "observed": "e93de4ca8223f56736ba8bff59f67501ac637eff798a885677c8fbcf0be57f30",
+    "stock-after": "727fa984d5d77bcb449ed9fce04ca2f0499d31e3bb17dc00d33028214ba09a73",
+    "stock-before": "81d9260ec8c52a2b46117c786f9efa3c48eaec27c4f4e9ded8295d2b71c00159"
   },
   "referenceSlurmJobId": "45722",
   "roles": {

@@ -1,0 +1,30 @@
+{
+  "checkedDeliveryBounds": {
+    "lowerP90Ns": 30,
+    "offerBounds": [
+      {
+        "lastReturnEarliestNs": 67,
+        "lastReturnLatestNs": 90,
+        "offerId": "target",
+        "schedulerClock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schedulerNotifiedNs": 120
+      },
+      {
+        "lastReturnEarliestNs": 75,
+        "lastReturnLatestNs": 90,
+        "offerId": "anchor",
+        "schedulerClock": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schedulerNotifiedNs": 96
+      }
+    ],
+    "offers": 2,
+    "upperP90Ns": 53
+  },
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "kind": "kimi-agentx-causal-reports-fixture",
+  "reportedTokenTamperRejected": true,
+  "schemaVersion": 1,
+  "scope": "Pinned Mooncake metadata sender and worker output aggregator with scripted clocks",
+  "stockAggregationPreserved": true,
+  "unrelatedFailedAndMismatchedReportsWithheld": true
+}

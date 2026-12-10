@@ -97,11 +97,12 @@ def qualify(source, lean):
         original = worker_methods(source / STORE_WORKER, agentx_stock=True)
         for case in CASES:
             logs = []
-            with patch.object(shadow, "CAPTURE_DESTINATION", True):
+            with (patch.object(shadow, "CAPTURE_DESTINATION", True), patch.object(shadow, "CAPTURE_PREFIX_FORWARD", True)):
                 recorded = scheduler_event(paths, reservations, allocator, case)
                 for rank in range(7 if case == "missing-worker" else 8):
                     scenario = "split-failed" if case == "second-get-failed" and rank == 7 else "split"
-                    with patch.object(shadow, "_pending_forwards", type(shadow._pending_forwards)()):
+                    with (patch.object(shadow, "_pending_forwards", type(shadow._pending_forwards)()),
+                          patch.object(shadow, "_pending_store_reports", type(shadow._pending_store_reports)())):
                         expected, _ = exercise(original, case, rank, CLOCK, scenario, False, agentx_stock=True,
                                                tensor_rank=True, scope=SCOPE)
                         action, reads = exercise(store, case, rank, CLOCK, scenario, True, agentx_stock=True,
