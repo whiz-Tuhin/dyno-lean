@@ -939,5 +939,192 @@
     "predecessorEndingAfterTheObservedFirstKernelRejected": true,
     "scope": "simulated CUPTI SQLite events and four request-rank timings",
     "tailCoverageReported": true
+  },
+  "directAdvanceScreen": {
+    "captureManifestSha256": "259677d744142dbe5a99f8b5d0183ce1e1b2b5e86de025fe6dce023977879a18",
+    "leanInputSha256": "9f24d0d2892df0f166094ccb4497eb43d4a127d407bcdd39586573b7e8dbb9e5",
+    "leanVerdict": {
+      "details": {
+        "screen": {
+          "additionalCrossingsRequired": 916,
+          "allOffers": {
+            "caps": [
+              {
+                "additionalCrossings": 65,
+                "capNs": 48171105,
+                "optimisticP90Ns": 8767883663
+              },
+              {
+                "additionalCrossings": 336,
+                "capNs": 250000000,
+                "optimisticP90Ns": 8566054768
+              },
+              {
+                "additionalCrossings": 671,
+                "capNs": 500000000,
+                "optimisticP90Ns": 8316054768
+              },
+              {
+                "additionalCrossings": 1268,
+                "capNs": 1000000000,
+                "optimisticP90Ns": 7816054768
+              },
+              {
+                "additionalCrossings": 2364,
+                "capNs": 2000000000,
+                "optimisticP90Ns": 6816054768
+              },
+              {
+                "additionalCrossings": 4484,
+                "capNs": 5000000000,
+                "optimisticP90Ns": 3816054768
+              },
+              {
+                "additionalCrossings": 7446,
+                "capNs": 15475430494,
+                "optimisticP90Ns": 0
+              }
+            ],
+            "maximumAdditionalCrossings": 10143,
+            "minimumCapForTargetNs": 706054768
+          },
+          "baselineAtOrBelowTarget": 82129,
+          "baselineP90Ns": 8816054768,
+          "joinedLongCacheRichCohort": {
+            "caps": [
+              {
+                "additionalCrossings": 49,
+                "capNs": 48171105,
+                "optimisticP90Ns": 8784670667
+              },
+              {
+                "additionalCrossings": 248,
+                "capNs": 250000000,
+                "optimisticP90Ns": 8649865740
+              },
+              {
+                "additionalCrossings": 481,
+                "capNs": 500000000,
+                "optimisticP90Ns": 8472642488
+              },
+              {
+                "additionalCrossings": 890,
+                "capNs": 1000000000,
+                "optimisticP90Ns": 8138267542
+              },
+              {
+                "additionalCrossings": 1652,
+                "capNs": 2000000000,
+                "optimisticP90Ns": 7489927346
+              },
+              {
+                "additionalCrossings": 3058,
+                "capNs": 5000000000,
+                "optimisticP90Ns": 6174047843
+              },
+              {
+                "additionalCrossings": 5157,
+                "capNs": 15475430494,
+                "optimisticP90Ns": 4574459728
+              }
+            ],
+            "maximumAdditionalCrossings": 7258,
+            "minimumCapForTargetNs": 1034408590
+          },
+          "offers": 92272,
+          "selectedCommonCaptureWindow": {
+            "caps": [
+              {
+                "additionalCrossings": 10,
+                "capNs": 48171105,
+                "optimisticP90Ns": 8809028255
+              },
+              {
+                "additionalCrossings": 47,
+                "capNs": 250000000,
+                "optimisticP90Ns": 8779005291
+              },
+              {
+                "additionalCrossings": 86,
+                "capNs": 500000000,
+                "optimisticP90Ns": 8748464759
+              },
+              {
+                "additionalCrossings": 161,
+                "capNs": 1000000000,
+                "optimisticP90Ns": 8690489180
+              },
+              {
+                "additionalCrossings": 289,
+                "capNs": 2000000000,
+                "optimisticP90Ns": 8584959388
+              },
+              {
+                "additionalCrossings": 489,
+                "capNs": 5000000000,
+                "optimisticP90Ns": 8441094412
+              },
+              {
+                "additionalCrossings": 824,
+                "capNs": 15475430494,
+                "optimisticP90Ns": 8183542495
+              }
+            ],
+            "maximumAdditionalCrossings": 1380,
+            "minimumCapForTargetNs": 17655895478
+          },
+          "targetNs": 8110000000
+        }
+      },
+      "reason": "serving_advance_screen_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "minimumCapForAnyCommonWindowNs": 15475430494,
+    "nativeComponentContrastNs": 48171105,
+    "nativeComponentJobId": "275131",
+    "nativeComponentReceiptSha256": "5549caf0283c916b4c72f4f190c9a0dad1c104c5b87ad1ab5bb918631150afa6",
+    "reselectedCommonWindows": [
+      {
+        "capNs": 48171105,
+        "offers": 17,
+        "startRelativeToMeasuredNs": 391800179328
+      },
+      {
+        "capNs": 250000000,
+        "offers": 54,
+        "startRelativeToMeasuredNs": 362330897304
+      },
+      {
+        "capNs": 500000000,
+        "offers": 105,
+        "startRelativeToMeasuredNs": 400978903362
+      },
+      {
+        "capNs": 1000000000,
+        "offers": 200,
+        "startRelativeToMeasuredNs": 362330897304
+      },
+      {
+        "capNs": 2000000000,
+        "offers": 333,
+        "startRelativeToMeasuredNs": 362330897304
+      },
+      {
+        "capNs": 5000000000,
+        "offers": 556,
+        "startRelativeToMeasuredNs": 365050222801
+      },
+      {
+        "capNs": 15475430494,
+        "offers": 916,
+        "startRelativeToMeasuredNs": 366267797072
+      }
+    ],
+    "scope": "Archived GB300 direct TTFT sensitivity with arrivals and other work held fixed",
+    "selectedOffsetNs": 300615316540,
+    "windowDurationNs": 180000000000,
+    "independentArchiveReplayMatched": true
   }
 }

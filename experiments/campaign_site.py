@@ -1123,6 +1123,17 @@ def snapshot(state: Path) -> dict:
             if tail_decision := cases.get("kvLimited", {}).get("peerOverlapP90Decision"):
                 fixture += (f" · archive needs {tail_decision['additionalCrossingsRequired']:,} more offers at "
                             f"{tail_decision['targetNs'] / 1e9:.3f} s · one simulated offer leaves the target unresolved")
+            if advance := rehearsal.get("directAdvanceScreen"):
+                cap = advance["nativeComponentContrastNs"]
+                checked = advance["leanVerdict"]["details"]["screen"]
+                whole = next(row for row in checked["allOffers"]["caps"] if row["capNs"] == cap)
+                best = next(row for row in advance["reselectedCommonWindows"] if row["capNs"] == cap)
+                hardware_checks.append({"title": "GLM c640 direct TTFT sensitivity",
+                                        "status": (f"Archived replay at {cap / 1e6:.2f} ms per offer · "
+                                                   f"{whole['additionalCrossings']:,}/{checked['additionalCrossingsRequired']:,} "
+                                                   f"required crossings · best 180 s window reaches {best['offers']:,}"),
+                                        "state": "CHECKED", "collection": "Lean archive replay",
+                                        **recorded_receipt(attribution)})
             hardware_checks.append({"title": "GLM stock prefill attribution",
                                     "state": "PREPARED", "collection": "archive and simulated rank events",
                                     "status": (f"{rehearsal['archiveAttemptBindings']:,} archived attempt bindings · "

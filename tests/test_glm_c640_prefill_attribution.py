@@ -3,6 +3,7 @@ from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -79,6 +80,29 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(crossing_window(targets, 7, measured, contain=True),
                          {"offers": 1, "startRelativeToMeasuredNs": 25})
         self.assertEqual(crossing_window(targets, 3, (0, 24)), {"offers": 0, "startRelativeToMeasuredNs": None})
+
+    def test_direct_advance_screen_keeps_uncovered_offers_and_clamps_credit(self):
+        rows = [{"clientTtftNs": 90, "joinedCohortBudgetNs": 0, "captureWindowBudgetNs": 0} for _ in range(8)]
+        rows.extend([{"clientTtftNs": 120, "joinedCohortBudgetNs": 20, "captureWindowBudgetNs": 10},
+                     {"clientTtftNs": 150, "joinedCohortBudgetNs": 50, "captureWindowBudgetNs": 50}])
+        payload = {"schemaVersion": 1, "kind": "serving-advance-screen", "targetNs": 100,
+                   "capsNs": [20, 50], "offers": rows}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "screen.json"
+
+            def verdict():
+                path.write_text(json.dumps(payload))
+                run = subprocess.run([LEAN, "check-serving-advance-screen", path], capture_output=True, text=True, timeout=10)
+                return json.loads(run.stdout)
+
+            screen = verdict()["details"]["screen"]
+            self.assertEqual((screen["offers"], screen["additionalCrossingsRequired"]), (10, 1))
+            self.assertEqual(screen["joinedLongCacheRichCohort"]["minimumCapForTargetNs"], 20)
+            window = screen["selectedCommonCaptureWindow"]
+            self.assertEqual(window["minimumCapForTargetNs"], 50)
+            self.assertEqual([(row["additionalCrossings"], row["optimisticP90Ns"]) for row in window["caps"]], [(0, 110), (1, 100)])
+            rows[-1]["captureWindowBudgetNs"] += 1
+            self.assertEqual(verdict()["reason"], "invalid_serving_advance_screen")
 
     def test_phase_relative_capture_does_not_credit_startup_or_unacknowledged_time(self):
         record = {"schemaVersion": 1, "kind": "glm-phase-profile-window", "jobId": "123", "participants": 4,

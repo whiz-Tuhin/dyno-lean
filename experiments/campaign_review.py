@@ -870,6 +870,7 @@ def receipt_summary(path: Path) -> dict:
                        phaseRelativeControlQualification=record.get("phaseRelativeControlQualification"),
                        graphLaunchStreamPreparation=record.get("graphLaunchStreamPreparation"),
                        profileTailCoverageAudit=record.get("profileTailCoverageAudit"),
+                       directAdvanceScreen=record.get("directAdvanceScreen"),
                        profileWindowQualification=record.get("profileWindowQualification"))
     if record.get("kind") == "scala-rhea-numa-diagnosis":
         summary.update(scope=record["scope"], slurmJobId=record["slurmJobId"],

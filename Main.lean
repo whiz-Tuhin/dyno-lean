@@ -47,6 +47,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-affinity-engine-ancestry <receipt.json>" ++
   " | dyno-lean check-affinity-reset-wire <receipt.json>" ++
   " | dyno-lean check-decode-wait-audit <receipt.json> | dyno-lean check-serving-trace-tail <receipt.json>" ++
+  " | dyno-lean check-serving-advance-screen <receipt.json>" ++
   " | dyno-lean check-prefill-pool-timing <receipt.json>" ++
   " | dyno-lean check-scala-numa-pair <receipt.json> | dyno-lean check-scala-copy-concurrency <receipt.json>" ++
   " | dyno-lean check-scala-residency-pair <receipt.json>" ++
@@ -168,6 +169,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-ready-first", path] => return (← readArtifact path).map checkReadyFirstArtifacts
   | ["check-decode-wait-audit", path] => return (← readArtifact path).map checkDecodeWaitAudit
   | ["check-serving-trace-tail", path] => return (← readArtifact path).map checkServingTraceTail
+  | ["check-serving-advance-screen", path] => return (← readArtifact path).map checkServingAdvanceScreen
   | ["check-prefill-pool-timing", path] => return (← readArtifact path).map checkPrefillPoolTiming
   | ["check-prefill-gpu-timing", path] => return (← readArtifact path).map checkPrefillGpuTiming
   | ["check-prefill-workspace", path] => return (← readArtifact path).map checkPrefillWorkspace

@@ -162,6 +162,20 @@ def checkServingTraceTail (input : Json) : Verdict :=
       else
         ⟨.accepted, "serving_trace_tail_checked", details, none⟩
 
+def checkServingAdvanceScreen (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.AdvanceOffer × Nat × List Nat) := do
+    header input "serving-advance-screen"
+    return (← field input "offers", ← field input "targetNs", ← field input "capsNs")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (offers, target, caps) =>
+    if offers.isEmpty || target == 0 || caps.isEmpty || caps.length > 16 || !caps.Nodup ||
+        !(caps.all (· > 0)) || !(offers.all ServingTraceTail.AdvanceOffer.valid) then
+      ⟨.rejected, "invalid_serving_advance_screen", [], none⟩
+    else
+      ⟨.accepted, "serving_advance_screen_checked",
+        [("screen", ServingTraceTail.directAdvanceScreen offers target caps)], none⟩
+
 def checkPrefillWorkspace (input : Json) : Verdict :=
   let decoded : Except String (List PrefillWorkspace.Sample) := do
     header input "prefill-workspace"

@@ -183,6 +183,43 @@ def peerOverlapP90Decision (rows : List Row) (target : Nat) : Json :=
     ("coveredOptimisticP90Ns", toJson (p90 optimistic)),
     ("optimisticP90WithUncoveredAllowanceNs", toJson (p90 fullAllowance))]
 
+structure AdvanceOffer where
+  clientTtftNs : Nat
+  joinedCohortBudgetNs : Nat
+  captureWindowBudgetNs : Nat
+  deriving FromJson
+
+def AdvanceOffer.valid (offer : AdvanceOffer) : Bool :=
+  offer.clientTtftNs > 0 && offer.captureWindowBudgetNs ≤ offer.joinedCohortBudgetNs &&
+    offer.joinedCohortBudgetNs ≤ offer.clientTtftNs
+
+/-- When all other work is held fixed, granting the maximum allowed direct advance
+to an offer leaves its TTFT no larger than any admissible allocation of savings. -/
+theorem cappedAdvanceIsOptimistic (ttft budget cap actual : Nat)
+    (withinBudget : actual ≤ budget) (withinCap : actual ≤ cap) :
+    ttft - min budget cap ≤ ttft - actual := by omega
+
+def directAdvanceScreen (offers : List AdvanceOffer) (target : Nat) (caps : List Nat) : Json :=
+  let required := (90 * offers.length + 99) / 100
+  let baselineAtTarget := offers.countP (fun offer => offer.clientTtftNs ≤ target)
+  let missing := required - baselineAtTarget
+  let screen (budget : AdvanceOffer → Nat) :=
+    let gaps := (offers.filterMap fun offer =>
+      let need := offer.clientTtftNs - target
+      if 0 < need && need ≤ budget offer then some need else none).mergeSort
+    let minimumCap := if missing == 0 then some 0 else gaps[missing - 1]?
+    let sweep := caps.map fun cap =>
+      let projected := offers.map fun offer => offer.clientTtftNs - min cap (budget offer)
+      Json.mkObj [("capNs", toJson cap), ("additionalCrossings", toJson (gaps.countP (· ≤ cap))),
+        ("optimisticP90Ns", toJson (p90 projected))]
+    Json.mkObj [("maximumAdditionalCrossings", toJson gaps.length), ("minimumCapForTargetNs", toJson minimumCap),
+      ("caps", toJson sweep)]
+  Json.mkObj [("targetNs", toJson target), ("offers", toJson offers.length),
+    ("baselineP90Ns", toJson (p90 (offers.map (·.clientTtftNs)))),
+    ("baselineAtOrBelowTarget", toJson baselineAtTarget), ("additionalCrossingsRequired", toJson missing),
+    ("allOffers", screen (·.clientTtftNs)), ("joinedLongCacheRichCohort", screen (·.joinedCohortBudgetNs)),
+    ("selectedCommonCaptureWindow", screen (·.captureWindowBudgetNs))]
+
 private def summarizeTransferReplay (rows : List Row) (tailCut : Nat) : List (String × Json) := Id.run do
   let estimates := rows.map fun row => (row.clientTtftNs, row.prefillNative.bind transferReplay)
   let covered := estimates.filterMap Prod.snd
