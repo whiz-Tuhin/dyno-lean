@@ -1,0 +1,67 @@
+{
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "ambiguousSubmissionStoppedRetry": true,
+  "failedOrMismatchedArmStoppedAdvance": true,
+  "fixtureSubmissionCount": 3,
+  "fixtureTimeline": [
+    {
+      "jobId": "900",
+      "phase": "stock-before",
+      "state": "submitted"
+    },
+    {
+      "jobId": "900",
+      "phase": "stock-before",
+      "state": "awaiting_accounting"
+    },
+    {
+      "jobId": "900",
+      "phase": "stock-before",
+      "slurmState": "RUNNING",
+      "state": "waiting"
+    },
+    {
+      "jobId": "901",
+      "phase": "host-trace",
+      "state": "submitted"
+    },
+    {
+      "jobId": "901",
+      "phase": "host-trace",
+      "slurmState": "TIMEOUT",
+      "state": "failed"
+    },
+    {
+      "jobId": "902",
+      "phase": "stock-after",
+      "state": "submitted"
+    },
+    {
+      "state": "completed"
+    },
+    {
+      "phase": "stock-before",
+      "state": "needs_reconciliation"
+    }
+  ],
+  "kind": "glm-c640-host-bracket-launch-qualification",
+  "liveState": "awaiting submission",
+  "measurementScope": "Pinned SRT recipes and scripted Slurm accounting and submission. No GPU allocation was submitted.",
+  "orderedArms": [
+    "stock-before",
+    "host-trace",
+    "stock-after"
+  ],
+  "packetSha256": "b5703a739adbfec9d3dbc771f338a44d04ec8d759d27900b9ad0d41741670a55",
+  "renderedScriptSha256": {
+    "host-trace": "9b7a1c2fb6b76d0fdbcc5caa7e8e46bf95a8eea3044cd0d9880ab411571a5522",
+    "stock-after": "b96072d090c76597017b3ca24ded74b396b49bbd7e43dd8d19eb455148795641",
+    "stock-before": "04a8c166f57721b1a31ad7103a25be3d9d4469ae7b4d479caec4ce74631d14db"
+  },
+  "sameHostsInBothFollowups": true,
+  "schemaVersion": 1
+}

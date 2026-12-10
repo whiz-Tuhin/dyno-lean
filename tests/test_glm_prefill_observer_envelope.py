@@ -15,7 +15,7 @@ from experiments.check_glm_c640_prefill_attribution import match_profile_observe
 from experiments.check_glm_prefill_observer_envelope import CLIENT_LOG, COMMAND, PHASES, PROFILE_PHASES, qualify
 from experiments.glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPUT_JOURNAL, OUTPUT_KIND, CompletionDigest
 from experiments.glm_agentx_send_capture import JOURNAL_DIR, KIND, PHASE_KIND, SENDS_DIR
-from experiments.glm_c640_observer_launch import DIRECTIVES, launch_plan, phase_name, submit_once
+from experiments.glm_c640_observer_launch import DIRECTIVES, advance_host_bracket, launch_plan, phase_name, submit_once
 from experiments.pin_glm_rubin_dataset import MARKER, WORKLOAD
 from experiments.prepare_glm_c640_capture import ARM_TIME_LIMIT, BASELINE_SHA, seal_overlay_bootstrap
 from experiments.prepare_glm_c640_overlap import REFERENCE_STACK
@@ -269,22 +269,25 @@ class PrefillObserverEnvelopeTest(unittest.TestCase):
 
 
 class ObserverLaunchTest(unittest.TestCase):
+    def make_renders(self, root):
+        packet, _ = fixture(root, output_parity=True)
+        raw = packet / "packet.json"
+        manifest = json.loads(raw.read_bytes())
+        raw.write_bytes(json_bytes({**manifest, "phases": list(PROFILE_PHASES), "armTimeLimit": ARM_TIME_LIMIT}))
+        rendered = root / "rendered"
+        for phase in PROFILE_PHASES:
+            stage = rendered / phase
+            stage.mkdir(parents=True)
+            script = stage / "sbatch_script.sh"
+            script.write_text("\n".join(f"#SBATCH --{flag}={value}" for flag, value in DIRECTIVES.items()))
+            (stage / "config.yaml").write_bytes((packet / f"{phase}.yaml").read_bytes())
+            (stage / "render.json").write_bytes(json_bytes({"total_nodes": 12, "heterogeneous": False,
+                                                          "script": str(script)}))
+        return packet, rendered
+
     def test_continuation_pins_completed_hosts_and_reuses_submission_receipt(self):
         with TemporaryDirectory() as directory:
-            root = Path(directory)
-            packet, _ = fixture(root, output_parity=True)
-            raw = packet / "packet.json"
-            manifest = json.loads(raw.read_bytes())
-            raw.write_bytes(json_bytes({**manifest, "phases": list(PROFILE_PHASES), "armTimeLimit": ARM_TIME_LIMIT}))
-            rendered = root / "rendered"
-            for phase in PROFILE_PHASES:
-                stage = rendered / phase
-                stage.mkdir(parents=True)
-                script = stage / "sbatch_script.sh"
-                script.write_text("\n".join(f"#SBATCH --{flag}={value}" for flag, value in DIRECTIVES.items()))
-                (stage / "config.yaml").write_bytes((packet / f"{phase}.yaml").read_bytes())
-                (stage / "render.json").write_bytes(json_bytes({"total_nodes": 12, "heterogeneous": False,
-                                                              "script": str(script)}))
+            packet, rendered = self.make_renders(Path(directory))
 
             stock = launch_plan(packet, rendered, "stock-before", "fixture_account")
             self.assertIsNone(stock["hosts"])
@@ -336,3 +339,58 @@ class ObserverLaunchTest(unittest.TestCase):
             (rendered / "host-trace/config.yaml").write_text("changed recipe")
             with self.assertRaisesRegex(ValueError, "differs from the sealed capture arm"):
                 launch_plan(packet, rendered, "host-trace", "fixture_account", "900", run=read_allocation)
+
+    def test_host_bracket_resumes_pinned_arms_without_duplicate_submissions(self):
+        with TemporaryDirectory() as directory:
+            packet, rendered = self.make_renders(Path(directory))
+            jobs = {}
+            submissions = []
+            hosts = [f"fixture-{index:02}" for index in range(12)]
+
+            def schedule(command):
+                if command[0] == "scontrol":
+                    group = hosts if command[-1] == "baseline-hosts" else [*hosts[:11], "unexpected-host"]
+                    return "\n".join(group)
+                if command[0] == "sacct":
+                    job = command[command.index("--jobs") + 1]
+                    record = jobs[job]
+                    return "|".join([job, *record]) if record[1] else ""
+                if "--test-only" in command:
+                    return "preflight passed"
+                self.assertIn("--parsable", command)
+                job = str(900 + len(submissions))
+                submissions.append(command)
+                name = next(flag.split("=", 1)[1] for flag in command if flag.startswith("--job-name="))
+                jobs[job] = [name, "", "0:0", "baseline-hosts", "12"]
+                return job
+
+            def advance(action="submit"):
+                return advance_host_bracket(packet, rendered, "fixture_account", run=schedule, action=action)
+
+            self.assertEqual((advance("show")["state"], submissions), ("ready", []))
+            self.assertEqual((advance()["jobId"], advance()["state"]), ("900", "awaiting_accounting"))
+            jobs["900"][1] = "RUNNING"
+            self.assertEqual((advance()["state"], len(submissions)), ("waiting", 1))
+            jobs["900"][1] = "COMPLETED"
+            self.assertEqual(advance()["jobId"], "901")
+            jobs["901"][1] = "TIMEOUT"
+            self.assertEqual((advance()["state"], len(submissions)), ("failed", 2))
+            jobs["901"][1:4] = ["COMPLETED", "0:0", "unexpected-hosts"]
+            with self.assertRaisesRegex(ValueError, "different from the stock-before allocation"):
+                advance()
+            jobs["901"][3] = "baseline-hosts"
+            self.assertEqual(advance()["jobId"], "902")
+            jobs["902"][1] = "COMPLETED"
+            self.assertEqual(advance()["state"], "completed")
+            self.assertEqual(len(submissions), 3)
+            self.assertNotIn("--nodelist=" + ",".join(hosts), submissions[0])
+            self.assertTrue(all("--nodelist=" + ",".join(hosts) in command for command in submissions[1:]))
+
+            receipt = rendered / "stock-before" / "submission.json"
+            recorded = json.loads(receipt.read_bytes())
+            receipt.unlink()
+            with self.assertRaisesRegex(ValueError, "a later arm already has one"):
+                advance()
+            recorded.pop("acceptedJob")
+            receipt.write_bytes(json_bytes(recorded))
+            self.assertEqual((advance()["state"], len(submissions)), ("needs_reconciliation", 3))

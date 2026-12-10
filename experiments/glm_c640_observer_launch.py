@@ -22,6 +22,7 @@ ACCOUNT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 JOB_ID = re.compile(r"[1-9][0-9]*")
 DIRECTIVES = {"nodes": str(NODES), "gpus-per-node": str(GPUS_PER_NODE),
               "ntasks": str(NODES * GPUS_PER_NODE), "ntasks-per-node": str(GPUS_PER_NODE), "time": ARM_TIME_LIMIT}
+TERMINAL_FAILURES = {"BOOT_FAIL", "CANCELLED", "DEADLINE", "FAILED", "NODE_FAIL", "OUT_OF_MEMORY", "PREEMPTED", "REVOKED", "TIMEOUT"}
 
 
 def invoke(command):
@@ -33,21 +34,34 @@ def phase_name(packet_digest, phase, prefix="dyno-glm-c640"):
     return f"{prefix}-{packet_digest[:12]}-{phase}"
 
 
-def allocation_hosts(job, expected_name, run=invoke, *, count=NODES):
+def allocation_record(job, expected_name, run, *, allow_missing=False):
     if not JOB_ID.fullmatch(job):
         raise ValueError("the previous arm needs a numeric Slurm job ID")
     native = run(["sacct", "-X", "--noheader", "--parsable2", "--jobs", job,
                   "--format=JobIDRaw,JobName%80,State%32,ExitCode,NodeList%512,AllocNodes"])
     rows = [line.split("|") for line in native.splitlines() if line.strip()]
+    if not rows and allow_missing:
+        return None
     if len(rows) != 1 or len(rows[0]) != 6:
         raise ValueError("Slurm did not return one allocation for the previous arm")
     job_id, name, state, exit_code, node_list, nodes = rows[0]
-    if (job_id, name, state, exit_code, nodes) != (job, expected_name, "COMPLETED", "0:0", str(count)) or not node_list:
+    if (job_id, name) != (job, expected_name) or not state.strip():
+        raise ValueError("the previous arm must be the completed matching Slurm job for this packet")
+    return state, exit_code, node_list, nodes
+
+
+def completed_hosts(record, run, count):
+    state, exit_code, node_list, nodes = record
+    if (state, exit_code, nodes) != ("COMPLETED", "0:0", str(count)) or not node_list:
         raise ValueError(f"the previous arm must be the completed matching Slurm job on {count} nodes")
     hosts = run(["scontrol", "show", "hostnames", node_list]).split()
     if len(hosts) != count or len(set(hosts)) != count or not all(NODE_NAME.fullmatch(host) for host in hosts):
         raise ValueError(f"Slurm did not expand the previous arm to {count} distinct hosts")
     return sorted(hosts)
+
+
+def allocation_hosts(job, expected_name, run=invoke, *, count=NODES):
+    return completed_hosts(allocation_record(job, expected_name, run), run, count)
 
 
 def checked_script(packet, rendered, phase, manifest, *, count=NODES, directives=DIRECTIVES):
@@ -146,22 +160,82 @@ def submit_once(plan, receipt, run=invoke):
         return result
 
 
+def advance_host_bracket(packet, rendered, account, run=invoke, *, action="show"):
+    """Check every outstanding receipt and advance at most one arm of the stock bracket."""
+    if action not in {"show", "preflight", "submit"}:
+        raise ValueError("unknown host bracket action")
+    with (rendered / "host-bracket.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        first = launch_plan(packet, rendered, HOST_PHASES[0], account, host_only=True)
+        manifest = json.loads((packet / "packet.json").read_bytes())
+        if manifest.get("kind") != "glm-c640-capture-packet":
+            raise ValueError("use the sealed GLM c640 packet for this bracket")
+        for phase in HOST_PHASES[1:]:
+            checked_script(packet, rendered, phase, manifest)
+        status = {"kind": "glm-c640-host-bracket", "packetSha256": first["packetSha256"], "completedArms": []}
+        previous_job = None
+        baseline_hosts = None
+        for position, phase in enumerate(HOST_PHASES):
+            receipt = rendered / phase / "submission.json"
+            plan = first if previous_job is None else launch_plan(
+                packet, rendered, phase, account, previous_job, run=run, host_only=True)
+            if not receipt.exists():
+                if any((rendered / later / "submission.json").exists() for later in HOST_PHASES[position + 1:]):
+                    raise ValueError(f"{phase} submission receipt is missing while a later arm already has one")
+                pending = {**status, "state": "ready", "phase": phase, "plan": plan}
+                if action == "preflight":
+                    pending["preflightOutput"] = run(plan["preflight"]).strip()
+                if action == "submit":
+                    result = submit_once(plan, receipt, run=run)
+                    pending.update(state="submitted", jobId=result["acceptedJob"])
+                return pending
+            saved = json.loads(receipt.read_bytes())
+            if any(saved.get(key) != plan[key] for key in ("packetSha256", "phase", "previousJob", "hosts", "submit")):
+                raise ValueError(f"{phase} submission receipt belongs to a different bracket or account")
+            job = saved.get("acceptedJob")
+            if job is None:
+                return {**status, "state": "needs_reconciliation", "phase": phase}
+            record = allocation_record(job, phase_name(status["packetSha256"], phase), run, allow_missing=True)
+            if record is None:
+                return {**status, "state": "awaiting_accounting", "phase": phase, "jobId": job}
+            state, exit_code, _, _ = record
+            if (state, exit_code) != ("COMPLETED", "0:0"):
+                terminal = state.split(maxsplit=1)[0].rstrip("+")
+                failed = terminal in TERMINAL_FAILURES or terminal == "COMPLETED"
+                return {**status, "state": "failed" if failed else "waiting", "phase": phase,
+                        "jobId": job, "slurmState": state, "exitCode": exit_code}
+            hosts = completed_hosts(record, run, NODES)
+            if baseline_hosts is not None and hosts != baseline_hosts:
+                raise ValueError(f"{phase} ran on hosts different from the stock-before allocation")
+            baseline_hosts = hosts
+            previous_job = job
+            status["completedArms"].append({"phase": phase, "jobId": job})
+        return {**status, "state": "completed", "hosts": baseline_hosts}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--packet", type=Path, required=True)
     parser.add_argument("--rendered", type=Path, required=True)
-    parser.add_argument("--phase", choices=tuple(dict.fromkeys((*PHASES, *RUBIN_PHASES))), required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--phase", choices=tuple(dict.fromkeys((*PHASES, *RUBIN_PHASES))))
+    target.add_argument("--advance-host-bracket", action="store_true", help="advance one arm of the verified c640 stock bracket")
     parser.add_argument("--account", required=True)
     parser.add_argument("--previous-job")
     parser.add_argument("--host-only", action="store_true", help="run the host trace between two stock controls")
     parser.add_argument("--action", choices=("show", "preflight", "submit"), default="show")
     args = parser.parse_args()
+    if args.advance_host_bracket and (args.previous_job is not None or args.host_only):
+        parser.error("the host bracket reads the predecessor from its submission receipt")
     try:
-        plan = launch_plan(args.packet, args.rendered, args.phase, args.account, args.previous_job, host_only=args.host_only)
-        if args.action == "preflight":
-            plan["preflightOutput"] = invoke(plan["preflight"]).strip()
-        if args.action == "submit":
-            plan = submit_once(plan, args.rendered / args.phase / "submission.json")
+        if args.advance_host_bracket:
+            plan = advance_host_bracket(args.packet, args.rendered, args.account, action=args.action)
+        else:
+            plan = launch_plan(args.packet, args.rendered, args.phase, args.account, args.previous_job, host_only=args.host_only)
+            if args.action == "preflight":
+                plan["preflightOutput"] = invoke(plan["preflight"]).strip()
+            if args.action == "submit":
+                plan = submit_once(plan, args.rendered / args.phase / "submission.json")
     except subprocess.CalledProcessError as error:
         raise SystemExit(error.stderr.strip() or str(error)) from error
     except ValueError as error:

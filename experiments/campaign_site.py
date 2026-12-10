@@ -1990,6 +1990,14 @@ def snapshot(state: Path) -> dict:
                                 "collection": "Pinned CPU fixture and offline recipes · GPU run pending",
                                 "status": "32 rank contributions checked · duplicate and missing owners get no selective savings",
                                 **recorded_receipt(owner_packet)})
+    bracket_name = "glm-c640-host-bracket-launch-qualification.json"
+    bracket = read(campaign_dashboard.RESULTS / bracket_name)
+    if (bracket.get("sameHostsInBothFollowups") and bracket.get("failedOrMismatchedArmStoppedAdvance")
+            and bracket.get("ambiguousSubmissionStoppedRetry")):
+        hardware_checks.append({"title": "GLM c640 matched stock bracket", "state": "CHECKED",
+                                "collection": "Offline Slurm rehearsal · GPU run awaiting submission",
+                                "status": "Stock, traced, then stock · both follow-ups pinned to the first 12 hosts",
+                                **recorded_receipt(bracket_name)})
     host_scale_receipt = "glm-prefill-host-scale-qualification.json"
     host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)
     if host_scale.get("fullLeanReplay", {}).get("reason") == "serving_trace_tail_checked":
