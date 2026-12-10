@@ -228,5 +228,74 @@
     "servingRuns": 0,
     "planSha256": "556af7195764c93eeb483eeca26d3fdd2cf4b5749a208f9a4d251da443255565",
     "plannedToleranceNs": 10000000
+  },
+  "multiTurnQualification": {
+    "scope": "Pinned Rubin AIPerf 0.12.0 CPU loopback with two turns, preconnected workers",
+    "plannedTurnSeparationMs": 100,
+    "arrivalToleranceNs": 10000000,
+    "archivedGb300": {
+      "jobId": "48819",
+      "clientExportSha256": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
+      "timedTurns": 92272,
+      "correlationIds": 11484,
+      "continuations": 81720,
+      "duplicateConversationAndTurnKeys": 37818,
+      "adjacentObservedTurns": 80788,
+      "gapsBelowMs": {
+        "10": 466,
+        "50": 470,
+        "100": 470,
+        "240": 483
+      }
+    },
+    "fullTraceQualified": false,
+    "servingRuns": 0,
+    "immediateResponse": {
+      "repeats": 3,
+      "acceptedRepeats": 3,
+      "bodyDigestsMatched": 36,
+      "continuations": 18,
+      "lateContinuations": 0,
+      "firstResponseDelayMs": 0,
+      "runMaximumDeviationNs": [
+        4164922,
+        3557839,
+        5583545
+      ],
+      "sendReceiptSha256": [
+        "5db4dd5e7aa737dc20e92db44463f7ae967453c8e28a2e6c2ac3170ff79bee57",
+        "bfaf1349dbc121f75a0662b763659f32c808561f20988c8abe210f289e521ad4",
+        "53dc608f2b8e9afac91132909837f31affd28bd6533440fba5c32ace278f4d6f"
+      ],
+      "nativeProfileSha256": [
+        "ae52d92054c863cc7dbbb433c99fca4433bc07bfd8dfa2de6550f76eed03f3f0",
+        "8f43793a72442c74e7f31b919cd45769a47c9fa111006c64b9757a716e051f04",
+        "6e60d2ba37e36517a502f36b7dfe972b70880b7fded1812027483db32f0e973c"
+      ]
+    },
+    "delayedResponse": {
+      "repeats": 3,
+      "acceptedRepeats": 0,
+      "bodyDigestsMatched": 36,
+      "continuations": 18,
+      "lateContinuations": 18,
+      "firstResponseDelayMs": 240,
+      "runMaximumDeviationNs": [
+        149370554,
+        148295271,
+        148732308
+      ],
+      "sendReceiptSha256": [
+        "b1bd10d247887ae49f125f9eff76e92d7e832b59263f300d0b994c940c94f2cb",
+        "bb6181806eb29d4e3092c62738b1139d29ae38c1b1fa12071a71fc6b495f7add",
+        "ca4f8300e8b188bc3c28e133c44b7d4addee7233cde6cdc7da65f07ee93ef90f"
+      ],
+      "nativeProfileSha256": [
+        "c9f3e2ffc63f09ae3eccaf5dae0f98625804d4f5295d5e197462665cb0efc896",
+        "2fc766aad08f3e4801a24cdf662ec8689c404c65244115f3b2669c625d0ac0af",
+        "057d39ec01ca507ae7519f31fc3a8514bf091763299798bd71b3eb9457e4a65e"
+      ]
+    },
+    "planSha256": "ed2641767f887cf555c4dffefa2c4cbea2faab37daaf126408e734ee1d2b4227"
   }
 }

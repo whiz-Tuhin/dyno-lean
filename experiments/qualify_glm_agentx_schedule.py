@@ -10,26 +10,38 @@ from pathlib import Path
 import subprocess
 import sys
 from threading import Thread
-from time import time_ns
+from time import sleep, time_ns
 from zipfile import ZipFile
 
 from dynosim.capture import json_bytes, rows_bytes
 from .audit_glm_c640 import PROFILE
 from .glm_agentx_send_capture import HARNESS_VERSION, JOURNAL_DIR, RUBIN_CLIENT_VERSION
-from .glm_fixed_offers import MAX_SEND_TOLERANCE_NS, check_sends, normalize_journals, profile_metadata, read_plan
+from .glm_fixed_offers import (
+    MAX_SEND_TOLERANCE_NS, audit_profile_turns, check_sends, normalize_journals, profile_metadata, read_plan,
+)
 
 
-def inputs(directory):
+def inputs(directory, *, two_turns=False):
     import orjson
 
     trace = []
     offers = []
     for index in range(12):
-        payload = {"model": "mock-model", "messages": [{"role": "user", "content": "one " * (index + 1)}],
-                   "stream": True, "max_tokens": 2, "stream_options": {"include_usage": True}}
         name, offset = f"offer-{index}", 1000 + index * 90
+        messages = [{"role": "user", "content": "one " * (index + 1)}]
+        identity = {}
+        if two_turns:
+            conversation, turn = divmod(index, 2)
+            name, offset = f"session-{conversation}", 1000 + conversation * 200 + turn * 100
+            identity = {"conversationId": name, "turnIndex": turn}
+            messages = [{"role": "user", "content": "one " * (conversation + 1)}]
+            if turn:
+                messages.extend([{"role": "assistant", "content": "first second"},
+                                 {"role": "user", "content": "continue"}])
+        payload = {"model": "mock-model", "messages": messages,
+                   "stream": True, "max_tokens": 2, "stream_options": {"include_usage": True}}
         trace.append({"session_id": name, "timestamp": offset, "payload": payload})
-        offers.append({"offerId": name, "phase": "profiling", "scheduledNs": offset * 1_000_000,
+        offers.append({"offerId": f"offer-{index}", **identity, "phase": "profiling", "scheduledNs": offset * 1_000_000,
                        "bodySha256": sha256(orjson.dumps(payload)).hexdigest()})
     data = directory / "offers.jsonl"
     # AIPerf serializes these raw payloads with orjson and preserves object field order.
@@ -46,8 +58,8 @@ class LoopbackServer(ThreadingHTTPServer):
             super().handle_error(request, address)
 
 
-def native_replay(directory, tokenizer, *, preconnect, rubin=False):
-    file = inputs(directory)
+def native_replay(directory, tokenizer, *, preconnect, rubin=False, two_turns=False, first_response_delay_ms=0):
+    file = inputs(directory, two_turns=two_turns)
     hashes = {}
     health_connections, requests_on_health_connections = set(), set()
 
@@ -75,6 +87,8 @@ def native_replay(directory, tokenizer, *, preconnect, rubin=False):
                 hashes[request_id] = sha256(raw).hexdigest()
                 if self.client_address in health_connections:
                     requests_on_health_connections.add(request_id)
+            if first_response_delay_ms and len(json.loads(raw)["messages"]) == 1:
+                sleep(first_response_delay_ms / 1000)
             frames = [
                 {"choices": [{"index": 0, "delta": {"role": "assistant", "content": "first"}, "finish_reason": None}]},
                 {"choices": [{"index": 0, "delta": {"content": " second"}, "finish_reason": None}]},
@@ -142,6 +156,7 @@ def native_replay(directory, tokenizer, *, preconnect, rubin=False):
             worker.join()
         ended = time_ns()
     server_receipt = {"started": started, "ended": ended, "digests": hashes, "preconnectEnabled": preconnect,
+                      "firstResponseDelayMs": first_response_delay_ms,
                       "healthConnections": len(health_connections),
                       "requestsOnHealthConnections": sorted(requests_on_health_connections)}
     (directory / "server.json").write_bytes(json_bytes(server_receipt))
@@ -163,12 +178,12 @@ def summarize(directory, *, rubin=False):
     by_request = {row["x_request_id"]: row for row in profile_metadata(client)}
     delays = []
     for row in sends:
-        phase, offset, digest = plan[2][row["offerId"]]
-        if row["bodySha256"] != digest:
+        offer = plan[2][row["offerId"]]
+        if row["bodySha256"] != offer.body_sha256:
             raise ValueError("the native scheduler sent a different sealed body")
         meta = by_request[row["requestId"]]
-        scheduled = receipt["phaseOriginsUnixNs"][phase] + offset
-        delays.append({"offerId": row["offerId"], "workerId": meta["worker_id"],
+        scheduled = receipt["phaseOriginsUnixNs"][offer.phase] + offer.scheduled_ns
+        delays.append({"offerId": row["offerId"], "workerId": meta["worker_id"], "turnIndex": offer.turn_index,
                        "creditDeviationNs": meta["credit_issued_ns"] - scheduled,
                        "requestStartDeviationNs": meta["request_start_ns"] - scheduled,
                        "bodySendDeviationNs": row["sentUnixNs"] - scheduled})
@@ -184,14 +199,18 @@ def summarize(directory, *, rubin=False):
     if (checked is None) != bool(misses):
         raise ValueError("the fixed-arrival gate and the recomputed misses disagree")
     first_by_worker = {}
-    for row in sorted(delays, key=lambda row: plan[2][row["offerId"]][1]):
+    for row in sorted(delays, key=lambda row: plan[2][row["offerId"]].scheduled_ns):
         first_by_worker.setdefault(row["workerId"], row["offerId"])
     first = [row for row in ordered if row["offerId"] in first_by_worker.values()]
     health_reuse = set(server.get("requestsOnHealthConnections", []))
     warmed_offers = {row["offerId"] for row in sends if row["requestId"] in health_reuse}
     (directory / "observed-sends.json").write_bytes(raw)
     (directory / "send-delays.jsonl").write_bytes(rows_bytes(delays))
-    return {"source": "AgentX native fixed scheduler and record exporter on localhost",
+    continuation_offers = [row for row in ordered if row["turnIndex"] > 0]
+    continuation = ({"continuationOffers": len(continuation_offers),
+                     "lateContinuationOffers": sum(row["turnIndex"] > 0 for row in misses),
+                     "firstResponseDelayMs": server["firstResponseDelayMs"]} if continuation_offers else {})
+    return {"source": "AgentX native fixed scheduler and record exporter on localhost", **continuation,
             "agentxVersion": RUBIN_CLIENT_VERSION if rubin else HARNESS_VERSION,
             "bodyDigestsMatched": len(sends), "plannedToleranceNs": MAX_SEND_TOLERANCE_NS,
             "maxDeviationNs": max(abs(row["bodySendDeviationNs"]) for row in ordered),
@@ -212,10 +231,18 @@ if __name__ == "__main__":
     parser.add_argument("--tokenizer", type=Path, required=True)
     parser.add_argument("--preconnect", action="store_true", help="warm the pooled client per worker with an unmeasured readiness GET")
     parser.add_argument("--rubin-client", action="store_true", help="use the private release's pinned AIPerf client")
+    parser.add_argument("--two-turns", action="store_true", help="schedule a second turn 100 ms after each first turn")
+    parser.add_argument("--first-response-delay-ms", type=int, default=0, help="response delay injected into first turns")
+    parser.add_argument("--archived-client", type=Path, help="also audit continuation gaps in a saved c640 client.zip")
     args = parser.parse_args()
     distribution, pinned_version = ("aiperf", RUBIN_CLIENT_VERSION) if args.rubin_client else ("agentx-harness", HARNESS_VERSION)
     if version(distribution) != pinned_version:
         raise ValueError("use the serving packet's pinned AgentX harness")
+    if args.first_response_delay_ms < 0 or (args.first_response_delay_ms and not args.two_turns):
+        parser.error("a nonnegative first-response delay requires the two-turn fixture")
     args.directory.mkdir(parents=True, exist_ok=False)
-    result = native_replay(args.directory.resolve(), args.tokenizer.resolve(), preconnect=args.preconnect, rubin=args.rubin_client)
+    result = native_replay(args.directory.resolve(), args.tokenizer.resolve(), preconnect=args.preconnect, rubin=args.rubin_client,
+                           two_turns=args.two_turns, first_response_delay_ms=args.first_response_delay_ms)
+    if args.archived_client is not None:
+        result["archivedProfile"] = audit_profile_turns(args.archived_client)
     (args.directory / "result.json").write_bytes(json_bytes(result))

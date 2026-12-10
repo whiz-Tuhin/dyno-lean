@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 from experiments.audit_glm_c640 import PROFILE, PROFILE_WINDOW
 from experiments.check_glm_c640_serving_result import normalize_arm, profile_counts
-from experiments.glm_fixed_offers import check_sends, phase_origins, read_plan
+from experiments.glm_fixed_offers import PlannedOffer, check_sends, phase_origins, read_plan
 from experiments.pin_glm_rubin_dataset import MARKER, WORKLOAD, install
 from experiments.prepare_glm_rubin_overlap import ALLOCATION, PACKET_KIND
 
@@ -209,7 +209,8 @@ class GlmServingProfileTest(unittest.TestCase):
                     normalize_arm(root, "overlap-first", root, None, root / "window.json")
 
     def test_native_warmup_and_profiling_origins_are_independent_and_ordered(self):
-        offers = {"warm": ("warmup", 100, "1" * 64), "measure": ("profiling", 100, "2" * 64)}
+        offers = {"warm": PlannedOffer("warmup", 100, "1" * 64, "warm", 0),
+                  "measure": PlannedOffer("profiling", 100, "2" * 64, "measure", 0)}
         origins = {"warmup": 1000, "profiling": 2000}
         self.assertEqual(phase_origins({"phaseOriginsUnixNs": origins}, offers), origins)
         for invalid in ({"warmup": 1000}, {"warmup": 2000, "profiling": 1000}):
@@ -250,6 +251,7 @@ class GlmServingProfileTest(unittest.TestCase):
         receipt = {"schemaVersion": 1, "kind": "glm-observed-http-sends", "jobId": "500",
                    "planSha256": plan[0], "scheduleOriginUnixNs": origin, "sends": rows}
         records = [{"metadata": {"x_request_id": row["requestId"], "benchmark_phase": "profiling",
+                                 "conversation_id": row["offerId"], "turn_index": 0,
                                  "request_start_ns": row["sentUnixNs"] - 1}} for row in rows]
         with tempfile.TemporaryDirectory(prefix="glm-offer-test-") as directory:
             client = Path(directory) / "client.zip"
@@ -271,6 +273,36 @@ class GlmServingProfileTest(unittest.TestCase):
                 corrupt["sends"][0][field] = value
                 with self.assertRaisesRegex(ValueError, error):
                     check_sends(plan, encode(corrupt), client, "500", allocation)
+
+    def test_two_turns_with_the_same_body_cannot_exchange_native_identity(self):
+        raw_plan = {"schemaVersion": 1, "kind": "glm-fixed-offer-plan", "sendToleranceNs": 10_000_000,
+                    "offers": [{"offerId": f"turn-{turn}", "phase": "profiling", "conversationId": "session",
+                                "turnIndex": turn, "scheduledNs": turn * 200_000, "bodySha256": "d" * 64}
+                               for turn in range(2)]}
+        plan = read_plan(json.dumps(raw_plan).encode())
+        origin = 2_000_000_000
+        rows = [{"offerId": f"turn-{turn}", "requestId": f"request-{turn}", "sentUnixNs": origin + turn * 200_000,
+                 "bodySha256": "d" * 64} for turn in range(2)]
+        receipt = {"schemaVersion": 1, "kind": "glm-observed-http-sends", "jobId": "500", "planSha256": plan[0],
+                   "phaseOriginsUnixNs": {"profiling": origin}, "sends": rows}
+        with tempfile.TemporaryDirectory(prefix="glm-two-turn-test-") as directory:
+            client = Path(directory) / "client.zip"
+            with ZipFile(client, "w") as export:
+                export.writestr(PROFILE, "\n".join(json.dumps({"metadata": {"x_request_id": row["requestId"],
+                    "conversation_id": "session", "turn_index": turn, "benchmark_phase": "profiling",
+                    "request_start_ns": origin - 1}}) for turn, row in enumerate(rows)))
+            allocation = (origin - 1_000_000, origin + 2_000_000_000)
+            self.assertEqual(check_sends(plan, json.dumps(receipt).encode(), client, "500", allocation)["matchedOffers"], 2)
+            rows[0]["requestId"], rows[1]["requestId"] = rows[1]["requestId"], rows[0]["requestId"]
+            with self.assertRaisesRegex(ValueError, "profile, turn"):
+                check_sends(plan, json.dumps(receipt).encode(), client, "500", allocation)
+            rows[0]["requestId"], rows[1]["requestId"] = rows[1]["requestId"], rows[0]["requestId"]
+            rows[0]["sentUnixNs"], rows[1]["sentUnixNs"] = rows[1]["sentUnixNs"], rows[0]["sentUnixNs"]
+            with self.assertRaisesRegex(ValueError, "conversation turn order"):
+                check_sends(plan, json.dumps(receipt).encode(), client, "500", allocation)
+        raw_plan["offers"][1]["turnIndex"] = 0
+        with self.assertRaisesRegex(ValueError, "repeats a conversation turn"):
+            read_plan(json.dumps(raw_plan).encode())
 
 
 if __name__ == "__main__":

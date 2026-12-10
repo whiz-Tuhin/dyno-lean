@@ -1236,6 +1236,12 @@ def snapshot(state: Path) -> dict:
                                     "status": f"CPU loopback · {origin['acceptedRepeats']}/{origin['repeats']} repeats "
                                               f"within 10 ms · {origin['bodyDigestsMatched']} HTTP body hashes matched",
                                     "state": "CHECKED", "collection": "checked", **recorded_receipt(rubin_packet_name)})
+        if replay := rubin_packet.get("multiTurnQualification"):
+            delayed = replay["delayedResponse"]
+            hardware_checks.append({"title": "GLM fixed-arrival continuation test",
+                                    "status": f"CPU loopback · {delayed['lateContinuations']}/{delayed['continuations']} follow-up "
+                                              "turns outside 10 ms after a 240 ms first-response delay",
+                                    "state": "CHECKED", "collection": "checked", **recorded_receipt(rubin_packet_name)})
         if base := cluster_job(state, f"{GLM_RUBIN_BASE}.json"):
             tracking = read(state / f"{GLM_RUBIN_BASE}.json")
             collection = tracking.get("collection", "pending")
