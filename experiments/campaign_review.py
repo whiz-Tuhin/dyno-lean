@@ -81,7 +81,7 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm-c640-first-token-provenance", "kimi-agentx-stock-prefill-fixture",
+    "modelling": ("glm-c640-first-token-provenance", "kimi-agentx-archived-frontend-timing", "kimi-agentx-stock-prefill-fixture",
                   "kimi-agentx-store-get-fixture", "kimi-stock-prefill-screen-fixture", "kimi-store-exposed-wait",
                   "kimi-prefill-queue-gates-fixture",
                   "kimi-prefill-store-load-timing-fixture", "kimi-causal-store-clocks-fixture",
@@ -104,7 +104,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("kimi-agentx-stock-prefill-fixture", "kimi-agentx-store-get-fixture", "kimi-stock-prefill-screen-fixture",
+    "serving": ("kimi-agentx-archived-frontend-timing", "kimi-agentx-stock-prefill-fixture",
+                "kimi-agentx-store-get-fixture", "kimi-stock-prefill-screen-fixture",
                 "kimi-device-forward-fixture", "kimi-store-destination-fixture",
                 "kimi-prefill-queue-gates-fixture", "kimi-store-exposed-wait",
                 "kimi-causal-store-clocks-fixture", "kimi-prefill-store-load-timing-fixture",
@@ -295,7 +296,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-store-rank-holdout.json", "kimi-store-exposed-wait.json", "kimi-prefill-queue-gates-fixture.json",
         "kimi-prefill-store-load-timing-fixture.json", "kimi-causal-store-clocks-fixture.json",
         "kimi-store-destination-fixture.json", "kimi-device-forward-fixture.json", "kimi-stock-prefill-screen-fixture.json",
-        "kimi-agentx-stock-prefill-fixture.json", "kimi-agentx-store-get-fixture.json",
+        "kimi-agentx-stock-prefill-fixture.json", "kimi-agentx-store-get-fixture.json", "kimi-agentx-archived-frontend-timing.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
         "kimi-k31-ranked-native-forward-qualification.json", "kimi-k31-ranked-nixl-push-qualification.json",
         "kimi-k31-ranked-first-decode-validation.json",
@@ -817,6 +818,21 @@ def receipt_summary(path: Path) -> dict:
                        matchedNativeOutcomes=record["matchedNativeOutcomes"], rpcBoundariesChecked=record["rpcBoundariesChecked"],
                        counts=record["leanVerdict"]["details"]["timingByReuse"]["cacheHit"]["storeTransferTiming"],
                        windows=record["leanVerdict"]["details"]["stockPrefillScreen"])
+    if record.get("kind") == "kimi-agentx-archived-frontend-timing":
+        summary.update(sourceWorkflowRun=record["sourceWorkflowRun"], points=[{
+            "layout": point["layout"], "slurmJobId": point["slurmJobId"], "matchedFrontendOffers": point["matchedFrontendOffers"],
+            "windows": {label: {
+                "offers": window["offers"], "frontendTtftP90Ns": window["frontendTtftP90Ns"],
+                "clientTtftP90Ns": window["clientTtftP90Ns"], "target10PctNs": window["target10PctNs"],
+                "prefillReductionBasisPoints": window["fixedOfferStageCeilings"]["prefillDispatchToResultNs"]["minimumUniformReduction"]["basisPoints"],
+                "ttftAfterRemovingEachStageNs": {stage: data["afterRemovingStage"]["optimisticP90Ns"]
+                                                 for stage, data in window["fixedOfferStageCeilings"].items()},
+                "prefillCeilingsByClientCacheReport": {cohort: {
+                    "offers": data["eligibleOffers"], "crossings": data["afterRemovingStage"]["additionalCrossings"],
+                    "crossingsRequired": data["targetCrossingsRequired"],
+                } for cohort, data in window["prefillCeilingsByClientCacheReport"].items()},
+            } for label, window in point["windows"].items()},
+        } for point in record["points"]])
     if record.get("kind") == "dynamo-admission-expiry-cpu":
         summary.update(scope=record["measurementScope"], upstreamQueueSha=record["publicMainQueueBlobSha"],
                        upstreamUnitTests=record["upstreamUnitTests"],

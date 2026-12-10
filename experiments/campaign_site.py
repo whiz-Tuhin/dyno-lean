@@ -2146,6 +2146,21 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{transfer['completeOffers']} of {transfer['offers']} scripted offers had all-rank "
                                            "return evidence · live read exposure unresolved"),
                                 **recorded_receipt(agentx_get_receipt)})
+    agentx_archive_receipt = "kimi-agentx-archived-frontend-timing.json"
+    agentx_archive = read(campaign_dashboard.RESULTS / agentx_archive_receipt)
+    if agentx_archive.get("outcome") == "observed_latency_and_fixed_stage_ceilings":
+        for point in agentx_archive["points"]:
+            full = point["windows"]["fullRun"]
+            opening = point["windows"]["opening"]
+            reuse = opening["prefillCeilingsByClientCacheReport"]["reportedReuse"]
+            hardware_checks.append({"title": f"Kimi GB300 AgentX prefill latency in {point['layout']}",
+                                    "state": "CHECKED", "jobId": point["slurmJobId"],
+                                    "collection": "Archived stock run with matched client and Dynamo frontend traces",
+                                    "status": (f"{full['offers']:,} measured offers · whole-run client p90 "
+                                               f"{full['clientTtftP90Ns'] / 1e9:.2f} s · reported-reuse prefill ceiling crosses "
+                                               f"{reuse['afterRemovingStage']['additionalCrossings']}/"
+                                               f"{reuse['targetCrossingsRequired']} needed in the opening window"),
+                                    **recorded_receipt(agentx_archive_receipt)})
     store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
     store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
     windows = store_ceiling.get("windows", [])

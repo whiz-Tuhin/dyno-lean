@@ -1,0 +1,641 @@
+{
+  "kind": "kimi-agentx-archived-frontend-timing",
+  "measurementScope": "archived GB300 AgentX, one stock run at each topology",
+  "outcome": "observed_latency_and_fixed_stage_ceilings",
+  "points": [
+    {
+      "concurrency": 56,
+      "layout": "1P3D",
+      "matchedFrontendOffers": 10130,
+      "slurmJobId": "45687",
+      "sources": {
+        "clientRecordsSha256": "c96dba5e54715dc13f852a92a522083726acef58f780bc09526eb6e043db749a",
+        "clientSummarySha256": "584a94a2dbb9532e2e35c82c5a64cd201917a28134aa18438e73b27429be013b",
+        "frontendLogSha256": "c3f60cdacd5d4c9c036b6655e15ccf242d9556be3e0b4e2bbd7d944c92aead15",
+        "jobSha256": "c5423edbfd9d24013f7fd653f3b7d7905829ce008e777f4f2fdce531c1b563b4"
+      },
+      "warmupOffers": 619,
+      "windows": {
+        "following": {
+          "clientTtftP90Ns": 792442421,
+          "fixedOfferStageCeilings": {
+            "afterPrefillResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 3,
+                "capNs": 124978000,
+                "optimisticP90Ns": 710137000
+              },
+              "eligibleOffers": 225,
+              "leanInputSha256": "46cd44a38c6e931f3368a30c433fb4868a54c5709ba16be2395d974cb04bdc8a",
+              "observedStageP90Ns": 97596000,
+              "targetCrossingsRequired": 3
+            },
+            "beforePrefillDispatchNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 2,
+                "capNs": 136033000,
+                "optimisticP90Ns": 741115000
+              },
+              "eligibleOffers": 225,
+              "leanInputSha256": "6bfa24596e95357aa74e234ab6bdfb1e5ceac06b25d1819acb52e0756a3a8c77",
+              "observedStageP90Ns": 95225000,
+              "targetCrossingsRequired": 3
+            },
+            "prefillDispatchToResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 25,
+                "capNs": 1417286000,
+                "optimisticP90Ns": 185876000
+              },
+              "eligibleOffers": 225,
+              "leanInputSha256": "7039ebcc2ba52a7ccc08b480c7931e82c26217f7e31d95a7fc16f4a7c1127b77",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 3,
+                  "capNs": 162420975,
+                  "optimisticP90Ns": 712073429
+                },
+                "basisPoints": 1146,
+                "belowInputSha256": "c3900a78cbfb61de8dfcd9ff3c9779a0e243b679845d4b90571a97eb14da387a",
+                "belowThreshold": {
+                  "additionalCrossings": 2,
+                  "capNs": 162279247,
+                  "optimisticP90Ns": 712142483
+                },
+                "thresholdInputSha256": "216c7f762aa149cbe11c8618f4c686ca7ab5bd9cc3fc95f083c14e858f55c138"
+              },
+              "observedStageP90Ns": 651456000,
+              "targetCrossingsRequired": 3
+            }
+          },
+          "frontendTtftP90Ns": 791210000,
+          "offers": 225,
+          "prefillCeilingsByClientCacheReport": {
+            "noReportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 6,
+                "capNs": 1247611000,
+                "optimisticP90Ns": 669960000
+              },
+              "eligibleOffers": 19,
+              "leanInputSha256": "77eacb971d5a259a2ba708c0ff3ed6bb4b362f7156242adb0f2fd0be3cbf0aa2",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 3,
+                  "capNs": 349830124,
+                  "optimisticP90Ns": 712077321
+                },
+                "basisPoints": 2804,
+                "belowInputSha256": "72255ada241c759dea0bac25cb264d3c7474dff770469ca24d236add6b72bfe6",
+                "belowThreshold": {
+                  "additionalCrossings": 2,
+                  "capNs": 349705363,
+                  "optimisticP90Ns": 712171131
+                },
+                "thresholdInputSha256": "0263ef1c3d80090f3d732580f42c1c0f08b1b37f795b693d6b5208f80fb76bb4"
+              },
+              "targetCrossingsRequired": 3
+            },
+            "reportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 19,
+                "capNs": 1417286000,
+                "optimisticP90Ns": 205011000
+              },
+              "eligibleOffers": 206,
+              "leanInputSha256": "62426877b9273c82b83ac701826fe432bc75517dbff1191035dd73450ab8c740",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 3,
+                  "capNs": 162420975,
+                  "optimisticP90Ns": 712073429
+                },
+                "basisPoints": 1146,
+                "belowInputSha256": "157a7841784275bf0ba1cbc19f89730324d1c230d687b13906a755ba8aa2e898",
+                "belowThreshold": {
+                  "additionalCrossings": 2,
+                  "capNs": 162279247,
+                  "optimisticP90Ns": 712142483
+                },
+                "thresholdInputSha256": "2936a61d1af9c0cd4448001afc0fbeeccf1985d1e236e77056c1fcb3118d515a"
+              },
+              "targetCrossingsRequired": 3
+            }
+          },
+          "target10PctNs": 712089000
+        },
+        "fullRun": {
+          "clientTtftP90Ns": 1707824401,
+          "fixedOfferStageCeilings": {
+            "afterPrefillResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 324,
+                "capNs": 907744000,
+                "optimisticP90Ns": 1472767000
+              },
+              "eligibleOffers": 9511,
+              "leanInputSha256": "c75054869c7501f98923ad6e20c3b62ff21015dbba4541428255db3c9704713f",
+              "observedStageP90Ns": 247869000,
+              "targetCrossingsRequired": 268
+            },
+            "beforePrefillDispatchNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 310,
+                "capNs": 1080382000,
+                "optimisticP90Ns": 1485667000
+              },
+              "eligibleOffers": 9511,
+              "leanInputSha256": "b8204342138394a870598679ce92f28d7dcf72a28c56c5adc0d173ba23c8c754",
+              "observedStageP90Ns": 296510000,
+              "targetCrossingsRequired": 268
+            },
+            "prefillDispatchToResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 1219,
+                "capNs": 20798791000,
+                "optimisticP90Ns": 536554000
+              },
+              "eligibleOffers": 9511,
+              "leanInputSha256": "e7bcb858e2b7941180782096b9956a89e4b9c9fd75d31d0867f73b4f2d8d48fe",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 268,
+                  "capNs": 3496276767,
+                  "optimisticP90Ns": 1533927786
+                },
+                "basisPoints": 1681,
+                "belowInputSha256": "3f6854394ff938a8c3247a5f15a04d01a61144298566e8d3e6ad6c0722f9f2fa",
+                "belowThreshold": {
+                  "additionalCrossings": 267,
+                  "capNs": 3494196888,
+                  "optimisticP90Ns": 1534085824
+                },
+                "thresholdInputSha256": "df4c28fafff1c001b192ce2aa98bbb675a11f4dd8ebf8046d1d888386045fa4f"
+              },
+              "observedStageP90Ns": 1333892000,
+              "targetCrossingsRequired": 268
+            }
+          },
+          "frontendTtftP90Ns": 1704520000,
+          "offers": 9511,
+          "prefillCeilingsByClientCacheReport": {
+            "noReportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 220,
+                "capNs": 20607437000,
+                "optimisticP90Ns": 1561230000
+              },
+              "eligibleOffers": 1035,
+              "leanInputSha256": "cc2dc91db0bcb20e490111f8e817ee80f06d48f2be6c24565b387d884f4d6716",
+              "targetCrossingsRequired": 268
+            },
+            "reportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 999,
+                "capNs": 20798791000,
+                "optimisticP90Ns": 734250000
+              },
+              "eligibleOffers": 8476,
+              "leanInputSha256": "7914692ae5f7138c2333304819d40c389c950f0b9c0a9d476dd88a31fdeee6e7",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 268,
+                  "capNs": 4513337647,
+                  "optimisticP90Ns": 1534055069
+                },
+                "basisPoints": 2170,
+                "belowInputSha256": "5687af9b1f96b0fc3aee89a116f75e3bc3ab41e4be7d290f93d43fe555b65f4b",
+                "belowThreshold": {
+                  "additionalCrossings": 266,
+                  "capNs": 4511257767,
+                  "optimisticP90Ns": 1534114211
+                },
+                "thresholdInputSha256": "fa2be17fc10c8acbb3c410042c3e4b77652a27ccd6e53bc8bab988b7db2b04ea"
+              },
+              "targetCrossingsRequired": 268
+            }
+          },
+          "target10PctNs": 1534068000
+        },
+        "opening": {
+          "clientTtftP90Ns": 4936658535,
+          "fixedOfferStageCeilings": {
+            "afterPrefillResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 0,
+                "capNs": 84801000,
+                "optimisticP90Ns": 4897996000
+              },
+              "eligibleOffers": 32,
+              "leanInputSha256": "7c9bff4f6f46414624cd090334ba4e479b48b46a15e63a08db73fbeb74ea3ec0",
+              "observedStageP90Ns": 74953000,
+              "targetCrossingsRequired": 1
+            },
+            "beforePrefillDispatchNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 0,
+                "capNs": 103037000,
+                "optimisticP90Ns": 4914653000
+              },
+              "eligibleOffers": 32,
+              "leanInputSha256": "352971fd7f2b1d2617eb2ffd6cf1380e5442536c1b27d861eb7a6f03c4199c40",
+              "observedStageP90Ns": 84057000,
+              "targetCrossingsRequired": 1
+            },
+            "prefillDispatchToResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 4,
+                "capNs": 7855743000,
+                "optimisticP90Ns": 140306000
+              },
+              "eligibleOffers": 32,
+              "leanInputSha256": "972caf04ab380238959ce532b796b26d9293d6ed221a7834dcd2a645c295fa85",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 1,
+                  "capNs": 795001191,
+                  "optimisticP90Ns": 4441789366
+                },
+                "basisPoints": 1012,
+                "belowInputSha256": "59165d37cb1d668346019adfedb69aa5c17abfb9097680c0544ce3918ec751ea",
+                "belowThreshold": {
+                  "additionalCrossings": 0,
+                  "capNs": 794215617,
+                  "optimisticP90Ns": 4442277094
+                },
+                "thresholdInputSha256": "2165158c6ad0ee76a29f70a121d7587f2d34d3425df2c972e2400ba0b2a6b89d"
+              },
+              "observedStageP90Ns": 4877279000,
+              "targetCrossingsRequired": 1
+            }
+          },
+          "frontendTtftP90Ns": 4935370000,
+          "offers": 32,
+          "prefillCeilingsByClientCacheReport": {
+            "noReportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 4,
+                "capNs": 7855743000,
+                "optimisticP90Ns": 1958160000
+              },
+              "eligibleOffers": 14,
+              "leanInputSha256": "87943aa4743eb9af008b35da012899eb1a92cba88571bc45005eb813ef0f466e",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 1,
+                  "capNs": 795001191,
+                  "optimisticP90Ns": 4441789366
+                },
+                "basisPoints": 1012,
+                "belowInputSha256": "226326aba295da6a8731c385c6199b7f46c63587e57ab2b4b7e589cafa530620",
+                "belowThreshold": {
+                  "additionalCrossings": 0,
+                  "capNs": 794215617,
+                  "optimisticP90Ns": 4442277094
+                },
+                "thresholdInputSha256": "6b19decef1c4cf9c8e2ffff31dfe2803c1f30005839ff4acb5226348181cd161"
+              },
+              "targetCrossingsRequired": 1
+            },
+            "reportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 0,
+                "capNs": 4099955000,
+                "optimisticP90Ns": 4935370000
+              },
+              "eligibleOffers": 18,
+              "leanInputSha256": "2023b811c2a00400a0280e5c6ca70773ae1d026be31033f0eb3dfc747126b737",
+              "targetCrossingsRequired": 1
+            }
+          },
+          "target10PctNs": 4441833000
+        }
+      }
+    },
+    {
+      "concurrency": 56,
+      "layout": "1P5D",
+      "matchedFrontendOffers": 10501,
+      "slurmJobId": "45722",
+      "sources": {
+        "clientRecordsSha256": "b522e738481a6687b6752589c06b13cc18877113b179453c16710bbe44e3f9f2",
+        "clientSummarySha256": "9a1724647575ce4c1c94f6f7b208b63c6cc4916885c6a23d35ae96156228ec25",
+        "frontendLogSha256": "61d8ed9c6d027aad3426b3065389812dc0646842966d12c213b4020cc847235a",
+        "jobSha256": "f2787c11d3cf713df16c87ad6668e33cb07994fd792e93801961207b609f9d2c"
+      },
+      "warmupOffers": 619,
+      "windows": {
+        "following": {
+          "clientTtftP90Ns": 836120353,
+          "fixedOfferStageCeilings": {
+            "afterPrefillResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 4,
+                "capNs": 141962000,
+                "optimisticP90Ns": 781114000
+              },
+              "eligibleOffers": 230,
+              "leanInputSha256": "de232eed14e9a1dc9801a3280fdaf656ef487af73bf2d64865640b56ad8f1963",
+              "observedStageP90Ns": 90651000,
+              "targetCrossingsRequired": 7
+            },
+            "beforePrefillDispatchNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 3,
+                "capNs": 144262000,
+                "optimisticP90Ns": 784276000
+              },
+              "eligibleOffers": 230,
+              "leanInputSha256": "ed63be48b216bcddcb8205507463b414ecf9192d6e7266ddb22913d823422456",
+              "observedStageP90Ns": 102623000,
+              "targetCrossingsRequired": 7
+            },
+            "prefillDispatchToResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 30,
+                "capNs": 1303715000,
+                "optimisticP90Ns": 185023000
+              },
+              "eligibleOffers": 230,
+              "leanInputSha256": "ecce795e2e00a5eb0c01f70834fa7e5efab11422f12e0c9442f2847f0f93ad66",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 7,
+                  "capNs": 151622054,
+                  "optimisticP90Ns": 750983695
+                },
+                "basisPoints": 1163,
+                "belowInputSha256": "442c9fb5b799e7c6f6dd5d2e525d0ac7989cdededfdf853c3232c2e3e928809f",
+                "belowThreshold": {
+                  "additionalCrossings": 6,
+                  "capNs": 151491683,
+                  "optimisticP90Ns": 751055489
+                },
+                "thresholdInputSha256": "8c30a203b9c2654a707179865caf0ff6cd710694efcbf71096ae5c6df88c5e7a"
+              },
+              "observedStageP90Ns": 717939000,
+              "targetCrossingsRequired": 7
+            }
+          },
+          "frontendTtftP90Ns": 834480000,
+          "offers": 230,
+          "prefillCeilingsByClientCacheReport": {
+            "noReportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 7,
+                "capNs": 1099305000,
+                "optimisticP90Ns": 743850000
+              },
+              "eligibleOffers": 19,
+              "leanInputSha256": "b302baf32f76eed97c3ed7a6c56c9c98e5fbbc06690321339ce66ae9af1c98b3",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 7,
+                  "capNs": 436314154,
+                  "optimisticP90Ns": 751015846
+                },
+                "basisPoints": 3969,
+                "belowInputSha256": "1479ba3433e0ba73c2424669c303dac7855f3ea9588e2e1835d610b0194d61f3",
+                "belowThreshold": {
+                  "additionalCrossings": 6,
+                  "capNs": 436204224,
+                  "optimisticP90Ns": 751125776
+                },
+                "thresholdInputSha256": "e48d82c1bd372d343d0c41d98217cf978b522e5a70d9bd86b11ed2ac6da07cbd"
+              },
+              "targetCrossingsRequired": 7
+            },
+            "reportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 23,
+                "capNs": 1303715000,
+                "optimisticP90Ns": 196557000
+              },
+              "eligibleOffers": 211,
+              "leanInputSha256": "5fe7da042fc36ecba18ab04edcf0df636a42e46812652156382efc2bb6dcbfc3",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 7,
+                  "capNs": 153186512,
+                  "optimisticP90Ns": 751016215
+                },
+                "basisPoints": 1175,
+                "belowInputSha256": "d33c580207f7157ada4acb4c3f567366ca721478029fb2ea0d72e6bde0ba6fc6",
+                "belowThreshold": {
+                  "additionalCrossings": 6,
+                  "capNs": 153056141,
+                  "optimisticP90Ns": 751087402
+                },
+                "thresholdInputSha256": "fc11fe51cad84f799ee1e59b11f58ffb8f325d930351c80fb794aef5695f6ee1"
+              },
+              "targetCrossingsRequired": 7
+            }
+          },
+          "target10PctNs": 751032000
+        },
+        "fullRun": {
+          "clientTtftP90Ns": 1773539209,
+          "fixedOfferStageCeilings": {
+            "afterPrefillResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 262,
+                "capNs": 502922000,
+                "optimisticP90Ns": 1553858000
+              },
+              "eligibleOffers": 9882,
+              "leanInputSha256": "6079e4ceb316dd8244346c2ab5bd4dbdb9704ac3d225b7e20973e52537c57106",
+              "observedStageP90Ns": 242019000,
+              "targetCrossingsRequired": 239
+            },
+            "beforePrefillDispatchNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 283,
+                "capNs": 1468560000,
+                "optimisticP90Ns": 1538983000
+              },
+              "eligibleOffers": 9882,
+              "leanInputSha256": "9c73f1d5c95ef333f51e9dcf9b827e7d39c301b705663c0790e357866d6b65f7",
+              "observedStageP90Ns": 302460000,
+              "targetCrossingsRequired": 239
+            },
+            "prefillDispatchToResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 1225,
+                "capNs": 21569111000,
+                "optimisticP90Ns": 538633000
+              },
+              "eligibleOffers": 9882,
+              "leanInputSha256": "2d70a1a3d4b297ab41af4684f199a618faf209a5c4d69d3113c7e2281551094d",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 239,
+                  "capNs": 3459685404,
+                  "optimisticP90Ns": 1593178330
+                },
+                "basisPoints": 1604,
+                "belowInputSha256": "234048ea62a142d7200773b1e2555987ee33f608f15ad620b9da758e55e498ec",
+                "belowThreshold": {
+                  "additionalCrossings": 238,
+                  "capNs": 3457528493,
+                  "optimisticP90Ns": 1593234248
+                },
+                "thresholdInputSha256": "1dd4c464d94174478531134be08634c3d8e43f5d30cfa5946c28d66d7c6815fd"
+              },
+              "observedStageP90Ns": 1404655000,
+              "targetCrossingsRequired": 239
+            }
+          },
+          "frontendTtftP90Ns": 1770200000,
+          "offers": 9882,
+          "prefillCeilingsByClientCacheReport": {
+            "noReportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 186,
+                "capNs": 21412673000,
+                "optimisticP90Ns": 1636100000
+              },
+              "eligibleOffers": 1059,
+              "leanInputSha256": "24ab09b6eec0a47846385f644219f5294baced639118f0d5d5a88d013e027b5c",
+              "targetCrossingsRequired": 239
+            },
+            "reportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 1039,
+                "capNs": 21569111000,
+                "optimisticP90Ns": 718762000
+              },
+              "eligibleOffers": 8823,
+              "leanInputSha256": "24de73348e57a72e0ae96581b1ce0f5a159d3fe13d9f6de31f97a1c246aead85",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 239,
+                  "capNs": 4014011557,
+                  "optimisticP90Ns": 1593117641
+                },
+                "basisPoints": 1861,
+                "belowInputSha256": "a258fab9f6fadda301f5b76c45cb07e8849b997627498696114aeac5d2088fd6",
+                "belowThreshold": {
+                  "additionalCrossings": 238,
+                  "capNs": 4011854646,
+                  "optimisticP90Ns": 1593184052
+                },
+                "thresholdInputSha256": "c4cd69f8200a4b7ca7f886b615802134a970e7de4117d19f9a23810a189ab549"
+              },
+              "targetCrossingsRequired": 239
+            }
+          },
+          "target10PctNs": 1593180000
+        },
+        "opening": {
+          "clientTtftP90Ns": 4852289399,
+          "fixedOfferStageCeilings": {
+            "afterPrefillResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 0,
+                "capNs": 92880000,
+                "optimisticP90Ns": 4806549000
+              },
+              "eligibleOffers": 33,
+              "leanInputSha256": "aed17956ce40f9f14be4a210c2b31fb9f118c283eb9e51069ac7cec575f5eadd",
+              "observedStageP90Ns": 69417000,
+              "targetCrossingsRequired": 2
+            },
+            "beforePrefillDispatchNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 0,
+                "capNs": 104852000,
+                "optimisticP90Ns": 4817496000
+              },
+              "eligibleOffers": 33,
+              "leanInputSha256": "ef0ad96d8eae1cdf4549e681232fb32f31a729992446f0c0f4c133fcdaf4c0c4",
+              "observedStageP90Ns": 73733000,
+              "targetCrossingsRequired": 2
+            },
+            "prefillDispatchToResultNs": {
+              "afterRemovingStage": {
+                "additionalCrossings": 5,
+                "capNs": 8229268000,
+                "optimisticP90Ns": 143238000
+              },
+              "eligibleOffers": 33,
+              "leanInputSha256": "29ac9afb7edb01fbf11de4a7c646156eb70b7c346022e1981c992395d25eeddc",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 2,
+                  "capNs": 836916555,
+                  "optimisticP90Ns": 4365779630
+                },
+                "basisPoints": 1017,
+                "belowInputSha256": "80a82cd373c523b9d1de0ab97b6a5e8772aac56619d93bbb0a90bdfdae5cb8a5",
+                "belowThreshold": {
+                  "additionalCrossings": 1,
+                  "capNs": 836093628,
+                  "optimisticP90Ns": 4366256916
+                },
+                "thresholdInputSha256": "9e333f69e195264f84eff9229596006a93502996d26a8a3a922cd4e823b58464"
+              },
+              "observedStageP90Ns": 4772865000,
+              "targetCrossingsRequired": 2
+            }
+          },
+          "frontendTtftP90Ns": 4851180000,
+          "offers": 33,
+          "prefillCeilingsByClientCacheReport": {
+            "noReportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 4,
+                "capNs": 8229268000,
+                "optimisticP90Ns": 1554100000
+              },
+              "eligibleOffers": 14,
+              "leanInputSha256": "6c8fa27833cf4c03c0fe2c209f540e444fa97e010fc52801a274a530ab4be907",
+              "minimumUniformReduction": {
+                "atThreshold": {
+                  "additionalCrossings": 2,
+                  "capNs": 1791511643,
+                  "optimisticP90Ns": 4365755616
+                },
+                "basisPoints": 2177,
+                "belowInputSha256": "f9dd58a987b6d83509b1263d438c17b7fed0e1f2e98214b683d8a9f393481d50",
+                "belowThreshold": {
+                  "additionalCrossings": 1,
+                  "capNs": 1790688716,
+                  "optimisticP90Ns": 4366300698
+                },
+                "thresholdInputSha256": "e793393150941e322e19c6c1c3472d1e44b4941e2cedda277b1849dcba8bb9dd"
+              },
+              "targetCrossingsRequired": 2
+            },
+            "reportedReuse": {
+              "afterRemovingStage": {
+                "additionalCrossings": 1,
+                "capNs": 4469746000,
+                "optimisticP90Ns": 4851180000
+              },
+              "eligibleOffers": 19,
+              "leanInputSha256": "18901cfd0f3bd99c22d5c288180980e855ef4948b3e60f224c9012b970efffd0",
+              "targetCrossingsRequired": 2
+            }
+          },
+          "target10PctNs": 4366062000
+        }
+      }
+    }
+  ],
+  "schemaVersion": 1,
+  "sourceWorkflowRun": "43673516330",
+  "windowsSinceClientProfilingStartSeconds": {
+    "following": [
+      20,
+      120
+    ],
+    "fullRun": [
+      0,
+      3600
+    ],
+    "opening": [
+      0,
+      20
+    ]
+  }
+}

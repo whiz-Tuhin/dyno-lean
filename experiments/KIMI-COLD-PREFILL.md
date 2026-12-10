@@ -259,6 +259,28 @@ The stock Dynamo frontend can emit the request ID, client `X-Request-ID` and pre
 
 Four scripted offers on the exact vLLM scheduler preserved the stock lookup results, receive transitions and prefill finalization. Lean reproduced both arrival-window calculations. A stale result left its window inconclusive, and a modified scheduler file failed the staging check. Interpret the stock screen as a bound on removing the **observed asynchronous prefill pending interval** with fixed stock placement. A ceiling that clears both windows calls for rank-level attribution before testing residency. One that misses rules out that direct interval removal as a route to the target under the fixed conditions. The fixture uses scripted arrivals and clocks. The live identity join, overhead, latency and goodput still need a loaded GB300 allocation. [AgentX scheduler fixture](results/kimi-agentx-stock-prefill-fixture.json)
 
+#### What the archived GB300 runs tell us
+
+The two InferenceX c56 stock runs have **19,393 measured requests** across Slurm jobs `45687` and `45722`. Every measured request and every warmup request matched an independent Dynamo frontend arrival by the AIPerf `X-Request-ID`. The checker requires one frontend context and process, successful prefill and decode routes to the workers in the request's final report, and agreement on prompt and completion token counts. It rejects archives with errors or incomplete request coverage. A fresh run should keep an independent client attempt journal so a connection failure before Dynamo can be counted too. [Checked archive receipt](results/kimi-agentx-archived-frontend-timing.json) · [Historical run identities](</home/tkhare/Inference/submissions-context/tasks/benchmarks/agentx/STATUS.md:209>) · [AIPerf request record fields](https://docs.nvidia.com/aiperf/v0.13.0/tutorials/metrics-analysis/working-with-profile-export-files)
+
+```text
+Dynamo request received → prefill worker selected → prefill route completes → frontend reports first token
+      before dispatch          dispatch-to-result interval         after prefill result
+```
+
+The clocks only need to agree within the frontend process. AIPerf timestamps select the cohorts since the start of profiling. They also give an independent client TTFT, which stays separate from the frontend-only calculation.
+
+| Layout | Requests in 0–20 s / 20–120 s | Whole-run client TTFT p90 | Uniform prefill interval reduction needed for 10% lower frontend TTFT p90 in 0–20 s / 20–120 s / whole run |
+| --- | ---: | ---: | ---: |
+| 1P3D | 32 / 225 | 1.708 s | 10.12% / 11.46% / 16.81% |
+| 1P5D | 33 / 230 | 1.774 s | 10.17% / 11.63% / 16.04% |
+
+Even removing the entire observed interval after the prefill result reduced opening p90 by only **0.76%** at 1P3D and **0.92%** at 1P5D in the fixed-offer replay. Whole-run ceilings for the same change were **13.60%** and **12.22%**.
+
+In the opening window, only shortening prefill for requests that reported cache reuse yields **0 of 1** and **1 of 2** required crossings, even after granting those requests their entire prefill interval. Shortening prefill only for the 14 requests per layout that reported no reuse reaches the target at **10.12%** for 1P3D and **21.77%** for 1P5D. Over the full hour, the zero-reuse cohort alone falls short in both layouts. The client cache counter gives a way to stratify the archive. It does not identify the cache tier or guarantee a native miss.
+
+For the opening tail, first validate those zero-reuse records on the native scheduler and measure whether they wait for admission, compete for batch capacity, or are slow during prefill. Then test the specific cause on matched load. For whole-run p90, measure the exposed Mooncake read interval and the post-prefill handoff separately. The dispatch-to-result interval includes worker queueing, GPU compute, and transport. Lean subtracts an assumed reduction from each original request and re-sorts the cohort. It checks that the reported percentage reaches the target and that the preceding basis point falls short. The replay holds observed arrivals, placements and other durations fixed. [Reproduction command and calculation](audit_kimi_agentx_frontend.py)
+
 #### Read timing in the AgentX image
 
 The same AgentX pin supports an optional read observer for the Mooncake worker. It measures the host interval around exactly one native `batch_get_into_multi_buffers` call on each worker, sampling the end before status logging and emitting it only after the native code has validated every result. An empty load supplies a zero-length marker for ranks that did not need any keys. Failed, malformed or split-batch reads leave that rank without a qualified return. The observer records the worker coordinates and the native attempt ID.
