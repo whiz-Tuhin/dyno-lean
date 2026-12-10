@@ -13,6 +13,7 @@
     "metrics.types.ttft_metric": "c7387399f5bcef3e2be6b066756dee0fcface22d6d1211817ed0f3986bfaad3c",
     "records.inference_result_parser": "21a00e0f005bf907f289d544c6002985719dd083544227aa485d26122a540ca3"
   },
+  "optedInTokenIdsBoundToFirstContent": true,
   "reasoningFirstContentNs": 80,
   "schemaVersion": 1,
   "usageAndRoleOnlyFramesSkipped": true,

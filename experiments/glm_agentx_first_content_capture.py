@@ -38,10 +38,13 @@ def request_fields(payload):
         count = len(stop)
     else:
         count = None
-    return {"bodySha256": sha256(payload).hexdigest(), "stopSequences": count}
+    extension = value.get("nvext")
+    fields = extension.get("extra_fields") if isinstance(extension, dict) else None
+    return {"bodySha256": sha256(payload).hexdigest(), "stopSequences": count,
+            "completionTokenIdsRequested": isinstance(fields, list) and "completion_token_ids" in fields}
 
 
-def first_chat_frame(endpoint, raw_responses, first):
+def first_chat_frame(endpoint, raw_responses, first, *, with_token_ids=False):
     matches = []
     for response in raw_responses:
         if response.perf_ns != first.perf_ns:
@@ -55,7 +58,13 @@ def first_chat_frame(endpoint, raw_responses, first):
     frame = matches[0]
     digest = sha256(json.dumps(frame, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
     choice = frame["choices"][0]
-    return {"matchingFrames": 1, "chatObjectSha256": digest, "wireLogprobs": bool(choice.get("logprobs"))}
+    matched = {"matchingFrames": 1, "chatObjectSha256": digest, "wireLogprobs": bool(choice.get("logprobs"))}
+    extension = frame.get("nvext")
+    ids = extension.get("completion_token_ids") if isinstance(extension, dict) else None
+    if with_token_ids and len(frame["choices"]) == 1 and isinstance(ids, list) and ids and all(
+            type(token) is int and 0 <= token < 2**32 for token in ids):
+        matched["firstContentTokenIds"] = ids
+    return matched
 
 
 def observe(method, endpoint_cls, ttft_metric, ttfo_metric, missing_metric, emit):
@@ -76,24 +85,33 @@ def observe(method, endpoint_cls, ttft_metric, ttfo_metric, missing_metric, emit
             ttfo = ttfo_metric._parse_record(None, result, {})
         except missing_metric:
             ttfo = None
+        fields = request_fields(info.payload_bytes)
         emit({"requestId": info.x_request_id, "ttftNs": ttft, "ttfoNs": ttfo,
               "firstContentKind": type(first.data).__name__,
-              **request_fields(info.payload_bytes), **first_chat_frame(self.endpoint, raw_responses or (), first)})
+              **fields, **first_chat_frame(self.endpoint, raw_responses or (), first,
+                                           with_token_ids=fields.get("completionTokenIdsRequested", False))})
         return result
 
     return parse
 
 
-def install(output, job_id):
+def pinned_modules():
     from importlib import import_module
 
-    from aiperf.common.exceptions import NoMetricValue
-
-    if version("agentx-harness") != "1.0.14" or not job_id.isascii() or not job_id.isdecimal():
-        raise ValueError("first-content capture needs the pinned AgentX harness and a numeric Slurm job ID")
+    if version("agentx-harness") != "1.0.14":
+        raise ValueError("first-content capture needs the pinned AgentX harness")
     modules = {name: import_module(f"aiperf.{name}") for name in SOURCE_HASHES}
     if any(sha256(Path(module.__file__).read_bytes()).hexdigest() != SOURCE_HASHES[name] for name, module in modules.items()):
         raise ValueError("the installed AgentX metric or response parser differs from the pinned source")
+    return modules
+
+
+def install(output, job_id):
+    from aiperf.common.exceptions import NoMetricValue
+
+    if not job_id.isascii() or not job_id.isdecimal():
+        raise ValueError("first-content capture needs a numeric Slurm job ID")
+    modules = pinned_modules()
     output = Path(output)
     output.mkdir(mode=0o700, parents=True, exist_ok=True)
     prefix = f"{job_id}-{socket.gethostname()}-{time_ns()}"

@@ -1,0 +1,75 @@
+{
+  "alternativeCases": {
+    "idLogprobs": {
+      "framesWithTokenIds": 0,
+      "sameProjectedStream": true
+    },
+    "idMode": {
+      "framesWithTokenIds": 0,
+      "sameProjectedStream": true
+    }
+  },
+  "client": {
+    "diagnosticFirstContentIds": [
+      8
+    ],
+    "matchedFirstContentInBothCases": true
+  },
+  "firstDiagnosticIds": [
+    8
+  ],
+  "fixtureTokenIds": [
+    8,
+    12,
+    8,
+    14
+  ],
+  "kind": "glm-c640-dynamo-frontend-wire-qualification",
+  "leanVerdict": {
+    "details": {
+      "frames": 4,
+      "tokens": 4
+    },
+    "reason": "frontend_wire_projection_and_tokens_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "measurementScope": "Published x86 Dynamo frontend, TCP, pinned AgentX parser, and deterministic CPU backend",
+  "mutationControls": {
+    "changedContent": "frontend_wire_projection_or_token_mismatch",
+    "droppedRepeatedId": "frontend_wire_projection_or_token_mismatch"
+  },
+  "nativeLibrarySha256": "d10e67f1c6a412459311601bcd13f08a64e806a7825625e9efaf04bca3ebb5d1",
+  "publicWheelSha256": {
+    "publishedRuntimeArm64": "0b7dfb76001dc48102d68613b8c3a79b69cb49a4435cdc779778481b0075ced2",
+    "python": "5a22a97f5d35851799c91b15e9ead0f3039f26d4a72d7871d77a7dd0b339aa46",
+    "runtimeX86": "c878e4030dd914a97cc9028c0a747f553173490551b7caae8bf8dc843b0d1f73"
+  },
+  "rawSseSha256ByCase": {
+    "extensions": "46c88125a8b29eb1842af2f014f645d51ab30117d88d7c662a1e331cc8502079",
+    "idLogprobs": "949b56c2fabd2f4c94856a9b521fe7d538654869fc6357653f1a4bfe8a1b1afe",
+    "idMode": "68f32805c73945196af2f6f1f8f724b2b8fd266e0b0ff8977615389a5c4ebb5a",
+    "stock": "1a106e209aeeb8e3bd49ab11f51db8386abb63024f82d67724d8a6291a00cf25"
+  },
+  "schemaVersion": 1,
+  "stockFramesWithTokenIds": 0,
+  "tokenIdsByFrame": [
+    [
+      8
+    ],
+    [
+      12
+    ],
+    [
+      8
+    ],
+    [
+      14
+    ]
+  ],
+  "versions": {
+    "ai-dynamo": "1.7.0.dev20261030",
+    "ai-dynamo-runtime": "1.7.0.dev20261030"
+  }
+}

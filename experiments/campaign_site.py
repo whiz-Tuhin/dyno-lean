@@ -1393,6 +1393,14 @@ def snapshot(state: Path) -> dict:
                                                f"{client_details['offers']:,} archived offers · pinned client observer qualified"),
                                     "state": "CHECKED", "collection": "Lean archive replay and pinned client fixture",
                                     **recorded_receipt(client_content_receipt)})
+        frontend_wire_receipt = "glm-c640-frontend-wire-qualification.json"
+        frontend_wire = read(campaign_dashboard.RESULTS / frontend_wire_receipt)
+        if (frontend_wire.get("leanVerdict", {}).get("reason") == "frontend_wire_projection_and_tokens_checked" and
+                frontend_wire.get("client", {}).get("matchedFirstContentInBothCases") is True):
+            hardware_checks.append({"title": "GLM-5.3 frontend token ID diagnostic",
+                                    "status": "Archived-version x86 frontend exposed IDs on diagnostic SSE chunks · Lean checked stock content parity · ARM64 smoke pending",
+                                    "state": "CHECKED", "collection": "Native frontend and AgentX CPU fixture",
+                                    **recorded_receipt(frontend_wire_receipt)})
         if glm_probe.get("reason") == "prefill_pool_timing_checked":
             hardware_checks.append({"title": "GLM-5.3 prefill KV trace qualification",
                                     "status": "CPU fixture with pinned pool methods · live GLM trace pending",

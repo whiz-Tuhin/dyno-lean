@@ -162,6 +162,19 @@ def checkServingTraceTail (input : Json) : Verdict :=
       else
         ⟨.accepted, "serving_trace_tail_checked", details, none⟩
 
+def checkFrontendWireTokens (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.WireFrame × List ServingTraceTail.WireFrame × List Nat) := do
+    header input "frontend-wire-tokens"
+    return (← field input "stock", ← field input "diagnostic", ← field input "expectedTokenIds")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (stock, diagnostic, expected) =>
+    if ServingTraceTail.checkedWireTokens stock diagnostic expected then
+      ⟨.accepted, "frontend_wire_projection_and_tokens_checked",
+        [("frames", toJson stock.length), ("tokens", toJson expected.length)], none⟩
+    else
+      ⟨.rejected, "frontend_wire_projection_or_token_mismatch", [], none⟩
+
 def checkServingFirstToken (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.FirstTokenOffer × Nat) := do
     header input "serving-first-token"

@@ -47,6 +47,10 @@ def reconcile_client(records, offers, sends, job):
             continue
         if digest != sends[request][1]:
             raise ValueError("the parsed AgentX body differs from the body sent by HTTP")
+        if row.get("firstContentTokenIds"):
+            if row.get("completionTokenIdsRequested") is not True or row["matchingFrames"] != 1:
+                raise ValueError("first-content token IDs lack an opted-in body and a unique frame")
+            counts["matchedDiagnosticTokens"] += 1
         if type(stop) is int and stop >= 0:
             counts["boundStopShape"] += 1
             counts["withStopSequence"] += int(stop > 0)

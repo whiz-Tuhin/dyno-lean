@@ -47,6 +47,16 @@ private def percentile (p : Nat) (sorted : List Nat) : Option Nat :=
 private def p90 (values : List Nat) : Option Nat :=
   percentile 90 values.mergeSort
 
+structure WireFrame where
+  response : Json
+  tokenIds : Option (List Nat) := none
+  deriving FromJson
+
+def checkedWireTokens (stock diagnostic : List WireFrame) (expected : List Nat) : Bool :=
+  !expected.isEmpty && !stock.isEmpty && stock.all (·.tokenIds.isNone) &&
+    stock.map (·.response) == diagnostic.map (·.response) &&
+    diagnostic.flatMap (fun frame => frame.tokenIds.getD []) == expected
+
 /-- Clock bounds use a common origin at the client offer and include calibration error. -/
 structure TokenObservation where
   offerId : String

@@ -26,20 +26,24 @@ async def qualify():
     reader.process_valid_record = Parser.process_valid_record.__get__(reader)
     reader._extract_spec_decode_acceptance = Parser._extract_spec_decode_acceptance
 
-    def frame(delta, timestamp):
+    def frame(delta, timestamp, *, token_ids=None):
         value = {"object": "chat.completion.chunk", "choices": [{"index": 0, "delta": delta}]}
+        if token_ids is not None:
+            value["nvext"] = {"completion_token_ids": token_ids}
         return SSEMessage.parse("data: " + json.dumps(value), timestamp)
 
-    def request(name, *, duplicate=False, payload=True):
-        body = b'{"messages":[{"role":"user","content":"fixture input"}],"stop":["done"]}' if payload else None
-        reasoning = frame({"reasoning_content": "fixture reasoning"}, 180)
+    def request(name, *, duplicate=False, payload=True, opt_in=False):
+        body = {"messages": [{"role": "user", "content": "fixture input"}], "stop": ["done"]}
+        if opt_in:
+            body["nvext"] = {"extra_fields": ["completion_token_ids"]}
+        reasoning = frame({"reasoning_content": "fixture reasoning"}, 180, token_ids=[8])
         usage = SSEMessage.parse('data: {"object":"chat.completion.chunk","choices":[],"usage":'
                                  '{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}', 150)
         frames = [frame({"role": "assistant"}, 145), usage, reasoning]
         if duplicate:
             frames.append(reasoning)
         frames.append(frame({"content": "fixture output"}, 230))
-        return RequestRecord(request_info=RecordContext.model_construct(x_request_id=name, payload_bytes=body),
+        return RequestRecord(request_info=RecordContext.model_construct(x_request_id=name, payload_bytes=json_bytes(body) if payload else None),
                              model_name="glm-fixture", start_perf_ns=100, end_perf_ns=260, responses=frames)
 
     stock = await Parser.parse_request_record(reader, request("stock"))
@@ -47,19 +51,23 @@ async def qualify():
         install(directory, "48819")
         recorded = await Parser.parse_request_record(reader, request("recorded"))
         await Parser.parse_request_record(reader, request("two-identical-frames", duplicate=True, payload=False))
+        await Parser.parse_request_record(reader, request("token-diagnostic", opt_in=True))
         rows = {row["requestId"]: row for path in Path(directory).glob("*.jsonl") for line in path.read_bytes().splitlines()
                 if (row := json.loads(line))}
     first = rows["recorded"]
     ambiguous = rows["two-identical-frames"]
+    diagnostic = rows["token-diagnostic"]
     if (stock.has_error or stock.responses != recorded.responses or recorded.request.responses is not None or
             (first["ttftNs"], first["ttfoNs"], first["firstContentKind"]) != (80, 130, "ReasoningResponseData") or
             first["stopSequences"] != 1 or len(first["chatObjectSha256"]) != 64 or ambiguous["matchingFrames"] != 2 or
-            "bodySha256" in ambiguous or "chatObjectSha256" in ambiguous):
+            "bodySha256" in ambiguous or "chatObjectSha256" in ambiguous or
+            "firstContentTokenIds" in first or diagnostic.get("firstContentTokenIds") != [8]):
         raise ValueError("first-content observer did not preserve the native TTFT, TTFO, or frame ambiguity")
     offers = {request: {"clientTtftNs": 80, "clientTtfoNs": 130} for request in rows}
-    sends = {"recorded": (120, first["bodySha256"])}
+    sends = {"recorded": (120, first["bodySha256"]), "token-diagnostic": (120, diagnostic["bodySha256"])}
     result = reconcile_client(rows.values(), offers, sends, "48819")
-    if (result["matchedProfile"], result["boundStopShape"], result["withStopSequence"], result["oneMatchingFrame"]) != (2, 1, 1, 1):
+    if (result["matchedProfile"], result["boundStopShape"], result["withStopSequence"], result["oneMatchingFrame"],
+            result["matchedDiagnosticTokens"]) != (3, 2, 2, 2, 1):
         raise ValueError("the first-content journal did not bind its stop shape to the HTTP body")
     try:
         reconcile_client(rows.values(), offers, {"recorded": (120, "0" * 64)}, "48819")
@@ -72,6 +80,7 @@ async def qualify():
             "nativeParsedResponsesPreserved": True, "usageAndRoleOnlyFramesSkipped": True,
             "reasoningFirstContentNs": first["ttftNs"], "firstNonReasoningOutputNs": first["ttfoNs"],
             "wireStopShapeObserved": True, "mismatchedHttpBodyRejected": True,
+            "optedInTokenIdsBoundToFirstContent": True,
             "ambiguousFrameDigestWithheld": True, "missingPayloadDistinguished": True,
             "measurementScope": "Pinned AgentX parser and metric code on CPU with controlled SSE input"}
 
