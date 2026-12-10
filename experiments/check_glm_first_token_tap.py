@@ -13,6 +13,28 @@ from .glm_agentx_first_content_capture import KIND as CLIENT_KIND
 from .glm_fixed_offers import read_journals
 
 
+RECEIVE_STAGES = {"firstTokenReceivePosted": "postedNs", "firstTokenLocalComplete": "localCompleteNs",
+                  "firstTokenReceivePublished": "publishedNs", "firstTokenReceivePicked": "pickedNs"}
+RECEIVE_LOCAL_READY = "firstTokenLocalReady"
+
+
+def receive_stage_key(row):
+    return tuple(row[field] for field in ("scope", "pid", "processEpoch", "nativeId", "contextId", "clientId", "clock"))
+
+
+def joined_receive_stages(observed):
+    result = {}
+    for event, field in RECEIVE_STAGES.items():
+        rows = observed.get(event, ())
+        if not rows or (field != "localCompleteNs" and len(rows) != 1):
+            return None
+        # A locally complete receive may be observed again while another rank is pending.
+        result[field] = min(row["timestampNs"] for row in rows)
+    if rows := observed.get(RECEIVE_LOCAL_READY):
+        result["localReadyNs"] = min(row["timestampNs"] for row in rows)
+    return result
+
+
 def percentiles(values):
     values = sorted(values)
     return {f"p{p}Ns": values[(p * len(values) + 99) // 100 - 1] for p in (50, 90, 99)} if values else {}
@@ -124,6 +146,7 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
     handoffs = defaultdict(list)
     imports = defaultdict(list)
     sources = defaultdict(list)
+    receive_stages = defaultdict(lambda: defaultdict(list))
     inventory = Counter()
     positions = set()
     for row in events:
@@ -137,6 +160,9 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         if not event.startswith("firstToken"):
             continue
         inventory[event] += 1
+        if event in RECEIVE_STAGES or event == RECEIVE_LOCAL_READY:
+            receive_stages[receive_stage_key(row)][event].append(row)
+            continue
         if event == "firstTokenImport":
             imports[row["scope"], row["clientId"]].append(row)
             continue
@@ -188,6 +214,9 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
             if (client_token := bound_tokens.get(attempt["offerId"])) is not None:
                 chain = independent_chain(prefill, observed, sources, imported, attempt, client_token)
                 if chain is not None:
+                    if receive_stages and (stages := joined_receive_stages(
+                            receive_stages.get(receive_stage_key(imported), {}))) is not None:
+                        chain["receiveStages"] = stages
                     chains.append(chain)
 
     report = {"schemaVersion": 1, "kind": "glm-c640-first-token-host-observations", "slurmJobId": job,

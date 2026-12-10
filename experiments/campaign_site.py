@@ -45,7 +45,8 @@ from .collect_glm_rubin_base import (
     ENGINE_TRACKER as GLM_RUBIN_RELEASE_ENGINE, TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
 )
 from .collect_glm_frontend_arm64 import (
-    HANDOFF_LOAD_TRACKER as GLM_RUBIN_HANDOFF_LOAD, MODEL_TRACKER as GLM_RUBIN_MODEL_TOKEN,
+    HANDOFF_LOAD_TRACKER as GLM_RUBIN_HANDOFF_LOAD, HANDOFF_STAGES_TRACKER as GLM_RUBIN_HANDOFF_STAGES,
+    MODEL_TRACKER as GLM_RUBIN_MODEL_TOKEN,
     PAIR_TRACKER as GLM_RUBIN_MODEL_PAIR,
     TRACKER as GLM_FRONTEND_ARM64, collect as collect_glm_frontend_arm64,
 )
@@ -1654,10 +1655,13 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**pair, "title": "Rhea GLM OpenEngine sidecar comparison", "cluster": "rhea",
                                 "collection": tracker["collection"], "status": label,
                                 **recorded_receipt(f"{GLM_RUBIN_MODEL_PAIR}-{job_id}.json")})
-    if handoff := cluster_job(state, f"{GLM_RUBIN_HANDOFF_LOAD}.json"):
+    for name, title in ((GLM_RUBIN_HANDOFF_LOAD, "Rhea GLM first-token handoff at two loads"),
+                        (GLM_RUBIN_HANDOFF_STAGES, "Rhea GLM receive and scheduler timing on warmed traffic")):
+        if not (handoff := cluster_job(state, f"{name}.json")):
+            continue
         job_id = handoff["jobId"]
-        tracker = read(state / f"{GLM_RUBIN_HANDOFF_LOAD}.json")
-        path = state / GLM_RUBIN_HANDOFF_LOAD / job_id / "result.json"
+        tracker = read(state / f"{name}.json")
+        path = state / name / job_id / "result.json"
         label = f"Slurm {job_id} {handoff['state'].lower()} · serial and four-request bursts on one Rubin tray"
         if (tracker["collection"] == "checked" and path.is_file()
                 and hashlib.sha256(path.read_bytes()).hexdigest() == tracker.get("resultSha256")):
@@ -1667,14 +1671,22 @@ def snapshot(state: Path) -> dict:
             label = f"{result['status']} · Lean joined {joined}/{total} first-token paths"
             if not result["exactCompletionParity"]:
                 label += " · completion parity failed"
+            if name == GLM_RUBIN_HANDOFF_STAGES:
+                complete = sum(block["leanVerdict"]["details"].get("receiveStageOffers", 0) for block in result["blocks"])
+                label += f" · {complete}/{total} complete receive-stage traces"
+                if tracker.get("requireLocalReady"):
+                    ready = sum(block["leanVerdict"]["details"].get("localReadyStageOffers", 0) for block in result["blocks"])
+                    label += f" · {ready}/{total} observed before rank consensus"
+                if result.get("focalCompletionParity"):
+                    label += " · focal output matched"
             if joined == total and all(block["httpLoadConfirmed"] for block in result["blocks"]):
                 for mode in ("serial", "burst"):
                     p90s = [b["leanVerdict"]["details"]["decodeReceiveToImportP90Ns"] / 1e6
                              for b in result["blocks"] if b["mode"] == mode]
                     label += f" · {mode} receive-to-import p90 {min(p90s):.2f}–{max(p90s):.2f} ms"
-        hardware_checks.append({**handoff, "title": "Rhea GLM first-token handoff at two loads",
+        hardware_checks.append({**handoff, "title": title,
                                 "collection": tracker["collection"], "status": label,
-                                **recorded_receipt(f"{GLM_RUBIN_HANDOFF_LOAD}-{job_id}.json")})
+                                **recorded_receipt(f"{name}-{job_id}.json")})
     loaded_packet = "glm-c640-first-token-sidecar-packet.json"
     recipe = read(campaign_dashboard.RESULTS / loaded_packet)
     if recipe.get("status") == "recipe_schema_checked":
@@ -3673,6 +3685,8 @@ def main() -> None:
         if (args.state / f"{GLM_RUBIN_HANDOFF_LOAD}.json").is_file():
             collectors += (("GLM first-token handoff under load",
                             partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_LOAD)),)
+        if (args.state / f"{GLM_RUBIN_HANDOFF_STAGES}.json").is_file():
+            collectors += (("GLM warmed receive stages", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_STAGES)),)
         if (args.state / f"{GLM_OPENENGINE_ARM64}.json").is_file():
             collectors += (("GLM matched OpenEngine sidecar build", collect_glm_openengine_arm64),)
         if (args.state / f"{COHORT_FIRST_TOKEN}.json").is_file():

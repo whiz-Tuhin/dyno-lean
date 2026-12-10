@@ -115,7 +115,7 @@ def start_collector(stack, stage, output, env, port):
             "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://127.0.0.1:{port}", "OTEL_BSP_SCHEDULE_DELAY": "250"}
 
 
-def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=None):
+def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=None, receive_stages=False):
     job = os.environ["SLURM_JOB_ID"]
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected a Slurm allocation")
@@ -132,6 +132,8 @@ def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=No
     engine_env = dict(env, PYTHONPATH=f"{stage}/overlay-packet/bootstrap:{env['PYTHONPATH']}",
                       DYNO_LEAN_GLM_FIRST_TOKEN="1", DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE="1",
                       DYNO_LEAN_GLM_TRACE_SCOPE="glm-c640")
+    if receive_stages:
+        engine_env["DYNO_LEAN_GLM_RECEIVE_STAGES"] = "1"
     ports = {service: free_port() for service in ("prefill", "decode", "frontend", "prefill-metrics", "decode-metrics", "otel")}
     if len(set(ports.values())) != len(ports):
         raise RuntimeError("selected duplicate local ports")

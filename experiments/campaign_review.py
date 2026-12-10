@@ -201,7 +201,7 @@ def hardware_in_flight(state: Path) -> dict:
                  "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build",
                  "kvcr-journal-arm64", "kvcr-serving-arm64-preflight", "kvcr-engine-calibration", "vera-rubin-agentx-primer-budget",
                  "glm-rubin-model-token-smoke", "glm-rubin-model-token-pair", "glm-rubin-handoff-load",
-                 "glm-openengine-arm64", SCALA_K3_RESIDENCY):
+                 "glm-rubin-handoff-stages", "glm-openengine-arm64", SCALA_K3_RESIDENCY):
         groups[name] = [name]
     groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
     groups[collect_glm_nixl_native_drain.PEER_TRACKER] = [collect_glm_nixl_native_drain.PEER_TRACKER]
@@ -435,6 +435,7 @@ def review_inputs(state: Path) -> list[Path]:
                     "gb300-sglang-graph-padding-pair-*.json", "gb300-sglang-compact-serving-pair-*.json",
                     "scala-rubin-copy-*.json", "scala-k3-residency-*.json", "glm-rubin-model-token-smoke-*.json",
                     "glm-openengine-arm64-*.json", "glm-rubin-model-token-pair-*.json", "glm-rubin-handoff-load-*.json",
+                    "glm-rubin-handoff-stages-*.json",
                     "gb300-cohort-readiness-step-audit-*.json", "gb300-cohort-wait-headroom-*.json", "kvcr-journal-arm64-*.json",
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
@@ -469,6 +470,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.CONSUMER_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / collect_glm_nixl_native_drain.CONSUMER_REPEAT_TRACKER).glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "glm-rubin-handoff-load").glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / "glm-rubin-handoff-stages").glob("*/result.json"))[-3:])
     hardware.extend(path for path in sorted((state / "scala-rubin-copy").glob("*/result.json"))[-3:]
                     if not (tracked / "results" / f"scala-rubin-copy-{path.parent.name}.json").is_file())
     hardware.extend(path for path in sorted((state / "scala-k3-residency").glob("*/result.json"))[-3:]
@@ -621,9 +623,12 @@ def receipt_summary(path: Path) -> dict:
                        exactResponseAndTokenParity=record["exactResponseAndTokenParity"],
                        arms={arm: {"status": result["status"], "provenance": result.get("nativeFirstTokenProvenance", {})}
                              for arm, result in record["armResults"].items()})
-    if record.get("kind") == "glm-rubin-handoff-load":
+    if record.get("kind") in ("glm-rubin-handoff-load", "glm-rubin-handoff-stages"):
         summary.update(scope=record["scope"], exactCompletionParity=record["exactCompletionParity"],
                        blocks=record["blocks"])
+        if record["kind"] == "glm-rubin-handoff-stages":
+            summary.update(focalCompletionParity=record["focalCompletionParity"],
+                           warmupLoadConfirmed=record["warmupLoadConfirmed"])
     if record.get("kind") == "glm-c640-first-token-sidecar-packet":
         summary.update(scope=record["scope"], sidecarPair=record["sidecarPair"], allocation=record["allocation"],
                        archivedSlurmJobId=record["archivedSlurmJobId"], sidecarByPhase=record["sidecarByPhase"],

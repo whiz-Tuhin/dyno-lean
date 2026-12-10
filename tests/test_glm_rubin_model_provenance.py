@@ -164,6 +164,32 @@ class ModelProvenanceTest(unittest.TestCase):
             self.assertEqual(verdict["hostTrace"]["chainLeanVerdict"]["details"]["joinedOffers"], 1)
             self.assertEqual(native_provenance(directory, record, 9)["status"], "rejected")
 
+            for row in events:
+                row["timestampNs"] *= 10
+            stages = [dict(event(name, i, "decode", 2, tick, "native"), nativeId=9)
+                      for i, (name, tick) in enumerate((("ReceivePosted", 51), ("LocalReady", 53), ("LocalComplete", 54),
+                                                        ("LocalComplete", 55), ("ReceivePublished", 62),
+                                                        ("ReceivePicked", 64)), start=5)]
+            events[3]["nativeId"] = 9
+
+            def checked_stages():
+                tape.write_text("".join(MARKER + json.dumps(row) + "\n" for row in (*events, *stages)))
+                record["traceArtifacts"][TRACE_FILES[1]] = sha256(tape.read_bytes()).hexdigest()
+                return native_provenance(directory, record, 8)
+
+            expanded = checked_stages()["hostTrace"]["chainLeanVerdict"]["details"]
+            self.assertEqual(expanded["receiveStageOffers"], 1)
+            self.assertEqual(expanded["postToLocalCompletionP90Ns"], 3)
+            self.assertEqual(expanded["localReadyStageOffers"], 1)
+            self.assertEqual(expanded["postToLocalReadyP90Ns"], 2)
+            self.assertEqual(expanded["localReadyToSuccessfulWaitP90Ns"], 1)
+            self.assertEqual(expanded["publicationToSchedulerPickupP90Ns"], 2)
+            stages[-1]["pid"] = 10
+            self.assertNotIn("receiveStageOffers", checked_stages()["hostTrace"]["chainLeanVerdict"]["details"])
+            stages[-1]["pid"] = 2
+            stages[-1]["timestampNs"] = 61
+            self.assertEqual(checked_stages()["status"], "rejected")
+
             doc["resourceSpans"][-1]["scopeSpans"][0]["spans"][2]["spanId"] = "9" * 16
             native_trace.write_text(json.dumps(doc) + "\n")
             with self.assertRaisesRegex(ValueError, "trace artifacts changed"):

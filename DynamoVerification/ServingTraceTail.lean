@@ -57,6 +57,19 @@ def checkedWireTokens (stock diagnostic : List WireFrame) (expected : List Nat) 
     stock.map (·.response) == diagnostic.map (·.response) &&
     diagnostic.flatMap (fun frame => frame.tokenIds.getD []) == expected
 
+structure ReceiveStages where
+  postedNs : Nat
+  localCompleteNs : Nat
+  publishedNs : Nat
+  pickedNs : Nat
+  localReadyNs : Option Nat := none
+  deriving FromJson
+
+def ReceiveStages.valid (row : ReceiveStages) (received imported : Nat) : Bool :=
+  received ≤ row.postedNs && row.postedNs ≤ row.localCompleteNs &&
+    row.localCompleteNs ≤ row.publishedNs && row.publishedNs ≤ row.pickedNs && row.pickedNs ≤ imported &&
+    row.localReadyNs.all (fun ready => row.postedNs ≤ ready && ready ≤ row.localCompleteNs)
+
 /-- The prefill and decode durations are measured on separate, internally bound clocks. -/
 structure FirstTokenChain where
   offerId : String
@@ -74,6 +87,7 @@ structure FirstTokenChain where
   decodeImportNs : Nat
   engineResultNs : Nat
   rpcYieldNs : Nat
+  receiveStages : Option ReceiveStages := none
   deriving FromJson
 
 def FirstTokenChain.valid (row : FirstTokenChain) : Bool :=
@@ -83,7 +97,14 @@ def FirstTokenChain.valid (row : FirstTokenChain) : Bool :=
     row.tokenIds.head?.any (fun token => row.tokenIds.all (· == token)) &&
     0 < row.prefillResultNs && row.prefillResultNs ≤ row.prefillHandoffNs &&
     0 < row.decodeReceiveNs && row.decodeReceiveNs ≤ row.decodeImportNs &&
-    row.decodeImportNs ≤ row.engineResultNs && row.engineResultNs ≤ row.rpcYieldNs
+    row.decodeImportNs ≤ row.engineResultNs && row.engineResultNs ≤ row.rpcYieldNs &&
+    row.receiveStages.all (·.valid row.decodeReceiveNs row.decodeImportNs)
+
+theorem splitReceiveStages {received posted localReady published picked imported : Nat}
+    (a : received ≤ posted) (b : posted ≤ localReady) (c : localReady ≤ published)
+    (d : published ≤ picked) (e : picked ≤ imported) :
+    (posted - received) + (localReady - posted) + (published - localReady) +
+      (picked - published) + (imported - picked) = imported - received := by omega
 
 /-- Splitting the decoder-local delay does not double-count its elapsed time. -/
 theorem splitImportToRpc {imported result yielded : Nat}
@@ -91,11 +112,24 @@ theorem splitImportToRpc {imported result yielded : Nat}
     (result - imported) + (yielded - result) = yielded - imported := by omega
 
 def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json) :=
+  let observed := rows.filterMap fun row => row.receiveStages.map fun stage => (row, stage)
+  let observedLocalReady := observed.filterMap fun (_, stage) => stage.localReadyNs.map fun ready => (stage, ready)
   [("joinedOffers", toJson rows.length),
    ("prefillResultToHandoffP90Ns", toJson (p90 (rows.map fun r => r.prefillHandoffNs - r.prefillResultNs))),
    ("decodeReceiveToImportP90Ns", toJson (p90 (rows.map fun r => r.decodeImportNs - r.decodeReceiveNs))),
    ("decodeImportToResultP90Ns", toJson (p90 (rows.map fun r => r.engineResultNs - r.decodeImportNs))),
-   ("engineResultToRpcYieldP90Ns", toJson (p90 (rows.map fun r => r.rpcYieldNs - r.engineResultNs)))]
+   ("engineResultToRpcYieldP90Ns", toJson (p90 (rows.map fun r => r.rpcYieldNs - r.engineResultNs)))] ++
+    if observed.isEmpty then [] else
+    [("receiveStageOffers", toJson observed.length),
+     ("receiveToPostP90Ns", toJson (p90 (observed.map fun (r, s) => s.postedNs - r.decodeReceiveNs))),
+     ("postToLocalCompletionP90Ns", toJson (p90 (observed.map fun (_, s) => s.localCompleteNs - s.postedNs))),
+     ("localCompletionToPublicationP90Ns", toJson (p90 (observed.map fun (_, s) => s.publishedNs - s.localCompleteNs))),
+     ("publicationToSchedulerPickupP90Ns", toJson (p90 (observed.map fun (_, s) => s.pickedNs - s.publishedNs))),
+     ("schedulerPickupToImportP90Ns", toJson (p90 (observed.map fun (r, s) => r.decodeImportNs - s.pickedNs)))] ++
+      if observedLocalReady.isEmpty then [] else
+      [("localReadyStageOffers", toJson observedLocalReady.length),
+       ("postToLocalReadyP90Ns", toJson (p90 (observedLocalReady.map fun (s, ready) => ready - s.postedNs))),
+       ("localReadyToSuccessfulWaitP90Ns", toJson (p90 (observedLocalReady.map fun (s, ready) => s.localCompleteNs - ready)))]
 
 /-- Clock bounds use a common origin at the client offer and include calibration error. -/
 structure TokenObservation where

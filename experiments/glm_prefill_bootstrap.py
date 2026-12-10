@@ -93,6 +93,8 @@ class Overlay(MetaPathFinder):
 
 if FIRST_TOKEN:
     TRACE_MODULES["tensorrt_llm.executor.result"] = "tensorrt_llm/executor/result.py"
+    if os.environ.get("DYNO_LEAN_GLM_RECEIVE_STAGES") == "1":
+        TRACE_MODULES["tensorrt_llm._torch.disaggregation.transceiver"] = "tensorrt_llm/_torch/disaggregation/transceiver.py"
 
 
 if os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" or FIRST_TOKEN or OVERLAP_MODE is not None:

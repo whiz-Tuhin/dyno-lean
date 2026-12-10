@@ -14,6 +14,8 @@ EXECUTOR = "tensorrt_llm/_torch/pyexecutor/py_executor.py"
 ADAPTER = "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py"
 CONNECTOR = "tensorrt_llm/_torch/pyexecutor/connectors/kv_pool/__init__.py"
 GRPC = "tensorrt_llm/grpc/openengine/servicer.py"
+TRANSCEIVER = "tensorrt_llm/_torch/disaggregation/transceiver.py"
+TRANSCEIVER_SHA256 = "13e7e0212327f053b8bc394e0aab8af8a23f6fee04cc351a012ebf3fc2e2ee92"
 RESULT = "tensorrt_llm/executor/result.py"
 RESULT_SHA256 = "64d4636b914ade9bf04179125046b4628bfa391160112e59e61a01b859f87257"
 PROBE = "tensorrt_llm/dyno_lean_glm_prefill.py"
@@ -21,6 +23,7 @@ GRAPH_LAUNCH_PROBE = "tensorrt_llm/dyno_lean_glm_graph_launch_marker.py"
 MOVER = "kv_pool/mover/nixl.py"
 TRANSFER_ENV = "DYNO_LEAN_GLM_NATIVE_TRANSFERS"
 FIRST_TOKEN_ENV = "DYNO_LEAN_GLM_FIRST_TOKEN"
+RECEIVE_STAGES_ENV = "DYNO_LEAN_GLM_RECEIVE_STAGES"
 FIRST_TOKEN_DEPENDENCIES = {
     "streaming.py": "e5e76917cd633661420cabffc08d2a1c09c70ce74025e725c041c9716bef3c62",
     "formatting.py": "f963631b42ffd63b712498c57de43f9b59dfd723a0ff0eac8d7fe5d934b35715",
@@ -67,6 +70,23 @@ FIRST_TOKEN_GRPC_PATCHES = (
 )
 FIRST_TOKEN_EXECUTOR_PATCH = (IMPORT_TOKEN, IMPORT_TOKEN + "\n            if dyno_trace.FIRST_TOKEN:\n"
                                                           "                dyno_trace.first_token_imported(req, first_gen_tokens)")
+SCHEDULE_RECEIVES = "        completed_receives = self.disagg.completed_gen_receives(scheduled_batch)"
+RECEIVE_FETCH = "            fetches.fetch(extent, expected_write_bytes=paged_bytes + state_bytes)\n        except Exception:"
+RECEIVE_LOCAL_READY = "        local_completed, local_failed = self._collect_done(self._recv_sessions, self._recv_reqs)"
+RECEIVE_LOCAL = "            elif result == WaitResult.COMPLETED:\n                req = self._recv_reqs[rid]"
+RECEIVE_COMPLETE_STATE = "            req.state = LlmRequestState.DISAGG_GENERATION_TRANS_COMPLETE\n"
+RECEIVE_PUBLISHED = RECEIVE_COMPLETE_STATE + "            del self._recv_reqs[rid]"
+TRANSCEIVER_RECEIVE_PATCHES = (
+    ("from tensorrt_llm import logger\n", "from tensorrt_llm import logger\n" + TRACE_IMPORT),
+    (RECEIVE_FETCH, "            dyno_trace.first_token_receive_stage('firstTokenReceivePosted', req)\n" + RECEIVE_FETCH),
+    (RECEIVE_LOCAL_READY, RECEIVE_LOCAL_READY + "\n        if dyno_trace.RECEIVE_STAGES:\n"
+                          "            for rid in local_completed:\n"
+                          "                dyno_trace.first_token_receive_stage('firstTokenLocalReady', self._recv_reqs[rid])"),
+    (RECEIVE_LOCAL, RECEIVE_LOCAL + "\n                dyno_trace.first_token_receive_stage('firstTokenLocalComplete', req)"),
+    (RECEIVE_PUBLISHED, RECEIVE_COMPLETE_STATE + "            dyno_trace.first_token_receive_stage(\n"
+                                                "                'firstTokenReceivePublished', req)\n"
+                                                "            del self._recv_reqs[rid]"),
+)
 SLOT_WAIT = "                ready.synchronize()\n                t0 = time.monotonic()"
 POOL_READ = "                nbytes = self._read(grant, dst)"
 PEER_GROUP_START = "                t0 = time.monotonic()\n                if r == me:"
@@ -249,7 +269,8 @@ def mirror_package(source, destination, replacements):
             mirror_package(entry, target, under_entry)
 
 
-def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False, first_token=False):
+def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False, first_token=False,
+          receive_stages=False):
     source_hashes = dict(SOURCES)
     originals = {name: (source / name).read_bytes() for name in source_hashes}
     patches = dict(PATCHES)
@@ -265,6 +286,15 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
         source_hashes[RESULT] = RESULT_SHA256
         originals[RESULT] = (source / RESULT).read_bytes()
         patches[RESULT] = FIRST_TOKEN_RESULT_PATCHES
+    if receive_stages:
+        if not first_token:
+            raise ValueError("receive-stage capture requires first-token capture")
+        source_hashes[TRANSCEIVER] = TRANSCEIVER_SHA256
+        originals[TRANSCEIVER] = (source / TRANSCEIVER).read_bytes()
+        patches[TRANSCEIVER] = TRANSCEIVER_RECEIVE_PATCHES
+        patches[EXECUTOR] += ((SCHEDULE_RECEIVES, SCHEDULE_RECEIVES + "\n        if dyno_trace.RECEIVE_STAGES:\n"
+                             "            for req in completed_receives:\n"
+                             "                dyno_trace.first_token_receive_stage('firstTokenReceivePicked', req)"),)
     if mover is not None:
         source_hashes[MOVER] = MOVER_SHA256
         originals[MOVER] = mover.read_bytes()
@@ -303,8 +333,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--shadow-package", action="store_true", help="shadow an installed package without modifying it")
     parser.add_argument("--mover", type=Path, help="pinned stock NIXL source for transfer observation")
+    parser.add_argument("--receive-stages", action="store_true", help="trace decode receive through scheduler pickup")
     args = parser.parse_args()
-    print(json.dumps(stage(args.source, args.output, shadow_package=args.shadow_package, mover=args.mover), sort_keys=True))
+    print(json.dumps(stage(args.source, args.output, shadow_package=args.shadow_package, mover=args.mover,
+                           first_token=args.receive_stages, receive_stages=args.receive_stages), sort_keys=True))
 
 
 if __name__ == "__main__":

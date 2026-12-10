@@ -4,6 +4,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from http.client import HTTPConnection
+from functools import partial
 import json
 from pathlib import Path
 from threading import Barrier
@@ -16,6 +17,8 @@ from .qualify_glm_c640_frontend_wire import inspect_stream
 
 
 ORDERS = ("serial", "burst", "burst", "serial", "burst", "serial", "serial", "burst")
+WARMUP_ORDERS = ("serial", "burst", "burst", "serial")
+FOCAL_OUTPUT = "662ecbbb0b0443e2b0b2d68ca442d819a2a684db437e9d33d53e60763941f880"
 PROMPTS = (
     "Name one primary color.",
     "Name a color of a ripe banana.",
@@ -50,7 +53,7 @@ def output_identity(raw):
 
 
 def offer(port, job, directory, block, index, barrier):
-    key = f"b{block}-p{index}"
+    key = f"{block}-p{index}"
     identifier = f"glm-load-{job}-{key}"
     digest = sha256(identifier.encode()).hexdigest()
     request = json_bytes(body(PROMPTS[index]))
@@ -81,19 +84,46 @@ def offer(port, job, directory, block, index, barrier):
             "sseSha256": sha256(raw).hexdigest(), "sendNs": start, "firstContentNs": first, "terminalNs": end}
 
 
-def workload(port, job, directory):
+def capture_block(port, job, directory, name, mode):
+    workers = 1 if mode == "serial" else len(PROMPTS)
+    barrier = Barrier(workers)
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        rows = list(executor.map(lambda i: offer(port, job, directory, name, i, barrier), range(len(PROMPTS))))
+    return {"mode": mode, "offers": rows}
+
+
+def workload(port, job, directory, *, receive_stages=False):
     capture(port, job, "warmup", directory)
-    blocks = []
-    for block, mode in enumerate(ORDERS):
-        workers = 1 if mode == "serial" else len(PROMPTS)
-        barrier = Barrier(workers)
-        with ThreadPoolExecutor(max_workers=workers) as executor:
-            rows = list(executor.map(lambda index: offer(port, job, directory, block, index, barrier), range(len(PROMPTS))))
-        blocks.append({"mode": mode, "offers": rows})
-    return {"blocks": blocks}
+    record = {}
+    if receive_stages:
+        record["warmupBlocks"] = [capture_block(port, job, directory, f"warm-b{b}", mode)
+                                  for b, mode in enumerate(WARMUP_ORDERS)]
+    record["blocks"] = [capture_block(port, job, directory, f"b{b}", mode) for b, mode in enumerate(ORDERS)]
+    return record
 
 
-def verify(directory, expected_sidecar, lean):
+def checked_offer(directory, job, row, key, prompt):
+    identifier = f"glm-load-{job}-{key}"
+    trace_id = sha256(identifier.encode()).hexdigest()[:32]
+    raw = (directory / f"{key}.sse").read_bytes()
+    if ((row["key"], row["requestId"], row["traceId"]) != (key, identifier, trace_id)
+            or row["bodySha256"] != sha256(json_bytes(body(prompt))).hexdigest()
+            or row["sseSha256"] != sha256(raw).hexdigest()
+            or not row["sendNs"] < row["firstContentNs"] <= row["terminalNs"]):
+        raise ValueError("request, capture identity or client timing changed")
+    return output_identity(raw)
+
+
+def confirmed_load(intervals, mode):
+    intervals = sorted(intervals)
+    if len(intervals) != len(PROMPTS):
+        return False
+    if mode == "burst":
+        return max(start for start, _ in intervals) < min(end for _, end in intervals)
+    return all(end <= start for (_, end), (start, _) in zip(intervals, intervals[1:]))
+
+
+def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_local_ready=False):
     from .audit_glm_c640 import serving_spans, traces
     from .check_glm_first_token_tap import percentiles, summarize
     from .check_glm_prefill_trace import read_events
@@ -108,29 +138,45 @@ def verify(directory, expected_sidecar, lean):
     blocks = capture_record["arms"]["blocks"]
     if tuple(block["mode"] for block in blocks) != ORDERS:
         raise ValueError("the diagnostic needs both frozen load orders")
-    observed_ids = {row["requestId"]: {} for block in blocks for row in block["offers"]}
+    warmups = []
+    if receive_stages:
+        warmups = capture_record["arms"].get("warmupBlocks", ())
+        if (tuple(block["mode"] for block in warmups) != WARMUP_ORDERS
+                or any(len(block["offers"]) != len(PROMPTS) for block in warmups)
+                or max(row["terminalNs"] for block in warmups for row in block["offers"])
+                >= min(row["sendNs"] for row in blocks[0]["offers"])):
+            raise ValueError("measured traffic must follow both completed warmup shapes")
+    observed_ids = {row["requestId"]: {} for block in (*warmups, *blocks) for row in block["offers"]}
     groups, _ = traces(directory / TRACE_FILES[0], observed_ids)
+
+    warmup_load_confirmed = True
+    for index, block in enumerate(warmups):
+        intervals = []
+        for prompt, row in enumerate(block["offers"]):
+            checked_offer(directory, job, row, f"warm-b{index}-p{prompt}", PROMPTS[prompt])
+            spans, _ = serving_spans(groups.get(row["traceId"], {}))
+            if spans is not None and spans[0].identity == (row["requestId"],):
+                intervals.append((spans[0].start, spans[0].end))
+        warmup_load_confirmed &= confirmed_load(intervals, block["mode"])
     events = list(read_events((directory / TRACE_FILES[1],)))
     if not events:
         raise ValueError("no native first-token events were captured")
     results, reference = [], {}
-    parity = True
+    parity, focal_parity, length_and_finish = True, True, True
     for index, block in enumerate(blocks):
         attempts, tokens, latency, http_intervals = {}, {}, [], []
+        focal = None
         if len(block["offers"]) != len(PROMPTS):
             raise ValueError("missing diagnostic offers")
         for prompt, row in enumerate(block["offers"]):
             key = f"b{index}-p{prompt}"
-            identifier = f"glm-load-{job}-{key}"
-            trace_id = sha256(identifier.encode()).hexdigest()[:32]
-            raw = (directory / f"{key}.sse").read_bytes()
-            if ((row["key"], row["requestId"], row["traceId"]) != (key, identifier, trace_id)
-                    or row["bodySha256"] != sha256(json_bytes(body(PROMPTS[prompt]))).hexdigest()
-                    or row["sseSha256"] != sha256(raw).hexdigest()
-                    or not row["sendNs"] < row["firstContentNs"] <= row["terminalNs"]):
-                raise ValueError("request, capture identity or client timing changed")
-            identity, first = output_identity(raw)
+            identifier, trace_id = row["requestId"], row["traceId"]
+            identity, first = checked_offer(directory, job, row, key, PROMPTS[prompt])
             parity = parity and reference.setdefault(prompt, identity) == identity
+            if receive_stages:
+                length_and_finish &= identity["completionTokenCount"] == 8 and identity["finishReason"] == "length"
+                if prompt == 0:
+                    focal_parity &= identity["completionTokenSha256"] == FOCAL_OUTPUT
             latency.append(row["firstContentNs"] - row["sendNs"])
             spans, _ = serving_spans(groups.get(trace_id, {}))
             if spans is not None:
@@ -140,16 +186,33 @@ def verify(directory, expected_sidecar, lean):
                                                        "decodeSpanId": decode.span_id}
                     tokens[identifier] = first
                     http_intervals.append((http.start, http.end))
+                    if prompt == 0:
+                        focal = (trace_id, http.request, identifier)
         native = summarize(events, job, attempts=attempts, bound_tokens=tokens, lean=lean, allow_rejected=True)
-        intervals = sorted(http_intervals)
-        measured_load = len(intervals) == len(PROMPTS) and (
-            max(start for start, _ in intervals) < min(end for _, end in intervals) if block["mode"] == "burst"
-            else all(end <= start for (_, end), (start, _) in zip(intervals, intervals[1:])))
-        results.append({"mode": block["mode"], "clientFirstContentNs": percentiles(latency),
-                        "offeredRequests": len(latency), "httpLoadConfirmed": measured_load,
-                        "leanVerdict": native["chainLeanVerdict"]})
+        result = {"mode": block["mode"], "clientFirstContentNs": percentiles(latency),
+                  "offeredRequests": len(latency), "httpLoadConfirmed": confirmed_load(http_intervals, block["mode"]),
+                  "leanVerdict": native["chainLeanVerdict"]}
+        if receive_stages and focal is not None:
+            key, identifier = focal[:2], focal[2]
+            focal_native = summarize(events, job, attempts={key: attempts[key]}, bound_tokens={identifier: tokens[identifier]},
+                                     lean=lean, allow_rejected=True)
+            result["focalClientFirstContentNs"] = latency[0]
+            result["focalLeanVerdict"] = focal_native["chainLeanVerdict"]
+        results.append(result)
     complete = all(result["httpLoadConfirmed"] and result["leanVerdict"]["status"] == "accepted"
                    and result["leanVerdict"]["details"]["joinedOffers"] == len(PROMPTS) for result in results)
+    if receive_stages:
+        stage_coverage = all(result["leanVerdict"]["details"].get("receiveStageOffers") == len(PROMPTS)
+                             for result in results)
+        local_ready_coverage = all(result["leanVerdict"]["details"].get("localReadyStageOffers") == len(PROMPTS)
+                                   for result in results)
+        checked = (complete and stage_coverage and focal_parity and length_and_finish and warmup_load_confirmed
+                   and (local_ready_coverage or not require_local_ready))
+        return {"kind": "glm-rubin-handoff-stages", "slurmJobId": job, "exactCompletionParity": parity,
+                "focalCompletionParity": focal_parity, "allOffersMatchedLengthAndFinish": length_and_finish,
+                "status": "timing_checked" if checked else "inconclusive", "warmupBlocks": len(warmups),
+                "warmupLoadConfirmed": warmup_load_confirmed, "blocks": results,
+                "scope": "Warmed GLM-5.3 receive-stage timing at two client concurrency levels on one Rubin tray"}
     return {"kind": "glm-rubin-handoff-load", "slurmJobId": job, "exactCompletionParity": parity,
             "status": "checked" if parity and complete else "inconclusive", "blocks": results,
             "scope": "GLM-5.3 first-token timing by client concurrency on one four-GPU Rubin tray"}
@@ -163,9 +226,13 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sidecar-sha256")
     parser.add_argument("--lean", type=Path)
+    parser.add_argument("--receive-stages", action="store_true", help="warm both loads and require the receive-stage trace")
+    parser.add_argument("--require-local-ready", action="store_true", help="require an observation before rank consensus")
     args = parser.parse_args()
     if args.stage:
         run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
-            workload=workload)
+            workload=partial(workload, receive_stages=args.receive_stages), receive_stages=args.receive_stages)
     else:
-        args.output.write_bytes(json_bytes(verify(args.verify, args.sidecar_sha256, args.lean)))
+        args.output.write_bytes(json_bytes(verify(args.verify, args.sidecar_sha256, args.lean,
+                                                 receive_stages=args.receive_stages,
+                                                 require_local_ready=args.require_local_ready)))

@@ -35,6 +35,9 @@ export PYTHONPATH="/output/site:/input${PYTHONPATH:+:$PYTHONPATH}"
 if [[ $1 == handoff-load ]]; then
   exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output
 fi
+if [[ $1 == handoff-stages ]]; then
+  exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output --receive-stages
+fi
 test "$1" = smoke
 trace_args=()
 if [[ -x /input/otelcol-contrib ]]; then
