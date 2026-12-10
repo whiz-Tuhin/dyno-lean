@@ -75,11 +75,19 @@ def _clock_scope():
 FIRST_TOKEN_CLOCK = _clock_scope()
 
 
+def first_token_context_result(client_id, params):
+    tokens = params.first_gen_tokens or ()
+    if len(tokens) == 1:
+        emit("firstTokenContextResult", clientId=int(client_id), contextId=str(params.req_id),
+             tokenId=int(tokens[0]), clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns())
+
+
 def first_token_imported(req, tokens):
     if req.py_client_id is None or len(tokens) != 1 or not _in_sample(int(req.py_client_id)):
         return
     emit("firstTokenImport", clientId=int(req.py_client_id), nativeId=int(req.request_id),
-         tokenId=int(tokens[0]), clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns())
+         tokenId=int(tokens[0]), contextId=str(req.context_phase_params.req_id),
+         clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns())
 
 
 class FirstTokenRpc:
@@ -114,8 +122,10 @@ class FirstTokenRpc:
             members = list(values.list_value.values) if values is not None else []
             first = (int(members[0].number_value) if len(members) == 1 and
                      members[0].WhichOneof("kind") == "number_value" else None)
+            native_session = session.attributes_struct.fields.get("disagg_request_id")
+            native_id = native_session.string_value if native_session is not None else session.session_id
             emit("firstTokenHandoff", **self.keys, timestampNs=monotonic_ns(),
-                 tokenId=first, contextId=session.session_id)
+                 tokenId=first, contextId=session.session_id, nativeContextId=native_id)
             return
         if ((self.token_seen and self.text_seen) or not response.HasField("token") or
                 response.token.output_index != 0):
@@ -143,9 +153,11 @@ def first_token_rpc(request_id, client_id, trace_headers, params, *, received_at
     probe = FirstTokenRpc(request_id, client_id, traceparent, prefill)
     if not prefill:
         tokens = params.first_gen_tokens or []
+        native_id = params.disagg_request_id if params.disagg_request_id is not None else params.ctx_request_id
         emit("firstTokenHandoffReceive", **probe.keys, timestampNs=received_at,
              tokenId=int(tokens[0]) if len(tokens) == 1 else None,
-             contextId=str(params.ctx_request_id) if params.ctx_request_id is not None else None)
+             contextId=str(params.ctx_request_id) if params.ctx_request_id is not None else None,
+             nativeContextId=str(native_id) if native_id is not None else None)
     return probe
 
 

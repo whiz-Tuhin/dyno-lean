@@ -44,18 +44,33 @@ def request_fields(payload):
             "completionTokenIdsRequested": isinstance(fields, list) and "completion_token_ids" in fields}
 
 
+def metadata_frame(value):
+    if not isinstance(value, dict) or value.get("object") != "chat.completion.chunk":
+        return False
+    choices = value.get("choices")
+    if choices == []:
+        return bool(value.get("usage")) and not value.get("nvext")
+    if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+        return False
+    choice = choices[0]
+    delta = choice.get("delta")
+    return (choice.get("index") == 0 and isinstance(delta, dict) and set(delta) <= {"role", "content"}
+            and delta.get("role") == "assistant" and delta.get("content") in (None, "") and not choice.get("finish_reason")
+            and not choice.get("logprobs") and not value.get("nvext"))
+
+
 def first_chat_frame(endpoint, raw_responses, first, *, with_token_ids=False):
     matches = []
-    for response in raw_responses:
+    for index, response in enumerate(raw_responses):
         if response.perf_ns != first.perf_ns:
             continue
         value = response.get_json()
         if isinstance(value, dict) and endpoint._parse_json_response(response.perf_ns, value) == first:
-            matches.append(value)
+            matches.append((index, value))
     if len(matches) != 1:
         return {"matchingFrames": len(matches)}
     # Digest the same JSON object used by the native endpoint. No response strings are retained.
-    frame = matches[0]
+    index, frame = matches[0]
     digest = sha256(json.dumps(frame, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
     choice = frame["choices"][0]
     matched = {"matchingFrames": 1, "chatObjectSha256": digest, "wireLogprobs": bool(choice.get("logprobs"))}
@@ -64,6 +79,7 @@ def first_chat_frame(endpoint, raw_responses, first, *, with_token_ids=False):
     if with_token_ids and len(frame["choices"]) == 1 and isinstance(ids, list) and ids and all(
             type(token) is int and 0 <= token < 2**32 for token in ids):
         matched["firstContentTokenIds"] = ids
+        matched["priorFramesMetadataOnly"] = all(metadata_frame(response.get_json()) for response in raw_responses[:index])
     return matched
 
 

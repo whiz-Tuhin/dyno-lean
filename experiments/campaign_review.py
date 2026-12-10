@@ -906,7 +906,8 @@ def receipt_summary(path: Path) -> dict:
                        prefillStartupReadbacks=record["prefillStartupReadbacks"])
     if record.get("kind") == "glm-c640-first-token-provenance":
         summary.update(scope=record["measurementScope"], engineSourceReplay=record["engineSourceReplay"],
-                       archiveFirstTokenReplay=record["archive"]["leanVerdict"])
+                       archiveFirstTokenReplay=record["archive"]["leanVerdict"],
+                       independentlyBoundBackendAttempts=record["archive"].get("independentlyBoundBackendAttempts"))
     if record.get("firstTokenTracePhase") == "host-trace":
         summary.update(firstTokenTapFixture=record["firstTokenTapFixture"],
                        firstTokenOverlayManifestSha256=record["firstTokenOverlayManifestSha256"])

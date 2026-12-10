@@ -1,5 +1,6 @@
 {
   "ambiguousFrameDigestWithheld": true,
+  "earlierTokenOnlyFrameExcludedFromFirstPosition": true,
   "firstNonReasoningOutputNs": 130,
   "kind": "glm-agentx-first-content-qualification",
   "measurementScope": "Pinned AgentX parser and metric code on CPU with controlled SSE input",

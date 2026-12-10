@@ -25,11 +25,24 @@
     "formatting.py": "f963631b42ffd63b712498c57de43f9b59dfd723a0ff0eac8d7fe5d934b35715",
     "streaming.py": "e5e76917cd633661420cabffc08d2a1c09c70ce74025e725c041c9716bef3c62"
   },
-  "firstTokenOverlayManifestSha256": "3fedd68d07aa08857616185897e9a4567a8113900e34c2aa6a87964bfdc1af29",
+  "firstTokenOverlayManifestSha256": "631dd7182d4dc105e4a8ec75fef9d9e54d31853d5a6e104b0aecb3bfa629c806",
   "firstTokenTapFixture": {
+    "chainLeanVerdict": {
+      "details": {
+        "decodeImportToResultP90Ns": 1,
+        "engineResultToRpcYieldP90Ns": 1,
+        "joinedOffers": 1,
+        "prefillResultToHandoffP90Ns": 1
+      },
+      "reason": "serving_first_token_chain_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
     "decodeSamplesUseEngineClientId": true,
     "differentClockRejected": true,
     "events": [
+      "firstTokenContextResult",
       "firstTokenHandoff",
       "firstTokenHandoffReceive",
       "firstTokenImport",
@@ -40,7 +53,10 @@
     "sameTokenAcrossWireAndDecode": true,
     "scope": "Pinned Python formatter and real protobuf Struct with stand-in RPC messages and engine outputs",
     "stockChunksPreserved": true,
-    "twoTokenStopHoldsFirstChunk": true
+    "twoTokenStopHoldsFirstChunk": true,
+    "wrongBackendAttemptInconclusive": true,
+    "wrongClientTokenRejected": true,
+    "wrongContextInconclusive": true
   },
   "firstTokenTracePhase": "host-trace",
   "httpCaptureArms": [

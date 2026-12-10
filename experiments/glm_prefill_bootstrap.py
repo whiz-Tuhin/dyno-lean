@@ -91,6 +91,10 @@ class Overlay(MetaPathFinder):
         return spec
 
 
+if FIRST_TOKEN:
+    TRACE_MODULES["tensorrt_llm.executor.result"] = "tensorrt_llm/executor/result.py"
+
+
 if os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" or FIRST_TOKEN or OVERLAP_MODE is not None:
     # The TRT-LLM MPI launcher can forward role environment as literals. Compute the scope inside the worker.
     prefix = os.environ.get("DYNO_LEAN_GLM_TRACE_SCOPE", "glm-c640")

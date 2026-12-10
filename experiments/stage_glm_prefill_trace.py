@@ -14,6 +14,8 @@ EXECUTOR = "tensorrt_llm/_torch/pyexecutor/py_executor.py"
 ADAPTER = "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py"
 CONNECTOR = "tensorrt_llm/_torch/pyexecutor/connectors/kv_pool/__init__.py"
 GRPC = "tensorrt_llm/grpc/openengine/servicer.py"
+RESULT = "tensorrt_llm/executor/result.py"
+RESULT_SHA256 = "64d4636b914ade9bf04179125046b4628bfa391160112e59e61a01b859f87257"
 PROBE = "tensorrt_llm/dyno_lean_glm_prefill.py"
 GRAPH_LAUNCH_PROBE = "tensorrt_llm/dyno_lean_glm_graph_launch_marker.py"
 MOVER = "kv_pool/mover/nixl.py"
@@ -47,6 +49,13 @@ RPC_SUBMIT = "        try:\n            result_handle = self._llm.generate_async
 RPC_FORMAT = "                responses = _format_result(result, format_state)"
 RPC_YIELD = "                    watchdog.pending()\n                    yield resp\n                    watchdog.delivered()"
 IMPORT_TOKEN = "            _import_first_gen_tokens(req, beam_width)"
+CONTEXT_RESULT = '                # Use `replace` to preserve things like `mrope_position_ids_handle` and'
+FIRST_TOKEN_RESULT_PATCHES = (
+    ("from ..logger import logger\n", "from ..logger import logger\n" + TRACE_IMPORT),
+    (CONTEXT_RESULT, "                if dyno_trace.FIRST_TOKEN and remote_tail_start is None:\n"
+                     "                    dyno_trace.first_token_context_result(self.id, context_phase_params)\n"
+                     + CONTEXT_RESULT),
+)
 FIRST_TOKEN_GRPC_PATCHES = (
     (RPC_SUBMIT, "        received_at = dyno_trace.monotonic_ns() if dyno_trace.FIRST_TOKEN else None\n" + RPC_SUBMIT),
     (RPC, RPC + "\n        first_token = (dyno_trace.first_token_rpc(\n"
@@ -229,6 +238,9 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
             raise ValueError("first-token capture requires the pinned OpenEngine streaming and handoff sources")
         patches[GRPC] += FIRST_TOKEN_GRPC_PATCHES
         patches[EXECUTOR] += (FIRST_TOKEN_EXECUTOR_PATCH,)
+        source_hashes[RESULT] = RESULT_SHA256
+        originals[RESULT] = (source / RESULT).read_bytes()
+        patches[RESULT] = FIRST_TOKEN_RESULT_PATCHES
     if mover is not None:
         source_hashes[MOVER] = MOVER_SHA256
         originals[MOVER] = mover.read_bytes()

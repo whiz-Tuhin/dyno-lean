@@ -12,6 +12,7 @@
     },
     "configSha256": "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99",
     "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
+    "independentlyBoundBackendAttempts": 92178,
     "leanVerdict": {
       "details": {
         "afterImportCrossings": 0,

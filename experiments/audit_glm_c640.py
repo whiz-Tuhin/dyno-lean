@@ -203,7 +203,7 @@ def prefill_placement(group, endpoint_hosts):
     return (worker, dispatch.identity[1], dispatch.identity[0] != node, admission.end - admission.start), "joined"
 
 
-def correlate(groups, outcomes, endpoint_hosts, *, attempts=None):
+def correlate(groups, outcomes, endpoint_hosts, *, attempts=None, first_token_attempts=None):
     links = defaultdict(list)
     for trace_id, group in groups.items():
         for http in group.get("http", ()):
@@ -221,6 +221,12 @@ def correlate(groups, outcomes, endpoint_hosts, *, attempts=None):
             trace_id, group = matches[0]
             row["stages"], reason = joined(group, row)
             reasons[reason] += 1
+            if row["stages"] is not None and first_token_attempts is not None:
+                request = next(iter(group["http"])).request
+                prefill = next(iter(group[("engine.generate", "prefill")]))
+                decode = next(iter(group[("engine.generate", "decode")]))
+                first_token_attempts[trace_id, request] = {"offerId": key, "prefillSpanId": prefill.span_id,
+                                                          "decodeSpanId": decode.span_id}
             if row["stages"] is not None and endpoint_hosts:
                 placement, status = prefill_placement(group, endpoint_hosts)
                 placement_reasons[status] += 1

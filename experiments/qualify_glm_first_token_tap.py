@@ -15,8 +15,9 @@ from unittest.mock import patch
 
 from google.protobuf import struct_pb2
 
+from .audit_glm_c640 import Span, correlate
 from .check_glm_first_token_tap import summarize
-from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, GRPC, PROBE
+from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, GRPC, PROBE, REVISION, RESULT, RESULT_SHA256
 
 
 class Message(NS):
@@ -40,6 +41,45 @@ def source_members(path, names, namespace):
     exec(compile(ast.Module(body=members, type_ignores=[]), path, "exec"), namespace)
 
 
+def context_result_fixture(packet, source, tap):
+    if sha256((source / RESULT).read_bytes()).hexdigest() != RESULT_SHA256:
+        raise ValueError(f"context-result fixture needs the pinned {REVISION} source")
+    path = packet / "overlay" / RESULT
+    method = next(node for node in ast.walk(ast.parse(path.read_bytes()))
+                  if isinstance(node, ast.FunctionDef) and node.name == "_handle_response")
+    branch = next(node for node in ast.walk(method) if isinstance(node, ast.If)
+                  and ast.unparse(node.test) == "context_phase_params is not None")
+    context = NS(first_gen_tokens=[9329], draft_tokens=[11, 12], req_id=27, opaque_state=b"opaque",
+                 ctx_dp_rank=0, disagg_info_endpoint="fixture")
+    result = NS(disaggregated_params=None, id=2)
+    body = compile(ast.Module(body=[branch], type_ignores=[]), path, "exec")
+    for remote_tail in (None, 8192):
+        exec(body, {"self": result, "response_result": NS(remote_tail_start=remote_tail), "context_phase_params": context,
+                    "dataclasses": NS(replace=lambda old, **fields: NS(**(vars(old) | fields))),
+                    "DisaggregatedParams": NS, "dyno_trace": tap})
+        if result._disaggregated_params.first_gen_tokens != ([9329] if remote_tail is None else []):
+            raise ValueError("observing the context result changed the transported token")
+
+
+def trace_attempt_fixture(trace_id, before, after):
+    request = "request"
+    prefill = "dynamo-prefill"
+    decode = "dynamo-decode"
+    identity = ("instance", "epoch", "operation")
+    groups = {trace_id: {
+        "http": {Span("http", None, "dynamo-frontend", 1, 200, ("offer",), request, 109)},
+        ("request.dispatch", "prefill"): {Span("prefill-dispatch", None, prefill, 5, 60, identity, request)},
+        ("engine.generate", "prefill"): {Span(before, "prefill-dispatch", prefill, 10, 50, None, request)},
+        ("request.dispatch", "decode"): {Span("decode-dispatch", None, decode, 76, 111, identity, request)},
+        ("engine.generate", "decode"): {Span(after, "decode-dispatch", decode, 78, 110, None, request)},
+        ("worker.admission", "decode"): {Span("admit", None, decode, 64, 70, identity, request)},
+        ("response.streaming.decode", "decode"): {Span("stream", None, decode, 112, 122, identity, request)},
+    }}
+    attempts = {}
+    correlate(groups, {"offer": {"clientTtftNs": 109}}, {}, first_token_attempts=attempts)
+    return attempts
+
+
 def tap_fixture(packet, source):
     records = []
     logger = NS(info=lambda line: records.append(json.loads(line.removeprefix("DYNO_LEAN_GLM_PREFILL "))))
@@ -61,29 +101,37 @@ def tap_fixture(packet, source):
                                                   "_logprob_shortfall", "_delta_logprobs"}, python)
     source_members(directory / "streaming.py", {"_OpenEngineFormatState", "_format_result"}, python)
     source_members(directory / "disagg.py", {"prefill_ready_response"}, python)
-    tap.monotonic_ns = iter(range(20, 40)).__next__
-    headers = {"traceparent": "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01"}
+    trace_id, before, after = "0123456789abcdef" * 2, "0123456789abcdef", "fedcba9876543210"
+    prefill_headers = {"traceparent": f"00-{trace_id}-{before}-01"}
+    decode_headers = {"traceparent": f"00-{trace_id}-{after}-01"}
+    with_context_result = (packet / "overlay" / RESULT).exists()
+    tap.monotonic_ns = iter(range(200, 220)).__next__
+    tap.FIRST_TOKEN_CLOCK = "prefill-clock"
+    if with_context_result:
+        context_result_fixture(packet, source, tap)
     client_id = next(identifier for identifier in range(100) if tap._in_sample(identifier))
     unsampled = next(identifier for identifier in range(100) if not tap._in_sample(identifier))
-    decode = NS(request_type="generation_only", first_gen_tokens=[9329], ctx_request_id=27)
-    if tap.first_token_rpc("dec", unsampled, headers, decode, received_at=17) is not None:
+    decode = NS(request_type="generation_only", first_gen_tokens=[9329], ctx_request_id=27, disagg_request_id=91)
+    if tap.first_token_rpc("request", unsampled, decode_headers, decode, received_at=17) is not None:
         raise ValueError("unsampled decode request installed an observer")
 
-    prefill = tap.first_token_rpc("ctx", 2, headers, NS(request_type="context_only"), received_at=16)
+    prefill = tap.first_token_rpc("request", 2, prefill_headers, NS(request_type="context_only"), received_at=16)
     params = NS(ctx_request_id=27, ctx_dp_rank=0, ctx_info_endpoint=None, opaque_state=b"opaque", first_gen_tokens=[9329],
-                draft_tokens=[11, 12], disagg_request_id=None, schedule_style=None, ctx_usage=None, first_gen_log_probs=None)
+                draft_tokens=[11, 12], disagg_request_id=91, schedule_style=None, ctx_usage=None, first_gen_log_probs=None)
     marker = python["prefill_ready_response"]("ctx", params, "fixture")
-    before = marker.prefill_ready.kv_session.attributes_struct.SerializeToString(deterministic=True)
+    serialized = marker.prefill_ready.kv_session.attributes_struct.SerializeToString(deterministic=True)
     prefill.before_yield(marker)
     prefill.before_yield(marker)
-    if before != marker.prefill_ready.kv_session.attributes_struct.SerializeToString(deterministic=True):
+    if serialized != marker.prefill_ready.kv_session.attributes_struct.SerializeToString(deterministic=True):
         raise ValueError("the observation changed the serialized handoff")
-    observer = tap.first_token_rpc("dec", client_id, headers, decode, received_at=21)
-    tap.first_token_imported(NS(py_client_id=client_id, request_id=77), [9329])
+    tap.monotonic_ns = iter(range(22, 40)).__next__
+    tap.FIRST_TOKEN_CLOCK = "decode-clock"
+    observer = tap.first_token_rpc("request", client_id, decode_headers, decode, received_at=21)
+    tap.first_token_imported(NS(py_client_id=client_id, request_id=77, context_phase_params=NS(req_id=91)), [9329])
 
     def run(stop_ids, observe):
         sampling = NS(_stop_word_ids=stop_ids, include_stop_str_in_output=False, prompt_logprobs=None, logprobs=None)
-        state = python["_OpenEngineFormatState"](request_id="dec", sampling_params=sampling)
+        state = python["_OpenEngineFormatState"](request_id="request", sampling_params=sampling)
         chunks = []
         for tokens, output in [([9329], "A"), ([9329, 18], "AB")]:
             result = NS(error=None, outputs=[NS(index=0, token_ids=tokens, text=output, finish_reason=None, logprobs=[])])
@@ -103,10 +151,11 @@ def tap_fixture(packet, source):
     if no_stop != [[((9329,), "A")], [((18,), "B")]] or stock != [[], [((9329,), "A")]] or recorded != stock:
         raise ValueError("the pinned formatter holdback or recorded response differs from stock")
     names = [row["event"] for row in records]
-    if names != ["firstTokenHandoff", "firstTokenHandoffReceive", "firstTokenImport", "firstTokenEngineResult",
-                 "firstTokenRpcYield", "firstTokenRpcText"] or {row["tokenId"] for row in records[:-1]} != {9329}:
+    prefix = ["firstTokenContextResult"] if with_context_result else []
+    if names != prefix + ["firstTokenHandoff", "firstTokenHandoffReceive", "firstTokenImport", "firstTokenEngineResult",
+                          "firstTokenRpcYield", "firstTokenRpcText"] or {row["tokenId"] for row in records[:-1]} != {9329}:
         raise ValueError("the observer did not preserve identity across native boundaries")
-    if [row["clientId"] for row in records[1:]] != [client_id] * 5:
+    if [row["clientId"] for row in records[-5:]] != [client_id] * 5:
         raise ValueError("the decode import and RPC boundaries did not share the selected client id")
     if (records[-2]["holdbackTokens"], records[-2]["laterEngineUpdates"]) != (1, 1):
         raise ValueError("the tap missed the holdback and the additional engine update")
@@ -116,7 +165,31 @@ def tap_fixture(packet, source):
     if (summary["coverage"].get("engineToRpc"), summary["coverage"].get("prefillHandoffToRpcTokenMatch"),
             summary["importToEngineResult"]["requests"], summarize(changed, "48819")["status"]) != (1, 1, 1, "inconclusive"):
         raise ValueError("the summarizer failed to join the fixture or reject unrelated clock domains")
+    chain = {}
+    if with_context_result:
+        attempts = trace_attempt_fixture(trace_id, before, after)
+        bound_tokens = {"offer": 9329}
+        proof = summarize(events, "48819", attempts=attempts, bound_tokens=bound_tokens)["chainLeanVerdict"]
+        if proof["details"] != {"joinedOffers": 1, "prefillResultToHandoffP90Ns": 1,
+                                "decodeImportToResultP90Ns": 1, "engineResultToRpcYieldP90Ns": 1}:
+            raise ValueError("the checker did not preserve the separately clocked intervals")
+        stale = [{**row, "contextId": "stale"} if row["event"] == "firstTokenImport" else row for row in events]
+        if summarize(stale, "48819", attempts=attempts, bound_tokens=bound_tokens)["chainLeanVerdict"]["status"] != "inconclusive":
+            raise ValueError("the checker credited an imported token from another context")
+        stale = {key: {**attempt, "decodeSpanId": before} for key, attempt in attempts.items()}
+        if summarize(events, "48819", attempts=stale, bound_tokens=bound_tokens)["chainLeanVerdict"]["status"] != "inconclusive":
+            raise ValueError("the checker credited an unrelated backend attempt")
+        try:
+            summarize(events, "48819", attempts=attempts, bound_tokens={"offer": 18})
+        except ValueError as error:
+            if "invalid_serving_first_token_chain" not in str(error):
+                raise
+        else:
+            raise ValueError("the checker accepted a different client token")
+        chain = {"chainLeanVerdict": proof, "wrongContextInconclusive": True, "wrongBackendAttemptInconclusive": True,
+                 "wrongClientTokenRejected": True}
     return {"stockChunksPreserved": True, "twoTokenStopHoldsFirstChunk": True, "events": names,
             "sameTokenAcrossWireAndDecode": True, "decodeSamplesUseEngineClientId": True,
             "differentClockRejected": True,
-            "scope": "Pinned Python formatter and real protobuf Struct with stand-in RPC messages and engine outputs"}
+            "scope": "Pinned Python formatter and real protobuf Struct with stand-in RPC messages and engine outputs",
+            **chain}

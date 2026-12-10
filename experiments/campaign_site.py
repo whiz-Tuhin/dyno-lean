@@ -1383,6 +1383,14 @@ def snapshot(state: Path) -> dict:
                                     "status": "Pinned OpenEngine formatter fixture · a stop sequence held the first chunk until the next update · live GB300 capture pending",
                                     "state": "CHECKED", "collection": "Pinned source fixture and sealed packet",
                                     **recorded_receipt(first_token_tap)})
+        bound_attempts = origin.get("archive", {}).get("independentlyBoundBackendAttempts")
+        if (tap.get("chainLeanVerdict", {}).get("reason") == "serving_first_token_chain_checked" and
+                type(bound_attempts) is int):
+            hardware_checks.append({"title": "GLM-5.3 first-token attempt join",
+                                    "status": (f"{bound_attempts:,} archived backend attempts bound · seven token boundaries checked in a fixture · "
+                                               "model-backed token evidence pending"),
+                                    "state": "CHECKED", "collection": "Lean archive replay and pinned source fixture",
+                                    **recorded_receipt(first_token_tap)})
         client_content_receipt = "glm-agentx-first-content-qualification.json"
         client_content = read(campaign_dashboard.RESULTS / client_content_receipt)
         client_details = origin_verdict.get("details", {})

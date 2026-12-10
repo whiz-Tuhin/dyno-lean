@@ -15,12 +15,11 @@ from . import audit_glm_c640 as audit
 from .check_glm_pair_witness import LEAN
 from .prepare_glm_c640_capture import BASELINE_SHA, read_baseline
 from .qualify_glm_c640_workspace import native_function
-from .stage_glm_prefill_trace import EXECUTOR, REVISION, SOURCES
+from .stage_glm_prefill_trace import EXECUTOR, RESULT_SHA256, REVISION, SOURCES
 
 
 CHECK = "check-serving-first-token"
 TARGET_NS = 8_110_000_000
-RESULT_SHA = "64d4636b914ade9bf04179125046b4628bfa391160112e59e61a01b859f87257"
 REFERENCE = Path(__file__).with_name("results") / "glm53-c640-serving-trace-tail.json"
 
 
@@ -28,7 +27,7 @@ def source_replay(source, draft_width):
     executor = source / "py_executor.py"
     result = source / "result.py"
     digests = {path.name: audit.sha256(path) for path in (executor, result)}
-    if digests != {executor.name: SOURCES[EXECUTOR], result.name: RESULT_SHA}:
+    if digests != {executor.name: SOURCES[EXECUTOR], result.name: RESULT_SHA256}:
         raise ValueError("first-token replay requires the pinned executor and result sources")
 
     method = next(node for node in ast.walk(ast.parse(result.read_bytes()))
@@ -151,9 +150,12 @@ def archive_replay(archive, lean, reference):
     fields = defaultdict(set)
     outcomes, phases = audit.clients(paths["client"], fields=fields, include_first_output=True)
     groups, spans = audit.traces(paths["trace"], outcomes, fields=fields)
-    coverage, _ = audit.correlate(groups, outcomes, {})
+    attempts = {}
+    coverage, _ = audit.correlate(groups, outcomes, {}, first_token_attempts=attempts)
     del groups
-    if coverage != reference["clientJoinCoverage"] or spans != reference["traceSpanCounts"]:
+    if (coverage != reference["clientJoinCoverage"] or spans != reference["traceSpanCounts"] or
+            len(attempts) != coverage["joined"] or len({attempt["offerId"] for attempt in attempts.values()}) != len(attempts) or
+            any(attempt["prefillSpanId"] == attempt["decodeSpanId"] for attempt in attempts.values())):
         raise ValueError("first-token replay did not preserve the original archive join")
     rows = [{"offerId": offer_id, "clientTtftNs": row["clientTtftNs"],
              "clientTtfoNs": row.get("clientTtfoNs"),
@@ -169,6 +171,7 @@ def archive_replay(archive, lean, reference):
     return {"slurmJobId": reference["slurmJobId"], "runSourceRevision": reference["runSourceRevision"],
             "image": reference["image"], "recipeFingerprint": reference["recipeFingerprint"], "configSha256": BASELINE_SHA,
             "archiveInputSha256": hashes, "clientRecordsByPhase": dict(phases), "traceSpanCounts": dict(spans),
+            "independentlyBoundBackendAttempts": len(attempts),
             "observedFields": {key: sorted(values) for key, values in fields.items()}, "leanVerdict": verdict}
 
 

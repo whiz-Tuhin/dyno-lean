@@ -6,8 +6,9 @@ import json
 from pathlib import Path
 
 from dynosim.capture import json_bytes
-from .audit_glm_c640 import clients
+from .audit_glm_c640 import check, clients, correlate, traces
 from .check_glm_prefill_trace import TRACEPARENT, read_events
+from .check_glm_pair_witness import LEAN
 from .glm_agentx_first_content_capture import KIND as CLIENT_KIND
 from .glm_fixed_offers import read_journals
 
@@ -21,7 +22,7 @@ def only(rows):
     return rows[0] if len(rows) == 1 else None
 
 
-def reconcile_client(records, offers, sends, job):
+def reconcile_client(records, offers, sends, job, *, bound_tokens=None):
     counts = Counter()
     kinds = Counter()
     seen = set()
@@ -51,6 +52,13 @@ def reconcile_client(records, offers, sends, job):
             if row.get("completionTokenIdsRequested") is not True or row["matchingFrames"] != 1:
                 raise ValueError("first-content token IDs lack an opted-in body and a unique frame")
             counts["matchedDiagnosticTokens"] += 1
+            if row.get("priorFramesMetadataOnly") is True:
+                token = row["firstContentTokenIds"][0]
+                if type(token) is not int or not 0 <= token < 2**32:
+                    raise ValueError("invalid client first-content token ID")
+                counts["verifiedFirstWirePositions"] += 1
+                if bound_tokens is not None:
+                    bound_tokens[request] = token
         if type(stop) is int and stop >= 0:
             counts["boundStopShape"] += 1
             counts["withStopSequence"] += int(stop > 0)
@@ -66,12 +74,42 @@ def read_content_journal(directory):
                 yield json.loads(line)
 
 
-def summarize(events, job):
+def independent_chain(prefill, observed, sources, imported, attempt, offer_token):
+    received = only(observed["firstTokenHandoffReceive"])
+    seen = only(observed["firstTokenEngineResult"])
+    yielded = only(observed["firstTokenRpcYield"])
+    if any(event is None or event["tokenId"] is None for event in (prefill, received, seen, yielded, imported)):
+        return None
+    before = TRACEPARENT.fullmatch(prefill["traceparent"])
+    after = TRACEPARENT.fullmatch(received["traceparent"])
+    if (before[1] != after[1] or before[2] != attempt["prefillSpanId"] or after[2] != attempt["decodeSpanId"] or
+            prefill["requestId"] != received["requestId"] or not received.get("contextId")):
+        return None
+    native_context = received.get("nativeContextId")
+    if not native_context or prefill.get("nativeContextId") != native_context or imported.get("contextId") != native_context:
+        return None
+    committed = only(sources[prefill["scope"], prefill["clientId"], prefill["contextId"]])
+    if (committed is None or not committed.get("clock") or committed["clock"] != prefill.get("clock") or
+            not received.get("clock") or any(e.get("clock") != received["clock"] for e in (imported, seen, yielded))):
+        return None
+    return {"offerId": attempt["offerId"], "traceId": after[1], "internalRequestId": received["requestId"],
+            "prefillSpanId": before[2], "decodeSpanId": after[2], "contextId": received["contextId"],
+            "tokenIds": [e["tokenId"] for e in (committed, prefill, received, imported, seen, yielded)] + [offer_token],
+            "prefillClock": prefill["clock"], "decodeClock": received["clock"],
+            "prefillResultNs": committed["timestampNs"], "prefillHandoffNs": prefill["timestampNs"],
+            "decodeReceiveNs": received["timestampNs"], "decodeImportNs": imported["timestampNs"],
+            "engineResultNs": seen["timestampNs"], "rpcYieldNs": yielded["timestampNs"]}
+
+
+def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN):
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected the numeric Slurm job ID of one host-trace arm")
+    if (attempts is None) != (bound_tokens is None):
+        raise ValueError("the independent chain needs both backend attempts and bound client tokens")
     rpc = defaultdict(lambda: defaultdict(list))
     handoffs = defaultdict(list)
     imports = defaultdict(list)
+    sources = defaultdict(list)
     inventory = Counter()
     positions = set()
     for row in events:
@@ -88,6 +126,9 @@ def summarize(events, job):
         if event == "firstTokenImport":
             imports[row["scope"], row["clientId"]].append(row)
             continue
+        if event == "firstTokenContextResult":
+            sources[row["scope"], row["clientId"], row["contextId"]].append(row)
+            continue
         trace = TRACEPARENT.fullmatch(row.get("traceparent") or "")
         if trace is None:
             raise ValueError("first-token RPC observation has no valid trace context")
@@ -102,7 +143,8 @@ def summarize(events, job):
     coverage = Counter()
     cohorts = defaultdict(list)
     imported_to_result = []
-    for (scope, _, _, _, client_id, header), observed in rpc.items():
+    chains = []
+    for (scope, _, _, request_id, client_id, header), observed in rpc.items():
         seen = only(observed["firstTokenEngineResult"])
         yielded = only(observed["firstTokenRpcYield"])
         if (seen is None or yielded is None or not seen.get("clock") or seen["clock"] != yielded.get("clock")
@@ -128,16 +170,26 @@ def summarize(events, job):
                 and received.get("clock") == imported.get("clock") == seen["clock"]
                 and received["timestampNs"] <= imported["timestampNs"] <= seen["timestampNs"]):
             imported_to_result.append(seen["timestampNs"] - imported["timestampNs"])
+        if attempts is not None and (attempt := attempts.get((trace[1], request_id))) is not None:
+            if (client_token := bound_tokens.get(attempt["offerId"])) is not None:
+                chain = independent_chain(prefill, observed, sources, imported, attempt, client_token)
+                if chain is not None:
+                    chains.append(chain)
 
-    return {"schemaVersion": 1, "kind": "glm-c640-first-token-host-observations", "slurmJobId": job,
+    report = {"schemaVersion": 1, "kind": "glm-c640-first-token-host-observations", "slurmJobId": job,
             "status": "engine_rpc_observed" if coverage["engineToRpc"] else "inconclusive",
             "eventCounts": dict(inventory), "coverage": dict(coverage),
             "engineToRpcByHoldbackAndUpdate": [
                 {"holdback": holdback, "update": update, "requests": len(values), **percentiles(values)}
                 for (holdback, update), values in sorted(cohorts.items())],
             "importToEngineResult": {"requests": len(imported_to_result), **percentiles(imported_to_result)},
-            "measurementScope": "One instrumented host-trace arm. Intervals use a shared local monotonic clock. "
-                                "The report does not attribute delay to holding back tokens or prove client token identity."}
+            "measurementScope": "One instrumented host-trace arm. Each interval uses its recorder's local monotonic clock."}
+    if attempts is not None:
+        payload = {"schemaVersion": 1, "kind": "serving-first-token-chain", "rows": chains}
+        report["chainLeanVerdict"] = check(lean, payload, "accepted" if chains else "inconclusive",
+                                           command="check-serving-first-token-chain")
+        report["clientOffersWithBoundFirstWireToken"] = len(bound_tokens)
+    return report
 
 
 def main():
@@ -148,15 +200,27 @@ def main():
     parser.add_argument("--client-profile", type=Path, help="native AgentX profile ZIP for the host-trace run")
     parser.add_argument("--client-content", type=Path, help="first-content journal directory")
     parser.add_argument("--client-sends", type=Path, help="HTTP body journal directory")
+    parser.add_argument("--trace", type=Path, help="native Dynamo OTLP trace JSONL for independent backend attempts")
     args = parser.parse_args()
-    record = summarize(read_events(args.log), args.job)
     client = (args.client_profile, args.client_content, args.client_sends)
+    attempts, bound_tokens, content = None, None, None
+    if args.trace is not None and not all(client):
+        parser.error("the independent chain requires the profile, first-content and HTTP send journals")
     if any(client):
         if not all(client):
             parser.error("client reconciliation requires the profile, first-content and HTTP send journals")
         offers, _ = clients(args.client_profile, include_first_output=True)
         sends, _ = read_journals(args.client_sends, args.job)
-        record["clientContent"] = reconcile_client(read_content_journal(args.client_content), offers, sends, args.job)
+        bound_tokens = {} if args.trace is not None else None
+        content = reconcile_client(read_content_journal(args.client_content), offers, sends, args.job, bound_tokens=bound_tokens)
+        if args.trace is not None:
+            attempts = {}
+            groups, _ = traces(args.trace, offers)
+            correlate(groups, offers, {}, first_token_attempts=attempts)
+            del groups
+    record = summarize(read_events(args.log), args.job, attempts=attempts, bound_tokens=bound_tokens)
+    if content is not None:
+        record["clientContent"] = content
     args.output.write_bytes(json_bytes(record))
 
 

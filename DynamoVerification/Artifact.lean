@@ -175,6 +175,21 @@ def checkFrontendWireTokens (input : Json) : Verdict :=
     else
       ⟨.rejected, "frontend_wire_projection_or_token_mismatch", [], none⟩
 
+def checkServingFirstTokenChain (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.FirstTokenChain) := do
+    header input "serving-first-token-chain"
+    field input "rows"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok [] => ⟨.inconclusive, "no_independently_joined_first_token_chain", [], none⟩
+  | .ok rows =>
+    if !(rows.all ServingTraceTail.FirstTokenChain.valid) ||
+        (Std.HashSet.ofList (rows.map (·.offerId))).size != rows.length ||
+        (Std.HashSet.ofList (rows.map (fun row => (row.traceId, row.internalRequestId)))).size != rows.length then
+      ⟨.rejected, "invalid_serving_first_token_chain", [], none⟩
+    else
+      ⟨.accepted, "serving_first_token_chain_checked", ServingTraceTail.firstTokenChainSummary rows, none⟩
+
 def checkServingFirstToken (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.FirstTokenOffer × Nat) := do
     header input "serving-first-token"

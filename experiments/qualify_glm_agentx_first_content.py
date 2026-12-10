@@ -32,7 +32,7 @@ async def qualify():
             value["nvext"] = {"completion_token_ids": token_ids}
         return SSEMessage.parse("data: " + json.dumps(value), timestamp)
 
-    def request(name, *, duplicate=False, payload=True, opt_in=False):
+    def request(name, *, duplicate=False, payload=True, opt_in=False, hidden_first_token=False):
         body = {"messages": [{"role": "user", "content": "fixture input"}], "stop": ["done"]}
         if opt_in:
             body["nvext"] = {"extra_fields": ["completion_token_ids"]}
@@ -40,6 +40,8 @@ async def qualify():
         usage = SSEMessage.parse('data: {"object":"chat.completion.chunk","choices":[],"usage":'
                                  '{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}', 150)
         frames = [frame({"role": "assistant"}, 145), usage, reasoning]
+        if hidden_first_token:
+            frames.insert(2, frame({"content": ""}, 172, token_ids=[8]))
         if duplicate:
             frames.append(reasoning)
         frames.append(frame({"content": "fixture output"}, 230))
@@ -52,22 +54,27 @@ async def qualify():
         recorded = await Parser.parse_request_record(reader, request("recorded"))
         await Parser.parse_request_record(reader, request("two-identical-frames", duplicate=True, payload=False))
         await Parser.parse_request_record(reader, request("token-diagnostic", opt_in=True))
+        await Parser.parse_request_record(reader, request("hidden-token", opt_in=True, hidden_first_token=True))
         rows = {row["requestId"]: row for path in Path(directory).glob("*.jsonl") for line in path.read_bytes().splitlines()
                 if (row := json.loads(line))}
     first = rows["recorded"]
     ambiguous = rows["two-identical-frames"]
     diagnostic = rows["token-diagnostic"]
+    hidden = rows["hidden-token"]
     if (stock.has_error or stock.responses != recorded.responses or recorded.request.responses is not None or
             (first["ttftNs"], first["ttfoNs"], first["firstContentKind"]) != (80, 130, "ReasoningResponseData") or
             first["stopSequences"] != 1 or len(first["chatObjectSha256"]) != 64 or ambiguous["matchingFrames"] != 2 or
             "bodySha256" in ambiguous or "chatObjectSha256" in ambiguous or
-            "firstContentTokenIds" in first or diagnostic.get("firstContentTokenIds") != [8]):
+            "firstContentTokenIds" in first or diagnostic.get("firstContentTokenIds") != [8] or
+            diagnostic.get("priorFramesMetadataOnly") is not True or hidden.get("priorFramesMetadataOnly") is not False):
         raise ValueError("first-content observer did not preserve the native TTFT, TTFO, or frame ambiguity")
     offers = {request: {"clientTtftNs": 80, "clientTtfoNs": 130} for request in rows}
-    sends = {"recorded": (120, first["bodySha256"]), "token-diagnostic": (120, diagnostic["bodySha256"])}
-    result = reconcile_client(rows.values(), offers, sends, "48819")
+    sends = {"recorded": (120, first["bodySha256"]), "token-diagnostic": (120, diagnostic["bodySha256"]),
+             "hidden-token": (120, hidden["bodySha256"])}
+    bound_tokens = {}
+    result = reconcile_client(rows.values(), offers, sends, "48819", bound_tokens=bound_tokens)
     if (result["matchedProfile"], result["boundStopShape"], result["withStopSequence"], result["oneMatchingFrame"],
-            result["matchedDiagnosticTokens"]) != (3, 2, 2, 2, 1):
+            result["matchedDiagnosticTokens"], bound_tokens) != (4, 3, 3, 3, 2, {"token-diagnostic": 8}):
         raise ValueError("the first-content journal did not bind its stop shape to the HTTP body")
     try:
         reconcile_client(rows.values(), offers, {"recorded": (120, "0" * 64)}, "48819")
@@ -81,6 +88,7 @@ async def qualify():
             "reasoningFirstContentNs": first["ttftNs"], "firstNonReasoningOutputNs": first["ttfoNs"],
             "wireStopShapeObserved": True, "mismatchedHttpBodyRejected": True,
             "optedInTokenIdsBoundToFirstContent": True,
+            "earlierTokenOnlyFrameExcludedFromFirstPosition": True,
             "ambiguousFrameDigestWithheld": True, "missingPayloadDistinguished": True,
             "measurementScope": "Pinned AgentX parser and metric code on CPU with controlled SSE input"}
 

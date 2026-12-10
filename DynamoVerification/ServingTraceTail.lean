@@ -57,6 +57,45 @@ def checkedWireTokens (stock diagnostic : List WireFrame) (expected : List Nat) 
     stock.map (·.response) == diagnostic.map (·.response) &&
     diagnostic.flatMap (fun frame => frame.tokenIds.getD []) == expected
 
+/-- The prefill and decode durations are measured on separate, internally bound clocks. -/
+structure FirstTokenChain where
+  offerId : String
+  traceId : String
+  internalRequestId : String
+  prefillSpanId : String
+  decodeSpanId : String
+  contextId : String
+  tokenIds : List Nat
+  prefillClock : String
+  decodeClock : String
+  prefillResultNs : Nat
+  prefillHandoffNs : Nat
+  decodeReceiveNs : Nat
+  decodeImportNs : Nat
+  engineResultNs : Nat
+  rpcYieldNs : Nat
+  deriving FromJson
+
+def FirstTokenChain.valid (row : FirstTokenChain) : Bool :=
+  [row.offerId, row.traceId, row.internalRequestId, row.prefillSpanId, row.decodeSpanId,
+   row.contextId, row.prefillClock, row.decodeClock].all (fun name => !name.isEmpty) &&
+    row.prefillSpanId != row.decodeSpanId && row.tokenIds.length == 7 &&
+    row.tokenIds.head?.any (fun token => row.tokenIds.all (· == token)) &&
+    0 < row.prefillResultNs && row.prefillResultNs ≤ row.prefillHandoffNs &&
+    0 < row.decodeReceiveNs && row.decodeReceiveNs ≤ row.decodeImportNs &&
+    row.decodeImportNs ≤ row.engineResultNs && row.engineResultNs ≤ row.rpcYieldNs
+
+/-- Splitting the decoder-local delay does not double-count its elapsed time. -/
+theorem splitImportToRpc {imported result yielded : Nat}
+    (importBeforeResult : imported ≤ result) (resultBeforeYield : result ≤ yielded) :
+    (result - imported) + (yielded - result) = yielded - imported := by omega
+
+def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json) :=
+  [("joinedOffers", toJson rows.length),
+   ("prefillResultToHandoffP90Ns", toJson (p90 (rows.map fun r => r.prefillHandoffNs - r.prefillResultNs))),
+   ("decodeImportToResultP90Ns", toJson (p90 (rows.map fun r => r.engineResultNs - r.decodeImportNs))),
+   ("engineResultToRpcYieldP90Ns", toJson (p90 (rows.map fun r => r.rpcYieldNs - r.engineResultNs)))]
+
 /-- Clock bounds use a common origin at the client offer and include calibration error. -/
 structure TokenObservation where
   offerId : String
