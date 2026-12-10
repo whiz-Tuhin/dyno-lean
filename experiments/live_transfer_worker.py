@@ -9,6 +9,7 @@ import sys
 
 BLOCKS = 14
 BLOCK_SIZE = 16
+OUTPUT_TOKEN = 8
 # Seed two destination frontiers, two root sources, and two suffix-only sources.
 # The start-2 suffix replaces the root runner-up. The start-4 suffix is shorter.
 RESIDENCY = (('GPU', 0, 2), ('GPU', 0, 4), ('CPU', 0, 13),
@@ -46,20 +47,28 @@ async def worker(model, directory, number):
                                  zmq_endpoint=f'tcp://127.0.0.1:{port}', idempotent_stores=True)
     await register_model(ModelInput.Tokens, ModelType.Completions, endpoint, model,
                          runtime_config=config, worker_type=WorkerType.Aggregated)
-    counts = {'requests': 0, 'fetchHints': 0, 'fetchSources': {}}
+    counts = {'requests': 0, 'fetchHints': 0, 'fetchSources': {}, 'requestsWithoutFetch': 0, 'routes': {}}
 
     async def respond(request, context):
         counts['requests'] += 1
+        fetches = []
         for action in (request.get('kv_hint') or {}).get('actions', []):
             if action['action_type'] == 'kv.fetch':
                 counts['fetchHints'] += 1
                 payload = action['payload']
                 key = f"{payload['source_control_endpoint']}/{len(payload['block_hashes'])}"
+                fetches.append(key)
                 sources = counts['fetchSources']
                 sources[key] = sources.get(key, 0) + 1
+        if not fetches:
+            counts['requestsWithoutFetch'] += 1
+        request_id = context.id()
+        if request_id in counts['routes']:
+            raise RuntimeError(f'duplicate fixture request ID {request_id}')
+        counts['routes'][request_id] = fetches
         size = (request.get('stop_conditions') or {}).get('max_tokens') or 4
         for index in range(size):
-            yield {'token_ids': [8], 'finish_reason': 'length' if index + 1 == size else None}
+            yield {'token_ids': [OUTPUT_TOKEN], 'finish_reason': 'length' if index + 1 == size else None}
 
     async def publish_and_record():
         (directory / f'worker-{number}.ready').touch()

@@ -1009,6 +1009,19 @@ def snapshot(state: Path) -> dict:
                                            f"stock repeat up to {drift:.2f}% · {interpretation}"),
                                 "state": "CHECKED", "collection": "Matched HTTP with stock CPU Mocker and exact outputs",
                                 **recorded_receipt(budget_ab_receipt)})
+    continuation_name = "live-kv-transfer-http-650.json"
+    continuation = read(campaign_dashboard.RESULTS / continuation_name)
+    if (continuation.get("kind") == "dynamo-kv-transfer-fixed-offer-http-comparison"
+            and continuation.get("allLedgersAccepted") is True):
+        cpu = continuation["metrics"]["frontendCpuMsPerRequest"]
+        interpretation = ("CPU reduction cleared the repeat gate" if continuation["qualifiedCpuReduction"]
+                          else "no qualified CPU gain")
+        hardware_checks.append({"title": "Dynamo KV continuation at 650 HTTP offers/s",
+                                "status": (f"Frontend CPU/request {cpu['pairedMedianPct']:+.3f}% · "
+                                           f"stock movement up to {cpu['controlMaxAbsPct']:.2f}% · "
+                                           f"{interpretation}"),
+                                "state": "CHECKED", "collection": "Native HTTP and router · synthetic CPU workers and exact outputs",
+                                **recorded_receipt(continuation_name)})
     sandbox_receipt = "sandbox-receipt-lean.json"
     sandbox = read(campaign_dashboard.RESULTS / sandbox_receipt)
     sandbox_verdict = sandbox.get("proof", {}).get("verdict", {})

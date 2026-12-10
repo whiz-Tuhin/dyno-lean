@@ -298,7 +298,7 @@ def review_inputs(state: Path) -> list[Path]:
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "dynamo-admission-expiry-cpu.json", "dynamo-admission-expiry-actor-cpu.json",
         "dynamo-admission-budget-actor-cpu.json", "dynamo-admission-budget-http.json",
-        "dynamo-admission-budget-http-ab.json",
+        "dynamo-admission-budget-http-ab.json", "live-kv-transfer-http-650.json",
         "sandbox-receipt-lean.json",
         "kimi-k31-rubin-peer-registration.json", "kimi-k31-decode-affinity-executor-call.json",
         "kimi-k31-gb300-cold-prefill-replay.json",
@@ -684,6 +684,11 @@ def receipt_summary(path: Path) -> dict:
     if not isinstance(record, dict):
         return {}
     summary = {key: record[key] for key in SUMMARY_FIELDS if key in record}
+    if record.get("kind") == "dynamo-kv-transfer-fixed-offer-http-comparison":
+        summary.update({key: record[key] for key in (
+            "measurementScope", "allLedgersAccepted", "qualifiedCpuReduction", "measuredOffers",
+            "minimumMeasuredFetchCoverage", "maximumDispatchP99Ms", "thresholds", "metrics", "stock800",
+        )})
     if record.get("kind") == "glm-rubin-model-token-smoke":
         summary.update({key: record[key] for key in (
             "measurementScope", "slurmState", "slurmExitCode", "elapsed", "diagnosticProjectionMatched",

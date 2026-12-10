@@ -10,6 +10,7 @@ import hashlib
 import http.client
 import json
 import math
+import multiprocessing
 import os
 from pathlib import Path
 import random
@@ -79,10 +80,13 @@ def wait_for_model(port: int, children: tuple, timeout: int = 45) -> str:
     raise TimeoutError("Dynamo model registration did not reach the frontend")
 
 
-def payloads(args, model: str, count: int, seed: int) -> list[bytes]:
+def payloads(args, model: str, count: int, seed: int, *, annotate_request_id: bool = False) -> list[bytes]:
     rng = random.Random(seed)
     shared = (live_transfer_worker.prompt_tokens() if args.transfer_fixture else
               [rng.randrange(args.token_min, args.token_max) for _ in range(args.shared_tokens)])
+    extension = {"extra_fields": ["completion_token_ids"]}
+    if annotate_request_id:
+        extension["annotations"] = ["request_id"]
     bodies = []
     for _ in range(count):
         tail = [rng.randrange(args.token_min, args.token_max)
@@ -91,7 +95,7 @@ def payloads(args, model: str, count: int, seed: int) -> list[bytes]:
             "model": model, "prompt": shared + tail, "stream": True,
             "temperature": 0, "max_tokens": args.output_tokens,
             "stream_options": {"include_usage": True},
-            "nvext": {"extra_fields": ["completion_token_ids"]},
+            "nvext": extension,
         }, separators=(",", ":")).encode())
     return bodies
 
@@ -192,13 +196,12 @@ def load(port: int, bodies: list[bytes], concurrency: int) -> tuple[int, list[di
     return wall, sorted(rows, key=lambda row: row["ordinal"])
 
 
-def offered_load(port: int, bodies: list[bytes], concurrency: int, rate: int, *, token_digests=False,
-                 capture_token_ids=False) -> tuple[int, list[dict]]:
-    """Offer every request on the same clock, including when all client lanes are busy."""
+def offer_batch(port, bodies, concurrency, rate, start, offset, stride, token_digests, capture_token_ids,
+                capture_server_id):
     local = threading.local()
     connections = []
 
-    def send(ordinal: int, due: int) -> dict:
+    def send(ordinal: int, due: int, body: bytes) -> dict:
         started = time.perf_counter_ns()
         delay = started - due
         if not hasattr(local, "connection"):
@@ -211,15 +214,15 @@ def offered_load(port: int, bodies: list[bytes], concurrency: int, rate: int, *,
                 def receive_tokens(_arrival, ids):
                     tokens.extend(ids)
 
-                row = request(local.connection, bodies[ordinal], on_tokens=receive_tokens)
+                row = request(local.connection, body, on_tokens=receive_tokens, capture_server_id=capture_server_id)
                 if len(tokens) != row["completionTokens"] or any(type(token) is not int or token < 0 for token in tokens):
                     raise ValueError("Stream token IDs disagree with the completion usage")
                 row["outputSha256"] = hashlib.sha256(json.dumps(tokens, separators=(",", ":")).encode()).hexdigest()
-                row["payloadSha256"] = hashlib.sha256(bodies[ordinal]).hexdigest()
+                row["payloadSha256"] = hashlib.sha256(body).hexdigest()
                 if capture_token_ids:
                     row["outputIds"] = tokens
             else:
-                row = request(local.connection, bodies[ordinal])
+                row = request(local.connection, body, capture_server_id=capture_server_id)
         except (OSError, http.client.HTTPException, RuntimeError, ValueError) as error:
             local.connection.close()
             row = {"error": str(error)}
@@ -228,18 +231,85 @@ def offered_load(port: int, bodies: list[bytes], concurrency: int, rate: int, *,
     try:
         with ThreadPoolExecutor(max_workers=concurrency) as pool:
             futures = []
-            start = time.perf_counter_ns()
-            for ordinal in range(len(bodies)):
+            for index, body in enumerate(bodies):
+                ordinal = offset + index * stride
                 due = start + ordinal * 1_000_000_000 // rate
                 remaining = due - time.perf_counter_ns()
                 if remaining > 0:
                     time.sleep(remaining / 1e9)
-                futures.append(pool.submit(send, ordinal, due))
+                futures.append(pool.submit(send, ordinal, due, body))
             rows = [future.result() for future in futures]
-            return time.perf_counter_ns() - start, rows
+            return time.perf_counter_ns(), rows
     finally:
         for connection in connections:
             connection.close()
+
+
+def offer_process(sender, ready, start_signal, start, cpus, port, bodies, concurrency, rate, offset, stride,
+                  token_digests, capture_token_ids, capture_server_id):
+    with sender:
+        os.sched_setaffinity(0, cpus)
+        ready.wait()
+        if not start_signal.wait(20):
+            raise TimeoutError("the fixed-offer client did not receive its starting clock")
+        sender.send(offer_batch(port, bodies, concurrency, rate, start.value, offset, stride,
+                                token_digests, capture_token_ids, capture_server_id))
+
+
+def offered_load(port: int, bodies: list[bytes], concurrency: int, rate: int, *, token_digests=False,
+                 capture_token_ids=False, capture_server_id=False, client_processes=1) -> tuple[int, list[dict]]:
+    """Offer every ordinal on one clock, including when all client lanes are busy."""
+    if client_processes == 1:
+        start = time.perf_counter_ns()
+        end, rows = offer_batch(port, bodies, concurrency, rate, start, 0, 1, token_digests, capture_token_ids,
+                                capture_server_id)
+        return end - start, rows
+
+    cpus = sorted(os.sched_getaffinity(0))
+    if not 1 < client_processes <= min(concurrency, len(cpus), len(bodies)):
+        raise ValueError("each client process needs a CPU, a connection lane, and offered work")
+    ctx = multiprocessing.get_context("spawn")
+    ready = ctx.Barrier(client_processes + 1, timeout=20)
+    start_signal = ctx.Event()
+    start = ctx.Value("Q", 0)
+    processes, receivers = [], []
+    try:
+        for index in range(client_processes):
+            receive, send = ctx.Pipe(duplex=False)
+            receivers.append(receive)
+            lanes = (concurrency + client_processes - index - 1) // client_processes
+            child = ctx.Process(target=offer_process, args=(
+                send, ready, start_signal, start, cpus[index::client_processes], port, bodies[index::client_processes],
+                lanes, rate, index, client_processes, token_digests, capture_token_ids, capture_server_id))
+            with send:
+                child.start()
+            processes.append(child)
+        ready.wait()
+        start.value = time.perf_counter_ns() + 25_000_000
+        start_signal.set()
+        end = start.value
+        rows = []
+        for receiver in receivers:
+            if not receiver.poll(len(bodies) / rate + 35):
+                raise TimeoutError("a fixed-offer client did not return its ledger")
+            finished, batch = receiver.recv()
+            end = max(end, finished)
+            rows.extend(batch)
+        if len(rows) != len(bodies):
+            raise RuntimeError("the client processes did not account for every offer")
+        return end - start.value, sorted(rows, key=lambda row: row["ordinal"])
+    finally:
+        for receiver in receivers:
+            receiver.close()
+        for child in processes:
+            child.join(timeout=0.2)
+            if child.is_alive():
+                child.terminate()
+                child.join(timeout=3)
+            if child.is_alive():
+                child.kill()
+                child.join()
+            child.close()
 
 
 def cpu_ticks(pid: int) -> int:
@@ -274,12 +344,18 @@ def qualify_ledger(args, rows: list[dict], output: Path) -> tuple[int, dict | No
     response = int(args.e2e_slo_ms * 1e6)
     good = sum(row["dispatchDelayNs"] + row["ttftNs"] <= ttft
                and row["dispatchDelayNs"] + row["elapsedNs"] <= response for row in rows)
-    if args.lean is None:
-        return good, None
-    path = output / "lean-observations.json"
     payload = {"schemaVersion": 1, "kind": "fixed-offer-http", "requests": args.requests,
                "outputTokens": args.output_tokens, "ttftSloNs": ttft, "responseSloNs": response,
                "observations": rows}
+    if args.transfer_fixture:
+        expected = hashlib.sha256(json.dumps([live_transfer_worker.OUTPUT_TOKEN] * args.output_tokens,
+                                             separators=(",", ":")).encode()).hexdigest()
+        if any(row.get("outputSha256") != expected or row["finish"] != "length" for row in rows):
+            raise RuntimeError("the KV fixture missed its exact completion reference")
+        payload["reference"] = {"outputSha256": expected, "finish": "length"}
+    if args.lean is None:
+        return good, None
+    path = output / "lean-observations.json"
     path.write_text(json.dumps(payload) + "\n")
     result = subprocess.run([args.lean, "check-live-serving", path], text=True, capture_output=True, timeout=30)
     (output / "lean-verdict.json").write_text(result.stdout)
@@ -358,11 +434,14 @@ def measure(args, arm: str, output: Path) -> dict:
             if any("error" in row for row in warmup):
                 (output / "warmup-errors.json").write_text(json.dumps(warmup))
                 raise RuntimeError("warmup requests failed")
-            bodies = payloads(args, model, args.requests, 2)
+            capture_route = bool(args.transfer_fixture and args.offered_rps)
+            bodies = payloads(args, model, args.requests, 2, annotate_request_id=capture_route)
             before = router_metrics(port)
             cpu_before = cpu_ticks(server.pid)
             if args.offered_rps:
-                wall, rows = offered_load(port, bodies, args.concurrency, args.offered_rps)
+                wall, rows = offered_load(port, bodies, args.concurrency, args.offered_rps,
+                                         token_digests=args.transfer_fixture, capture_server_id=capture_route,
+                                         client_processes=args.client_processes)
             else:
                 wall, rows = load(port, bodies, args.concurrency)
             cpu_after = cpu_ticks(server.pid)
@@ -375,6 +454,14 @@ def measure(args, arm: str, output: Path) -> dict:
                 wait_for_files(paths, workers)
                 transfer_receipt = [json.loads(path.read_text()) for path in paths]
 
+    measured_hint_requests = None
+    if transfer_receipt is not None:
+        worker_routes = [worker.pop("routes") for worker in transfer_receipt]
+        for worker, routes in zip(transfer_receipt, worker_routes, strict=True):
+            if len(routes) != worker["requests"]:
+                raise RuntimeError("the fixture worker ledger did not preserve every routed request")
+        if capture_route and not any("error" in row for row in rows):
+            measured_hint_requests = join_transfer_routes(rows, worker_routes)
     with (output / "requests.jsonl").open("w") as file:
         for row in rows:
             file.write(json.dumps(row) + "\n")
@@ -414,17 +501,38 @@ def measure(args, arm: str, output: Path) -> dict:
     if transfer_receipt is not None:
         total = args.requests + args.warmup
         hints = sum(worker["fetchHints"] for worker in transfer_receipt)
-        measured_hint_floor = max(0, hints - args.warmup) / args.requests
+        hint_requests = sum(worker["requests"] - worker["requestsWithoutFetch"] for worker in transfer_receipt)
+        measured_hint_floor = (measured_hint_requests if measured_hint_requests is not None
+                               else max(0, hint_requests - args.warmup)) / args.requests
         summary["transferFixture"] = {"residency": live_transfer_worker.RESIDENCY,
                                       "workers": transfer_receipt, "expectedRequests": total,
                                       "fetchHintCount": hints,
                                       "measuredHintCoverageLowerBound": measured_hint_floor}
+        if measured_hint_requests is not None:
+            summary["transferFixture"]["measuredFetchRequests"] = measured_hint_requests
+            summary["transferFixture"]["measuredWorkerCounts"] = dict(
+                Counter(row["transferRoute"]["worker"] for row in rows))
     (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     if transfer_receipt is not None:
         served = sum(worker["requests"] for worker in transfer_receipt)
         if served != total or measured_hint_floor < .95:
             raise RuntimeError(f"{arm} delivered {hints} KV fetch hints for {served} of {total} requests")
     return summary
+
+
+def join_transfer_routes(rows: list[dict], worker_routes: list[dict]) -> int:
+    routes = {}
+    for number, worker in enumerate(worker_routes):
+        for request_id, sources in worker.items():
+            if request_id in routes:
+                raise RuntimeError("more than one worker handled the same fixture request")
+            routes[request_id] = {"worker": number, "fetchSources": sources}
+    ids = {row["serverRequestId"] for row in rows}
+    if len(ids) != len(rows) or not ids <= routes.keys():
+        raise RuntimeError("the frontend and backend fixture ledgers do not join one-to-one")
+    for row in rows:
+        row["transferRoute"] = routes[row["serverRequestId"]]
+    return sum(bool(row["transferRoute"]["fetchSources"]) for row in rows)
 
 
 def wait_for_files(paths, workers):
@@ -453,6 +561,7 @@ def main() -> None:
     parser.add_argument("--frontend-cpus", default="2")
     parser.add_argument("--worker-cpus", default="4-5")
     parser.add_argument("--client-cpus", default="12-15")
+    parser.add_argument("--client-processes", type=int, default=1, help="stripe fixed offers across independent clients")
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--pairs", type=int, default=3)
     parser.add_argument("--concurrency", type=int, default=24)
@@ -504,6 +613,8 @@ def main() -> None:
         cpus.update(range(int(first), int(last if sep else first) + 1))
     if not cpus or not cpus <= allowed:
         parser.error("client CPUs must be in the current affinity mask")
+    if not 1 <= args.client_processes <= min(len(cpus), args.concurrency) or (args.client_processes > 1 and not args.offered_rps):
+        parser.error("parallel clients need a fixed offer rate, one CPU and one connection lane each")
     os.sched_setaffinity(0, cpus)
     if args.smoke_only:
         print(json.dumps(measure(args, "baseline", output / "smoke")))

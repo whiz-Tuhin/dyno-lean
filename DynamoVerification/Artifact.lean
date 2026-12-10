@@ -1745,25 +1745,37 @@ private def engineRequest (row : Json) : Except String EngineReplay.Request := d
     ← field row "outputTokens"⟩
 
 def checkLiveServingArtifact (input : Json) : Verdict :=
-  let decoded : Except String (LiveServing.Workload × List LiveServing.Request) := do
+  let decoded : Except String (LiveServing.Workload × List LiveServing.Request × Option Bool) := do
     header input "fixed-offer-http"
     let workload : LiveServing.Workload := ⟨← field input "requests", ← field input "outputTokens",
       ← field input "ttftSloNs", ← field input "responseSloNs"⟩
     unless 0 < workload.requests && 0 < workload.outputTokens &&
         0 < workload.ttftSloNs && workload.ttftSloNs ≤ workload.responseSloNs do
       throw "expected a nonempty fixed workload and positive ordered SLOs"
+    let rawReference : Option Json ← optionalField input "reference"
+    let reference ← rawReference.mapM fun expected => do
+      let digest ← nonemptyField expected "outputSha256"
+      unless RouteCalibration.isDigest digest do throw "invalid completion reference digest"
+      let finish ← nonemptyField expected "finish"
+      pure (digest, finish)
     let observations ← rows input "observations" fun row => do
       let observation : LiveServing.Request := ⟨← field row "ordinal", ← field row "dispatchDelayNs",
         ← field row "ttftNs", ← field row "elapsedNs", ← field row "completionTokens"⟩
-      pure observation
-    pure (workload, observations)
+      let matched ← reference.mapM fun (digest, finish) => do
+        pure ((← nonemptyField row "outputSha256") == digest && (← nonemptyField row "finish") == finish)
+      pure (observation, matched.getD true)
+    pure (workload, observations.map Prod.fst, reference.map fun _ => observations.all Prod.snd)
   match decoded with
   | .error message => invalidInput message
-  | .ok (workload, observations) =>
-    match LiveServing.check workload observations with
-    | none => ⟨.rejected, "invalid_completion_ledger", [], none⟩
-    | some qualified => ⟨.accepted, "fixed_offer_ledger_conforms",
-      [("offered", toJson workload.requests), ("qualified", toJson qualified)], some qualified⟩
+  | .ok (workload, observations, referenceMatched) =>
+    if referenceMatched == some false then ⟨.rejected, "completion_reference_mismatch", [], none⟩
+    else
+      match LiveServing.check workload observations with
+      | none => ⟨.rejected, "invalid_completion_ledger", [], none⟩
+      | some qualified =>
+        let detail := (referenceMatched.map fun result => [("referenceMatched", toJson result)]).getD []
+        ⟨.accepted, "fixed_offer_ledger_conforms",
+          [("offered", toJson workload.requests), ("qualified", toJson qualified)] ++ detail, some qualified⟩
 
 private def handoffEvent (expectedKeys : Array String) (row : Json) : Except String HandoffReplay.TimedEvent := do
   let timeNs : Nat ← field row "timeNs"

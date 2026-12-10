@@ -55,6 +55,28 @@ The 10.07% constructor gain measured with 256 continuations did not show up in t
 
 To reproduce, use the same paired runner with `--transfer-fixture --prompt-tokens 224 --offered-rps 500 --requests 3200 --warmup 128 --concurrency 64 --ttft-slo-ms 50 --e2e-slo-ms 65` on separate CPUs for the frontend, workers, and client. The receipt records build digests and every trial's metrics.
 
+### Qualify the workload at higher rates
+
+The 800 offers/s stock calibration qualified all 5,200 measured offers. A separate stock repeat delivered all 4,096 measured responses but only **2,065** met both SLOs. Dispatch delay p99 rose from **0.30 ms** in calibration to **33.73 ms**. The single source worker, which needs no peer fetch, served **858 of 4,352** total requests in the failed repeat, up from **106–120 of 4,352** in the other stock starts at that rate. The experiment stopped at the route-coverage gate, before comparing the patch. At 1,600 offers/s the best 192-connection pilot completed about **864 requests/s** and only **21 of 5,200** met both SLOs. More parallel clients let us separate delayed offers from service latency and observe the change in routing.
+
+For a matched run at 650 offers/s, add `--client-processes 4 --concurrency 192 --requests 4096 --warmup 256 --offered-rps 650 --transfer-fixture --prompt-tokens 224 --ttft-slo-ms 50 --e2e-slo-ms 65 --lean .lake/build/bin/dyno-lean`. The client uses a single offer clock and evenly stripes ordinals across the four processes. Each response reports Dynamo's native request ID, which joins the measured offer with the worker that handled it and the fetch hint it received. This checks measured traffic directly, including requests that received no hint. Lean checks the fixed offer count, timing budgets and exact four-token output and finish reason. Use `--aa --pairs 4` to measure stock variation, then `--candidate <candidate-arm> --pairs 6` on the same CPUs. Both arms use the same request annotations and worker journal.
+
+### Matched result at 650 offers per second
+
+All **81,920** measured offers across four A/A and six A/B pairs returned the expected four token IDs and met both latency limits. At least **99.78%** of the measured offers in every start received a fetch hint. Client dispatch-delay p99 stayed below **0.96 ms**. The paired median frontend CPU change was **−0.003%**, with lower CPU in three of six comparison pairs and stock variation as large as **7.59%**. Paired p95 time to first token moved **+0.41%** and p95 full response **+0.84%**, both within stock variation. SLO-qualified goodput was **650 requests/s** in each arm. [Matched comparison and controls](results/live-kv-transfer-http-650.json) · [Request ledgers for Lean replay](results/live-kv-transfer-http-650-ledgers.jsonl.gz)
+
+The constructor saving again stayed below the serving fixture's measurement resolution. This comparison covers a real Dynamo HTTP frontend and router with synthetic residency events and CPU workers. The request join measures peer-fetch hints. A workload with real KV byte transfers and a count from the exact constructor branch would answer where the patch can save useful work.
+
+To replay one candidate ledger, extract its `leanInput` field and give the file to `.lake/build/bin/dyno-lean check-live-serving`.
+
+```sh
+ledger=$(mktemp)
+gzip -dc experiments/results/live-kv-transfer-http-650-ledgers.jsonl.gz |
+  jq -c 'select(.mode == "ab" and .pair == 1 and .arm == "candidate") | .leanInput' > "$ledger"
+.lake/build/bin/dyno-lean check-live-serving "$ledger"
+rm "$ledger"
+```
+
 ## GPU showcase
 
 Use AgentX with the public Weka replay or AgentPerf with the authorized trajectory set. Run matching baseline and candidate arms for each model on the same GB300 allocation with the same engine image, workload, node and GPU placement, concurrency, and warmup. Pin the actual imported ARM64 Dynamo library for every arm. Report request validity, throughput per GPU, TTFT, ITL, and the router measurements that confirm the changed path.

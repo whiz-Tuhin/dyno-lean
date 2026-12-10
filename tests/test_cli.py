@@ -32,6 +32,24 @@ def expiry_trace():
 
 
 class DynoLeanTests(unittest.TestCase):
+    def test_live_serving_reference_rejects_wrong_output_with_valid_timing(self):
+        row = {"ordinal": 0, "dispatchDelayNs": 1, "ttftNs": 5, "elapsedNs": 8, "completionTokens": 4}
+        ledger = {"schemaVersion": 1, "kind": "fixed-offer-http", "requests": 1, "outputTokens": 4,
+                  "ttftSloNs": 6, "responseSloNs": 9, "observations": [row]}
+        code, verdict = self.check("check-live-serving", ledger)
+        self.assertEqual((code, verdict["details"]), (0, {"offered": 1, "qualified": 1}))
+
+        reference = {"outputSha256": "a" * 64, "finish": "length"}
+        ledger["reference"] = reference
+        row.update(reference)
+        code, verdict = self.check("check-live-serving", ledger)
+        self.assertEqual((code, verdict["reward"], verdict["details"]["referenceMatched"]), (0, 1, True))
+        for field, changed in (("outputSha256", "b" * 64), ("finish", "stop")):
+            with self.subTest(field=field):
+                ledger["observations"] = [{**row, field: changed}]
+                code, verdict = self.check("check-live-serving", ledger)
+                self.assertEqual((code, verdict["reason"]), (1, "completion_reference_mismatch"))
+
     def test_sandbox_receipt_replay_rejects_duplicate_work_and_scope_leaks(self):
         archive = ROOT / "experiments/results/sandbox-receipt-lean.json"
         capture = json.loads(archive.read_text())["proof"]["capture"]
