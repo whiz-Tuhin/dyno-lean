@@ -266,6 +266,7 @@ def review_inputs(state: Path) -> list[Path]:
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "dynamo-admission-expiry-cpu.json", "dynamo-admission-expiry-actor-cpu.json",
         "dynamo-admission-budget-actor-cpu.json", "dynamo-admission-budget-http.json",
+        "dynamo-admission-budget-http-ab.json",
         "sandbox-receipt-lean.json",
         "kimi-k31-rubin-peer-registration.json", "kimi-k31-decode-affinity-executor-call.json",
         "kimi-k31-gb300-cold-prefill-replay.json",
@@ -660,6 +661,14 @@ def receipt_summary(path: Path) -> dict:
                               for case in record["cases"]])
     if record.get("kind") == "dynamo-admission-budget-http":
         summary.update(scope=record["measurementScope"], sloTtftMs=record["sloTtftMs"])
+    if record.get("kind") == "dynamo-admission-budget-http-ab":
+        summary.update(scope=record["measurementScope"], outcome=record["outcome"],
+                       controlPairs=record["controlPairs"], comparisonPairs=record["comparisonPairs"],
+                       contendersPerWave=record["contendersPerWave"],
+                       deadlineP95=record["comparisons"]["deadlineP95Ns"],
+                       recoveryP95=record["comparisons"]["recoveryP95Ns"],
+                       deadlineRejections=record["leanVerdict"]["details"]["deadlineRejections"],
+                       successfulStreams=record["leanVerdict"]["details"]["successfulStreams"])
     if record.get("kind") == "glm-agentx-journal-write-qualification":
         summary.update({key: record[key] for key in ("scope", "sends", "median", "journalBytesIdentical", "nativeLoopback",
                                                     "forkIsolationChecked", "phaseMirrorChecked", "shortWriteRejected")})

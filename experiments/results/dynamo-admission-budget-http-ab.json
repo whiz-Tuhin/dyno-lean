@@ -1,0 +1,231 @@
+{
+  "kind": "dynamo-admission-budget-http-ab",
+  "schemaVersion": 1,
+  "measurementScope": "Dynamo HTTP deadline delivery and recovery with one same-build CPU Mocker worker",
+  "outcome": "mixed_or_within_stock_drift",
+  "nativeSha256": {
+    "baseline": "49e3383abf82b419d6b90e671f35d929ef574ff6f4c78682be75894fe7c207fa",
+    "candidate": "5cf5f04a5b21bc6350879583bfd5eaa4e5bc65e38f13c2442cb1eca6b511da5d",
+    "worker": "49e3383abf82b419d6b90e671f35d929ef574ff6f4c78682be75894fe7c207fa"
+  },
+  "mockerOutputSha256": "5f2e2061771ea02f4848aca639c4195d775604eb0f43f17c2934c12c715ac7de",
+  "budgetMs": 150,
+  "contendersPerWave": 32,
+  "wavesPerArm": 4,
+  "controlPairs": 4,
+  "comparisonPairs": 6,
+  "cpuAffinity": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+  ],
+  "clockTicksPerSecond": 100,
+  "frontendCpuTicksByArm": [
+    20,
+    19,
+    20,
+    21,
+    18,
+    22,
+    18,
+    20,
+    19,
+    23,
+    20,
+    20,
+    18,
+    22,
+    21,
+    19,
+    19,
+    22,
+    22,
+    20
+  ],
+  "comparisons": {
+    "deadlineP95Ns": {
+      "controlRatios": [
+        1.0049486825664695,
+        1.0053995801165023,
+        1.000309371812122,
+        1.0018406062259326
+      ],
+      "candidateRatios": [
+        1.0208000010075247,
+        1.019559138796024,
+        0.999106129085935,
+        1.0010830592954134,
+        1.006442471973276,
+        0.9955294810153649
+      ],
+      "maxControlDrift": 0.005399580116502323,
+      "pairedMedian": 1.0037627656343449,
+      "pairedInterval": [
+        0.9973178050506499,
+        1.0201795699017744
+      ],
+      "armMediansNs": {
+        "baseline": 163762147.0,
+        "candidate": 164731866.5
+      }
+    },
+    "recoveryP95Ns": {
+      "controlRatios": [
+        0.9996178391185027,
+        1.0003559725353073,
+        1.0001941451280758,
+        1.0025037438307896
+      ],
+      "candidateRatios": [
+        1.0002056497878193,
+        0.9994354931678617,
+        1.0002205201441372,
+        1.0028542968140937,
+        1.0000115448670472,
+        0.9997442395543278
+      ],
+      "maxControlDrift": 0.002503743830789551,
+      "pairedMedian": 1.0001085973274333,
+      "pairedInterval": [
+        0.9995898663610947,
+        1.0015374084791153
+      ],
+      "armMediansNs": {
+        "baseline": 442623582.0,
+        "candidate": 442689141.5
+      }
+    }
+  },
+  "leanVerdict": {
+    "details": {
+      "arms": [
+        {
+          "deadlineP95Ns": 164202288,
+          "dispatchSkewNs": 2647919,
+          "recoveryP95Ns": 442931258
+        },
+        {
+          "deadlineP95Ns": 165014873,
+          "dispatchSkewNs": 3056014,
+          "recoveryP95Ns": 442761987
+        },
+        {
+          "deadlineP95Ns": 163927376,
+          "dispatchSkewNs": 1939699,
+          "recoveryP95Ns": 442621226
+        },
+        {
+          "deadlineP95Ns": 164812515,
+          "dispatchSkewNs": 2068101,
+          "recoveryP95Ns": 442778787
+        },
+        {
+          "deadlineP95Ns": 164501089,
+          "dispatchSkewNs": 2638281,
+          "recoveryP95Ns": 442236181
+        },
+        {
+          "deadlineP95Ns": 164551981,
+          "dispatchSkewNs": 2157928,
+          "recoveryP95Ns": 442322039
+        },
+        {
+          "deadlineP95Ns": 164838082,
+          "dispatchSkewNs": 2099732,
+          "recoveryP95Ns": 441961748
+        },
+        {
+          "deadlineP95Ns": 165141484,
+          "dispatchSkewNs": 1481023,
+          "recoveryP95Ns": 443068307
+        },
+        {
+          "deadlineP95Ns": 161981146,
+          "dispatchSkewNs": 2306202,
+          "recoveryP95Ns": 443136854
+        },
+        {
+          "deadlineP95Ns": 165350354,
+          "dispatchSkewNs": 5901908,
+          "recoveryP95Ns": 443227985
+        },
+        {
+          "deadlineP95Ns": 164513371,
+          "dispatchSkewNs": 2075738,
+          "recoveryP95Ns": 442501127
+        },
+        {
+          "deadlineP95Ns": 161357360,
+          "dispatchSkewNs": 2218820,
+          "recoveryP95Ns": 442751063
+        },
+        {
+          "deadlineP95Ns": 163463200,
+          "dispatchSkewNs": 2631925,
+          "recoveryP95Ns": 441773700
+        },
+        {
+          "deadlineP95Ns": 163317085,
+          "dispatchSkewNs": 5166479,
+          "recoveryP95Ns": 441871120
+        },
+        {
+          "deadlineP95Ns": 164599362,
+          "dispatchSkewNs": 1907990,
+          "recoveryP95Ns": 442877156
+        },
+        {
+          "deadlineP95Ns": 164421284,
+          "dispatchSkewNs": 3976198,
+          "recoveryP95Ns": 441616651
+        },
+        {
+          "deadlineP95Ns": 164061094,
+          "dispatchSkewNs": 2198548,
+          "recoveryP95Ns": 442880804
+        },
+        {
+          "deadlineP95Ns": 165118053,
+          "dispatchSkewNs": 3013727,
+          "recoveryP95Ns": 442885917
+        },
+        {
+          "deadlineP95Ns": 164864371,
+          "dispatchSkewNs": 5447806,
+          "recoveryP95Ns": 442382928
+        },
+        {
+          "deadlineP95Ns": 165604710,
+          "dispatchSkewNs": 2017288,
+          "recoveryP95Ns": 442496101
+        }
+      ],
+      "deadlineRejections": 2560,
+      "successfulStreams": 160
+    },
+    "reason": "admission_budget_http_ab_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "build": {
+    "dynamoRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "cargoLockSha256": "59294ea421829f13d427ffbcc1a5b4bc0d84f2cf0d13fa2ab079ec7c2a0bf3fe",
+    "candidatePatchSha256": "65650eca96a566d01be7abd1cae0f0f9a87a761d98baeb7fc36eef14757e068a",
+    "workspaceCargoConfigSha256": "dc7aef8faf0e12dc89c069c630e9409f2f0a28338482ccc370b540396663834c",
+    "bindingCargoConfigSha256": "3b9ac0939582f3d165b640ced5c830a42958b3a73d8c6d7bd34a1006535953d0",
+    "swaggerArchiveSha256": "ce6c41f5ec2310abccbaa1a18bc3aa3c5f7d401d5b0e7c4f9231ae222b956b12",
+    "checkerSha256": "df153bd04fbb81f545b88d586fff023f52797c7ba6d73cae7ba9807fdef55519",
+    "runnerSha256": "e36788db9f09c56a4ab66bfc819a82d389de60ce4d007eb34dfebc5a87de6988"
+  },
+  "ledger": {
+    "name": "dynamo-admission-budget-http-ab-observations.json.gz",
+    "rawSha256": "d7a1ffc8d29247617d1cd5c04b06aa0a0355e408a9939dac09fdb4c65cb952af",
+    "gzipSha256": "70a28b6f86e445d0a0af7fadab61f75cf5b2f311466dbbc6c089cabbd06b6e12"
+  }
+}

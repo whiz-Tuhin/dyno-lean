@@ -901,6 +901,24 @@ def snapshot(state: Path) -> dict:
                                            f"{passed['disabledDeadlineRejections']} with it off"),
                                 "state": "CHECKED", "collection": "Stock HTTP frontend and CPU Mocker",
                                 **recorded_receipt(budget_http_receipt)})
+    budget_ab_receipt = "dynamo-admission-budget-http-ab.json"
+    budget_ab = read(campaign_dashboard.RESULTS / budget_ab_receipt)
+    budget_ab_verdict = budget_ab.get("leanVerdict", {})
+    if (budget_ab.get("comparisonPairs", 0) and budget_ab_verdict.get("status") == "accepted"
+            and budget_ab_verdict.get("reason") == "admission_budget_http_ab_checked"):
+        deadline = budget_ab["comparisons"]["deadlineP95Ns"]
+        score = (deadline["pairedMedian"] - 1) * 100
+        drift = deadline["maxControlDrift"] * 100
+        interpretation = {
+            "faster_deadline_delivery": "repeatable faster deadline delivery",
+            "slower_deadline_delivery": "repeatable slower deadline delivery",
+            "mixed_or_within_stock_drift": "mixed or within stock variation",
+        }[budget_ab["outcome"]]
+        hardware_checks.append({"title": "Dynamo class deadline stock versus candidate",
+                                "status": (f"Deadline response p95 {score:+.2f}% paired median · "
+                                           f"stock repeat up to {drift:.2f}% · {interpretation}"),
+                                "state": "CHECKED", "collection": "Matched HTTP with stock CPU Mocker and exact outputs",
+                                **recorded_receipt(budget_ab_receipt)})
     sandbox_receipt = "sandbox-receipt-lean.json"
     sandbox = read(campaign_dashboard.RESULTS / sandbox_receipt)
     sandbox_verdict = sandbox.get("proof", {}).get("verdict", {})

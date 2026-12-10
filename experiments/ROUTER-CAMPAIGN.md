@@ -80,13 +80,27 @@ The earlier shared-head shortcut applies to explicit request deadlines. The pinn
 
 The shared expiry and next booking case saved **9.3%** at the paired median across 12 alternating-order process pairs with 32 measured turns each. The separate-lane paired interval included parity. Both native actor builds agreed with Lean on all 12 cases. After the first sweep, a later deadline drained the retained requests, checking that the queue still had the correct next deadline and token counts. [Paired timings and both verdicts](results/dynamo-admission-budget-actor-cpu.json)
 
-The same policy also engaged through stock Dynamo HTTP with a 150 ms class budget and one CPU Mocker worker. While an anchor held the worker busy, six queued requests returned deadline errors and the frontend recorded six expiry rejections. With controlled delay disabled, the six contenders completed and the expiry counter stayed at zero. The anchor completed in both arms. This checks the configurable path through the frontend. Live batch sizes and candidate HTTP latency remain unmeasured. [HTTP checks and native build digest](results/dynamo-admission-budget-http.json)
+The same policy also engaged through stock Dynamo HTTP with a 150 ms class budget and one CPU Mocker worker. While an anchor held the worker busy, six queued requests returned deadline errors and the frontend recorded six expiry rejections. With controlled delay disabled, the six contenders completed and the expiry counter stayed at zero. The anchor completed in both arms. [HTTP checks and native build digest](results/dynamo-admission-budget-http.json)
 
 ```sh
 python3 -B -m experiments.compare_admission_expiry_actor --class-budget \
   --output .lake/admission-budget-actor --pairs 12 --turns 32
 "$DYNAMO_PYTHON" -B -m experiments.qualify_admission_budget_http --native "$BASELINE_ARM" \
   --pythonpath "$DYNAMO_PYTHONPATH" --output .lake/admission-budget-http
+```
+
+### Compare deadline delivery through HTTP
+
+The matched comparison keeps the CPU Mocker worker at stock and swaps only the frontend's native binding. Each wave uses a 1,024-token prompt to hold the worker busy. Once the worker reports active prefill, the client releases 32 ready connections, each with a distinct 64-token prompt. The frontend must produce a deadline response for every contender. A recovery request follows the anchor and the entire expiry wave. Mocker uses fixed replay tokens for both the anchor and recovery.
+
+Lean checks the same offered payloads, exact successful streams, per-wave expiry counters, request order, dispatch skew and arm order. Lean and Python calculate the p95 of deadline response elapsed time and of recovery time to first token independently. Faster deadline delivery requires every candidate pair to exceed the largest stock repeat change and to preserve the recovery tail within its stock variation. The client clock starts before submitting each HTTP request. It includes transport and frontend time and leaves actual scheduler expiry batch sizes unobserved.
+
+Four fresh stock pairs and six alternating stock/candidate pairs accounted for **2,560 deadline responses and 160 exact-output streams**, with at most **5.90 ms** of client dispatch skew. Deadline response p95 was **0.38% higher** at the paired median, within the **0.54%** maximum stock repeat change. Individual pairs ranged from **0.45% faster to 2.08% slower**. Recovery first-token p95 changed by **+0.01%** at the paired median. The HTTP comparison did not establish a speedup. The paired actor saving with 1,024 already-due requests remains a component result. Before testing the patch further, measure how many expiry events the scheduler actually processes together under representative load. [Matched receipt](results/dynamo-admission-budget-http-ab.json) · [Raw Lean input](results/dynamo-admission-budget-http-ab-observations.json.gz)
+
+```sh
+"$DYNAMO_PYTHON" -B -m experiments.admission_budget_http_ab --baseline "$BASELINE_ARM" \
+  --candidate "$CANDIDATE_ARM" --pythonpath "$DYNAMO_PYTHONPATH" --output .lake/admission-budget-http-ab
+.lake/build/bin/dyno-lean check-admission-budget-http-ab .lake/admission-budget-http-ab/observations.json
 ```
 
 ## Branches

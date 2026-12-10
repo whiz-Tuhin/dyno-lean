@@ -108,6 +108,12 @@ def request(conn: http.client.HTTPConnection, payload: bytes, *, on_tokens=None,
     if response.status != 200:
         body = response.read()
         raise RuntimeError(f"HTTP {response.status}: {body[:240]!r}")
+    return read_completion(response, start, on_tokens=on_tokens, on_usage=on_usage,
+                           deadline_ns=deadline_ns, capture_server_id=capture_server_id)
+
+
+def read_completion(response: http.client.HTTPResponse, start: int, *, on_tokens=None, on_usage=None,
+                    deadline_ns: int | None = None, capture_server_id: bool = False) -> dict:
     first = None
     finish = None
     done = False

@@ -129,4 +129,74 @@ def HttpArm.valid (arm : HttpArm) (expires : Bool) : Bool :=
   arm.contenders.length == 6 && (arm.contenders.zipIdx 1).all (fun (offer, id) => offer.matches id expires) &&
   arm.dueTimePassedCount == (if expires then 6 else 0)
 
+structure TimedHttpOffer where
+  outcome : HttpOffer
+  dispatchNs : Nat
+  elapsedNs : Nat
+  ttftNs : Nat
+  tokens : List Nat
+  payloadSha256 : String
+  deriving FromJson
+
+def TimedHttpOffer.valid (offer : TimedHttpOffer) (ordinal : Nat) (expires : Bool) : Bool :=
+  offer.outcome.matches ordinal expires && offer.elapsedNs > 0 &&
+  offer.payloadSha256.length == 64 &&
+  (if expires then offer.tokens.isEmpty && offer.ttftNs == 0
+   else offer.tokens.length == 4 && offer.ttftNs > 0 && offer.ttftNs <= offer.elapsedNs)
+
+def TimedHttpOffer.sameWork (first second : TimedHttpOffer) : Bool :=
+  first.payloadSha256 == second.payloadSha256 && first.tokens == second.tokens
+
+def TimedHttpOffer.finish (offer : TimedHttpOffer) : Nat :=
+  offer.dispatchNs + offer.elapsedNs
+
+structure TimedHttpWave where
+  waveId : Nat
+  activePrefillTokens : Nat
+  anchor : TimedHttpOffer
+  contenders : List TimedHttpOffer
+  recovery : TimedHttpOffer
+  dueTimePassedCount : Nat
+  deriving FromJson
+
+def TimedHttpWave.dispatchSkew (wave : TimedHttpWave) : Nat :=
+  let starts := wave.contenders.map (·.dispatchNs)
+  starts.foldl max 0 - starts.min?.getD 0
+
+def TimedHttpWave.valid (wave : TimedHttpWave) (index count maxSkew : Nat) : Bool :=
+  wave.waveId == index && wave.activePrefillTokens > 0 && wave.anchor.valid 0 false &&
+  wave.anchor.tokens == [22, 23, 24, 25] && wave.recovery.tokens == [26, 27, 28, 29] &&
+  wave.recovery.valid (count + 1) false && wave.anchor.finish <= wave.recovery.dispatchNs &&
+  wave.contenders.length == count && wave.dueTimePassedCount == count &&
+  wave.dispatchSkew <= maxSkew &&
+  (wave.contenders.zipIdx 1).all fun (offer, ordinal) =>
+    offer.valid ordinal true && wave.anchor.dispatchNs <= offer.dispatchNs &&
+    offer.finish <= wave.recovery.dispatchNs
+
+def TimedHttpWave.sameWork (first second : TimedHttpWave) : Bool :=
+  first.anchor.sameWork second.anchor && first.recovery.sameWork second.recovery &&
+  (first.contenders.zip second.contenders).all fun (a, b) => a.sameWork b
+
+structure TimedHttpArm where
+  label : String
+  policySha256 : String
+  waves : List TimedHttpWave
+  deriving FromJson
+
+def TimedHttpArm.valid (arm reference : TimedHttpArm) (count waveCount maxSkew : Nat) : Bool :=
+  arm.policySha256 == reference.policySha256 && arm.policySha256.length == 64 &&
+  arm.waves.length == waveCount &&
+  (arm.waves.zipIdx).all (fun (wave, index) => wave.valid index count maxSkew) &&
+  (arm.waves.zip reference.waves).all (fun (wave, expected) => wave.sameWork expected)
+
+private def p95 (values : List Nat) : Nat :=
+  let sorted := values.mergeSort
+  sorted[(95 * sorted.length + 99) / 100 - 1]?.getD 0
+
+def TimedHttpArm.summary (arm : TimedHttpArm) : Json :=
+  Json.mkObj [
+    ("deadlineP95Ns", toJson <| p95 <| arm.waves.flatMap fun wave => wave.contenders.map (·.elapsedNs)),
+    ("recoveryP95Ns", toJson <| p95 <| arm.waves.map (·.recovery.ttftNs)),
+    ("dispatchSkewNs", toJson <| (arm.waves.map TimedHttpWave.dispatchSkew).foldl max 0)]
+
 end DynamoVerification.AdmissionExpiry

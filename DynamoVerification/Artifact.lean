@@ -310,6 +310,39 @@ def checkAdmissionBudgetHttp (input : Json) : Verdict :=
       ⟨.rejected, "invalid_admission_budget_http_observation", [], none⟩
   | .ok _ => ⟨.rejected, "invalid_admission_budget_http_observation", [], none⟩
 
+def checkAdmissionBudgetHttpAb (input : Json) : Verdict :=
+  let decoded : Except String (Nat × Nat × Nat × List (List AdmissionExpiry.TimedHttpArm) ×
+      List (List AdmissionExpiry.TimedHttpArm)) := do
+    header input "admission-budget-http-ab-observations"
+    let budget : Nat ← field input "budgetMs"
+    let count : Nat ← field input "contenders"
+    let waveCount : Nat ← field input "waves"
+    let maxSkew : Nat ← field input "maxDispatchSkewNs"
+    unless budget == 150 && count > 0 && count <= 64 && waveCount > 0 && maxSkew == 50000000 do
+      throw "unexpected deadline benchmark shape"
+    return (count, waveCount, maxSkew, ← field input "controls", ← field input "comparisons")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (count, waveCount, maxSkew, controls, comparisons) =>
+    let arms := (controls ++ comparisons).flatten
+    let controlOrder := controls.all (fun pair => pair.map (·.label) == ["baseline", "baseline"])
+    let treatmentOrder := comparisons.zipIdx.all fun (pair, index) =>
+      pair.map (·.label) == (if index % 2 == 0 then ["baseline", "candidate"] else ["candidate", "baseline"])
+    match controls.head?.bind List.head? with
+    | some reference =>
+      let invalidArms := arms.zipIdx.filterMap fun (arm, index) =>
+        if arm.valid reference count waveCount maxSkew then none else some index
+      if controlOrder && treatmentOrder && invalidArms.isEmpty then
+        ⟨.accepted, "admission_budget_http_ab_checked",
+          [("deadlineRejections", toJson (arms.length * waveCount * count)),
+           ("successfulStreams", toJson (arms.length * waveCount * 2)),
+           ("arms", toJson (arms.map AdmissionExpiry.TimedHttpArm.summary))], none⟩
+      else
+        ⟨.rejected, "unmatched_admission_budget_http_ab",
+          [("invalidArms", toJson invalidArms), ("controlOrder", toJson controlOrder),
+           ("treatmentOrder", toJson treatmentOrder)], none⟩
+    | none => ⟨.rejected, "missing_admission_budget_http_controls", [], none⟩
+
 def checkPrefillWorkspace (input : Json) : Verdict :=
   let decoded : Except String (List PrefillWorkspace.Sample) := do
     header input "prefill-workspace"
