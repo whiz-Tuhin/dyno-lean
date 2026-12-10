@@ -879,6 +879,28 @@ def snapshot(state: Path) -> dict:
                                            "24 timer and capacity cases checked per build"),
                                 "state": "CHECKED", "collection": "Paired native CPU actor with paused deadlines",
                                 **recorded_receipt(actor_expiry_receipt)})
+    class_budget_receipt = "dynamo-admission-budget-actor-cpu.json"
+    class_budget = read(campaign_dashboard.RESULTS / class_budget_receipt)
+    if all(class_budget.get("leanVerdicts", {}).get(arm, {}).get("status") == "accepted"
+           for arm in ("baseline", "candidate")):
+        cell = next(case for case in class_budget["cases"] if case["wake"] == "capacity"
+                    and case["lane"] == "shared" and case["wave"] == 1024)
+        hardware_checks.append({"title": "Dynamo shared class-budget expiry batch",
+                                "status": (f"{cell['medianBaselineNs'] / 1000:.2f} µs stock to "
+                                           f"{cell['medianCandidateNs'] / 1000:.2f} µs candidate · "
+                                           "1,024 due requests and next booking · 12 Lean cases per build"),
+                                "state": "CHECKED", "collection": "Paired native CPU actor, configured EDF class",
+                                **recorded_receipt(class_budget_receipt)})
+    budget_http_receipt = "dynamo-admission-budget-http.json"
+    budget_http = read(campaign_dashboard.RESULTS / budget_http_receipt)
+    http_budget_verdict = budget_http.get("leanVerdict", {})
+    if http_budget_verdict.get("reason") == "admission_budget_http_checked":
+        passed = http_budget_verdict["details"]
+        hardware_checks.append({"title": "Dynamo configured class deadlines through HTTP",
+                                "status": (f"{passed['enabledDeadlineRejections']} deadline responses with controlled delay on · "
+                                           f"{passed['disabledDeadlineRejections']} with it off"),
+                                "state": "CHECKED", "collection": "Stock HTTP frontend and CPU Mocker",
+                                **recorded_receipt(budget_http_receipt)})
     sandbox_receipt = "sandbox-receipt-lean.json"
     sandbox = read(campaign_dashboard.RESULTS / sandbox_receipt)
     sandbox_verdict = sandbox.get("proof", {}).get("verdict", {})

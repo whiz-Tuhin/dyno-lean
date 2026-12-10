@@ -34,6 +34,8 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-receive-boundaries <workload.json> <observations.json> | dyno-lean check-device-timeline <workload.json> <observations.json>" ++
   " | dyno-lean check-passive-handoff <workload.json> <observations.json> | dyno-lean check-ready-first <observations.json>" ++
   " | dyno-lean check-admission-expiry <observations.json> | dyno-lean check-admission-expiry-actor <observations.json>" ++
+  " | dyno-lean check-admission-budget-actor <observations.json>" ++
+  " | dyno-lean check-admission-budget-http <observations.json>" ++
   " | dyno-lean check-decode-graph <observations.json> | dyno-lean check-decode-graph-bound <observations.json>" ++
   " | dyno-lean check-decode-length-batches <observations.json> | dyno-lean check-hard-affinity <receipt.json>" ++
   " | dyno-lean check-event-residency <receipt.json> | dyno-lean check-frontend-pressure <receipt.json>" ++
@@ -134,6 +136,10 @@ private def run (args : List String) : IO (Except String Verdict) := do
     return (← readArtifact path).map checkAdmissionExpiry
   | ["check-admission-expiry-actor", path] =>
     return (← readArtifact path).map checkAdmissionExpiryActor
+  | ["check-admission-budget-actor", path] =>
+    return (← readArtifact path).map checkAdmissionBudgetActor
+  | ["check-admission-budget-http", path] =>
+    return (← readArtifact path).map checkAdmissionBudgetHttp
   | ["check-live-serving", path] =>
     return (← readArtifact path).map checkLiveServingArtifact
   | ["check-resource-floor", path] =>

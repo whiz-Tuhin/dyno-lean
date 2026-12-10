@@ -66,6 +66,29 @@ The comparison used 12 alternating-order process pairs on one logical CPU and 48
 python3 -B -m experiments.compare_admission_expiry_actor --output .lake/admission-expiry-actor --pairs 12 --turns 48
 ```
 
+## Batch expiry for a configured EDF class
+
+The earlier shared-head shortcut applies to explicit request deadlines. The pinned stock classifiers do not set those deadlines. A frontend can instead configure `controlled_delay` and a class TTFT budget on an EDF policy. When a burst of requests uses up that budget, stock removes each due head and publishes the index and queue counters after each removal. The candidate uses the heap's same expiry order and publishes the new shared root and queue totals once per due group. Classes with separate lanes retain the existing path. Lean proves that applying the debits as a batch preserves the final accounting. [Candidate patch](patches/batch-shared-class-budget-expiry.patch)
+
+| Actor path | Due requests | Stock median wall time | Candidate median wall time |
+| --- | ---: | ---: | ---: |
+| Shared queue timer | 1 | 1.18 µs | 1.16 µs |
+| Shared queue timer | 128 | 47.31 µs | 44.19 µs |
+| Shared queue timer | 1,024 | 310.55 µs | 284.83 µs |
+| Shared expiry and next booking | 1,024 | 322.25 µs | 289.98 µs |
+| Separate-lane control | 1,024 | 320.08 µs | 319.52 µs |
+
+The shared expiry and next booking case saved **9.3%** at the paired median across 12 alternating-order process pairs with 32 measured turns each. The separate-lane paired interval included parity. Both native actor builds agreed with Lean on all 12 cases. After the first sweep, a later deadline drained the retained requests, checking that the queue still had the correct next deadline and token counts. [Paired timings and both verdicts](results/dynamo-admission-budget-actor-cpu.json)
+
+The same policy also engaged through stock Dynamo HTTP with a 150 ms class budget and one CPU Mocker worker. While an anchor held the worker busy, six queued requests returned deadline errors and the frontend recorded six expiry rejections. With controlled delay disabled, the six contenders completed and the expiry counter stayed at zero. The anchor completed in both arms. This checks the configurable path through the frontend. Live batch sizes and candidate HTTP latency remain unmeasured. [HTTP checks and native build digest](results/dynamo-admission-budget-http.json)
+
+```sh
+python3 -B -m experiments.compare_admission_expiry_actor --class-budget \
+  --output .lake/admission-budget-actor --pairs 12 --turns 32
+"$DYNAMO_PYTHON" -B -m experiments.qualify_admission_budget_http --native "$BASELINE_ARM" \
+  --pythonpath "$DYNAMO_PYTHONPATH" --output .lake/admission-budget-http
+```
+
 ## Branches
 
 | Branch | Work |

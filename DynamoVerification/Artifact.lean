@@ -282,6 +282,34 @@ def checkAdmissionExpiryActor (input : Json) : Verdict :=
     else
       ⟨.rejected, "admission_expiry_actor_differs_from_oracle", [], none⟩
 
+def checkAdmissionBudgetActor (input : Json) : Verdict :=
+  let decoded : Except String (List AdmissionExpiry.BudgetObservation) := do
+    header input "admission-budget-actor-observations"
+    rows input "cases" fromJson?
+  match decoded with
+  | .error message => invalidInput message
+  | .ok observed =>
+    if observed = AdmissionExpiry.budgetCases then
+      ⟨.accepted, "admission_budget_actor_matches_oracle", [("casesChecked", toJson observed.length)], none⟩
+    else
+      ⟨.rejected, "admission_budget_actor_differs_from_oracle", [], none⟩
+
+def checkAdmissionBudgetHttp (input : Json) : Verdict :=
+  let decoded : Except String (List AdmissionExpiry.HttpArm) := do
+    header input "admission-budget-http-observations"
+    rows input "arms" fromJson?
+  match decoded with
+  | .error message => invalidInput message
+  | .ok [enabled, disabled] =>
+    if enabled.valid true && disabled.valid false then
+      ⟨.accepted, "admission_budget_http_checked",
+        [("contenders", toJson (enabled.contenders.length + disabled.contenders.length)),
+         ("enabledDeadlineRejections", toJson enabled.dueTimePassedCount),
+         ("disabledDeadlineRejections", toJson disabled.dueTimePassedCount)], none⟩
+    else
+      ⟨.rejected, "invalid_admission_budget_http_observation", [], none⟩
+  | .ok _ => ⟨.rejected, "invalid_admission_budget_http_observation", [], none⟩
+
 def checkPrefillWorkspace (input : Json) : Verdict :=
   let decoded : Except String (List PrefillWorkspace.Sample) := do
     header input "prefill-workspace"

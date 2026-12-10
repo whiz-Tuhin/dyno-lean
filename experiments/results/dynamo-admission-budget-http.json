@@ -1,0 +1,127 @@
+{
+  "kind": "dynamo-admission-budget-http",
+  "schemaVersion": 1,
+  "measurementScope": "Stock Dynamo HTTP admission with one CPU Mocker worker and two fresh starts",
+  "nativeSha256": "5592ea22c832fc462251d19fc0bcd12e7ca89db40f786f7c3b7b1c0f29a728f7",
+  "sloTtftMs": 150,
+  "observations": {
+    "kind": "admission-budget-http-observations",
+    "schemaVersion": 1,
+    "arms": [
+      {
+        "controlledDelay": true,
+        "activePrefillTokens": 512,
+        "anchor": {
+          "offerId": 0,
+          "status": 200,
+          "done": true,
+          "deadlineExceeded": false
+        },
+        "contenders": [
+          {
+            "offerId": 1,
+            "status": 429,
+            "done": false,
+            "deadlineExceeded": true
+          },
+          {
+            "offerId": 2,
+            "status": 429,
+            "done": false,
+            "deadlineExceeded": true
+          },
+          {
+            "offerId": 3,
+            "status": 429,
+            "done": false,
+            "deadlineExceeded": true
+          },
+          {
+            "offerId": 4,
+            "status": 429,
+            "done": false,
+            "deadlineExceeded": true
+          },
+          {
+            "offerId": 5,
+            "status": 429,
+            "done": false,
+            "deadlineExceeded": true
+          },
+          {
+            "offerId": 6,
+            "status": 429,
+            "done": false,
+            "deadlineExceeded": true
+          }
+        ],
+        "dueTimePassedCount": 6,
+        "policySha256": "2ef727a1a93639d784a6c400fb5a5b360470600e441ffc49500679db455f42cf"
+      },
+      {
+        "controlledDelay": false,
+        "activePrefillTokens": 512,
+        "anchor": {
+          "offerId": 0,
+          "status": 200,
+          "done": true,
+          "deadlineExceeded": false
+        },
+        "contenders": [
+          {
+            "offerId": 1,
+            "status": 200,
+            "done": true,
+            "deadlineExceeded": false
+          },
+          {
+            "offerId": 2,
+            "status": 200,
+            "done": true,
+            "deadlineExceeded": false
+          },
+          {
+            "offerId": 3,
+            "status": 200,
+            "done": true,
+            "deadlineExceeded": false
+          },
+          {
+            "offerId": 4,
+            "status": 200,
+            "done": true,
+            "deadlineExceeded": false
+          },
+          {
+            "offerId": 5,
+            "status": 200,
+            "done": true,
+            "deadlineExceeded": false
+          },
+          {
+            "offerId": 6,
+            "status": 200,
+            "done": true,
+            "deadlineExceeded": false
+          }
+        ],
+        "dueTimePassedCount": 0,
+        "policySha256": "2ca00e366b7fe732406cedd90a8d7c6c56d046c6ce2fc3f9871dea38d67c6d22"
+      }
+    ]
+  },
+  "leanVerdict": {
+    "details": {
+      "contenders": 12,
+      "disabledDeadlineRejections": 0,
+      "enabledDeadlineRejections": 6
+    },
+    "reason": "admission_budget_http_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "controls": {
+    "incorrectRejectionCounter": "invalid_admission_budget_http_observation"
+  }
+}

@@ -73,4 +73,60 @@ def actorCases : List ActorObservation :=
       [2, 9].flatMap fun backlog =>
         [-1, 0, 1].map (actorCase wake lane backlog)
 
+/-- A batch of nonnegative queue debits has the same final total as applying
+each saturating subtraction and publishing the intermediate totals. -/
+theorem batchedQueueDebits (initial : Nat) (debits : List Nat) :
+    debits.foldl Nat.sub initial = initial - debits.sum := by
+  induction debits generalizing initial with
+  | nil => simp
+  | cons debit rest ih => simp [ih, Nat.sub_sub]
+
+structure BudgetObservation where
+  wake : String
+  lane : String
+  wave : Nat
+  dispatch : String
+  newExpiryRejections : Nat
+  pending : Nat
+  pendingTokens : Nat
+  laterExpiryRejections : Nat
+  finalPending : Nat
+  finalPendingTokens : Nat
+  deriving FromJson, DecidableEq
+
+def budgetCase (wake lane : String) (wave : Nat) : BudgetObservation :=
+  let capacity := wake == "capacity"
+  let remaining := if capacity then 2 else 3
+  ⟨wake, lane, wave, (if capacity then "oldest" else "none"), wave, remaining,
+    remaining * 64, remaining, 0, 0⟩
+
+def budgetCases : List BudgetObservation :=
+  ["timer", "capacity"].flatMap fun wake =>
+    ["shared", "exact"].flatMap fun lane =>
+      [1, 4, 16].map (budgetCase wake lane)
+
+structure HttpOffer where
+  offerId : Nat
+  status : Nat
+  done : Bool
+  deadlineExceeded : Bool
+  deriving FromJson
+
+def HttpOffer.matches (offer : HttpOffer) (id : Nat) (expires : Bool) : Bool :=
+  offer.offerId == id && offer.status == (if expires then 429 else 200) &&
+  offer.done == !expires && offer.deadlineExceeded == expires
+
+structure HttpArm where
+  controlledDelay : Bool
+  activePrefillTokens : Nat
+  anchor : HttpOffer
+  contenders : List HttpOffer
+  dueTimePassedCount : Nat
+  deriving FromJson
+
+def HttpArm.valid (arm : HttpArm) (expires : Bool) : Bool :=
+  arm.controlledDelay == expires && arm.activePrefillTokens > 0 && arm.anchor.matches 0 false &&
+  arm.contenders.length == 6 && (arm.contenders.zipIdx 1).all (fun (offer, id) => offer.matches id expires) &&
+  arm.dueTimePassedCount == (if expires then 6 else 0)
+
 end DynamoVerification.AdmissionExpiry

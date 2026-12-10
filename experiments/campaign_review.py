@@ -105,6 +105,7 @@ AREA_PRIORITY = {
                 "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
                 KVCR_SELECTIVE, KVCR_RETURNING,
                 "kvcr-engine-timed", "kvcr-engine-calibration",
+                "dynamo-admission-budget-actor-cpu", "dynamo-admission-budget-http",
                 "dynamo-admission-expiry-actor-cpu", "dynamo-admission-expiry-cpu", "generated-slot-routing",
                 "glm-c640-capture-packet-qualification", "glm53-c640-serving-trace-tail",
                 "glm-prefill-pool-timing-qualification",
@@ -264,6 +265,7 @@ def review_inputs(state: Path) -> list[Path]:
     engine_replays = [tracked / "results" / name for name in (
         "engine-codesign-replay.json", "queue-threshold-sweep.json", "sglang-queue-engagement.json",
         "dynamo-admission-expiry-cpu.json", "dynamo-admission-expiry-actor-cpu.json",
+        "dynamo-admission-budget-actor-cpu.json", "dynamo-admission-budget-http.json",
         "sandbox-receipt-lean.json",
         "kimi-k31-rubin-peer-registration.json", "kimi-k31-decode-affinity-executor-call.json",
         "kimi-k31-gb300-cold-prefill-replay.json",
@@ -651,10 +653,13 @@ def receipt_summary(path: Path) -> dict:
                            "cases": [{key: case[key] for key in ("shape", "backlog", "medianBaselineNsPerOperation",
                                "medianCandidateNsPerOperation", "pairedBootstrap95Interval")} for case in run["cases"]],
                        } for run in record["runs"]])
-    if record.get("kind") == "dynamo-admission-expiry-actor-cpu":
+    if record.get("kind") in ("dynamo-admission-expiry-actor-cpu", "dynamo-admission-budget-actor-cpu"):
         summary.update(scope=record["measurementScope"], leanVerdicts=record["leanVerdicts"],
-                       cases=[{key: case[key] for key in ("wake", "lane", "backlog", "medianBaselineNs",
-                               "medianCandidateNs", "pairedBootstrap95Interval")} for case in record["cases"]])
+                       cases=[{key: case[key] for key in ("wake", "lane", "backlog", "wave", "medianBaselineNs",
+                               "medianCandidateNs", "pairedBootstrap95Interval") if key in case}
+                              for case in record["cases"]])
+    if record.get("kind") == "dynamo-admission-budget-http":
+        summary.update(scope=record["measurementScope"], sloTtftMs=record["sloTtftMs"])
     if record.get("kind") == "glm-agentx-journal-write-qualification":
         summary.update({key: record[key] for key in ("scope", "sends", "median", "journalBytesIdentical", "nativeLoopback",
                                                     "forkIsolationChecked", "phaseMirrorChecked", "shortWriteRejected")})

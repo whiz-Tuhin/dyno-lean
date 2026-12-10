@@ -86,10 +86,7 @@ impl ExpiryActorFixture {
                     Err(KvSchedulerError::DeadlineExceeded)
                 ));
                 let (id, receiver) = self.later.pop_front().unwrap();
-                assert_eq!(
-                    receiver.await.unwrap().unwrap().best_worker,
-                    worker
-                );
+                assert_eq!(receiver.await.unwrap().unwrap().best_worker, worker);
                 self.active = id;
                 ("expired", "oldest")
             }
@@ -141,10 +138,140 @@ impl ExpiryActorFixture {
     }
 }
 
+async fn expiry_budget_burst(wake: &str, lane: &str, wave: usize) -> (serde_json::Value, u128) {
+    let profile = policy_profile(
+        None,
+        vec![PolicyClassConfig {
+            slo_ttft_ms: NonZeroU32::new(40),
+            controlled_delay: true,
+            busy_thresholds: BusyThresholds::default().with_prefill_busy_threshold_frac(Some(0.0)),
+            ..class("budget", 1)
+        }],
+    );
+    let (queue, slots) = make_queue_with_profile(1, 16, 64, profile);
+    let (active, active_rx) = make_request("active", 64);
+    queue.enqueue(active).await;
+    active_rx.await.unwrap().unwrap();
+
+    let mut expiring = Vec::with_capacity(wave);
+    for index in 0..wave {
+        let (request, reply) = make_request(&format!("wave-{index}"), 64);
+        queue.enqueue(request).await;
+        expiring.push(reply);
+    }
+    let phase = Duration::from_millis(20);
+    advance_paused_clock(phase);
+    let worker = WorkerWithDpRank::new(0, 0);
+    let mut later = VecDeque::new();
+    for index in 0..3 {
+        let (mut request, reply) = make_request(&format!("later-{index}"), 64);
+        if lane == "exact" && index == 2 {
+            request.pinned_worker = Some(worker);
+        }
+        queue.enqueue(request).await;
+        later.push_back(reply);
+    }
+    assert_eq!(queue.pending_count(), wave + 3);
+    advance_paused_clock(phase);
+    if wake == "capacity" {
+        slots
+            .mark_prefill_completed(&"active".to_owned(), decay_now())
+            .unwrap();
+        slots.free(&"active".to_owned(), decay_now()).unwrap();
+        queue.capacity_changed(Some(worker));
+    }
+    let start = std::time::Instant::now();
+    for reply in expiring {
+        assert!(matches!(
+            reply.await.unwrap(),
+            Err(KvSchedulerError::DeadlineExceeded)
+        ));
+    }
+    let dispatched = wake == "capacity";
+    if dispatched {
+        let response = later.pop_front().unwrap().await.unwrap().unwrap();
+        assert_eq!(response.best_worker, worker);
+    }
+    let elapsed_ns = start.elapsed().as_nanos();
+
+    queue.admission_barrier().await.unwrap();
+    let after = queue.class_queue_stats(0).unwrap();
+    assert_eq!(after.received_total as usize, wave + 4);
+    assert_eq!(after.rejected_queue_size_exceeded_total, 0);
+    for reply in &mut later {
+        assert!(matches!(
+            reply.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+        ));
+    }
+    // Keep the worker busy and let the retained deadlines fire independently.
+    // This checks the remaining-root index after the first sweep.
+    let later_expiries = later.len();
+    advance_paused_clock(phase);
+    for reply in later {
+        assert!(matches!(
+            reply.await.unwrap(),
+            Err(KvSchedulerError::DeadlineExceeded)
+        ));
+    }
+    queue.admission_barrier().await.unwrap();
+    let drained = queue.class_queue_stats(0).unwrap();
+    let outcome = serde_json::json!({
+        "wake": wake, "lane": lane, "wave": wave, "dispatch": if dispatched { "oldest" } else { "none" },
+        "newExpiryRejections": after.rejected_due_time_passed_total,
+        "pending": after.pending_count, "pendingTokens": after.pending_isl_tokens,
+        "laterExpiryRejections": drained.rejected_due_time_passed_total - after.rejected_due_time_passed_total,
+        "finalPending": drained.pending_count, "finalPendingTokens": drained.pending_isl_tokens,
+    });
+    assert_eq!(
+        drained.rejected_due_time_passed_total as usize,
+        wave + later_expiries
+    );
+    (outcome, elapsed_ns)
+}
+
+async fn expiry_budget_fixture(mode: &str) -> serde_json::Value {
+    if mode == "observe_budget" {
+        let mut cases = Vec::new();
+        for wake in ["timer", "capacity"] {
+            for lane in ["shared", "exact"] {
+                for wave in [1, 4, 16] {
+                    cases.push(expiry_budget_burst(wake, lane, wave).await.0);
+                }
+            }
+        }
+        return serde_json::json!({"cases": cases});
+    }
+    let wake = std::env::var("DYNO_LEAN_EXPIRY_ACTOR_WAKE").unwrap();
+    let lane = std::env::var("DYNO_LEAN_EXPIRY_ACTOR_LANE").unwrap();
+    let wave = std::env::var("DYNO_LEAN_EXPIRY_ACTOR_BACKLOG")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let iterations: usize = std::env::var("DYNO_LEAN_EXPIRY_ACTOR_ITERATIONS")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let mut samples = Vec::with_capacity(iterations);
+    for index in 0..8 + iterations {
+        let (row, elapsed_ns) = expiry_budget_burst(&wake, &lane, wave).await;
+        assert_eq!(row["newExpiryRejections"], wave);
+        if index >= 8 {
+            samples.push(elapsed_ns);
+        }
+    }
+    serde_json::json!({"samplesNs": samples})
+}
+
 #[tokio::test(flavor = "current_thread", start_paused = true)]
 async fn dyno_lean_admission_expiry_actor() {
     let mode =
         std::env::var("DYNO_LEAN_EXPIRY_ACTOR_MODE").unwrap_or_else(|_| "observe".to_owned());
+    if mode == "observe_budget" || mode == "bench_budget" {
+        let report = expiry_budget_fixture(&mode).await;
+        println!("DYNO_LEAN_EXPIRY_ACTOR {report}");
+        return;
+    }
     if mode == "observe" {
         let mut cases = Vec::new();
         for wake in ["timer", "capacity"] {

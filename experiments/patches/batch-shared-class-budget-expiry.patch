@@ -1,0 +1,60 @@
+diff --git a/lib/router/admission/src/queue.rs b/lib/router/admission/src/queue.rs
+--- a/lib/router/admission/src/queue.rs
++++ b/lib/router/admission/src/queue.rs
+@@ -1544,13 +1544,33 @@
+             return self.take_sequences(class_index, &expired).0;
+         }
+         let mut expired = Vec::new();
+-        while let Some(&root) = class.expiring_roots.first()
++        if let Some(&root) = class.expiring_roots.first()
+             && root.due <= now_key
++            && class.ready_by_lane.is_empty()
+         {
+-            let entry = class.pop_expiring_root(root.lane);
+-            subtract_stats(&class.stats.0, entry.snapshot());
+-            self.pending_count -= 1;
+-            expired.push(entry);
++            // Only the shared root can be due. Keep the heap's expiry order and
++            // publish the new root and queue totals once for the whole prefix.
++            let mut totals = class.stats.0.load();
++            while class.pending.peek().is_some_and(|head| {
++                let due = head.priority.due();
++                due != DueKey::NONE && due <= now_key
++            }) {
++                let entry = class.pending.pop().expect("expiring shared root vanished");
++                subtract_snapshot(&mut totals, entry.snapshot());
++                expired.push(entry);
++            }
++            class.replace_expiring_root(None, Some(root));
++            self.pending_count -= expired.len();
++            class.stats.0.store(totals);
++        } else {
++            while let Some(&root) = class.expiring_roots.first()
++                && root.due <= now_key
++            {
++                let entry = class.pop_expiring_root(root.lane);
++                subtract_stats(&class.stats.0, entry.snapshot());
++                self.pending_count -= 1;
++                expired.push(entry);
++            }
+         }
+         if class.ready_is_empty() {
+             class.deficit = 0;
+@@ -1900,12 +1920,16 @@
+ 
+ fn subtract_stats(stats: &SharedQueueStats, snapshot: QueueSnapshot) {
+     let mut totals = stats.load();
++    subtract_snapshot(&mut totals, snapshot);
++    stats.store(totals);
++}
++
++fn subtract_snapshot(totals: &mut PolicyQueueStats, snapshot: QueueSnapshot) {
+     totals.requests = totals.requests.saturating_sub(1);
+     totals.raw_isl_tokens = totals
+         .raw_isl_tokens
+         .saturating_sub(snapshot.raw_isl_tokens);
+     totals.cached_tokens = totals.cached_tokens.saturating_sub(snapshot.cached_tokens);
+-    stats.store(totals);
+ }
+ 
+ /// Test hooks over the queue's private indexes, for the profile-driven tests that live beside
