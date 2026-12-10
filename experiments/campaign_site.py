@@ -1955,10 +1955,12 @@ def snapshot(state: Path) -> dict:
     first_token_vote = read(campaign_dashboard.RESULTS / first_token_vote_name)
     if first_token_vote.get("leanVerdict", {}).get("status") == "accepted":
         details = first_token_vote["leanVerdict"]["details"]
+        native_paths = len(first_token_vote.get("nativeReadinessPaths", []))
+        readiness = f" · {native_paths} pinned receive and response paths" if native_paths else ""
         hardware_checks.append({"title": "GLM first-token response gather vote", "state": "CHECKED",
                                 "collection": "Pinned executor and Lean model · CPU qualification",
                                 "status": (f"{details['cases']} cases on {details['world']} fixture ranks · "
-                                           "NIXL disables stock early-response option · unchanged vote width"),
+                                           f"unchanged vote width{readiness}"),
                                 **recorded_receipt(first_token_vote_name)})
     host_scale_receipt = "glm-prefill-host-scale-qualification.json"
     host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)

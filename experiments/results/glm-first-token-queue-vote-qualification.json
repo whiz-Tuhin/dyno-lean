@@ -6,10 +6,10 @@
   "kind": "glm-first-token-queue-vote-qualification",
   "leanVerdict": {
     "details": {
-      "cases": 69,
-      "casesAuthorizingGather": 34,
-      "earlyResponses": 34,
-      "lateResponses": 1,
+      "cases": 76,
+      "casesAuthorizingGather": 38,
+      "earlyResponses": 36,
+      "lateResponses": 2,
       "world": 32
     },
     "reason": "first_token_queue_vote_checked",
@@ -22,7 +22,45 @@
     "archived_disaggregation_requested": false,
     "overlap_disabled_control": false
   },
+  "nativeReadinessPaths": [
+    {
+      "case": "newly_imported_after_vote",
+      "hintBeforeImport": true,
+      "nativeFirstTokenPrepared": true
+    },
+    {
+      "case": "completion_arrives_after_vote",
+      "hintBeforeImport": false,
+      "nativeFirstTokenPrepared": true
+    },
+    {
+      "case": "receive_withdrawn_after_vote",
+      "hintBeforeImport": true,
+      "nativeFirstTokenPrepared": false
+    },
+    {
+      "case": "sampler_rejects_after_vote",
+      "hintBeforeImport": true,
+      "nativeFirstTokenPrepared": false
+    },
+    {
+      "case": "imported_without_first_decode",
+      "hintBeforeImport": true,
+      "nativeFirstTokenPrepared": true
+    },
+    {
+      "case": "already_ran_first_decode",
+      "hintBeforeImport": false,
+      "nativeFirstTokenPrepared": false
+    },
+    {
+      "case": "remote_tail_without_context_token",
+      "hintBeforeImport": false,
+      "nativeFirstTokenPrepared": false
+    }
+  ],
   "negativeControls": {
+    "completed_receive_omitted_from_vote_word": "invalid_first_token_queue_vote",
     "empty_rank_treated_as_ready": "invalid_first_token_queue_vote",
     "late_ready_response_dropped": "invalid_first_token_queue_vote",
     "peer_skipped_collective": "invalid_first_token_queue_vote",
@@ -31,13 +69,14 @@
   "nextGate": "Measure how often a prepared response waits for the existing gather, then qualify actual early delivery, errors, and inter-token latency before a serving claim.",
   "runtimeSettings": {
     "cacheTransceiver": "NIXL",
+    "decodeKvConnector": null,
     "disable_overlap_scheduler": false,
     "enable_client_io_during_gpu_wait": false,
     "enable_early_first_token_response": false,
     "enable_packed_sync": false
   },
   "schemaVersion": 1,
-  "scope": "Exact pinned flag validator and native queue-decision method with a stand-in collective. Response delivery booleans are a model.",
+  "scope": "Exact pinned flag validator, queue vote, receive import and response preparation with a stand-in collective and scripted transport and sampler results. Early delivery remains modeled.",
   "status": "cpu_qualified",
-  "witnessSha256": "ead377a98f17c5b4648334646042b17d842b3457fd65294b170643f5087536dc"
+  "witnessSha256": "4e839a6077af81926fe3ac983487e144f0baacded2289cf399eecc85d850f51c"
 }
