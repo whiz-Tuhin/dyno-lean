@@ -16,6 +16,7 @@ from .check_glm_pair_witness import LEAN
 from .check_kimi_agentx_stock_prefill import KIND, NANO, verify
 from .glm_agentx_send_capture import ATTEMPTS_DIR, HARNESS_VERSION, PHASE_KIND, install
 from .glm_fixed_offers import read_journals
+from .kimi_agentx_single_prefill import ENGINE_START, GENERATE, SCOPE
 from .qualify_kimi_prefill_stage_timing import exercise, scheduler_parts
 from .stage_kimi_prefill_reuse import SCHEDULER, stage
 from .vllm_prefill_reuse_shadow import PREFILL_RESULT_MARKER
@@ -192,12 +193,35 @@ def qualify(source, lean):
         short = inspect(clean, frontend_path=early)["leanVerdict"]
         if short["status"] != "inconclusive" or short["details"]["stockFrontendTtftScreen"]["heldOut"]["completeOffers"] != 0:
             raise ValueError("an end-to-end latency shorter than the native prefill interval qualified")
+        for row in trace_rows:
+            del row["request"]["worker"]["prefill_dp_rank"]
+        trace_rows[-1]["request"]["ttft_ms"] = 0.004
+        rankless = root / "rankless.jsonl"
+        rankless.write_bytes(rows_bytes(trace_rows))
+        runtime_native = root / "prefill-native.log"
+        runtime_native.write_bytes(native.read_bytes().replace(b'"fixture-prefill"', json.dumps(SCOPE).encode()))
+        registration = root / "leader.log"
+        startup = (f"{ENGINE_START} tensor_parallel_size=8, pipeline_parallel_size=1, data_parallel_size=1, "
+                   f"decode_context_parallel_size=8\n{GENERATE}\n")
+
+        def check_registration(worker_id):
+            registration.write_text(startup + "Successfully unregistered endpoint instance from discovery "
+                                     f"- worker removed from routing pool instance_id={worker_id}\n")
+            return verify(plan, plan_sha, JOB, journal, clean, summary, rankless, (runtime_native,), None, lean,
+                          registration_log=registration)
+
+        registered = check_registration(101)
+        foreign = check_registration(222)
+        if (registered["leanVerdict"]["status"] != "accepted" or "prefillRegistrationLogSha256" not in registered["sources"]
+                or foreign["leanVerdict"]["status"] != "inconclusive" or foreign["frontendPlacementsJoined"] != 0):
+            raise ValueError("a rankless frontend trace did not require matching registration evidence")
     return {"schemaVersion": 1, "kind": KIND + "-attempt-fixture", "clientVersion": HARNESS_VERSION,
             "scope": "Pinned AgentX transport over CPU loopback with scripted frontend and native scheduler events",
             "engineRevision": manifest["engineRevision"], "refusedBeforeServerArrival": True,
             "refusedRetainedWithAndWithoutClientRecord": True, "duplicateAttemptRejected": True,
             "missingNativeEndpointInconclusive": True, "shortFrontendTtftInconclusive": True,
-            "independentBodyDigestsPreserved": True, "completeControlVerdict": control,
+            "independentBodyDigestsPreserved": True, "ranklessFrontendRequiredMatchingRegistration": True,
+            "completeControlVerdict": control,
             "refusedControlVerdict": observed["leanVerdict"]}
 
 

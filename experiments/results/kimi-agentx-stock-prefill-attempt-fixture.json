@@ -125,6 +125,7 @@
   "independentBodyDigestsPreserved": true,
   "kind": "kimi-agentx-stock-prefill-attempt-fixture",
   "missingNativeEndpointInconclusive": true,
+  "ranklessFrontendRequiredMatchingRegistration": true,
   "refusedBeforeServerArrival": true,
   "refusedControlVerdict": {
     "details": {

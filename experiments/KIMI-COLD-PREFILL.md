@@ -311,3 +311,17 @@ python3 -B -m experiments.check_kimi_agentx_stock_prefill \
 ```
 
 The checker joins the native profile, independent attempt records and Dynamo placement before sending the timing evidence to Lean. It calculates the whole-run frontend TTFT ceiling and both predeclared arrival-window ceilings. The first token must come after the matched native prefill interval on that request. Missing attempts, reports or native endpoints cannot produce a passing percentile for an affected window. An actual refused connection over CPU loopback remained in both the opening and whole-run denominators, including when its client export row was removed. The unrelated later window still checked out. The prefill and frontend timings in this fixture are scripted. A loaded GB300 run is needed to validate the live join and observer overhead. [HTTP attempt fixture](results/kimi-agentx-stock-prefill-attempt-fixture.json)
+
+#### Launch packet for the 1P3D stock bracket
+
+The recipe generator accepts the submitted job `45687` config and the reviewed Lyris model and cache paths from the AX-K31-TOKFIX stock recipe. It retains the archived 1P3D shape, 56 simultaneous users, and synthetic acceptance length **3.19**. Each arm requests eight nodes and 32 GB300 GPUs. The packet seals all three recipes and runs the client journals in all three. Only the middle arm enables native prefill and frontend request tracing. Its bootstrap verifies the installed vLLM files against the pinned engine before loading the overlay in the prefill process. The fixture verified an unchanged read-only package and rejected an altered source file before starting the process.
+
+```sh
+python3 -B -m experiments.stage_kimi_agentx_stock_capture /path/to/dbbc9e310-sources /tmp/kimi-agentx-1p3d \
+  --reference-config /path/to/job-45687/config.yaml --lyris-template /path/to/ax-k31-tokfix/recipes/armA.yaml \
+  --mounted-packet /path/on/lyris/lustre/kimi-agentx-1p3d --account "$LYRIS_ACCOUNT"
+```
+
+The generated recipes are `stock-before.yaml`, `observed.yaml` and `stock-after.yaml`. The same eight nodes can be declared for all three once the cluster has qualified a common pool. Verify actual GPU identities, workload bodies, warmup, output parity and run order before interpreting observer overhead. The stock AgentX workload can vary its actual arrivals and completed turns, so matching recipe files alone does not establish a fixed-offer comparison.
+
+For the observed run, `--prefill-registration-log` can replace `--topology` when the leader log proves one TP8/DCP8 prefill engine with data parallel size 1 and one Dynamo endpoint. The collector only supplies a missing rank from that proof when the frontend recorded the same worker ID. An archive check joined all **10,130** frontend completions, including warmup, to the independently recorded worker and rejected a multi-DP control. Offline `srtctl dry-run` with the archive's SRT revision rendered all three GB300 requests and the intended mounts. The desk could not check Hugging Face over the network, and Lyris model, container, script and live allocation still need verification. [Launch and registration receipt](results/kimi-agentx-lyris-stock-launch-fixture.json)

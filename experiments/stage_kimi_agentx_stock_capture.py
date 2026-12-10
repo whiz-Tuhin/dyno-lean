@@ -1,27 +1,92 @@
 """Prepare the pinned Kimi AgentX observer, client bootstrap and sealed profiling window."""
 
 import argparse
-from pathlib import Path
+from copy import deepcopy
+from pathlib import Path, PurePosixPath
+import re
 
 from dynosim.capture import json_bytes, sha256
 from .check_kimi_agentx_stock_prefill import KIND
-from .glm_agentx_send_capture import HARNESS_VERSION, SENDS_ENV
+from .glm_agentx_send_capture import HARNESS_VERSION, SENDS_DIR, SENDS_ENV
+from .kimi_agentx_single_prefill import SCOPE as PREFILL_SCOPE
 from .stage_kimi_prefill_reuse import stage
 
 
 MODEL = "moonshotai/Kimi-K3.1-Pro"
 CONCURRENCY = 56
+REFERENCE_SHA256 = "9fa9f022dd34d1788d0b66f704da18396973c23c1c3199a83acd1df18b593451"
+LYRIS_TEMPLATE_SHA256 = "60cf68f4472649f37c5929120eed5a61866fbd5462d0fb0450180bb918b0c6d9"
+PACKET_MOUNT = PurePosixPath("/dyno-lean-kimi-stock")
+FRONTEND_TRACE = "/logs/dyno-lean-frontend.jsonl"
+ARMS = ("stock-before", "observed", "stock-after")
 
 
-def prepare(source, output, duration_seconds, burst_offset_us):
+def load_roles(reference, platform, mounted_packet, account, duration_seconds, nodelist):
+    import yaml
+
+    reference_raw, platform_raw = reference.read_bytes(), platform.read_bytes()
+    if sha256(reference_raw) != REFERENCE_SHA256 or sha256(platform_raw) != LYRIS_TEMPLATE_SHA256:
+        raise ValueError("expected the archived 1P3D job 45687 recipe and the reviewed Lyris AgentX template")
+    mount = PurePosixPath(mounted_packet)
+    if not mount.is_absolute() or ":" in mounted_packet or ".." in mount.parts:
+        raise ValueError("use the absolute shared path where the launch packet will be mounted")
+    if not re.fullmatch(r"[a-z][a-z0-9_]+", account):
+        raise ValueError("use an explicit Lyris Slurm account")
+    if nodelist and not re.fullmatch(r"[A-Za-z0-9_,\[\]-]+", nodelist):
+        raise ValueError("invalid Slurm nodelist")
+    stock, template = (yaml.safe_load(raw) for raw in (reference_raw, platform_raw))
+    for key in ("path", "container"):
+        stock["model"][key] = template["model"][key]
+    stock["slurm"].update(account=account, partition="gb300")
+    stock["sbatch_directives"].pop("comment")
+    stock["sbatch_directives"]["exclude"] = template["sbatch_directives"]["exclude"]
+    if nodelist:
+        stock["sbatch_directives"]["nodelist"] = nodelist
+    stock["telemetry"] = deepcopy(template["telemetry"])
+    stock.pop("post_eval")
+    stock["extra_mount"] = [*template["extra_mount"], f"{mount}:{PACKET_MOUNT}"]
+    common = stock["benchmark"]["env"]
+    common.update(template["benchmark"]["env"])
+    client_path = str(PACKET_MOUNT / "client-bootstrap")
+    prior = common.get("PYTHONPATH")
+    common.update({"DURATION": str(duration_seconds), "TZ": "UTC", SENDS_ENV: SENDS_DIR,
+                   "PYTHONPATH": f"{client_path}:{prior}" if prior else client_path})
+    recipes = {}
+    for name in ARMS:
+        config = deepcopy(stock)
+        config["name"] = f"{account}-dyno-lean.kimi-agentx-1p3d-c56-{name}"
+        config["benchmark"]["env"]["RESULT_FILENAME"] = f"dyno_lean_kimi_1p3d_{name.replace('-', '_')}"
+        if name == "observed":
+            config["frontend"]["env"].update({
+                "DYN_REQUEST_TRACE_RECORDS": "request_end", "DYN_REQUEST_TRACE_SINKS": "file",
+                "DYN_REQUEST_TRACE_FILE_FORMAT": "jsonl", "DYN_REQUEST_TRACE_FILE_PATH": FRONTEND_TRACE,
+            })
+            env = config["roles"]["prefill"]["env"]
+            prefill_path = str(PACKET_MOUNT / "prefill-bootstrap")
+            prior = env.get("PYTHONPATH")
+            env.update({
+                "PYTHONPATH": f"{prefill_path}:{prior}" if prior else prefill_path,
+                "DYNO_LEAN_PREFILL_REUSE_SCOPE": PREFILL_SCOPE, "DYNO_LEAN_PREFILL_STAGE_TIMING": "1",
+                "DYNO_LEAN_PREFILL_WINDOW": "1", "DYNO_LEAN_PREFILL_STORE_LOAD_TIMING": "1",
+                "DYNO_LEAN_KIMI_PREFILL_OVERLAY": str(PACKET_MOUNT / "prefill-overlay"),
+            })
+        recipes[name] = yaml.safe_dump(config, sort_keys=False, width=200)
+    return recipes
+
+
+def write_bootstrap(path, source_name, startup):
+    compile(startup, "sitecustomize.py", "exec")
+    path.mkdir()
+    script = Path(__file__).with_name(source_name)
+    (path / script.name).write_bytes(script.read_bytes())
+    (path / "sitecustomize.py").write_text(startup)
+
+
+def prepare(source, output, duration_seconds, burst_offset_us, recipes=None):
     if duration_seconds < 120 or not 0 <= burst_offset_us <= (duration_seconds - 120) * 1_000_000:
         raise ValueError("the profiling phase must contain the full predeclared 120-second burst window")
     overlay = stage(source, output / "prefill-overlay", store_load_timing=True, agentx_stock=True)
-    client = output / "client-bootstrap"
-    client.mkdir()
-    recorder = Path(__file__).with_name("glm_agentx_send_capture.py")
-    (client / recorder.name).write_bytes(recorder.read_bytes())
-    startup = f"""import os
+    client_startup = f"""import os
 
 if destination := os.environ.get({SENDS_ENV!r}):
     try:
@@ -30,8 +95,22 @@ if destination := os.environ.get({SENDS_ENV!r}):
     except Exception as error:
         raise SystemExit(f"Could not initialize the pinned AgentX HTTP observer: {{error}}") from error
 """
-    compile(startup, "sitecustomize.py", "exec")
-    (client / "sitecustomize.py").write_text(startup)
+    write_bootstrap(output / "client-bootstrap", "glm_agentx_send_capture.py", client_startup)
+    prefill_startup = """import os
+
+if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
+    try:
+        from kimi_agentx_prefill_import import install
+        install(overlay)
+    except Exception as error:
+        raise SystemExit(f"Could not initialize the pinned Kimi prefill observer: {error}") from error
+"""
+    write_bootstrap(output / "prefill-bootstrap", "kimi_agentx_prefill_import.py", prefill_startup)
+    if recipes:
+        folder = output / "recipes"
+        folder.mkdir()
+        for name, recipe in recipes.items():
+            (folder / f"{name}.yaml").write_text(recipe)
     plan = json_bytes({"schemaVersion": 1, "kind": KIND, "model": MODEL, "concurrency": CONCURRENCY,
                        "durationSeconds": duration_seconds, "burstOffsetNs": burst_offset_us * 1000})
     (output / "window-plan.json").write_bytes(plan)
@@ -40,6 +119,9 @@ if destination := os.environ.get({SENDS_ENV!r}):
     manifest = {"schemaVersion": 1, "kind": KIND + "-capture-packet", "engineRevision": overlay["engineRevision"],
                 "clientVersion": HARNESS_VERSION, "referenceSlurmJobId": "45687",
                 "windowPlanSha256": sha256(plan), "filesSha256": files}
+    if recipes:
+        manifest.update(layout="1P3D", gpuCount=32, armOrder=list(recipes),
+                        referenceRecipeSha256=REFERENCE_SHA256, platformTemplateSha256=LYRIS_TEMPLATE_SHA256)
     (output / "capture-manifest.json").write_bytes(json_bytes(manifest))
     return manifest
 
@@ -50,10 +132,19 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--duration-seconds", type=int, default=3600)
     parser.add_argument("--burst-offset-us", type=int, default=0)
+    parser.add_argument("--reference-config", type=Path, help="the submitted 1P3D job 45687 config.yaml")
+    parser.add_argument("--lyris-template", type=Path, help="the validated AX-K31-TOKFIX armA.yaml")
+    parser.add_argument("--mounted-packet", help="the absolute Lyris path that will hold the prepared packet")
+    parser.add_argument("--account", help="the selected Lyris Slurm account")
+    parser.add_argument("--nodelist", help="optional common Slurm nodelist for all three arms")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("use a fresh output directory")
-    result = prepare(args.source, args.output, args.duration_seconds, args.burst_offset_us)
+    platform = (args.reference_config, args.lyris_template, args.mounted_packet, args.account)
+    if (any(platform) or args.nodelist) and not all(platform):
+        parser.error("recipe generation requires --reference-config, --lyris-template, --mounted-packet, and --account")
+    recipes = load_roles(*platform, args.duration_seconds, args.nodelist) if all(platform) else None
+    result = prepare(args.source, args.output, args.duration_seconds, args.burst_offset_us, recipes)
     print(result["windowPlanSha256"])
 
 

@@ -1,0 +1,70 @@
+"""Load the staged prefill instrumentation without modifying the installed vLLM package."""
+
+from hashlib import sha256
+from importlib.abc import MetaPathFinder
+from importlib.machinery import PathFinder, SourceFileLoader
+from importlib.util import spec_from_file_location
+import json
+from pathlib import Path
+import sys
+
+
+ENGINE_REVISION = "dbbc9e310d9b1bf6f9499bc27136686245acc7c7"
+OBSERVER = "vllm/v1/dyno_lean_prefill_reuse_shadow.py"
+ORIGINALS = frozenset((
+    "vllm/v1/request.py",
+    "vllm/v1/core/sched/scheduler.py",
+    "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py",
+))
+
+
+class OverlayLoader(SourceFileLoader):
+    def __init__(self, fullname, path, overlay):
+        super().__init__(fullname, str(path))
+        self.overlay = overlay
+
+    def get_code(self, fullname):
+        return compile(self.overlay.read_bytes(), str(self.overlay), "exec", dont_inherit=True)
+
+
+class OverlayFinder(MetaPathFinder):
+    def __init__(self, modules):
+        self.modules = modules
+
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname not in self.modules:
+            return None
+        original, overlay = self.modules[fullname]
+        if original is None:
+            return spec_from_file_location(fullname, overlay)
+        spec = PathFinder.find_spec(fullname, path, target)
+        if spec is None or spec.origin is None or Path(spec.origin).resolve() != original:
+            raise ImportError(f"{fullname} no longer resolves to the pinned vLLM installation")
+        spec.loader = OverlayLoader(fullname, original, overlay)
+        return spec
+
+
+def install(overlay):
+    overlay = Path(overlay)
+    metadata = json.loads((overlay / "prefill-reuse-manifest.json").read_bytes())
+    originals, staged = metadata["sourceSha256"], metadata["overlaySha256"]
+    if (metadata["engineRevision"] != ENGINE_REVISION or originals.keys() != ORIGINALS
+            or staged.keys() != ORIGINALS | {OBSERVER}):
+        raise ValueError("expected the pinned AgentX scheduler and Mooncake prefill overlay")
+    vllm = PathFinder.find_spec("vllm")
+    if vllm is None or not vllm.submodule_search_locations or len(vllm.submodule_search_locations) != 1:
+        raise ValueError("expected one vLLM package in the prefill process")
+    root = Path(vllm.submodule_search_locations[0]).resolve().parent
+    modules = {}
+    for name, expected in staged.items():
+        candidate = overlay / name
+        if sha256(candidate.read_bytes()).hexdigest() != expected:
+            raise ValueError(f"staged prefill file differs from its manifest: {name}")
+        original = (root / name).resolve() if name in originals else None
+        if original is not None and sha256(original.read_bytes()).hexdigest() != originals[name]:
+            raise ValueError(f"installed vLLM file differs from the pinned image: {name}")
+        module = ".".join(Path(name).with_suffix("").parts)
+        if module in sys.modules:
+            raise ValueError(f"prefill instrumentation must start before importing {module}")
+        modules[module] = (original, candidate.resolve())
+    sys.meta_path.insert(0, OverlayFinder(modules))

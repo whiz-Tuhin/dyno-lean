@@ -13,6 +13,7 @@ from .check_glm_pair_witness import LEAN
 from .check_prefill_reuse_shadow import join, registry
 from .glm_agentx_send_capture import ATTEMPT_KIND, ATTEMPTS_DIR, HARNESS_VERSION
 from .glm_fixed_offers import PHASES, read_journals
+from .kimi_agentx_single_prefill import layout_from_worker_log
 from .kimi_store_load_join import capture_join, worker_registry
 
 
@@ -131,7 +132,7 @@ def frontend_rows(raw, offered):
 
 
 def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, frontend_path, native_paths,
-           topology_path, lean, *, store_topology=None, store_logs=()):
+           topology_path, lean, *, registration_log=None, store_topology=None, store_logs=()):
     summary = json.loads(summary_path.read_bytes())
     plan = load_window(plan_path, plan_sha, summary)
     attempts, origins, attempt_digests = load_attempts(journals, job)
@@ -143,6 +144,19 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
     planned = profiling_offers(attempts, profiles, origin, end)
     raw_frontend = frontend_path.read_bytes()
     frontend = frontend_rows(raw_frontend, planned)
+    if registration_log is not None:
+        raw_registration = registration_log.read_bytes()
+        layout = layout_from_worker_log(raw_registration)
+        (worker, rank), = layout.values()
+        proof = {"prefillRegistrationLogSha256": sha256(raw_registration)}
+        for trace in frontend.values():
+            placement = trace.get("worker") or {}
+            if placement.get("prefill_worker_id") == worker and placement.get("prefill_dp_rank") is None:
+                placement["prefill_dp_rank"] = rank
+    else:
+        raw_layout = topology_path.read_bytes()
+        layout = registry(json.loads(raw_layout))
+        proof = {"topologySha256": sha256(raw_layout)}
     complete, missing = {}, {}
     for request, (_, tokens, reason) in planned.items():
         trace = frontend.get(request)
@@ -157,14 +171,14 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
     store_capture = None
     sources = {"planSha256": plan_sha, "attemptJournalSha256": attempt_digests, "profileSha256": file_sha256(profile_path),
                "summarySha256": file_sha256(summary_path), "frontendSha256": sha256(raw_frontend),
-               "topologySha256": file_sha256(topology_path), "nativeLogSha256": [sha256(raw) for raw in native],
+               "nativeLogSha256": [sha256(raw) for raw in native], **proof,
                "phaseJournalSha256": [file_sha256(path) for path in sorted(journals.glob("*.jsonl"))]}
     if store_topology is not None:
         store_capture = capture_join(worker_registry(json.loads(store_topology.read_bytes())),
                                      [path.read_bytes() for path in store_logs], native)
         sources.update(storeTopologySha256=file_sha256(store_topology),
                        storeLogSha256=[file_sha256(path) for path in store_logs])
-    joined, _ = join(complete, b"", native, registry(json.loads(topology_path.read_bytes())), store_capture,
+    joined, _ = join(complete, b"", native, layout, store_capture,
                      {request: planned[request][0] for request in complete})
     rows = {row["offerId"]: row for row in joined}
     for request, trace in complete.items():
@@ -192,8 +206,11 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("plan", "journals", "profile", "summary", "frontend-trace", "topology", "output"):
+    for name in ("plan", "journals", "profile", "summary", "frontend-trace", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
+    placement = parser.add_mutually_exclusive_group(required=True)
+    placement.add_argument("--topology", type=Path)
+    placement.add_argument("--prefill-registration-log", type=Path, help="the pinned 1P3D prefill leader log")
     parser.add_argument("--plan-sha256", required=True)
     parser.add_argument("--job", required=True)
     parser.add_argument("--native-log", type=Path, action="append", default=[])
@@ -204,7 +221,8 @@ def main():
     if args.store_worker_log and not args.store_worker_topology:
         parser.error("--store-worker-log requires --store-worker-topology")
     result = verify(args.plan, args.plan_sha256, args.job, args.journals, args.profile, args.summary, args.frontend_trace,
-                    args.native_log, args.topology, args.lean, store_topology=args.store_worker_topology,
+                    args.native_log, args.topology, args.lean, registration_log=args.prefill_registration_log,
+                    store_topology=args.store_worker_topology,
                     store_logs=args.store_worker_log)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     raise SystemExit(0 if result["leanVerdict"]["status"] == "accepted" else 1)
