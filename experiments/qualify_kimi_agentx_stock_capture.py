@@ -15,6 +15,7 @@ from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPUT_ENV
 from .glm_agentx_send_capture import HARNESS_VERSION, SENDS_DIR, SENDS_ENV
 from .kimi_agentx_prefill_import import (
     BLOCK_POOL, CONNECTOR_OUTPUT, DECODE_ORIGINALS, ENGINE_REVISION, KV_CACHE_MANAGER, MODEL_RUNNER, ORIGINALS, STORE_DATA,
+    STORE_SCHEDULER,
 )
 from .kimi_agentx_single_prefill import layout_from_worker_log
 from .pin_glm_rubin_dataset import WORKLOAD
@@ -62,6 +63,9 @@ if os.environ.get("DYNO_LEAN_FIXTURE_PREFIX_DESTINATION") == "1":
 if os.environ.get("DYNO_LEAN_FIXTURE_PREFIX_CAUSAL") == "1":
     files.append(("vllm/distributed/kv_transfer/kv_connector/utils.py", b"prefill_shadow.observe_mooncake_report"))
     files.append(("vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py", b"dyno_lean_store_acknowledgements"))
+if os.environ.get("DYNO_LEAN_FIXTURE_STORE_PRESSURE") == "1":
+    files.append(("vllm/v1/core/kv_cache_manager.py", b"prefill_shadow.store_allocation_denied"))
+    files.append(("vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py", b"prefill_shadow.store_save_retired"))
 for file, symbol in files:
     module = ".".join(Path(file).with_suffix("").parts)
     spec = find_spec(module)
@@ -112,6 +116,8 @@ def verify_recipes(packet, manifest, reference):
         prefill_env["DYNO_LEAN_PREFILL_PREFIX_FORWARD"] = "1"
     if manifest.get("prefixDestination"):
         prefill_env["DYNO_LEAN_PREFILL_DESTINATION"] = "1"
+    if manifest.get("storePressure"):
+        prefill_env["DYNO_LEAN_PREFILL_STORE_PRESSURE"] = "1"
     if manifest.get("decodeHandoff"):
         actual = observed["roles"]["decode"]["env"]
         baseline = original["roles"]["decode"]["env"].get("PYTHONPATH")
@@ -139,12 +145,14 @@ def verify_recipes(packet, manifest, reference):
             for role, item in original["roles"].items()}
 
 
-def verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal):
+def verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal, store_pressure=False):
     originals = ORIGINALS | {MODEL_RUNNER} if prefix_forward else ORIGINALS
     if prefix_destination:
         originals = originals | {BLOCK_POOL, KV_CACHE_MANAGER}
     if prefix_causal:
         originals = originals | {CONNECTOR_OUTPUT, STORE_DATA}
+    if store_pressure:
+        originals |= {KV_CACHE_MANAGER, STORE_SCHEDULER}
     with TemporaryDirectory(prefix="kimi-agentx-import-") as directory:
         packages = Path(directory)
         for filename in originals:
@@ -160,14 +168,15 @@ def verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_cau
                "DYNO_LEAN_PREFILL_REUSE_SCOPE": "fixture-prefill", "DYNO_LEAN_FIXTURE_PACKAGES": directory,
                "DYNO_LEAN_FIXTURE_PREFIX_FORWARD": str(int(prefix_forward)),
                "DYNO_LEAN_FIXTURE_PREFIX_DESTINATION": str(int(prefix_destination)),
-               "DYNO_LEAN_FIXTURE_PREFIX_CAUSAL": str(int(prefix_causal))}
+               "DYNO_LEAN_FIXTURE_PREFIX_CAUSAL": str(int(prefix_causal)),
+               "DYNO_LEAN_FIXTURE_STORE_PRESSURE": str(int(store_pressure))}
         proc = subprocess.run([sys.executable, "-B", "-c", LOADER_TEST], env=env,
                               capture_output=True, text=True, timeout=10)
         if proc.returncode:
             raise ValueError(proc.stderr)
         if any((packages / name).read_bytes() != (engine / name).read_bytes() for name in originals):
             raise ValueError("prefill loader mutated the installed package")
-        damaged = packages / "vllm/v1/request.py"
+        damaged = packages / (KV_CACHE_MANAGER if store_pressure else "vllm/v1/request.py")
         damaged.write_bytes(damaged.read_bytes() + b"\n")
         failed = subprocess.run([sys.executable, "-B", "-c", "print('unexpected-startup')"], env=env,
                                 capture_output=True, text=True, timeout=10)
@@ -210,7 +219,8 @@ assert 'decode-overlay' in find_spec(worker).loader.get_code(worker).co_filename
             raise ValueError("a different vLLM build did not stop before starting decode observation")
 
 
-def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination, decode_handoff, output_parity):
+def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination, decode_handoff, output_parity,
+                   store_pressure=False):
     for arm in ARMS:
         output = (directory / f"pinned-{arm}.txt").read_text()
         recipe = (packet / "recipes" / f"{arm}.yaml").read_text()
@@ -223,6 +233,7 @@ def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination,
                 or "#SBATCH --gpus-per-node" in output or str(PACKET_MOUNT) not in output
                 or ("DYNO_LEAN_PREFILL_PREFIX_FORWARD" in output) != (prefix_forward and arm == "observed")
                 or ("DYNO_LEAN_PREFILL_DESTINATION" in output) != (prefix_destination and arm == "observed")
+                or ("DYNO_LEAN_PREFILL_STORE_PRESSURE" in output) != (store_pressure and arm == "observed")
                 or ("DYNO_LEAN_KIMI_DECODE_" in output) != (decode_handoff and arm == "observed")
                 or (OUTPUT_ENV in output) != output_parity
                 or (GPU_INVENTORY_MARKER in output) != output_parity
@@ -279,10 +290,14 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         observer = packet / "decode-overlay/vllm/v1/dyno_lean_kimi_decode_handoff.py"
         if b'"firstObservedTurnSeq"' not in observer.read_bytes():
             raise ValueError("the staged decode observer cannot check the first turn after readiness")
-    verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal)
+    store_pressure = bool(manifest.get("storePressure"))
+    if store_pressure != bool(plan.get("storePressure")) or (store_pressure and (decode_handoff or prefix_forward)):
+        raise ValueError("store pressure must use the isolated prefill observer sealed in the plan")
+    verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal, store_pressure)
     if decode_handoff:
         verify_decode_loader(packet, engine)
-    verify_dry_run(packet, dry_run_dir, nodes, prefix_forward, prefix_destination, decode_handoff, output_parity)
+    verify_dry_run(packet, dry_run_dir, nodes, prefix_forward, prefix_destination, decode_handoff, output_parity,
+                   store_pressure)
     raw_worker = worker_log.read_bytes()
     archive_rows = json.loads((RESULTS / "kimi-agentx-archived-frontend-timing.json").read_bytes())["points"]
     worker_rows = json.loads((RESULTS / "kimi-agentx-worker-prefill-otel.json").read_bytes())["points"]
@@ -318,6 +333,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "prefixForward": prefix_forward,
         "prefixDestination": prefix_destination,
         "prefixCausalReports": prefix_causal,
+        "storePressure": store_pressure,
         "promptEndForward": prompt_end,
         "promptEndFixedDrafts": fixed_drafts,
         "decodeHandoff": decode_handoff,

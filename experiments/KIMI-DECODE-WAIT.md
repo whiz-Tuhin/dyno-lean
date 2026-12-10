@@ -36,6 +36,19 @@ python3 -B -m experiments.qualify_kimi_store_pressure \
   --source <extracted-c56-vllm-root> --output .lake/kimi-store-pressure
 ```
 
+#### Prepare the stock GPU observation
+
+Add `--store-pressure` to the [C56 stock packet](KIMI-COLD-PREFILL.md#launch-packets-for-the-1p3d-and-1p5d-stock-brackets). This stages the observer only in the middle arm, preserves the native allocation policy and switches off the decode and prefix-forward probes for this bracket. It captures first denials at the full-request or per-step allocation gate. The latter includes reserved blocks, while the full-request gate uses free blocks and the watermark. At each sampled denial it records the actual free count, block demand, pending save references, and the native attempt. When those saves retire, it records which blocks actually became free. A subsequent prefill schedule must match the same attempt, registered Dynamo worker, pool, and clock. [Packet and CPU qualification](results/kimi-mooncake-pressure-observer-qualification.json)
+
+The observer samples at most eight first denials per scheduler in each 15-second interval. It marks missing connector identity and snapshots above 8,192 pending references as incomplete. A sampled wait can span other work. The checker reports whether retiring the recorded saves could cover the original shortage and whether that many of the original store-only blocks became free before first schedule. These are properties of sampled allocation decisions. Measuring a serving gain still requires a policy change, matched runs, and the separate client goodput check.
+
+Pass the prefill logs through the existing `check_kimi_agentx_stock_prefill` run. Its sealed plan enables the pressure check and restricts accepted evidence to independently joined profiling offers. For a scheduler-local replay of the same observations, run the standalone parser with the scope from the qualified launch.
+
+```sh
+python3 -B -m experiments.check_kimi_live_pressure \
+  --prefill-log <observed-prefill.out> --scope <prefill-scope> --output <windows.json>
+```
+
 ## Capture the missing GPU boundary
 
 For a current Kimi or GLM benchmark, join the HTTP offer and actual dispatched CUDA rank to the engine attempt by ID. Record the all-rank KV-ready notification, first scheduled batch containing the attempt, launch on its host and correlated first CUDA kernel. Export the request and batch IDs along with the GPU timestamp correlation used by the profiler. Each `clockDomain` identifies one scheduler and its calibrated device stream. It includes the allocation, worker instance, rank, process and clock calibration identity. Keep a capture without that calibration at decode-local scope. Use the unchanged serving configuration when comparing timeline captures.

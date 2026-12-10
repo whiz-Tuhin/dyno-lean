@@ -10,14 +10,15 @@ from dynosim.capture import json_bytes, sha256
 from .audit_glm_c640 import check, sha256 as file_sha256
 from .audit_kimi_agentx_frontend import NANO, wall_ns
 from .check_glm_pair_witness import LEAN
-from .check_prefill_reuse_shadow import join, registry
+from .check_kimi_live_pressure import capture as pressure_capture, verify as verify_pressure
+from .check_prefill_reuse_shadow import events, join, registry
 from .glm_agentx_send_capture import ATTEMPT_KIND, ATTEMPTS_DIR, HARNESS_VERSION
 from .glm_fixed_offers import PHASES, read_journals
 from .kimi_agentx_decode_join import decode_handoffs
 from .kimi_agentx_single_prefill import layout_from_worker_log
 from .kimi_store_load_join import capture_join, records, worker_registry
 from .replay_kimi_decode_capacity import check_capacity
-from .vllm_prefill_reuse_shadow import PREFIX_FORWARD_MARKER, PROMPT_END_FORWARD_MARKER
+from .vllm_prefill_reuse_shadow import MARKER as NATIVE_MARKER, PREFIX_FORWARD_MARKER, PROMPT_END_FORWARD_MARKER
 
 
 KIND = "kimi-agentx-stock-prefill"
@@ -153,6 +154,36 @@ def frontend_rows(raw, offered):
     return rows
 
 
+def pressure_evidence(logs, complete, layout, lean):
+    scope, = {scope for scope, _ in layout}
+    capture = pressure_capture(logs, scope)
+    frontend = {trace["request_id"]: trace for trace in complete.values()}
+    native = {event["requestId"]: event for raw in logs for event in events(raw, NATIVE_MARKER, frontend)}
+    joined, excluded = [], Counter()
+    for window in capture["windows"]:
+        denied = window["denied"]
+        request = denied["requestId"]
+        if request not in frontend:
+            excluded["no_joined_profiling_offer"] += 1
+            continue
+        placement = frontend[request]["worker"]
+        position = layout.get((denied["scope"], denied["engineDpRank"]))
+        if position != (placement["prefill_worker_id"], placement["prefill_dp_rank"]):
+            raise ValueError("allocation pressure was recorded by a different prefill worker")
+        if window["scheduled"] is not None:
+            actual = native.get(request)
+            if not actual or (actual["scope"], actual["engineDpRank"], actual["attemptId"],
+                              actual.get("timing", {}).get("schedulerClock")) != (
+                    denied["scope"], denied["engineDpRank"], denied["attemptId"], denied["clock"]):
+                raise ValueError("allocation pressure schedule differs from the native first-prefill attempt")
+        joined.append(window)
+    payload = {**capture, "windows": joined}
+    verdict = verify_pressure(lean, payload, ("accepted", "inconclusive"))
+    return {"joinedWindows": len(joined), "excludedWindows": dict(excluded),
+            "samplingIntervalsAtLimit": capture["samplingIntervalsAtLimit"],
+            "leanInputSha256": sha256(json_bytes(payload)), "leanVerdict": verdict}
+
+
 def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, frontend_path, native_paths,
            topology_path, lean, *, registration_log=None, store_topology=None, store_logs=(), prefix_forward_logs=(),
            decode_logs=()):
@@ -247,7 +278,9 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
     verdict = check(lean, artifact, ("accepted", "inconclusive"), command="check-prefill-reuse-shadow")
     capacity = ({"decodeCapacity": check_capacity(artifact["offers"], turn_rows, lean)}
                 if plan.get("decodeCapacity") is True else {})
-    return {"kind": KIND + "-check", "schemaVersion": 1, "jobId": job, "phaseOriginsUnixNs": origins, **capacity,
+    pressure = ({"storePressure": pressure_evidence(native, complete, layout, lean)}
+                if plan.get("storePressure") is True else {})
+    return {"kind": KIND + "-check", "schemaVersion": 1, "jobId": job, "phaseOriginsUnixNs": origins, **capacity, **pressure,
             "profilingOffers": len(rows), "frontendPlacementsJoined": len(complete),
             "missingBeforeNativeJoin": dict(Counter(missing.values())), "sources": sources,
             "leanInputSha256": sha256(json_bytes(artifact)), "leanVerdict": verdict}

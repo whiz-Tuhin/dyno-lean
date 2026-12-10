@@ -14,19 +14,18 @@ from typing import Iterable, Sequence
 from dynosim.capture import json_bytes
 from .qualify_glm_c640_workspace import native_function
 from .stage_kimi_prefill_reuse import (
-    AGENTX_KV_CACHE_MANAGER_SHA256, AGENTX_REVISION, AGENTX_STORE_DATA_SHA256,
+    AGENTX_KV_CACHE_MANAGER_SHA256, AGENTX_REVISION, AGENTX_STORE_DATA_SHA256, AGENTX_STORE_SCHEDULER_SHA256,
     AGENTX_STORE_WORKER_SHA256, BLOCK_POOL, BLOCK_POOL_SHA256, KV_CACHE_MANAGER,
-    STORE_DATA, STORE_WORKER,
+    STORE_DATA, STORE_SCHEDULER, STORE_WORKER,
 )
 
 
-STORE_SCHEDULER = str(Path(STORE_WORKER).with_name("scheduler.py"))
 HASHES = {
     BLOCK_POOL: BLOCK_POOL_SHA256,
     KV_CACHE_MANAGER: AGENTX_KV_CACHE_MANAGER_SHA256,
     STORE_DATA: AGENTX_STORE_DATA_SHA256,
     STORE_WORKER: AGENTX_STORE_WORKER_SHA256,
-    STORE_SCHEDULER: "639657d67571c0dbc242e2b0dad78cf1d3d900caa9e883716484d3e108760ed5",
+    STORE_SCHEDULER: AGENTX_STORE_SCHEDULER_SHA256,
 }
 RANKS = 8
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,7 +62,7 @@ class Event:
         raise AssertionError("foreground store waited for the device fence")
 
 
-def load_native(source):
+def load_native(source, *, overlay=None, observer=None):
     observed = {name: sha256((source / name).read_bytes()).hexdigest() for name in HASHES}
     if observed != HASHES:
         changed = [name for name, digest in observed.items() if digest != HASHES[name]]
@@ -74,7 +73,7 @@ def load_native(source):
                  KVConnectorOutput=object, MooncakeStoreConnectorMetadata=object,
                  MooncakeStoreWorkerMetadata=WorkerMetadata, KVCacheBlocks=object,
                  Request=object, RequestStatus=statuses, NULL_BLOCK_ID=0,
-                 torch=NS(cuda=NS(Event=Event)))
+                 torch=NS(cuda=NS(Event=Event)), prefill_shadow=observer)
     native_function(source / STORE_SCHEDULER, "_partial_tail_non_mamba_puts", scope)
     families = {
         BLOCK_POOL: ("BlockPool", ("touch", "get_num_free_blocks", "free_blocks", "get_new_blocks")),
@@ -84,7 +83,8 @@ def load_native(source):
         STORE_WORKER: ("MooncakeStoreWorker", ("wait_for_save",)),
     }
     return {
-        method: native_function(source / filename, method, scope, owner=owner)
+        method: native_function((overlay / filename) if overlay and (overlay / filename).is_file() else (source / filename),
+                                method, scope, owner=owner)
         for filename, (owner, methods) in families.items() for method in methods
     }
 
@@ -94,7 +94,7 @@ def install(target, native, methods):
         setattr(target, name, MethodType(native[name], target))
 
 
-def run_case(native, name, keep_owner=False, reserved=1):
+def run_case(native, name, keep_owner=False, reserved=1, *, observer=None, full=False):
     blocks = [NS(block_id=i, ref_cnt=0, block_hash=None, is_null=i == 0, pool=None) for i in range(5)]
     pool = NS(blocks=blocks, free_block_queue=FreeQueue(blocks[1:]), enable_caching=False,
               metrics_collector=None, _reuse_watchers={}, _weak_self=None)
@@ -121,12 +121,32 @@ def run_case(native, name, keep_owner=False, reserved=1):
     if not keep_owner:
         pool.free_blocks(original)
 
-    coordinator = NS(get_num_blocks_to_allocate=lambda **_: 2, remove_skipped_blocks=lambda *_a, **_k: None,
+    coordinator = NS(get_num_blocks_to_allocate=lambda **kw: 3 if kw.get("apply_admission_cap") else 2,
+                     remove_skipped_blocks=lambda *_a, **_k: None,
                      allocate_new_blocks=lambda *_: pool.get_new_blocks(2))
     manager = NS(block_pool=pool, coordinator=coordinator, max_model_len=64, watermark_blocks=1,
                  empty_kv_cache_blocks=NS(blocks=()), create_kv_cache_blocks=list)
     incoming = NS(request_id="next", status="waiting", num_prompt_tokens=32,
                   num_tokens=32, num_computed_tokens=0, num_in_flight_tokens=0)
+    probe_options = {}
+    if observer is not None:
+        connector = type("MooncakeStoreConnector", (), {})()
+        connector.connector_scheduler = scheduler
+        multi = type("MultiConnector", (), {})()
+        multi.sub_connectors = [NS(), connector]
+        scheduler.connector = multi
+        scheduler.parallel_config = NS(data_parallel_index=0)
+        scheduler.kv_cache_manager = manager
+        incoming.request_id = f"attempt-{name}"
+        scheduler.requests = {incoming.request_id: incoming}
+        incoming.dyno_lean_prefill_external = f"request-{name}"
+        incoming.dyno_lean_prefill_timing = observer.PrefillTiming()
+        incoming.num_preemptions = 0
+        incoming.prefill_stats = NS(num_prompt_tokens=32, num_local_cached_tokens=0, num_external_cached_tokens=0)
+        observer.enqueued(incoming)
+        observer.considered(incoming)
+        probe_options.update(dyno_lean_scheduler=scheduler if observer.CAPTURE_STORE_PRESSURE else None,
+                             full_sequence_must_fit=full)
     steps = []
 
     def probe(stage):
@@ -136,9 +156,12 @@ def run_case(native, name, keep_owner=False, reserved=1):
                "freeIds": [b.block_id for b in pool.free_block_queue],
                "allocation": 2, "watermark": manager.watermark_blocks, "reserved": reserved}
         allocated = native["allocate_slots"](manager, incoming, 32, delay_cache_blocks=True,
-                                            reserved_blocks=reserved)
+                                            reserved_blocks=reserved, **probe_options)
         row["admitted"] = allocated is not None
         if allocated is not None:
+            if observer is not None:
+                observer.scheduled(incoming)
+                observer.record(scheduler, NS(scheduled_new_reqs=[NS(req_id=incoming.request_id)]))
             pool.free_blocks(allocated)
         steps.append(row)
 

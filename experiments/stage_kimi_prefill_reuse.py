@@ -29,6 +29,8 @@ AGENTX_KV_CACHE_MANAGER_SHA256 = "a7dc8d3967a1ba8d39af7870d724b4907271da1892a238
 AGENTX_CONNECTOR_OUTPUT_SHA256 = "5a32fd7ae1dae059d69e94478d4150cb7f262fa1716fd25cc24f58485bff8a3c"
 STORE_DATA = f"{mooncake.STORE_PATH}/data.py"
 AGENTX_STORE_DATA_SHA256 = "fb34104f4778d18740d6a511875580d696054cdefd852ccda5c3dcc6c42bb159"
+STORE_SCHEDULER = f"{mooncake.STORE_PATH}/scheduler.py"
+AGENTX_STORE_SCHEDULER_SHA256 = "639657d67571c0dbc242e2b0dad78cf1d3d900caa9e883716484d3e108760ed5"
 
 
 def agentx_store_edits():
@@ -66,9 +68,12 @@ def agentx_store_edits():
 
 
 def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False, causal_store_clocks=False,
-          destination=False, device_forward=False, prefill_window=False, *, agentx_stock=False, prefix_forward=False):
+          destination=False, device_forward=False, prefill_window=False, *, agentx_stock=False, prefix_forward=False,
+          store_pressure=False):
     if prefix_forward and not agentx_stock:
         raise ValueError("prefix forward observation requires the pinned AgentX engine")
+    if store_pressure and not agentx_stock:
+        raise ValueError("store pressure observation requires the pinned AgentX engine")
     if agentx_stock:
         if queue_gates or causal_store_clocks or destination or device_forward:
             raise ValueError("the AgentX stock pin supports scheduler timing, prefill endpoints and worker GETs")
@@ -226,6 +231,13 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
              "                    prefill_shadow.store_load_returned(req_meta, len(key_list_c))\n"
              "        except")),
         )
+    if store_pressure:
+        sources.update({KV_CACHE_MANAGER: AGENTX_KV_CACHE_MANAGER_SHA256,
+                        STORE_SCHEDULER: AGENTX_STORE_SCHEDULER_SHA256})
+        allocate = "                    full_sequence_must_fit=self.scheduler_reserve_full_isl,\n"
+        edits[SCHEDULER] += ((allocate, allocate +
+            "                    dyno_lean_scheduler=(self if dyno_lean_prefill_reuse_shadow.CAPTURE_STORE_PRESSURE else None),\n"),)
+        edits.update(agentx_store_pressure_edits(imports))
     if queue_gates:
         sources[REQUEST_QUEUE] = REQUEST_QUEUE_SHA256
     if causal_store_clocks:
@@ -359,8 +371,43 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         manifest["promptEndFixedDrafts"] = True
         manifest["prefixDestination"] = True
         manifest["prefixCausalReports"] = True
+    if store_pressure:
+        manifest["storePressure"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
+
+
+def agentx_store_pressure_edits(imports):
+    observer = "from vllm.v1 import dyno_lean_prefill_reuse_shadow as prefill_shadow\n"
+    signature = "        skip_zeroing_group_ids: tuple[int, ...] = (),\n    ) -> KVCacheBlocks | None:\n"
+    full = "            if required_blocks > self.block_pool.get_num_free_blocks():\n                return None\n"
+    step = "        if required_blocks > available_blocks:\n            # Cannot allocate new blocks\n"
+    released = "            pool.free_blocks(pool.blocks[bid] for bid in reversed(block_ids))\n"
+    return {
+        KV_CACHE_MANAGER: (
+            (imports, imports + observer),
+            (signature, signature.replace("    )", "        dyno_lean_scheduler=None,\n    )")),
+            (full, "            free_blocks = self.block_pool.get_num_free_blocks()\n"
+                   "            if required_blocks > free_blocks:\n"
+                   "                if dyno_lean_scheduler is not None:\n"
+                   "                    prefill_shadow.store_allocation_denied(\n"
+                   '                        dyno_lean_scheduler, request, self.block_pool, "full",\n'
+                   "                        free_blocks, num_blocks_to_allocate, watermark_blocks, 0,\n"
+                   "                    )\n"
+                   "                return None\n"),
+            (step, step + "            if dyno_lean_scheduler is not None:\n"
+                          "                prefill_shadow.store_allocation_denied(\n"
+                          '                    dyno_lean_scheduler, request, self.block_pool, "step",\n'
+                          "                    available_blocks + reserved_blocks, num_blocks_to_allocate,\n"
+                          "                    watermark_blocks, reserved_blocks,\n"
+                          "                )\n"),
+        ),
+        STORE_SCHEDULER: (
+            (imports, imports + observer),
+            (released, released + "            if prefill_shadow.CAPTURE_STORE_PRESSURE:\n"
+                                  "                prefill_shadow.store_save_retired(self, pool, store_job_id, block_ids)\n"),
+        ),
+    }
 
 
 def agentx_prefix_forward_edits(imports):
@@ -431,10 +478,11 @@ def main():
     parser.add_argument("--prefill-window", action="store_true", help="include the native first prefill result marker")
     parser.add_argument("--agentx-stock", action="store_true", help="stage the scheduler-only window on the pinned GB300 AgentX engine")
     parser.add_argument("--prefix-forward", action="store_true", help="include first prefill batch and CUDA stream evidence")
+    parser.add_argument("--store-pressure", action="store_true", help="include the prefill allocation and store pin observer")
     args = parser.parse_args()
     stage(args.source, args.output, args.stage_timing, args.queue_gates, args.store_load_timing,
           args.causal_store_clocks, args.destination, args.device_forward, args.prefill_window,
-          agentx_stock=args.agentx_stock, prefix_forward=args.prefix_forward)
+          agentx_stock=args.agentx_stock, prefix_forward=args.prefix_forward, store_pressure=args.store_pressure)
 
 
 if __name__ == "__main__":

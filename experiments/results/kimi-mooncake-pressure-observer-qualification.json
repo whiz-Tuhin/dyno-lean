@@ -1,0 +1,136 @@
+{
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "joinedProfilingWindows": 4,
+  "kind": "kimi-mooncake-pressure-observer-qualification",
+  "launchQualification": {
+    "allocatedGpus": 48,
+    "archiveSettingsPreserved": true,
+    "archivedFrontendCompletionsJoinedToOneWorker": 10501,
+    "armOrder": [
+      "stock-before",
+      "observed",
+      "stock-after"
+    ],
+    "captureManifestSha256": "1a69b967c38deceb0de3c9efd0c8fe76bf61af75129d8d3cc84ac1bee7609e30",
+    "clientVersion": "1.0.14",
+    "decodeCapacity": false,
+    "decodeCapacityCoverage": false,
+    "decodeHandoff": false,
+    "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+    "installedFilesUnchanged": true,
+    "installedSourceDriftRejected": true,
+    "kind": "kimi-agentx-lyris-stock-launch-fixture",
+    "layout": "1P5D",
+    "localSlurmDryRunPassed": true,
+    "localSlurmRendererRevision": "2d9079c678e059c41d9186bbb7b14a16c414b8bc",
+    "multiDpLogRejected": true,
+    "onlyTracedArmInstrumentsPrefill": true,
+    "outputParityEnabledInAllArms": true,
+    "powerCollectionEnabled": false,
+    "prefixCausalReports": false,
+    "prefixDestination": false,
+    "prefixForward": false,
+    "prefixReplayDecision": true,
+    "promptEndFixedDrafts": false,
+    "promptEndForward": false,
+    "recipesSha256": {
+      "observed": "ea0b70b9c1f62415d1d8d120127144db4e2c40e3fbde77395222219d41a51194",
+      "stock-after": "1675bd03ea148f69933981f4021eb628298aa7af3044ca8c09d712bfde2f7a69",
+      "stock-before": "72e05cc3d2e700bbfd5e871d0eb858fd67a555bbfc2dec03daf51e02e8b4d1a7"
+    },
+    "referenceSlurmJobId": "45722",
+    "roles": {
+      "decode": {
+        "gpus": 8,
+        "nodes": 10,
+        "workers": 5
+      },
+      "prefill": {
+        "gpus": 8,
+        "nodes": 2,
+        "workers": 1
+      }
+    },
+    "schemaVersion": 1,
+    "scope": "Archived 1P5D recipe validation and CPU import against pinned engine source files",
+    "slurmNodes": 12,
+    "storePressure": true,
+    "windowPlanSha256": "972df2d2085cb2a40aa31034d00bc0c19211106f65e53a3f7f2f9bf2e840bb84",
+    "workerRegistrationLogSha256": "2051aef5d556ff520c2ea1f8652d9cf66365dc4a92af5380da1d3020c73713d4"
+  },
+  "measurementScope": "C56 prefill observer loading and CPU replay with scripted acknowledgements",
+  "missingRetirementUncredited": true,
+  "negativeControls": {
+    "impossibleDenial": "rejected",
+    "wrongAttempt": "rejected",
+    "wrongClock": "rejected",
+    "wrongPool": "rejected"
+  },
+  "observerOffSilent": true,
+  "schemaVersion": 1,
+  "sourceDriftRejected": true,
+  "windowPlanSha256": "972df2d2085cb2a40aa31034d00bc0c19211106f65e53a3f7f2f9bf2e840bb84",
+  "windows": [
+    {
+      "attemptId": "attempt-step-gate",
+      "coverage": "complete",
+      "deficit": 1,
+      "denialToScheduleNs": 3,
+      "gate": "step",
+      "observedStoreOnlyReleasesBeforeSchedule": 1,
+      "releasedAtLeastTheOriginalDeficit": true,
+      "requestId": "request-step-gate",
+      "storeOnly": 1,
+      "storePinsCouldCoverAtDenial": true
+    },
+    {
+      "attemptId": "attempt-full-gate",
+      "coverage": "complete",
+      "deficit": 1,
+      "denialToScheduleNs": 3,
+      "gate": "full",
+      "observedStoreOnlyReleasesBeforeSchedule": 1,
+      "releasedAtLeastTheOriginalDeficit": true,
+      "requestId": "request-full-gate",
+      "storeOnly": 1,
+      "storePinsCouldCoverAtDenial": true
+    },
+    {
+      "attemptId": "attempt-active-owner",
+      "coverage": "complete",
+      "deficit": 1,
+      "denialToScheduleNs": 3,
+      "gate": "step",
+      "observedStoreOnlyReleasesBeforeSchedule": 0,
+      "releasedAtLeastTheOriginalDeficit": false,
+      "requestId": "request-active-owner",
+      "storeOnly": 0,
+      "storePinsCouldCoverAtDenial": false
+    },
+    {
+      "attemptId": "attempt-capacity-control",
+      "coverage": "complete",
+      "deficit": 2,
+      "denialToScheduleNs": null,
+      "gate": "step",
+      "observedStoreOnlyReleasesBeforeSchedule": null,
+      "releasedAtLeastTheOriginalDeficit": false,
+      "requestId": "request-capacity-control",
+      "storeOnly": 1,
+      "storePinsCouldCoverAtDenial": false
+    },
+    {
+      "attemptId": "attempt-pin-limit",
+      "coverage": "pin_limit",
+      "deficit": 1,
+      "denialToScheduleNs": 1,
+      "gate": "step",
+      "observedStoreOnlyReleasesBeforeSchedule": null,
+      "releasedAtLeastTheOriginalDeficit": false,
+      "requestId": "request-pin-limit",
+      "storeOnly": null,
+      "storePinsCouldCoverAtDenial": null
+    }
+  ],
+  "wrongFrontendWorkerRejected": true
+}

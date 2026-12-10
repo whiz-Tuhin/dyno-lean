@@ -17,6 +17,7 @@ BLOCK_POOL = "vllm/v1/core/block_pool.py"
 KV_CACHE_MANAGER = "vllm/v1/core/kv_cache_manager.py"
 CONNECTOR_OUTPUT = "vllm/distributed/kv_transfer/kv_connector/utils.py"
 STORE_DATA = "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py"
+STORE_SCHEDULER = "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py"
 DECODE_PROBE = "vllm/v1/dyno_lean_kimi_decode_handoff.py"
 DECODE_ORIGINALS = frozenset(("vllm/v1/request.py", "vllm/v1/core/sched/scheduler.py",
                              "vllm/distributed/kv_transfer/kv_connector/v1/nixl/base_worker.py"))
@@ -63,6 +64,9 @@ def install(overlay):
         expected_originals = expected_originals | {CONNECTOR_OUTPUT, STORE_DATA}
     expected_modules = {OBSERVER, FORWARD_EVENTS} if metadata.get("prefixForward") else {OBSERVER}
     expected_staged = (expected_originals - {KV_CACHE_MANAGER}) | expected_modules
+    if metadata.get("storePressure"):
+        expected_originals |= {KV_CACHE_MANAGER, STORE_SCHEDULER}
+        expected_staged |= {KV_CACHE_MANAGER, STORE_SCHEDULER}
     if (metadata["engineRevision"] != ENGINE_REVISION or originals.keys() != expected_originals
             or staged.keys() != expected_staged):
         raise ValueError("expected the pinned AgentX prefill overlay")

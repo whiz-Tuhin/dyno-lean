@@ -23,12 +23,14 @@ CAPTURE_DESTINATION = CAPTURE_STORE_LOADS and os.environ.get("DYNO_LEAN_PREFILL_
 CAPTURE_DEVICE_FORWARD = CAPTURE_DESTINATION and os.environ.get("DYNO_LEAN_PREFILL_DEVICE_FORWARD") == "1"
 CAPTURE_PREFILL_WINDOW = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_WINDOW") == "1"
 CAPTURE_PREFIX_FORWARD = CAPTURE_PREFILL_WINDOW and os.environ.get("DYNO_LEAN_PREFILL_PREFIX_FORWARD") == "1"
+CAPTURE_STORE_PRESSURE = bool(SCOPE) and os.environ.get("DYNO_LEAN_PREFILL_STORE_PRESSURE") == "1"
 MARKER = "DYNO_LEAN_PREFILL_NATIVE "
 PREFILL_RESULT_MARKER = "DYNO_LEAN_PREFILL_RESULT "
 STORE_LOAD_MARKER = "DYNO_LEAN_PREFILL_STORE_LOAD "
 STORE_REPORT_MARKER = "DYNO_LEAN_PREFILL_STORE_REPORT "
 PREFIX_FORWARD_MARKER = "DYNO_LEAN_PREFILL_PREFIX_FORWARD "
 PROMPT_END_FORWARD_MARKER = "DYNO_LEAN_PREFILL_PROMPT_END_FORWARD "
+STORE_PRESSURE_MARKER = "DYNO_LEAN_PREFILL_STORE_PRESSURE "
 LOGGER = logging.getLogger("vllm.dyno_lean.prefill_shadow")
 LOOKUP_EXTENSION = b"dyno-lean-lookup-provenance-v1"
 REPLY_MAGIC = b"\x00DLP\x01"
@@ -39,6 +41,9 @@ _pending_forwards = OrderedDict()
 _pending_store_reports = OrderedDict()
 _FORWARD_CAPACITY = 4096
 _DEVICE_BATCH_CAPACITY = 128
+_STORE_PRESSURE_SAMPLES = 8
+_STORE_PRESSURE_INTERVAL_NS = 15_000_000_000
+_STORE_PRESSURE_REFS = 8192
 
 
 @cache
@@ -166,6 +171,75 @@ def slots_digest(groups):
     return sha256(json.dumps(groups, separators=(",", ":")).encode()).hexdigest()
 
 
+def pool_token(pool):
+    token = getattr(pool, "dyno_lean_pool_token", None)
+    if token is None:
+        token = pool.dyno_lean_pool_token = uuid4().hex
+    return token
+
+
+def emit_store_pressure(phase, pool, observed_ns, **fields):
+    row = {"schemaVersion": 1, "phase": phase, "scope": SCOPE, "pid": os.getpid(),
+           "clock": clock_domain(), "pool": pool_token(pool), "observedNs": observed_ns, **fields}
+    LOGGER.info("%s%s", STORE_PRESSURE_MARKER, json.dumps(row, separators=(",", ":")))
+
+
+def store_allocation_denied(scheduler, request, pool, gate, free, allocation, watermark, reserved):
+    external = getattr(request, "dyno_lean_prefill_external", None)
+    seen = getattr(request, "dyno_lean_store_pressure", {})
+    if not external or request.num_preemptions or gate in seen:
+        return
+    observed_ns = monotonic_ns()
+    interval = observed_ns // _STORE_PRESSURE_INTERVAL_NS
+    prior_interval, used = getattr(scheduler, "dyno_lean_store_pressure_interval", (interval, 0))
+    if prior_interval != interval:
+        used = 0
+    if used >= _STORE_PRESSURE_SAMPLES:
+        if used == _STORE_PRESSURE_SAMPLES:
+            scheduler.dyno_lean_store_pressure_interval = (interval, used + 1)
+            emit_store_pressure("sample_limit", pool, observed_ns, interval=interval, maxSamples=_STORE_PRESSURE_SAMPLES)
+        return
+    scheduler.dyno_lean_store_pressure_interval = (interval, used + 1)
+    sample = getattr(scheduler, "dyno_lean_store_pressure_samples", 0)
+    scheduler.dyno_lean_store_pressure_samples = sample + 1
+    seen[gate] = sample
+    request.dyno_lean_store_pressure = seen
+    connector = scheduler.connector
+    children = connector.sub_connectors if type(connector).__name__ == "MultiConnector" else [connector]
+    mooncake = [child.connector_scheduler for child in children if type(child).__name__ == "MooncakeStoreConnector"]
+    store = mooncake[0] if len(mooncake) == 1 else None
+    coverage = "connector_or_pool_unresolved"
+    jobs, blocks = [], []
+    if store is not None and store._gpu_block_pool is pool:
+        refs = sum(len(ids) for ids, _ in store._pinned_saves.values())
+        if refs <= _STORE_PRESSURE_REFS:
+            coverage = "complete"
+            jobs = [{"id": job, "blocks": ids, "pendingRanks": remaining}
+                    for job, (ids, remaining) in store._pinned_saves.items()]
+            pinned = sorted({block for job in jobs for block in job["blocks"]})
+            blocks = [{"id": block, "refs": pool.blocks[block].ref_cnt} for block in pinned]
+            if jobs:
+                watched = getattr(store, "dyno_lean_store_pressure_watched", set())
+                watched.update(job["id"] for job in jobs)
+                store.dyno_lean_store_pressure_watched = watched
+        else:
+            coverage = "pin_limit"
+    emit_store_pressure("denied", pool, observed_ns, pressureId=sample, gate=gate, requestId=external,
+                        engineDpRank=scheduler.parallel_config.data_parallel_index, attemptId=request.request_id,
+                        free=free, allocation=allocation, watermark=watermark, reserved=reserved,
+                        pendingRankLimit=store._num_workers if store is not None else 0,
+                        coverage=coverage, blocks=blocks, saves=jobs)
+
+
+def store_save_retired(store, pool, job, blocks):
+    watched = getattr(store, "dyno_lean_store_pressure_watched", ())
+    if job in watched:
+        watched.remove(job)
+        emit_store_pressure("retired", pool, monotonic_ns(), storeJob=job, blocks=blocks,
+                            newlyFree=[block for block in blocks if pool.blocks[block].ref_cnt == 0],
+                            free=pool.get_num_free_blocks())
+
+
 def allocation_released(pool, block):
     epochs = getattr(pool, "dyno_lean_release_epochs", None)
     if epochs is None:
@@ -193,9 +267,7 @@ def allocation_snapshot(scheduler, request, counts=None):
             pool = block.pool() if block.pool else None
             if pool is None or block.ref_cnt <= 0:
                 return None
-            token = getattr(pool, "dyno_lean_pool_token", None)
-            if token is None:
-                token = pool.dyno_lean_pool_token = uuid4().hex
+            token = pool_token(pool)
             epoch = getattr(pool, "dyno_lean_release_epochs", {}).get(block.block_id, 0)
             generations[-1].append((token, epoch))
     if not any(any(generation is not None for generation in group) for group in generations):
@@ -677,6 +749,12 @@ def record(scheduler, output):
             request.dyno_lean_prefix_replay = None
         if timing is not None:
             evidence.update(timing.evidence())
+        if CAPTURE_STORE_PRESSURE and (pressure := getattr(request, "dyno_lean_store_pressure", None)):
+            if evidence.get("timing", {}).get("schedulerClock"):
+                emit_store_pressure("scheduled", scheduler.kv_cache_manager.block_pool, timing.scheduled_ns,
+                                    pressureIds=list(pressure.values()), requestId=external,
+                                    attemptId=entry.req_id, engineDpRank=scheduler.parallel_config.data_parallel_index)
+            request.dyno_lean_store_pressure = None
         if CAPTURE_PREFILL_WINDOW and "timing" in evidence:
             request.dyno_lean_prefill_result = {key: evidence[key] for key in ("requestId", "attemptId", "scope", "engineDpRank")}
             if CAPTURE_DESTINATION and "destination" in evidence["timing"]:

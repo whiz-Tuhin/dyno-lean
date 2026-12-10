@@ -33,7 +33,7 @@ GPU_INVENTORY_COMMAND = (
 )
 
 
-def load_recipes(reference, platform, mounted_packet, account, duration_seconds, nodelist):
+def load_recipes(reference, platform, mounted_packet, account, duration_seconds, nodelist, *, store_pressure=False):
     import yaml
 
     reference_raw, platform_raw = reference.read_bytes(), platform.read_bytes()
@@ -87,15 +87,18 @@ def load_recipes(reference, platform, mounted_packet, account, duration_seconds,
                 "PYTHONPATH": f"{prefill_path}:{prior}" if prior else prefill_path,
                 "DYNO_LEAN_PREFILL_REUSE_SCOPE": PREFILL_SCOPE, "DYNO_LEAN_PREFILL_STAGE_TIMING": "1",
                 "DYNO_LEAN_PREFILL_WINDOW": "1", "DYNO_LEAN_PREFILL_STORE_LOAD_TIMING": "1",
-                "DYNO_LEAN_PREFILL_PREFIX_FORWARD": "1", "DYNO_LEAN_PREFILL_DESTINATION": "1",
                 "DYNO_LEAN_KIMI_PREFILL_OVERLAY": str(PACKET_MOUNT / "prefill-overlay"),
             })
-            decode = config["roles"]["decode"]["env"]
-            decode_bootstrap = str(PACKET_MOUNT / "decode-bootstrap")
-            prior = decode.get("PYTHONPATH")
-            decode.update({"PYTHONPATH": f"{decode_bootstrap}:{prior}" if prior else decode_bootstrap,
-                           "DYNO_LEAN_KIMI_DECODE_HANDOFF": "1",
-                           "DYNO_LEAN_KIMI_DECODE_OVERLAY": str(PACKET_MOUNT / "decode-overlay")})
+            if store_pressure:
+                env["DYNO_LEAN_PREFILL_STORE_PRESSURE"] = "1"
+            else:
+                env.update(DYNO_LEAN_PREFILL_PREFIX_FORWARD="1", DYNO_LEAN_PREFILL_DESTINATION="1")
+                decode = config["roles"]["decode"]["env"]
+                decode_bootstrap = str(PACKET_MOUNT / "decode-bootstrap")
+                prior = decode.get("PYTHONPATH")
+                decode.update({"PYTHONPATH": f"{decode_bootstrap}:{prior}" if prior else decode_bootstrap,
+                               "DYNO_LEAN_KIMI_DECODE_HANDOFF": "1",
+                               "DYNO_LEAN_KIMI_DECODE_OVERLAY": str(PACKET_MOUNT / "decode-overlay")})
         recipes[name] = yaml.safe_dump(config, sort_keys=False, width=200)
     return recipes, {"referenceSlurmJobId": job_id, "layout": layout, "gpuCount": gpu_count, "nodeCount": node_count,
                      "gpusPerNode": stock["resources"]["gpus_per_node"],
@@ -111,10 +114,12 @@ def write_bootstrap(path, source_name, startup):
     (path / "sitecustomize.py").write_text(startup)
 
 
-def prepare(source, output, duration_seconds, burst_offset_us, launch=None):
+def prepare(source, output, duration_seconds, burst_offset_us, launch=None, *, store_pressure=False):
     if duration_seconds < 120 or not 0 <= burst_offset_us <= (duration_seconds - 120) * 1_000_000:
         raise ValueError("the profiling phase must contain the full predeclared 120-second burst window")
-    overlay = stage(source, output / "prefill-overlay", store_load_timing=True, agentx_stock=True, prefix_forward=True)
+    standard = not store_pressure
+    overlay = stage(source, output / "prefill-overlay", store_load_timing=True, agentx_stock=True,
+                    prefix_forward=standard, store_pressure=store_pressure)
     client_startup = f"""import os
 
 if destination := os.environ.get({SENDS_ENV!r}):
@@ -151,7 +156,6 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
         raise SystemExit(f"Could not initialize the pinned Kimi prefill observer: {error}") from error
 """
     write_bootstrap(output / "prefill-bootstrap", "kimi_agentx_prefill_import.py", prefill_startup)
-    stage_decode(source, output / "decode-overlay")
     decode_startup = """import os
 
 if overlay := os.environ.get("DYNO_LEAN_KIMI_DECODE_OVERLAY"):
@@ -161,27 +165,29 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_DECODE_OVERLAY"):
     except Exception as error:
         raise SystemExit(f"Could not initialize the pinned Kimi decode observer: {error}") from error
 """
-    write_bootstrap(output / "decode-bootstrap", "kimi_agentx_prefill_import.py", decode_startup)
+    if standard:
+        stage_decode(source, output / "decode-overlay")
+        write_bootstrap(output / "decode-bootstrap", "kimi_agentx_prefill_import.py", decode_startup)
     if launch:
         recipes, reference = launch
         folder = output / "recipes"
         folder.mkdir()
         for name, recipe in recipes.items():
             (folder / f"{name}.yaml").write_text(recipe)
+    diagnostics = {key: bool(overlay.get(key)) for key in ("promptEndForward", "promptEndFixedDrafts")}
+    diagnostics.update(decodeHandoff=standard, decodeCapacity=standard, decodeCapacityCoverage=standard)
+    if store_pressure:
+        diagnostics["storePressure"] = True
     plan = json_bytes({"schemaVersion": 1, "kind": KIND, "model": MODEL, "concurrency": CONCURRENCY,
                        "durationSeconds": duration_seconds, "burstOffsetNs": burst_offset_us * 1000,
-                       "promptEndForward": overlay["promptEndForward"],
-                       "promptEndFixedDrafts": overlay["promptEndFixedDrafts"], "decodeHandoff": True,
-                       "decodeCapacity": True, "decodeCapacityCoverage": True, "outputParity": True})
+                       **diagnostics, "outputParity": True})
     (output / "window-plan.json").write_bytes(plan)
     files = {path.relative_to(output).as_posix(): sha256(path.read_bytes())
              for path in sorted(output.rglob("*")) if path.is_file()}
     manifest = {"schemaVersion": 1, "kind": KIND + "-capture-packet", "engineRevision": overlay["engineRevision"],
                 "clientVersion": HARNESS_VERSION, "prefixReplayDecision": overlay["prefixReplayDecision"],
-                "prefixForward": overlay["prefixForward"], "prefixDestination": overlay["prefixDestination"],
-                "prefixCausalReports": overlay["prefixCausalReports"], "promptEndForward": overlay["promptEndForward"],
-                "promptEndFixedDrafts": overlay["promptEndFixedDrafts"],
-                "decodeHandoff": True, "decodeCapacity": True, "decodeCapacityCoverage": True,
+                **{key: bool(overlay.get(key)) for key in ("prefixForward", "prefixDestination", "prefixCausalReports")},
+                **diagnostics,
                 "outputParityJournal": OUTPUT_DIRECTORY, "workload": WORKLOAD,
                 "windowPlanSha256": sha256(plan), "filesSha256": files}
     if launch:
@@ -201,14 +207,17 @@ def main():
     parser.add_argument("--mounted-packet", help="the absolute Lyris path that will hold the prepared packet")
     parser.add_argument("--account", help="the selected Lyris Slurm account")
     parser.add_argument("--nodelist", help="optional common Slurm nodelist for all three arms")
+    parser.add_argument("--store-pressure", action="store_true", help="use prefill store pressure in the observed arm")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("use a fresh output directory")
     platform = (args.reference_config, args.lyris_template, args.mounted_packet, args.account)
     if (any(platform) or args.nodelist) and not all(platform):
         parser.error("recipe generation requires --reference-config, --lyris-template, --mounted-packet, and --account")
-    launch = load_recipes(*platform, args.duration_seconds, args.nodelist) if all(platform) else None
-    result = prepare(args.source, args.output, args.duration_seconds, args.burst_offset_us, launch)
+    launch = (load_recipes(*platform, args.duration_seconds, args.nodelist, store_pressure=args.store_pressure)
+              if all(platform) else None)
+    result = prepare(args.source, args.output, args.duration_seconds, args.burst_offset_us, launch,
+                     store_pressure=args.store_pressure)
     print(result["windowPlanSha256"])
 
 

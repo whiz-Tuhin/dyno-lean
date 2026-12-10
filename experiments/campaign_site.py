@@ -2645,6 +2645,16 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{sum(map(len, scenarios.values()))} checked states · {before['free']} → {after['free']} free blocks "
                                            "after both saves finished · next allocation admitted · live effect unmeasured"),
                                 **recorded_receipt(store_pressure_receipt)})
+    store_observer_receipt = "kimi-mooncake-pressure-observer-qualification.json"
+    store_observer = read(campaign_dashboard.RESULTS / store_observer_receipt)
+    launch = store_observer.get("launchQualification", {})
+    if (launch.get("localSlurmDryRunPassed") and launch.get("storePressure")
+            and store_observer.get("joinedProfilingWindows") == 4 and store_observer.get("wrongFrontendWorkerRejected")):
+        hardware_checks.append({"title": "Kimi AgentX prefill allocation observer",
+                                "state": "STAGED", "collection": "C56 CPU replay and local Slurm dry run",
+                                "status": (f"Full-request and per-step gates checked · {launch['layout']} on "
+                                           f"{launch['allocatedGpus']} GB300 GPUs per arm · live submission pending"),
+                                **recorded_receipt(store_observer_receipt)})
     activity_receipt = "gb300-archived-decode-device-activity.json"
     activity_captures = read(campaign_dashboard.RESULTS / activity_receipt).get("captures", [])
     if len(activity_captures) == 4 and all(
