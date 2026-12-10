@@ -186,6 +186,12 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
     prefix_forward = bool(manifest.get("prefixForward"))
     prefix_destination = bool(manifest.get("prefixDestination"))
     prefix_causal = bool(manifest.get("prefixCausalReports"))
+    prompt_end = bool(manifest.get("promptEndForward"))
+    plan = json.loads((packet / "window-plan.json").read_bytes())
+    probe = packet / "prefill-overlay/vllm/v1/dyno_lean_prefill_reuse_shadow.py"
+    if prompt_end != bool(plan.get("promptEndForward")) or (prompt_end and (
+            not prefix_forward or b"DYNO_LEAN_PREFILL_PROMPT_END_FORWARD " not in probe.read_bytes())):
+        raise ValueError("the staged observer does not match the plan's prompt-end evidence setting")
     verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal)
     verify_dry_run(packet, dry_run_dir, nodes, prefix_forward, prefix_destination)
     raw_worker = worker_log.read_bytes()
@@ -222,6 +228,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "prefixForward": prefix_forward,
         "prefixDestination": prefix_destination,
         "prefixCausalReports": prefix_causal,
+        "promptEndForward": prompt_end,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,
         "workerRegistrationLogSha256": sha256(raw_worker),

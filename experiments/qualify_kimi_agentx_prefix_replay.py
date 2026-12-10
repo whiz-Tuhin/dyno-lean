@@ -45,7 +45,7 @@ def scheduler_paths(path):
     return namespace, sync_path
 
 
-def exercise(paths, name, case, capture):
+def exercise(paths, name, case, capture, *, with_result=False):
     methods, sync = paths
     remote, failed, restored, window, hit, scheduled, _, _ = case
     request = Record(request_id=name, num_tokens=CONTEXT, num_prompt_tokens=CONTEXT, num_preemptions=0,
@@ -60,9 +60,14 @@ def exercise(paths, name, case, capture):
                     kv_cache_manager=Record(cache_blocks=lambda _, tokens: touched.append(("cache", tokens)),
                                             free=lambda _: touched.append(("free", 0))))
     worker._mark_prefix_replay = lambda *args, **kwargs: methods["_mark_prefix_replay"](worker, *args, **kwargs)
+    now = 10
     with (patch.object(shadow, "SCOPE", SCOPE), patch.object(shadow, "CAPTURE_PREFILL_WINDOW", capture),
+          patch.object(shadow, "CAPTURE_TIMING", with_result), patch.object(shadow, "monotonic_ns", lambda: now),
+          patch.object(shadow, "clock_domain", return_value="a" * 64),
           patch.object(shadow.LOGGER, "info") as info):
         shadow.remember(request, Record(external_req_id=name, resumable=False))
+        shadow.enqueued(request)
+        shadow.considered(request)
         if remote:
             methods["_update_waiting_for_remote_kv"](worker, request)
         else:
@@ -72,7 +77,12 @@ def exercise(paths, name, case, capture):
             request.num_computed_tokens = namespace["num_computed_tokens"]
         output = Record(scheduled_new_reqs=[Record(req_id=name, num_computed_tokens=request.num_computed_tokens)],
                         num_scheduled_tokens={name: scheduled})
+        now = 20
+        shadow.scheduled(request)
         shadow.record(worker, output)
+        if with_result:
+            now = 1_000
+            shadow.prefill_result(request, [1], False, False, scheduler=worker)
     state = request.num_computed_tokens, request.replay_start, touched, worker.failed_recving_kv_req_ids
     lines = ["".join(call.args[1:]) for call in info.call_args_list]
     return state, lines

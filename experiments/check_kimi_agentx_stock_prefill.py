@@ -15,7 +15,7 @@ from .glm_agentx_send_capture import ATTEMPT_KIND, ATTEMPTS_DIR, HARNESS_VERSION
 from .glm_fixed_offers import PHASES, read_journals
 from .kimi_agentx_single_prefill import layout_from_worker_log
 from .kimi_store_load_join import capture_join, records, worker_registry
-from .vllm_prefill_reuse_shadow import PREFIX_FORWARD_MARKER
+from .vllm_prefill_reuse_shadow import PREFIX_FORWARD_MARKER, PROMPT_END_FORWARD_MARKER
 
 
 KIND = "kimi-agentx-stock-prefill"
@@ -24,13 +24,15 @@ PREFIX_FIELDS = ("tpRank", "dcpRank", "pid", "clock", "batchDigest", "mode", "fi
                  "streamStartSeenNs", "streamEndSeenNs")
 
 
-def prefix_forward_rows(logs, registration):
+def prefix_forward_rows(logs, registration, *, marker=PREFIX_FORWARD_MARKER):
     by_attempt = defaultdict(list)
-    for row in records(logs, PREFIX_FORWARD_MARKER):
+    for row in records(logs, marker):
         key = row["scope"], row["dpRank"]
         if type(key[1]) is not int or key not in registration:
             raise ValueError("prefix forward came from outside the registered prefill group")
         forward = {name: row[name] for name in PREFIX_FIELDS}
+        if marker == PROMPT_END_FORWARD_MARKER:
+            forward["promptTokens"] = row["promptTokens"]
         if "installedStoreSlots" in row:
             forward["installedStoreSlots"] = row["installedStoreSlots"]
         by_attempt[(*key, row["attemptId"])].append(forward)
@@ -198,9 +200,12 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
         sources.update(storeTopologySha256=file_sha256(store_topology),
                        storeLogSha256=[file_sha256(path) for path in store_logs])
     forward_rows = None
+    prompt_end_rows = {} if plan.get("promptEndForward") is True else None
     if prefix_forward_logs:
         raw_logs = [path.read_bytes() for path in prefix_forward_logs]
         forward_rows = prefix_forward_rows(raw_logs, layout)
+        if prompt_end_rows is not None:
+            prompt_end_rows = prefix_forward_rows(raw_logs, layout, marker=PROMPT_END_FORWARD_MARKER)
         sources["prefixForwardLogSha256"] = [sha256(raw) for raw in raw_logs]
         if store_capture is None:
             # The independent leader log has established PP1, TP8 and DP1.
@@ -209,7 +214,8 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
             ranks = {(0, 0, tp): tp for tp in range(8)}
             store_capture = capture_join({group: ranks}, raw_logs, native, require_read_token=True)
     joined, _ = join(complete, b"", native, layout, store_capture,
-                     {request: planned[request][0] for request in complete}, prefix_forwards=forward_rows)
+                     {request: planned[request][0] for request in complete}, prefix_forwards=forward_rows,
+                     prompt_end_forwards=prompt_end_rows)
     rows = {row["offerId"]: row for row in joined}
     for request, trace in complete.items():
         ttft = trace.get("ttft_ms")

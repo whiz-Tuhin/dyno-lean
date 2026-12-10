@@ -50,7 +50,8 @@ def registry(layout):
     return source
 
 
-def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=None, prefix_forwards=None):
+def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=None, prefix_forwards=None,
+         *, prompt_end_forwards=None):
     expected = {}
     rows = {}
     for offer, trace in frontend.items():
@@ -122,6 +123,12 @@ def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=
                 timing["completedNs"] = event["completedNs"]
                 if "destinationAtResult" in event:
                     timing["destinationAtResult"] = event["destinationAtResult"]
+        if prompt_end_forwards is not None:
+            for name, (scope, rank, attempt) in lifecycle.items():
+                # A retry/preemption can overwrite or repeat terminal worker rows. Only
+                # the independently joined, non-preempted first result makes these eligible.
+                rows[name]["native"]["promptEndForward"] = (
+                    prompt_end_forwards.get((scope, rank, attempt), []) if name in seen_results else [])
     result = list(rows.values())
     if store_capture is not None:
         add_causal_witnesses(result)

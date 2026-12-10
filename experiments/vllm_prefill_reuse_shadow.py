@@ -28,6 +28,7 @@ PREFILL_RESULT_MARKER = "DYNO_LEAN_PREFILL_RESULT "
 STORE_LOAD_MARKER = "DYNO_LEAN_PREFILL_STORE_LOAD "
 STORE_REPORT_MARKER = "DYNO_LEAN_PREFILL_STORE_REPORT "
 PREFIX_FORWARD_MARKER = "DYNO_LEAN_PREFILL_PREFIX_FORWARD "
+PROMPT_END_FORWARD_MARKER = "DYNO_LEAN_PREFILL_PROMPT_END_FORWARD "
 LOGGER = logging.getLogger("vllm.dyno_lean.prefill_shadow")
 LOOKUP_EXTENSION = b"dyno-lean-lookup-provenance-v1"
 REPLY_MAGIC = b"\x00DLP\x01"
@@ -302,32 +303,47 @@ def setup_prefix_forward(runner):
 
 def prefix_forward_region(runner, batch, scheduler_output, mode, dummy_run):
     capture = getattr(runner, "dyno_lean_prefix_capture", None)
-    if (not CAPTURE_PREFIX_FORWARD or not capture or dummy_run or batch.is_padding
-            or not scheduler_output.scheduled_new_reqs or scheduler_output.scheduled_spec_decode_tokens):
+    # is_padding is a device mask. Use the real CPU rows and dummy flag below.
+    if (not CAPTURE_PREFIX_FORWARD or not capture or dummy_run or not batch.has_prefill
+            or scheduler_output.scheduled_spec_decode_tokens):
         return nullcontext()
     if not (len(batch.req_ids) == len(batch.num_computed_tokens_np)
-            == len(batch.num_scheduled_tokens) == len(batch.is_prefilling_np)):
+            == len(batch.num_scheduled_tokens) == len(batch.is_prefilling_np)
+            == len(batch.idx_mapping_np) == len(batch.prefill_len_np)):
         return nullcontext()
     rows = [(attempt, int(start), int(tokens), bool(prefilling)) for attempt, start, tokens, prefilling in zip(
         batch.req_ids, batch.num_computed_tokens_np, batch.num_scheduled_tokens, batch.is_prefilling_np, strict=True)]
     if int(batch.num_tokens) != sum(tokens for _, _, tokens, _ in rows):
         return nullcontext()
     admitted = {entry.req_id for entry in scheduler_output.scheduled_new_reqs}
-    batch_digest = slots_digest(rows)
-    issue = monotonic_ns()
-    dispatch = [{"schemaVersion": 1, "scope": SCOPE, **runner.dyno_lean_prefix_coordinates,
-                 "attemptId": attempt, "firstScheduledPosition": start, "scheduledTokens": tokens,
-                 "batchTokens": int(batch.num_tokens), "batchDigest": batch_digest,
-                 "mode": mode, "hostIssueNs": issue}
-                for attempt, start, tokens, prefilling in rows if attempt in admitted and prefilling and tokens > 0]
+    dispatch = []
+    prompt_lengths = runner.req_states.prompt_len.np
+    for (attempt, start, tokens, prefilling), slot, prefill_length in zip(
+            rows, batch.idx_mapping_np, batch.prefill_len_np, strict=True):
+        if not prefilling or not 0 < tokens == scheduler_output.num_scheduled_tokens.get(attempt, 0):
+            continue
+        prompt_length = int(prompt_lengths[slot])
+        first = attempt in admitted
+        # The runner can also prefill previously produced tokens after a retry.
+        # Require its active prefill sequence to end at the original prompt boundary.
+        terminal = start + tokens == int(prefill_length) == prompt_length
+        if first or terminal:
+            dispatch.append((first, prompt_length if terminal else None, {
+                "attemptId": attempt, "firstScheduledPosition": start, "scheduledTokens": tokens,
+            }))
     if not dispatch:
         return nullcontext()
-    if CAPTURE_DESTINATION:
+    issue = monotonic_ns()
+    common = {"schemaVersion": 1, "scope": SCOPE, **runner.dyno_lean_prefix_coordinates,
+              "batchTokens": int(batch.num_tokens), "batchDigest": slots_digest(rows), "mode": mode, "hostIssueNs": issue}
+    stores = {}
+    if CAPTURE_DESTINATION and any(first for first, _, _ in dispatch):
         stores = {row["attemptId"]: row["installedSlots"] for row in
                   store_first_forward(runner, batch, scheduler_output, mode, host_issue=issue)}
-        for member in dispatch:
-            if member["attemptId"] in stores:
-                member["installedStoreSlots"] = stores[member["attemptId"]]
+    for _, _, member in dispatch:
+        member.update(common)
+        if member["attemptId"] in stores:
+            member["installedStoreSlots"] = stores[member["attemptId"]]
     stream = runner.dyno_lean_prefix_cuda.current_stream(runner.device)
     return capture.forward(mode, stream, dispatch)
 
@@ -335,8 +351,13 @@ def prefix_forward_region(runner, batch, scheduler_output, mode, dummy_run):
 def poll_prefix_forward(runner):
     if capture := getattr(runner, "dyno_lean_prefix_capture", None):
         for dispatch, bounds in capture.poll():
-            for member in dispatch:
-                LOGGER.info("%s%s", PREFIX_FORWARD_MARKER, json.dumps({**member, **bounds}, separators=(",", ":")))
+            for first, prompt_length, member in dispatch:
+                row = {**member, **bounds}
+                if first:
+                    LOGGER.info("%s%s", PREFIX_FORWARD_MARKER, json.dumps(row, separators=(",", ":")))
+                if prompt_length is not None:
+                    LOGGER.info("%s%s", PROMPT_END_FORWARD_MARKER,
+                                json.dumps({**row, "promptTokens": prompt_length}, separators=(",", ":")))
 
 
 class PrefillTiming:

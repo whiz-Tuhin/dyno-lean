@@ -355,6 +355,7 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         manifest["prefixReplayDecision"] = True
     if prefix_forward:
         manifest["prefixForward"] = True
+        manifest["promptEndForward"] = True
         manifest["prefixDestination"] = True
         manifest["prefixCausalReports"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

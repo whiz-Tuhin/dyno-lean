@@ -348,24 +348,46 @@ structure PrefixForwardRank where
   streamStartSeenNs : Nat
   streamEndSeenNs : Nat
   installedStoreSlots : Option String
+  promptTokens : Option Nat
   deriving FromJson
 
-private def PrefixForwardRank.valid (rank : PrefixForwardRank) (decision : PrefixReplayDecision) : Bool :=
+private def PrefixForwardRank.validCheckpoint (rank : PrefixForwardRank) : Bool :=
   rank.tpRank < 8 && rank.dcpRank < 8 && 0 < rank.pid &&
     RouteCalibration.isDigest rank.clock && RouteCalibration.isDigest rank.batchDigest &&
     rank.installedStoreSlots.all RouteCalibration.isDigest &&
     (rank.mode == "eager" || rank.mode == "piecewise" || rank.mode == "full") &&
-    rank.firstScheduledPosition == decision.firstScheduledPosition &&
-    rank.scheduledTokens == decision.scheduledTokens && rank.scheduledTokens ≤ rank.batchTokens &&
+    0 < rank.scheduledTokens && rank.scheduledTokens ≤ rank.batchTokens &&
     rank.hostIssueNs ≤ rank.streamStartEnqueuedNs && rank.streamStartEnqueuedNs ≤ rank.streamStartSeenNs &&
     rank.streamStartSeenNs ≤ rank.streamEndSeenNs
 
-private def prefixForwardValid (ranks : List PrefixForwardRank) (decision : PrefixReplayDecision) : Bool :=
+private def PrefixForwardRank.endsPrompt (rank : PrefixForwardRank) (promptTokens : Nat) : Bool :=
+  rank.promptTokens == some promptTokens && rank.firstScheduledPosition + rank.scheduledTokens == promptTokens
+
+theorem PrefixForwardRank.checkedEndReachesPrompt (rank : PrefixForwardRank) (promptTokens : Nat)
+    (checked : rank.endsPrompt promptTokens = true) :
+    rank.firstScheduledPosition + rank.scheduledTokens = promptTokens := by
+  exact beq_iff_eq.mp (Bool.and_eq_true_iff.mp checked).2
+
+private def PrefixForwardRank.sameBatch (rank first : PrefixForwardRank) : Bool :=
+  rank.batchDigest == first.batchDigest && rank.batchTokens == first.batchTokens && rank.mode == first.mode &&
+  rank.firstScheduledPosition == first.firstScheduledPosition && rank.scheduledTokens == first.scheduledTokens
+
+private def forwardGroupValid (ranks : List PrefixForwardRank) : Bool :=
   (Std.HashSet.ofList (ranks.map (·.tpRank))).size == ranks.length &&
     (Std.HashSet.ofList (ranks.map (·.dcpRank))).size == ranks.length &&
-    ranks.all (·.valid decision) &&
-    ranks.head?.all (fun first => ranks.all (fun rank =>
-      rank.batchDigest == first.batchDigest && rank.batchTokens == first.batchTokens && rank.mode == first.mode))
+    ranks.all (·.validCheckpoint) && ranks.head?.all (fun first => ranks.all (·.sameBatch first))
+
+private def prefixForwardValid (ranks : List PrefixForwardRank) (decision : PrefixReplayDecision) : Bool :=
+  forwardGroupValid ranks && ranks.head?.all (fun rank =>
+    rank.firstScheduledPosition == decision.firstScheduledPosition && rank.scheduledTokens == decision.scheduledTokens)
+
+private def PrefixForwardRank.followsFirst (last first : PrefixForwardRank) : Bool :=
+  last.dcpRank == first.dcpRank && last.pid == first.pid && last.clock == first.clock &&
+    (if last.firstScheduledPosition == first.firstScheduledPosition then
+      last.sameBatch first && last.hostIssueNs == first.hostIssueNs &&
+        last.streamStartEnqueuedNs == first.streamStartEnqueuedNs &&
+        last.streamStartSeenNs == first.streamStartSeenNs && last.streamEndSeenNs == first.streamEndSeenNs
+    else first.streamStartEnqueuedNs ≤ last.hostIssueNs)
 
 structure NativeReuse where
   localTokens : Nat
@@ -375,9 +397,21 @@ structure NativeReuse where
   storeTransfers : Option StoreTransfers
   prefixReplay : Option PrefixReplayDecision
   prefixForward : Option (List PrefixForwardRank)
+  promptEndForward : Option (List PrefixForwardRank)
   deriving FromJson
 
 def NativeReuse.total (native : NativeReuse) : Nat := native.localTokens + native.externalTokens
+
+private def NativeReuse.promptEndValid (native : NativeReuse) (ranks : List PrefixForwardRank)
+    (promptTokens : Nat) : Bool :=
+  forwardGroupValid ranks && ranks.all (fun rank => rank.endsPrompt promptTokens &&
+    native.prefixReplay.all (fun first =>
+      if first.firstScheduledPosition == rank.firstScheduledPosition then first.scheduledTokens == rank.scheduledTokens
+      else first.firstScheduledPosition + first.scheduledTokens ≤ rank.firstScheduledPosition) &&
+    (native.prefixForward.bind (·.find? (fun first => first.tpRank == rank.tpRank))).all rank.followsFirst &&
+    native.timing.any (fun timing => timing.completedNs.any fun completed =>
+      timing.schedulerClock != some rank.clock ||
+        (timing.scheduledNs ≤ rank.hostIssueNs && rank.streamStartEnqueuedNs ≤ completed)))
 
 private def WorkerStoreLoad.installedMatches (load : WorkerStoreLoad) (slots : String) : Bool :=
   load.loadedSlots == some slots && load.firstForward.any (·.installedSlots == slots)
@@ -444,6 +478,7 @@ def Row.valid (row : Row) : Bool :=
         native.total ≤ promptTokens && native.storeLookup.all (·.valid promptTokens) &&
         native.prefixReplay.all (·.valid promptTokens) &&
         native.prefixForward.all (fun ranks => native.prefixReplay.any (prefixForwardValid ranks)) &&
+        native.promptEndForward.all (fun ranks => native.promptEndValid ranks promptTokens) &&
         native.timing.all StageTiming.valid &&
         native.storeTransfers.all (fun capture => native.timing.any capture.valid)) &&
       match row.routerSelectedTokens, row.routerBestTokens with
@@ -775,6 +810,16 @@ private def prefixForwardSummary (natives : List NativeReuse) : List (String × 
       ("allRankFirstBatchPrefixOverlapTokens",
         toJson ((allRanks.filterMap (·.prefixReplay)).map (·.overlapTokens)).sum)])]
 
+private def promptEndForwardSummary (natives : List NativeReuse) : List (String × Json) :=
+  let checked := natives.filter (·.promptEndForward.isSome)
+  let withResult := checked.filter (fun native => (native.timing.bind (·.completedNs)).isSome)
+  let allRanks := withResult.filter (fun native => native.promptEndForward.any (·.length == 8))
+  if checked.isEmpty then [] else
+    [("promptEndForward", Json.mkObj [
+      ("checkedAttempts", toJson checked.length), ("allEightRanksCompleted", toJson allRanks.length),
+      ("missingFirstResult", toJson (checked.length - withResult.length)),
+      ("missingRankEvidence", toJson (withResult.length - allRanks.length))])]
+
 private def prefixDestinationSummary (natives : List NativeReuse) : List (String × Json) :=
   let observed := natives.filter (fun n => n.prefixReplay.any (·.remote) && n.prefixForward.isSome)
   let matched := observed.filter NativeReuse.prefixDestinationMatches
@@ -835,7 +880,8 @@ def summarize (rows : List Row) (profiling : Option StockProfilingWindow := none
      ("checkedMiss", timingSummary (natives.filter NativeReuse.zeroWithCheckedStoreMiss)),
      ("unconfirmedZero", timingSummary (natives.filter (fun native =>
        native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++
-    prefixReplaySummary natives ++ prefixForwardSummary natives ++ prefixDestinationSummary natives ++
+    prefixReplaySummary natives ++ prefixForwardSummary natives ++ promptEndForwardSummary natives ++
+    prefixDestinationSummary natives ++
     causalDeliverySummary rows ++ deviceStreamEvidence rows ++ stockPrefillScreen rows profiling
 
 end DynamoVerification.PrefillReuseShadow
