@@ -1676,6 +1676,20 @@ def snapshot(state: Path) -> dict:
                                            f"{idle_prefill['targetBurstP90Ms'] / 1e3:.2f} s · {low} to {high} needed"),
                                 "state": "CHECKED", "collection": "Archived arrivals and reserved stock intervals",
                                 **recorded_receipt(idle_prefill_receipt)})
+    kimi_stage_receipt = "kimi-prefill-stage-budget-replay.json"
+    kimi_stage = read(campaign_dashboard.RESULTS / kimi_stage_receipt)
+    if kimi_stage.get("scenarios"):
+        hit_wait = next(cell for cell in kimi_stage["scenarios"] if cell["cohort"] == "warm"
+                        and cell["interval"] == "beforeFirstSchedule")
+        ten_percent = next(target for target in hit_wait["targets"] if target["requestedP90ReductionPct"] == 10)
+        minimum = ten_percent["minimumFractionBasisPoints"]
+        if minimum is not None:
+            hardware_checks.append({"title": "Kimi observed prefill stage sensitivity",
+                                    "status": (f"{minimum / 100:.2f}% less pre-schedule wait on cache hits reaches "
+                                               f"{ten_percent['targetMs'] / 1000:.3f} s p90 in replay · "
+                                               f"{kimi_stage['burstOffers']:,} archived burst requests"),
+                                    "state": "CHECKED", "collection": "Archived timings with other work held fixed",
+                                    **recorded_receipt(kimi_stage_receipt)})
     ranked_receipt = "kimi-k31-ranked-worker-scope-validation.json"
     ranked = read(campaign_dashboard.RESULTS / ranked_receipt)
     if ranked.get("controlVerdicts") == {"withSyntheticCuda": "accepted", "nativeCpuOnly": "rejected",

@@ -1,0 +1,410 @@
+{
+  "baselineP90Ms": 71633,
+  "burstOffers": 1453,
+  "kind": "kimi-prefill-stage-budget-replay",
+  "scenarios": [
+    {
+      "cohort": "all",
+      "interval": "beforeFirstSchedule",
+      "targets": [
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 10,
+              "fractionBasisPoints": 1160,
+              "projectedP90Ms": 64473
+            },
+            {
+              "additionalCrossings": 11,
+              "fractionBasisPoints": 1161,
+              "projectedP90Ms": 64465
+            },
+            {
+              "additionalCrossings": 35,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 56517
+            },
+            {
+              "additionalCrossings": 67,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 42289
+            },
+            {
+              "additionalCrossings": 102,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 13479
+            }
+          ],
+          "minimumFractionBasisPoints": 1161,
+          "requestedP90ReductionPct": 10,
+          "targetMs": 64469
+        },
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 28,
+              "fractionBasisPoints": 2318,
+              "projectedP90Ms": 57307
+            },
+            {
+              "additionalCrossings": 29,
+              "fractionBasisPoints": 2319,
+              "projectedP90Ms": 57301
+            },
+            {
+              "additionalCrossings": 31,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 56517
+            },
+            {
+              "additionalCrossings": 75,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 42289
+            },
+            {
+              "additionalCrossings": 116,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 13479
+            }
+          ],
+          "minimumFractionBasisPoints": 2319,
+          "requestedP90ReductionPct": 20,
+          "targetMs": 57306
+        }
+      ]
+    },
+    {
+      "cohort": "all",
+      "interval": "afterFirstSchedule",
+      "targets": [
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 9,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 65698
+            },
+            {
+              "additionalCrossings": 10,
+              "fractionBasisPoints": 2852,
+              "projectedP90Ms": 64474
+            },
+            {
+              "additionalCrossings": 11,
+              "fractionBasisPoints": 2853,
+              "projectedP90Ms": 64467
+            },
+            {
+              "additionalCrossings": 23,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 57597
+            },
+            {
+              "additionalCrossings": 62,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 45855
+            }
+          ],
+          "minimumFractionBasisPoints": 2853,
+          "requestedP90ReductionPct": 10,
+          "targetMs": 64469
+        },
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 11,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 65698
+            },
+            {
+              "additionalCrossings": 27,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 57597
+            },
+            {
+              "additionalCrossings": 28,
+              "fractionBasisPoints": 5217,
+              "projectedP90Ms": 57307
+            },
+            {
+              "additionalCrossings": 29,
+              "fractionBasisPoints": 5218,
+              "projectedP90Ms": 57306
+            },
+            {
+              "additionalCrossings": 70,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 45855
+            }
+          ],
+          "minimumFractionBasisPoints": 5218,
+          "requestedP90ReductionPct": 20,
+          "targetMs": 57306
+        }
+      ]
+    },
+    {
+      "cohort": "cold",
+      "interval": "beforeFirstSchedule",
+      "targets": [
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 10,
+              "fractionBasisPoints": 2487,
+              "projectedP90Ms": 64470
+            },
+            {
+              "additionalCrossings": 11,
+              "fractionBasisPoints": 2488,
+              "projectedP90Ms": 64465
+            },
+            {
+              "additionalCrossings": 11,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 64395
+            },
+            {
+              "additionalCrossings": 22,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 58331
+            },
+            {
+              "additionalCrossings": 34,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 55271
+            }
+          ],
+          "minimumFractionBasisPoints": 2488,
+          "requestedP90ReductionPct": 10,
+          "targetMs": 64469
+        },
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 8,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 64395
+            },
+            {
+              "additionalCrossings": 26,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 58331
+            },
+            {
+              "additionalCrossings": 28,
+              "fractionBasisPoints": 5895,
+              "projectedP90Ms": 57311
+            },
+            {
+              "additionalCrossings": 29,
+              "fractionBasisPoints": 5896,
+              "projectedP90Ms": 57302
+            },
+            {
+              "additionalCrossings": 38,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 55271
+            }
+          ],
+          "minimumFractionBasisPoints": 5896,
+          "requestedP90ReductionPct": 20,
+          "targetMs": 57306
+        }
+      ]
+    },
+    {
+      "cohort": "cold",
+      "interval": "afterFirstSchedule",
+      "targets": [
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 8,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 65903
+            },
+            {
+              "additionalCrossings": 10,
+              "fractionBasisPoints": 3223,
+              "projectedP90Ms": 64474
+            },
+            {
+              "additionalCrossings": 11,
+              "fractionBasisPoints": 3224,
+              "projectedP90Ms": 64468
+            },
+            {
+              "additionalCrossings": 22,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 59454
+            },
+            {
+              "additionalCrossings": 58,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 49255
+            }
+          ],
+          "minimumFractionBasisPoints": 3224,
+          "requestedP90ReductionPct": 10,
+          "targetMs": 64469
+        },
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 9,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 65903
+            },
+            {
+              "additionalCrossings": 24,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 59454
+            },
+            {
+              "additionalCrossings": 28,
+              "fractionBasisPoints": 5841,
+              "projectedP90Ms": 57308
+            },
+            {
+              "additionalCrossings": 29,
+              "fractionBasisPoints": 5842,
+              "projectedP90Ms": 57297
+            },
+            {
+              "additionalCrossings": 64,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 49255
+            }
+          ],
+          "minimumFractionBasisPoints": 5842,
+          "requestedP90ReductionPct": 20,
+          "targetMs": 57306
+        }
+      ]
+    },
+    {
+      "cohort": "warm",
+      "interval": "beforeFirstSchedule",
+      "targets": [
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 10,
+              "fractionBasisPoints": 1240,
+              "projectedP90Ms": 64476
+            },
+            {
+              "additionalCrossings": 11,
+              "fractionBasisPoints": 1241,
+              "projectedP90Ms": 64469
+            },
+            {
+              "additionalCrossings": 24,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 58441
+            },
+            {
+              "additionalCrossings": 45,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 51586
+            },
+            {
+              "additionalCrossings": 68,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 32912
+            }
+          ],
+          "minimumFractionBasisPoints": 1241,
+          "requestedP90ReductionPct": 10,
+          "targetMs": 64469
+        },
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 23,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 58441
+            },
+            {
+              "additionalCrossings": 28,
+              "fractionBasisPoints": 2721,
+              "projectedP90Ms": 57307
+            },
+            {
+              "additionalCrossings": 29,
+              "fractionBasisPoints": 2722,
+              "projectedP90Ms": 57300
+            },
+            {
+              "additionalCrossings": 49,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 51586
+            },
+            {
+              "additionalCrossings": 78,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 32912
+            }
+          ],
+          "minimumFractionBasisPoints": 2722,
+          "requestedP90ReductionPct": 20,
+          "targetMs": 57306
+        }
+      ]
+    },
+    {
+      "cohort": "warm",
+      "interval": "afterFirstSchedule",
+      "targets": [
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 1,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 70781
+            },
+            {
+              "additionalCrossings": 1,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 69236
+            },
+            {
+              "additionalCrossings": 4,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 67439
+            }
+          ],
+          "minimumFractionBasisPoints": null,
+          "requestedP90ReductionPct": 10,
+          "targetMs": 64469
+        },
+        {
+          "checkedFractions": [
+            {
+              "additionalCrossings": 2,
+              "fractionBasisPoints": 2500,
+              "projectedP90Ms": 70781
+            },
+            {
+              "additionalCrossings": 3,
+              "fractionBasisPoints": 5000,
+              "projectedP90Ms": 69236
+            },
+            {
+              "additionalCrossings": 6,
+              "fractionBasisPoints": 10000,
+              "projectedP90Ms": 67439
+            }
+          ],
+          "minimumFractionBasisPoints": null,
+          "requestedP90ReductionPct": 20,
+          "targetMs": 57306
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1,
+  "scope": "Observed Kimi burst, with one prefill interval shortened at a time and arrivals and other work held fixed",
+  "sourceSha256": "dab310c29cfbdb85056b10a9e4755a3a5a14d5b159b09c48e5436f55fbadfbcc"
+}

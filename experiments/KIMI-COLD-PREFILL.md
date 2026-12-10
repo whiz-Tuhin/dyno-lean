@@ -26,6 +26,16 @@ The 250 ms case gives a concrete screening result for the planned experiment. In
 
 The next replay reserves every recorded queue slot and lets a rerouted cold request pause and resume in idle gaps on one other rank. Lean checks that the proposed chunks contain the full service cost, finish earlier than the recorded-placement model, and overlap neither a stock slot nor another move. Under that policy, reaching the archived **71.63 s** p90 would take **147–493** additional requests below the cutoff across the eight model cells. Even when each eligible cold request gets first claim on every idle gap, only **0–10** can fit by the cutoff in any cell. Six constructive schedules leave burst p90 unchanged, and the other two improve it by about **0.1 s** and **0.2 s**. This screen keeps the source slots reserved, uses known future gaps, and gives pauses zero cost. The live experiment can measure whether actual scheduling creates more usable capacity or reduces the service time per prompt. [Idle-capacity replay and two-chunk controls](results/kimi-cold-prefill-idle-spill-replay.json)
 
+The archive also lets us test where to look without using the serial service model. Among **1,453** burst requests, a **10%** reduction in observed p90 from **71.633 s** to **64.469 s** would require the following direct changes. Lean replays each affected request, and the independent calculation checks the threshold and the preceding basis point. [Observed stage budget](results/kimi-prefill-stage-budget-replay.json)
+
+| Affected requests | Minimum reduction before first schedule | Minimum reduction after first schedule |
+| --- | ---: | ---: |
+| All requests | 11.61% | 28.53% |
+| Zero-reuse requests | 24.88% | 32.24% |
+| Requests with cache reuse | 12.41% | Full removal leaves 67.439 s p90 |
+
+The replay holds arrivals and all other intervals fixed. The pre-schedule interval can include admission, queueing and cache work, and the post-schedule interval includes any later waits as well as model execution. The result narrows the next loaded capture to the time before first scheduling for both cache-hit and cold requests. [Per-request stage replay](audit_kimi_prefill_stage_budget.py)
+
 Lean recomputes the two placements on the exact same arrivals and token counts. It proves that a move has zero cached tokens in the model and that the destination’s start beats the model’s margin. It also proves that every request with any cached prefix keeps its recorded rank. These checks preserve the policy’s intended behavior across the replay. Location and freshness of a live prefix still need evidence from the real serving stack. [Lean replay and proofs](../DynamoVerification/ColdPrefillReplay.lean)
 
 ## Hardware experiment

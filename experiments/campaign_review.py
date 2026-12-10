@@ -80,7 +80,7 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm-c640-first-token-provenance", "kimi-cold-prefill-idle-spill-replay", "kimi-k31-gb300-cold-prefill-replay",
+    "modelling": ("glm-c640-first-token-provenance", "kimi-prefill-stage-budget-replay", "kimi-cold-prefill-idle-spill-replay", "kimi-k31-gb300-cold-prefill-replay",
                   "glm53-c640-serving-trace-tail", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("scala-k3-residency", "scala-rubin-copy", "scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
@@ -264,6 +264,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-rubin-peer-registration.json", "kimi-k31-decode-affinity-executor-call.json",
         "kimi-k31-gb300-cold-prefill-replay.json",
         "kimi-cold-prefill-idle-spill-replay.json",
+        "kimi-prefill-stage-budget-replay.json",
         "kimi-prefill-reuse-shadow-native-fixture.json", "kimi-k31-mooncake-lookup-audit.json",
         "kimi-k31-mooncake-provenance-fixture.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
@@ -622,6 +623,12 @@ def receipt_summary(path: Path) -> dict:
         summary["warmWaitBudgetScreen"] = budgets
     if record.get("kind") == "kimi-cold-prefill-idle-spill-replay":
         summary.update({key: record[key] for key in ("scope", "sourceSha256", "targetBurstP90Ms", "burstOffers", "controls", "summary")})
+    if record.get("kind") == "kimi-prefill-stage-budget-replay":
+        summary.update(scope=record["scope"], burstOffers=record["burstOffers"], baselineP90Ms=record["baselineP90Ms"],
+                       scenarios=[{"cohort": scenario["cohort"], "interval": scenario["interval"],
+                                   "targets": [{key: target[key] for key in ("requestedP90ReductionPct", "targetMs",
+                                                                               "minimumFractionBasisPoints")}
+                                               for target in scenario["targets"]]} for scenario in record["scenarios"]])
     if record.get("kind") == "glm-agentx-journal-write-qualification":
         summary.update({key: record[key] for key in ("scope", "sends", "median", "journalBytesIdentical", "nativeLoopback",
                                                     "forkIsolationChecked", "phaseMirrorChecked", "shortWriteRejected")})
