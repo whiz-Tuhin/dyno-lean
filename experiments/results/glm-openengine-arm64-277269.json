@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-openengine-arm64",
+  "status": "arm64_build_checked",
+  "slurmJobId": "277269",
+  "inputManifestSha256": "063a59e0616bdd5127ad4ad5bd9cb1bac4fb3da54fbe93dad66c564b6ac8a245",
+  "image": "docker.io/library/rust:1.96.1-bookworm@sha256:809725748b728a8e1f8621a3c76e49fba8780c16d99ceda20abdb44d32665c30",
+  "node": "rhea0227",
+  "elapsed": "00:04:57",
+  "toolchain": [
+    "rustc 1.96.1 (31fca3adb 2026-06-26)",
+    "libprotoc 31.1",
+    "cmake version 3.31.6"
+  ],
+  "binariesSha256": {
+    "stock": "366c5a6a0c93b0999d62b77361fc9db4abab6ab04128d0d2b6f628682baa6eb9",
+    "candidate": "8033cfeceb24f07bc4fbdb3e9c4fda56d998c10b0e91bcd892f1f2f6a00f40e2"
+  },
+  "scope": "Native ARM64 stock and candidate sidecar binaries from one build allocation"
+}
