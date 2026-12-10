@@ -77,11 +77,17 @@ FIRST_TOKEN_GRPC_PATCHES = (
 FIRST_TOKEN_EXECUTOR_PATCH = (IMPORT_TOKEN, IMPORT_TOKEN + "\n            if dyno_trace.FIRST_TOKEN:\n"
                                                           "                dyno_trace.first_token_imported(req, first_gen_tokens)")
 FIRST_TOKEN_RESPONSE = "                new_responses.append((req.py_request_id, response))"
+FIRST_TOKEN_TRANSFER_QUEUE = "            self._pending_transfer_responses.extend(new_responses)\n"
+FIRST_TOKEN_TRANSFER_MERGE = "            if self._merged_transfer_flush is None:\n"
 GATHER_INPUT = "        responses = list(responses)\n"
 GATHER_OUTPUT = "                    responses = gather_responses\n"
 FIRST_TOKEN_GATHER_PATCHES = (
     (FIRST_TOKEN_RESPONSE, FIRST_TOKEN_RESPONSE + "\n                if dyno_trace.RESPONSE_GATHER:\n"
                            "                    dyno_trace.first_token_response_prepared(self, req, response)"),
+    (FIRST_TOKEN_TRANSFER_QUEUE, FIRST_TOKEN_TRANSFER_QUEUE + "            if dyno_trace.RESPONSE_GATHER:\n"
+     "                dyno_trace.first_token_pending_transfer(self, new_responses)\n"),
+    (FIRST_TOKEN_TRANSFER_MERGE, "            if dyno_trace.RESPONSE_GATHER:\n"
+     "                dyno_trace.first_token_transfer_merged(self, responses)\n" + FIRST_TOKEN_TRANSFER_MERGE),
     (GATHER_INPUT, GATHER_INPUT + "        first_token_gather = (dyno_trace.first_token_gather_started(self, responses)\n"
                                  "                              if dyno_trace.RESPONSE_GATHER else None)\n"),
     (GATHER_OUTPUT, GATHER_OUTPUT + "        if first_token_gather is not None:\n"

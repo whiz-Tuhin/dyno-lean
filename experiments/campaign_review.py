@@ -105,7 +105,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("kimi-agentx-causal-reports-fixture", "kimi-agentx-prefix-destination-fixture",
+    "serving": ("glm-c640-merged-flush-qualification", "kimi-agentx-causal-reports-fixture", "kimi-agentx-prefix-destination-fixture",
                 "kimi-agentx-prefix-forward-fixture", "kimi-agentx-prefix-replay-fixture",
                 "kimi-agentx-worker-prefill-otel", "kimi-agentx-lyris-1p5d-stock-launch-fixture",
                 "kimi-agentx-archived-frontend-timing", "kimi-agentx-stock-prefill-fixture",
@@ -327,6 +327,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-first-token-sidecar-packet.json",
         "glm-c640-full-prefill-host-packet.json",
         "glm-c640-joint-host-packet.json",
+        "glm-c640-merged-flush-qualification.json",
         "glm-first-token-queue-vote-qualification.json",
         "glm-c640-arrival-replay.json",
         "glm-adp-elision-cpu.json",
@@ -729,6 +730,11 @@ def receipt_summary(path: Path) -> dict:
                                                      "recorderReadback", "nativeFixture", "nextGate")})
         if rubin := record.get("archivedRubinFormatterCeiling"):
             summary["archivedRubinFormatterCeiling"] = rubin
+    if record.get("kind") == "glm-c640-merged-flush-qualification":
+        summary.update({key: record[key] for key in ("measurementScope", "allocation", "archivedSlurmJobId",
+                                                     "archiveCutoffNs", "archiveRequiredCrossings", "nativeFixture",
+                                                     "identicalStockControls", "nextGate")})
+        summary["renderedArms"] = sorted(record["renderedArms"])
     if record.get("kind") == "glm-first-token-queue-vote-qualification":
         summary.update({key: record[key] for key in ("scope", "runtimeSettings", "nativeEarlyResponseOption",
                                                      "leanVerdict", "negativeControls", "nextGate")})

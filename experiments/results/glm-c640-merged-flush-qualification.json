@@ -1,0 +1,65 @@
+{
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "archiveCutoffNs": 8110000000,
+  "archiveRequiredCrossings": 916,
+  "archivedSlurmJobId": "48819",
+  "armTimeLimit": "02:15:00",
+  "engineRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
+  "identicalStockControls": true,
+  "inputManifestSha256": "8e635aa10287ef6279b1bf1e5d07f9687897e23fca98c617c233ab6e95ccb48c",
+  "kind": "glm-c640-merged-flush-qualification",
+  "measurementScope": "Pinned TensorRT-LLM executor calls with scripted responses and offline Slurm rendering",
+  "nativeFixture": {
+    "mergedFlushCeilingFixture": {
+      "fixedOfferCeiling": {
+        "firstContent": {
+          "additionalCrossings": 2,
+          "baselineP90Ns": 130,
+          "offers": 4,
+          "optimisticP90Ns": 110
+        },
+        "firstOutput": {
+          "additionalCrossings": 1,
+          "baselineP90Ns": 140,
+          "offers": 4,
+          "optimisticP90Ns": 140
+        },
+        "sameFormatterUpdateOffers": 2
+      },
+      "invalidQueueOrderRejected": true
+    },
+    "nativeCases": 3,
+    "nativeDeliveryPreserved": true,
+    "paths": [
+      "immediate",
+      "transfer-flush",
+      "merged-transfer-flush"
+    ],
+    "rankSynchronousGatherCallsPerCase": 1
+  },
+  "nextGate": "Measure the synchronized flush to gather wait on bound first tokens under matched GB300 stock controls. Compare the per-offer ceiling with the stock repeat range and target before testing an earlier collective.",
+  "packetSha256": "042ae3a18a84d22f2a219ec647dd1c424d797aee3db4b38938793576548281cb",
+  "renderedArms": {
+    "gpu-profile": {
+      "recipeSha256": "ef102f423ab348f057cdc045a56f6294c97cd368a467b0ae69a09128e0ec134d",
+      "sbatchSha256": "86dec5394e82e762296fc65476034498178ce81e0199148b29a610b4bdc5e883"
+    },
+    "host-trace": {
+      "recipeSha256": "59242459170796d3cd37259ed892d81d3463c19e0b7de8cf69f457fc0dff8cb2",
+      "sbatchSha256": "46ba3aab05798e3353f791c5fd7d46a59f88ea6cfecc58fa2bf41fb6478d7b66"
+    },
+    "stock-after": {
+      "recipeSha256": "00691d118ee4d4c7a2ccbebdf19ea1a54be2189de2c1742a52d6e0c99a781837",
+      "sbatchSha256": "eaf64db67a0b9454e4da72fc511dcd45795cb0e121b04651676c8c084a08f088"
+    },
+    "stock-before": {
+      "recipeSha256": "00691d118ee4d4c7a2ccbebdf19ea1a54be2189de2c1742a52d6e0c99a781837",
+      "sbatchSha256": "e7e494fed05962df3a6f1f9b24c3db0e0af0355cf3c71f268759ffe98ecba1e0"
+    }
+  },
+  "schemaVersion": 1
+}

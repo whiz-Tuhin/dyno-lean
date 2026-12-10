@@ -221,8 +221,21 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
                 or sample.get("mode") not in {"local", "tp-gather", "all-gather"}):
             raise ValueError("the first-token response gather disagrees with its producing request")
         producer_coverage["matchedProducerImport"] += 1
-        joined_gathers[key] = {"preparedNs": edges[0], "startNs": edges[1], "doneNs": edges[2],
-                               "rank": sample["rank"], "iteration": sample["iteration"], "mode": sample["mode"]}
+        gather = {"preparedNs": edges[0], "startNs": edges[1], "doneNs": edges[2],
+                  "rank": sample["rank"], "iteration": sample["iteration"], "mode": sample["mode"]}
+        if "transferQueue" in sample:
+            queue = sample["transferQueue"]
+            queued = queue.get("queuedNs") if isinstance(queue, dict) else None
+            if type(queued) is not int or not edges[0] <= queued <= edges[1]:
+                raise ValueError("first-token transfer queue is outside preparation and gather")
+            gather["transferQueue"] = {"queuedNs": queued}
+            if "mergedNs" in queue:
+                merged = queue["mergedNs"]
+                if type(merged) is not int or not queued <= merged <= edges[1] or sample["mode"] != "tp-gather":
+                    raise ValueError("first-token transfer merge is outside its rank-synchronized response path")
+                gather["transferQueue"]["mergedNs"] = merged
+                producer_coverage["mergedTransferFlush"] += 1
+        joined_gathers[key] = gather
     cohorts = defaultdict(list)
     formatter_wait, formatter_cost, post_format = [], [], []
     imported_to_result = []

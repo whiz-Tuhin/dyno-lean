@@ -336,7 +336,8 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
         token_events = (row for path, host in sources for row in checked_events(path, host, job_id, overlay)
                         if row["event"].startswith("firstToken") or row["event"] == "limit")
         token_summary = summarize_tokens(token_events, job_id, attempts=token_attempts, bound_tokens=bound,
-                                         lean=lean, checked_chains=checked_chains)
+                                         lean=lean, checked_chains=checked_chains,
+                                         release_profile=(outcomes, P90_TARGET_NS) if "hostPeerOverlapTargetNs" in payload else None)
         if planned.get("firstTokenFormatterBoundary") and any("formatter" not in chain for chain in checked_chains.values()):
             raise ValueError("a checked token chain is missing the sealed formatter boundary")
         token_evidence = {"firstTokenEvidence": token_summary, "firstContentCoverage": content,

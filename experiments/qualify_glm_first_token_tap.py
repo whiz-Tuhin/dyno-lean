@@ -3,6 +3,7 @@
 import ast
 import base64
 from collections.abc import Sequence
+from copy import deepcopy
 from dataclasses import dataclass, field
 from hashlib import sha256
 import importlib.util
@@ -16,7 +17,7 @@ from unittest.mock import Mock, patch
 from google.protobuf import struct_pb2
 
 from .audit_glm_c640 import Span, correlate
-from .check_glm_first_token_tap import summarize
+from .check_glm_first_token_tap import check_local_release_ceiling, summarize
 from .qualify_glm_c640_workspace import native_function
 from .stage_glm_prefill_trace import EXECUTOR, FIRST_TOKEN_DEPENDENCIES, GRPC, PROBE, REVISION, RESULT, RESULT_SHA256
 
@@ -81,7 +82,7 @@ def trace_attempt_fixture(trace_id, before, after):
     return attempts
 
 
-def response_gather_fixture(packet, source):
+def response_gather_fixture(packet, source, *, require_transfer_queue=False):
     records = []
     logger = NS(info=lambda line: records.append(json.loads(line.removeprefix("DYNO_LEAN_GLM_PREFILL "))))
     spec = importlib.util.spec_from_file_location("response_gather_fixture", packet / "overlay" / PROBE)
@@ -95,7 +96,7 @@ def response_gather_fixture(packet, source):
         raise ValueError("the response gather fixture needs the decode-only trace")
     tap.monotonic_ns = iter(range(1000, 1100)).__next__
 
-    def exercise(path, *, deferred):
+    def exercise(path, *, deferred, merge):
         calls = []
         response = NS(client_id=2, request_id=77, result=object())
         request = NS(py_client_id=2, py_request_id=77, request_id=77, py_decoding_iter=1,
@@ -127,26 +128,72 @@ def response_gather_fixture(packet, source):
             setattr(executor, name, fn.__get__(executor))
         executor._handle_first_token_response(NS(generation_requests=[request]), ride_transfer_flush=deferred)
         if deferred:
-            executor._flush_pending_transfer_responses(merge=True)
-            if calls or not executor._merged_transfer_flush:
-                raise ValueError("the merge path unexpectedly invoked the response collective")
-            executor._enqueue_responses([])
+            executor._flush_pending_transfer_responses(merge=merge)
+            if merge:
+                if calls or not executor._merged_transfer_flush:
+                    raise ValueError("the merge path unexpectedly invoked the response collective")
+                executor._enqueue_responses([])
         expected = [(name, [(77, response)]) for name in ("gather", "route", "deliver")]
         if calls != expected or executor._merged_transfer_flush or executor._pending_transfer_responses:
             raise ValueError("the observed response changed native buffering, gathering or delivery")
         if getattr(executor, "_dyno_prepared_first_tokens", None):
             raise ValueError("the observer retained the native response after the gather")
 
-    for deferred in (False, True):
-        exercise(source / EXECUTOR, deferred=deferred)
-        exercise(packet / "overlay" / EXECUTOR, deferred=deferred)
-    if len(records) != 2 or any(row["event"] != "firstTokenResponseGather" or row["nativeId"] != 77
+    paths = ("immediate", "transfer-flush", "merged-transfer-flush")
+    for deferred, merge in ((False, False), (True, False), (True, True)):
+        exercise(source / EXECUTOR, deferred=deferred, merge=merge)
+        exercise(packet / "overlay" / EXECUTOR, deferred=deferred, merge=merge)
+    if len(records) != len(paths) or any(row["event"] != "firstTokenResponseGather" or row["nativeId"] != 77
                                or row["clientId"] != 2 or row["contextId"] != "91" or row["tokenId"] != 9329
                                or row["rank"] != 0 or row["mode"] != "tp-gather"
                                or not row["preparedNs"] < row["gatherStartNs"] < row["timestampNs"] for row in records):
         raise ValueError("the pinned executor did not observe one native gather per prepared token")
-    return {"nativeCases": 2, "rankSynchronousGatherCallsPerCase": 1, "nativeDeliveryPreserved": True,
-            "paths": ["immediate", "merged-transfer-flush"]}
+    result = {"nativeCases": len(paths), "rankSynchronousGatherCallsPerCase": 1, "nativeDeliveryPreserved": True,
+              "paths": list(paths)}
+    if require_transfer_queue:
+        immediate, direct, merged = records
+        queued = direct.get("transferQueue", {})
+        retained = merged.get("transferQueue", {})
+        if ("transferQueue" in immediate or set(queued) != {"queuedNs"} or
+                not direct["preparedNs"] < queued["queuedNs"] < direct["gatherStartNs"] or
+                set(retained) != {"queuedNs", "mergedNs"} or
+                not merged["preparedNs"] < retained["queuedNs"] < retained["mergedNs"] < merged["gatherStartNs"]):
+            raise ValueError("the native transfer flush was recorded on the wrong response or boundary")
+        result["mergedFlushCeilingFixture"] = merged_flush_ceiling_fixture()
+    return result
+
+
+def merged_flush_ceiling_fixture():
+    offers = {name: {"clientTtftNs": ttft, "clientTtfoNs": ttfo, "stages": {"decodeGenerateNs": 90}}
+              for name, ttft, ttfo in (("same-output", 130, 130), ("later-output", 120, 140),
+                                       ("formatter-hold", 110, 110), ("unobserved", 90, 90))}
+    chain = {"traceId": "trace", "internalRequestId": "request", "prefillSpanId": "prefill",
+             "decodeSpanId": "decode", "contextId": "context", "tokenIds": [9329] * 7,
+             "prefillClock": "a", "decodeClock": "b", "prefillResultNs": 10, "prefillHandoffNs": 20,
+             "decodeReceiveNs": 30, "decodeImportNs": 40, "engineResultNs": 103, "rpcYieldNs": 107,
+             "responseGather": {"preparedNs": 50, "startNs": 95, "doneNs": 101, "rank": 0, "iteration": 1,
+                                "mode": "tp-gather", "transferQueue": {"queuedNs": 55, "mergedNs": 60}}}
+    chains = [
+        {**chain, "offerId": name,
+         "formatter": {"inputNs": 104 if held else 103, "doneNs": 105, "laterEngineUpdates": int(held)}}
+        for name, held in (("same-output", False), ("later-output", False), ("formatter-hold", True))
+    ]
+    receipt = check_local_release_ceiling(offers, chains, 100)["details"]["mergedFlushCeiling"]
+    if receipt != {"sameFormatterUpdateOffers": 2,
+                   "firstContent": {"offers": 4, "baselineP90Ns": 130, "optimisticP90Ns": 110, "additionalCrossings": 2},
+                   "firstOutput": {"offers": 4, "baselineP90Ns": 140, "optimisticP90Ns": 140, "additionalCrossings": 1}}:
+        raise ValueError("the release projection erased held, unobserved, or later output time")
+    for field, value in (("queuedNs", 49), ("mergedNs", 96)):
+        altered = deepcopy(chains)
+        altered[0]["responseGather"]["transferQueue"][field] = value
+        try:
+            check_local_release_ceiling(offers, altered, 100)
+        except ValueError as error:
+            if "invalid_serving_first_token_evidence" not in str(error):
+                raise
+        else:
+            raise ValueError(f"the queue ceiling accepted an invalid {field}")
+    return {"fixedOfferCeiling": receipt, "invalidQueueOrderRejected": True}
 
 
 def tap_fixture(packet, source):

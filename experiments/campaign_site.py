@@ -1939,6 +1939,18 @@ def snapshot(state: Path) -> dict:
                                 "collection": "Sealed recipe and CPU fixture · GPU run pending",
                                 "status": "48 GPUs · same-offer KV, response gather and formatter timing · exact-output and stock controls",
                                 **recorded_receipt(joint_prefill_packet)})
+    merged_flush_name = "glm-c640-merged-flush-qualification.json"
+    merged_flush = read(campaign_dashboard.RESULTS / merged_flush_name)
+    native_flush = merged_flush.get("nativeFixture", {})
+    if (native_flush.get("nativeDeliveryPreserved")
+            and native_flush.get("mergedFlushCeilingFixture", {}).get("invalidQueueOrderRejected")
+            and len(merged_flush.get("renderedArms", {})) == 4 and merged_flush.get("identicalStockControls")):
+        hardware_checks.append({"title": "GLM c640 first-token transfer flush", "state": "CHECKED",
+                                "collection": "Pinned CPU fixture and offline recipes · GPU run pending",
+                                "status": (f"{native_flush['nativeCases']} queue paths preserved delivery · "
+                                           f"{merged_flush['archiveRequiredCrossings']:,} extra offers needed at the archived cutoff · "
+                                           "first content and first output checked separately"),
+                                **recorded_receipt(merged_flush_name)})
     first_token_vote_name = "glm-first-token-queue-vote-qualification.json"
     first_token_vote = read(campaign_dashboard.RESULTS / first_token_vote_name)
     if first_token_vote.get("leanVerdict", {}).get("status") == "accepted":

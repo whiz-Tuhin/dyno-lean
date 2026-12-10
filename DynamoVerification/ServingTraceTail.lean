@@ -127,6 +127,11 @@ def FirstTokenFormatter.valid (row : FirstTokenFormatter) (first produced : Nat)
   (if row.laterEngineUpdates == 0 then row.inputNs == first else first ≤ row.inputNs) &&
     row.inputNs ≤ row.doneNs && row.doneNs ≤ produced
 
+structure FirstTokenTransferQueue where
+  queuedNs : Nat
+  mergedNs : Option Nat := none
+  deriving FromJson
+
 structure FirstTokenResponseGather where
   preparedNs : Nat
   startNs : Nat
@@ -134,11 +139,14 @@ structure FirstTokenResponseGather where
   rank : Nat
   iteration : Nat
   mode : String
+  transferQueue : Option FirstTokenTransferQueue := none
   deriving FromJson
 
 def FirstTokenResponseGather.valid (row : FirstTokenResponseGather) (imported result : Nat) : Bool :=
   ["local", "tp-gather", "all-gather"].contains row.mode && imported ≤ row.preparedNs &&
-    row.preparedNs ≤ row.startNs && row.startNs ≤ row.doneNs && row.doneNs ≤ result
+    row.preparedNs ≤ row.startNs && row.startNs ≤ row.doneNs && row.doneNs ≤ result &&
+    row.transferQueue.all (fun q => row.preparedNs ≤ q.queuedNs && q.queuedNs ≤ row.startNs &&
+      q.mergedNs.all (fun merged => row.mode == "tp-gather" && q.queuedNs ≤ merged && merged ≤ row.startNs))
 
 /-- The prefill and decode durations are measured on separate, internally bound clocks. -/
 structure FirstTokenChain where
@@ -740,6 +748,35 @@ private def FirstTokenOffer.optimisticAdvance (offer : FirstTokenOffer) : Option
   | none => offer.transfer.map fun path => min budget
       (path.emitted.latestNs - max path.imported.earliestNs (path.fixedReleaseReadyEarliestNs.getD 0))
 
+private def FirstTokenOffer.mergedFlushAdvance (offer : FirstTokenOffer) : Option Nat := do
+  let chain ← offer.localChain
+  let gather ← chain.responseGather
+  let queue ← gather.transferQueue
+  let merged ← queue.mergedNs
+  let formatter ← chain.formatter
+  let interval ← offer.decodeIntervalNs
+  if formatter.laterEngineUpdates == 0 then
+    some (min interval (gather.startNs - merged))
+  else none
+
+private def mergedFlushCeiling (offers : List FirstTokenOffer) (cutoff : Nat) : List (String × Json) :=
+  let advances := offers.map (·.mergedFlushAdvance)
+  let matched := advances.countP (·.isSome)
+  if matched == 0 then [] else
+    let summarize := fun (baseline : List Nat) (budgets : List (Option Nat)) =>
+      let revised := (baseline.zip budgets).map (fun (elapsed, budget) => elapsed - budget.getD 0)
+      Json.mkObj [("offers", toJson baseline.length), ("baselineP90Ns", toJson (p90 baseline)),
+        ("optimisticP90Ns", toJson (p90 revised)),
+        ("additionalCrossings", toJson ((baseline.zip revised).countP (fun (a, b) => cutoff < a && b ≤ cutoff)))]
+    let firstContent := summarize (offers.map (·.clientTtftNs)) advances
+    let firstOutput := if offers.all (·.clientTtfoNs.isSome) then
+      let sameUpdate := (offers.zip advances).map (fun (offer, advance) =>
+        if offer.clientTtfoNs == some offer.clientTtftNs then advance else none)
+      [("firstOutput", summarize (offers.filterMap (·.clientTtfoNs)) sameUpdate)]
+      else []
+    [("mergedFlushCeiling", Json.mkObj ([("sameFormatterUpdateOffers", toJson matched),
+      ("firstContent", firstContent)] ++ firstOutput))]
+
 /-- Widening the clock and release bounds cannot lower the optimistic savings. -/
 theorem firstTokenClockAdvanceBounds {emitLo emitHi importLo importHi readyLo readyHi budget : Nat}
     (emitted : emitLo ≤ emitHi) (imported : importLo ≤ importHi) (ready : readyLo ≤ readyHi) :
@@ -808,6 +845,7 @@ def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) (caps : List
      ("optimisticP90WithUnobservedJoinedIntervalsNs", toJson (p90 joinedOptimistic))]),
    ("afterImportCrossings", toJson (offers.countP (fun offer =>
      offer.clientTtftNs > cutoff && offer.clientTtftNs - offer.modeledAdvance ≤ cutoff)))] ++
+  mergedFlushCeiling offers cutoff ++
   (if outputTimes.isEmpty then [] else
     [("offersWithFirstOutput", toJson outputTimes.length),
      ("offersWithLaterFirstOutput", toJson (outputDelays.countP (· > 0))),

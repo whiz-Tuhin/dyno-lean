@@ -139,6 +139,27 @@ def first_token_response_prepared(executor, req, response):
     })
 
 
+def first_token_pending_transfer(executor, responses):
+    pending = getattr(executor, "_dyno_prepared_first_tokens", None)
+    if not pending:
+        return
+    when = monotonic_ns()
+    for _, response in responses:
+        if (match := pending.get(id(response))) and match[0] is response:
+            match[1]["transferQueue"] = {"queuedNs": when}
+
+
+def first_token_transfer_merged(executor, responses):
+    pending = getattr(executor, "_dyno_prepared_first_tokens", None)
+    if not pending:
+        return
+    when = monotonic_ns()
+    for _, response in responses:
+        if (match := pending.get(id(response))) and match[0] is response:
+            if queue := match[1].get("transferQueue"):
+                queue.setdefault("mergedNs", when)
+
+
 def first_token_gather_started(executor, responses):
     pending = getattr(executor, "_dyno_prepared_first_tokens", None)
     if not pending:

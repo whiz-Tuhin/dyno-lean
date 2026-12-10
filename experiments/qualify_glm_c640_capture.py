@@ -150,6 +150,7 @@ def qualify(packet, baseline_path, *, source=None):
     full_prefill = manifest.get("fullPrefillHostCapture")
     joint = full_prefill is not None and capture_first_token
     response_gather = manifest.get("firstTokenResponseGather", False)
+    transfer_queue = manifest.get("firstTokenTransferQueue", False)
     host_limit = JOINT_PREFILL_HOST_EVENT_LIMIT if joint else PREFILL_HOST_EVENT_LIMIT
     if full_prefill is not None and (not observe_transfers or full_prefill != {
             "stride": 1, "eventsPerProcess": host_limit}):
@@ -158,6 +159,8 @@ def qualify(packet, baseline_path, *, source=None):
         raise ValueError("joint host capture needs the complete token chain, matched sidecars and exact-output parity")
     if response_gather and not joint:
         raise ValueError("response gather observation requires the joint host capture")
+    if transfer_queue and not response_gather:
+        raise ValueError("transfer queue observation requires the pinned response gather")
     if chain is not None and (not capture_first_token or not capture_first_content or chain != {
             "httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1,
             "eventsPerProcess": FIRST_TOKEN_GATHER_EVENT_LIMIT if response_gather else FIRST_TOKEN_CHAIN_EVENT_LIMIT}):
@@ -217,7 +220,8 @@ def qualify(packet, baseline_path, *, source=None):
         if manifest.get("firstTokenFormatterBoundary") and not first_token_check["firstTokenTapFixture"].get("postYieldFormatterRejected"):
             raise ValueError("the sealed first-token formatter boundaries were not exercised")
         if response_gather:
-            first_token_check["responseGatherFixture"] = response_gather_fixture(packet, source)
+            first_token_check["responseGatherFixture"] = response_gather_fixture(
+                packet, source, require_transfer_queue=transfer_queue)
     template = Path(__file__).with_name("glm_prefill_bootstrap.py").read_text()
     return {"schemaVersion": 1, "kind": "glm-c640-capture-packet-qualification", "archivedConfigSha256": manifest["archivedConfigSha256"],
             "sourceRevision": manifest["sourceRevision"], "archivedRuntimeIdentity": baseline["identity"],
