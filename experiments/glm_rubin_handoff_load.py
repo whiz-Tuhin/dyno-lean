@@ -304,7 +304,7 @@ def verify_idle_batch(directory, sidecar, lean):
             "pairs": pairs, "arms": results, "leanVerdict": decision}
 
 
-def verify_early_receive(directory, sidecar, lean):
+def verify_early_receive(directory, sidecar, lean, *, receive_poll_brackets=False):
     from .audit_glm_c640 import check
     from .check_glm_first_token_tap import percentiles
     from .check_glm_prefill_trace import read_events
@@ -313,7 +313,8 @@ def verify_early_receive(directory, sidecar, lean):
     results = {arm: verify(directory, sidecar, lean, handoff_phases=True, receive_stages=True,
                            require_local_ready=True, arm=arm, arm_group="earlyReceiveArms")
                for arm in EARLY_RECEIVE_ARMS}
-    outcome = {"kind": "glm-rubin-early-receive", "slurmJobId": results["stock"]["slurmJobId"],
+    kind = "glm-rubin-receive-poll" if receive_poll_brackets else "glm-rubin-early-receive"
+    outcome = {"kind": kind, "slurmJobId": results["stock"]["slurmJobId"],
                "scope": "Ready-only receive publication before the next forward on one warmed four-GPU Rubin tray",
                "criteria": {"minimumBurstP90SavingsNs": 25_000_000, "maximumSerialP90RegressionNs": 10_000_000,
                             "maximumResponseP90RegressionNs": 15_000_000},
@@ -361,6 +362,13 @@ def verify_early_receive(directory, sidecar, lean):
         raise ValueError("invalid early receive comparison plan")
     verdicts = {"accepted": "qualified_diagnostic_gain", "rejected": "threshold_missed", "inconclusive": "not_engaged"}
     outcome.update(status=verdicts[decision["status"]], leanVerdict=decision)
+    if receive_poll_brackets:
+        coverage = {arm: sum(block["leanVerdict"]["details"].get("receivePollBracketOffers", 0)
+                             for block in result["blocks"]) for arm, result in results.items()}
+        expected = len(ORDERS) * len(PROMPTS)
+        outcome["pollCoverage"] = {"checkedByArm": coverage, "expectedPerArm": expected}
+        if any(count != expected for count in coverage.values()):
+            outcome["status"] = "poll_brackets_incomplete"
     return outcome
 
 
@@ -376,6 +384,7 @@ if __name__ == "__main__":
     parser.add_argument("--require-local-ready", action="store_true", help="require an observation before rank consensus")
     parser.add_argument("--idle-batch-trial", action="store_true")
     parser.add_argument("--early-receive-trial", action="store_true")
+    parser.add_argument("--receive-poll-brackets", action="store_true")
     parser.add_argument("--padding-trace", action="store_true")
     parser.add_argument("--padding-elision-trial", action="store_true")
     parser.add_argument("--handoff-phases", action="store_true", help="trace activation, admission and fetch handoff")
@@ -384,6 +393,8 @@ if __name__ == "__main__":
         parser.error("handoff phases require the warmed single-arm receive-stage profile")
     if args.idle_batch_trial and args.early_receive_trial:
         parser.error("choose one crossover")
+    if args.receive_poll_brackets and not args.early_receive_trial:
+        parser.error("receive poll brackets require the early receive crossover")
     if args.padding_trace and not args.handoff_phases:
         parser.error("the padding observer needs stock handoff phases")
     if args.padding_elision_trial and (args.padding_trace or args.early_receive_trial or args.idle_batch_trial):
@@ -400,7 +411,8 @@ if __name__ == "__main__":
             select_arm(flag, "stock", "primer")
             run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
                 workload=partial(crossover_workload, arms=EARLY_RECEIVE_ARMS, flag=flag, group="earlyReceiveArms"),
-                receive_stages=True, handoff_phases=True, early_receive_mode=flag)
+                receive_stages=True, handoff_phases=True, early_receive_mode=flag,
+                receive_poll_brackets=args.receive_poll_brackets)
         elif args.idle_batch_trial:
             flag = args.output / "idle-batch-mode"
             select_arm(flag, "stock", "primer")
@@ -421,7 +433,8 @@ if __name__ == "__main__":
 
             result = verify_padding_trace(args.verify, args.sidecar_sha256, args.lean)
         elif args.early_receive_trial:
-            result = verify_early_receive(args.verify, args.sidecar_sha256, args.lean)
+            result = verify_early_receive(args.verify, args.sidecar_sha256, args.lean,
+                                          receive_poll_brackets=args.receive_poll_brackets)
         elif args.idle_batch_trial:
             result = verify_idle_batch(args.verify, args.sidecar_sha256, args.lean)
         else:

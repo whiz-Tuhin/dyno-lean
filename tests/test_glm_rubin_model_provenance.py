@@ -413,6 +413,23 @@ class ModelProvenanceTest(unittest.TestCase):
             self.assertEqual(expanded["postToLocalReadyP90Ns"], 2)
             self.assertEqual(expanded["localReadyToSuccessfulWaitP90Ns"], 1)
             self.assertEqual(expanded["publicationToSchedulerPickupP90Ns"], 2)
+            bracket = dict(event("ReceivePollBracket", 16, "decode", 2, 53, "native"), nativeId=9,
+                           fetchReturnedNs=51, firstPollBeforeNs=51, lastPendingBeforeNs=52,
+                           completedPollBeforeNs=53, completedPollAfterNs=53, polls=3)
+            stages.append(bracket)
+            details = checked_stages()["hostTrace"]["chainLeanVerdict"]["details"]
+            self.assertEqual(details["receivePollBracketsNs"], [{
+                "offerId": offer, "polls": 3, "fetchCallNs": 0, "fetchReturnToFirstPollNs": 0,
+                "readinessLowerNs": 1, "readinessUpperNs": 2, "positivePollToLocalReadyNs": 0}])
+            bracket["lastPendingBeforeNs"] = 54
+            self.assertEqual(checked_stages()["status"], "rejected")
+            bracket["lastPendingBeforeNs"] = None
+            bracket["polls"] = 1
+            bracket["firstPollBeforeNs"] = 53
+            details = checked_stages()["hostTrace"]["chainLeanVerdict"]["details"]
+            self.assertEqual(details["receivePollBracketsNs"][0]["readinessLowerNs"], 0)
+            self.assertEqual(details["receivePollBracketsNs"][0]["fetchReturnToFirstPollNs"], 2)
+            stages.pop()
             intervals, = expanded["receiveStageIntervalsNs"]
             self.assertEqual(intervals.pop("offerId"), offer)
             self.assertEqual(sum(intervals.values()), expanded["decodeReceiveToImportP90Ns"])

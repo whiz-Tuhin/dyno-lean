@@ -16,6 +16,7 @@ from .glm_fixed_offers import read_journals
 RECEIVE_STAGES = {"firstTokenReceivePosted": "postedNs", "firstTokenLocalComplete": "localCompleteNs",
                   "firstTokenReceivePublished": "publishedNs", "firstTokenReceivePicked": "pickedNs"}
 RECEIVE_LOCAL_READY = "firstTokenLocalReady"
+RECEIVE_POLL_BRACKET = "firstTokenReceivePollBracket"
 BEFORE_POST = {"firstTokenGenActivated": "activatedNs", "firstTokenGenAdmitted": "admittedNs",
                "firstTokenGenReleased": "releasedNs", "firstTokenGenPeerOpen": "peerOpenNs"}
 EARLY_FENCE = "firstTokenGenEarlyFence"
@@ -35,6 +36,12 @@ def joined_receive_stages(observed):
         result[field] = min(row["timestampNs"] for row in rows)
     if rows := observed.get(RECEIVE_LOCAL_READY):
         result["localReadyNs"] = min(row["timestampNs"] for row in rows)
+    if brackets := observed.get(RECEIVE_POLL_BRACKET):
+        if len(brackets) != 1:
+            raise ValueError("the first positive receive poll must be unique")
+        result["pollBracket"] = {field: brackets[0][field] for field in (
+            "fetchReturnedNs", "firstPollBeforeNs", "lastPendingBeforeNs",
+            "completedPollBeforeNs", "completedPollAfterNs", "polls")}
     phases = {key: only(observed.get(event, ())) for event, key in BEFORE_POST.items()}
     if all(row is not None for row in phases.values()):
         result["beforePost"] = {key: row["timestampNs"] for key, row in phases.items()}
@@ -170,7 +177,7 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         if not event.startswith("firstToken"):
             continue
         inventory[event] += 1
-        if event in RECEIVE_STAGES or event in (RECEIVE_LOCAL_READY, EARLY_FENCE) or event in BEFORE_POST:
+        if event in RECEIVE_STAGES or event in (RECEIVE_LOCAL_READY, RECEIVE_POLL_BRACKET, EARLY_FENCE) or event in BEFORE_POST:
             receive_stages[receive_stage_key(row)][event].append(row)
             continue
         if event == "firstTokenImport":

@@ -70,6 +70,36 @@ def BeforeReceivePost.valid (row : BeforeReceivePost) (received posted : Nat) : 
     row.admittedNs ≤ row.releasedNs && row.releasedNs ≤ row.peerOpenNs && row.peerOpenNs ≤ posted &&
     row.earlyFenceNs.all (fun ready => row.admittedNs ≤ ready && ready ≤ row.releasedNs)
 
+structure ReceivePollBracket where
+  fetchReturnedNs : Nat
+  firstPollBeforeNs : Nat
+  lastPendingBeforeNs : Option Nat
+  completedPollBeforeNs : Nat
+  completedPollAfterNs : Nat
+  polls : Nat
+  deriving FromJson
+
+def ReceivePollBracket.valid (row : ReceivePollBracket) (posted ready : Nat) : Bool :=
+  posted ≤ row.fetchReturnedNs && row.fetchReturnedNs ≤ row.firstPollBeforeNs &&
+    row.firstPollBeforeNs ≤ row.completedPollBeforeNs &&
+    row.completedPollBeforeNs ≤ row.completedPollAfterNs && row.completedPollAfterNs ≤ ready &&
+    match row.lastPendingBeforeNs with
+    | none => row.polls == 1 && row.firstPollBeforeNs == row.completedPollBeforeNs
+    | some pending => 1 < row.polls && row.firstPollBeforeNs ≤ pending && pending ≤ row.completedPollBeforeNs
+
+def ReceivePollBracket.readyLower (row : ReceivePollBracket) (posted : Nat) : Nat :=
+  (row.lastPendingBeforeNs.getD posted) - posted
+
+theorem receivePollBracketOrdered (row : ReceivePollBracket) (posted ready : Nat)
+    (valid : row.valid posted ready) : row.readyLower posted ≤ row.completedPollAfterNs - posted := by
+  cases pending : row.lastPendingBeforeNs with
+  | none => simp [ReceivePollBracket.readyLower, pending]
+  | some _ =>
+    simp [ReceivePollBracket.valid, pending] at valid
+    unfold ReceivePollBracket.readyLower
+    simp only [pending, Option.getD_some]
+    omega
+
 structure ReceiveStages where
   postedNs : Nat
   localCompleteNs : Nat
@@ -77,13 +107,15 @@ structure ReceiveStages where
   pickedNs : Nat
   localReadyNs : Option Nat := none
   beforePost : Option BeforeReceivePost := none
+  pollBracket : Option ReceivePollBracket := none
   deriving FromJson
 
 def ReceiveStages.valid (row : ReceiveStages) (received imported : Nat) : Bool :=
   received ≤ row.postedNs && row.postedNs ≤ row.localCompleteNs &&
     row.localCompleteNs ≤ row.publishedNs && row.publishedNs ≤ row.pickedNs && row.pickedNs ≤ imported &&
     row.localReadyNs.all (fun ready => row.postedNs ≤ ready && ready ≤ row.localCompleteNs) &&
-    row.beforePost.all (·.valid received row.postedNs)
+    row.beforePost.all (·.valid received row.postedNs) &&
+    row.pollBracket.all (fun bracket => row.localReadyNs.any (bracket.valid row.postedNs))
 
 /-- The prefill and decode durations are measured on separate, internally bound clocks. -/
 structure FirstTokenChain where
@@ -137,6 +169,8 @@ def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json)
   let observedLocalReady := observed.filterMap fun (_, stage) => stage.localReadyNs.map fun ready => (stage, ready)
   let observedBeforePost := observed.filterMap fun (row, stage) =>
     stage.beforePost.map fun phases => (row, stage, phases)
+  let observedPolls := observed.filterMap fun (row, stage) =>
+    stage.pollBracket.map fun bracket => (row, stage, bracket)
   let earlyFences := observedBeforePost.filterMap fun (row, _, phases) => phases.earlyFenceNs.map fun _ => row.offerId
   [("joinedOffers", toJson rows.length),
    ("prefillResultToHandoffP90Ns", toJson (p90 (rows.map fun r => r.prefillHandoffNs - r.prefillResultNs))),
@@ -170,6 +204,15 @@ def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json)
          ("admissionToRelease", toJson (phases.releasedNs - phases.admittedNs)),
          ("releaseToPeerOpen", toJson (phases.peerOpenNs - phases.releasedNs)),
          ("peerOpenToPost", toJson (stage.postedNs - phases.peerOpenNs))]))]) ++
+    (if observedPolls.isEmpty then [] else
+      [("receivePollBracketOffers", toJson observedPolls.length),
+       ("receivePollBracketsNs", toJson (observedPolls.map fun (row, stage, bracket) => Json.mkObj [
+         ("offerId", toJson row.offerId), ("polls", toJson bracket.polls),
+         ("fetchCallNs", toJson (bracket.fetchReturnedNs - stage.postedNs)),
+         ("fetchReturnToFirstPollNs", toJson (bracket.firstPollBeforeNs - bracket.fetchReturnedNs)),
+         ("readinessLowerNs", toJson (bracket.readyLower stage.postedNs)),
+         ("readinessUpperNs", toJson (bracket.completedPollAfterNs - stage.postedNs)),
+         ("positivePollToLocalReadyNs", toJson (stage.localReadyNs.map (· - bracket.completedPollAfterNs)))]))]) ++
     if earlyFences.isEmpty then [] else [("earlyFenceOfferIds", toJson earlyFences)]
 
 structure IdleBatchArm where

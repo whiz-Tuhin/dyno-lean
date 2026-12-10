@@ -91,6 +91,20 @@ TRANSCEIVER_RECEIVE_PATCHES = (
                                                 "                'firstTokenReceivePublished', req)\n"
                                                 "            del self._recv_reqs[rid]"),
 )
+RECEIVE_POLL_SCAN = "        for rid, session in sessions.items():\n            if session.is_completed():"
+RECEIVE_POLL_WINDOW = (
+    ("            fetches.fetch(extent, expected_write_bytes=paged_bytes + state_bytes)\n        except Exception:",
+     "            fetches.fetch(extent, expected_write_bytes=paged_bytes + state_bytes)\n"
+     "            if dyno_trace.RECEIVE_POLL_BRACKETS:\n"
+     "                dyno_trace.receive_fetch_returned(req)\n"
+     "        except Exception:"),
+    (RECEIVE_POLL_SCAN, "        for rid, session in sessions.items():\n"
+     "            if dyno_trace.RECEIVE_POLL_BRACKETS and sessions is self._recv_sessions:\n"
+     "                is_completed = dyno_trace.receive_poll_completed(reqs.get(rid), session)\n"
+     "            else:\n"
+     "                is_completed = session.is_completed()\n"
+     "            if is_completed:"),
+)
 ACTIVATION = "        self.active_requests.extend(validated_requests)"
 GEN_ADMISSION = "        if not admitted:\n            return\n        if defer and self._is_kv_manager_v2 and uses_async_gen_transfer():"
 GEN_START = "            self._transceiver.request_and_receive_async(req)"
@@ -373,7 +387,7 @@ def mirror_package(source, destination, replacements):
 
 def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False, first_token=False,
           receive_stages=False, idle_batch_trial=False, handoff_phases=False, early_receive_trial=False,
-          padding_trace=False, padding_elision_trial=False):
+          padding_trace=False, padding_elision_trial=False, receive_poll_brackets=False):
     source_hashes = dict(SOURCES)
     originals = {name: (source / name).read_bytes() for name in source_hashes}
     patches = dict(PATCHES)
@@ -412,6 +426,10 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
         patches[EXECUTOR] += ((BEFORE_FORWARD, "                        if dyno_trace.EARLY_RECEIVE_MODE and self.kv_cache_transceiver:\n"
                              "                            self.disagg.start_deferred_gen_receives(\n"
                              "                                wait_all=False, before_forward=True)\n" + BEFORE_FORWARD),)
+    if receive_poll_brackets:
+        if not early_receive_trial:
+            raise ValueError("receive poll brackets require both arms of the early receive comparison")
+        patches[TRANSCEIVER] += RECEIVE_POLL_WINDOW
     if padding_trace:
         if not handoff_phases or early_receive_trial:
             raise ValueError("the padding observer requires the stock handoff phase capture")

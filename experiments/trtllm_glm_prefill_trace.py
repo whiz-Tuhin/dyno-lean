@@ -23,6 +23,7 @@ FIRST_TOKEN = os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN") == "1" and bool(SCOPE)
 STRIDE = int(os.environ.get("DYNO_LEAN_GLM_PREFILL_STRIDE", "8")) if ENABLED else 8
 FIRST_TOKEN_STRIDE = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE", "8")) if FIRST_TOKEN else 8
 RECEIVE_STAGES = FIRST_TOKEN and os.environ.get("DYNO_LEAN_GLM_RECEIVE_STAGES") == "1"
+RECEIVE_POLL_BRACKETS = RECEIVE_STAGES and os.environ.get("DYNO_LEAN_GLM_RECEIVE_POLL_BRACKETS") == "1"
 HANDOFF_PHASES = RECEIVE_STAGES and os.environ.get("DYNO_LEAN_GLM_HANDOFF_PHASES") == "1"
 EARLY_RECEIVE_MODE = os.environ.get("DYNO_LEAN_GLM_EARLY_RECEIVE_MODE") if HANDOFF_PHASES else None
 PADDING_TRACE = HANDOFF_PHASES and os.environ.get("DYNO_LEAN_GLM_PADDING_TRACE") == "1"
@@ -120,12 +121,39 @@ def first_token_imported(req, tokens):
          clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns())
 
 
-def first_token_receive_stage(event, req):
+def first_token_receive_stage(event, req, **observation):
     if (not RECEIVE_STAGES or req.py_client_id is None or req.context_phase_params is None
             or not _in_sample(int(req.py_client_id), FIRST_TOKEN_STRIDE)):
         return
     emit(event, clientId=int(req.py_client_id), nativeId=int(req.request_id),
-         contextId=str(req.context_phase_params.req_id), clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns())
+         contextId=str(req.context_phase_params.req_id), clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns(),
+         **observation)
+
+
+def receive_fetch_returned(req):
+    if (req.py_client_id is not None and req.context_phase_params is not None
+            and _in_sample(int(req.py_client_id), FIRST_TOKEN_STRIDE)):
+        req.py_dyno_receive_poll = [monotonic_ns(), None, None, 0]
+
+
+def receive_poll_completed(req, session):
+    window = getattr(req, "py_dyno_receive_poll", None)
+    if window is None:
+        return session.is_completed()
+    before = monotonic_ns()
+    complete = session.is_completed()
+    if window[1] is None:
+        window[1] = before
+    window[3] += 1
+    if complete:
+        after = monotonic_ns()
+        req.py_dyno_receive_poll = None
+        first_token_receive_stage("firstTokenReceivePollBracket", req, fetchReturnedNs=window[0],
+                                  firstPollBeforeNs=window[1], lastPendingBeforeNs=window[2],
+                                  completedPollBeforeNs=before, completedPollAfterNs=after, polls=window[3])
+    else:
+        window[2] = before
+    return complete
 
 
 def probe_early_receive(requests):

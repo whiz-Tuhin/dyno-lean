@@ -48,6 +48,7 @@ from .collect_glm_frontend_arm64 import (
     EARLY_RECEIVE_TRACKER as GLM_RUBIN_EARLY_RECEIVE,
     PADDING_TRACKER as GLM_RUBIN_PADDING,
     PADDING_ELISION_TRACKER as GLM_RUBIN_PADDING_ELISION,
+    RECEIVE_POLL_TRACKER as GLM_RUBIN_RECEIVE_POLL,
     HANDOFF_LOAD_TRACKER as GLM_RUBIN_HANDOFF_LOAD, HANDOFF_STAGES_TRACKER as GLM_RUBIN_HANDOFF_STAGES,
     HANDOFF_PHASES_TRACKER as GLM_RUBIN_HANDOFF_PHASES,
     IDLE_BATCH_TRACKER as GLM_RUBIN_IDLE_BATCH,
@@ -167,6 +168,7 @@ def glm_rubin_handoff_rows(state: Path) -> list[dict]:
         (GLM_RUBIN_EARLY_RECEIVE, "Rhea GLM ready-only receive before forward", "stock and ready-only KV receive before forward"),
         (GLM_RUBIN_PADDING, "Rhea GLM padding-only forward timing", "stock decode trace from both attention-DP ranks"),
         (GLM_RUBIN_PADDING_ELISION, "Rhea GLM padding-only forward skip", "stock and rank-checked padding skip"),
+        (GLM_RUBIN_RECEIVE_POLL, "Rhea GLM KV receive readiness", "matched stock and early receive with native poll brackets"),
     )
     for name, title, description in experiments:
         if not (job := cluster_job(state, f"{name}.json")):
@@ -203,7 +205,7 @@ def glm_rubin_handoff_rows(state: Path) -> list[dict]:
             archived = campaign_dashboard.RESULTS / f"{name}-{job_id}.json"
             if archived.is_file() and hashlib.sha256(archived.read_bytes()).hexdigest() == tracker["resultSha256"]:
                 row.update(recorded_receipt(archived.name))
-            if name == GLM_RUBIN_EARLY_RECEIVE and (pairs := receipt["pairs"]):
+            if name in (GLM_RUBIN_EARLY_RECEIVE, GLM_RUBIN_RECEIVE_POLL) and (pairs := receipt["pairs"]):
                 detail = receipt["leanVerdict"]["details"]
                 bursts = [pair for pair in pairs if pair["load"] == "burst"]
                 gains = [(pair["stock"]["firstTokenP90Ns"] - pair["early"]["firstTokenP90Ns"]) / 1e6 for pair in bursts]
@@ -213,6 +215,9 @@ def glm_rubin_handoff_rows(state: Path) -> list[dict]:
                 row["status"] += (f" · {detail['passingPairs']}/{len(pairs)} pairs passed"
                                   f" · {fences}/{pending} pending burst receives passed their fence before forward"
                                   f" · burst first-token p90 savings {min(gains):+.1f} to {max(gains):+.1f} ms")
+                if coverage := receipt.get("pollCoverage"):
+                    row["status"] += (f" · {sum(coverage['checkedByArm'].values())}/"
+                                      f"{2 * coverage['expectedPerArm']} receive brackets checked")
             if name == GLM_RUBIN_PADDING and (medians := receipt.get("paddingMedianOverlapNs")):
                 detail = receipt["paddingLeanVerdict"]["details"]
                 row.update(paddingOnlyPasses=detail["paddingOnlyPasses"], matchedForwardPasses=detail["matchedForwardPasses"],
@@ -3832,6 +3837,8 @@ def main() -> None:
             collectors += (("GLM timings before KV fetch", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_PHASES)),)
         if (args.state / f"{GLM_RUBIN_EARLY_RECEIVE}.json").is_file():
             collectors += (("GLM ready-only receives before forward", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_EARLY_RECEIVE)),)
+        if (args.state / f"{GLM_RUBIN_RECEIVE_POLL}.json").is_file():
+            collectors += (("GLM poll-bracket crossover", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_RECEIVE_POLL)),)
         if (args.state / f"{GLM_RUBIN_PADDING}.json").is_file():
             collectors += (("GLM stock padding-forward trace", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_PADDING)),)
         if (args.state / f"{GLM_RUBIN_PADDING_ELISION}.json").is_file():

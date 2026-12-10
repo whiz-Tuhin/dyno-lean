@@ -30,10 +30,11 @@ HANDOFF_STAGES_TRACKER = "glm-rubin-handoff-stages"
 HANDOFF_PHASES_TRACKER = "glm-rubin-handoff-phases"
 IDLE_BATCH_TRACKER = "glm-rubin-idle-batch"
 EARLY_RECEIVE_TRACKER = "glm-rubin-early-receive"
+RECEIVE_POLL_TRACKER = "glm-rubin-receive-poll"
 PADDING_TRACKER = "glm-rubin-padding-trace"
 PADDING_ELISION_TRACKER = "glm-rubin-padding-elision"
 HANDOFF_TRACKERS = (HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER, HANDOFF_PHASES_TRACKER, IDLE_BATCH_TRACKER,
-                    EARLY_RECEIVE_TRACKER, PADDING_TRACKER, PADDING_ELISION_TRACKER)
+                    EARLY_RECEIVE_TRACKER, RECEIVE_POLL_TRACKER, PADDING_TRACKER, PADDING_ELISION_TRACKER)
 ACCOUNT = "coreai_mlperf_inference"
 PADDING_ACCOUNT = "coreai_comparch_aarwlt"
 PADDING_ELISION_ACCOUNT = "coreai_comparch_inferencex"
@@ -129,8 +130,8 @@ def verify_completed_capture(local, name, job):
     lean = ROOT / ".lake/build/bin/dyno-lean"
     if name == IDLE_BATCH_TRACKER:
         return verify_idle_batch(local, job["sidecarSha256"], lean)
-    if name == EARLY_RECEIVE_TRACKER:
-        return verify_early_receive(local, job["sidecarSha256"], lean)
+    if name in (EARLY_RECEIVE_TRACKER, RECEIVE_POLL_TRACKER):
+        return verify_early_receive(local, job["sidecarSha256"], lean, receive_poll_brackets=name == RECEIVE_POLL_TRACKER)
     if name == PADDING_TRACKER:
         return verify_padding_trace(local, job["sidecarSha256"], lean)
     if name == PADDING_ELISION_TRACKER:
@@ -169,17 +170,18 @@ def collect_locked(state, tracker, name, *, retry_check=False):
     paired = name == PAIR_TRACKER
     handoff = name in HANDOFF_TRACKERS
     idle_batch = name == IDLE_BATCH_TRACKER
-    early_receive = name == EARLY_RECEIVE_TRACKER
+    early_receive = name in (EARLY_RECEIVE_TRACKER, RECEIVE_POLL_TRACKER)
     padding_trace = name == PADDING_TRACKER
     padding_elision = name == PADDING_ELISION_TRACKER
     handoff_phases = name == HANDOFF_PHASES_TRACKER
     experiment = {TRACKER: "frontend-wire", MODEL_TRACKER: "model-token", PAIR_TRACKER: "model-token-pair",
                   HANDOFF_LOAD_TRACKER: "handoff-load", HANDOFF_STAGES_TRACKER: "handoff-stages",
                   HANDOFF_PHASES_TRACKER: "handoff-phases", IDLE_BATCH_TRACKER: "idle-batch",
-                  EARLY_RECEIVE_TRACKER: "early-receive", PADDING_TRACKER: "padding-trace",
+                  EARLY_RECEIVE_TRACKER: "early-receive", RECEIVE_POLL_TRACKER: "receive-poll", PADDING_TRACKER: "padding-trace",
                   PADDING_ELISION_TRACKER: "padding-elision"}[name]
     expected_account = {PADDING_TRACKER: PADDING_ACCOUNT,
-                        PADDING_ELISION_TRACKER: PADDING_ELISION_ACCOUNT}.get(name, ACCOUNT)
+                        PADDING_ELISION_TRACKER: PADDING_ELISION_ACCOUNT,
+                        RECEIVE_POLL_TRACKER: PADDING_ELISION_ACCOUNT}.get(name, ACCOUNT)
     remote = f"/lustre/fsw/{expected_account}/tkhare/research/dyno-lean-glm-{experiment}-{digest[:12]}"
     identity = (job["cluster"], job["account"], job["partition"], job["remoteStage"], job["image"])
     if (identity != ("rhea", expected_account, "backfill", remote, IMAGE) or
@@ -189,6 +191,7 @@ def collect_locked(state, tracker, name, *, retry_check=False):
             or ((handoff_phases or padding_trace or padding_elision) and not job.get("requireLocalReady"))
             or idle_batch != bool(job.get("idleBatchTrial"))
             or early_receive != bool(job.get("earlyReceiveTrial"))
+            or (name == RECEIVE_POLL_TRACKER) != bool(job.get("receivePollBrackets"))
             or padding_elision != bool(job.get("paddingElisionTrial"))
             or handoff != bool(re.fullmatch(r"[0-9a-f]{64}", job.get("sidecarSha256", "")))):
         raise ValueError("unexpected ARM64 frontend job identity")
