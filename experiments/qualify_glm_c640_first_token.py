@@ -21,6 +21,7 @@ from .stage_glm_prefill_trace import EXECUTOR, RESULT_SHA256, REVISION, SOURCES
 CHECK = "check-serving-first-token"
 CHECK_STAGES = "check-serving-stage-advance"
 TARGET_NS = 8_110_000_000
+ILLUSTRATIVE_DECODE_CAP_NS = 78_934_774
 REFERENCE = Path(__file__).with_name("results") / "glm53-c640-serving-trace-tail.json"
 
 
@@ -167,6 +168,36 @@ def verify_replay(lean):
     return {"leanVerdict": verdict, "rejectionControls": controls, "unobservedOfferRetained": True}
 
 
+def prefill_worker_advance(offers, payload, screen, lean):
+    """Count disjoint target crossings by the physical worker that served each offer."""
+    by_worker = {}
+    offer_rows = payload["offers"]
+    illustrative = next(case for case in screen["decodeCases"] if case["decodeCapNs"] == ILLUSTRATIVE_DECODE_CAP_NS)
+    all_caps = illustrative["prefillAfterDecode"]["caps"]
+    workers = sorted({offer["prefillWorker"] for offer in offers.values() if offer["stages"] is not None})
+    for worker in workers:
+        rows = [{**row, "prefillBudgetNs": row["prefillBudgetNs"]
+                 if offers[row["offerId"]].get("prefillWorker") == worker else 0} for row in offer_rows]
+        verdict = audit.check(lean, {**payload, "offers": rows, "decodeCapsNs": [ILLUSTRATIVE_DECODE_CAP_NS]},
+                              "accepted", command=CHECK_STAGES)
+        worker_case, = verdict["details"]["screen"]["decodeCases"]
+        if worker_case["remainingCrossingsRequired"] != illustrative["remainingCrossingsRequired"]:
+            raise ValueError("a prefill worker projection changed the decode-only control")
+        by_worker[worker] = worker_case["prefillAfterDecode"]["caps"]
+    needed = illustrative["remainingCrossingsRequired"]
+    sweep = []
+    for index, overall in enumerate(all_caps):
+        counts = {worker: caps[index]["additionalCrossings"] for worker, caps in by_worker.items()}
+        if sum(counts.values()) != overall["additionalCrossings"]:
+            raise ValueError("physical prefill worker crossings do not partition the all-worker result")
+        ordered = sorted(counts.values(), reverse=True)
+        best = [sum(ordered[:count]) for count in range(len(ordered) + 1)]
+        sweep.append({"prefillCapNs": overall["capNs"], "crossingsByWorker": counts,
+                      "bestCrossingsByWorkerCount": best,
+                      "fewestWorkersForTarget": next((count for count, reached in enumerate(best) if reached >= needed), None)})
+    return {"decodeCapNs": ILLUSTRATIVE_DECODE_CAP_NS, "prefillCrossingsRequired": needed, "caps": sweep}
+
+
 def joint_stage_advance(offers, lean):
     rows = []
     for offer_id, offer in offers.items():
@@ -178,7 +209,7 @@ def joint_stage_advance(offers, lean):
                      "prefillBudgetNs": stages.get("prefillGenerateNs", 0) if prefill_cohort else 0,
                      "decodeBudgetNs": stages.get("decodeGenerateNs", 0)})
     prefill_caps = [250_000_000, 500_000_000, 750_000_000, 1_000_000_000, 2_000_000_000]
-    decode_caps = [0, 78_934_774, 250_000_000, 500_000_000, 1_000_000_000]
+    decode_caps = [0, ILLUSTRATIVE_DECODE_CAP_NS, 250_000_000, 500_000_000, 1_000_000_000]
     payload = {"schemaVersion": 1, "kind": "serving-stage-advance", "targetNs": TARGET_NS,
                "prefillCapsNs": prefill_caps, "decodeCapsNs": decode_caps, "offers": rows}
     verdict = audit.check(lean, payload, "accepted", command=CHECK_STAGES)
@@ -202,7 +233,8 @@ def joint_stage_advance(offers, lean):
                 raise ValueError("Lean and the direct per-offer replay disagree on combined savings")
     return {"scope": "Optimistic direct advances in joined engine intervals with all other work fixed. "
                      "Prefill credit is limited to >=65,536-token prompts with at least half reported as cache reads. "
-                     "A single Rubin interval motivates one hypothetical decode cap.", "leanVerdict": verdict}
+                     "A single Rubin interval motivates one hypothetical decode cap.", "leanVerdict": verdict,
+            "physicalPrefillWorkers": prefill_worker_advance(offers, payload, screen, lean)}
 
 
 def archive_replay(archive, lean, reference):
@@ -216,13 +248,20 @@ def archive_replay(archive, lean, reference):
     if (job["versions"]["inferencex_sha"], job["image"], job["recipe_fingerprint"]) != (
             reference["runSourceRevision"], reference["image"], reference["recipeFingerprint"]):
         raise ValueError("c640 job identity differs from the checked archive")
+    logs = sorted((archive / "extracted").glob("*_prefill_w?.out"))
+    worker_zero, = (path for path in logs if path.name.endswith("_prefill_w0.out"))
+    workers = audit.prefill_logs(worker_zero, [path for path in logs if path != worker_zero])
+    worker_hashes = {worker: audit.sha256(path) for worker, path in workers.items()}
+    if worker_hashes != {"prefillWorker0": reference["inputSha256"]["prefill_log"], **reference["prefillPeerLogsSha256"]}:
+        raise ValueError("prefill worker logs differ from the pinned c640 archive")
     fields = defaultdict(set)
     outcomes, phases = audit.clients(paths["client"], fields=fields, include_first_output=True)
     groups, spans = audit.traces(paths["trace"], outcomes, fields=fields)
     attempts = {}
-    coverage, _ = audit.correlate(groups, outcomes, {}, first_token_attempts=attempts)
+    coverage, placement = audit.correlate(groups, outcomes, audit.prefill_endpoints(workers), first_token_attempts=attempts)
     del groups
-    if (coverage != reference["clientJoinCoverage"] or spans != reference["traceSpanCounts"] or
+    if (coverage != reference["clientJoinCoverage"] or placement != reference["prefillPlacementCoverage"]
+            or placement.get("joined") != coverage.get("joined") or spans != reference["traceSpanCounts"] or
             len(attempts) != coverage["joined"] or len({attempt["offerId"] for attempt in attempts.values()}) != len(attempts) or
             any(attempt["prefillSpanId"] == attempt["decodeSpanId"] for attempt in attempts.values())):
         raise ValueError("first-token replay did not preserve the original archive join")
@@ -253,7 +292,7 @@ def archive_replay(archive, lean, reference):
             "image": reference["image"], "recipeFingerprint": reference["recipeFingerprint"], "configSha256": BASELINE_SHA,
             "archiveInputSha256": hashes, "clientRecordsByPhase": dict(phases), "traceSpanCounts": dict(spans),
             "independentlyBoundBackendAttempts": len(attempts),
-            "jointStageAdvance": joint_stage_advance(outcomes, lean),
+            "jointStageAdvance": {**joint_stage_advance(outcomes, lean), "prefillWorkerLogsSha256": worker_hashes},
             "observedFields": {key: sorted(values) for key, values in fields.items()}, "leanVerdict": verdict}
 
 

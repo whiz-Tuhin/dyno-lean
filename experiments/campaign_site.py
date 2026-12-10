@@ -1405,6 +1405,18 @@ def snapshot(state: Path) -> dict:
                                     "status": (f"{screen['targetNs'] / 1e9:.3f} s p90 target · " + " · ".join(advances)),
                                     "state": "CHECKED", "collection": "Optimistic replay of archived client requests",
                                     **recorded_receipt(origin_receipt)})
+            placement = origin["archive"]["jointStageAdvance"].get("physicalPrefillWorkers", {})
+            if feasible := next((case for case in placement.get("caps", ()) if case["fewestWorkersForTarget"]), None):
+                needed = feasible["fewestWorkersForTarget"]
+                workers = len(feasible["crossingsByWorker"])
+                hardware_checks.append({"title": "GLM-5.3 prefill worker coverage",
+                                        "status": (f"At a {feasible['prefillCapNs'] / 1e9:g} s prefill cap and "
+                                                   f"{placement['decodeCapNs'] / 1e6:.1f} ms decode cap · "
+                                                   f"{needed}/{workers} physical workers needed · "
+                                                   f"best {needed - 1} cover {feasible['bestCrossingsByWorkerCount'][needed - 1]:,} "
+                                                   f"of {placement['prefillCrossingsRequired']:,} remaining crossings"),
+                                        "state": "CHECKED", "collection": "Optimistic replay with physical worker binding",
+                                        **recorded_receipt(origin_receipt)})
         first_token_tap = "glm-c640-first-token-tap-qualification.json"
         tap = read(campaign_dashboard.RESULTS / first_token_tap).get("firstTokenTapFixture", {})
         if tap.get("stockChunksPreserved") is True and tap.get("differentClockRejected") is True:

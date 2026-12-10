@@ -942,6 +942,8 @@ def receipt_summary(path: Path) -> dict:
                            "remainingCrossingsRequired": case["remainingCrossingsRequired"],
                            "minimumPrefillCapForTargetNs": case["prefillAfterDecode"]["minimumCapForTargetNs"]}
                           for case in screen["decodeCases"]]}
+            if placement := joint.get("physicalPrefillWorkers"):
+                summary["archiveJointStageScreen"]["physicalPrefillWorkers"] = placement
     if record.get("firstTokenTracePhase") == "host-trace":
         summary.update(firstTokenTapFixture=record["firstTokenTapFixture"],
                        firstTokenOverlayManifestSha256=record["firstTokenOverlayManifestSha256"])
