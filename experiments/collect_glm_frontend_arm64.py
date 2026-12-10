@@ -18,6 +18,7 @@ from .glm_rubin_handoff_load import (
     verify_early_receive, verify_idle_batch,
 )
 from .glm_rubin_model_token_smoke import ARMS as MODEL_ARMS, PAIR_KIND, SIDECAR_ARMS, TRACE_FILES
+from .glm_rubin_padding_trace import verify_padding_trace
 from .qualify_glm_c640_frontend_wire import CASES
 
 
@@ -29,9 +30,11 @@ HANDOFF_STAGES_TRACKER = "glm-rubin-handoff-stages"
 HANDOFF_PHASES_TRACKER = "glm-rubin-handoff-phases"
 IDLE_BATCH_TRACKER = "glm-rubin-idle-batch"
 EARLY_RECEIVE_TRACKER = "glm-rubin-early-receive"
+PADDING_TRACKER = "glm-rubin-padding-trace"
 HANDOFF_TRACKERS = (HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER, HANDOFF_PHASES_TRACKER, IDLE_BATCH_TRACKER,
-                    EARLY_RECEIVE_TRACKER)
+                    EARLY_RECEIVE_TRACKER, PADDING_TRACKER)
 ACCOUNT = "coreai_mlperf_inference"
+PADDING_ACCOUNT = "coreai_comparch_aarwlt"
 IMAGE = ("nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@"
          "sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4")
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,18 +127,20 @@ def collect_locked(state, tracker, name):
     handoff = name in HANDOFF_TRACKERS
     idle_batch = name == IDLE_BATCH_TRACKER
     early_receive = name == EARLY_RECEIVE_TRACKER
+    padding_trace = name == PADDING_TRACKER
     handoff_phases = name == HANDOFF_PHASES_TRACKER
     experiment = {TRACKER: "frontend-wire", MODEL_TRACKER: "model-token", PAIR_TRACKER: "model-token-pair",
                   HANDOFF_LOAD_TRACKER: "handoff-load", HANDOFF_STAGES_TRACKER: "handoff-stages",
                   HANDOFF_PHASES_TRACKER: "handoff-phases", IDLE_BATCH_TRACKER: "idle-batch",
-                  EARLY_RECEIVE_TRACKER: "early-receive"}[name]
-    remote = f"/lustre/fsw/{ACCOUNT}/tkhare/research/dyno-lean-glm-{experiment}-{digest[:12]}"
+                  EARLY_RECEIVE_TRACKER: "early-receive", PADDING_TRACKER: "padding-trace"}[name]
+    expected_account = PADDING_ACCOUNT if padding_trace else ACCOUNT
+    remote = f"/lustre/fsw/{expected_account}/tkhare/research/dyno-lean-glm-{experiment}-{digest[:12]}"
     identity = (job["cluster"], job["account"], job["partition"], job["remoteStage"], job["image"])
-    if (identity != ("rhea", ACCOUNT, "backfill", remote, IMAGE) or
+    if (identity != ("rhea", expected_account, "backfill", remote, IMAGE) or
             not re.fullmatch(r"[0-9]+", identifier) or not re.fullmatch(r"[0-9a-f]{64}", digest)
             or paired != bool(job.get("sidecarPair"))
             or (handoff and name != HANDOFF_LOAD_TRACKER) != bool(job.get("receiveStages"))
-            or (handoff_phases and not job.get("requireLocalReady"))
+            or ((handoff_phases or padding_trace) and not job.get("requireLocalReady"))
             or idle_batch != bool(job.get("idleBatchTrial"))
             or early_receive != bool(job.get("earlyReceiveTrial"))
             or handoff != bool(re.fullmatch(r"[0-9a-f]{64}", job.get("sidecarSha256", "")))):
@@ -147,7 +152,7 @@ def collect_locked(state, tracker, name):
     if len(rows) != 1:
         return job
     _, slurm, exit_code, node, account, partition, allocation, elapsed = rows[0]
-    if (account, partition, allocation) != (ACCOUNT, "backfill", "1"):
+    if (account, partition, allocation) != (expected_account, "backfill", "1"):
         raise ValueError("the ARM64 smoke used an unexpected allocation")
     slurm = slurm.split()[0].rstrip("+")
     job.update(state=slurm, exitCode=exit_code, node=node, elapsed=elapsed, updatedAt=now())
@@ -179,6 +184,8 @@ def collect_locked(state, tracker, name):
             verdict = verify_idle_batch(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean")
         elif early_receive:
             verdict = verify_early_receive(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean")
+        elif padding_trace:
+            verdict = verify_padding_trace(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean")
         elif handoff:
             verdict = verify_handoff_load(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean",
                                           receive_stages=bool(job.get("receiveStages")),

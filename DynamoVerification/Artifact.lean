@@ -246,6 +246,17 @@ def checkEarlyReceiveTrial (input : Json) : Verdict :=
       else if fenced.all (· == 0) then ⟨.inconclusive, "no_early_receive_engagement", details, none⟩
       else ⟨.rejected, "early_receive_thresholds_missed", details, none⟩
 
+def checkAdpPaddingTrace (input : Json) : Verdict :=
+  let decoded : Except String (String × Nat × List ServingTraceTail.AdpForwardPass × List ServingTraceTail.AdpIntakeOffer) := do
+    header input "glm-adp-padding-trace"
+    return (← field input "clock", ← field input "world", ← field input "passes", ← field input "offers")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (clock, world, passes, offers) =>
+    if ServingTraceTail.adpPaddingTraceValid clock world passes offers then
+      ⟨.accepted, "adp_padding_intervals_checked", ServingTraceTail.adpPaddingTraceSummary passes offers, none⟩
+    else ⟨.rejected, "invalid_adp_padding_trace", [], none⟩
+
 def checkServingAdvanceScreen (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.AdvanceOffer × Nat × List Nat) := do
     header input "serving-advance-screen"

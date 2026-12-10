@@ -234,6 +234,75 @@ def earlyReceiveTrialPlanValid (pairs : List EarlyReceiveTrialPair) : Bool :=
       pair.stock.valid && pair.early.valid && pair.stock.checkedEarlyFences == 0 && pair.order ==
         if position % 2 == 0 then ["stock", "early"] else ["early", "stock"]
 
+structure AdpForwardRank where
+  rank : Nat
+  clock : String
+  startedNs : Nat
+  passEndedNs : Nat
+  rows : Nat
+  realRows : Nat
+  deriving FromJson
+
+structure AdpForwardPass where
+  iteration : Nat
+  ranks : List AdpForwardRank
+  deriving FromJson
+
+def AdpForwardPass.valid (pass : AdpForwardPass) (world : Nat) (clock : String) : Bool :=
+  pass.ranks.map (·.rank) == List.range world &&
+    pass.ranks.all (fun row => row.clock == clock && row.startedNs < row.passEndedNs &&
+      0 < row.rows && row.realRows ≤ row.rows)
+
+def AdpForwardPass.paddingOnly (pass : AdpForwardPass) : Bool :=
+  pass.ranks.all (·.realRows == 0)
+
+theorem paddingOnlyPreservesRealWork (pass : AdpForwardPass)
+    (rank : AdpForwardRank) (member : rank ∈ pass.ranks) (realWork : rank.realRows > 0) :
+    pass.paddingOnly = false := by
+  cases flag : pass.paddingOnly with
+  | false => rfl
+  | true =>
+    have allZero := List.all_eq_true.mp (show pass.ranks.all (·.realRows == 0) = true from flag)
+    have zero := beq_iff_eq.mp (allZero rank member)
+    omega
+
+def AdpForwardPass.startNs (pass : AdpForwardPass) : Nat :=
+  pass.ranks.foldl (fun latest row => max latest row.startedNs) 0
+
+def AdpForwardPass.endNs (pass : AdpForwardPass) : Nat :=
+  (pass.ranks.map (·.passEndedNs)).min?.getD 0
+
+structure AdpIntakeOffer where
+  offerId : String
+  clock : String
+  load : String
+  receivedNs : Nat
+  activatedNs : Nat
+  deriving FromJson
+
+def AdpIntakeOffer.valid (offer : AdpIntakeOffer) (clock : String) : Bool :=
+  !offer.offerId.isEmpty && offer.clock == clock && (offer.load == "serial" || offer.load == "burst") &&
+    offer.receivedNs ≤ offer.activatedNs
+
+def adpPaddingTraceValid (clock : String) (world : Nat) (passes : List AdpForwardPass)
+    (offers : List AdpIntakeOffer) : Bool :=
+  !clock.isEmpty && world > 1 && !passes.isEmpty && !offers.isEmpty &&
+    passes.all (fun pass => pass.valid world clock) && offers.all (·.valid clock) &&
+    (offers.map (·.offerId)).eraseDups.length == offers.length &&
+    (passes.zip passes.tail).all (fun (a, b) => a.iteration < b.iteration &&
+      (a.ranks.zip b.ranks).all (fun (previous, next) => previous.passEndedNs ≤ next.startedNs))
+
+def adpPaddingTraceSummary (passes : List AdpForwardPass) (offers : List AdpIntakeOffer) : List (String × Json) :=
+  let padding := passes.filter (·.paddingOnly)
+  let overlap := fun (offer : AdpIntakeOffer) (pass : AdpForwardPass) =>
+    min offer.activatedNs pass.endNs - max offer.receivedNs pass.startNs
+  [("matchedForwardPasses", toJson passes.length), ("paddingOnlyPasses", toJson padding.length),
+   ("offers", toJson (offers.map fun offer => Json.mkObj [
+     ("offerId", toJson offer.offerId), ("load", toJson offer.load),
+     ("receiveToActivationNs", toJson (offer.activatedNs - offer.receivedNs)),
+     ("paddingOnlyOverlapNs", toJson ((padding.map (overlap offer)).sum)),
+     ("anyForwardOverlapNs", toJson ((passes.map (overlap offer)).sum))]))]
+
 /-- Clock bounds use a common origin at the client offer and include calibration error. -/
 structure TokenObservation where
   offerId : String

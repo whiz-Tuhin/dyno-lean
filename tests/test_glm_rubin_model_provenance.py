@@ -12,6 +12,7 @@ from experiments.check_glm_prefill_trace import MARKER
 from experiments.collect_glm_openengine_arm64 import ACCOUNT, IMAGE, TRACKER, collect_locked
 from experiments.glm_rubin_handoff_load import EARLY_RECEIVE_ARMS, ORDERS, arm_order, verify_early_receive
 from experiments.glm_rubin_model_token_smoke import ARMS, PAIR_KIND, TRACE_FILES, launch_commands, native_provenance, qualify_pair
+from experiments.glm_rubin_padding_trace import padding_witness
 from experiments.prepare_glm_c640_capture import checked_sidecar_pair
 
 
@@ -111,6 +112,32 @@ class ModelProvenanceTest(unittest.TestCase):
                 self.assertEqual(events[-1]["event"], "genBeforeForward")
                 with self.assertRaisesRegex(ValueError, "evidence disagrees"):
                     verify_early_receive(directory, "pinned-sidecar", LEAN)
+
+    def test_padding_overlap_needs_complete_rank_pairs_and_no_real_work(self):
+        native = {"scope": "job", "pid": 42, "processEpoch": "decode", "clock": "node", "nativeId": 9,
+                  "contextId": "ctx", "clientId": 5}
+        events = [{**native, "event": "firstTokenHandoffReceive", "traceparent": "00-t-s-01", "timestampNs": 2},
+                  {**native, "event": "firstTokenImport", "timestampNs": 30},
+                  {**native, "event": "firstTokenGenActivated", "timestampNs": 24}]
+        for iteration, starts, ends, real in ((1, (0, 1), (8, 9), (0, 0)), (2, (10, 10), (20, 22), (0, 1))):
+            for rank, (start, end, work) in enumerate(zip(starts, ends, real, strict=True)):
+                identity = {"scope": "job", "pid": 42 + rank, "processEpoch": f"rank{rank}", "clock": "node",
+                            "rank": rank, "iteration": iteration, "world": 2}
+                events.extend([{**identity, "event": "adpForwardStart", "rows": 1, "realRows": work, "timestampNs": start},
+                               {**identity, "event": "adpForwardPassEnd", "timestampNs": end}])
+        capture = {"blocks": [{"mode": "burst", "offers": [{"traceId": "t", "requestId": "r"}]}]}
+        checked = [{"leanVerdict": {"details": {"beforePostIntervalsNs": [{"offerId": "r", "receiveToActivation": 22}]}}}]
+        witness = padding_witness(events, capture, checked)
+        verdict = check(LEAN, witness, "accepted", command="check-glm-adp-padding")
+        self.assertEqual(verdict["details"]["paddingOnlyPasses"], 1)
+        self.assertEqual(verdict["details"]["offers"], [{"offerId": "r", "load": "burst", "receiveToActivationNs": 22,
+                                                       "paddingOnlyOverlapNs": 6, "anyForwardOverlapNs": 16}])
+        events.pop()
+        with self.assertRaisesRegex(ValueError, "missing its rank-local pass end"):
+            padding_witness(events, capture, checked)
+        witness["passes"][0]["ranks"].pop()
+        self.assertEqual(check(LEAN, witness, "rejected", command="check-glm-adp-padding")["reason"],
+                         "invalid_adp_padding_trace")
 
     def test_loaded_packet_rejects_a_sidecar_that_differs_from_the_build_receipt(self):
         with TemporaryDirectory() as temporary:

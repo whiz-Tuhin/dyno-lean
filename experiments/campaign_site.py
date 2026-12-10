@@ -46,6 +46,7 @@ from .collect_glm_rubin_base import (
 )
 from .collect_glm_frontend_arm64 import (
     EARLY_RECEIVE_TRACKER as GLM_RUBIN_EARLY_RECEIVE,
+    PADDING_TRACKER as GLM_RUBIN_PADDING,
     HANDOFF_LOAD_TRACKER as GLM_RUBIN_HANDOFF_LOAD, HANDOFF_STAGES_TRACKER as GLM_RUBIN_HANDOFF_STAGES,
     HANDOFF_PHASES_TRACKER as GLM_RUBIN_HANDOFF_PHASES,
     IDLE_BATCH_TRACKER as GLM_RUBIN_IDLE_BATCH,
@@ -1755,6 +1756,22 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**early, "title": "Rhea GLM ready-only receive before forward",
                                 "collection": tracker["collection"], "status": label,
                                 **recorded_receipt(f"{GLM_RUBIN_EARLY_RECEIVE}-{job_id}.json")})
+    if padding := cluster_job(state, f"{GLM_RUBIN_PADDING}.json"):
+        job_id = padding["jobId"]
+        tracker = read(state / f"{GLM_RUBIN_PADDING}.json")
+        path = state / GLM_RUBIN_PADDING / job_id / "result.json"
+        label = f"Slurm {job_id} {padding['state'].lower()} · stock decode trace from both attention-DP ranks"
+        if (tracker["collection"] == "checked" and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == tracker.get("resultSha256")):
+            receipt = read(path)
+            label = receipt["status"].replace("_", " ")
+            if medians := receipt.get("paddingMedianOverlapNs"):
+                counts = receipt["paddingLeanVerdict"]["details"]
+                label += (f" · {counts['paddingOnlyPasses']}/{counts['matchedForwardPasses']} recorded passes had only padding"
+                          f" · median overlap with burst intake {medians['burst'] / 1e6:.1f} ms")
+        hardware_checks.append({**padding, "title": "Rhea GLM padding-only forward timing",
+                                "collection": tracker["collection"], "status": label,
+                                **recorded_receipt(f"{GLM_RUBIN_PADDING}-{job_id}.json")})
     loaded_packet = "glm-c640-first-token-sidecar-packet.json"
     recipe = read(campaign_dashboard.RESULTS / loaded_packet)
     if recipe.get("status") == "recipe_schema_checked":
@@ -3759,6 +3776,8 @@ def main() -> None:
             collectors += (("GLM timings before KV fetch", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_PHASES)),)
         if (args.state / f"{GLM_RUBIN_EARLY_RECEIVE}.json").is_file():
             collectors += (("GLM ready-only receives before forward", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_EARLY_RECEIVE)),)
+        if (args.state / f"{GLM_RUBIN_PADDING}.json").is_file():
+            collectors += (("GLM stock padding-forward trace", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_PADDING)),)
         if (args.state / f"{GLM_RUBIN_IDLE_BATCH}.json").is_file():
             collectors += (("GLM idle intake batching", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_IDLE_BATCH)),)
         if (args.state / f"{GLM_OPENENGINE_ARM64}.json").is_file():

@@ -54,6 +54,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-serving-first-token-chain <receipt.json>" ++
   " | dyno-lean check-glm-idle-batch <receipt.json>" ++
   " | dyno-lean check-glm-early-receive <receipt.json>" ++
+  " | dyno-lean check-glm-adp-padding <receipt.json>" ++
   " | dyno-lean check-serving-advance-screen <receipt.json>" ++
   " | dyno-lean check-serving-stage-advance <receipt.json>" ++
   " | dyno-lean check-glm-arrival-replay <receipt.json>" ++
@@ -196,6 +197,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-serving-first-token-chain", path] => return (← readArtifact path).map checkServingFirstTokenChain
   | ["check-glm-idle-batch", path] => return (← readArtifact path).map checkIdleBatchTrial
   | ["check-glm-early-receive", path] => return (← readArtifact path).map checkEarlyReceiveTrial
+  | ["check-glm-adp-padding", path] => return (← readArtifact path).map checkAdpPaddingTrace
   | ["check-frontend-wire-tokens", path] => return (← readArtifact path).map checkFrontendWireTokens
   | ["check-serving-advance-screen", path] => return (← readArtifact path).map checkServingAdvanceScreen
   | ["check-serving-stage-advance", path] => return (← readArtifact path).map checkServingStageAdvance

@@ -375,12 +375,15 @@ if __name__ == "__main__":
     parser.add_argument("--require-local-ready", action="store_true", help="require an observation before rank consensus")
     parser.add_argument("--idle-batch-trial", action="store_true")
     parser.add_argument("--early-receive-trial", action="store_true")
+    parser.add_argument("--padding-trace", action="store_true")
     parser.add_argument("--handoff-phases", action="store_true", help="trace activation, admission and fetch handoff")
     args = parser.parse_args()
     if args.handoff_phases and (not args.receive_stages or args.idle_batch_trial or args.early_receive_trial):
         parser.error("handoff phases require the warmed single-arm receive-stage profile")
     if args.idle_batch_trial and args.early_receive_trial:
         parser.error("choose one crossover")
+    if args.padding_trace and not args.handoff_phases:
+        parser.error("the padding observer needs stock handoff phases")
     if args.stage:
         if args.early_receive_trial:
             flag = args.output / "early-receive-mode"
@@ -397,9 +400,13 @@ if __name__ == "__main__":
         else:
             run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
                 workload=partial(workload, receive_stages=args.receive_stages), receive_stages=args.receive_stages,
-                handoff_phases=args.handoff_phases)
+                handoff_phases=args.handoff_phases, padding_trace=args.padding_trace)
     else:
-        if args.early_receive_trial:
+        if args.padding_trace:
+            from .glm_rubin_padding_trace import verify_padding_trace
+
+            result = verify_padding_trace(args.verify, args.sidecar_sha256, args.lean)
+        elif args.early_receive_trial:
             result = verify_early_receive(args.verify, args.sidecar_sha256, args.lean)
         elif args.idle_batch_trial:
             result = verify_idle_batch(args.verify, args.sidecar_sha256, args.lean)

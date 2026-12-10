@@ -96,6 +96,7 @@ GEN_ADMISSION = "        if not admitted:\n            return\n        if defer 
 GEN_START = "            self._transceiver.request_and_receive_async(req)"
 PEER_OPEN = "        fetches = self._open_peer_source(req)\n        # Claimed to be transferring"
 BEFORE_FORWARD = "                        self._stage_mark('pre_forward')"
+AFTER_FORWARD_PASS = "                self._stage_mark('tail')"
 DEFERRED_SIGNATURE = ('    @nvtx_range("start_deferred_gen_receives")\n'
                       '    def start_deferred_gen_receives(self, wait_all: bool = True) -> None:')
 DEFERRED_EMPTY = "        if not self._deferred_gen_receives:\n            return\n        deferred, self._deferred_gen_receives = self._deferred_gen_receives, []"
@@ -345,7 +346,8 @@ def mirror_package(source, destination, replacements):
 
 
 def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False, first_token=False,
-          receive_stages=False, idle_batch_trial=False, handoff_phases=False, early_receive_trial=False):
+          receive_stages=False, idle_batch_trial=False, handoff_phases=False, early_receive_trial=False,
+          padding_trace=False):
     source_hashes = dict(SOURCES)
     originals = {name: (source / name).read_bytes() for name in source_hashes}
     patches = dict(PATCHES)
@@ -384,6 +386,15 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
         patches[EXECUTOR] += ((BEFORE_FORWARD, "                        if dyno_trace.EARLY_RECEIVE_MODE and self.kv_cache_transceiver:\n"
                              "                            self.disagg.start_deferred_gen_receives(\n"
                              "                                wait_all=False, before_forward=True)\n" + BEFORE_FORWARD),)
+    if padding_trace:
+        if not handoff_phases or early_receive_trial:
+            raise ValueError("the padding observer requires the stock handoff phase capture")
+        patches[EXECUTOR] += (
+            (BEFORE_FORWARD, "                        if dyno_trace.PADDING_TRACE:\n"
+             "                            dyno_trace.padding_forward_start(self, scheduled_batch)\n" + BEFORE_FORWARD),
+            (AFTER_FORWARD_PASS, "                if dyno_trace.PADDING_TRACE and can_queue:\n"
+             "                    dyno_trace.padding_forward_end(self)\n" + AFTER_FORWARD_PASS),
+        )
     if idle_batch_trial:
         if not receive_stages:
             raise ValueError("idle batch trials require receive-stage capture")
