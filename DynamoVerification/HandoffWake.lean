@@ -1,4 +1,5 @@
 import DynamoVerification.HandoffReplay
+import Lean.Data.Json
 
 namespace DynamoVerification.HandoffWake
 
@@ -196,6 +197,34 @@ theorem PassiveTimeline.accountsForFirstToken (row : PassiveTimeline) (valid : r
       (row.submittedNs - row.consumedNs) + (row.firstTokenNs - row.submittedNs) =
       row.firstTokenNs - row.arrivalNs := by
   simp [PassiveTimeline.valid] at valid
+  omega
+
+structure HostFirstTokenPath where
+  offerId : String
+  attemptId : String
+  arrivalNs : Nat
+  publishedNs : Nat
+  receiptNs : Nat
+  issueNs : Nat
+  resultNs : Nat
+  queuedNs : Nat
+  socketNs : Nat
+  clientNs : Nat
+  tokenId : Nat
+  expectedTokenId : Nat
+  deriving Lean.FromJson
+
+def HostFirstTokenPath.valid (row : HostFirstTokenPath) : Bool :=
+  !row.offerId.isEmpty && !row.attemptId.isEmpty && row.tokenId == row.expectedTokenId &&
+    row.arrivalNs ≤ row.publishedNs && row.publishedNs ≤ row.receiptNs && row.receiptNs ≤ row.issueNs &&
+    row.issueNs ≤ row.resultNs && row.resultNs ≤ row.queuedNs && row.queuedNs ≤ row.socketNs &&
+    row.socketNs ≤ row.clientNs
+
+theorem HostFirstTokenPath.accountsForObservedLatency (row : HostFirstTokenPath) (valid : row.valid = true) :
+    row.receiptNs - row.publishedNs + (row.issueNs - row.receiptNs) + (row.resultNs - row.issueNs) +
+      (row.queuedNs - row.resultNs) + (row.socketNs - row.queuedNs) + (row.clientNs - row.socketNs) =
+      row.clientNs - row.publishedNs := by
+  simp [HostFirstTokenPath.valid] at valid
   omega
 
 def checkPassiveTimeline (offers : List String) (samples : List PassiveTimeline) : Bool :=

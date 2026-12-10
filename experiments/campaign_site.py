@@ -37,7 +37,7 @@ from .collect_glm_nixl_native_drain import (
     POOL_TRACKER as GLM_NATIVE_POOL_OVERLAP, RUBIN_PORT_TRACKER as GLM_RUBIN_PORT, TRACKER as GLM_NATIVE_DRAIN,
     WIDE_POOL_TRACKER as GLM_WIDE_POOL_OVERLAP,
 )
-from .collect_cohort_readiness import NAME as COHORT_READINESS
+from .collect_cohort_readiness import NAME as COHORT_READINESS, PATH_NAME as COHORT_FIRST_TOKEN, collect as collect_cohort_readiness
 from .collect_scala_rubin_copy import TRACKER as SCALA_RUBIN_COPY, collect as collect_scala_rubin_copy
 from .collect_scala_k3_residency import TRACKER as SCALA_K3_RESIDENCY, collect as collect_scala_k3_residency
 from .collect_glm_rubin_base import (
@@ -2155,9 +2155,12 @@ def snapshot(state: Path) -> dict:
             name = prefix + f"pair-{'-'.join(pair['slurmJobIds'])}.json"
             hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
                                     "result": pair, **recorded_receipt(name)})
-    if ready_tracker := read(state / f"{COHORT_READINESS}.json"):
-        title = "GB300 vLLM decode batches with KV readiness timing"
-        ready_status = read(state / f"{COHORT_READINESS}-status.json")
+    for ready_name, title in ((COHORT_READINESS, "GB300 vLLM decode batches with KV readiness timing"),
+                              (COHORT_FIRST_TOKEN, "GB300 vLLM 1,024-token handoff and output timing")):
+        ready_tracker = read(state / f"{ready_name}.json")
+        if not ready_tracker:
+            continue
+        ready_status = read(state / f"{ready_name}-status.json")
         ready_ids = []
         for order in ("abba", "baab"):
             submitted = ready_tracker.get("runs", {}).get(order, {})
@@ -2171,18 +2174,21 @@ def snapshot(state: Path) -> dict:
             row = {"title": f"{title} {order.upper()}", "jobId": job_id,
                    "state": job.get("slurmState", "SUBMITTED"), "collection": job.get("collection", "pending"),
                    "updatedAt": job.get("updatedAt", ready_tracker.get("updatedAt"))}
-            row.update(recorded_receipt(f"{COHORT_READINESS}-{order}-{job_id}.json"))
+            row.update(recorded_receipt(f"{ready_name}-{order}-{job_id}.json"))
             hardware_checks.append(row)
+        if ready_name == COHORT_FIRST_TOKEN and not ready_ids:
+            hardware_checks.append({"title": title, "state": "PREPARED", "collection": "Both GB300 orders staged · live preflight pending",
+                                    **recorded_receipt("gb300-cohort-first-token-path-qualification.json")})
         if ready_status.get("collection") == "checked" and len(ready_ids) == 2:
             pair_id = "-".join(ready_ids)
-            path = state / COHORT_READINESS / "paired" / pair_id / "results.json"
+            path = state / ready_name / "paired" / pair_id / "results.json"
             pair = ready_status["pair"]
             if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == pair.get("evidenceSha256"):
                 summary = {key: value for key, value in pair.items() if key != "evidence"}
                 summary.update(kind="gb300-cohort-readiness-observation-pair", probeStatus=pair["status"],
                                status="checked_device_diagnostic" if pair["status"] == "checked_observation" else "inconclusive")
                 hardware_checks.append({"title": title + " replication", "state": "COMPLETED", "collection": "checked",
-                                        "result": summary, **recorded_receipt(f"{COHORT_READINESS}-pair-{pair_id}.json")})
+                                        "result": summary, **recorded_receipt(f"{ready_name}-pair-{pair_id}.json")})
     cohort_wait_receipt = "gb300-cohort-wait-headroom-4095206-4095210.json"
     cohort_wait = read(campaign_dashboard.RESULTS / cohort_wait_receipt)
     if cohort_wait.get("leanVerdict", {}).get("status") == "accepted" and cohort_wait.get("independentRescoreMatched"):
@@ -3630,6 +3636,8 @@ def main() -> None:
             collectors += (("GLM stock and candidate token chain", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_MODEL_PAIR)),)
         if (args.state / f"{GLM_OPENENGINE_ARM64}.json").is_file():
             collectors += (("GLM matched OpenEngine sidecar build", collect_glm_openengine_arm64),)
+        if (args.state / f"{COHORT_FIRST_TOKEN}.json").is_file():
+            collectors += (("GB300 first-token path", lambda state: collect_cohort_readiness(state / f"{COHORT_FIRST_TOKEN}.json")),)
 
         def refresh(item):
             name, collect = item

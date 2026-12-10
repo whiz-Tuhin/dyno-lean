@@ -7,15 +7,18 @@ from pathlib import Path
 import subprocess
 
 from dynosim.capture import json_bytes, sha256
+from .audit_glm_c640 import check
+from .check_glm_pair_witness import LEAN
 from .check_handoff_isolation import frontend_trace
 from .live_engine_codesign import request_body
-from .vllm_cohort_readiness_lite import FORMAT as LITE_FORMAT, check_lite_trace
+from .vllm_cohort_readiness_lite import FORMAT as LITE_FORMAT, PATH_FORMAT, PATH_INPUT_TOKENS, check_lite_trace
 
 
 ATTEMPT_STAMPS = ("kvReceived", "kvPromoted", "nativeEligible", "firstIssue")
 ARMS = ("baseline", "engineOnly", "routerOnly", "joint")
 CONTROL = ("baseline", "routerOnly")
 LATENCY_KEYS = ("p95TtftUs", "p95MeanItlUs", "p95ResponseUs")
+PATH_COMMAND = "check-cohort-first-token-path"
 
 
 def read(path: Path):
@@ -84,6 +87,42 @@ def seal_check(directory, plan_hash, launch, files):
         raise ValueError("capture files differ from the sealed launch receipt")
 
 
+def check_first_token_path(before, after, offers, frontend, capture, ttft_us, *, lean=LEAN):
+    clock, origin = capture.get("clockDomain"), capture.get("originMonotonicNs")
+    if not clock or clock != before.get("clockDomain") or clock != after.get("clockDomain") or type(origin) is not int or origin <= 0:
+        raise ValueError("the first-token path requires one matching monotonic clock domain")
+    target = {name: offer for name, offer in offers.items() if len(offer["prompt"]) == PATH_INPUT_TOKENS}
+    check_lite_trace(before, after, target, frontend)
+    attempts = {row["dynamoId"]: (name, row) for name, row in after["attempts"].items()}
+    outcomes = {row["id"]: row for row in capture["outcomes"]}
+    rows = []
+    for name in target:
+        attempt, observation = attempts[frontend[name]["request_id"]]
+        row = outcomes[name]
+        path = observation.get("firstTokenPath", {})
+        if (set(path) != {"publishedNs", "receiptNs", "resultNs", "queuedNs", "socketNs", "tokenId"}
+                or observation["failedFence"] is not None or not row["tokenIds"]
+                or not after["startedNs"] <= path["publishedNs"] <= path["receiptNs"] <= observation["waitingEligible"][1]
+                or not path["socketNs"] <= after["endedNs"]):
+            raise ValueError(f"{name} lacks a complete native first-token path")
+        rows.append({"offerId": name, "attemptId": attempt, "arrivalNs": origin + row["arrivalUs"] * 1000,
+                     "issueNs": observation["firstIssue"][1], "clientNs": origin + row["firstTokenUs"] * 1000,
+                     "expectedTokenId": row["tokenIds"][0], **path})
+    verdict = check(lean, {"schemaVersion": 1, "kind": "cohort-first-token-path", "samples": rows}, "accepted",
+                    command=PATH_COMMAND)
+    bounds = ("arrivalNs", "publishedNs", "receiptNs", "issueNs", "resultNs", "queuedNs", "socketNs", "clientNs")
+    edges = ("offerToPublication", "publicationToReceipt", "receiptToIssue", "issueToResult", "resultToQueue",
+             "queueToSocket", "socketToClient")
+    groups = {"all": rows,
+              "overTtftTarget": [row for row in rows if row["clientNs"] - row["arrivalNs"] > ttft_us * 1000],
+              "withinTtftTarget": [row for row in rows if row["clientNs"] - row["arrivalNs"] <= ttft_us * 1000]}
+    intervals = {name: {"offers": len(group), "p95Us": {
+        edge: p95([(row[end] - row[start]) / 1000 for row in group])
+        for edge, start, end in zip(edges, bounds[:-1], bounds[1:], strict=True)} if group else {}}
+        for name, group in groups.items()}
+    return {"offers": len(rows), "leanVerdict": verdict, "intervals": intervals, "samples": rows}
+
+
 def check_arm(directory, arm, plan, plan_hash, launch, enabled):
     folder = directory / arm
     names = ("capture.json", "runtime.json", "frontend-request", "early-receive-before.json",
@@ -116,7 +155,8 @@ def check_arm(directory, arm, plan, plan_hash, launch, enabled):
     nested = [snapshot["lengthBatching"].get("readinessObservation") for snapshot in snapshots]
     if any((row is not None) is not enabled for row in nested) or (snapshots[0]["enginePid"] != snapshots[1]["enginePid"]):
         raise ValueError(f"{arm} uses either the wrong observation setting or multiple engines")
-    lite = plan["cohortReadinessDiagnostic"].get("traceFormat") == LITE_FORMAT
+    trace_format = plan["cohortReadinessDiagnostic"].get("traceFormat")
+    lite = trace_format in (LITE_FORMAT, PATH_FORMAT)
     detail = None
     if enabled:
         pid = snapshots[0]["enginePid"]
@@ -133,6 +173,8 @@ def check_arm(directory, arm, plan, plan_hash, launch, enabled):
                 or nested[1]["visited"] is not plan["cohortReadinessDiagnostic"]["eligibleVisits"]):
             raise ValueError(f"{arm} lacks one native attempt on the verified physical decode route for every offer")
         detail = (check_lite_trace if lite else check_trace)(*nested, selected, joined)
+        if trace_format == PATH_FORMAT:
+            detail["firstTokenPath"] = check_first_token_path(*nested, offers, joined, capture, plan["ttftUs"])
 
     def metrics(rows):
         values = [(row["firstTokenUs"] - row["arrivalUs"],
@@ -149,6 +191,8 @@ def check_arm(directory, arm, plan, plan_hash, launch, enabled):
             label: metrics([row for row in outcomes.values()
                             if (row["inputTokens"] + row["emittedTokens"] <= 272) == (label == "short")])
             for label in ("short", "long")}
+        if trace_format == PATH_FORMAT:
+            result["clientCohorts"]["1024"] = metrics([row for row in outcomes.values() if row["inputTokens"] == PATH_INPUT_TOKENS])
     return result
 
 
@@ -172,8 +216,12 @@ def check_allocation(root, stage):
     seal_check(calibration, plan_hash, control, {"allocation.json": control["allocationSha256"]})
     source = plan["cohortReadinessDiagnostic"]
     trace_format = source.get("traceFormat")
-    if trace_format not in {None, LITE_FORMAT} or (trace_format == LITE_FORMAT and source["eligibleVisits"] is not False):
+    if (trace_format not in {None, LITE_FORMAT, PATH_FORMAT}
+            or (trace_format in (LITE_FORMAT, PATH_FORMAT) and source["eligibleVisits"] is not False)):
         raise ValueError("unknown or inconsistent readiness observation format")
+    if trace_format == PATH_FORMAT and (source.get("firstTokenInputTokens") != PATH_INPUT_TOKENS
+            or not source.get("nixlWorkerSha256") or allocation.get("cohortFirstTokenNixlWorkerSha256") != source["nixlWorkerSha256"]):
+        raise ValueError("the first-token path requires its sealed native worker and prompt length")
     pins = ("modelConfigSha256", "earlyReceiveCoreSha256", "earlyReceiveGraphRunnerSha256",
             "decodeGraphModelStateSha256", "decodeGraphCohortSchedulerSha256")
     if (allocation["order"] != plan["armOrder"] or calibration_allocation != {**allocation, "order": list(CONTROL)}
@@ -209,9 +257,10 @@ def check_pair(abba, baab):
                        for entry in (abba, baab) for a, b in pairs] for key in keys}
     clear = all(max(map(abs, contrasts[key])) <= max(map(abs, controls[key])) for key in keys)
     extra = {}
-    if abba.get("traceFormat") == LITE_FORMAT:
+    trace_format = abba.get("traceFormat")
+    if trace_format in (LITE_FORMAT, PATH_FORMAT):
         cohort_results = {}
-        for cohort in ("short", "long"):
+        for cohort in (("short", "long", "1024") if trace_format == PATH_FORMAT else ("short", "long")):
             aa = {key: [entry["calibration"]["routerOnly"]["clientCohorts"][cohort][key]
                         - entry["calibration"]["baseline"]["clientCohorts"][cohort][key]
                         for entry in (abba, baab)] for key in keys}
@@ -221,7 +270,7 @@ def check_pair(abba, baab):
             cohort_clear = all(max(map(abs, delta[key])) <= max(map(abs, aa[key])) for key in keys)
             clear = clear and cohort_clear
             cohort_results[cohort] = {"sameSettingDeltas": aa, "probeOnMinusOff": delta, "withinControls": cohort_clear}
-        extra = {"traceFormat": LITE_FORMAT, "clientCohorts": cohort_results}
+        extra = {"traceFormat": trace_format, "clientCohorts": cohort_results}
     return {"kind": "gb300-cohort-readiness-observation-pair", "schemaVersion": 1,
             "status": "checked_observation" if clear else "probe_perturbed_workload", "gainScored": False,
             "sameSettingDeltas": controls, "probeOnMinusOff": contrasts, "allocations": [abba, baab], **extra}

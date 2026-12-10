@@ -15,10 +15,11 @@ from dynosim.capture import sha256
 from .campaign_loop import DEFAULT_STATE, now, write_json
 from .check_cohort_readiness import check_allocation, check_pair, p95, read
 from .collect_conditional_length_holdout import RUNTIME, TERMINAL
-from .vllm_cohort_readiness_lite import FORMAT as LITE_FORMAT
+from .vllm_cohort_readiness_lite import FORMAT as LITE_FORMAT, PATH_FORMAT
 
 
 NAME = "gb300-cohort-readiness-observe"
+PATH_NAME = "gb300-cohort-first-token-path"
 TRACKER = DEFAULT_STATE / f"{NAME}.json"
 ORDERS = ("abba", "baab")
 SSH = ("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ProxyCommand=/usr/bin/false", "lyris-campaign")
@@ -153,7 +154,8 @@ def compact_pair(pair):
     arms = [result["issueTrace"] for allocation in pair["allocations"]
             for result in allocation["comparison"].values() if result["probeOn"]]
     evidence = [row for arm in arms for row in arm["observations"].values()]
-    lite = pair.get("traceFormat") == LITE_FORMAT
+    trace_format = pair.get("traceFormat")
+    lite = trace_format in (LITE_FORMAT, PATH_FORMAT)
     fields = (("eligibilityToFirstIssueUs",) if lite else
               ("receiptToPromotionUs", "promotionToEligibilityUs", "eligibilityToFirstIssueUs", "receiptToFirstIssueUs"))
     populations = {"all": evidence, "short": [row for row in evidence if row["promptTokens"] + 8 <= 272],
@@ -162,7 +164,8 @@ def compact_pair(pair):
               for name, rows in populations.items()}
     return {key: pair[key] for key in ("status", "gainScored", "sameSettingDeltas", "probeOnMinusOff")} | {
         "instrumentedArms": len(arms), "coveredOfferAttempts": len(evidence), "timing": timing,
-        **({"traceFormat": LITE_FORMAT, "clientCohorts": pair["clientCohorts"]} if lite else {})}
+        **({"traceFormat": trace_format, "clientCohorts": pair["clientCohorts"]} if lite else {}),
+        **({"firstTokenPath": [arm["firstTokenPath"]["intervals"] for arm in arms]} if trace_format == PATH_FORMAT else {})}
 
 
 def collect(path):

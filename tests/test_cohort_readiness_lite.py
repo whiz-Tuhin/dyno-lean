@@ -3,7 +3,8 @@ from itertools import count
 from types import SimpleNamespace
 import unittest
 
-from experiments.check_cohort_readiness import check_pair
+from experiments.check_cohort_readiness import check_first_token_path, check_pair
+from experiments.check_glm_pair_witness import LEAN
 from experiments.collect_cohort_readiness import compact_pair
 from experiments.vllm_cohort_readiness_lite import FORMAT, LiteReadinessTrace, check_lite_trace
 
@@ -57,6 +58,43 @@ class CohortReadinessLiteTests(unittest.TestCase):
         result = trace.snapshot()
         self.assertTrue(result["captureDropped"])
         self.assertEqual(result["drops"], {"attemptCapacity": 1, "identity": 1, "order": 0})
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean CLI to check the native first-token path")
+    def test_first_token_path_joins_native_boundaries_to_the_same_exact_client_token(self):
+        trace = LiteReadinessTrace(clock=count(100_000, 1000).__next__, first_token_path=True)
+        request = native()
+        request.num_prompt_tokens = 1024
+        before = trace.snapshot()
+        trace.register(request, "dynamo-a")
+        trace.publish({"native-a"}, set())
+        trace.receive(request, 1, True)
+        trace.waiting_eligible(request, 2)
+        scheduler = SimpleNamespace(current_step=2, requests={"native-a": request})
+        trace.commit_new(scheduler, [request], {"native-a": 1})
+        trace.model_result(SimpleNamespace(req_ids=["native-a"], sampled_token_ids=[[15]]), {"native-a": 1})
+        outputs = SimpleNamespace(outputs=[SimpleNamespace(request_id="native-a", new_token_ids=[15])])
+        trace.output_boundary(outputs, "queuedNs")
+        trace.output_boundary(outputs, "socketNs")
+        trace.output_boundary(outputs, "socketNs")
+        after = trace.snapshot()
+        offers = {"offer-a": {"prompt": [0] * 1024, "outputTokens": 8}}
+        frontend = {"offer-a": {"request_id": "dynamo-a"}}
+        capture = {"clockDomain": before["clockDomain"], "originMonotonicNs": 100_000,
+                   "outcomes": [{"id": "offer-a", "arrivalUs": 0, "firstTokenUs": 8, "tokenIds": [15]}]}
+        result = check_first_token_path(before, after, offers, frontend, capture, 7)
+        self.assertEqual(result["leanVerdict"]["status"], "accepted")
+        self.assertEqual(result["intervals"]["overTtftTarget"]["offers"], 1)
+        self.assertEqual(result["intervals"]["all"]["p95Us"]["issueToResult"], 1)
+        self.assertEqual(result["samples"][0]["socketNs"], 107_000)
+        changed = deepcopy(capture)
+        changed["outcomes"][0]["tokenIds"] = [16]
+        with self.assertRaisesRegex(ValueError, "invalid_cohort_first_token_path"):
+            check_first_token_path(before, after, offers, frontend, changed, 7)
+        with self.assertRaisesRegex(ValueError, "matching monotonic clock domain"):
+            check_first_token_path(before, after, offers, frontend, {**capture, "clockDomain": {"foreign": True}}, 7)
+        after["attempts"]["native-a"]["firstTokenPath"].pop("publishedNs")
+        with self.assertRaisesRegex(ValueError, "lacks a complete native first-token path"):
+            check_first_token_path(before, after, offers, frontend, capture, 7)
 
     def test_cohort_perturbation_blocks_the_lite_pair_even_with_flat_aggregate_metrics(self):
         metrics = {"goodput": 200, "p95TtftUs": 100, "p95MeanItlUs": 200, "p95ResponseUs": 300}

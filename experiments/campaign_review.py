@@ -135,6 +135,7 @@ AREA_PRIORITY = {
                 "deepseek-v41-frontend-pressure-cpu-mocker", "deepseek-v41-affinity-cpu-mocker-crossover", "kimi-k31-decode-affinity-executor-call",
                 "gb300-cohort-readiness-step-audit-",
                 "gb300-cohort-wait-headroom-",
+                "gb300-cohort-first-token-path-",
                 "deepseek-v41-event-residency-cpu-mocker", SHORT_LOAD_EXPERIMENT + "-", "gb300-conditional-length-",
                 "conditional-short-load-", "conditional-topology-output-", "conditional-route-length-census", "gb300-conditional-routes",
                 "conditional-length-", "gb300-prefill-probe-crossover"),
@@ -365,6 +366,7 @@ def review_inputs(state: Path) -> list[Path]:
         "conditional-length-load-router-replay.json",
         "vllm-decode-cohort-packing-4094342.json",
         "vllm-decode-cohort-packing-4094362.json",
+        "gb300-cohort-first-token-path-qualification.json",
         "vllm-kv-readmissions.json",
         "gb300-engine-codesign-4080761.json",
         "gb300-engine-codesign-4080917.json",
@@ -627,6 +629,9 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-prefill-host-scale-qualification":
         summary.update({key: record[key] for key in ("scope", "offers", "workers", "ranksPerWorker", "summary", "median",
                                                     "missingRankRejected", "fullLeanReplay")})
+    if record.get("kind") == "gb300-cohort-first-token-path-qualification":
+        summary.update(scope=record["scope"], targetInputTokens=record["targetInputTokens"],
+                       stages=record["stages"], fixture=record["fixture"], liveJobs=record["liveJobs"])
     if record.get("kind") == "gb300-cohort-wait-headroom":
         arms = record["leanVerdict"]["details"]["arms"]
         summary.update(scope=record["scope"], probeStatus=record["probeStatus"], gainScored=False,

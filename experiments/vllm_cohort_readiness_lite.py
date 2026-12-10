@@ -5,9 +5,14 @@ import os
 from threading import Lock
 from time import monotonic_ns
 
+from .vllm_nixl_receive_probe import clock_domain
+
 
 ENV = "DYNO_LEAN_COHORT_READINESS"
 FORMAT = "lite-v1"
+PATH_ENV = "DYNO_LEAN_COHORT_FIRST_TOKEN_PATH"
+PATH_FORMAT = "lite-first-token-v2"
+PATH_INPUT_TOKENS = 1024
 KIND = "decode-cohort-readiness-lite"
 MAX_ATTEMPTS = 256
 
@@ -22,21 +27,26 @@ class Attempt:
     eligible: tuple[int, int] | None = None
     issue: tuple[int, int] | None = None
     failed_fence: str | None = None
+    path: dict | None = None
 
     def export(self):
         return {"dynamoId": self.dynamo_id, "promptTokens": self.prompt_tokens, "maxTokens": self.max_tokens,
                 "kvReceiptStep": self.kv_step, "waitingEligible": self.eligible,
-                "firstIssue": self.issue, "failedFence": self.failed_fence}
+                "firstIssue": self.issue, "failedFence": self.failed_fence,
+                **({"firstTokenPath": dict(self.path)} if self.path is not None else {})}
 
 
 class LiteReadinessTrace:
-    def __init__(self, *, attempt_limit=MAX_ATTEMPTS, clock=monotonic_ns):
+    def __init__(self, *, attempt_limit=MAX_ATTEMPTS, clock=monotonic_ns, first_token_path=False):
         self.clock = clock
         self.lock = Lock()
         self.attempt_limit = attempt_limit
         self.attempts = {}
         self.started = self.ended = None
         self.active = False
+        self.first_token_path = first_token_path
+        self.pending_results = set()
+        self.pending_outputs = {"queuedNs": set(), "socketNs": set()}
         self.drops = {"attemptCapacity": 0, "identity": 0, "order": 0}
 
     def register(self, request, dynamo_id):
@@ -52,7 +62,9 @@ class LiteReadinessTrace:
             elif len(self.attempts) >= self.attempt_limit:
                 self.drops["attemptCapacity"] += 1
             else:
-                self.attempts[name] = Attempt(id(request), dynamo_id, request.num_prompt_tokens, request.max_tokens)
+                capture_path = self.first_token_path and request.num_prompt_tokens == PATH_INPUT_TOKENS
+                self.attempts[name] = Attempt(id(request), dynamo_id, request.num_prompt_tokens, request.max_tokens,
+                                              path={} if capture_path else None)
 
     def _matching_attempt(self, request):
         attempt = self.attempts.get(request.request_id)
@@ -74,6 +86,65 @@ class LiteReadinessTrace:
                 attempt.failed_fence = "failed-repeated-or-preempted-kv-receipt"
             else:
                 attempt.kv_step = step
+                if attempt.path is not None:
+                    attempt.path["receiptNs"] = self.clock()
+
+    def publish(self, completed, failed):
+        if not self.active or not completed:
+            return
+        with self.lock:
+            if not self.active:
+                return
+            for name in completed:
+                attempt = self.attempts.get(name)
+                if attempt is None or attempt.path is None:
+                    continue
+                if name in failed or "publishedNs" in attempt.path:
+                    attempt.failed_fence = "failed-or-repeated-native-kv-publication"
+                else:
+                    attempt.path["publishedNs"] = self.clock()
+
+    def model_result(self, output, scheduled):
+        if not self.active or not self.pending_results or not output.sampled_token_ids:
+            return
+        with self.lock:
+            if not self.active:
+                return
+            for index, name in enumerate(output.req_ids):
+                attempt = self.attempts.get(name)
+                if name not in self.pending_results:
+                    continue
+                if index >= len(output.sampled_token_ids):
+                    attempt.failed_fence = "unbound-native-result"
+                    continue
+                tokens = output.sampled_token_ids[index]
+                if not tokens:
+                    continue
+                if scheduled.get(name) != 1 or len(tokens) != 1 or type(tokens[0]) is not int or tokens[0] < 0:
+                    attempt.failed_fence = "unexpected-native-first-token"
+                    continue
+                attempt.path.update(resultNs=self.clock(), tokenId=tokens[0])
+                self.pending_results.remove(name)
+                self.pending_outputs["queuedNs"].add(name)
+
+    def output_boundary(self, outputs, boundary):
+        pending = self.pending_outputs[boundary]
+        if not self.active or not pending:
+            return
+        with self.lock:
+            if not self.active:
+                return
+            for output in outputs.outputs:
+                attempt = self.attempts.get(output.request_id)
+                if output.request_id not in pending or not output.new_token_ids:
+                    continue
+                if attempt.path.get("tokenId") != output.new_token_ids[0]:
+                    attempt.failed_fence = "native-first-token-changed-at-output"
+                    continue
+                attempt.path[boundary] = self.clock()
+                pending.remove(output.request_id)
+                if boundary == "queuedNs":
+                    self.pending_outputs["socketNs"].add(output.request_id)
 
     def waiting_eligible(self, request, step):
         if not self.active:
@@ -111,6 +182,8 @@ class LiteReadinessTrace:
                 if attempt.eligible is None or step < attempt.eligible[0]:
                     attempt.failed_fence = "first-issue-without-waiting-eligibility"
                 attempt.issue = (step, self.clock())
+                if attempt.path is not None:
+                    self.pending_results.add(name)
 
     def snapshot(self):
         with self.lock:
@@ -125,11 +198,13 @@ class LiteReadinessTrace:
             return {"schemaVersion": 1, "kind": KIND, "enginePid": os.getpid(), "startedNs": self.started,
                     "endedNs": self.ended, "captureComplete": self.ended is not None,
                     "captureDropped": any(self.drops.values()), "drops": dict(self.drops), "visited": False,
-                    "attempts": {name: row.export() for name, row in self.attempts.items()}}
+                    "attempts": {name: row.export() for name, row in self.attempts.items()},
+                    **({"clockDomain": clock_domain()} if self.first_token_path else {})}
 
 
 enabled = os.environ.get(ENV) == "1"
-trace = LiteReadinessTrace() if enabled else None
+path_enabled = enabled and os.environ.get(PATH_ENV) == "1"
+trace = LiteReadinessTrace(first_token_path=path_enabled) if enabled else None
 
 
 def check_lite_trace(before, after, selected, frontend):

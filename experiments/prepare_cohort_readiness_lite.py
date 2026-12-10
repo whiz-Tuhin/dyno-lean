@@ -11,8 +11,8 @@ from tempfile import TemporaryDirectory
 from dynosim.capture import json_bytes, sha256
 from .prepare_cohort_readiness import SOURCE_STAGES, copy_source
 from .vllm_cohort_readiness import EARLY_CORE_SHA256, READY_SCHEDULER_OVERLAY_SHA256
-from .vllm_cohort_readiness_lite import FORMAT
-from .vllm_nixl_receive_probe import patch_source
+from .vllm_cohort_readiness_lite import FORMAT, PATH_ENV, PATH_FORMAT, PATH_INPUT_TOKENS
+from .vllm_nixl_receive_probe import SOURCE_SHA256, patch_source
 
 
 HERE = Path(__file__).resolve().parent
@@ -56,7 +56,57 @@ def instrument_scheduler(path):
     ), path.name)
 
 
-def prepare_one(original, measured, output, order):
+def stage_first_token_path(output, runner, plan, worker):
+    raw_worker = worker.read_bytes()
+    if sha256(raw_worker) != SOURCE_SHA256:
+        raise ValueError("expected the NIXL base worker from the pinned GB300 vLLM image")
+    imports = "from vllm.logger import init_logger"
+    publish = "        return KVConnectorTransferResults(\n            finished_sending=done_sending,"
+    worker_overlay = patch_source(raw_worker.decode(), (
+        (imports, "from experiments import vllm_cohort_readiness_lite as _lite_cohort_trace\n" + imports),
+        (publish, "        if _lite_cohort_trace.path_enabled:\n"
+                  "            _lite_cohort_trace.trace.publish(done_recving, failed_recv_reqs)\n" + publish),
+    ), worker.name)
+    (output / "base_worker.py").write_bytes(worker_overlay)
+    plan["cohortReadinessDiagnostic"].update(traceFormat=PATH_FORMAT, nixlWorkerSha256=sha256(worker_overlay),
+                                             firstTokenInputTokens=PATH_INPUT_TOKENS)
+
+    core = output / "core.py"
+    result = "        engine_core_outputs = self.scheduler.update_from_output(\n"
+    code = core.read_text()
+    if code.count(result) != 2:
+        raise ValueError("expected the direct and queued EngineCore output paths")
+    code = code.replace(result, "        if _lite_cohort_trace.path_enabled and model_output is not None:\n"
+                                "            _lite_cohort_trace.trace.model_result(model_output, scheduler_output.num_scheduled_tokens)\n" + result)
+    queued = "            self.output_queue.put_nowait(output)\n        # Post-step hook."
+    socket = "                tracker = self._send_msg_tracking_payload(\n"
+    core.write_bytes(patch_source(code, (
+        (queued, "            if _lite_cohort_trace.path_enabled:\n"
+                 "                _lite_cohort_trace.trace.output_boundary(output[1], 'queuedNs')\n" + queued),
+        (socket, "                if _lite_cohort_trace.path_enabled:\n"
+                 "                    _lite_cohort_trace.trace.output_boundary(outputs, 'socketNs')\n" + socket),
+    ), core.name))
+    plan["earlyReceiveCoreSha256"] = sha256(core.read_bytes())
+
+    launch = runner / "gb300_engine_codesign.py"
+    unset = '                engine_env.pop("DYNO_LEAN_COHORT_READINESS", None)\n'
+    enable = '                            engine_env["DYNO_LEAN_COHORT_READINESS"] = "1"\n'
+    fingerprint = '    if worker_digest := plan.get("earlyReceiveHandoffWorkerSha256"):\n'
+    allocation = '        allocation["earlyReceiveHandoffWorkerSha256"] = loaded\n'
+    launch.write_bytes(patch_source(launch.read_text(), (
+        (unset, unset + f'                engine_env.pop("{PATH_ENV}", None)\n'),
+        (enable, enable + f'                            engine_env["{PATH_ENV}"] = "1"\n'),
+        (fingerprint, '    if worker_digest := plan["cohortReadinessDiagnostic"].get("nixlWorkerSha256"):\n'),
+        (allocation, '        allocation["cohortFirstTokenNixlWorkerSha256"] = loaded\n'),
+    ), launch.name))
+    client = runner / "live_engine_codesign.py"
+    clock = '    if plan.get("earlyReceiveHandoffWorkerSha256"):\n'
+    client.write_bytes(patch_source(client.read_text(), (
+        (clock, '    if "nixlWorkerSha256" in plan["cohortReadinessDiagnostic"]:\n'),
+    ), client.name))
+
+
+def prepare_one(original, measured, output, order, first_token_worker=None):
     if sha256((original / "inputs.sha256").read_bytes()) != SOURCE_STAGES[order]:
         raise ValueError("original stage is outside the sealed shuffled workload")
     copy_source(measured, output, MEASURED_STAGES[order])
@@ -81,6 +131,8 @@ def prepare_one(original, measured, output, order):
     length_batch.write_bytes(patch_source(length_batch.read_text(), (
         ("        from .vllm_cohort_readiness import trace\n", "        from .vllm_cohort_readiness_lite import trace\n"),
     ), length_batch.name))
+    if first_token_worker is not None:
+        stage_first_token_path(output, runner, plan, first_token_worker)
     plan_path.write_bytes(json_bytes(plan))
     subprocess.run([sys.executable, "-B", "-c", "from pathlib import Path; import sys; "
                     "from experiments.live_engine_codesign import load_plan; load_plan(Path(sys.argv[1]))",
@@ -91,12 +143,13 @@ def prepare_one(original, measured, output, order):
     return diagnostic["sourceRequestsSha256"]
 
 
-def prepare(original, measured, out):
+def prepare(original, measured, out, first_token_worker=None):
     if out.exists():
         raise ValueError("expected a fresh private output directory")
     with TemporaryDirectory(dir=out.parent) as temporary:
         packet = Path(temporary) / "packet"
-        hashes = [prepare_one(original / order, measured / order, packet / order, order) for order in MEASURED_STAGES]
+        hashes = [prepare_one(original / order, measured / order, packet / order, order, first_token_worker)
+                  for order in MEASURED_STAGES]
         if len(set(hashes)) != 1:
             raise ValueError("lite orders do not share the same sealed offer ledger")
         packet.rename(out)
@@ -106,5 +159,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("original", "measured", "out"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--first-token-worker", type=Path, help="pinned NIXL base worker for the 1024-token path")
     args = parser.parse_args()
-    prepare(args.original, args.measured, args.out)
+    prepare(args.original, args.measured, args.out, args.first_token_worker)

@@ -1,0 +1,47 @@
+{
+  "kind": "gb300-cohort-first-token-path-qualification",
+  "schemaVersion": 1,
+  "scope": "Local rehearsal of pinned ARM64 vLLM source overlays, exact capture plans and host timestamp fixtures",
+  "targetInputTokens": 1024,
+  "targetOffersPerInstrumentedArm": 30,
+  "offersPerArm": 240,
+  "workloadSha256": "1b86511ac26c2b2cedfd30ace8ca85f099d80f86705a0e72920a8dbd6f969fda",
+  "stages": [
+    "NIXL readiness publication",
+    "Scheduler receipt",
+    "First positive issue",
+    "Model result available",
+    "EngineCore output queue",
+    "Socket send begins",
+    "Exact client token"
+  ],
+  "fixture": {
+    "leanChronologyAndTokenIdentity": "accepted",
+    "mismatchedTokenRejected": true,
+    "foreignClockRejected": true,
+    "missingPublicationRejected": true
+  },
+  "liveJobs": 0,
+  "orders": {
+    "abba": {
+      "inputManifestSha256": "72cc32d816cd114af5ca6bf920e6b9e43e7c5fe6bc216becdce974e0a0bc13ed",
+      "planSha256": "da6e0de69d32e040e87963fc17f514980dc35d869a81ce8cc4e19de6587acc81",
+      "armOrder": [
+        "baseline",
+        "engineOnly",
+        "joint",
+        "routerOnly"
+      ]
+    },
+    "baab": {
+      "inputManifestSha256": "8b3fbf41d971b2dfaa72c666741b611e87830ffb8251ef6d22d582a0fa0b5598",
+      "planSha256": "86e5856429e1a70ba634c70d5899c999d7902ccc8d4f0dd0ccc73cc8e0782a40",
+      "armOrder": [
+        "engineOnly",
+        "baseline",
+        "routerOnly",
+        "joint"
+      ]
+    }
+  }
+}

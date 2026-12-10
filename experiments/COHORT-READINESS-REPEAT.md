@@ -18,6 +18,8 @@ Lean re-scored the 240 exact outputs in each of the four instrumented starts aft
 
 Of the **89** remaining misses across the four starts, **64** were 1,024-token prompts. Compare those prompts to the **56** of the same length within the first-token target after the replay. Median frontend prefill time was **73.9 vs 72.3 ms**. The frontend interval from completed prefill to the first decode token was **92.1 vs 69.1 ms**, and the decoder's recorded receipt-to-first-issue time was **0.19 vs 0.17 ms**. The frontend interval includes router dispatch, transport, KV receive, decode work and delivery to the frontend. Keep the scheduler fixed for the next diagnostic and join the same 1,024-token attempt to the native KV completion and the first decode output. That will test which part of the longer interval is exposed on the critical path. [Joined timing receipt](results/gb300-cohort-wait-headroom-4095206-4095210.json) · [Frontend timing definition](../vendor/dynamo/lib/frontend/protocols/src/request_state/tracker.rs)
 
+The prepared first-token variant keeps the shuffled 240-offer workload and records extra events only for the 30 1,024-token prompts in each instrumented arm. It follows the native attempt from the NIXL worker publishing KV readiness to the scheduler seeing it, first issue, model result, EngineCore output queue, socket send, and the matching first client token. It uses the same monotonic clock domain and Lean checks event order, attempt uniqueness, and token identity. The issue-to-result interval includes model execution and host waiting. Isolating a device kernel requires a separate device measurement. Both run orders retain probe-off controls and check the 1,024-token latency and goodput against their own stock variation. [Prepared packet qualification](results/gb300-cohort-first-token-path-qualification.json) · [Native observer](vllm_cohort_readiness_lite.py)
+
 ## Two host timestamps and an offline join
 
 1. Keep the existing native attempt ID and `EngineCoreRequest.external_req_id` registration. The verified frontend trace already maps the external Dynamo request ID to the sealed HTTP offer ID. Select the fixed 232 offers offline after checking the full 240-offer identity and route bijection. Registration needs an attempt fence and capture-epoch membership. It needs no per-request clock or additional transported request fields.
@@ -46,6 +48,8 @@ python3 -B -m experiments.prepare_cohort_readiness_lite \
   .lake/gb300-cohort-readiness-observe-v2 \
   .lake/gb300-cohort-readiness-lite-v1
 ```
+
+For the 1,024-token first-token diagnostic, use a fresh output directory and add `--first-token-worker /path/to/pinned/base_worker.py`. The builder checks the original NIXL worker against the vLLM image's pinned source. Use `.lake/agent-campaign/gb300-cohort-first-token-path.json` as a separate tracker for that pair.
 
 Use the [observation tracker format](COHORT-READINESS-OBSERVATION.md) with a separate tracker path and the lite stage directory. The watcher preserves the earlier experiment's tracker and receipts when invoked with the lite tracker.
 

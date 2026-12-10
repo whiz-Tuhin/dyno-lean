@@ -242,6 +242,19 @@ def checkServingStageAdvance (input : Json) : Verdict :=
       ⟨.accepted, "serving_stage_advance_checked",
         [("screen", ServingTraceTail.jointStageAdvanceScreen offers target prefill decode)], none⟩
 
+def checkCohortFirstTokenPath (input : Json) : Verdict :=
+  let decoded : Except String (List HandoffWake.HostFirstTokenPath) := do
+    header input "cohort-first-token-path"
+    field input "samples"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok rows =>
+    if rows.isEmpty || !rows.all HandoffWake.HostFirstTokenPath.valid ||
+        !decide ((rows.map (·.offerId)).Nodup) || !decide ((rows.map (·.attemptId)).Nodup) then
+      ⟨.rejected, "invalid_cohort_first_token_path", [], none⟩
+    else
+      ⟨.accepted, "cohort_first_token_path_checked", [("offers", toJson rows.length)], none⟩
+
 def checkCohortWaitUpperBound (input : Json) : Verdict :=
   let decoded : Except String (DecodeCohortPacking.WaitLimits × List (List DecodeCohortPacking.WaitOffer)) := do
     header input "cohort-wait-upper-bound"
