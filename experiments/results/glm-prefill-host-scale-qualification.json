@@ -1,0 +1,119 @@
+{
+  "fullLeanReplay": {
+    "nativePrefill": {
+      "latestPollAdvanceWithIdealPeerOverlapNs": {
+        "maxNs": 8,
+        "p50Ns": 8,
+        "p90Ns": 8,
+        "p99Ns": 8
+      },
+      "maxRankHostReadyToForwardNs": {
+        "maxNs": 7,
+        "p50Ns": 7,
+        "p90Ns": 7,
+        "p99Ns": 7
+      },
+      "maxRankIdealPeerOverlapNs": {
+        "maxNs": 8,
+        "p50Ns": 8,
+        "p90Ns": 8,
+        "p99Ns": 8
+      },
+      "maxRankReadNs": {
+        "maxNs": 20,
+        "p50Ns": 20,
+        "p90Ns": 20,
+        "p99Ns": 20
+      },
+      "maxRankSlotFenceNs": {
+        "maxNs": 5,
+        "p50Ns": 5,
+        "p90Ns": 5,
+        "p99Ns": 5
+      },
+      "offersAtOrAboveClientP90": 92272,
+      "offersWithAllFourRanks": 92272,
+      "offersWithoutAllFourRanks": 0,
+      "p90ApplyingIdealPeerOverlapToLatestPollNs": 92,
+      "p90RemovingObservedHostReadyToForwardNs": 93,
+      "tailOffersWithAllFourRanks": 92272,
+      "tailOffersWithObservedSameStreamWork": 0
+    },
+    "offers": 92272,
+    "reason": "serving_trace_tail_checked",
+    "wallNs": 4886506749
+  },
+  "kind": "glm-prefill-host-scale-qualification",
+  "linkedSha256": "aa035d8109fb935c84eb9c20684a6d27695d4acf4ac5c97fe02e331c4863b939",
+  "measurements": [
+    {
+      "mode": "whole-tape",
+      "pair": 1,
+      "peakRssKiB": 1627356,
+      "wallNs": 3964937206
+    },
+    {
+      "mode": "per-worker",
+      "pair": 1,
+      "peakRssKiB": 752928,
+      "wallNs": 3950351957
+    },
+    {
+      "mode": "per-worker",
+      "pair": 2,
+      "peakRssKiB": 752928,
+      "wallNs": 3849085299
+    },
+    {
+      "mode": "whole-tape",
+      "pair": 2,
+      "peakRssKiB": 1625408,
+      "wallNs": 3774031090
+    },
+    {
+      "mode": "whole-tape",
+      "pair": 3,
+      "peakRssKiB": 1627436,
+      "wallNs": 3722915286
+    },
+    {
+      "mode": "per-worker",
+      "pair": 3,
+      "peakRssKiB": 752816,
+      "wallNs": 3812196640
+    }
+  ],
+  "median": {
+    "per-worker": {
+      "peakRssKiB": 752928,
+      "wallNs": 3849085299
+    },
+    "whole-tape": {
+      "peakRssKiB": 1627356,
+      "wallNs": 3774031090
+    }
+  },
+  "missingRankRejected": true,
+  "offers": 92272,
+  "rankFixtureLeanVerdict": "prefill_pool_timing_checked",
+  "ranksPerWorker": 4,
+  "schemaVersion": 1,
+  "scope": "Synthetic full-offer host event joins and serving-tail checks on one desk",
+  "summary": {
+    "events": {
+      "forward": 369088,
+      "poolLoad": 369088,
+      "poolPolled": 369088,
+      "rpc": 92272,
+      "scheduled": 369088
+    },
+    "expectedRequestsWithoutJoinedLoad": null,
+    "joinedRequests": 92272,
+    "nvtxMarkers": 0,
+    "rankLoadCoverage": {
+      "recordedNativeLoads": 369088
+    },
+    "workspaceCoverage": {}
+  },
+  "workers": 4
+}

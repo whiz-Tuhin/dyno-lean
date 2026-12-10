@@ -1580,6 +1580,16 @@ def snapshot(state: Path) -> dict:
                                            f"{allocation['ranksPerPrefillWorker']} ranks · unsampled host trace · "
                                            f"{host['eventsPerProcess']:,} events per process · separate sampled CUDA profile"),
                                 **recorded_receipt(full_prefill_packet)})
+    host_scale_receipt = "glm-prefill-host-scale-qualification.json"
+    host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)
+    if host_scale.get("fullLeanReplay", {}).get("reason") == "serving_trace_tail_checked":
+        old, new = (host_scale["median"][mode] for mode in ("whole-tape", "per-worker"))
+        hardware_checks.append({"title": "GLM full-run host trace collector scale",
+                                "status": (f"{host_scale['offers']:,} offers and every rank checked · peak memory "
+                                           f"{old['peakRssKiB'] / 1024:,.0f} to {new['peakRssKiB'] / 1024:,.0f} MiB · "
+                                           f"join time {old['wallNs'] / 1e9:.2f} to {new['wallNs'] / 1e9:.2f} s"),
+                                "state": "CHECKED", "collection": "Matched synthetic collector benchmark",
+                                **recorded_receipt(host_scale_receipt)})
     for previous_id, cause in (("276924", "offline model registration"), ("276973", "prefill metrics port collision")):
         if model_smoke and model_smoke["jobId"] == previous_id:
             continue

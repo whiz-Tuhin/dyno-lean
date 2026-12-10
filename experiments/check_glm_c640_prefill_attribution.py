@@ -89,6 +89,32 @@ def link_ranks(outcomes, linked):
     return dict(coverage)
 
 
+def join_full_prefill_workers(worker_events, attempts, linked, workspace_rows):
+    """Join one physical host at a time and require forward observations from each rank."""
+    def observed(events, ranks):
+        for event in events:
+            if event["event"] == "forward":
+                ranks.add(event["rank"])
+            yield event
+
+    by_worker = {}
+    totals = {"events": Counter(), "rankLoadCoverage": Counter(), "workspaceCoverage": Counter()}
+    for worker, events in worker_events:
+        ranks = set()
+        _, summary = join(observed(events, ranks), attempts=attempts, linked_rows=linked,
+                          workspace_rows=workspace_rows)
+        if ranks != set(range(4)) or summary["nvtxMarkers"]:
+            raise ValueError(f"{worker} requires plain host forward observations from all four ranks")
+        by_worker[worker] = {"forwardRanks": sorted(ranks), **summary}
+        for field, counter in totals.items():
+            counter.update(summary[field])
+    if len(by_worker) != 4:
+        raise ValueError("full prefill host capture requires all four physical workers")
+    return {**{field: dict(counter) for field, counter in totals.items()},
+            "joinedRequests": len({offer for offer, _, _ in linked}), "nvtxMarkers": 0,
+            "expectedRequestsWithoutJoinedLoad": None, "byWorker": by_worker}
+
+
 def attach_device_issues(profiles, anchors, linked, *, consumer_symbols=(), symbol_inventory=None,
                          graph_launch_stream_markers=False):
     device, coverage = collect_by_marker(profiles, {marker: timing[:3] for marker, timing in anchors.items()},
@@ -207,11 +233,15 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     attempts = {}
     coverage, placement = audit.correlate(groups, outcomes, endpoints, attempts=attempts)
     del groups
-    events = (row for worker, path in workers.items() for row in checked_events(path, hosts[worker], job_id, overlay))
     linked = []
     workspace_rows = []
     anchors = {} if profiles else None
-    _, native = join(events, attempts=attempts, linked_rows=linked, device_anchors=anchors, workspace_rows=workspace_rows)
+    worker_events = ((worker, checked_events(path, hosts[worker], job_id, overlay)) for worker, path in workers.items())
+    if planned.get("fullPrefillHostCapture") and not profiles:
+        native = join_full_prefill_workers(worker_events, attempts, linked, workspace_rows)
+    else:
+        events = (row for _, worker_rows in worker_events for row in worker_rows)
+        _, native = join(events, attempts=attempts, linked_rows=linked, device_anchors=anchors, workspace_rows=workspace_rows)
     workspace = ({"workspaceLeanVerdict": verify(lean, workspace_rows, kind="prefill-workspace")}
                  if workspace_rows else {})
     profiler = {}
