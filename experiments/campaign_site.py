@@ -1363,6 +1363,18 @@ def snapshot(state: Path) -> dict:
                                            f"prefill engine interval p90 {details['prefillGenerateNs']['p90Ns'] / 1e9:.3f} s"
                                            f"{probe_status}"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(glm_receipt)})
+        origin_receipt = "glm-c640-first-token-provenance.json"
+        origin = read(campaign_dashboard.RESULTS / origin_receipt)
+        origin_verdict = origin.get("archive", {}).get("leanVerdict", {})
+        if (origin_verdict.get("reason") == "no_joined_first_token_path" and
+                origin.get("engineSourceReplay", {}).get("attentionDpQueuesForFlush") is True):
+            checked = origin_verdict["details"]
+            hardware_checks.append({"title": "GLM-5.3 first-token handoff and release",
+                                    "status": (f"Pinned source replay carries prefill's token into decode and queues it for flush · "
+                                               f"{checked['joinedTokenPaths']:,}/{checked['offers']:,} archived token paths · "
+                                               "release gain unresolved"),
+                                    "state": "CHECKED", "collection": "Archive and pinned source fixture",
+                                    **recorded_receipt(origin_receipt)})
         if glm_probe.get("reason") == "prefill_pool_timing_checked":
             hardware_checks.append({"title": "GLM-5.3 prefill KV trace qualification",
                                     "status": "CPU fixture with pinned pool methods · live GLM trace pending",

@@ -56,7 +56,7 @@ def load_one(path):
         return json.loads(archive.read(archive.namelist()[0]))
 
 
-def clients(path):
+def clients(path, *, fields=None):
     outcomes = {}
     seen = set()
     phases = Counter()
@@ -64,6 +64,12 @@ def clients(path):
         for line in stream:
             row = json.loads(line)
             meta = row["metadata"]
+            if fields is not None:
+                fields["profileFields"].update(row)
+                fields["metadataFields"].update(meta)
+                fields["metricNames"].update(row["metrics"])
+                for metric in row["metrics"].values():
+                    fields["metricFields"].update(metric)
             key = meta["x_request_id"]
             phase = meta["benchmark_phase"]
             if not isinstance(key, str) or not key or key in seen or meta["was_cancelled"] or meta["context_overflow_skip"]:
@@ -87,7 +93,7 @@ def value(attrs, key):
     return next(iter(attrs.get(key, {}).values()), None)
 
 
-def traces(path, outcomes):
+def traces(path, outcomes, *, fields=None):
     groups = defaultdict(dict)
     span_counts = Counter()
     with path.open("rb") as stream:
@@ -100,6 +106,11 @@ def traces(path, outcomes):
                     for row in scope["spans"]:
                         name = row["name"]
                         span_counts[name] += 1
+                        if fields is not None:
+                            fields["spanAttributes"].update(a["key"] for a in row.get("attributes", ()))
+                            for event in row.get("events", ()):
+                                fields["eventAttributes"].update(a["key"] for a in event.get("attributes", ()))
+                                fields["eventNames"].add(event["name"].split(" for stream ", 1)[0])
                         if name not in ("http-request", "engine.generate", "request.dispatch", "worker.admission",
                                         "response.streaming.decode", "worker.operation.prefill", "handle_payload"):
                             continue
@@ -342,11 +353,11 @@ def prefill_cohorts(lean, rows, workers, tail_ns):
     return result
 
 
-def check(lean, payload, expected):
+def check(lean, payload, expected, *, command="check-serving-trace-tail"):
     with tempfile.TemporaryDirectory(prefix="dyno-glm-c640-") as directory:
         path = Path(directory) / "input.json"
         path.write_bytes(json_bytes(payload))
-        result = subprocess.run([str(lean), "check-serving-trace-tail", str(path)], text=True,
+        result = subprocess.run([str(lean), command, str(path)], text=True,
                                 capture_output=True, timeout=120)
     verdict = json.loads(result.stdout)
     if verdict.get("status") != expected or (result.returncode == 0) != (expected == "accepted"):

@@ -162,6 +162,23 @@ def checkServingTraceTail (input : Json) : Verdict :=
       else
         ⟨.accepted, "serving_trace_tail_checked", details, none⟩
 
+def checkServingFirstToken (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.FirstTokenOffer × Nat) := do
+    header input "serving-first-token"
+    return (← field input "offers", ← field input "targetNs")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (offers, cutoff) =>
+    if cutoff == 0 || offers.isEmpty || !(offers.all ServingTraceTail.FirstTokenOffer.valid) ||
+        (Std.HashSet.ofList (offers.map (·.offerId))).size != offers.length then
+      ⟨.rejected, "invalid_serving_first_token_evidence", [], none⟩
+    else
+      let details := ServingTraceTail.firstTokenReplay offers cutoff
+      if !(offers.any (·.transfer.isSome)) then
+        ⟨.inconclusive, "no_joined_first_token_path", details, none⟩
+      else
+        ⟨.accepted, "serving_first_token_replay_checked", details, none⟩
+
 def checkServingAdvanceScreen (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.AdvanceOffer × Nat × List Nat) := do
     header input "serving-advance-screen"

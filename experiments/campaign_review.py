@@ -94,7 +94,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-c640-prefill-attribution-qualification", "glm-c640-workspace-engagement", "glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
+    "serving": ("glm-c640-first-token-provenance", "glm-c640-prefill-attribution-qualification", "glm-c640-workspace-engagement", "glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
                 KVCR_CAPACITY, KVCR_LOADED, KVCR_BUDGET, KVCR_PROMOTION_TRACE, KVCR_OUTPUT_ISOLATION,
                 "kvcr-loaded-response-diagnostic", "kvcr-loaded-priming-diagnostic",
@@ -275,6 +275,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-affinity-peer-receipt-and-post-issue-control.json",
         "deepseek-affinity-stock-observer.json",
         "glm53-c640-serving-trace-tail.json",
+        "glm-c640-first-token-provenance.json",
         "glm-c640-workspace-engagement.json",
         "glm-c640-rubin-nsys-canary-275359.json",
         "glm-c640-rubin-graph-stream-canary-275456.json",
@@ -899,6 +900,9 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], workspaceBytesPerToken=record["workspaceBytesPerToken"],
                        inferredWorkspaceCap=record["inferredWorkspaceCap"], nativeWorkspaceReadback=record["nativeWorkspaceReadback"],
                        prefillStartupReadbacks=record["prefillStartupReadbacks"])
+    if record.get("kind") == "glm-c640-first-token-provenance":
+        summary.update(scope=record["measurementScope"], engineSourceReplay=record["engineSourceReplay"],
+                       archiveFirstTokenReplay=record["archive"]["leanVerdict"])
     if record.get("kind") == "glm-nixl-descriptor-drain-qualification":
         summary["scope"] = record["scope"]
         summary["transferDrainCases"] = {

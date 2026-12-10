@@ -47,6 +47,69 @@ private def percentile (p : Nat) (sorted : List Nat) : Option Nat :=
 private def p90 (values : List Nat) : Option Nat :=
   percentile 90 values.mergeSort
 
+/-- Clock bounds use a common origin at the client offer and include calibration error. -/
+structure TokenObservation where
+  offerId : String
+  attemptId : String
+  tokenId : Nat
+  position : Nat
+  earliestNs : Nat
+  latestNs : Nat
+  deriving FromJson
+
+structure FirstTokenPath where
+  committed : TokenObservation
+  handedOff : TokenObservation
+  imported : TokenObservation
+  emitted : TokenObservation
+  received : TokenObservation
+  fixedReleaseReadyLatestNs : Nat
+  deriving FromJson
+
+structure FirstTokenOffer where
+  offerId : String
+  clientTtftNs : Nat
+  decodeIntervalNs : Option Nat := none
+  transfer : Option FirstTokenPath := none
+  deriving FromJson
+
+private def FirstTokenPath.valid (path : FirstTokenPath) (offerId : String) (ttft : Nat) : Bool :=
+  let events := [path.committed, path.handedOff, path.imported, path.emitted, path.received]
+  !path.committed.attemptId.isEmpty &&
+    events.all (fun event => event.offerId == offerId && event.attemptId == path.committed.attemptId &&
+      event.tokenId == path.committed.tokenId && event.position == 0 && event.earliestNs ≤ event.latestNs) &&
+    (events.zip events.tail).all (fun (earlier, later) => earlier.latestNs ≤ later.earliestNs) &&
+    path.received.earliestNs ≤ ttft && ttft ≤ path.received.latestNs
+
+def FirstTokenOffer.valid (offer : FirstTokenOffer) : Bool :=
+  !offer.offerId.isEmpty && offer.clientTtftNs > 0 &&
+    offer.decodeIntervalNs.all (fun interval => 0 < interval && interval ≤ offer.clientTtftNs) &&
+    offer.transfer.all (fun path => offer.decodeIntervalNs.isSome && path.valid offer.offerId offer.clientTtftNs)
+
+private def FirstTokenOffer.modeledAdvance (offer : FirstTokenOffer) : Nat :=
+  (offer.transfer.map fun path =>
+    min (offer.decodeIntervalNs.getD 0)
+      (path.emitted.earliestNs - max path.imported.latestNs path.fixedReleaseReadyLatestNs)).getD 0
+
+/-- Emission can only be moved within the observed interval after import. -/
+theorem importedTokenAdvanceBound (emitted imported ready interval : Nat) :
+    min interval (emitted - max imported ready) ≤ emitted - imported := by omega
+
+def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) : List (String × Json) :=
+  let baseline := offers.map (·.clientTtftNs)
+  let joinedInterval := offers.map fun offer => offer.clientTtftNs - offer.decodeIntervalNs.getD 0
+  let afterImport := offers.map fun offer => offer.clientTtftNs - offer.modeledAdvance
+  [("offers", toJson offers.length),
+   ("joinedDecodeIntervals", toJson (offers.countP (·.decodeIntervalNs.isSome))),
+   ("joinedTokenPaths", toJson (offers.countP (·.transfer.isSome))),
+   ("offersWithModeledAdvance", toJson (offers.countP (fun offer => offer.modeledAdvance > 0))),
+   ("clientP90Ns", toJson (p90 baseline)),
+   ("p90RemovingJoinedDecodeIntervalsNs", toJson (p90 joinedInterval)),
+   ("p90ModelingEarlierEmissionAfterImportNs", toJson (p90 afterImport)),
+   ("targetNs", toJson cutoff),
+   ("afterImportCrossings", toJson (offers.countP (fun offer =>
+     offer.clientTtftNs > cutoff && offer.clientTtftNs - offer.modeledAdvance ≤ cutoff)))]
+
 /-- Removing an observed interval can save at most that interval, with all other times held fixed. -/
 theorem removable (ttft stage : Nat) : ttft - (ttft - stage) ≤ stage := by omega
 

@@ -1,0 +1,189 @@
+"""Audit first-token evidence in the archived c640 run and replay its pinned engine branch."""
+
+import argparse
+import ast
+from collections import defaultdict
+from contextlib import nullcontext
+from copy import deepcopy
+import json
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest.mock import Mock
+
+from dynosim.capture import json_bytes
+from . import audit_glm_c640 as audit
+from .check_glm_pair_witness import LEAN
+from .prepare_glm_c640_capture import BASELINE_SHA, read_baseline
+from .qualify_glm_c640_workspace import native_function
+from .stage_glm_prefill_trace import EXECUTOR, REVISION, SOURCES
+
+
+CHECK = "check-serving-first-token"
+TARGET_NS = 8_110_000_000
+RESULT_SHA = "64d4636b914ade9bf04179125046b4628bfa391160112e59e61a01b859f87257"
+REFERENCE = Path(__file__).with_name("results") / "glm53-c640-serving-trace-tail.json"
+
+
+def source_replay(source, draft_width):
+    executor = source / "py_executor.py"
+    result = source / "result.py"
+    digests = {path.name: audit.sha256(path) for path in (executor, result)}
+    if digests != {executor.name: SOURCES[EXECUTOR], result.name: RESULT_SHA}:
+        raise ValueError("first-token replay requires the pinned executor and result sources")
+
+    method = next(node for node in ast.walk(ast.parse(result.read_bytes()))
+                  if isinstance(node, ast.FunctionDef) and node.name == "_handle_response")
+    handoff = next(node for node in ast.walk(method) if isinstance(node, ast.If)
+                   and ast.unparse(node.test) == "context_phase_params is not None")
+    copy_handoff = compile(ast.Module(body=[handoff], type_ignores=[]), result, "exec")
+    committed = 9329
+    context = NS(first_gen_tokens=[committed], draft_tokens=[51, 52], req_id=8, opaque_state=b"fixture",
+                 ctx_dp_rank=0, disagg_info_endpoint="fixture")
+
+    def make_handoff(remote_tail_start):
+        sink = NS(disaggregated_params=None)
+        exec(copy_handoff, {"dataclasses": NS(replace=lambda old, **fields: NS(**(vars(old) | fields))),
+                            "DisaggregatedParams": NS, "context_phase_params": context, "self": sink,
+                            "response_result": NS(remote_tail_start=remote_tail_start)})
+        return sink._disaggregated_params
+
+    metadata = make_handoff(None)
+    remote_tail = make_handoff(8192)
+    if metadata.first_gen_tokens != [committed] or remote_tail.first_gen_tokens or remote_tail.draft_tokens:
+        raise ValueError("the pinned context handoff disagrees with the first-token fixture")
+
+    import_token = native_function(executor, "_import_first_gen_tokens", {"LlmRequest": object})
+    pending = []
+    enqueue = Mock()
+    request = NS(py_request_id=27, py_batch_idx=None, py_beam_width=1, context_phase_params=metadata)
+    imported_tokens = []
+    request.add_new_token = lambda token, beam: imported_tokens.append((token, beam))
+    prepare = native_function(executor, "_prepare_disagg_gen_transmission_complete", {
+        "ScheduledRequests": NS, "ResourceManagerType": NS(SEQ_SLOT_MANAGER="seq", KV_CACHE_MANAGER="kv"),
+        "_rebuild_disagg_imported_cache": Mock(), "_import_first_gen_tokens": import_token,
+        "disagg_diagnostics": NS(DISAGG_TRANSFER_DIAGNOSTICS_ENABLED=False, suppress_diagnostic_errors=nullcontext),
+    }, "PyExecutor")
+    emit = native_function(executor, "_handle_first_token_response", {
+        "logger": Mock(), "prepare_response": lambda req, **_: [token for token, _ in imported_tokens],
+    }, "PyExecutor")
+    disagg = NS(completed_gen_receives=lambda _: [], try_finish_gen_receive=Mock(return_value=False))
+    fixture = NS(disagg=disagg, resource_manager=NS(resource_managers={"seq": Mock()}), _setup_sampler_step=Mock(),
+                 enable_spec_decode=True, model_engine=NS(max_total_draft_tokens=draft_width), draft_model_engine=None,
+                 _update_sampler_state_for_disagg_gen_request=Mock(return_value=True),
+                 _maybe_prepend_logprobs_and_logits=Mock(), enable_attention_dp=True, dist=NS(world_size=32),
+                 _pending_transfer_responses=pending, _enqueue_responses=enqueue, _has_prepended_logits=Mock())
+    scheduled = NS(generation_requests=[request])
+    prepare(fixture, scheduled)
+    disagg.try_finish_gen_receive.assert_not_called()
+    disagg.completed_gen_receives = lambda _: [request]
+    prepare(fixture, scheduled)
+    disagg.try_finish_gen_receive.assert_called_once_with(request)
+    if imported_tokens:
+        raise ValueError("decode imported a token before the receive could finish")
+    disagg.try_finish_gen_receive.return_value = True
+    fixture._update_sampler_state_for_disagg_gen_request.return_value = False
+    prepare(fixture, scheduled)
+    if imported_tokens:
+        raise ValueError("decode imported a token after sampler state rejected it")
+    fixture._update_sampler_state_for_disagg_gen_request.return_value = True
+    prepare(fixture, scheduled)
+    emit(fixture, scheduled, ride_transfer_flush=True)
+    enqueue.assert_not_called()
+    if imported_tokens != [(committed, 0)] or pending != [(27, [committed])] or len(request.py_draft_tokens) != draft_width:
+        raise ValueError("the pinned executor changed the token or emitted through an unexpected path")
+    request.py_batch_idx = 0  # The first decode step ran in an earlier overlap-loop pass.
+    emit(fixture, scheduled, ride_transfer_flush=True)
+    if len(pending) != 1:
+        raise ValueError("a later scheduled iteration enqueued the first token again")
+    return {"sourceSha256": digests, "completedReceiveRequired": True, "samplerStateAcceptanceRequired": True,
+            "remoteTailClearsContextTokens": True, "contextToken": committed, "attentionDpQueuesForFlush": True,
+            "oneResponseQueuedAcrossBothIterations": True, "mtpDraftWidth": draft_width}
+
+
+def verify_replay(lean):
+    def event(earliest, latest):
+        return dict(offerId="offer", attemptId="attempt", tokenId=9329, position=0,
+                    earliestNs=earliest, latestNs=latest)
+
+    path = dict(committed=event(10, 14), handedOff=event(19, 21), imported=event(50, 58),
+                emitted=event(93, 97), received=event(99, 101), fixedReleaseReadyLatestNs=70)
+    row = dict(offerId="offer", clientTtftNs=100, decodeIntervalNs=65, transfer=path)
+    payload = dict(schemaVersion=1, kind="serving-first-token", targetNs=80, offers=[row])
+    verdict = audit.check(lean, payload, "accepted", command=CHECK)
+    details = verdict["details"]
+    if (details["p90ModelingEarlierEmissionAfterImportNs"], details["afterImportCrossings"]) != (77, 1):
+        raise ValueError("replay ignored the independent readiness floor or clock uncertainty")
+    controls = {}
+    for name, stage, field, value in (
+            ("differentToken", "received", "tokenId", 64),
+            ("differentAttempt", "handedOff", "attemptId", "stale-attempt"),
+            ("differentOffer", "imported", "offerId", "different"),
+            ("overlappingClockBounds", "imported", "earliestNs", 20),
+            ("laterToken", "emitted", "position", 1),
+            ("unboundClientTtft", "received", "latestNs", 99)):
+        changed = deepcopy(row)
+        changed["transfer"][stage][field] = value
+        controls[name] = audit.check(lean, {**payload, "offers": [changed]}, "rejected", command=CHECK)["reason"]
+    unobserved = {**row, "offerId": "unobserved", "transfer": None}
+    partial = audit.check(lean, {**payload, "offers": [row, unobserved]}, "accepted", command=CHECK)["details"]
+    if partial["p90ModelingEarlierEmissionAfterImportNs"] != 100 or partial["offersWithModeledAdvance"] != 1:
+        raise ValueError("replay assigned a reduction to an unobserved path")
+    controls["duplicateOffer"] = audit.check(lean, {**payload, "offers": [row, row]}, "rejected", command=CHECK)["reason"]
+    return {"leanVerdict": verdict, "rejectionControls": controls, "unobservedOfferRetained": True}
+
+
+def archive_replay(archive, lean, reference):
+    paths = {name: archive / location for name, location in {
+        "job": "job.zip", "benchmark": "bmk.zip", "client": "client.zip", "trace": "extracted/otel/traces.jsonl",
+    }.items()}
+    hashes = {name: audit.sha256(path) for name, path in paths.items()}
+    if any(digest != reference["inputSha256"][name] for name, digest in hashes.items()):
+        raise ValueError("client, job, benchmark or trace differs from the pinned c640 archive")
+    job = audit.load_one(paths["job"])
+    if (job["versions"]["inferencex_sha"], job["image"], job["recipe_fingerprint"]) != (
+            reference["runSourceRevision"], reference["image"], reference["recipeFingerprint"]):
+        raise ValueError("c640 job identity differs from the checked archive")
+    fields = defaultdict(set)
+    outcomes, phases = audit.clients(paths["client"], fields=fields)
+    groups, spans = audit.traces(paths["trace"], outcomes, fields=fields)
+    coverage, _ = audit.correlate(groups, outcomes, {})
+    del groups
+    if coverage != reference["clientJoinCoverage"] or spans != reference["traceSpanCounts"]:
+        raise ValueError("first-token replay did not preserve the original archive join")
+    rows = [{"offerId": offer_id, "clientTtftNs": row["clientTtftNs"],
+             "decodeIntervalNs": row["stages"]["decodeGenerateNs"] if row["stages"] is not None else None}
+            for offer_id, row in outcomes.items()]
+    verdict = audit.check(lean, dict(schemaVersion=1, kind="serving-first-token", targetNs=TARGET_NS, offers=rows),
+                          "inconclusive", command=CHECK)
+    details = verdict["details"]
+    known = reference["leanVerdict"]["details"]
+    if (details["offers"], details["clientP90Ns"], details["p90RemovingJoinedDecodeIntervalsNs"], phases["warmup"]) != (
+            known["profiledRequests"], known["clientP90Ns"], known["p90WithoutDecodeGenerateNs"], reference["warmupRequests"]):
+        raise ValueError("first-token replay did not reproduce the archived p90 and hypothetical interval removal")
+    return {"slurmJobId": reference["slurmJobId"], "runSourceRevision": reference["runSourceRevision"],
+            "image": reference["image"], "recipeFingerprint": reference["recipeFingerprint"], "configSha256": BASELINE_SHA,
+            "archiveInputSha256": hashes, "clientRecordsByPhase": dict(phases), "traceSpanCounts": dict(spans),
+            "observedFields": {key: sorted(values) for key, values in fields.items()}, "leanVerdict": verdict}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--lean", type=Path, default=LEAN)
+    args = parser.parse_args()
+    baseline = read_baseline(args.archive / "extracted/config.yaml")
+    spec = baseline["roles"]["decode"]["args"]["speculative_config"]
+    if spec["decoding_type"] != "MTP":
+        raise ValueError("the first-token fixture must use the archived MTP setting")
+    report = {"schemaVersion": 1, "kind": "glm-c640-first-token-provenance", "engineRevision": REVISION,
+              "engineSourceReplay": source_replay(args.archive / "source", spec["max_draft_len"]),
+              "syntheticClockControls": verify_replay(args.lean),
+              "archive": archive_replay(args.archive, args.lean, json.loads(REFERENCE.read_bytes())),
+              "measurementScope": "Pinned source with mocked scheduling and queue boundaries, plus native archived timing. "
+                                  "No joined token identities or measured release gain."}
+    args.output.write_bytes(json_bytes(report))
+
+
+if __name__ == "__main__":
+    main()
