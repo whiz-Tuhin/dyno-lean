@@ -150,7 +150,23 @@ theorem importedTokenAdvanceBound (emitted imported ready interval : Nat) :
 theorem firstOutputReconstructed {firstContent firstOutput : Nat} (ordered : firstContent ≤ firstOutput) :
     firstContent + (firstOutput - firstContent) = firstOutput := by omega
 
-def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) : List (String × Json) :=
+/-- Required reductions are exactly the gaps to the target among initially late offers. -/
+theorem cappedAdvanceCrossesTarget {ttft target cap interval : Nat} (late : target < ttft) :
+    ttft - min cap interval ≤ target ↔ ttft - target ≤ cap ∧ ttft - target ≤ interval := by omega
+
+private def cappedAdvanceBudget (rows : List (Nat × Nat)) (target required : Nat) (caps : List Nat) : Json :=
+  let gaps := (rows.filterMap fun (ttft, budget) =>
+    let needed := ttft - target
+    if 0 < needed && needed ≤ budget then some needed else none).mergeSort
+  let minimumCap := if required == 0 then some 0 else gaps[required - 1]?
+  let sweep := caps.map fun cap =>
+    let projected := rows.map fun (ttft, budget) => ttft - min cap budget
+    Json.mkObj [("capNs", toJson cap), ("additionalCrossings", toJson (gaps.countP (· ≤ cap))),
+      ("optimisticP90Ns", toJson (p90 projected))]
+  Json.mkObj [("maximumAdditionalCrossings", toJson gaps.length), ("minimumCapForTargetNs", toJson minimumCap),
+    ("caps", toJson sweep)]
+
+def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) (caps : List Nat := []) : List (String × Json) :=
   let baseline := offers.map (·.clientTtftNs)
   let joinedInterval := offers.map fun offer => offer.clientTtftNs - offer.decodeIntervalNs.getD 0
   let afterImport := offers.map fun offer => offer.clientTtftNs - offer.modeledAdvance
@@ -170,7 +186,13 @@ def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) : List (Stri
     [("offersWithFirstOutput", toJson outputTimes.length),
      ("offersWithLaterFirstOutput", toJson (outputDelays.countP (· > 0))),
      ("recordedFirstOutputP90Ns", toJson (p90 outputTimes)),
-     ("firstOutputDelayP90Ns", toJson (p90 outputDelays))])
+     ("firstOutputDelayP90Ns", toJson (p90 outputDelays))]) ++
+  (if caps.isEmpty then [] else
+    let baselineAtTarget := baseline.countP (· ≤ cutoff)
+    let needed := (90 * baseline.length + 99) / 100 - baselineAtTarget
+    let budgets := offers.map fun offer => (offer.clientTtftNs, offer.decodeIntervalNs.getD 0)
+    [("decodeAdvanceBudget", Json.mkObj [("baselineAtOrBelowTarget", toJson baselineAtTarget),
+      ("additionalCrossingsRequired", toJson needed), ("joinedDecode", cappedAdvanceBudget budgets cutoff needed caps)])])
 
 /-- Removing an observed interval can save at most that interval, with all other times held fixed. -/
 theorem removable (ttft stage : Nat) : ttft - (ttft - stage) ≤ stage := by omega
@@ -329,16 +351,7 @@ def directAdvanceScreen (offers : List AdvanceOffer) (target : Nat) (caps : List
   let baselineAtTarget := offers.countP (fun offer => offer.clientTtftNs ≤ target)
   let missing := required - baselineAtTarget
   let screen (budget : AdvanceOffer → Nat) :=
-    let gaps := (offers.filterMap fun offer =>
-      let need := offer.clientTtftNs - target
-      if 0 < need && need ≤ budget offer then some need else none).mergeSort
-    let minimumCap := if missing == 0 then some 0 else gaps[missing - 1]?
-    let sweep := caps.map fun cap =>
-      let projected := offers.map fun offer => offer.clientTtftNs - min cap (budget offer)
-      Json.mkObj [("capNs", toJson cap), ("additionalCrossings", toJson (gaps.countP (· ≤ cap))),
-        ("optimisticP90Ns", toJson (p90 projected))]
-    Json.mkObj [("maximumAdditionalCrossings", toJson gaps.length), ("minimumCapForTargetNs", toJson minimumCap),
-      ("caps", toJson sweep)]
+    cappedAdvanceBudget (offers.map fun offer => (offer.clientTtftNs, budget offer)) target missing caps
   Json.mkObj [("targetNs", toJson target), ("offers", toJson offers.length),
     ("baselineP90Ns", toJson (p90 (offers.map (·.clientTtftNs)))),
     ("baselineAtOrBelowTarget", toJson baselineAtTarget), ("additionalCrossingsRequired", toJson missing),

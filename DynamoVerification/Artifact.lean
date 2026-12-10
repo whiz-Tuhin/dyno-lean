@@ -191,17 +191,19 @@ def checkServingFirstTokenChain (input : Json) : Verdict :=
       ⟨.accepted, "serving_first_token_chain_checked", ServingTraceTail.firstTokenChainSummary rows, none⟩
 
 def checkServingFirstToken (input : Json) : Verdict :=
-  let decoded : Except String (List ServingTraceTail.FirstTokenOffer × Nat) := do
+  let decoded : Except String (List ServingTraceTail.FirstTokenOffer × Nat × Option (List Nat)) := do
     header input "serving-first-token"
-    return (← field input "offers", ← field input "targetNs")
+    return (← field input "offers", ← field input "targetNs", ← optionalField input "decodeAdvanceCapsNs")
   match decoded with
   | .error message => invalidInput message
-  | .ok (offers, cutoff) =>
+  | .ok (offers, cutoff, advanceCaps) =>
+    let caps := advanceCaps.getD []
     if cutoff == 0 || offers.isEmpty || !(offers.all ServingTraceTail.FirstTokenOffer.valid) ||
+        caps.length > 16 || !caps.Nodup || !(caps.all (· > 0)) ||
         (Std.HashSet.ofList (offers.map (·.offerId))).size != offers.length then
       ⟨.rejected, "invalid_serving_first_token_evidence", [], none⟩
     else
-      let details := ServingTraceTail.firstTokenReplay offers cutoff
+      let details := ServingTraceTail.firstTokenReplay offers cutoff caps
       if !(offers.any (·.transfer.isSome)) then
         ⟨.inconclusive, "no_joined_first_token_path", details, none⟩
       else

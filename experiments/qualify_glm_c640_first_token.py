@@ -127,6 +127,16 @@ def verify_replay(lean):
     partial = audit.check(lean, {**payload, "offers": [row, unobserved]}, "accepted", command=CHECK)["details"]
     if partial["p90ModelingEarlierEmissionAfterImportNs"] != 100 or partial["offersWithModeledAdvance"] != 1:
         raise ValueError("replay assigned a reduction to an unobserved path")
+    screen_payload = {**payload, "decodeAdvanceCapsNs": [19, 20, 40], "offers": [row, {
+        **unobserved, "clientTtftNs": 82, "decodeIntervalNs": None,
+    }]}
+    budget = audit.check(lean, screen_payload, "accepted", command=CHECK)["details"]["decodeAdvanceBudget"]
+    if (budget["additionalCrossingsRequired"] != 2 or budget["joinedDecode"]["minimumCapForTargetNs"] is not None
+            or [cap["additionalCrossings"] for cap in budget["joinedDecode"]["caps"]] != [0, 1, 1]):
+        raise ValueError("capped screen mishandled an exact crossing or an unjoined late offer")
+    single = audit.check(lean, {**screen_payload, "offers": [row]}, "accepted", command=CHECK)["details"]["decodeAdvanceBudget"]
+    if single["joinedDecode"]["minimumCapForTargetNs"] != 20:
+        raise ValueError("capped screen misidentified the threshold for a crossing")
     controls["duplicateOffer"] = audit.check(lean, {**payload, "offers": [row, row]}, "rejected", command=CHECK)["reason"]
     controls["outputPrecedesFirstContent"] = audit.check(
         lean, {**payload, "offers": [{**row, "clientTtfoNs": 99}]}, "rejected", command=CHECK)["reason"]
@@ -161,13 +171,25 @@ def archive_replay(archive, lean, reference):
              "clientTtfoNs": row.get("clientTtfoNs"),
              "decodeIntervalNs": row["stages"]["decodeGenerateNs"] if row["stages"] is not None else None}
             for offer_id, row in outcomes.items()]
-    verdict = audit.check(lean, dict(schemaVersion=1, kind="serving-first-token", targetNs=TARGET_NS, offers=rows),
+    caps = [50_000_000, 100_000_000, 250_000_000, 500_000_000, 750_000_000, 1_000_000_000, 2_000_000_000]
+    verdict = audit.check(lean, dict(schemaVersion=1, kind="serving-first-token", targetNs=TARGET_NS, offers=rows,
+                                    decodeAdvanceCapsNs=caps),
                           "inconclusive", command=CHECK)
     details = verdict["details"]
     known = reference["leanVerdict"]["details"]
     if (details["offers"], details["clientP90Ns"], details["p90RemovingJoinedDecodeIntervalsNs"], phases["warmup"]) != (
             known["profiledRequests"], known["clientP90Ns"], known["p90WithoutDecodeGenerateNs"], reference["warmupRequests"]):
         raise ValueError("first-token replay did not reproduce the archived p90 and hypothetical interval removal")
+    baseline_at_target = sum(row["clientTtftNs"] <= TARGET_NS for row in rows)
+    required = max(0, (90 * len(rows) + 99) // 100 - baseline_at_target)
+    gaps = sorted(row["clientTtftNs"] - TARGET_NS for row in rows
+                  if 0 < row["clientTtftNs"] - TARGET_NS <= (row["decodeIntervalNs"] or 0))
+    budget = details["decodeAdvanceBudget"]
+    minimum = 0 if required == 0 else gaps[required - 1] if len(gaps) >= required else None
+    if (budget["baselineAtOrBelowTarget"], budget["additionalCrossingsRequired"],
+            budget["joinedDecode"]["maximumAdditionalCrossings"], budget["joinedDecode"]["minimumCapForTargetNs"]) != (
+            baseline_at_target, required, len(gaps), minimum):
+        raise ValueError("Lean and the independent archived-offer calculation disagree on the target budget")
     return {"slurmJobId": reference["slurmJobId"], "runSourceRevision": reference["runSourceRevision"],
             "image": reference["image"], "recipeFingerprint": reference["recipeFingerprint"], "configSha256": BASELINE_SHA,
             "archiveInputSha256": hashes, "clientRecordsByPhase": dict(phases), "traceSpanCounts": dict(spans),

@@ -17,6 +17,51 @@
       "details": {
         "afterImportCrossings": 0,
         "clientP90Ns": 8816054768,
+        "decodeAdvanceBudget": {
+          "additionalCrossingsRequired": 916,
+          "baselineAtOrBelowTarget": 82129,
+          "joinedDecode": {
+            "caps": [
+              {
+                "additionalCrossings": 69,
+                "capNs": 50000000,
+                "optimisticP90Ns": 8766054768
+              },
+              {
+                "additionalCrossings": 129,
+                "capNs": 100000000,
+                "optimisticP90Ns": 8720841475
+              },
+              {
+                "additionalCrossings": 241,
+                "capNs": 250000000,
+                "optimisticP90Ns": 8638142879
+              },
+              {
+                "additionalCrossings": 363,
+                "capNs": 500000000,
+                "optimisticP90Ns": 8548743614
+              },
+              {
+                "additionalCrossings": 460,
+                "capNs": 750000000,
+                "optimisticP90Ns": 8461525397
+              },
+              {
+                "additionalCrossings": 545,
+                "capNs": 1000000000,
+                "optimisticP90Ns": 8389166016
+              },
+              {
+                "additionalCrossings": 800,
+                "capNs": 2000000000,
+                "optimisticP90Ns": 8200083497
+              }
+            ],
+            "maximumAdditionalCrossings": 1171,
+            "minimumCapForTargetNs": 2661002339
+          }
+        },
         "firstOutputDelayP90Ns": 0,
         "joinedDecodeIntervals": 92178,
         "joinedTokenPaths": 0,

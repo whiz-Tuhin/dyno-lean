@@ -1378,6 +1378,16 @@ def snapshot(state: Path) -> dict:
                                                "release gain unresolved"),
                                     "state": "CHECKED", "collection": "Archive and pinned source fixture",
                                     **recorded_receipt(origin_receipt)})
+            if budget := checked.get("decodeAdvanceBudget"):
+                decode = budget["joinedDecode"]
+                minimum = decode["minimumCapForTargetNs"]
+                result = (f"minimum shared advance cap {minimum / 1e6:.1f} ms"
+                          if minimum is not None else "even full joined intervals miss the target")
+                hardware_checks.append({"title": "GLM-5.3 decode release sensitivity",
+                                        "status": (f"{budget['additionalCrossingsRequired']:,} more requests must cross the "
+                                                   f"{checked['targetNs'] / 1e9:.3f} s target · {result}"),
+                                        "state": "CHECKED", "collection": "Optimistic replay of archived client requests",
+                                        **recorded_receipt(origin_receipt)})
         first_token_tap = "glm-c640-first-token-tap-qualification.json"
         tap = read(campaign_dashboard.RESULTS / first_token_tap).get("firstTokenTapFixture", {})
         if tap.get("stockChunksPreserved") is True and tap.get("differentClockRejected") is True:
