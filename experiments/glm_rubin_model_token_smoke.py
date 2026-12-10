@@ -116,7 +116,7 @@ def start_collector(stack, stage, output, env, port):
 
 
 def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=None, receive_stages=False,
-        idle_batch_mode=None, handoff_phases=False):
+        idle_batch_mode=None, handoff_phases=False, early_receive_mode=None):
     job = os.environ["SLURM_JOB_ID"]
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected a Slurm allocation")
@@ -156,6 +156,8 @@ def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=No
             role_env = {**engine_env, "CUDA_VISIBLE_DEVICES": gpus}
             if role == "decode" and handoff_phases:
                 role_env["DYNO_LEAN_GLM_HANDOFF_PHASES"] = "1"
+            if role == "decode" and early_receive_mode is not None:
+                role_env["DYNO_LEAN_GLM_EARLY_RECEIVE_MODE"] = str(early_receive_mode)
             if role == "decode" and idle_batch_mode is not None:
                 role_env["DYNO_LEAN_GLM_IDLE_BATCH_MODE"] = str(idle_batch_mode)
             children.append(stack.enter_context(process(engine, role_env, output / f"{role}-engine.log")))

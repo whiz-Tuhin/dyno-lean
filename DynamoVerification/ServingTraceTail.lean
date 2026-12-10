@@ -62,11 +62,13 @@ structure BeforeReceivePost where
   admittedNs : Nat
   releasedNs : Nat
   peerOpenNs : Nat
+  earlyFenceNs : Option Nat := none
   deriving FromJson
 
 def BeforeReceivePost.valid (row : BeforeReceivePost) (received posted : Nat) : Bool :=
   received ≤ row.activatedNs && row.activatedNs ≤ row.admittedNs &&
-    row.admittedNs ≤ row.releasedNs && row.releasedNs ≤ row.peerOpenNs && row.peerOpenNs ≤ posted
+    row.admittedNs ≤ row.releasedNs && row.releasedNs ≤ row.peerOpenNs && row.peerOpenNs ≤ posted &&
+    row.earlyFenceNs.all (fun ready => row.admittedNs ≤ ready && ready ≤ row.releasedNs)
 
 structure ReceiveStages where
   postedNs : Nat
@@ -135,6 +137,7 @@ def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json)
   let observedLocalReady := observed.filterMap fun (_, stage) => stage.localReadyNs.map fun ready => (stage, ready)
   let observedBeforePost := observed.filterMap fun (row, stage) =>
     stage.beforePost.map fun phases => (row, stage, phases)
+  let earlyFences := observedBeforePost.filterMap fun (row, _, phases) => phases.earlyFenceNs.map fun _ => row.offerId
   [("joinedOffers", toJson rows.length),
    ("prefillResultToHandoffP90Ns", toJson (p90 (rows.map fun r => r.prefillHandoffNs - r.prefillResultNs))),
    ("decodeReceiveToImportP90Ns", toJson (p90 (rows.map fun r => r.decodeImportNs - r.decodeReceiveNs))),
@@ -158,7 +161,7 @@ def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json)
       [("localReadyStageOffers", toJson observedLocalReady.length),
        ("postToLocalReadyP90Ns", toJson (p90 (observedLocalReady.map fun (s, ready) => ready - s.postedNs))),
        ("localReadyToSuccessfulWaitP90Ns", toJson (p90 (observedLocalReady.map fun (s, ready) => s.localCompleteNs - ready)))]) ++
-    if observedBeforePost.isEmpty then [] else
+    (if observedBeforePost.isEmpty then [] else
       [("beforePostOffers", toJson observedBeforePost.length),
        ("beforePostIntervalsNs", toJson (observedBeforePost.map fun (row, stage, phases) => Json.mkObj [
          ("offerId", toJson row.offerId),
@@ -166,7 +169,8 @@ def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json)
          ("activationToAdmission", toJson (phases.admittedNs - phases.activatedNs)),
          ("admissionToRelease", toJson (phases.releasedNs - phases.admittedNs)),
          ("releaseToPeerOpen", toJson (phases.peerOpenNs - phases.releasedNs)),
-         ("peerOpenToPost", toJson (stage.postedNs - phases.peerOpenNs))]))]
+         ("peerOpenToPost", toJson (stage.postedNs - phases.peerOpenNs))]))]) ++
+    if earlyFences.isEmpty then [] else [("earlyFenceOfferIds", toJson earlyFences)]
 
 structure IdleBatchArm where
   firstTokenP90Ns : Nat
@@ -196,6 +200,39 @@ def idleBatchPlanValid (pairs : List IdleBatchPair) : Bool :=
     (pairs.zipIdx).all fun (pair, position) =>
       pair.stock.valid && pair.idle4.valid && pair.order ==
         if position % 2 == 0 then ["stock", "idle4"] else ["idle4", "stock"]
+
+structure EarlyReceiveTrialArm where
+  firstTokenP90Ns : Nat
+  responseP90Ns : Nat
+  admissionToReleaseP90Ns : Nat
+  checkedEarlyFences : Nat
+  pendingBeforeForward : Nat
+  deriving FromJson
+
+def EarlyReceiveTrialArm.valid (row : EarlyReceiveTrialArm) : Bool :=
+  row.firstTokenP90Ns > 0 && row.firstTokenP90Ns ≤ row.responseP90Ns &&
+    row.checkedEarlyFences ≤ row.pendingBeforeForward && row.pendingBeforeForward ≤ 4
+
+structure EarlyReceiveTrialPair where
+  load : String
+  order : List String
+  stock : EarlyReceiveTrialArm
+  early : EarlyReceiveTrialArm
+  deriving FromJson
+
+def EarlyReceiveTrialPair.passes (pair : EarlyReceiveTrialPair) : Bool :=
+  pair.early.responseP90Ns ≤ pair.stock.responseP90Ns + 15000000 &&
+    if pair.load == "burst" then
+      pair.early.checkedEarlyFences > 0 &&
+      pair.early.admissionToReleaseP90Ns + 25000000 ≤ pair.stock.admissionToReleaseP90Ns &&
+      pair.early.firstTokenP90Ns + 25000000 ≤ pair.stock.firstTokenP90Ns
+    else pair.early.firstTokenP90Ns ≤ pair.stock.firstTokenP90Ns + 10000000
+
+def earlyReceiveTrialPlanValid (pairs : List EarlyReceiveTrialPair) : Bool :=
+  pairs.map (·.load) == ["serial", "burst", "burst", "serial", "burst", "serial", "serial", "burst"] &&
+    (pairs.zipIdx).all fun (pair, position) =>
+      pair.stock.valid && pair.early.valid && pair.stock.checkedEarlyFences == 0 && pair.order ==
+        if position % 2 == 0 then ["stock", "early"] else ["early", "stock"]
 
 /-- Clock bounds use a common origin at the client offer and include calibration error. -/
 structure TokenObservation where

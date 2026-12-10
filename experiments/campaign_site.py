@@ -45,6 +45,7 @@ from .collect_glm_rubin_base import (
     ENGINE_TRACKER as GLM_RUBIN_RELEASE_ENGINE, TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
 )
 from .collect_glm_frontend_arm64 import (
+    EARLY_RECEIVE_TRACKER as GLM_RUBIN_EARLY_RECEIVE,
     HANDOFF_LOAD_TRACKER as GLM_RUBIN_HANDOFF_LOAD, HANDOFF_STAGES_TRACKER as GLM_RUBIN_HANDOFF_STAGES,
     HANDOFF_PHASES_TRACKER as GLM_RUBIN_HANDOFF_PHASES,
     IDLE_BATCH_TRACKER as GLM_RUBIN_IDLE_BATCH,
@@ -1735,6 +1736,25 @@ def snapshot(state: Path) -> dict:
                      f"{max(serial_changes):+.1f} and {max(response_changes):+.1f} ms")
         hardware_checks.append({**batch, "title": "Rhea GLM idle intake batching", "collection": tracker["collection"],
                                 "status": label, **recorded_receipt(f"{GLM_RUBIN_IDLE_BATCH}-{job_id}.json")})
+    if early := cluster_job(state, f"{GLM_RUBIN_EARLY_RECEIVE}.json"):
+        job_id = early["jobId"]
+        tracker = read(state / f"{GLM_RUBIN_EARLY_RECEIVE}.json")
+        path = state / GLM_RUBIN_EARLY_RECEIVE / job_id / "result.json"
+        label = f"Slurm {job_id} {early['state'].lower()} · stock and ready-only KV receive before forward"
+        if (tracker["collection"] == "checked" and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == tracker.get("resultSha256")):
+            receipt = read(path)
+            label = receipt["status"].replace("_", " ")
+            if pairs := receipt["pairs"]:
+                bursts = [pair for pair in pairs if pair["load"] == "burst"]
+                savings = [(row["stock"]["firstTokenP90Ns"] - row["early"]["firstTokenP90Ns"]) / 1e6 for row in bursts]
+                pending = sum(row["early"]["pendingBeforeForward"] for row in bursts)
+                fences = sum(row["early"]["checkedEarlyFences"] for row in bursts)
+                label += (f" · {fences}/{pending} pending burst receives passed their fence before forward"
+                          f" · burst first-token p90 savings {min(savings):+.1f} to {max(savings):+.1f} ms")
+        hardware_checks.append({**early, "title": "Rhea GLM ready-only receive before forward",
+                                "collection": tracker["collection"], "status": label,
+                                **recorded_receipt(f"{GLM_RUBIN_EARLY_RECEIVE}-{job_id}.json")})
     loaded_packet = "glm-c640-first-token-sidecar-packet.json"
     recipe = read(campaign_dashboard.RESULTS / loaded_packet)
     if recipe.get("status") == "recipe_schema_checked":
@@ -3737,6 +3757,8 @@ def main() -> None:
             collectors += (("GLM warmed receive stages", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_STAGES)),)
         if (args.state / f"{GLM_RUBIN_HANDOFF_PHASES}.json").is_file():
             collectors += (("GLM timings before KV fetch", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_PHASES)),)
+        if (args.state / f"{GLM_RUBIN_EARLY_RECEIVE}.json").is_file():
+            collectors += (("GLM ready-only receives before forward", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_EARLY_RECEIVE)),)
         if (args.state / f"{GLM_RUBIN_IDLE_BATCH}.json").is_file():
             collectors += (("GLM idle intake batching", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_IDLE_BATCH)),)
         if (args.state / f"{GLM_OPENENGINE_ARM64}.json").is_file():

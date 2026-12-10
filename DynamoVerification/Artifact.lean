@@ -228,6 +228,24 @@ def checkIdleBatchTrial (input : Json) : Verdict :=
       if passes.all id then ⟨.accepted, "idle_batch_thresholds_met", details, none⟩
       else ⟨.rejected, "idle_batch_thresholds_missed", details, none⟩
 
+def checkEarlyReceiveTrial (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.EarlyReceiveTrialPair) := do
+    header input "glm-early-receive-trial"
+    field input "pairs"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok pairs =>
+    if !ServingTraceTail.earlyReceiveTrialPlanValid pairs then
+      ⟨.rejected, "invalid_early_receive_plan", [], none⟩
+    else
+      let passes := pairs.map (·.passes)
+      let fenced := pairs.filter (·.load == "burst") |>.map (·.early.checkedEarlyFences)
+      let details := [("pairPasses", toJson passes), ("passingPairs", toJson (passes.countP id)),
+                      ("earlyFencesPerBurst", toJson fenced)]
+      if passes.all id then ⟨.accepted, "early_receive_thresholds_met", details, none⟩
+      else if fenced.all (· == 0) then ⟨.inconclusive, "no_early_receive_engagement", details, none⟩
+      else ⟨.rejected, "early_receive_thresholds_missed", details, none⟩
+
 def checkServingAdvanceScreen (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.AdvanceOffer × Nat × List Nat) := do
     header input "serving-advance-screen"

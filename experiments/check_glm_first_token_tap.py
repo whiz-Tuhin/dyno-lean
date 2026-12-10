@@ -18,6 +18,7 @@ RECEIVE_STAGES = {"firstTokenReceivePosted": "postedNs", "firstTokenLocalComplet
 RECEIVE_LOCAL_READY = "firstTokenLocalReady"
 BEFORE_POST = {"firstTokenGenActivated": "activatedNs", "firstTokenGenAdmitted": "admittedNs",
                "firstTokenGenReleased": "releasedNs", "firstTokenGenPeerOpen": "peerOpenNs"}
+EARLY_FENCE = "firstTokenGenEarlyFence"
 
 
 def receive_stage_key(row):
@@ -37,6 +38,10 @@ def joined_receive_stages(observed):
     phases = {key: only(observed.get(event, ())) for event, key in BEFORE_POST.items()}
     if all(row is not None for row in phases.values()):
         result["beforePost"] = {key: row["timestampNs"] for key, row in phases.items()}
+        if fences := observed.get(EARLY_FENCE):
+            if len(fences) != 1:
+                raise ValueError("early receive fence was observed more than once for the same attempt")
+            result["beforePost"]["earlyFenceNs"] = fences[0]["timestampNs"]
     return result
 
 
@@ -165,7 +170,7 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         if not event.startswith("firstToken"):
             continue
         inventory[event] += 1
-        if event in RECEIVE_STAGES or event == RECEIVE_LOCAL_READY or event in BEFORE_POST:
+        if event in RECEIVE_STAGES or event in (RECEIVE_LOCAL_READY, EARLY_FENCE) or event in BEFORE_POST:
             receive_stages[receive_stage_key(row)][event].append(row)
             continue
         if event == "firstTokenImport":

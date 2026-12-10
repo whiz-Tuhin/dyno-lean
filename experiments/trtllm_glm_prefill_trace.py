@@ -24,6 +24,7 @@ STRIDE = int(os.environ.get("DYNO_LEAN_GLM_PREFILL_STRIDE", "8")) if ENABLED els
 FIRST_TOKEN_STRIDE = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE", "8")) if FIRST_TOKEN else 8
 RECEIVE_STAGES = FIRST_TOKEN and os.environ.get("DYNO_LEAN_GLM_RECEIVE_STAGES") == "1"
 HANDOFF_PHASES = RECEIVE_STAGES and os.environ.get("DYNO_LEAN_GLM_HANDOFF_PHASES") == "1"
+EARLY_RECEIVE_MODE = os.environ.get("DYNO_LEAN_GLM_EARLY_RECEIVE_MODE") if HANDOFF_PHASES else None
 IDLE_BATCH_MODE = os.environ.get("DYNO_LEAN_GLM_IDLE_BATCH_MODE") if RECEIVE_STAGES else None
 if not 1 <= STRIDE <= 256 or not 1 <= FIRST_TOKEN_STRIDE <= 256:
     raise ValueError("GLM trace sample strides must be between 1 and 256")
@@ -123,6 +124,16 @@ def first_token_receive_stage(event, req):
         return
     emit(event, clientId=int(req.py_client_id), nativeId=int(req.request_id),
          contextId=str(req.context_phase_params.req_id), clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns())
+
+
+def probe_early_receive(requests):
+    label = Path(EARLY_RECEIVE_MODE).read_text().strip()
+    arm, separator, _ = label.partition(":")
+    if not separator or arm not in ("stock", "early"):
+        raise ValueError("invalid early receive trial arm")
+    emit("genBeforeForward", arm=label, clock=FIRST_TOKEN_CLOCK,
+         nativeIds=[int(req.request_id) for req in requests])
+    return arm == "early"
 
 
 def idle_batch_policy(items):

@@ -20,6 +20,7 @@ from .qualify_glm_c640_frontend_wire import inspect_stream
 ORDERS = ("serial", "burst", "burst", "serial", "burst", "serial", "serial", "burst")
 WARMUP_ORDERS = ("serial", "burst", "burst", "serial")
 IDLE_BATCH_ARMS = ("stock", "idle4")
+EARLY_RECEIVE_ARMS = ("stock", "early")
 FOCAL_OUTPUT = "662ecbbb0b0443e2b0b2d68ca442d819a2a684db437e9d33d53e60763941f880"
 PROMPTS = (
     "Name one primary color.",
@@ -104,27 +105,26 @@ def workload(port, job, directory, *, receive_stages=False):
     return record
 
 
-def arm_order(index):
-    return IDLE_BATCH_ARMS if index % 2 == 0 else IDLE_BATCH_ARMS[::-1]
+def arm_order(index, arms=IDLE_BATCH_ARMS):
+    return arms if index % 2 == 0 else arms[::-1]
 
 
-def select_arm(directory, arm, block):
-    flag = directory / "idle-batch-mode"
+def select_arm(flag, arm, block):
     temporary = flag.with_suffix(".tmp")
     temporary.write_text(f"{arm}:{block}\n")
     temporary.replace(flag)
 
 
-def idle_batch_workload(port, job, directory):
+def crossover_workload(port, job, directory, *, arms, flag, group):
     capture(port, job, "warmup", directory)
-    arms = {arm: {"warmupBlocks": [], "blocks": []} for arm in IDLE_BATCH_ARMS}
+    recorded = {arm: {"warmupBlocks": [], "blocks": []} for arm in arms}
     for label, prefix, orders in (("warmupBlocks", "warm-b", WARMUP_ORDERS), ("blocks", "b", ORDERS)):
         for ordinal, mode in enumerate(orders):
-            for arm in arm_order(ordinal):
+            for arm in arm_order(ordinal, arms):
                 name = f"{arm}-{prefix}{ordinal}"
-                select_arm(directory, arm, name)
-                arms[arm][label].append(capture_block(port, job, directory, name, mode))
-    return {"idleBatchArms": arms}
+                select_arm(flag, arm, name)
+                recorded[arm][label].append(capture_block(port, job, directory, name, mode))
+    return {group: recorded}
 
 
 def checked_offer(directory, job, row, key, prompt):
@@ -149,7 +149,7 @@ def confirmed_load(intervals, mode):
 
 
 def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_local_ready=False,
-           handoff_phases=False, arm=None):
+           handoff_phases=False, arm=None, arm_group="idleBatchArms"):
     from .audit_glm_c640 import serving_spans, traces
     from .check_glm_first_token_tap import percentiles, summarize
     from .check_glm_prefill_trace import read_events
@@ -161,7 +161,7 @@ def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_l
     for name in TRACE_FILES:
         if sha256((directory / name).read_bytes()).hexdigest() != capture_record["traceArtifacts"][name]:
             raise ValueError("native traces differ from their capture")
-    capture = capture_record["arms"] if arm is None else capture_record["arms"]["idleBatchArms"][arm]
+    capture = capture_record["arms"] if arm is None else capture_record["arms"][arm_group][arm]
     prefix = "" if arm is None else f"{arm}-"
     blocks = capture["blocks"]
     if tuple(block["mode"] for block in blocks) != ORDERS:
@@ -303,6 +303,66 @@ def verify_idle_batch(directory, sidecar, lean):
             "pairs": pairs, "arms": results, "leanVerdict": decision}
 
 
+def verify_early_receive(directory, sidecar, lean):
+    from .audit_glm_c640 import check
+    from .check_glm_first_token_tap import percentiles
+    from .check_glm_prefill_trace import read_events
+
+    capture = json.loads((directory / "capture.json").read_bytes())["arms"]["earlyReceiveArms"]
+    results = {arm: verify(directory, sidecar, lean, handoff_phases=True, receive_stages=True,
+                           require_local_ready=True, arm=arm, arm_group="earlyReceiveArms")
+               for arm in EARLY_RECEIVE_ARMS}
+    outcome = {"kind": "glm-rubin-early-receive", "slurmJobId": results["stock"]["slurmJobId"],
+               "scope": "Ready-only receive publication before the next forward on one warmed four-GPU Rubin tray",
+               "criteria": {"minimumBurstP90SavingsNs": 25_000_000, "maximumSerialP90RegressionNs": 10_000_000,
+                            "maximumResponseP90RegressionNs": 15_000_000},
+               "arms": results, "status": "inconclusive", "pairs": []}
+    if any(result["status"] != "timing_checked" for result in results.values()):
+        return outcome
+    events = list(read_events((directory / TRACE_FILES[1],)))
+    received = {row["traceparent"].split("-")[1]: row for row in events if row["event"] == "firstTokenHandoffReceive"}
+    imports = {(row["scope"], row["clientId"], row["clock"]): row for row in events if row["event"] == "firstTokenImport"}
+
+    def native_key(row, native_id):
+        return row["scope"], row["pid"], row["processEpoch"], row["clock"], native_id
+
+    pairs = outcome["pairs"]
+    for index, mode in enumerate(ORDERS):
+        order = arm_order(index, EARLY_RECEIVE_ARMS)
+        first, second = (capture[arm]["blocks"][index]["offers"] for arm in order)
+        if max(row["terminalNs"] for row in first) >= min(row["sendNs"] for row in second):
+            raise ValueError("the early receive comparison ran in the wrong order or overlapped")
+        pair = {"load": mode, "order": list(order)}
+        for arm in EARLY_RECEIVE_ARMS:
+            block = results[arm]["blocks"][index]
+            details = block["leanVerdict"]["details"]
+            native_offers = {}
+            for offer in capture[arm]["blocks"][index]["offers"]:
+                handoff = received[offer["traceId"]]
+                imported = imports[handoff["scope"], handoff["clientId"], handoff["clock"]]
+                native_offers[native_key(imported, imported["nativeId"])] = offer["requestId"]
+            pending = {native_key(row, native_id) for row in events if row["event"] == "genBeforeForward"
+                       and row["arm"] == f"{arm}:{arm}-b{index}" for native_id in row["nativeIds"]}
+            pre_forward = {native_offers[key] for key in pending if key in native_offers}
+            fences = set(details.get("earlyFenceOfferIds", ()))
+            if (len(native_offers) != len(PROMPTS) or len(pre_forward) != len(pending)
+                    or not fences <= pre_forward or (arm == "stock" and fences)):
+                raise ValueError("early receive evidence disagrees with the block's request identities or arm")
+            pair[arm] = {"firstTokenP90Ns": block["clientFirstContentNs"]["p90Ns"],
+                         "responseP90Ns": block["responseNs"]["p90Ns"],
+                         "admissionToReleaseP90Ns": percentiles([row["admissionToRelease"]
+                             for row in details["beforePostIntervalsNs"]])["p90Ns"],
+                         "pendingBeforeForward": len(pending), "checkedEarlyFences": len(fences)}
+        pairs.append(pair)
+    decision = check(lean, {"schemaVersion": 1, "kind": "glm-early-receive-trial", "pairs": pairs},
+                     ("accepted", "inconclusive", "rejected"), command="check-glm-early-receive")
+    if decision["reason"] == "invalid_early_receive_plan":
+        raise ValueError("invalid early receive comparison plan")
+    verdicts = {"accepted": "qualified_diagnostic_gain", "rejected": "threshold_missed", "inconclusive": "not_engaged"}
+    outcome.update(status=verdicts[decision["status"]], leanVerdict=decision)
+    return outcome
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -314,21 +374,36 @@ if __name__ == "__main__":
     parser.add_argument("--receive-stages", action="store_true", help="warm both loads and require the receive-stage trace")
     parser.add_argument("--require-local-ready", action="store_true", help="require an observation before rank consensus")
     parser.add_argument("--idle-batch-trial", action="store_true")
+    parser.add_argument("--early-receive-trial", action="store_true")
     parser.add_argument("--handoff-phases", action="store_true", help="trace activation, admission and fetch handoff")
     args = parser.parse_args()
-    if args.handoff_phases and (not args.receive_stages or args.idle_batch_trial):
+    if args.handoff_phases and (not args.receive_stages or args.idle_batch_trial or args.early_receive_trial):
         parser.error("handoff phases require the warmed single-arm receive-stage profile")
+    if args.idle_batch_trial and args.early_receive_trial:
+        parser.error("choose one crossover")
     if args.stage:
-        if args.idle_batch_trial:
-            select_arm(args.output, "stock", "primer")
+        if args.early_receive_trial:
+            flag = args.output / "early-receive-mode"
+            select_arm(flag, "stock", "primer")
             run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
-                workload=idle_batch_workload, receive_stages=True, idle_batch_mode=args.output / "idle-batch-mode")
+                workload=partial(crossover_workload, arms=EARLY_RECEIVE_ARMS, flag=flag, group="earlyReceiveArms"),
+                receive_stages=True, handoff_phases=True, early_receive_mode=flag)
+        elif args.idle_batch_trial:
+            flag = args.output / "idle-batch-mode"
+            select_arm(flag, "stock", "primer")
+            run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
+                workload=partial(crossover_workload, arms=IDLE_BATCH_ARMS, flag=flag, group="idleBatchArms"),
+                receive_stages=True, idle_batch_mode=flag)
         else:
             run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
                 workload=partial(workload, receive_stages=args.receive_stages), receive_stages=args.receive_stages,
                 handoff_phases=args.handoff_phases)
     else:
-        result = (verify_idle_batch(args.verify, args.sidecar_sha256, args.lean) if args.idle_batch_trial else
-                  verify(args.verify, args.sidecar_sha256, args.lean, receive_stages=args.receive_stages,
-                         require_local_ready=args.require_local_ready, handoff_phases=args.handoff_phases))
+        if args.early_receive_trial:
+            result = verify_early_receive(args.verify, args.sidecar_sha256, args.lean)
+        elif args.idle_batch_trial:
+            result = verify_idle_batch(args.verify, args.sidecar_sha256, args.lean)
+        else:
+            result = verify(args.verify, args.sidecar_sha256, args.lean, receive_stages=args.receive_stages,
+                            require_local_ready=args.require_local_ready, handoff_phases=args.handoff_phases)
         args.output.write_bytes(json_bytes(result))

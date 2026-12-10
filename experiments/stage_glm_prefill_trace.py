@@ -95,6 +95,31 @@ ACTIVATION = "        self.active_requests.extend(validated_requests)"
 GEN_ADMISSION = "        if not admitted:\n            return\n        if defer and self._is_kv_manager_v2 and uses_async_gen_transfer():"
 GEN_START = "            self._transceiver.request_and_receive_async(req)"
 PEER_OPEN = "        fetches = self._open_peer_source(req)\n        # Claimed to be transferring"
+BEFORE_FORWARD = "                        self._stage_mark('pre_forward')"
+DEFERRED_SIGNATURE = ('    @nvtx_range("start_deferred_gen_receives")\n'
+                      '    def start_deferred_gen_receives(self, wait_all: bool = True) -> None:')
+DEFERRED_EMPTY = "        if not self._deferred_gen_receives:\n            return\n        deferred, self._deferred_gen_receives = self._deferred_gen_receives, []"
+DEFERRED_START = "        self._started_gen_receives.update((req.py_request_id, req) for req in admitted)\n        self._start_gen_receives(admitted)\n\n    def _wait_gen_receive_ready"
+REAP_AT_START = "        self._stamp_gen_transfer_start(admitted)\n        self.reap_gen_receives(0)\n\n    def _align_sync_receive"
+EARLY_RECEIVE_PATCHES = (
+    (DEFERRED_SIGNATURE, DEFERRED_SIGNATURE.replace("wait_all: bool = True)",
+                                                   "wait_all: bool = True, *, before_forward=False)")),
+    (DEFERRED_EMPTY, DEFERRED_EMPTY.replace("        deferred,", "        if before_forward:\n"
+                     "            if not (self._post_ready_gen_receives_first and\n"
+                     "                    getattr(self._transceiver, '_gen_need_sync', None) is False):\n"
+                     "                return\n"
+                     "            if not dyno_trace.probe_early_receive(self._deferred_gen_receives):\n"
+                     "                return\n        deferred,")),
+    (DEFERRED_START, DEFERRED_START.replace("        self._start_gen_receives(admitted)",
+                     "        if before_forward:\n"
+                     "            for req in admitted:\n"
+                     "                dyno_trace.first_token_receive_stage('firstTokenGenEarlyFence', req)\n"
+                     "        self._start_gen_receives(admitted, reap=not before_forward)")),
+    ("    def _start_gen_receives(self, admitted: List[LlmRequest]) -> None:",
+     "    def _start_gen_receives(self, admitted: List[LlmRequest], *, reap=True) -> None:"),
+    (REAP_AT_START, REAP_AT_START.replace("        self.reap_gen_receives(0)",
+                                        "        if reap:\n            self.reap_gen_receives(0)")),
+)
 
 
 def handoff_phase_patch(source):
@@ -320,7 +345,7 @@ def mirror_package(source, destination, replacements):
 
 
 def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False, first_token=False,
-          receive_stages=False, idle_batch_trial=False, handoff_phases=False):
+          receive_stages=False, idle_batch_trial=False, handoff_phases=False, early_receive_trial=False):
     source_hashes = dict(SOURCES)
     originals = {name: (source / name).read_bytes() for name in source_hashes}
     patches = dict(PATCHES)
@@ -352,6 +377,13 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
         originals[COORDINATOR] = (source / COORDINATOR).read_bytes()
         for name in (EXECUTOR, TRANSCEIVER, COORDINATOR):
             patches[name] = patches.get(name, ()) + handoff_phase_patch(name)
+    if early_receive_trial:
+        if not handoff_phases:
+            raise ValueError("early receive comparison requires handoff phase capture")
+        patches[COORDINATOR] += EARLY_RECEIVE_PATCHES
+        patches[EXECUTOR] += ((BEFORE_FORWARD, "                        if dyno_trace.EARLY_RECEIVE_MODE and self.kv_cache_transceiver:\n"
+                             "                            self.disagg.start_deferred_gen_receives(\n"
+                             "                                wait_all=False, before_forward=True)\n" + BEFORE_FORWARD),)
     if idle_batch_trial:
         if not receive_stages:
             raise ValueError("idle batch trials require receive-stage capture")

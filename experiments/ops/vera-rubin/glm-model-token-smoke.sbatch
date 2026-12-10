@@ -41,6 +41,9 @@ fi
 if [[ $1 == handoff-phases ]]; then
   exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output --receive-stages --handoff-phases
 fi
+if [[ $1 == early-receive ]]; then
+  exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output --early-receive-trial
+fi
 if [[ $1 == idle-batch ]]; then
   exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output --idle-batch-trial
 fi

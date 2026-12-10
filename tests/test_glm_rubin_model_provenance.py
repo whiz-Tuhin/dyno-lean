@@ -10,7 +10,7 @@ from experiments.audit_glm_c640 import check
 from experiments.check_glm_first_token_tap import LEAN, check_local_release_ceiling
 from experiments.check_glm_prefill_trace import MARKER
 from experiments.collect_glm_openengine_arm64 import ACCOUNT, IMAGE, TRACKER, collect_locked
-from experiments.glm_rubin_handoff_load import ORDERS, arm_order
+from experiments.glm_rubin_handoff_load import EARLY_RECEIVE_ARMS, ORDERS, arm_order, verify_early_receive
 from experiments.glm_rubin_model_token_smoke import ARMS, PAIR_KIND, TRACE_FILES, launch_commands, native_provenance, qualify_pair
 from experiments.prepare_glm_c640_capture import checked_sidecar_pair
 
@@ -40,6 +40,77 @@ class ModelProvenanceTest(unittest.TestCase):
                 self.assertEqual(verdict(changed, "rejected")["details"]["passingPairs"], 7)
         pairs[0]["order"].reverse()
         self.assertEqual(verdict(pairs, "rejected")["reason"], "invalid_idle_batch_plan")
+
+    def test_early_receive_requires_fenced_work_and_client_gain(self):
+        stock = {"firstTokenP90Ns": 250_000_000, "responseP90Ns": 450_000_000,
+                 "admissionToReleaseP90Ns": 80_000_000, "pendingBeforeForward": 2, "checkedEarlyFences": 0}
+        pairs = []
+        for index, load in enumerate(ORDERS):
+            early = stock.copy()
+            if load == "burst":
+                early.update(firstTokenP90Ns=200_000_000, admissionToReleaseP90Ns=10_000_000, checkedEarlyFences=2)
+            pairs.append({"stock": stock.copy(), "early": early, "load": load,
+                          "order": list(arm_order(index, EARLY_RECEIVE_ARMS))})
+
+        def verdict(rows, expected):
+            return check(LEAN, {"schemaVersion": 1, "kind": "glm-early-receive-trial", "pairs": rows},
+                         expected, command="check-glm-early-receive")
+
+        self.assertEqual(verdict(pairs, "accepted")["details"]["passingPairs"], 8)
+        changes = ((0, "firstTokenP90Ns", 261_000_000), (1, "admissionToReleaseP90Ns", 60_000_000),
+                   (1, "firstTokenP90Ns", 240_000_000), (1, "responseP90Ns", 466_000_000))
+        for index, field, value in changes:
+            with self.subTest(index=index, field=field):
+                bad = deepcopy(pairs)
+                bad[index]["early"][field] = value
+                self.assertEqual(verdict(bad, "rejected")["details"]["passingPairs"], 7)
+        no_engagement = [{**pair, "early": {**pair["early"], "checkedEarlyFences": 0}} for pair in pairs]
+        self.assertEqual(verdict(no_engagement, "inconclusive")["reason"], "no_early_receive_engagement")
+        pairs[1]["stock"]["checkedEarlyFences"] = 1
+        self.assertEqual(verdict(pairs, "rejected")["reason"], "invalid_early_receive_plan")
+
+    def test_early_receive_probe_must_match_the_request_process(self):
+        arms = {}
+        capture = {}
+        events = []
+        for arm in EARLY_RECEIVE_ARMS:
+            blocks = []
+            capture[arm] = {"blocks": []}
+            for index, load in enumerate(ORDERS):
+                first = arm_order(index, EARLY_RECEIVE_ARMS)[0] == arm
+                start = index * 100 + (1 if first else 10)
+                offers = []
+                burst_early = load == "burst" and arm == "early"
+                phases = []
+                for prompt in range(4):
+                    identifier = f"{arm}-b{index}-p{prompt}"
+                    trace = sha256(identifier.encode()).hexdigest()[:32]
+                    native_id = (100 if arm == "early" else 0) + index * 4 + prompt
+                    binding = {"scope": "job", "clock": "decode", "clientId": native_id}
+                    offers.append({"requestId": identifier, "traceId": trace, "sendNs": start, "terminalNs": start + 5})
+                    events.extend([{**binding, "event": "firstTokenHandoffReceive", "traceparent": f"00-{trace}-abcdef-01"},
+                                   {**binding, "event": "firstTokenImport", "pid": 42, "processEpoch": "d", "nativeId": native_id}])
+                    phases.append({"offerId": identifier, "admissionToRelease": 20_000_000 if burst_early else 80_000_000})
+                capture[arm]["blocks"].append({"offers": offers})
+                if burst_early:
+                    events.append({"event": "genBeforeForward", "arm": f"early:early-b{index}", "scope": "job",
+                                   "clock": "decode", "nativeIds": [native_id], "pid": 42, "processEpoch": "d"})
+                blocks.append({"clientFirstContentNs": {"p90Ns": 220_000_000 if burst_early else 250_000_000},
+                               "responseNs": {"p90Ns": 450_000_000},
+                               "leanVerdict": {"details": {"beforePostIntervalsNs": phases,
+                                                           "earlyFenceOfferIds": [identifier] if burst_early else []}}})
+            arms[arm] = {"status": "timing_checked", "slurmJobId": "7", "blocks": blocks}
+
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "capture.json").write_text(json.dumps({"arms": {"earlyReceiveArms": capture}}))
+            with patch("experiments.glm_rubin_handoff_load.verify", side_effect=lambda *args, arm, **kwargs: arms[arm]), \
+                 patch("experiments.check_glm_prefill_trace.read_events", return_value=events):
+                self.assertEqual(verify_early_receive(directory, "pinned-sidecar", LEAN)["status"], "qualified_diagnostic_gain")
+                events[-1]["pid"] = 43
+                self.assertEqual(events[-1]["event"], "genBeforeForward")
+                with self.assertRaisesRegex(ValueError, "evidence disagrees"):
+                    verify_early_receive(directory, "pinned-sidecar", LEAN)
 
     def test_loaded_packet_rejects_a_sidecar_that_differs_from_the_build_receipt(self):
         with TemporaryDirectory() as temporary:
@@ -226,6 +297,12 @@ class ModelProvenanceTest(unittest.TestCase):
             self.assertEqual(before_post.pop("offerId"), offer)
             self.assertEqual(sum(before_post.values()), expanded["receiveToPostP90Ns"])
             self.assertEqual(expanded["beforePostOffers"], 1)
+            early_fence = dict(event("GenEarlyFence", 15, "decode", 2, 50, "native"), nativeId=9)
+            stages.append(early_fence)
+            self.assertEqual(checked_stages()["hostTrace"]["chainLeanVerdict"]["details"]["earlyFenceOfferIds"], [offer])
+            early_fence["timestampNs"] = 51
+            self.assertEqual(checked_stages()["status"], "rejected")
+            stages.pop()
             stages[-1]["pid"] = 10
             self.assertNotIn("beforePostOffers", checked_stages()["hostTrace"]["chainLeanVerdict"]["details"])
             stages[-1]["pid"] = 2
