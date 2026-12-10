@@ -925,7 +925,15 @@ def snapshot(state: Path) -> dict:
         details = glm_verdict["details"]
         baseline_p90_ns = details["clientP90Ns"]
         glm_probe_receipt = "glm-prefill-pool-timing-qualification.json"
-        glm_probe = read(campaign_dashboard.RESULTS / glm_probe_receipt).get("leanVerdict", {})
+        glm_probe_record = read(campaign_dashboard.RESULTS / glm_probe_receipt)
+        glm_probe = glm_probe_record.get("leanVerdict", {})
+        if backfill := glm_probe_record.get("workspaceBackfillQualification"):
+            workspace_details = backfill["workspaceLeanVerdict"]["details"]
+            hardware_checks.append({"title": "GLM prefill workspace and compute budgets",
+                                    "status": (f"Pinned scheduler CPU fixture · {workspace_details['rankSamples']} decisions · "
+                                               f"{workspace_details['matchedRankForwardsWithOneFittingBackfill']} batch had room "
+                                               "under both budgets · live frequency pending"),
+                                    "state": "CHECKED", "collection": "CPU fixture", **recorded_receipt(glm_probe_receipt)})
         glm_nsys_receipt = "glm-prefill-nsys-qualification.json"
         glm_nsys = read(campaign_dashboard.RESULTS / glm_nsys_receipt)
         probe_status = ""

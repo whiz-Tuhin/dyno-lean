@@ -12,7 +12,7 @@ from dynosim.capture import json_bytes
 from . import audit_glm_c640 as audit
 from .check_glm_c640_serving_result import read_json
 from .check_glm_pair_witness import LEAN
-from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events
+from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events, verify
 from .glm_agentx_send_capture import SENDS_DIR
 from .glm_c640_tail_coverage import P90_TARGET_NS
 from .glm_fixed_offers import audit_observed_sends
@@ -56,7 +56,7 @@ def checked_events(path, host, job, overlay):
         required = {MODULES[PROBE]}
         if native == "rpc":
             required = RPC_MODULES
-        elif native in RANK_EVENTS:
+        elif native in (*RANK_EVENTS, "workspace", "workspaceForward"):
             required = RANK_MODULES
         if native == "forward" and row.get("marker") and GRAPH_LAUNCH_PROBE in overlay:
             required = required | {graph_module}
@@ -209,8 +209,11 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     del groups
     events = (row for worker, path in workers.items() for row in checked_events(path, hosts[worker], job_id, overlay))
     linked = []
+    workspace_rows = []
     anchors = {} if profiles else None
-    _, native = join(events, attempts=attempts, linked_rows=linked, device_anchors=anchors)
+    _, native = join(events, attempts=attempts, linked_rows=linked, device_anchors=anchors, workspace_rows=workspace_rows)
+    workspace = ({"workspaceLeanVerdict": verify(lean, workspace_rows, kind="prefill-workspace")}
+                 if workspace_rows else {})
     profiler = {}
     if profiles:
         inventory = None if consumer_symbols else {}
@@ -240,7 +243,8 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     return {"schemaVersion": 1, "kind": "glm-c640-prefill-attribution", "slurmJobId": job_id,
             "measurementScope": "stock client and native prefill host timings",
             "clientCoverage": coverage, "placementCoverage": placement, "nativeCoverage": native,
-            "rankCoverage": rank_coverage, "leanVerdict": verdict, "overlayManifestSha256": overlay_sha, **http, **profiler,
+            "rankCoverage": rank_coverage, "leanVerdict": verdict, "overlayManifestSha256": overlay_sha,
+            **workspace, **http, **profiler,
             "inputSha256": {name: audit.sha256(path) for name, path in (
                 ("job", job_path), ("benchmark", benchmark_path), ("client", client), ("trace", trace),
                 *workers.items(), *fingerprints.items())}}

@@ -33,19 +33,42 @@ def read_events(paths):
                     yield json.JSONDecoder().raw_decode(line.split(MARKER, 1)[1])[0]
 
 
-def workspace_samples(windows, rpc, expected_requests):
+def independent_attempt(event, host, attempts):
+    header = TRACEPARENT.fullmatch(event.get("traceparent") or "")
+    attempt = attempts.get((header[1], event["requestId"])) if header else None
+    if (attempt is not None and header[2] == attempt["prefillSpanId"]
+            and event["hostname"] == host and attempt["host"] == host):
+        return attempt
+    return None
+
+
+def workspace_samples(windows, rpc, expected_requests, attempts=None):
     rows = []
     coverage = Counter()
-    for (scope, *_), observations in windows.items():
+    for (scope, host, *_), observations in windows.items():
         budgets = observations["workspace"]
         forwards = observations["workspaceForward"]
         if len(budgets) != 1:
             coverage["missingOrAmbiguousWorkspace"] += 1
             continue
         sample = budgets[0]
-        client_ids = {row["clientId"] for row in sample["candidates"] if row["clientId"] is not None}
-        matched = {servers[0]["requestId"] for client in client_ids
-                   if len(servers := rpc[(scope, client)]) == 1 and servers[0]["requestId"] in expected_requests}
+        matched = []
+        for candidate in sample["candidates"]:
+            if candidate["clientId"] is None:
+                continue
+            servers = rpc[(scope, candidate["clientId"])]
+            if len(servers) != 1:
+                continue
+            event, = servers
+            if attempts is None:
+                request = event["requestId"] if event["requestId"] in expected_requests else None
+            else:
+                attempt = independent_attempt(event, host, attempts)
+                request = attempt["externalId"] if attempt is not None else None
+                if request is None:
+                    coverage["candidateWithoutIndependentAttempt"] += 1
+            if request:
+                matched.append({"nativeId": candidate["nativeId"], "offerId": request})
         if not matched:
             coverage["noMeasuredRequest"] += 1
             continue
@@ -58,7 +81,8 @@ def workspace_samples(windows, rpc, expected_requests):
             coverage["unjoinedForward"] += 1
         coverage["rankSamplesWithMeasuredRequest"] += 1
         rows.append({key: sample[key] for key in (
-            "workspaceCap", "tokenBudget", "generationEstimate", "candidates", "admitted")} | {"issued": issued})
+            "workspaceCap", "tokenBudget", "generationEstimate", "candidates", "admitted")} |
+            {"issued": issued, **({"measuredCandidates": matched} if attempts is not None else {})})
     return rows, dict(coverage)
 
 
@@ -124,10 +148,8 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
         rpc_event = candidates[0]
         request = rpc_event["requestId"]
         if attempts is not None:
-            header = TRACEPARENT.fullmatch(rpc_event.get("traceparent") or "")
-            offer = attempts.get((header[1], request)) if header else None
-            if (offer is None or header[2] != offer["prefillSpanId"]
-                    or rpc_event["hostname"] != host or offer["host"] != host):
+            offer = independent_attempt(rpc_event, host, attempts)
+            if offer is None:
                 reasons["independentAttemptUnavailable"] += 1
                 continue
         seen_requests.add(request)
@@ -158,7 +180,7 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
                "expectedRequestsWithoutJoinedLoad": (len(expected_requests - seen_requests)
                                                       if expected_requests is not None else None)}
     if workspace_rows is not None:
-        rows, summary["workspaceCoverage"] = workspace_samples(windows, rpc, expected_requests or set())
+        rows, summary["workspaceCoverage"] = workspace_samples(windows, rpc, expected_requests or set(), attempts)
         workspace_rows.extend(rows)
     return accepted, summary
 

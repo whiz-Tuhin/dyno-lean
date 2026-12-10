@@ -10,6 +10,11 @@ structure Context where
   estimatedCompute : Nat
   deriving FromJson
 
+structure MeasuredCandidate where
+  nativeId : Nat
+  offerId : String
+  deriving FromJson
+
 structure Sample where
   workspaceCap : Option Nat
   tokenBudget : Nat
@@ -17,6 +22,7 @@ structure Sample where
   candidates : List Context
   admitted : List Nat
   issued : Option (List Nat)
+  measuredCandidates : List MeasuredCandidate := []
   deriving FromJson
 
 private def fit (remaining : Nat) : List Context → List Context
@@ -38,13 +44,36 @@ def valid (sample : Sample) : Bool :=
   let ids := sample.candidates.map (·.nativeId)
   !ids.isEmpty && ids.eraseDups == ids && sample.tokenBudget > 0 &&
     sample.admitted == (expected sample.candidates sample.workspaceCap).map (·.nativeId) &&
-    sample.issued.all fun ids => ids.eraseDups == ids
+    sample.issued.all (fun ids => ids.eraseDups == ids) &&
+    (sample.measuredCandidates.map (·.nativeId)).eraseDups.length == sample.measuredCandidates.length &&
+    sample.measuredCandidates.all (fun row => !row.offerId.isEmpty && ids.contains row.nativeId)
 
 def estimate (sample : Sample) : Nat :=
   (sample.candidates.take sample.admitted.length |>.map (·.estimatedCompute)).sum + sample.generationEstimate
 
 def forwardMatches (sample : Sample) : Bool :=
   sample.issued.any fun issued => issued.mergeSort == sample.admitted.mergeSort
+
+private def admittedKv (sample : Sample) : Nat :=
+  (sample.candidates.take sample.admitted.length |>.map (·.attended)).sum
+
+/-- A diagnostic for unused capacity after the existing prefix gate. It preserves
+the admitted prefix and asks whether one smaller request behind the first deferred
+request would fit both limits at the scheduler's recorded estimates. -/
+def singleBackfill (sample : Sample) : Option Context := do
+  let cap ← sample.workspaceCap
+  let usedKv := admittedKv sample
+  let usedCompute := estimate sample
+  if usedKv > cap || usedCompute > sample.tokenBudget then none
+  else
+    (sample.candidates.drop (sample.admitted.length + 1)).find? fun ctx =>
+      0 < ctx.attended && ctx.attended ≤ cap - usedKv && ctx.estimatedCompute ≤ sample.tokenBudget - usedCompute
+
+theorem addingOneFits (used next limit : Nat) (baselineFits : used ≤ limit)
+    (withinRemainder : next ≤ limit - used) : used + next ≤ limit := by omega
+
+private def uniqueOffers (rows : List MeasuredCandidate) : Nat :=
+  (rows.foldl (fun (known : Std.HashSet String) row => known.insert row.offerId) {}).size
 
 private def tokenDistribution (values : List Nat) : Json :=
   let sorted := values.mergeSort
@@ -56,6 +85,12 @@ def summarize (samples : List Sample) : List (String × Json) :=
   let matched := samples.filter forwardMatches
   let capped := samples.filter (·.workspaceCap.isSome)
   let bounded := matched.filter fun sample => 10 * estimate sample ≥ 9 * sample.tokenBudget
+  let backfill := matched.filterMap fun sample => (singleBackfill sample).map fun ctx => (sample, ctx)
+  let measured := samples.flatMap (·.measuredCandidates)
+  let measuredDeferred := matched.flatMap fun sample =>
+    sample.measuredCandidates.filter fun row => !sample.admitted.contains row.nativeId
+  let measuredBackfill := backfill.flatMap fun (sample, ctx) =>
+    sample.measuredCandidates.filter fun row => row.nativeId == ctx.nativeId
   [("rankSamples", toJson samples.length), ("samplesWithWorkspaceCap", toJson capped.length),
    ("samplesWithWorkspaceDeferrals", toJson (capped.countP fun s => s.admitted.length < s.candidates.length)),
    ("deferredContexts", toJson (capped.map fun s => s.candidates.length - s.admitted.length).sum),
@@ -63,7 +98,12 @@ def summarize (samples : List Sample) : List (String × Json) :=
    ("samplesWithMatchingForward", toJson matched.length),
    ("matchedForwardsAtOrAbove90PercentEstimatedComputeBudget", toJson bounded.length),
    ("matchedForwardComputeEstimateTokens", tokenDistribution (matched.map estimate)),
-   ("matchedForwardAttendedKvTokens", tokenDistribution (matched.map fun s =>
-     (s.candidates.take s.admitted.length |>.map (·.attended)).sum))]
+   ("matchedForwardAttendedKvTokens", tokenDistribution (matched.map admittedKv)),
+   ("matchedRankForwardsWithOneFittingBackfill", toJson backfill.length),
+   ("hypotheticalBackfillComputeTokens", tokenDistribution (backfill.map (·.2.estimatedCompute))),
+   ("hypotheticalBackfillAttendedKvTokens", tokenDistribution (backfill.map (·.2.attended))),
+   ("independentlyJoinedCandidateOffers", toJson (uniqueOffers measured)),
+   ("independentlyJoinedDeferredOffersInMatchedForwards", toJson (uniqueOffers measuredDeferred)),
+   ("independentlyJoinedOffersFittingBackfill", toJson (uniqueOffers measuredBackfill))]
 
 end DynamoVerification.PrefillWorkspace

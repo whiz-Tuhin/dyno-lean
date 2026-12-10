@@ -120,19 +120,26 @@ def workspace_control(path, worker, rpc, events, lean):
     index = next(i for i, node in enumerate(schedule.body) if isinstance(node, ast.Assign)
                  and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "workspace_candidates")
     boundary = compile(ast.Module(body=schedule.body[index:index + 3], type_ignores=[]), path, "exec")
-    client_ids = {"server-201", "server-202"}
     contexts = [NS(request_id=i, py_client_id=client, is_dummy=False, is_first_context_chunk=True,
                    context_current_position=cached, estimated_reusable_tokens=cached, orig_prompt_len=cached + chunk,
                    context_remaining_length=chunk, context_chunk_size=chunk)
-                for i, client, cached, chunk in ((550, 201, 65536, 3200), (551, 202, 81920, 4350))]
-    rpc.rpc("server-201", 201, {})
-    rpc.rpc("server-202", 202, {})
-    for iteration, cap, admitted in ((64, None, contexts), (128, 100000, contexts[:1]), (192, 0, contexts[:1])):
+                for i, client, cached, chunk in ((550, 201, 65536, 3200), (551, 202, 81920, 4350), (552, 203, 16384, 512))]
+    attempts = {}
+    for req in contexts:
+        client_id = req.py_client_id
+        trace, span = f"{client_id:032x}", f"{req.request_id:016x}"
+        server = f"server-{client_id}"
+        rpc.rpc(server, client_id, {"traceparent": f"00-{trace}-{span}-01"})
+        attempts[(trace, server)] = {"externalId": f"offer-{client_id}", "host": events[-1]["hostname"], "prefillSpanId": span}
+    cases = ((64, None, contexts[:2], 8192, contexts[:2]), (128, 100000, contexts[:2], 8192, contexts[:1]),
+             (192, 0, contexts[:2], 8192, contexts[:1]), (256, 100000, contexts, 8192, contexts[:1]),
+             (320, 100000, contexts, 3500, contexts[:1]))
+    for iteration, cap, candidates, budget, admitted in cases:
         executor = executor_type()
         executor.global_rank, executor.iter_counter, executor.is_warmup = 0, iteration, False
-        executor.max_num_tokens, executor.max_seq_len = 8192, 1048576
+        executor.max_num_tokens, executor.max_seq_len = budget, 1048576
         executor.kv_cache_manager = NS(fp8_ctx_mla_kv_len_cap=cap)
-        expected = {"self": executor, "dyno_trace": worker, "scheduled_context_requests": contexts,
+        expected = {"self": executor, "dyno_trace": worker, "scheduled_context_requests": candidates,
                     "scheduler_output": NS(generation_requests=[])}
         exec(boundary, expected)
         if expected["scheduled_context_requests"] != admitted:
@@ -143,12 +150,13 @@ def workspace_control(path, worker, rpc, events, lean):
                 pass
 
     rows = []
-    _, summary = join(events, client_ids, workspace_rows=rows)
+    _, summary = join(events, attempts=attempts, workspace_rows=rows)
     verdict = verify(lean, rows, kind="prefill-workspace")
     details = verdict["details"]
-    if (details["rankSamples"] != 3 or details["samplesWithWorkspaceDeferrals"] != 2
-            or details["samplesWithMatchingForward"] != 2
-            or details["matchedForwardsAtOrAbove90PercentEstimatedComputeBudget"] != 1):
+    if (details["rankSamples"] != 5 or details["samplesWithWorkspaceDeferrals"] != 4
+            or details["samplesWithMatchingForward"] != 4 or details["matchedRankForwardsWithOneFittingBackfill"] != 1
+            or details["matchedForwardsAtOrAbove90PercentEstimatedComputeBudget"] != 2
+            or details["independentlyJoinedCandidateOffers"] != 3 or details["independentlyJoinedOffersFittingBackfill"] != 1):
         raise ValueError("workspace fixture confused forward engagement, compute budget, and workspace deferrals")
     bad = [{**rows[1], "admitted": [550, 551]}]
     rejected = verify(lean, bad, "rejected", kind="prefill-workspace")
@@ -156,8 +164,16 @@ def workspace_control(path, worker, rpc, events, lean):
     join(events, {"other-run-offer"}, workspace_rows=foreign)
     if foreign:
         raise ValueError("workspace fixture joined the wrong request population")
+    wrong_span = deepcopy(attempts)
+    wrong_span[(f"{203:032x}", "server-203")]["prefillSpanId"] = "f" * 16
+    foreign = []
+    join(events, attempts=wrong_span, workspace_rows=foreign)
+    wrong_span_details = verify(lean, foreign, kind="prefill-workspace")["details"]
+    if wrong_span_details["independentlyJoinedOffersFittingBackfill"] != 0:
+        raise ValueError("workspace fixture credited a candidate from a different engine attempt")
     return {"workspaceCoverage": summary["workspaceCoverage"], "workspaceLeanVerdict": verdict,
-            "overCapAdmissionControl": rejected["reason"], "unrelatedLedgerRejected": True}
+            "overCapAdmissionControl": rejected["reason"], "unrelatedLedgerRejected": True,
+            "wrongSpanBackfillCreditRejected": True}
 
 
 def qualify(overlay, lean):

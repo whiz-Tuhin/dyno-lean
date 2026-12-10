@@ -887,6 +887,7 @@ def receipt_summary(path: Path) -> dict:
                        pairedDecode=record["leanVerdict"]["details"])
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
+        summary["workspaceBackfillFixture"] = record.get("workspaceBackfillQualification")
         timings = record["leanVerdict"]["details"]
         summary["peerGroupFixture"] = {key: timings[key] for key in (
             "loadsWithPeerGroups", "loadsWithMultipleRemotePeers", "multiPeerIdealOverlapSavings") if key in timings}

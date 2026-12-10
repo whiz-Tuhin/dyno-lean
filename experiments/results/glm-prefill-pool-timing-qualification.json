@@ -123,5 +123,59 @@
       "status": "accepted"
     }
   },
-  "wrongForwardRankRejected": true
+  "wrongForwardRankRejected": true,
+  "workspaceBackfillQualification": {
+    "scope": "Pinned TensorRT-LLM workspace gate in CPU fixtures with reconstructed engine attempt IDs",
+    "overlayManifestSha256": "19b749e5f6123f1ba1162c0393ddb62a1f86aa47f8a645fd199f0900f45860c1",
+    "measuredServingRuns": 0,
+    "overCapAdmissionControl": "prefill_workspace_admission_mismatch",
+    "unrelatedLedgerRejected": true,
+    "workspaceCoverage": {
+      "rankSamplesWithMeasuredRequest": 5,
+      "unjoinedForward": 1
+    },
+    "workspaceLeanVerdict": {
+      "details": {
+        "deferredContexts": 6,
+        "hypotheticalBackfillAttendedKvTokens": {
+          "maxTokens": 16896,
+          "p50Tokens": 16896,
+          "p90Tokens": 16896
+        },
+        "hypotheticalBackfillComputeTokens": {
+          "maxTokens": 512,
+          "p50Tokens": 512,
+          "p90Tokens": 512
+        },
+        "independentlyJoinedCandidateOffers": 3,
+        "independentlyJoinedDeferredOffersInMatchedForwards": 2,
+        "independentlyJoinedOffersFittingBackfill": 1,
+        "matchedForwardAttendedKvTokens": {
+          "maxTokens": 155006,
+          "p50Tokens": 68736,
+          "p90Tokens": 155006
+        },
+        "matchedForwardComputeEstimateTokens": {
+          "maxTokens": 7550,
+          "p50Tokens": 3200,
+          "p90Tokens": 7550
+        },
+        "matchedForwardsAtOrAbove90PercentEstimatedComputeBudget": 2,
+        "matchedRankForwardsWithOneFittingBackfill": 1,
+        "rankSamples": 5,
+        "samplesWithMatchingForward": 4,
+        "samplesWithWorkspaceCap": 4,
+        "samplesWithWorkspaceDeferrals": 4,
+        "workspaceCaps": [
+          0,
+          100000
+        ]
+      },
+      "reason": "prefill_workspace_policy_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "wrongSpanBackfillCreditRejected": true
+  }
 }
