@@ -1,5 +1,6 @@
 {
   "ambiguousFrameDigestWithheld": true,
+  "diagnosticRequestPreservedStockFields": true,
   "earlierTokenOnlyFrameExcludedFromFirstPosition": true,
   "firstNonReasoningOutputNs": 130,
   "kind": "glm-agentx-first-content-qualification",

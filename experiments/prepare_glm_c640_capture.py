@@ -11,7 +11,9 @@ from shlex import join
 import yaml
 
 from dynosim.capture import json_bytes
-from .glm_agentx_first_content_capture import DIRECTORY as FIRST_CONTENT_DIR, ENV as FIRST_CONTENT_ENV
+from .glm_agentx_first_content_capture import (
+    DIRECTORY as FIRST_CONTENT_DIR, ENV as FIRST_CONTENT_ENV, TOKEN_IDS_ENV,
+)
 from .glm_agentx_send_capture import SENDS_DIR, SENDS_ENV
 from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
@@ -56,7 +58,7 @@ def profile_settings(delay, duration, *, observe_reader_events=False):
 
 def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False,
             observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False,
-            capture_first_token=False, capture_first_content=False):
+            capture_first_token=False, capture_first_content=False, capture_first_token_chain=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     for phase in ("host-trace", "gpu-profile"):
         config = by_phase[phase]
@@ -73,18 +75,24 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
             previous = decode_env.get("PYTHONPATH", pythonpath_tail)
             decode_env.update(PYTHONPATH=f"{PROFILE_ROOT}/bootstrap" + (f":{previous}" if previous else ""),
                               DYNO_LEAN_GLM_TRACE_SCOPE="glm-c640", **{FIRST_TOKEN_ENV: "1"})
+            if capture_first_token_chain:
+                env.update(DYNO_LEAN_GLM_PREFILL_TRACE="0", DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE="1")
+                decode_env["DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE"] = "1"
     for phase, config in by_phase.items():
         phase_clock = phase == "gpu-profile" and phase_relative
         first_content = capture_first_content and phase == "host-trace"
+        trace_token_ids = capture_first_token_chain and phase == "host-trace"
         if capture_sends or phase_clock or first_content:
             config.setdefault("container_mounts", {})[str(mounted_packet)] = PROFILE_ROOT
             env = config["benchmark"]["env"]
             previous = env.get("PYTHONPATH")
             env["PYTHONPATH"] = f"{PROFILE_ROOT}/{CLIENT_BOOTSTRAP}" + (f":{previous}" if previous else "")
-            if capture_sends:
+            if capture_sends or trace_token_ids:
                 env[SENDS_ENV] = SENDS_DIR
             if first_content:
                 env[FIRST_CONTENT_ENV] = FIRST_CONTENT_DIR
+            if trace_token_ids:
+                env[TOKEN_IDS_ENV] = "1"
             if phase_clock:
                 env[PHASE_ENV] = PHASE_LOG
     gpu = by_phase["gpu-profile"]
@@ -139,7 +147,8 @@ def prepare(args):
     phase_relative = getattr(args, "from_benchmark_phase", False)
     graph_launch_streams = getattr(args, "graph_launch_streams", False)
     capture_sends = getattr(args, "capture_sends", False)
-    capture_first_token = getattr(args, "capture_first_token", False)
+    capture_first_token_chain = getattr(args, "capture_first_token_chain", False)
+    capture_first_token = getattr(args, "capture_first_token", False) or capture_first_token_chain
     if not phase_relative and delay_ns % NS:
         raise ValueError("fractional offsets require the benchmark phase clock")
     delay = format(Decimal(delay_ns) / NS, "f") if delay_ns % NS else delay_ns // NS
@@ -161,7 +170,8 @@ def prepare(args):
                       observe_transfers=mover is not None,
                       observe_reader_events=catalog is not None or graph_launch_streams,
                       phase_relative=phase_relative, graph_launch_streams=graph_launch_streams, capture_sends=capture_sends,
-                      capture_first_token=capture_first_token, capture_first_content=capture_first_token)
+                      capture_first_token=capture_first_token, capture_first_content=capture_first_token,
+                      capture_first_token_chain=capture_first_token_chain)
     args.output.mkdir(parents=True, exist_ok=False)
     stage(args.source, args.output / "overlay", mover=mover, graph_launch_streams=graph_launch_streams,
           first_token=capture_first_token)
@@ -191,7 +201,8 @@ if destination := http or phase:
 if first_content := os.environ.get({FIRST_CONTENT_ENV!r}):
     try:
         from glm_agentx_first_content_capture import install as install_first_content
-        install_first_content(first_content, os.environ['SLURM_JOB_ID'])
+        install_first_content(first_content, os.environ['SLURM_JOB_ID'],
+                              annotate_tokens=os.environ.get({TOKEN_IDS_ENV!r}) == '1')
     except Exception as error:
         raise SystemExit(f'Could not initialize sealed AgentX first-content capture: {{error}}') from error
 """)
@@ -212,6 +223,8 @@ if first_content := os.environ.get({FIRST_CONTENT_ENV!r}):
               **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
               **({"firstTokenTracePhase": "host-trace", "firstContentJournal": FIRST_CONTENT_DIR}
                  if capture_first_token else {}),
+              **({"firstTokenChainCapture": {"httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1}}
+                 if capture_first_token_chain else {}),
               "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}
     return seal(args.output, configs, record)
 
@@ -231,6 +244,8 @@ def main():
     parser.add_argument("--graph-launch-streams", action="store_true", help="mark host graph launches and collect CUDA event completion")
     parser.add_argument("--capture-sends", action="store_true", help="record native HTTP sends in every benchmark stage")
     parser.add_argument("--capture-first-token", action="store_true", help="record first-token OpenEngine boundaries in the host trace")
+    parser.add_argument("--capture-first-token-chain", action="store_true",
+                        help="capture unsampled worker tokens, diagnostic client IDs and HTTP body digests in the host trace")
     args = parser.parse_args()
     print(json.dumps(prepare(args), sort_keys=True))
 

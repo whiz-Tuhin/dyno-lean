@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from copy import deepcopy
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,6 +15,7 @@ from .glm_agentx_first_content_capture import SOURCE_HASHES, install
 
 async def qualify():
     from aiperf.common.enums import ExportLevel
+    from aiperf.common.models.dataset_models import Turn
     from aiperf.common.models.record_models import RecordContext, RequestRecord, SSEMessage
     from aiperf.endpoints.openai_chat import ChatEndpoint
     from aiperf.records.inference_result_parser import InferenceResultParser as Parser
@@ -49,8 +51,18 @@ async def qualify():
                              model_name="glm-fixture", start_perf_ns=100, end_perf_ns=260, responses=frames)
 
     stock = await Parser.parse_request_record(reader, request("stock"))
+    config = NS(streaming=True, use_legacy_max_tokens=False, extra={}, per_chunk_usage=False)
+    body = {"stop": ["done"], "nvext": {"extra_fields": ["response_metrics"]}}
+    turn = Turn(raw_messages=[{"role": "user", "content": "fixture input"}], max_tokens=8, extra_body=body)
+    offer = NS(turns=[turn], model_endpoint=NS(endpoint=config, primary_model_name="glm-fixture"),
+               system_message=None, user_context_message=None)
+    stock_body = endpoint.format_payload(offer)
     with TemporaryDirectory(prefix="dyno-agentx-first-content-") as directory:
-        install(directory, "48819")
+        install(directory, "48819", annotate_tokens=True)
+        diagnostic_body = deepcopy(endpoint.format_payload(offer))
+        diagnostic_body["nvext"]["extra_fields"].remove("completion_token_ids")
+        if diagnostic_body != stock_body or turn.extra_body != body:
+            raise ValueError("token-ID capture changed the stock payload beyond its diagnostic field")
         recorded = await Parser.parse_request_record(reader, request("recorded"))
         await Parser.parse_request_record(reader, request("two-identical-frames", duplicate=True, payload=False))
         await Parser.parse_request_record(reader, request("token-diagnostic", opt_in=True))
@@ -88,6 +100,7 @@ async def qualify():
             "reasoningFirstContentNs": first["ttftNs"], "firstNonReasoningOutputNs": first["ttfoNs"],
             "wireStopShapeObserved": True, "mismatchedHttpBodyRejected": True,
             "optedInTokenIdsBoundToFirstContent": True,
+            "diagnosticRequestPreservedStockFields": True,
             "earlierTokenOnlyFrameExcludedFromFirstPosition": True,
             "ambiguousFrameDigestWithheld": True, "missingPayloadDistinguished": True,
             "measurementScope": "Pinned AgentX parser and metric code on CPU with controlled SSE input"}

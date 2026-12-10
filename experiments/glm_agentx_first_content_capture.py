@@ -11,6 +11,7 @@ from time import time_ns
 
 
 ENV = "DYNO_LEAN_AGENTX_FIRST_CONTENT"
+TOKEN_IDS_ENV = "DYNO_LEAN_AGENTX_REQUEST_TOKEN_IDS"
 DIRECTORY = "/logs/agentic/dyno-lean-first-content"
 KIND = "agentx-first-content"
 SOURCE_HASHES = {
@@ -122,7 +123,24 @@ def pinned_modules():
     return modules
 
 
-def install(output, job_id):
+def request_token_ids(format_payload):
+    @wraps(format_payload)
+    def format_diagnostic(self, request_info):
+        payload = format_payload(self, request_info)
+        extension = payload.get("nvext", {})
+        if payload.get("stream") is not True or not isinstance(extension, dict):
+            raise ValueError("first-token identity capture requires streaming and an object-valued nvext")
+        fields = extension.get("extra_fields", [])
+        if not isinstance(fields, list) or not all(isinstance(field, str) for field in fields):
+            raise ValueError("first-token identity capture requires a list of nvext extra fields")
+        if "completion_token_ids" not in fields:
+            payload["nvext"] = {**extension, "extra_fields": [*fields, "completion_token_ids"]}
+        return payload
+
+    return format_diagnostic
+
+
+def install(output, job_id, *, annotate_tokens=False):
     from aiperf.common.exceptions import NoMetricValue
 
     if not job_id.isascii() or not job_id.isdecimal():
@@ -140,7 +158,10 @@ def install(output, job_id):
             journal.write(line)
 
     parser = modules["records.inference_result_parser"].InferenceResultParser
-    parser.parse_request_record = observe(parser.parse_request_record, modules["endpoints.openai_chat"].ChatEndpoint,
+    endpoint = modules["endpoints.openai_chat"].ChatEndpoint
+    if annotate_tokens:
+        endpoint.format_payload = request_token_ids(endpoint.format_payload)
+    parser.parse_request_record = observe(parser.parse_request_record, endpoint,
                                          modules["metrics.types.ttft_metric"].TTFTMetric,
                                          modules["metrics.types.time_to_first_output_token_metric"].TimeToFirstOutputTokenMetric,
                                          NoMetricValue, emit)
