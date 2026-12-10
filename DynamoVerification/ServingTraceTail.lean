@@ -117,6 +117,16 @@ def ReceiveStages.valid (row : ReceiveStages) (received imported : Nat) : Bool :
     row.beforePost.all (·.valid received row.postedNs) &&
     row.pollBracket.all (fun bracket => row.localReadyNs.any (bracket.valid row.postedNs))
 
+structure FirstTokenFormatter where
+  inputNs : Nat
+  doneNs : Nat
+  laterEngineUpdates : Nat
+  deriving FromJson
+
+def FirstTokenFormatter.valid (row : FirstTokenFormatter) (first produced : Nat) : Bool :=
+  (if row.laterEngineUpdates == 0 then row.inputNs == first else first ≤ row.inputNs) &&
+    row.inputNs ≤ row.doneNs && row.doneNs ≤ produced
+
 /-- The prefill and decode durations are measured on separate, internally bound clocks. -/
 structure FirstTokenChain where
   offerId : String
@@ -135,6 +145,7 @@ structure FirstTokenChain where
   engineResultNs : Nat
   rpcYieldNs : Nat
   receiveStages : Option ReceiveStages := none
+  formatter : Option FirstTokenFormatter := none
   deriving FromJson
 
 def FirstTokenChain.valid (row : FirstTokenChain) : Bool :=
@@ -145,7 +156,8 @@ def FirstTokenChain.valid (row : FirstTokenChain) : Bool :=
     0 < row.prefillResultNs && row.prefillResultNs ≤ row.prefillHandoffNs &&
     0 < row.decodeReceiveNs && row.decodeReceiveNs ≤ row.decodeImportNs &&
     row.decodeImportNs ≤ row.engineResultNs && row.engineResultNs ≤ row.rpcYieldNs &&
-    row.receiveStages.all (·.valid row.decodeReceiveNs row.decodeImportNs)
+    row.receiveStages.all (·.valid row.decodeReceiveNs row.decodeImportNs) &&
+    row.formatter.all (·.valid row.engineResultNs row.rpcYieldNs)
 
 theorem splitReceiveStages {received posted localReady published picked imported : Nat}
     (a : received ≤ posted) (b : posted ≤ localReady) (c : localReady ≤ published)
@@ -164,7 +176,15 @@ theorem splitImportToRpc {imported result yielded : Nat}
     (importBeforeResult : imported ≤ result) (resultBeforeYield : result ≤ yielded) :
     (result - imported) + (yielded - result) = yielded - imported := by omega
 
+theorem splitFirstResultToRpc {first input done yielded : Nat}
+    (available : first ≤ input) (formatted : input ≤ done) (emitted : done ≤ yielded) :
+    (input - first) + (done - input) + (yielded - done) = yielded - first := by omega
+
+theorem postFormatterAdvanceLeImportToYield {imported done yielded : Nat}
+    (ordered : imported ≤ done) : yielded - done ≤ yielded - imported := by omega
+
 def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json) :=
+  let formatter := rows.filterMap fun row => row.formatter.map fun stages => (row, stages)
   let observed := rows.filterMap fun row => row.receiveStages.map fun stage => (row, stage)
   let observedLocalReady := observed.filterMap fun (_, stage) => stage.localReadyNs.map fun ready => (stage, ready)
   let observedBeforePost := observed.filterMap fun (row, stage) =>
@@ -177,6 +197,11 @@ def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json)
    ("decodeReceiveToImportP90Ns", toJson (p90 (rows.map fun r => r.decodeImportNs - r.decodeReceiveNs))),
    ("decodeImportToResultP90Ns", toJson (p90 (rows.map fun r => r.engineResultNs - r.decodeImportNs))),
    ("engineResultToRpcYieldP90Ns", toJson (p90 (rows.map fun r => r.rpcYieldNs - r.engineResultNs)))] ++
+    (if formatter.isEmpty then [] else
+      [("offersWithFormatterBoundary", toJson formatter.length),
+       ("formatterWaitForEngineUpdateP90Ns", toJson (p90 (formatter.map fun (r, f) => f.inputNs - r.engineResultNs))),
+       ("formatterCallP90Ns", toJson (p90 (formatter.map fun (_, f) => f.doneNs - f.inputNs))),
+       ("formatterDoneToRpcYieldP90Ns", toJson (p90 (formatter.map fun (r, f) => r.rpcYieldNs - f.doneNs)))]) ++
     if observed.isEmpty then [] else
     [("receiveStageOffers", toJson observed.length),
      ("receiveToPostP90Ns", toJson (p90 (observed.map fun (r, s) => s.postedNs - r.decodeReceiveNs))),
@@ -918,6 +943,10 @@ def jointHostCeiling (offers : List JointHostOffer) (target : Nat) : List (Strin
   let needed := (90 * baseline.length + 99) / 100
   let report (times : List Nat) := Json.mkObj
     [("optimisticP90Ns", toJson (p90 times)), ("additionalCrossings", toJson (crossings times - already))]
+  let afterFormatter := offers.map fun offer =>
+    let decode := offer.firstToken.bind fun chain => chain.formatter.bind fun edge => offer.timing.stages.map fun stages =>
+      min stages.decodeGenerateNs (chain.rpcYieldNs - edge.doneNs)
+    (offer.timing.clientTtftNs, offer.timing.hostPeerBudget, decode)
   let jointKnown := amounts.map fun (ttft, prefill, decode, _, _) => ttft - prefill.getD 0 - decode.getD 0
   let jointPossible := amounts.map fun (ttft, prefill, decode, prefillLimit, decodeLimit) =>
     ttft - prefill.getD prefillLimit - decode.getD decodeLimit
@@ -931,6 +960,10 @@ def jointHostCeiling (offers : List JointHostOffer) (target : Nat) : List (Strin
       offer.timing.prefillNative.isSome && offer.timing.hostPeerBudget.isSome && offer.firstToken.isSome)),
    ("observedPrefillOnly", report (amounts.map fun (ttft, prefill, _, _, _) => ttft - prefill.getD 0)),
    ("observedDecodeOnly", report (amounts.map fun (ttft, _, decode, _, _) => ttft - decode.getD 0)),
+   ("offersWithFormatterBoundary", toJson (afterFormatter.countP fun (_, _, decode) => decode.isSome)),
+   ("observedPostFormatterOnly", report (afterFormatter.map fun (ttft, _, decode) => ttft - decode.getD 0)),
+   ("jointPrefillAndPostFormatter", report (afterFormatter.map fun (ttft, prefill, decode) =>
+      ttft - prefill.getD 0 - decode.getD 0)),
    ("jointWithObservedPaths", report jointKnown), ("jointWithUnobservedAllowance", report jointPossible)]
 
 /-- Keep all client offers in the order statistic. The last scenario gives the

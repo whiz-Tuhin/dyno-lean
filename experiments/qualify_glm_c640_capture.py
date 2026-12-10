@@ -211,6 +211,8 @@ def qualify(packet, baseline_path, *, source=None):
                              "firstTokenOverlayManifestSha256": manifest["fileSha256"]["overlay/manifest.json"],
                              "firstTokenDependencySha256": FIRST_TOKEN_DEPENDENCIES,
                              **({"firstContentJournal": FIRST_CONTENT_DIR} if capture_first_content else {})}
+        if manifest.get("firstTokenFormatterBoundary") and not first_token_check["firstTokenTapFixture"].get("postYieldFormatterRejected"):
+            raise ValueError("the sealed first-token formatter boundaries were not exercised")
     template = Path(__file__).with_name("glm_prefill_bootstrap.py").read_text()
     return {"schemaVersion": 1, "kind": "glm-c640-capture-packet-qualification", "archivedConfigSha256": manifest["archivedConfigSha256"],
             "sourceRevision": manifest["sourceRevision"], "archivedRuntimeIdentity": baseline["identity"],

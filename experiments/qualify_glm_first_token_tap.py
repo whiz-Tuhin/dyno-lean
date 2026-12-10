@@ -91,6 +91,14 @@ def tap_fixture(packet, source):
         spec.loader.exec_module(tap)
     if not tap.FIRST_TOKEN or tap.ENABLED or not tap.FIRST_TOKEN_CLOCK:
         raise ValueError("first-token capture must work on decode without the prefill collector")
+    formatter_hook = hasattr(tap.FirstTokenRpc, "formatted")
+    if formatter_hook:
+        served = (packet / "overlay" / GRPC).read_text()
+        if ("                    first_token.result(result)\n"
+            "                responses = _format_result(result, format_state)\n"
+            "                if first_token is not None:\n"
+            "                    first_token.formatted()\n") not in served:
+            raise ValueError("the staged formatter call is missing its exact observation boundaries")
 
     directory = (source / GRPC).parent
     generated = NS(GenerateResponse=Message, TokenOutput=Message, TokenInfo=Message, PrefillReady=Message)
@@ -138,6 +146,8 @@ def tap_fixture(packet, source):
             if observe:
                 observer.result(result)
             responses = python["_format_result"](result, state)
+            if observe and formatter_hook:
+                observer.formatted()
             for response in responses:
                 if observe:
                     observer.before_yield(response, state.token_holdback)
@@ -165,6 +175,23 @@ def tap_fixture(packet, source):
     if (summary["coverage"].get("engineToRpc"), summary["coverage"].get("prefillHandoffToRpcTokenMatch"),
             summary["importToEngineResult"]["requests"], summarize(changed, "48819")["status"]) != (1, 1, 1, "inconclusive"):
         raise ValueError("the summarizer failed to join the fixture or reject unrelated clock domains")
+    formatter_result, formatter_details = {}, {}
+    if formatter_hook:
+        formatter = summary["firstTokenFormatter"]
+        if tuple(formatter[key]["p90Ns"] for key in ("waitingForEngineUpdate", "formatCall", "afterFormatToYield")) != (2, 1, 1):
+            raise ValueError("the first-token interval did not preserve the later update, format call and yield boundaries")
+        inverted = [{**row, "formatter": {**row["formatter"], "doneNs": row["timestampNs"] + 1}}
+                    if row["event"] == "firstTokenRpcYield" else row for row in events]
+        try:
+            summarize(inverted, "48819")
+        except ValueError as error:
+            if "formatter interval conflicts" not in str(error):
+                raise
+        else:
+            raise ValueError("the checker accepted a formatter that finished after the first token was yielded")
+        formatter_result = {"formattedBoundary": formatter, "postYieldFormatterRejected": True}
+        formatter_details = {"offersWithFormatterBoundary": 1, "formatterWaitForEngineUpdateP90Ns": 2,
+                             "formatterCallP90Ns": 1, "formatterDoneToRpcYieldP90Ns": 1}
     chain = {}
     if with_context_result:
         attempts = trace_attempt_fixture(trace_id, before, after)
@@ -172,7 +199,8 @@ def tap_fixture(packet, source):
         proof = summarize(events, "48819", attempts=attempts, bound_tokens=bound_tokens)["chainLeanVerdict"]
         if proof["details"] != {"joinedOffers": 1, "prefillResultToHandoffP90Ns": 1,
                                 "decodeReceiveToImportP90Ns": 1,
-                                "decodeImportToResultP90Ns": 1, "engineResultToRpcYieldP90Ns": 1}:
+                                "decodeImportToResultP90Ns": 1, "engineResultToRpcYieldP90Ns": 4 if formatter_hook else 1,
+                                **formatter_details}:
             raise ValueError("the checker did not preserve the separately clocked intervals")
         stale = [{**row, "contextId": "stale"} if row["event"] == "firstTokenImport" else row for row in events]
         if summarize(stale, "48819", attempts=attempts, bound_tokens=bound_tokens)["chainLeanVerdict"]["status"] != "inconclusive":
@@ -207,4 +235,4 @@ def tap_fixture(packet, source):
             "sameTokenAcrossWireAndDecode": True, "decodeSamplesUseEngineClientId": True,
             "differentClockRejected": True, "truncatedTraceRejected": True,
             "scope": "Pinned Python formatter and real protobuf Struct with stand-in RPC messages and engine outputs",
-            **chain}
+            **chain, **formatter_result}

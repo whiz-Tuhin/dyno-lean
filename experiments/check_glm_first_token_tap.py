@@ -137,7 +137,8 @@ def independent_chain(prefill, observed, sources, imported, attempt, offer_token
             "prefillClock": prefill["clock"], "decodeClock": received["clock"],
             "prefillResultNs": committed["timestampNs"], "prefillHandoffNs": prefill["timestampNs"],
             "decodeReceiveNs": received["timestampNs"], "decodeImportNs": imported["timestampNs"],
-            "engineResultNs": seen["timestampNs"], "rpcYieldNs": yielded["timestampNs"]}
+            "engineResultNs": seen["timestampNs"], "rpcYieldNs": yielded["timestampNs"],
+            **({"formatter": yielded["formatter"]} if "formatter" in yielded else {})}
 
 
 def check_local_release_ceiling(offers, chains, target, lean=LEAN):
@@ -199,6 +200,7 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         raise ValueError("host trace contained no first-token recorder events")
     coverage = Counter()
     cohorts = defaultdict(list)
+    formatter_wait, formatter_cost, post_format = [], [], []
     imported_to_result = []
     chains = []
     for (scope, _, _, request_id, client_id, header), observed in rpc.items():
@@ -211,6 +213,17 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         holdback, updates = yielded.get("holdbackTokens"), yielded.get("laterEngineUpdates")
         if type(holdback) is not int or type(updates) is not int or holdback < 0 or updates < 0:
             raise ValueError("the RPC formatter observation lacks holdback and engine-update counts")
+        if "formatter" in yielded:
+            edge = yielded["formatter"]
+            first, sent = seen["timestampNs"], yielded["timestampNs"]
+            if (not isinstance(edge, dict) or type(edge.get("inputNs")) is not int
+                    or type(edge.get("doneNs")) is not int or type(edge.get("laterEngineUpdates")) is not int
+                    or edge["laterEngineUpdates"] != updates or not first <= edge["inputNs"] <= edge["doneNs"] <= sent
+                    or (updates == 0 and edge["inputNs"] != first)):
+                raise ValueError("the first-token formatter interval conflicts with the yielding engine update")
+            formatter_wait.append(edge["inputNs"] - first)
+            formatter_cost.append(edge["doneNs"] - edge["inputNs"])
+            post_format.append(sent - edge["doneNs"])
         cohort = ("stopHoldbackConfigured" if holdback else "noStopHoldback", "laterEngineUpdate" if updates else "sameUpdate")
         cohorts[cohort].append(yielded["timestampNs"] - seen["timestampNs"])
         coverage["engineToRpc"] += 1
@@ -244,6 +257,9 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
                 for (holdback, update), values in sorted(cohorts.items())],
             "importToEngineResult": {"requests": len(imported_to_result), **percentiles(imported_to_result)},
             "measurementScope": "One instrumented host-trace arm. Each interval uses its recorder's local monotonic clock."}
+    if formatter_wait:
+        report["firstTokenFormatter"] = {"requests": len(formatter_wait), "waitingForEngineUpdate": percentiles(formatter_wait),
+                                         "formatCall": percentiles(formatter_cost), "afterFormatToYield": percentiles(post_format)}
     if attempts is not None:
         payload = {"schemaVersion": 1, "kind": "serving-first-token-chain", "rows": chains}
         expected = ("accepted", "rejected") if allow_rejected else "accepted"

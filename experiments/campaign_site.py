@@ -1937,7 +1937,7 @@ def snapshot(state: Path) -> dict:
     if joint_prefill.get("status") == "recipe_schema_checked":
         hardware_checks.append({"title": "GB300 GLM joint prefill and first-token trace", "state": "CHECKED",
                                 "collection": "Sealed recipe and CPU fixture · GPU run pending",
-                                "status": "48 GPUs · same-offer KV timing and token ancestry · exact-output and stock controls",
+                                "status": "48 GPUs · same-offer KV, engine and formatter timing · exact-output and stock controls",
                                 **recorded_receipt(joint_prefill_packet)})
     host_scale_receipt = "glm-prefill-host-scale-qualification.json"
     host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)

@@ -532,7 +532,8 @@ class GlmPrefillAttributionTest(unittest.TestCase):
                  "decodeSpanId": "b", "contextId": "context", "tokenIds": [8] * 7,
                  "prefillClock": "prefill", "decodeClock": "decode", "prefillResultNs": 100, "prefillHandoffNs": 200,
                  "decodeReceiveNs": 100 * ms, "decodeImportNs": 101 * ms,
-                 "engineResultNs": 103 * ms, "rpcYieldNs": 105 * ms}
+                 "engineResultNs": 103 * ms, "rpcYieldNs": 105 * ms,
+                 "formatter": {"inputNs": 103 * ms, "doneNs": 104 * ms, "laterEngineUpdates": 0}}
         slow = {"offerId": "slow", "timing": timing, "firstToken": chain}
         fast = {"offerId": "fast", "timing": {"clientTtftNs": 80 * ms}}
 
@@ -546,6 +547,7 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(result["observedPrefillOnly"]["additionalCrossings"], 0)
         self.assertEqual(result["observedDecodeOnly"]["additionalCrossings"], 0)
         self.assertEqual(result["jointWithObservedPaths"], {"additionalCrossings": 1, "optimisticP90Ns": 99 * ms})
+        self.assertEqual(result["jointPrefillAndPostFormatter"], {"additionalCrossings": 0, "optimisticP90Ns": 102 * ms})
         self.assertEqual(result["classification"], "target_possible_with_observed_headroom")
 
         missing = screen([dict(slow, firstToken=None), fast])["details"]
@@ -554,6 +556,8 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(missing["jointWithObservedPaths"]["additionalCrossings"], 0)
         self.assertEqual(missing["jointWithUnobservedAllowance"]["additionalCrossings"], 1)
         screen([dict(slow, firstToken=dict(chain, offerId="fast")), fast], "rejected")
+        wrong_order = dict(chain, formatter=dict(chain["formatter"], doneNs=106 * ms))
+        screen([dict(slow, firstToken=wrong_order), fast], "rejected")
         screen([slow, slow], "rejected")
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")

@@ -337,6 +337,8 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
                         if row["event"].startswith("firstToken") or row["event"] == "limit")
         token_summary = summarize_tokens(token_events, job_id, attempts=token_attempts, bound_tokens=bound,
                                          lean=lean, checked_chains=checked_chains)
+        if planned.get("firstTokenFormatterBoundary") and any("formatter" not in chain for chain in checked_chains.values()):
+            raise ValueError("a checked token chain is missing the sealed formatter boundary")
         token_evidence = {"firstTokenEvidence": token_summary, "firstContentCoverage": content,
                           "tokenInputSha256": {str(path): audit.sha256(path) for path in
                                                (*decode_logs, *sorted(first_content.glob("*.jsonl")))}}

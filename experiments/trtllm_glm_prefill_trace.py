@@ -222,21 +222,30 @@ class FirstTokenRpc:
         self.prefill = prefill
         self.engine_seen = False
         self.updates_after_first_token = 0
+        self.format_input_ns = None
+        self.format_done_ns = None
         self.token_seen = False
         self.text_seen = False
 
     def result(self, result):
-        if self.prefill:
+        if self.prefill or self.token_seen:
             return
+        self.format_done_ns = None
         if self.engine_seen:
             self.updates_after_first_token += 1
+            self.format_input_ns = monotonic_ns()
             return
         for output in result.outputs:
             if output.index == 0 and output.token_ids:
                 self.engine_seen = True
-                emit("firstTokenEngineResult", **self.keys, timestampNs=monotonic_ns(),
+                self.format_input_ns = monotonic_ns()
+                emit("firstTokenEngineResult", **self.keys, timestampNs=self.format_input_ns,
                      tokenId=int(output.token_ids[0]))
                 return
+
+    def formatted(self):
+        if not self.token_seen and self.format_input_ns is not None:
+            self.format_done_ns = monotonic_ns()
 
     def before_yield(self, response, holdback=None):
         if self.prefill:
@@ -259,8 +268,12 @@ class FirstTokenRpc:
         output = response.token
         if not self.token_seen and output.tokens:
             self.token_seen = True
+            formatter = {} if self.format_done_ns is None else {
+                "formatter": {"inputNs": self.format_input_ns, "doneNs": self.format_done_ns,
+                              "laterEngineUpdates": self.updates_after_first_token}}
             emit("firstTokenRpcYield", **self.keys, timestampNs=monotonic_ns(), tokenId=int(output.tokens[0].token_id),
-                 carriesText=bool(output.text), holdbackTokens=holdback, laterEngineUpdates=self.updates_after_first_token)
+                 carriesText=bool(output.text), holdbackTokens=holdback, laterEngineUpdates=self.updates_after_first_token,
+                 **formatter)
         if not self.text_seen and output.text:
             self.text_seen = True
             emit("firstTokenRpcText", **self.keys, timestampNs=monotonic_ns(), carriesTokenIds=bool(output.tokens))

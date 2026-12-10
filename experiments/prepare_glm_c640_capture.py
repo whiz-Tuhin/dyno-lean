@@ -312,7 +312,8 @@ if output_parity := os.environ.get({OUTPUT_ENV!r}):
               **({"outputParityJournal": OUTPUT_DIRECTORY, "workload": WORKLOAD, "verifyOfferTiming": True}
                  if capture_output_parity else {}),
               **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
-              **({"firstTokenTracePhase": "host-trace", "firstContentJournal": FIRST_CONTENT_DIR}
+              **({"firstTokenTracePhase": "host-trace", "firstContentJournal": FIRST_CONTENT_DIR,
+                  "firstTokenFormatterBoundary": True}
                  if capture_first_token else {}),
               **({"firstTokenChainCapture": {"httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1,
                                             "eventsPerProcess": FIRST_TOKEN_CHAIN_EVENT_LIMIT}}

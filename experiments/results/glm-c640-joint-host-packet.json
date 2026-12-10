@@ -4,8 +4,18 @@
     "gpus": 48,
     "nodes": 12
   },
+  "archivedRubinFormatterCeiling": {
+    "decodeObservations": 4,
+    "engineResultToRpcYieldP90Ns": 163826,
+    "importToFirstEngineResultP90Ns": 82160894,
+    "noHoldbackSameEngineUpdate": true,
+    "offersJoinedToAgentXFirstContent": 1,
+    "scope": "Four warmed GLM NVFP4 diagnostic requests on one Rubin tray. The archive lacks the separate formatter boundary.",
+    "slurmJobId": "277323",
+    "sourceReceipt": "glm-rubin-model-token-pair-277323.json"
+  },
   "archivedSlurmJobId": "48819",
-  "inputManifestSha256": "0f9fe70b127487bf92eb1c2314744583f348403e2f8cbc8c8af4d8c630a2a048",
+  "inputManifestSha256": "4b690d4902d245bf3b96b0f2d77522d8d3e7bfc1b81f779a0b238db4d872e2a8",
   "kind": "glm-c640-joint-host-packet",
   "nativeFixture": {
     "changedStopDetected": true,
@@ -13,8 +23,12 @@
       "details": {
         "decodeImportToResultP90Ns": 1,
         "decodeReceiveToImportP90Ns": 1,
-        "engineResultToRpcYieldP90Ns": 1,
+        "engineResultToRpcYieldP90Ns": 4,
+        "formatterCallP90Ns": 1,
+        "formatterDoneToRpcYieldP90Ns": 1,
+        "formatterWaitForEngineUpdateP90Ns": 2,
         "joinedOffers": 1,
+        "offersWithFormatterBoundary": 1,
         "prefillResultToHandoffP90Ns": 1
       },
       "reason": "serving_first_token_chain_checked",
@@ -22,12 +36,31 @@
       "schemaVersion": 1,
       "status": "accepted"
     },
+    "fixtureFormatterStages": {
+      "afterFormatToYield": {
+        "p50Ns": 1,
+        "p90Ns": 1,
+        "p99Ns": 1
+      },
+      "formatCall": {
+        "p50Ns": 1,
+        "p90Ns": 1,
+        "p99Ns": 1
+      },
+      "requests": 1,
+      "waitingForEngineUpdate": {
+        "p50Ns": 2,
+        "p90Ns": 2,
+        "p99Ns": 2
+      }
+    },
     "jointClientFirstTokenAndCompletionDigest": true,
+    "postYieldFormatterRejected": true,
     "sourceDriftRejected": true,
     "traceTruncationRejected": true
   },
   "nextGate": "Verify the real 12-host GB300 site render, run the matched stock controls and the joint host arm, and measure diagnostic overhead before using the p90 ceilings.",
-  "packetSha256": "28810bf99b50a7ab4b554edd2fe68c646a87569cc1518b06e8e25a81dbf46ba8",
+  "packetSha256": "9bc39e627b017435fa3ead333deeb4f5c9375e52da7db133b7832f2b01f911f1",
   "recorderReadback": {
     "decodeHost": {
       "completionTokenIds": true,

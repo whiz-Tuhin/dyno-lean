@@ -68,7 +68,8 @@ FIRST_TOKEN_GRPC_PATCHES = (
     (RPC, RPC + "\n        first_token = (dyno_trace.first_token_rpc(\n"
                 "            request_id, result_handle.request_id, trace_headers, disaggregated_params, received_at=received_at\n"
                 "        ) if dyno_trace.FIRST_TOKEN else None)"),
-    (RPC_FORMAT, "                if first_token is not None:\n                    first_token.result(result)\n" + RPC_FORMAT),
+    (RPC_FORMAT, "                if first_token is not None:\n                    first_token.result(result)\n"
+                 + RPC_FORMAT + "\n                if first_token is not None:\n                    first_token.formatted()"),
     (RPC_YIELD, "                    if first_token is not None:\n"
                 "                        first_token.before_yield(resp, format_state.token_holdback)\n" + RPC_YIELD),
 )

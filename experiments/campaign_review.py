@@ -702,6 +702,8 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-joint-host-packet":
         summary.update({key: record[key] for key in ("scope", "allocation", "archivedSlurmJobId", "renderedArms",
                                                      "recorderReadback", "nativeFixture", "nextGate")})
+        if rubin := record.get("archivedRubinFormatterCeiling"):
+            summary["archivedRubinFormatterCeiling"] = rubin
     if record.get("kind") == "glm-prefill-host-scale-qualification":
         summary.update({key: record[key] for key in ("scope", "offers", "workers", "ranksPerWorker", "summary", "median",
                                                     "missingRankRejected", "fullLeanReplay")})
