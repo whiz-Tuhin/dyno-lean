@@ -235,6 +235,50 @@ def Row.observedRemoteOverlap (row : Row) : Option Nat := do
     ((durations.filter (fun (id, _) => id == peer)).map Prod.snd).sum
   return byPeer.sum - byPeer.foldl max 0
 
+/-- The first result is the maximum saving on this list. The second is the
+maximum after dropping its first group. Taking a pair consumes both groups. -/
+private def adjacentPairBounds (saving : α → α → Nat) : List α → Nat × Nat
+  | [] => (0, 0)
+  | first :: rest =>
+    let (skip, skipTwo) := adjacentPairBounds saving rest
+    let paired := (rest.head?.map fun next => saving first next + skipTwo).getD 0
+    (max skip paired, skip)
+
+private inductive PairPlan (saving : α → α → Nat) : List α → Nat → Prop where
+  | done : PairPlan saving [] 0
+  | skip : PairPlan saving rest total → PairPlan saving (first :: rest) total
+  | pair : actual ≤ saving first second → PairPlan saving rest total →
+      PairPlan saving (first :: second :: rest) (actual + total)
+
+private theorem pairPlanBound (plan : PairPlan saving groups actual) :
+    actual ≤ (adjacentPairBounds saving groups).1 := by
+  induction plan with
+  | done => simp [adjacentPairBounds]
+  | skip _ ih =>
+    simpa only [adjacentPairBounds, Prod.fst] using
+      Nat.le_trans ih (Nat.le_max_left _ _)
+  | pair allowed _ ih =>
+    have add := Nat.add_le_add allowed ih
+    simpa only [adjacentPairBounds, List.head?_cons, Option.map_some, Option.getD_some] using
+      Nat.le_trans add (Nat.le_max_right _ _)
+
+/-- Fixed-service ceiling for the staged candidate. A local group or a group
+with multiple descriptors stays in the order but cannot take part in a pair.
+The bound allows any selection of the remaining adjacent pairs. Alias checks
+and the runtime's greedy order can only remove choices from this model. -/
+def Row.observedCandidateOverlap (row : Row) : Option Nat := do
+  let reads ← row.peerReads
+  let groups ← reads.groups.mapM fun group => do
+    if group.peer == reads.localPeer then
+      return (group.peer, 0)
+    let transfers ← group.observedTransfers
+    return (group.peer, match transfers with
+      | [read] => read.terminalObservedNs - read.submitBeforeNs
+      | _ => 0)
+  let saving (left right : Nat × Nat) :=
+    if left.1 == right.1 then 0 else min left.2 right.2
+  return (adjacentPairBounds saving groups).1
+
 def summarizeTransferWindows (rows : List Row) : List (String × Json) :=
   let peerGroups := (rows.filterMap (·.peerReads)).flatMap (·.groups)
   let windows := peerGroups.filterMap (·.observedTransfers)

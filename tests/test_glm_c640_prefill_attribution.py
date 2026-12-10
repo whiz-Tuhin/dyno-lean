@@ -439,7 +439,7 @@ class GlmPrefillAttributionTest(unittest.TestCase):
                   "decodeGenerateNs": 12 * ms, "decodeAdmissionNs": 2 * ms}
         known = {"clientTtftNs": 105 * ms, "stages": stages,
                  "reportedPrompt": {"tokens": 65536, "cacheReadTokens": 32768},
-                 "prefillNative": simulated_ranks(20)}
+                 "prefillNative": simulated_ranks(20, single_descriptor=True)}
         fast = {"clientTtftNs": 80 * ms, "stages": None}
         unknown = {"clientTtftNs": 108 * ms, "stages": None}
         short = {**unknown, "reportedPrompt": {"tokens": 65535, "cacheReadTokens": 32768}}
@@ -472,6 +472,50 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(no_credit["coveredEligibleOffers"], 0)
         self.assertEqual(no_credit["coveredConservativeP90Ns"], 105 * ms)
         self.assertEqual(no_credit["classification"], "unresolved_by_capture")
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_p90_target_respects_the_staged_candidates_pairing_constraints(self):
+        ms = 1_000_000
+        stages = {"serverTtftNs": 105 * ms, "prefillGenerateNs": 60 * ms,
+                  "decodeGenerateNs": 12 * ms, "decodeAdmissionNs": 2 * ms}
+
+        def decision(ranks):
+            rows = [{"clientTtftNs": 105 * ms, "stages": stages,
+                     "reportedPrompt": {"tokens": 65536, "cacheReadTokens": 32768},
+                     "prefillNative": ranks}, {"clientTtftNs": 80 * ms}]
+            payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": rows,
+                       "p90TargetNs": 100 * ms}
+            return check(LEAN, payload, "accepted")["details"]["peerOverlapP90Decision"]
+
+        split = decision(simulated_ranks(20))
+        self.assertEqual(split["classification"], "optimistic_ceiling_misses_target")
+        self.assertEqual(split["coveredOptimisticP90Ns"], 105 * ms)
+
+        local_barrier = simulated_ranks(20, single_descriptor=True)
+        for row in local_barrier:
+            reads = row["peerReads"]
+            reads["localPeer"] = 2
+            reads["bytes"] += 1024
+            reads["groups"][1]["peer"] = 3
+            reads["groups"][1]["startNs"] = 22 * ms
+            reads["groups"].insert(1, {"peer": 2, "tier": "gpu", "bytes": 1024,
+                                        "startNs": 20 * ms, "endNs": 22 * ms})
+        self.assertEqual(decision(local_barrier)["coveredOptimisticP90Ns"], 105 * ms)
+
+        rivals = simulated_ranks(20, single_descriptor=True)
+        for row in rivals:
+            groups = []
+            start = 12 * ms
+            for peer, duration in enumerate((1, 5, 5, 1), 1):
+                end = start + duration * ms
+                groups.append({"peer": peer, "tier": "gpu", "bytes": 1024, "startNs": start, "endNs": end,
+                               "observedTransfers": [{"bytes": 1024, "submitBeforeNs": start,
+                                                      "submitAfterNs": start, "terminalObservedNs": end}]})
+                start = end
+            row["peerReads"] = {"localPeer": 0, "bytes": 4096, "groups": groups}
+        best_pair = decision(rivals)
+        self.assertEqual(best_pair["classification"], "covered_model_reaches_target")
+        self.assertEqual(best_pair["coveredConservativeP90Ns"], 100 * ms)
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_only_correlated_nsys_forward_markers_contribute_device_issue_bounds(self):

@@ -262,6 +262,8 @@
     "controls": {
       "fixedScheduleHolds": {
         "advanceWithFixedScheduleAndStreamNs": 0,
+        "candidateWholeWorkloadP90Ns": 8816054768,
+        "firstPeerDescriptors": 1,
         "latestPollAdvanceNs": 8000000,
         "peerOverlapP90Decision": {
           "additionalCrossingsAllowedForUncoveredOffers": 7327,
@@ -276,6 +278,7 @@
           "offers": 92272,
           "offersRequiredAtOrBelowTarget": 83045,
           "optimisticP90WithUncoveredAllowanceNs": 3622345973,
+          "pairingModel": "disjoint_adjacent_single_descriptor_remote_groups_at_fixed_service_time",
           "targetNs": 8110000000,
           "uncoveredPossiblyEligibleOffers": 60673
         },
@@ -284,6 +287,8 @@
       },
       "kvLimited": {
         "advanceWithFixedScheduleAndStreamNs": 8000000,
+        "candidateWholeWorkloadP90Ns": 8815911348,
+        "firstPeerDescriptors": 1,
         "latestPollAdvanceNs": 8000000,
         "peerOverlapP90Decision": {
           "additionalCrossingsAllowedForUncoveredOffers": 7327,
@@ -298,6 +303,32 @@
           "offers": 92272,
           "offersRequiredAtOrBelowTarget": 83045,
           "optimisticP90WithUncoveredAllowanceNs": 3622345973,
+          "pairingModel": "disjoint_adjacent_single_descriptor_remote_groups_at_fixed_service_time",
+          "targetNs": 8110000000,
+          "uncoveredPossiblyEligibleOffers": 60673
+        },
+        "scheduleNs": 20000000,
+        "wholeWorkloadP90Ns": 8815911348
+      },
+      "splitDescriptorRejectsPair": {
+        "advanceWithFixedScheduleAndStreamNs": 8000000,
+        "candidateWholeWorkloadP90Ns": 8816054768,
+        "firstPeerDescriptors": 2,
+        "latestPollAdvanceNs": 8000000,
+        "peerOverlapP90Decision": {
+          "additionalCrossingsAllowedForUncoveredOffers": 7327,
+          "additionalCrossingsRequired": 916,
+          "baselineAtOrBelowTarget": 82129,
+          "classification": "unresolved_by_capture",
+          "coveredConservativeP90Ns": 8816054768,
+          "coveredCrossingsAtConservativeEstimate": 0,
+          "coveredCrossingsAtOptimisticEstimate": 0,
+          "coveredEligibleOffers": 1,
+          "coveredOptimisticP90Ns": 8816054768,
+          "offers": 92272,
+          "offersRequiredAtOrBelowTarget": 83045,
+          "optimisticP90WithUncoveredAllowanceNs": 3622345973,
+          "pairingModel": "disjoint_adjacent_single_descriptor_remote_groups_at_fixed_service_time",
           "targetNs": 8110000000,
           "uncoveredPossiblyEligibleOffers": 60673
         },

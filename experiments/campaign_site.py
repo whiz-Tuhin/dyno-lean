@@ -1214,6 +1214,14 @@ def snapshot(state: Path) -> dict:
             if tail_decision := cases.get("kvLimited", {}).get("peerOverlapP90Decision"):
                 fixture += (f" · archive needs {tail_decision['additionalCrossingsRequired']:,} more offers at "
                             f"{tail_decision['targetNs'] / 1e9:.3f} s · one simulated offer leaves the target unresolved")
+            if (split := cases.get("splitDescriptorRejectsPair")) and tail_decision:
+                hardware_checks.append({"title": "GLM c640 peer pairing ceiling",
+                                        "status": (f"Split-descriptor control removed "
+                                                   f"{split['advanceWithFixedScheduleAndStreamNs'] / 1e6:g} ms of "
+                                                   f"simulated savings · archive needs "
+                                                   f"{tail_decision['additionalCrossingsRequired']:,} crossings"),
+                                        "state": "CHECKED", "collection": "Archived offers and simulated transfer events",
+                                        **recorded_receipt(attribution)})
             if advance := rehearsal.get("directAdvanceScreen"):
                 cap = advance["nativeComponentContrastNs"]
                 checked = advance["leanVerdict"]["details"]["screen"]

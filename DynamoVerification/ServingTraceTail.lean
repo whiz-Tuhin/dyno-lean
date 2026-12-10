@@ -283,12 +283,14 @@ private structure TransferReplay where
   attestedReaders : Bool
   readerDependency : Option (Nat × Nat)
 
-private def transferReplay (ranks : List PrefillPoolTiming.Row) : Option TransferReplay := do
+private def transferReplay (ranks : List PrefillPoolTiming.Row)
+    (rankAdvance : PrefillPoolTiming.Row → Option Nat := PrefillPoolTiming.Row.observedRemoteOverlap) :
+    Option TransferReplay := do
   if !(ranks.any fun rank => rank.peerReads.any (fun reads => reads.groups.any (·.observedTransfers.isSome))) then
     none
   else
     let earlierPolls ← ranks.mapM fun rank => do
-      let advance ← rank.observedRemoteOverlap
+      let advance ← rankAdvance rank
       return rank.polledNs - advance
     let commonBounds (dependency : PrefillPoolTiming.Row → Option (Nat × Nat)) :=
       (ranks.mapM dependency).map fun bounds => (maxNat (bounds.map Prod.fst), maxNat (bounds.map Prod.snd))
@@ -315,7 +317,7 @@ private def Row.p90Credit (row : Row) : P90Credit :=
     let prefillBudget := (row.stages.map (·.prefillGenerateNs)).getD row.clientTtftNs
     let observed := do
       let ranks ← row.prefillNative
-      let replay ← transferReplay ranks
+      let replay ← transferReplay ranks PrefillPoolTiming.Row.observedCandidateOverlap
       let (lowerFloor, upperFloor) ← replay.readerDependency
       return (min prefillBudget (replay.advance (max replay.schedule upperFloor)),
               min prefillBudget (replay.advance (max replay.schedule lowerFloor)))
@@ -358,6 +360,7 @@ def peerOverlapP90Decision (rows : List Row) (target : Nat) : Json :=
     else "unresolved_by_capture"
   let covered := values.countP (fun (_, credit) => credit.covered)
   Json.mkObj [("targetNs", toJson target), ("offers", toJson rows.length),
+    ("pairingModel", toJson "disjoint_adjacent_single_descriptor_remote_groups_at_fixed_service_time"),
     ("classification", toJson classification), ("offersRequiredAtOrBelowTarget", toJson needed),
     ("baselineAtOrBelowTarget", toJson withoutSavings),
     ("additionalCrossingsRequired", toJson (needed - withoutSavings)),
