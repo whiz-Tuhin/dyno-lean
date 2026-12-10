@@ -633,6 +633,8 @@ def receipt_summary(path: Path) -> dict:
         if record["kind"] == "glm-rubin-handoff-stages":
             summary.update(focalCompletionParity=record["focalCompletionParity"],
                            warmupLoadConfirmed=record["warmupLoadConfirmed"])
+            if phases := record.get("beforePostMediansNs"):
+                summary["beforePostMediansNs"] = phases
     if record.get("kind") == "glm-rubin-idle-batch":
         summary.update(scope=record["scope"], verdict=record["status"], criteria=record["criteria"], pairs=record["pairs"])
     if record.get("kind") == "glm-c640-first-token-sidecar-packet":

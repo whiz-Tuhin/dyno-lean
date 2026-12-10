@@ -7,6 +7,7 @@ from http.client import HTTPConnection
 from functools import partial
 import json
 from pathlib import Path
+from statistics import median
 from threading import Barrier
 from time import monotonic_ns
 
@@ -239,11 +240,19 @@ def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_l
                                    for result in results)
         checked = (complete and stage_coverage and focal_parity and length_and_finish and warmup_load_confirmed
                    and (local_ready_coverage or not require_local_ready) and (before_post_coverage or not handoff_phases))
-        return {"kind": "glm-rubin-handoff-stages", "slurmJobId": job, "exactCompletionParity": parity,
-                "focalCompletionParity": focal_parity, "allOffersMatchedLengthAndFinish": length_and_finish,
-                "status": "timing_checked" if checked else "inconclusive", "warmupBlocks": len(warmups),
-                "warmupLoadConfirmed": warmup_load_confirmed, "blocks": results,
-                "scope": "Warmed GLM-5.3 receive-stage timing at two client concurrency levels on one Rubin tray"}
+        outcome = {"kind": "glm-rubin-handoff-stages", "slurmJobId": job, "exactCompletionParity": parity,
+                   "focalCompletionParity": focal_parity, "allOffersMatchedLengthAndFinish": length_and_finish,
+                   "status": "timing_checked" if checked else "inconclusive", "warmupBlocks": len(warmups),
+                   "warmupLoadConfirmed": warmup_load_confirmed, "blocks": results,
+                   "scope": "Warmed GLM-5.3 receive-stage timing at two client concurrency levels on one Rubin tray"}
+        if handoff_phases and checked:
+            medians = {}
+            for mode in ("serial", "burst"):
+                rows = [row for block in results if block["mode"] == mode
+                        for row in block["leanVerdict"]["details"]["beforePostIntervalsNs"]]
+                medians[mode] = {key: median(row[key] for row in rows) for key in rows[0] if key != "offerId"}
+            outcome["beforePostMediansNs"] = medians
+        return outcome
     return {"kind": "glm-rubin-handoff-load", "slurmJobId": job, "exactCompletionParity": parity,
             "status": "checked" if parity and complete else "inconclusive", "blocks": results,
             "scope": "GLM-5.3 first-token timing by client concurrency on one four-GPU Rubin tray"}

@@ -1689,6 +1689,18 @@ def snapshot(state: Path) -> dict:
                     details = [block["leanVerdict"]["details"] for block in result["blocks"]]
                     coverage = sum(item.get("beforePostOffers", 0) for item in details)
                     label += f" · {coverage}/{total} traced through activation, admission and peer setup"
+                    if medians := result.get("beforePostMediansNs"):
+                        phases = {
+                            "receiveToActivation": "RPC receipt to activation",
+                            "activationToAdmission": "activation to admission",
+                            "admissionToRelease": "admission to receive release",
+                            "releaseToPeerOpen": "release to peer open",
+                            "peerOpenToPost": "peer open to fetch post",
+                        }
+                        longest = max(phases, key=medians["burst"].get)
+                        burst = medians["burst"][longest] / 1e6
+                        serial = medians["serial"][longest] / 1e6
+                        label += f" · {phases[longest]} median {serial:.1f} ms serial, {burst:.1f} ms burst"
                 elif result["status"] == "timing_checked" and tracker.get("requireLocalReady"):
                     for mode in ("serial", "burst"):
                         rows = [row for block in result["blocks"] if block["mode"] == mode
