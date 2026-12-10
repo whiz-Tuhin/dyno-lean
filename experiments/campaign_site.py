@@ -30,7 +30,7 @@ from .collect_early_receive import (CAPACITY_COHORT, COHORTS as EARLY_RECEIVE_CO
                                    QWEN8B_COHORT, SHUFFLED_LENGTH_BATCH_COHORT, STREAM_COHORT)
 from .collect_gb300_nixl_receive import CORE_KIND as NIXL_CORE_RECEIVE, KIND as NIXL_RECEIVE, QUEUE_KIND as NIXL_QUEUE_RECEIVE
 from .collect_glm_nixl_native_drain import (
-    CONSUMER_TRACKER as GLM_NATIVE_CONSUMER,
+    CONSUMER_TRACKER as GLM_NATIVE_CONSUMER, CONSUMER_REPEAT_TRACKER as GLM_NATIVE_CONSUMER_REPEAT,
     CROSS_HOST_TRACKER as GLM_CROSS_HOST_OVERLAP, PEER_TRACKER as GLM_NATIVE_PEER_OVERLAP,
     PAIR_WITNESS_TRACKER as GLM_PAIR_WITNESS, collect as collect_glm_native,
     POLL_CONTENTION_TRACKER as GLM_POOL_POLL_CONTENTION, POLL_TRACKER as GLM_POOL_POLL,
@@ -1267,9 +1267,13 @@ def snapshot(state: Path) -> dict:
             hardware_checks.append({"title": "GLM native read overlap witness", "status": status,
                                     "collection": tracking.get("collection"), **pair_job,
                                     **recorded_receipt(f"{GLM_PAIR_WITNESS}-{pair_job['jobId']}.json")})
-        if consumer := cluster_job(state, f"{GLM_NATIVE_CONSUMER}.json"):
-            tracking = read(state / f"{GLM_NATIVE_CONSUMER}.json")
-            path = state / GLM_NATIVE_CONSUMER / consumer["jobId"] / "result.json"
+        for consumer_name, title in ((GLM_NATIVE_CONSUMER, "GLM native KV read to GPU consumer"),
+                                     (GLM_NATIVE_CONSUMER_REPEAT, "GLM native GPU consumer on a second Rubin tray")):
+            consumer = cluster_job(state, f"{consumer_name}.json")
+            if not consumer:
+                continue
+            tracking = read(state / f"{consumer_name}.json")
+            path = state / consumer_name / consumer["jobId"] / "result.json"
             collection = tracking.get("collection")
             status = f"Rhea {consumer['state']} · matched transfer and GPU completion on one Rubin tray"
             if collection == "checked" and path.is_file():
@@ -1292,9 +1296,9 @@ def snapshot(state: Path) -> dict:
                         status += f" · transfer gain masked in {gated}/2 queued cells"
             elif collection in {"job_failed", "check_failed"}:
                 status += " · collection stopped"
-            hardware_checks.append({"title": "GLM native KV read to GPU consumer", "status": status,
+            hardware_checks.append({"title": title, "status": status,
                                     "collection": collection, **consumer,
-                                    **recorded_receipt(f"{GLM_NATIVE_CONSUMER}-{consumer['jobId']}.json")})
+                                    **recorded_receipt(f"{consumer_name}-{consumer['jobId']}.json")})
         rdma_failure = "glm-nixl-cross-host-rdma-262997-preflight.json"
         if failure := read(campaign_dashboard.RESULTS / rdma_failure):
             hardware_checks.append({"title": "Native NIXL peer overlap across three Rubin hosts with RC",
@@ -3613,6 +3617,8 @@ def main() -> None:
             collectors += (("GLM native pair witness", partial(collect_glm_native, name=GLM_PAIR_WITNESS)),)
         if (args.state / f"{GLM_NATIVE_CONSUMER}.json").is_file():
             collectors += (("GLM native GPU consumer", partial(collect_glm_native, name=GLM_NATIVE_CONSUMER)),)
+        if (args.state / f"{GLM_NATIVE_CONSUMER_REPEAT}.json").is_file():
+            collectors += (("GLM native GPU consumer repeat", partial(collect_glm_native, name=GLM_NATIVE_CONSUMER_REPEAT)),)
         if (args.state / f"{SCALA_RUBIN_COPY}.json").is_file():
             collectors += (("SCALA Rubin copy benchmark", collect_scala_rubin_copy),)
         if (args.state / f"{SCALA_K3_RESIDENCY}.json").is_file():

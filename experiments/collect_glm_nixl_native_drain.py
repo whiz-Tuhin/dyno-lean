@@ -30,6 +30,7 @@ POLL_CONTENTION_TRACKER = "glm-nixl-pool-poll-contention"
 RUBIN_PORT_TRACKER = "glm-nixl-rubin-source-overlap"
 PAIR_WITNESS_TRACKER = "glm-nixl-native-pair-witness"
 CONSUMER_TRACKER = "glm-nixl-native-consumer"
+CONSUMER_REPEAT_TRACKER = "glm-nixl-native-consumer-repeat"
 NATIVE_FILES = {TRACKER: "native-drain.json", PEER_TRACKER: "native-peer-overlap.json",
                 CROSS_HOST_TRACKER: "native-cross-host-overlap.json", POOL_TRACKER: "native-pool-overlap.json",
                 WIDE_POOL_TRACKER: "wide-pool-overlap.json", POLL_TRACKER: "pool-poll.json",
@@ -173,14 +174,16 @@ def check_overlap(raw, gpus, stage, lean, kind=PEER_TRACKER, job_id=None, transp
 
 
 def collect(state=DEFAULT_STATE, name=TRACKER):
-    native_file = NATIVE_FILES[name]
+    repeat = name == CONSUMER_REPEAT_TRACKER
+    native_kind = CONSUMER_TRACKER if repeat else name
+    native_file = NATIVE_FILES[native_kind]
     tracker = state / f"{name}.json"
     job = json.loads(tracker.read_bytes())
     if job["collection"] != "pending":
         return job
     identifier, remote, cluster = job["jobId"], job["remoteStage"], job["cluster"]
     digest = job["inputsManifestSha256"]
-    stage_name = "glm-c640-native-pair-witness" if name == PAIR_WITNESS_TRACKER else name.replace("-nixl-", "-")
+    stage_name = "glm-c640-native-pair-witness" if name == PAIR_WITNESS_TRACKER else native_kind.replace("-nixl-", "-")
     if (cluster not in {"hecate", "rhea"} or not re.fullmatch(r"[0-9]+", identifier)
             or not re.fullmatch(r"[0-9a-f]{64}", digest)
             or remote != f"/lustre/fsw/coreai_comparch_aarwlt/tkhare/dyno-lean-{stage_name}-{digest[:12]}"):
@@ -224,12 +227,45 @@ def collect(state=DEFAULT_STATE, name=TRACKER):
                     if (previous["collection"], previous["jobId"]) != ("checked", job["referenceJobId"]) or (
                             previous["cluster"] == cluster and previous["node"] == node):
                         raise ValueError("polling holdout must use a different node from its checked reference job")
+                if repeat:
+                    previous = json.loads((state / f"{CONSUMER_TRACKER}.json").read_bytes())
+                    if (previous["collection"], previous["jobId"], previous["inputsManifestSha256"], previous["cluster"]) != (
+                            "checked", job["referenceJobId"], digest, cluster) or previous["node"] == node:
+                        raise ValueError("the GPU consumer repeat must reuse the checked inputs on a different node")
                 inputs = (captured[native_file], captured["gpus.csv"].decode(),
                           Path(job["stage"]), ROOT / ".lake/build/bin/dyno-lean")
                 result = check_native(*inputs) if name == TRACKER else check_overlap(
-                    *inputs, kind=name, job_id=identifier, transport=job.get("transport", "rdma"))
-                if name == POLL_CONTENTION_TRACKER:
+                    *inputs, kind=native_kind, job_id=identifier, transport=job.get("transport", "rdma"))
+                if name == POLL_CONTENTION_TRACKER or repeat:
                     result.update(referenceJobId=job["referenceJobId"], cluster=cluster, allocationNode=node)
+                if repeat:
+                    reference = state / CONSUMER_TRACKER / previous["jobId"]
+                    reference_raw = (reference / "result.json").read_bytes()
+                    if sha256(reference_raw) != previous["resultSha256"]:
+                        raise ValueError("the checked first-tray receipt changed before the repeat")
+                    reference_result = json.loads(reference_raw)
+                    old_cells = {(cell["bytesPerPeer"], cell["gated"]): cell for cell in reference_result["cells"]}
+                    new_cells = {(cell["bytesPerPeer"], cell["gated"]): cell for cell in result["cells"]}
+                    if old_cells.keys() != new_cells.keys():
+                        raise ValueError("the two trays did not execute the same four benchmark cells")
+                    inventories = [csv.DictReader(StringIO(raw), skipinitialspace=True) for raw in (
+                        (reference / "gpus.csv").read_text(), captured["gpus.csv"].decode())]
+                    stock_uuids, repeat_uuids = ({row["uuid"] for row in inventory} for inventory in inventories)
+                    if not stock_uuids or not repeat_uuids or stock_uuids & repeat_uuids:
+                        raise ValueError("the native repeat did not use distinct GPUs from its reference")
+                    replication = []
+                    for (size, gated), repeated in sorted(new_cells.items()):
+                        original = old_cells[size, gated]
+                        ranges = []
+                        for cell in (original, repeated):
+                            gains = [pair["consumerGainNs"] for pair in cell["contrasts"]]
+                            ranges.append([min(gains), max(gains)])
+                        replication.append({"bytesPerPeer": size, "gated": gated, "consumerGainRangesNs": ranges,
+                                            "quietGainClearedOnBoth": original["openStreamCarryThrough"]
+                                            and repeated["openStreamCarryThrough"],
+                                            "queuedReadGainClearedOnBoth": gated and original["readGainBeyondDrift"]
+                                            and repeated["readGainBeyondDrift"]})
+                    result["crossTray"] = replication
             except (KeyError, ValueError, TypeError, OSError) as error:
                 write_json(directory / "failure.json", {"message": str(error)})
                 job.update(collection="check_failed")
@@ -254,6 +290,7 @@ if __name__ == "__main__":
     tracks.add_argument("--rubin-port", dest="track", action="store_const", const=RUBIN_PORT_TRACKER)
     tracks.add_argument("--pair-witness", dest="track", action="store_const", const=PAIR_WITNESS_TRACKER)
     tracks.add_argument("--consumer", dest="track", action="store_const", const=CONSUMER_TRACKER)
+    tracks.add_argument("--consumer-repeat", dest="track", action="store_const", const=CONSUMER_REPEAT_TRACKER)
     args = parser.parse_args()
     while True:
         try:

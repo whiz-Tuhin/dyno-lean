@@ -1,0 +1,356 @@
+{
+  "bindingSha256": "6803b9ce567333dac1794972a41bfce74b3d576698b84c51dfbb35dab8615d29",
+  "cells": [
+    {
+      "bytesPerPeer": 268435456,
+      "contrasts": [
+        {
+          "consumerAfterPredecessorGainNs": 3328577,
+          "consumerBeforeGainNs": 3330593,
+          "consumerGainNs": 3329185,
+          "firstMode": "serial",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": 576,
+          "readGainNs": 3332963,
+          "readReturnGainNs": 3331546
+        },
+        {
+          "consumerAfterPredecessorGainNs": 5585055,
+          "consumerBeforeGainNs": 5583519,
+          "consumerGainNs": 5586655,
+          "firstMode": "overlap",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": -128,
+          "readGainNs": 5586612,
+          "readReturnGainNs": 5585335
+        },
+        {
+          "consumerAfterPredecessorGainNs": 5242784,
+          "consumerBeforeGainNs": 5244416,
+          "consumerGainNs": 5242496,
+          "firstMode": "overlap",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": -288,
+          "readGainNs": 5250255,
+          "readReturnGainNs": 5247096
+        },
+        {
+          "consumerAfterPredecessorGainNs": 4748223,
+          "consumerBeforeGainNs": 4750846,
+          "consumerGainNs": 4747967,
+          "firstMode": "serial",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": -256,
+          "readGainNs": 4926768,
+          "readReturnGainNs": 4749365
+        }
+      ],
+      "gainMaskedByPredecessor": false,
+      "gateProvenTrials": 36,
+      "gated": false,
+      "maxSerialConsumerDriftNs": 4388161,
+      "maxSerialReadDriftNs": 4407323,
+      "maxSerialTailDriftNs": 4390913,
+      "openStreamCarryThrough": false,
+      "readGainBeyondDrift": false,
+      "trials": 36
+    },
+    {
+      "bytesPerPeer": 268435456,
+      "contrasts": [
+        {
+          "consumerAfterPredecessorGainNs": -31,
+          "consumerBeforeGainNs": 854,
+          "consumerGainNs": 946,
+          "firstMode": "serial",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": 854,
+          "readGainNs": 7227658,
+          "readReturnGainNs": 7227501
+        },
+        {
+          "consumerAfterPredecessorGainNs": 62,
+          "consumerBeforeGainNs": 2624,
+          "consumerGainNs": 2686,
+          "firstMode": "overlap",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": 2624,
+          "readGainNs": 7954902,
+          "readReturnGainNs": 7953743
+        },
+        {
+          "consumerAfterPredecessorGainNs": 184,
+          "consumerBeforeGainNs": 1526,
+          "consumerGainNs": 1648,
+          "firstMode": "overlap",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": 1464,
+          "readGainNs": 7950362,
+          "readReturnGainNs": 7947448
+        },
+        {
+          "consumerAfterPredecessorGainNs": -30,
+          "consumerBeforeGainNs": 1160,
+          "consumerGainNs": 1068,
+          "firstMode": "serial",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": 1098,
+          "readGainNs": 6949199,
+          "readReturnGainNs": 6948430
+        }
+      ],
+      "gainMaskedByPredecessor": false,
+      "gateProvenTrials": 36,
+      "gated": true,
+      "maxSerialConsumerDriftNs": 2960,
+      "maxSerialReadDriftNs": 8558329,
+      "maxSerialTailDriftNs": 428,
+      "openStreamCarryThrough": false,
+      "readGainBeyondDrift": false,
+      "trials": 36
+    },
+    {
+      "bytesPerPeer": 1073741824,
+      "contrasts": [
+        {
+          "consumerAfterPredecessorGainNs": -275,
+          "consumerBeforeGainNs": -184,
+          "consumerGainNs": -671,
+          "firstMode": "serial",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": -183,
+          "readGainNs": 54539533,
+          "readReturnGainNs": 54542504
+        },
+        {
+          "consumerAfterPredecessorGainNs": -122,
+          "consumerBeforeGainNs": 1251,
+          "consumerGainNs": 1160,
+          "firstMode": "overlap",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": 1282,
+          "readGainNs": 56865091,
+          "readReturnGainNs": 56836819
+        },
+        {
+          "consumerAfterPredecessorGainNs": 91,
+          "consumerBeforeGainNs": 1221,
+          "consumerGainNs": 1923,
+          "firstMode": "overlap",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": 1252,
+          "readGainNs": 55229645,
+          "readReturnGainNs": 55227414
+        },
+        {
+          "consumerAfterPredecessorGainNs": -61,
+          "consumerBeforeGainNs": 2716,
+          "consumerGainNs": 2655,
+          "firstMode": "serial",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": 2716,
+          "readGainNs": 57684048,
+          "readReturnGainNs": 57685872
+        }
+      ],
+      "gainMaskedByPredecessor": true,
+      "gateProvenTrials": 36,
+      "gated": true,
+      "maxSerialConsumerDriftNs": 4150,
+      "maxSerialReadDriftNs": 13447827,
+      "maxSerialTailDriftNs": 671,
+      "openStreamCarryThrough": false,
+      "readGainBeyondDrift": true,
+      "trials": 36
+    },
+    {
+      "bytesPerPeer": 1073741824,
+      "contrasts": [
+        {
+          "consumerAfterPredecessorGainNs": 48857536,
+          "consumerBeforeGainNs": 48857178,
+          "consumerGainNs": 48858048,
+          "firstMode": "serial",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": 448,
+          "readGainNs": 48856805,
+          "readReturnGainNs": 48857937
+        },
+        {
+          "consumerAfterPredecessorGainNs": 50283358,
+          "consumerBeforeGainNs": 50284615,
+          "consumerGainNs": 50283294,
+          "firstMode": "overlap",
+          "peerOrder": [
+            1,
+            2
+          ],
+          "predecessorGainNs": 224,
+          "readGainNs": 50285302,
+          "readReturnGainNs": 50289070
+        },
+        {
+          "consumerAfterPredecessorGainNs": 35419074,
+          "consumerBeforeGainNs": 35415680,
+          "consumerGainNs": 35418114,
+          "firstMode": "overlap",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": 224,
+          "readGainNs": 35418628,
+          "readReturnGainNs": 35415351
+        },
+        {
+          "consumerAfterPredecessorGainNs": 35981345,
+          "consumerBeforeGainNs": 35985733,
+          "consumerGainNs": 35981377,
+          "firstMode": "serial",
+          "peerOrder": [
+            2,
+            1
+          ],
+          "predecessorGainNs": 32,
+          "readGainNs": 35985628,
+          "readReturnGainNs": 35988979
+        }
+      ],
+      "gainMaskedByPredecessor": false,
+      "gateProvenTrials": 36,
+      "gated": false,
+      "maxSerialConsumerDriftNs": 7286026,
+      "maxSerialReadDriftNs": 7284649,
+      "maxSerialTailDriftNs": 7286218,
+      "openStreamCarryThrough": true,
+      "readGainBeyondDrift": true,
+      "trials": 36
+    }
+  ],
+  "devices": [
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72",
+    "NVIDIA VR NVL72"
+  ],
+  "kind": "glm-nixl-native-consumer",
+  "moverSha256": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+  "overlayManifestSha256": "50b442f0d30b251f32091b3dcd7a0d2b6dd7d14c595e45fbb30ce97849c363c1",
+  "pollUs": 200,
+  "predecessorCycles": 800000000,
+  "regionsPerPeer": 64,
+  "schemaVersion": 1,
+  "scope": "Pinned GLM c640 pool reads and a CUDA consumer on one Rubin host",
+  "tensorrtLlmVersion": "1.4.0rc5.dev202612011737",
+  "timingGuardNs": 100000,
+  "rawSha256": "1e8b61e0adcff2c7b6bebb0e44927f5c76b664b946cebc14a2a2ce295cba53a8",
+  "referenceJobId": "275131",
+  "cluster": "rhea",
+  "allocationNode": "rhea0222",
+  "crossTray": [
+    {
+      "bytesPerPeer": 268435456,
+      "gated": false,
+      "consumerGainRangesNs": [
+        [
+          7282719,
+          11384129
+        ],
+        [
+          3329185,
+          5586655
+        ]
+      ],
+      "quietGainClearedOnBoth": false,
+      "queuedReadGainClearedOnBoth": false
+    },
+    {
+      "bytesPerPeer": 268435456,
+      "gated": true,
+      "consumerGainRangesNs": [
+        [
+          -1190,
+          5433
+        ],
+        [
+          946,
+          2686
+        ]
+      ],
+      "quietGainClearedOnBoth": false,
+      "queuedReadGainClearedOnBoth": false
+    },
+    {
+      "bytesPerPeer": 1073741824,
+      "gated": false,
+      "consumerGainRangesNs": [
+        [
+          36965858,
+          48171105
+        ],
+        [
+          35418114,
+          50283294
+        ]
+      ],
+      "quietGainClearedOnBoth": true,
+      "queuedReadGainClearedOnBoth": false
+    },
+    {
+      "bytesPerPeer": 1073741824,
+      "gated": true,
+      "consumerGainRangesNs": [
+        [
+          -3357,
+          518
+        ],
+        [
+          -671,
+          2655
+        ]
+      ],
+      "quietGainClearedOnBoth": false,
+      "queuedReadGainClearedOnBoth": false
+    }
+  ],
+  "slurmJobId": "279073",
+  "manifestSha256": "d16c81813422f54c1048ef36cecc1694aa853f3ed93823247f9e9f9c808ad256"
+}
