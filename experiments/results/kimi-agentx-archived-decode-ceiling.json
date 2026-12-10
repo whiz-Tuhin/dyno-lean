@@ -1,0 +1,188 @@
+{
+  "kind": "kimi-agentx-archived-decode-ceiling",
+  "points": [
+    {
+      "cohorts": {
+        "allOffers": {
+          "additionalCrossingsThatCanBeLost": 50,
+          "atMinimumSavingsCap": {
+            "additionalCrossings": 268,
+            "leanInputSha256": "1f23d41817f127377f0917ed1bc6790fd384e23a9938568c24a9a9ea13373aaa",
+            "optimisticP90Ns": 1534068000
+          },
+          "belowMinimumSavingsCap": {
+            "additionalCrossings": 267,
+            "leanInputSha256": "c2b1f3397959a629f59f3c0b0a9b9e36c38d24f15655e6129e30fde3f8da6b8d",
+            "optimisticP90Ns": 1534068001
+          },
+          "bestOneFewerWorker": {
+            "additionalCrossings": 223,
+            "leanInputSha256": "a0ac5ed45add4fb81f8ec22791e6e5d1ebc54546bcf0bfe78fe67a6d680e62df",
+            "optimisticP90Ns": 1578210000
+          },
+          "decodeWorkersNeededWithZeroTail": 3,
+          "eraseEverythingAfterDecodeDispatch": {
+            "additionalCrossings": 318,
+            "leanInputSha256": "09675a0aee20d213eb0e7914a587d3e07570ac31e16424147f76819e7267fac7",
+            "optimisticP90Ns": 1481239732
+          },
+          "firstMissingUniformTail": {
+            "additionalCrossings": 267,
+            "leanInputSha256": "35cbadbef6378403a5a18027088193842a97ad9d60984eae6ea9a29eff664812",
+            "optimisticP90Ns": 1534068001
+          },
+          "firstUniformTailThatMissesNs": 52828269,
+          "lastPassingUniformTail": {
+            "additionalCrossings": 268,
+            "leanInputSha256": "125e8f8360e1bc0aa6b4b33ad0a2a6d0455daec8a95484ae10ada56cec0f0b4e",
+            "optimisticP90Ns": 1534068000
+          },
+          "minimumSavingsCapNs": 215062000
+        },
+        "reportedReuse": {
+          "additionalCrossingsThatCanBeLost": 29,
+          "atMinimumSavingsCap": {
+            "additionalCrossings": 268,
+            "leanInputSha256": "865d42b868729154f7beeb5de12123deaba17323acd4bc72740233a2985992d3",
+            "optimisticP90Ns": 1534068000
+          },
+          "belowMinimumSavingsCap": {
+            "additionalCrossings": 267,
+            "leanInputSha256": "2a2cb075c6a2e6e821889211e9c76192b3dd05b361649da51fb5cf74718e1101",
+            "optimisticP90Ns": 1534068001
+          },
+          "bestOneFewerWorker": {
+            "additionalCrossings": 205,
+            "leanInputSha256": "3e0132182a4011f88dc4d4cab27d7178cd314a867379ce49d8c0e56a85c3db9d",
+            "optimisticP90Ns": 1588170000
+          },
+          "decodeWorkersNeededWithZeroTail": 3,
+          "eraseEverythingAfterDecodeDispatch": {
+            "additionalCrossings": 297,
+            "leanInputSha256": "0fc82934c4b9a67240da49d4c73b32be1deccc3bd996d649b0f3c89664f673f3",
+            "optimisticP90Ns": 1493500742
+          },
+          "firstMissingUniformTail": {
+            "additionalCrossings": 267,
+            "leanInputSha256": "0acf0c6fee3a1ff684e6bbae3c92e47377f4b6851ae62a4ae39961dcb749ee37",
+            "optimisticP90Ns": 1534068001
+          },
+          "firstUniformTailThatMissesNs": 43540628,
+          "lastPassingUniformTail": {
+            "additionalCrossings": 268,
+            "leanInputSha256": "84479fd537f72b686689cef66c94f9e1e6cb9b40966f8fd9a395e572067e53c6",
+            "optimisticP90Ns": 1534068000
+          },
+          "minimumSavingsCapNs": 280652000
+        }
+      },
+      "crossingsNeeded": 268,
+      "decodeHandlerToDispatchP90Ns": 7823098,
+      "frontendTtftP90Ns": 1704520000,
+      "layout": "1P3D",
+      "slurmJobId": "45687",
+      "sources": {
+        "clientRecordsSha256": "c96dba5e54715dc13f852a92a522083726acef58f780bc09526eb6e043db749a",
+        "clientSummarySha256": "584a94a2dbb9532e2e35c82c5a64cd201917a28134aa18438e73b27429be013b",
+        "frontendLogSha256": "c3f60cdacd5d4c9c036b6655e15ccf242d9556be3e0b4e2bbd7d944c92aead15",
+        "otelSha256": "27a0b67a87d3777decb9bdb2230f0dfc9277704b83654a00f16a25f758890f0a"
+      },
+      "targetNs": 1534068000,
+      "timedOffers": 9511,
+      "warmupOffers": 619
+    },
+    {
+      "cohorts": {
+        "allOffers": {
+          "additionalCrossingsThatCanBeLost": 18,
+          "atMinimumSavingsCap": {
+            "additionalCrossings": 239,
+            "leanInputSha256": "ad97598350be8a7706f540a800ad29d37e1af81280fb229543909682074b3e11",
+            "optimisticP90Ns": 1593180000
+          },
+          "belowMinimumSavingsCap": {
+            "additionalCrossings": 238,
+            "leanInputSha256": "d2b1b6bfae400a9afd9972bbae936f10fdae2ea3544bb7a176b8f9bd71cd5014",
+            "optimisticP90Ns": 1593180001
+          },
+          "bestOneFewerWorker": {
+            "additionalCrossings": 210,
+            "leanInputSha256": "42318428439729b3252812d11ff34bfc29ae0335398961877dd38e4e6d2d86b8",
+            "optimisticP90Ns": 1621155678
+          },
+          "decodeWorkersNeededWithZeroTail": 5,
+          "eraseEverythingAfterDecodeDispatch": {
+            "additionalCrossings": 257,
+            "leanInputSha256": "7f64a581406c8c9043f59f245ddd9b57cdc05d205fc629fc11161a792f682ce6",
+            "optimisticP90Ns": 1561751531
+          },
+          "firstMissingUniformTail": {
+            "additionalCrossings": 238,
+            "leanInputSha256": "04c650b41b437b28c1bb784cf8b7de768a952b62cd152e22df3e64411fcbd149",
+            "optimisticP90Ns": 1593180001
+          },
+          "firstUniformTailThatMissesNs": 31428470,
+          "lastPassingUniformTail": {
+            "additionalCrossings": 239,
+            "leanInputSha256": "9fcc0005fe18c1a9049800f2272c8a3595186f7703bdf286b56e4c5e45835725",
+            "optimisticP90Ns": 1593180000
+          },
+          "minimumSavingsCapNs": 277430000
+        },
+        "reportedReuse": {
+          "additionalCrossingsThatCanBeLost": 15,
+          "atMinimumSavingsCap": {
+            "additionalCrossings": 239,
+            "leanInputSha256": "4c7cf934b0d72bfb9a2851ed6f2deab6b1fc6b0965d760c826dbc3ecbc6e52ed",
+            "optimisticP90Ns": 1593180000
+          },
+          "belowMinimumSavingsCap": {
+            "additionalCrossings": 238,
+            "leanInputSha256": "e81fa1cb3d510be8d5b7d52ce156fe8d9031849269b774fde82d682e45891296",
+            "optimisticP90Ns": 1593180001
+          },
+          "bestOneFewerWorker": {
+            "additionalCrossings": 207,
+            "leanInputSha256": "4899b1db68aed0305203df58222417a901ffed89963679a0b647efd26b5c1e51",
+            "optimisticP90Ns": 1630692703
+          },
+          "decodeWorkersNeededWithZeroTail": 5,
+          "eraseEverythingAfterDecodeDispatch": {
+            "additionalCrossings": 254,
+            "leanInputSha256": "8c4ddf285ce8a83d5e7a31930ab26a1c7a782eb59b0427664eff513f7b832fcf",
+            "optimisticP90Ns": 1568130000
+          },
+          "firstMissingUniformTail": {
+            "additionalCrossings": 238,
+            "leanInputSha256": "b1d91a6c481274ab3e322124343f9510771b15368d03b9c7f74e02a7ac22f172",
+            "optimisticP90Ns": 1593180001
+          },
+          "firstUniformTailThatMissesNs": 28131942,
+          "lastPassingUniformTail": {
+            "additionalCrossings": 239,
+            "leanInputSha256": "82694b3001dba52e68c98abade586dd516352d7d2008c5138345eaa80668c806",
+            "optimisticP90Ns": 1593180000
+          },
+          "minimumSavingsCapNs": 300640000
+        }
+      },
+      "crossingsNeeded": 239,
+      "decodeHandlerToDispatchP90Ns": 7804701,
+      "frontendTtftP90Ns": 1770200000,
+      "layout": "1P5D",
+      "slurmJobId": "45722",
+      "sources": {
+        "clientRecordsSha256": "b522e738481a6687b6752589c06b13cc18877113b179453c16710bbe44e3f9f2",
+        "clientSummarySha256": "9a1724647575ce4c1c94f6f7b208b63c6cc4916885c6a23d35ae96156228ec25",
+        "frontendLogSha256": "61d8ed9c6d027aad3426b3065389812dc0646842966d12c213b4020cc847235a",
+        "otelSha256": "29fce18bff1481bfada514bb909092c82e055e5286ae5e354e33fb525855593a"
+      },
+      "targetNs": 1593180000,
+      "timedOffers": 9882,
+      "warmupOffers": 619
+    }
+  ],
+  "schemaVersion": 1,
+  "scope": "Fixed-arrival upper bounds using archived frontend route start and decode worker dispatch",
+  "sourceWorkflowRun": "43673516330"
+}

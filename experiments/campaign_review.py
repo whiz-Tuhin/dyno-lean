@@ -81,7 +81,7 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm-c640-first-token-provenance", "kimi-agentx-worker-prefill-otel",
+    "modelling": ("kimi-agentx-archived-decode-ceiling", "glm-c640-first-token-provenance", "kimi-agentx-worker-prefill-otel",
                   "kimi-agentx-archived-frontend-timing", "kimi-agentx-stock-prefill-fixture",
                   "kimi-agentx-store-get-fixture", "kimi-stock-prefill-screen-fixture", "kimi-store-exposed-wait",
                   "kimi-prefill-queue-gates-fixture",
@@ -105,7 +105,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("kimi-agentx-causal-reports-fixture", "kimi-agentx-prefix-forward-fixture",
+    "serving": ("kimi-agentx-archived-decode-ceiling", "kimi-agentx-decode-handoff-fixture",
+                "kimi-agentx-causal-reports-fixture", "kimi-agentx-prefix-forward-fixture",
                 "glm-c640-rank-tape-scale", "glm-c640-rank-timing-qualification", "glm-c640-pool-control-screen", "glm-c640-pool-read-tail-screen",
                 "glm-c640-host-bracket-launch-qualification", "glm-c640-gather-owner-qualification",
                 "glm-c640-selective-cost-qualification", "glm-first-token-flush-qualification",
@@ -307,6 +308,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-store-destination-fixture.json", "kimi-device-forward-fixture.json", "kimi-stock-prefill-screen-fixture.json",
         "kimi-agentx-stock-prefill-fixture.json", "kimi-agentx-store-get-fixture.json", "kimi-agentx-archived-frontend-timing.json",
         "kimi-agentx-worker-prefill-otel.json", "kimi-agentx-stock-prefill-attempt-fixture.json",
+        "kimi-agentx-archived-decode-ceiling.json", "kimi-agentx-decode-handoff-fixture.json",
         "kimi-agentx-lyris-stock-launch-fixture.json", "kimi-agentx-lyris-1p5d-stock-launch-fixture.json",
         "kimi-agentx-prefix-replay-fixture.json", "kimi-agentx-prefix-forward-fixture.json", "kimi-agentx-prefix-destination-fixture.json",
         "kimi-agentx-causal-reports-fixture.json",
@@ -927,6 +929,18 @@ def receipt_summary(path: Path) -> dict:
                            "layout": point["layout"], "slurmJobId": point["slurmJobId"],
                            "workerLocalWindows": point["leanVerdict"]["details"],
                        } for point in record["points"]])
+    if record.get("kind") == "kimi-agentx-archived-decode-ceiling":
+        summary.update(scope=record["scope"], points=[{
+            "layout": point["layout"], "slurmJobId": point["slurmJobId"], "timedOffers": point["timedOffers"],
+            "targetNs": point["targetNs"], "crossingsNeeded": point["crossingsNeeded"],
+            "reportedReuse": {key: point["cohorts"]["reportedReuse"][key] for key in (
+                "eraseEverythingAfterDecodeDispatch", "additionalCrossingsThatCanBeLost", "minimumSavingsCapNs",
+                "firstUniformTailThatMissesNs", "decodeWorkersNeededWithZeroTail", "bestOneFewerWorker")
+                if key in point["cohorts"]["reportedReuse"]},
+        } for point in record["points"]])
+    if record.get("kind") == "kimi-agentx-decode-handoff-fixture":
+        summary.update(scope=record["scope"], stockResultsPreserved=record["stockResultsPreserved"],
+                       missingRankWithheld=record["missingRankWithheld"], mixedClockVerdict=record["mixedClockVerdict"])
     if record.get("kind") == "dynamo-admission-expiry-cpu":
         summary.update(scope=record["measurementScope"], upstreamQueueSha=record["publicMainQueueBlobSha"],
                        upstreamUnitTests=record["upstreamUnitTests"],

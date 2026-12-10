@@ -40,7 +40,8 @@ class Span:
         return value(self.attrs, key)
 
 
-def prefill_spans(path):
+def worker_spans(path, role="prefill"):
+    phases = {name.replace(".prefill", f".{role}"): kind for name, kind in PHASES.items()}
     traces = defaultdict(lambda: defaultdict(list))
     with path.open("rb") as stream:
         for line in stream:
@@ -52,8 +53,8 @@ def prefill_spans(path):
                         name = span["name"]
                         if service == "dynamo-frontend" and name in ("http-request", "router.route_request"):
                             phase = "http" if name == "http-request" else "route"
-                        elif service == "dynamo-prefill" and name in PHASES:
-                            phase = PHASES[name]
+                        elif service == f"dynamo-{role}" and name in phases:
+                            phase = phases[name]
                         else:
                             continue
                         attrs = {item["key"]: item["value"] for item in span.get("attributes", ())}
@@ -70,29 +71,30 @@ def one(group, phase):
     return options[0]
 
 
-def read_trace(group, records, worker):
+def read_trace(group, records, worker, role="prefill"):
     http = one(group, "http")
     request = http.get("x_request_id")
     context = http.get("request_id")
     if (request not in records or not context or http.get("method") != "POST"
-            or http.get("uri") != "/v1/chat/completions" or str(http.get("prefill_worker_id")) != str(worker)):
-        raise ValueError("HTTP trace does not identify the profiled request and pinned prefill worker")
+            or http.get("uri") != "/v1/chat/completions" or str(http.get(f"{role}_worker_id")) != str(worker)):
+        raise ValueError(f"HTTP trace does not identify the profiled request and its {role} worker")
     routes = [span for span in group.get("route", ()) if str(span.get("worker_id")) == str(worker)]
     if len(routes) != 1 or routes[0].get("request.outcome") != "success" or str(routes[0].get("request.attempt")) != "0":
-        raise ValueError("no unique successful prefill dispatch")
+        raise ValueError(f"no unique successful {role} dispatch")
     spans = {phase: one(group, phase) for phase in PHASES.values()}
     handler, admission, operation, dispatch, response = (spans[phase] for phase in PHASES.values())
+    component = "backend" if role == "decode" else role
     if (handler.parent != routes[0].span_id or handler.get("request_id") != context
-            or handler.get("x_request_id") != request or handler.get("component") != "prefill"
+            or handler.get("x_request_id") != request or handler.get("component") != component
             or handler.get("endpoint") != "generate" or str(handler.get("instance_id")) != str(worker)
             or admission.parent != handler.span_id or operation.parent != handler.span_id
             or dispatch.parent != operation.span_id or response.parent != operation.span_id):
-        raise ValueError("prefill spans do not descend from the selected frontend dispatch")
+        raise ValueError(f"{role} spans do not descend from the selected frontend dispatch")
     identity = tuple(operation.get(key) for key in IDENTITY)
     if not all(identity) or any(
             tuple(span.get(key) for key in IDENTITY) != identity or span.get("dynamo.request.id") != context
-            or span.get("dynamo.operation.role") != "prefill" for span in (admission, operation, dispatch, response)):
-        raise ValueError("prefill phases do not share a request, operation and worker process clock")
+            or span.get("dynamo.operation.role") != role for span in (admission, operation, dispatch, response)):
+        raise ValueError(f"{role} phases do not share a request, operation and worker process clock")
     phase, arrival, prompt, output, _, cache = records[request]
     if (str(http.get("input_tokens")) != str(prompt) or str(http.get("output_tokens")) != str(output)
             or http.get("ttft_ms") is None):
@@ -152,7 +154,7 @@ def audit(archive, lean):
                    if b"Initializing a V1 LLM engine" in path.read_bytes()]
         (worker, _), = layout_from_worker_log(leader.read_bytes()).values()
         otel = run / "otel/traces.jsonl"
-        traces = prefill_spans(otel)
+        traces = worker_spans(otel)
         all_requests = {}
         for group in traces.values():
             phase, row = read_trace(group, records, worker)

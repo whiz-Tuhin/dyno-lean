@@ -2362,6 +2362,20 @@ def snapshot(state: Path) -> dict:
                                         f"{full['removeAdmissionAndDispatch']['additionalCrossings']}/"
                                         f"{full['crossingsNeeded']} whole-run thresholds for 10% lower p90 first-token latency"),
                                     **recorded_receipt(agentx_worker_receipt)})
+    decode_ceiling_receipt = "kimi-agentx-archived-decode-ceiling.json"
+    decode_points = read(campaign_dashboard.RESULTS / decode_ceiling_receipt).get("points", [])
+    for point in decode_points:
+        reuse = point["cohorts"]["reportedReuse"]
+        status = (f"{reuse['eraseEverythingAfterDecodeDispatch']['additionalCrossings']} possible crossings "
+                  f"against {point['crossingsNeeded']} needed")
+        if (tail := reuse.get("firstUniformTailThatMissesNs")) is not None:
+            status += (f" · {reuse['decodeWorkersNeededWithZeroTail']} decode workers needed even with zero time "
+                       f"after dispatch · retained time of about {tail / 1e6:.3f} ms per eligible offer misses target")
+        hardware_checks.append({"title": f"Kimi AgentX decode-only first-token ceiling in {point['layout']}",
+                                "state": "CHECKED", "jobId": point["slurmJobId"],
+                                "collection": "Archived stock traces and fixed-offer Lean replay",
+                                "status": status,
+                                **recorded_receipt(decode_ceiling_receipt)})
     store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
     store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
     windows = store_ceiling.get("windows", [])
