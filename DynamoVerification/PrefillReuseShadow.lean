@@ -43,10 +43,58 @@ def StoreLookup.valid (lookup : StoreLookup) (promptTokens : Nat) : Bool :=
 def StoreLookup.checkedMiss (lookup : StoreLookup) : Bool :=
   lookup.outcome == "checked_miss" && lookup.hitTokens == 0
 
+structure TimingSpan where
+  kind : String
+  startNs : Nat
+  endNs : Nat
+  deriving FromJson
+
+def TimingSpan.elapsedNs (span : TimingSpan) : Nat := span.endNs - span.startNs
+
+private def spansValid (scheduledNs : Nat) (previousNs : Nat) : List TimingSpan → Bool
+  | [] => true
+  | span :: rest =>
+      (span.kind == "localLookup" || span.kind == "externalLookup" || span.kind == "remotePending") &&
+      previousNs ≤ span.startNs && span.startNs ≤ span.endNs && span.endNs ≤ scheduledNs &&
+      spansValid scheduledNs span.endNs rest
+
+structure StageTiming where
+  createdNs : Nat
+  enqueuedNs : Nat
+  consideredNs : Nat
+  scheduledNs : Nat
+  spans : List TimingSpan
+  deriving FromJson
+
+def StageTiming.valid (timing : StageTiming) : Bool :=
+  timing.createdNs ≤ timing.enqueuedNs && timing.enqueuedNs ≤ timing.consideredNs &&
+  timing.consideredNs ≤ timing.scheduledNs && timing.spans.length ≤ 64 &&
+  spansValid timing.scheduledNs timing.consideredNs timing.spans
+
+def StageTiming.totalFor (timing : StageTiming) (kind : String) : Nat :=
+  ((timing.spans.filter (·.kind == kind)).map TimingSpan.elapsedNs).sum
+
+private theorem orderedSpansFit (scheduledNs previousNs : Nat) (spans : List TimingSpan)
+    (ordered : spansValid scheduledNs previousNs spans = true) :
+    (spans.map TimingSpan.elapsedNs).sum ≤ scheduledNs - previousNs := by
+  induction spans generalizing previousNs with
+  | nil => simp
+  | cons span rest ih =>
+      simp only [spansValid, Bool.and_eq_true_iff, decide_eq_true_eq] at ordered
+      obtain ⟨⟨⟨⟨_, startsAfter⟩, nonnegative⟩, endsBefore⟩, restOrdered⟩ := ordered
+      have restBound := ih span.endNs restOrdered
+      simp only [List.map_cons, List.sum_cons, TimingSpan.elapsedNs]
+      omega
+
+theorem StageTiming.spanBudget (timing : StageTiming) (checked : timing.valid = true) :
+    (timing.spans.map TimingSpan.elapsedNs).sum ≤ timing.scheduledNs - timing.consideredNs :=
+  orderedSpansFit _ _ _ (Bool.and_eq_true_iff.mp checked).2
+
 structure NativeReuse where
   localTokens : Nat
   externalTokens : Nat
   storeLookup : Option StoreLookup
+  timing : Option StageTiming
   deriving FromJson
 
 def NativeReuse.total (native : NativeReuse) : Nat := native.localTokens + native.externalTokens
@@ -74,7 +122,8 @@ structure Row where
 def Row.valid (row : Row) : Bool :=
   !row.offerId.isEmpty && row.promptTokens > 0 &&
   row.native.all (fun native =>
-    native.total ≤ row.promptTokens && native.storeLookup.all (·.valid row.promptTokens)) &&
+    native.total ≤ row.promptTokens && native.storeLookup.all (·.valid row.promptTokens) &&
+    native.timing.all StageTiming.valid) &&
   match row.routerSelectedTokens, row.routerBestTokens with
   | some selected, some best => selected ≤ best && best ≤ row.promptTokens
   | none, none => true
@@ -91,9 +140,32 @@ theorem routerZeroWithoutNativeIsUnconfirmed (row : Row) (missing : row.native =
 def valid (rows : List Row) : Bool :=
   !rows.isEmpty && decide ((rows.map (·.offerId)).Nodup) && rows.all Row.valid
 
+def Row.hasJoinedTiming (row : Row) : Bool :=
+  row.routerSelectedTokens.isSome && row.native.any (·.timing.isSome)
+
+private def timingSummary (natives : List NativeReuse) : Json :=
+  let sample := natives.filterMap (·.timing)
+  let p90 := fun (duration : StageTiming → Nat) =>
+    let sorted := (sample.map duration).mergeSort
+    toJson (sorted[(90 * sorted.length + 99) / 100 - 1]?)
+  Json.mkObj [
+    ("nativeOffers", toJson natives.length),
+    ("timedOffers", toJson sample.length),
+    ("remotePendingOffers", toJson (sample.countP (fun t => t.spans.any (·.kind == "remotePending")))),
+    ("createdToScheduleP90Ns", p90 (fun t => t.scheduledNs - t.createdNs)),
+    ("createdToEnqueueP90Ns", p90 (fun t => t.enqueuedNs - t.createdNs)),
+    ("enqueueToFirstConsiderationP90Ns", p90 (fun t => t.consideredNs - t.enqueuedNs)),
+    ("firstConsiderationToScheduleP90Ns", p90 (fun t => t.scheduledNs - t.consideredNs)),
+    ("localLookupP90Ns", p90 (·.totalFor "localLookup")),
+    ("externalLookupP90Ns", p90 (·.totalFor "externalLookup")),
+    ("remotePendingP90Ns", p90 (·.totalFor "remotePending")),
+    ("otherAfterConsiderationP90Ns", p90 (fun t =>
+      t.scheduledNs - t.consideredNs - (t.spans.map TimingSpan.elapsedNs).sum))]
+
 def summarize (rows : List Row) : List (String × Json) :=
   let routerZeros := rows.filter (fun row => row.routerSelectedTokens == some 0)
   let verified := rows.filter (fun row => row.native.isSome)
+  let natives := rows.filterMap (·.native)
   [("checkedOffers", toJson rows.length),
    ("routerEstimateMissing", toJson (rows.countP (·.routerSelectedTokens.isNone))),
    ("nativeStatsPresent", toJson verified.length),
@@ -114,6 +186,12 @@ def summarize (rows : List Row) : List (String × Json) :=
      row.native.any (fun native => native.externalTokens > 0))),
    ("workerReportsMissing", toJson (rows.countP (·.workerReportedTokens.isNone))),
    ("wireReuseDisagreesWithNative", toJson (verified.countP fun row =>
-     row.native.any (fun native => row.workerReportedTokens.any (· != native.total))))]
+     row.native.any (fun native => row.workerReportedTokens.any (· != native.total)))),
+   ("joinedTimingOffers", toJson (rows.countP Row.hasJoinedTiming)),
+   ("timingByReuse", Json.mkObj [
+     ("cacheHit", timingSummary (natives.filter (·.total > 0))),
+     ("checkedMiss", timingSummary (natives.filter NativeReuse.zeroWithCheckedStoreMiss)),
+     ("unconfirmedZero", timingSummary (natives.filter (fun native =>
+       native.total == 0 && !native.zeroWithCheckedStoreMiss)))])]
 
 end DynamoVerification.PrefillReuseShadow

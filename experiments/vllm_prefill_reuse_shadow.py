@@ -3,15 +3,95 @@
 import json
 import logging
 import os
+from time import monotonic_ns
 
 
 SCOPE = os.environ.get("DYNO_LEAN_PREFILL_REUSE_SCOPE")
 CAPTURE_STORE = bool(SCOPE) and os.environ.get("DYNO_LEAN_MOONCAKE_PROVENANCE") == "1"
+CAPTURE_TIMING = bool(SCOPE) and os.environ.get("DYNO_LEAN_PREFILL_STAGE_TIMING") == "1"
 MARKER = "DYNO_LEAN_PREFILL_NATIVE "
 LOGGER = logging.getLogger("vllm.dyno_lean.prefill_shadow")
 LOOKUP_EXTENSION = b"dyno-lean-lookup-provenance-v1"
 REPLY_MAGIC = b"\x00DLP\x01"
 OUTCOMES = ("unavailable", "checked_miss", "checked_hit", "lease_lost")
+MAX_TIMING_SPANS = 64
+
+
+class PrefillTiming:
+    """Track one native request on its scheduler's monotonic clock."""
+
+    def __init__(self):
+        self.created_ns = monotonic_ns()
+        self.enqueued_ns = None
+        self.considered_ns = None
+        self.scheduled_ns = None
+        self.remote_started_ns = None
+        self.incomplete = None
+        self.spans = []
+
+    def add_span(self, kind, start_ns):
+        if len(self.spans) == MAX_TIMING_SPANS:
+            self.incomplete = "span_limit"
+            return
+        self.spans.append({"kind": kind, "startNs": start_ns, "endNs": monotonic_ns()})
+
+    def evidence(self):
+        if self.incomplete:
+            return {"timingOmitted": self.incomplete}
+        if self.remote_started_ns is not None:
+            return {"timingOmitted": "remote_wait_open"}
+        if None in (self.enqueued_ns, self.considered_ns, self.scheduled_ns):
+            return {"timingOmitted": "missing_native_boundary"}
+        return {"timing": {"createdNs": self.created_ns, "enqueuedNs": self.enqueued_ns,
+                           "consideredNs": self.considered_ns, "scheduledNs": self.scheduled_ns,
+                           "spans": self.spans}}
+
+
+def active_timing(request):
+    timing = getattr(request, "dyno_lean_prefill_timing", None)
+    return timing if timing is not None and timing.scheduled_ns is None else None
+
+
+def enqueued(request):
+    if timing := active_timing(request):
+        timing.enqueued_ns = monotonic_ns()
+
+
+def considered(request):
+    if (timing := active_timing(request)) and timing.considered_ns is None:
+        timing.considered_ns = monotonic_ns()
+
+
+def scheduled(request):
+    if timing := active_timing(request):
+        timing.scheduled_ns = monotonic_ns()
+
+
+def time_lookup(kind, request, lookup, *args):
+    timing = active_timing(request)
+    if timing is None:
+        return lookup(request, *args)
+    start_ns = monotonic_ns()
+    try:
+        return lookup(request, *args)
+    finally:
+        timing.add_span(kind, start_ns)
+
+
+def remote_started(request):
+    if timing := active_timing(request):
+        if timing.remote_started_ns is not None:
+            timing.incomplete = "overlapping_remote_waits"
+        timing.remote_started_ns = monotonic_ns()
+
+
+def remote_reported(request):
+    if timing := active_timing(request):
+        if timing.remote_started_ns is None:
+            timing.incomplete = "remote_wait_missing_start"
+        else:
+            timing.add_span("remotePending", timing.remote_started_ns)
+            timing.remote_started_ns = None
 
 
 class StoreProbe:
@@ -71,6 +151,8 @@ def remember_store_lookup(request, result=None):
 def remember(request, engine_input):
     if engine_input.external_req_id and not engine_input.resumable:
         request.dyno_lean_prefill_external = engine_input.external_req_id
+        if CAPTURE_TIMING:
+            request.dyno_lean_prefill_timing = PrefillTiming()
 
 
 def record(scheduler, output):
@@ -82,6 +164,9 @@ def record(scheduler, output):
         # One first admission per native request. An absent or default stats object
         # supplies no evidence, even when the worker's wire counter defaults to zero.
         request.dyno_lean_prefill_external = None
+        timing = getattr(request, "dyno_lean_prefill_timing", None)
+        if timing is not None:
+            request.dyno_lean_prefill_timing = None
         stats = request.prefill_stats
         if not stats or stats.num_prompt_tokens != request.num_prompt_tokens or stats.num_prompt_tokens == 0:
             continue
@@ -92,4 +177,6 @@ def record(scheduler, output):
         }
         if lookup := getattr(request, "dyno_lean_store_lookup", None):
             evidence["storeLookup"] = lookup
+        if timing is not None:
+            evidence.update(timing.evidence())
         LOGGER.info("%s%s", MARKER, json.dumps(evidence, separators=(",", ":")))

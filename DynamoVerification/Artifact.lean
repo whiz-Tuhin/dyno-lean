@@ -390,17 +390,22 @@ def checkColdPrefillSpill (input : Json) : Verdict :=
     | some details => ⟨.accepted, "cold_prefill_spill_schedule_checked", details, none⟩
 
 def checkPrefillReuseShadow (input : Json) : Verdict :=
-  let decoded : Except String (List PrefillReuseShadow.Row) := do
+  let decoded : Except String (Bool × List PrefillReuseShadow.Row) := do
     header input "prefill-reuse-shadow"
-    rows input "offers" fromJson?
+    let requireTiming : Option Bool ← optionalField input "requireStageTiming"
+    return (requireTiming.getD false, ← rows input "offers" fromJson?)
   match decoded with
   | .error message => invalidInput message
-  | .ok offers =>
+  | .ok (requireTiming, offers) =>
     if !PrefillReuseShadow.valid offers then
       ⟨.rejected, "invalid_prefill_reuse_shadow_evidence", [], none⟩
     else
       let summary := PrefillReuseShadow.summarize offers
-      if offers.any (fun row => row.routerSelectedTokens.isSome && row.native.isSome) then
+      if requireTiming && !offers.all PrefillReuseShadow.Row.hasJoinedTiming then
+        ⟨.inconclusive, "prefill_stage_timing_incomplete", summary, none⟩
+      else if requireTiming then
+        ⟨.accepted, "prefill_stage_timing_checked", summary, none⟩
+      else if offers.any (fun row => row.routerSelectedTokens.isSome && row.native.isSome) then
         ⟨.accepted, "prefill_reuse_shadow_classification_checked", summary, none⟩
       else
         ⟨.inconclusive, "prefill_reuse_shadow_no_joined_router_and_native_stats", summary, none⟩

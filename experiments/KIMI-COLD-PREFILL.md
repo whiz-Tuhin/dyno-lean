@@ -77,3 +77,25 @@ In **15 matched scripted cases** the patched code preserved the scheduler's toke
 python3 -B -m experiments.audit_kimi_mooncake_lookup /path/to/int96c /tmp/kimi-mooncake-audit.json
 python3 -B -m experiments.qualify_kimi_mooncake_provenance /path/to/int96c /tmp/kimi-mooncake-provenance.json
 ```
+
+## Measure before first scheduling
+
+The opt-in prefill observer records four boundaries on one native scheduler clock. It starts after the native request object has been constructed and stops when the scheduler first adds it to the new work list.
+
+```text
+Request constructed → Enqueued → First queue inspection → First schedule
+                                         ├─ local cache calls
+                                         ├─ external cache calls, including retries
+                                         └─ waiting for the scheduler to observe an async KV completion
+```
+
+The async interval starts when the request enters the native remote-KV wait state. It ends at the first completion notification the scheduler records. This measures scheduler-observed wait on that path. The lookup spans cover calls in the scheduler's main waiting loop. Background lookup between polls and early-issue work can fall into other intervals, as can capacity waits and scheduling other requests. Frontend transit and request construction are outside the clock window. Lean proves that the accepted spans fit within the observed interval after first inspection. Cohort p90s are computed on the individual request intervals and cannot be added together.
+
+The qualification runs pinned enqueue and completion methods plus exact excerpts from the staged scheduling path. The observer-off and observer-on cases preserved cache and scheduling outcomes for a retried hit, a checked miss and an unconfirmed zero. In the scripted hit, Lean attributed 30 ns to the two local calls, 70 ns to the two external calls and 300 ns to the remote wait. It rejected overlapping spans and reversed boundaries and marked missing timing inconclusive under the strict gate. The clock and replies are scripted for this qualification. [Pinned source and checked fixture](results/kimi-prefill-stage-timing-fixture.json)
+
+```sh
+python3 -B -m experiments.stage_kimi_prefill_reuse /path/to/int96c /tmp/prefill-timing-overlay --stage-timing
+python3 -B -m experiments.qualify_kimi_prefill_stage_timing /path/to/int96c /tmp/kimi-prefill-timing.json
+```
+
+Enable `DYNO_LEAN_PREFILL_STAGE_TIMING=1` only on the instrumented prefill starts and keep the existing scope, provenance, and rank registry. Pass `--require-stage-timing` to the shadow checker to require a joined timing record for every selected offer. A request whose reported spans exceed the capture limit or whose remote wait has an unmatched boundary cannot supply complete timing. Preserve the occurrence and reason for each failed or missing offer with the raw captures. On the fixed loaded AgentX workload, compare the observer start with fresh stock repeats before using the intervals to choose a patch. The diagnostic needs comparable offered traffic, exact outputs, and TTFT and ITL within stock variation. Report queue, lookup, and remote wait for the cache-hit cohort separately from checked and unconfirmed zeroes.

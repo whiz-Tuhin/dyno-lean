@@ -1,0 +1,166 @@
+{
+  "kind": "kimi-prefill-stage-timing-fixture",
+  "schemaVersion": 1,
+  "scope": "pinned scheduler methods and staged excerpts with scripted transport, cache and clock",
+  "overlayManifest": {
+    "engineRevision": "2b096412faa28485e8c1c2b9dac8e0ba803927c6",
+    "stageTiming": true,
+    "sourceSha256": {
+      "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204",
+      "vllm/v1/core/sched/scheduler.py": "f88ea608b49dd8ca651812e36446e64b61b3e4684d228df766781067a61e09b8",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "aadc251144c41829f65486556660e565e8d7f83abdcea2e31de0f20639c234f6",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/protocol.py": "b4f57dd47f147a556890a1dd8183f56ec8a6b66ee8dc4a8c96d092f5a1cc2373",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "11d89d85a166b442347240b859bfad786ec741b9e6ca3b1b0500b34e4e3347e8",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "471ed485035ccd07eda3ab5f1d18c7df0f1599531546dd794e9fba5b9d73e464"
+    },
+    "overlaySha256": {
+      "vllm/v1/dyno_lean_prefill_reuse_shadow.py": "86467a88f355ca3f8cf5c8ae2d17fb3db3467e5a8acde8dbcdaf5752171d6fe7",
+      "vllm/v1/request.py": "d1762ae6c80e0df54b6ace67d861c41853800c2e3576d87c10f893d432fe88ee",
+      "vllm/v1/core/sched/scheduler.py": "f231c74c2798594eb26a931e1af1b4eae367afc644196f694737f588f81ad68a",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "d9278e030cddf7f75503a26fad0be942fc41150eaf1d131e6c63b805a5fea48d",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "8d143301af1120d0a125a460127c77da7d0e5c99cba7bb2f8e03d96e80babd5f",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "b983e183e2afd6c3c00c5387243070396e2e543571e1414e36af7cc0a6c0ff60"
+    }
+  },
+  "observations": {
+    "hit": {
+      "createdNs": 100,
+      "enqueuedNs": 112,
+      "consideredNs": 200,
+      "scheduledNs": 1000,
+      "spans": [
+        {
+          "kind": "localLookup",
+          "startNs": 210,
+          "endNs": 220
+        },
+        {
+          "kind": "externalLookup",
+          "startNs": 235,
+          "endNs": 265
+        },
+        {
+          "kind": "localLookup",
+          "startNs": 300,
+          "endNs": 320
+        },
+        {
+          "kind": "externalLookup",
+          "startNs": 350,
+          "endNs": 390
+        },
+        {
+          "kind": "remotePending",
+          "startNs": 500,
+          "endNs": 800
+        }
+      ]
+    },
+    "checked-miss": {
+      "createdNs": 100,
+      "enqueuedNs": 112,
+      "consideredNs": 200,
+      "scheduledNs": 1000,
+      "spans": [
+        {
+          "kind": "localLookup",
+          "startNs": 210,
+          "endNs": 220
+        },
+        {
+          "kind": "externalLookup",
+          "startNs": 235,
+          "endNs": 265
+        }
+      ]
+    },
+    "unconfirmed-zero": {
+      "createdNs": 100,
+      "enqueuedNs": 112,
+      "consideredNs": 200,
+      "scheduledNs": 1000,
+      "spans": [
+        {
+          "kind": "localLookup",
+          "startNs": 210,
+          "endNs": 220
+        },
+        {
+          "kind": "externalLookup",
+          "startNs": 235,
+          "endNs": 265
+        }
+      ]
+    }
+  },
+  "matchedNativeOutcomes": true,
+  "controls": {
+    "missingTiming": "prefill_stage_timing_incomplete",
+    "overlappingSpans": "invalid_prefill_reuse_shadow_evidence",
+    "invertedStages": "invalid_prefill_reuse_shadow_evidence"
+  },
+  "leanVerdict": {
+    "details": {
+      "checkedOffers": 3,
+      "joinedTimingOffers": 3,
+      "nativeStatsPresent": 3,
+      "routeZeroWorkerZeroWithoutNativeStats": 0,
+      "routerEstimateMissing": 0,
+      "routerZeroOffers": 3,
+      "routerZerosWithCheckedStoreHit": 0,
+      "routerZerosWithExternalReuse": 1,
+      "routerZerosWithNativeReuse": 1,
+      "routerZerosWithNativeZero": 2,
+      "routerZerosWithNativeZeroAndCheckedStoreMiss": 1,
+      "routerZerosWithNativeZeroWithoutCheckedStoreMiss": 1,
+      "routerZerosWithoutNativeStats": 0,
+      "timingByReuse": {
+        "cacheHit": {
+          "createdToEnqueueP90Ns": 12,
+          "createdToScheduleP90Ns": 900,
+          "enqueueToFirstConsiderationP90Ns": 88,
+          "externalLookupP90Ns": 70,
+          "firstConsiderationToScheduleP90Ns": 800,
+          "localLookupP90Ns": 30,
+          "nativeOffers": 1,
+          "otherAfterConsiderationP90Ns": 400,
+          "remotePendingOffers": 1,
+          "remotePendingP90Ns": 300,
+          "timedOffers": 1
+        },
+        "checkedMiss": {
+          "createdToEnqueueP90Ns": 12,
+          "createdToScheduleP90Ns": 900,
+          "enqueueToFirstConsiderationP90Ns": 88,
+          "externalLookupP90Ns": 30,
+          "firstConsiderationToScheduleP90Ns": 800,
+          "localLookupP90Ns": 10,
+          "nativeOffers": 1,
+          "otherAfterConsiderationP90Ns": 760,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": 0,
+          "timedOffers": 1
+        },
+        "unconfirmedZero": {
+          "createdToEnqueueP90Ns": 12,
+          "createdToScheduleP90Ns": 900,
+          "enqueueToFirstConsiderationP90Ns": 88,
+          "externalLookupP90Ns": 30,
+          "firstConsiderationToScheduleP90Ns": 800,
+          "localLookupP90Ns": 10,
+          "nativeOffers": 1,
+          "otherAfterConsiderationP90Ns": 760,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": 0,
+          "timedOffers": 1
+        }
+      },
+      "wireReuseDisagreesWithNative": 0,
+      "workerReportsMissing": 3
+    },
+    "reason": "prefill_stage_timing_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

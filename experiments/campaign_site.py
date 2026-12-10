@@ -1647,6 +1647,15 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{summary['checkedOffers']} scripted requests · router zero preserved as unconfirmed "
                                            "until native reuse is known · live GB300 shadow pending"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(prefill_shadow_receipt)})
+    stage_timing_receipt = "kimi-prefill-stage-timing-fixture.json"
+    stage_timing = read(campaign_dashboard.RESULTS / stage_timing_receipt)
+    stage_verdict = stage_timing.get("leanVerdict", {})
+    if stage_verdict.get("reason") == "prefill_stage_timing_checked" and stage_timing.get("matchedNativeOutcomes"):
+        hardware_checks.append({"title": "Kimi native prefill timing qualification",
+                                "status": (f"{stage_verdict['details']['joinedTimingOffers']} joined scripted offers · "
+                                           "Lean checked queue, lookup and remote completion spans · loaded capture pending"),
+                                "state": "CHECKED", "collection": "Pinned engine code with a scripted clock",
+                                **recorded_receipt(stage_timing_receipt)})
     cold_receipt = "kimi-k31-gb300-cold-prefill-replay.json"
     cold_prefill = read(campaign_dashboard.RESULTS / cold_receipt)
     if cold_prefill.get("leanVerdict", {}).get("reason") == "cold_prefill_replay_checked":

@@ -13,7 +13,7 @@ from .vllm_nixl_receive_probe import patch_source
 PROBE = "vllm/v1/dyno_lean_prefill_reuse_shadow.py"
 
 
-def stage(source, output):
+def stage(source, output, stage_timing=False):
     probe = Path(__file__).with_name("vllm_prefill_reuse_shadow.py").read_bytes()
     files = {PROBE: probe}
     request_begin = "        return cls(\n            request_id=request.request_id,"
@@ -35,6 +35,40 @@ def stage(source, output):
              "            dyno_lean_prefill_reuse_shadow.record(self, scheduler_output)\n" + scheduler_end),
         ),
     }
+    if stage_timing:
+        hooks = (
+            ("            self._enqueue_waiting_request(request)\n            self.requests[request.request_id] = request",
+             "            self._enqueue_waiting_request(request)\n"
+             "            dyno_lean_prefill_reuse_shadow.enqueued(request)\n"
+             "            self.requests[request.request_id] = request"),
+            ("                request = request_queue.peek_request()\n                request_id = request.request_id",
+             "                request = request_queue.peek_request()\n"
+             "                dyno_lean_prefill_reuse_shadow.considered(request)\n"
+             "                request_id = request.request_id"),
+            ("                    ) = self._get_local_prefix_cache_hit(request, max_cache_hit_length)",
+             "                    ) = dyno_lean_prefill_reuse_shadow.time_lookup(\n"
+             '                        "localLookup", request, self._get_local_prefix_cache_hit, max_cache_hit_length\n'
+             "                    )"),
+            ("                            self.connector.get_num_new_matched_tokens(\n"
+             "                                request, block_aligned_local\n                            )",
+             "                            dyno_lean_prefill_reuse_shadow.time_lookup(\n"
+             '                                "externalLookup", request,\n'
+             "                                self.connector.get_num_new_matched_tokens, block_aligned_local\n"
+             "                            )"),
+            ("                    request.status = RequestStatus.WAITING_FOR_REMOTE_KVS\n"
+             "                    num_async_kv_loads += 1",
+             "                    request.status = RequestStatus.WAITING_FOR_REMOTE_KVS\n"
+             "                    dyno_lean_prefill_reuse_shadow.remote_started(request)\n"
+             "                    num_async_kv_loads += 1"),
+            ("                scheduled_new_reqs.append(request)\n",
+             "                scheduled_new_reqs.append(request)\n"
+             "                dyno_lean_prefill_reuse_shadow.scheduled(request)\n"),
+            ("                self.finished_recving_kv_req_ids.add(req_id)\n",
+             "                if req_id not in self.finished_recving_kv_req_ids:\n"
+             "                    dyno_lean_prefill_reuse_shadow.remote_reported(req)\n"
+             "                self.finished_recving_kv_req_ids.add(req_id)\n"),
+        )
+        edits[SCHEDULER] += hooks
     edits.update({f"{mooncake.STORE_PATH}/{name}": replacements for name, replacements in mooncake.EDITS.items()})
     sources = {name: SOURCE[name] for name in (REQUEST, SCHEDULER)}
     sources.update({f"{mooncake.STORE_PATH}/{name}": digest for name, digest in mooncake.SOURCE.items()})
@@ -51,7 +85,7 @@ def stage(source, output):
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
-    manifest = {"engineRevision": REVISION, "sourceSha256": sources,
+    manifest = {"engineRevision": REVISION, "stageTiming": stage_timing, "sourceSha256": sources,
                 "overlaySha256": {name: sha256(raw).hexdigest() for name, raw in files.items()}}
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
@@ -61,8 +95,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--stage-timing", action="store_true")
     args = parser.parse_args()
-    stage(args.source, args.output)
+    stage(args.source, args.output, args.stage_timing)
 
 
 if __name__ == "__main__":

@@ -94,11 +94,12 @@ def join(frontend, routes, native, layout):
             attempts.add(attempt)
             rows[request]["native"] = {"localTokens": event["localCachedTokens"],
                                        "externalTokens": event["externalCachedTokens"],
-                                       "storeLookup": event.get("storeLookup")}
+                                       "storeLookup": event.get("storeLookup"), "timing": event.get("timing")}
     return list(rows.values()), sum(stage == "route" for _, stage in seen)
 
 
-def check(plan_path, frontend_path, router_path, native_paths, topology_path, count, checker):
+def check(plan_path, frontend_path, router_path, native_paths, topology_path, count, checker,
+          require_stage_timing=False):
     plan, plan_digest = load_plan(plan_path)
     if not 0 < count <= len(plan["requests"]):
         raise ValueError("capture requires a nonempty fixed prefix of the sealed plan")
@@ -113,7 +114,8 @@ def check(plan_path, frontend_path, router_path, native_paths, topology_path, co
     joined, route_rows = join(ordered_frontend, raw_router, raw_native, registry(json.loads(raw_topology)))
     with TemporaryDirectory(prefix="dyno-prefill-shadow-") as folder:
         inputs = Path(folder) / "evidence.json"
-        inputs.write_text(json.dumps({"schemaVersion": 1, "kind": "prefill-reuse-shadow", "offers": joined}))
+        inputs.write_text(json.dumps({"schemaVersion": 1, "kind": "prefill-reuse-shadow", "offers": joined,
+                                      "requireStageTiming": require_stage_timing}))
         result = subprocess.run([str(checker), "check-prefill-reuse-shadow", str(inputs)],
                                 capture_output=True, text=True, timeout=60)
     verdict = json.loads(result.stdout)
@@ -127,6 +129,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--count", type=int, required=True)
+    parser.add_argument("--require-stage-timing", action="store_true")
     parser.add_argument("--frontend-trace", type=Path, required=True)
     parser.add_argument("--router-log", type=Path, required=True)
     parser.add_argument("--native-log", type=Path, action="append", default=[])
@@ -135,7 +138,7 @@ def main():
     parser.add_argument("--checker", type=Path, default=Path(".lake/build/bin/dyno-lean"))
     args = parser.parse_args()
     result = check(args.plan, args.frontend_trace, args.router_log, args.native_log, args.topology, args.count,
-                   args.checker.resolve())
+                   args.checker.resolve(), args.require_stage_timing)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     raise SystemExit(0 if result["leanVerdict"]["status"] == "accepted" else 1)
 

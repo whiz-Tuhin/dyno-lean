@@ -80,7 +80,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm-c640-first-token-provenance", "kimi-prefill-stage-budget-replay", "kimi-cold-prefill-idle-spill-replay", "kimi-k31-gb300-cold-prefill-replay",
+    "modelling": ("glm-c640-first-token-provenance", "kimi-prefill-stage-timing-fixture", "kimi-prefill-stage-budget-replay",
+                  "kimi-cold-prefill-idle-spill-replay", "kimi-k31-gb300-cold-prefill-replay",
                   "glm53-c640-serving-trace-tail", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("scala-k3-residency", "scala-rubin-copy", "scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
@@ -264,7 +265,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-rubin-peer-registration.json", "kimi-k31-decode-affinity-executor-call.json",
         "kimi-k31-gb300-cold-prefill-replay.json",
         "kimi-cold-prefill-idle-spill-replay.json",
-        "kimi-prefill-stage-budget-replay.json",
+        "kimi-prefill-stage-budget-replay.json", "kimi-prefill-stage-timing-fixture.json",
         "kimi-prefill-reuse-shadow-native-fixture.json", "kimi-k31-mooncake-lookup-audit.json",
         "kimi-k31-mooncake-provenance-fixture.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
