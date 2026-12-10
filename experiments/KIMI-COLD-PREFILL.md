@@ -139,6 +139,19 @@ Freeze the smallest set of ranks that reaches the 10% target in **0–20 s**. Te
 
 Giving every selected store hit its full pre-schedule wait, a still more generous ceiling, selects rank **2** for the burst. It yields **13 of 11** crossings there and **5 of 89** in the held-out window. The best single held-out rank with hindsight contributes **25**, and even with hindsight at least **four** ranks are needed under this ceiling. Lean recomputed the rank choices and the percentiles over all **1,453** discovery and **2,323** held-out offers. The export provides rank, arrival, first schedule, completion and token counts by cache tier. Exact per-attempt store completion and GPU eligibility still require the native logs. Use the first window to test the exposed-wait estimate and keep the second window for confirmation under the original placement. [Reproduction](audit_kimi_store_rank_holdout.py) · [Native capture contract](#measure-before-first-scheduling)
 
+#### How much KV wait actually delays prefill?
+
+If the store makes the last block ready at 30 ms but another forward keeps the worker busy until 35 ms, even instant loading leaves the same worker wait. If the worker and scheduler could have started at 10 ms, up to 20 ms of the observed interval is exposed. The checker subtracts the latest of enqueue, store submission, scheduler eligibility, and worker availability from KV-ready, floored at zero. It caps the result at the observed time before first scheduling. The direct replay preserves every offer, placement, and all other recorded durations.
+
+Use the winning native attempt and its selected worker and rank. Record the store submission and the last required block becoming usable, including lookup ID, lease ID, and cache generation. Join the first GPU issue that actually depends on those blocks, and show the lease remains valid through that issue. Record when the request would be eligible with the KV gate masked and the other scheduling conditions and capacity held fixed. Derive worker availability independently of the store and retain the preceding work and reservations that justify it. The stock first schedule gives an ordering check. A stock eligibility marker emitted only after the KV gate opens cannot supply independent readiness.
+
+Express timestamp bounds in one calibrated worker monotonic domain. Use one clock ID per host, boot and time namespace, after calibrating any device timestamps to that domain. The checker rejects mismatched attempts, ranks, clocks and leases. Its Lean proof checks that the outward bounds contain the modeled exposed interval. Missing evidence gives zero conservative credit and at most the full pre-schedule wait as an optimistic ceiling for store hits. The capture adapter must establish the underlying provenance. A passing time-order check establishes neither that provenance nor the effect of a candidate under load.
+
+The original GB300 export has **3,776** offers across the two windows and zero complete native joins. Full optimistic credit crosses **68 of 11** needed in the burst and **228 of 89** held out. Conservative credit crosses zero in both. The measured p90s stay at **71.633 s** and **75.976 s** in the conservative replay. The archive alone leaves the opportunity unresolved. Separate scripted clocks check exposed, hidden, ambiguous, fractional-millisecond and missing observations. [Archive and clock-replay receipt](results/kimi-store-exposed-wait.json)
+
 ```sh
 python3 -B -m experiments.audit_kimi_mooncake_stage_ceiling /path/to/ht1_burst_prefill.csv /tmp/kimi-mooncake-ceiling.json
+python3 -B -m experiments.audit_kimi_store_exposed_wait /path/to/ht1_burst_prefill.csv /tmp/kimi-store-exposed-wait.json
+jq '.scriptedClockFixtures.hidden_by_worker.input' /tmp/kimi-store-exposed-wait.json > /tmp/kimi-hidden-wait.json
+.lake/build/bin/dyno-lean check-kimi-store-exposed-wait /tmp/kimi-hidden-wait.json
 ```

@@ -651,6 +651,18 @@ def checkKimiStoreRankHoldout (input : Json) : Verdict :=
     | none => ⟨.rejected, "invalid_kimi_store_rank_holdout", [], none⟩
     | some rows => ⟨.accepted, "kimi_store_rank_holdout_checked", [("scenarios", toJson rows)], none⟩
 
+def checkKimiStoreWait (input : Json) : Verdict :=
+  let decoded : Except String (String × List ColdPrefillReplay.StoreWaitRow) := do
+    header input "kimi-store-exposed-wait"
+    return (← field input "sourceSha256", ← field input "offers")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (digest, offers) =>
+    let summary := if RouteCalibration.isDigest digest then ColdPrefillReplay.storeWaitBounds offers else none
+    match summary with
+    | none => ⟨.rejected, "invalid_kimi_store_exposed_wait", [], none⟩
+    | some details => ⟨.accepted, "kimi_store_exposed_wait_bounds_checked", details, none⟩
+
 def checkColdPrefillReplay (input : Json) : Verdict :=
   let decoded : Except String (String × Nat × List ColdPrefillReplay.Window × List ColdPrefillReplay.Offer) := do
     header input "cold-prefill-replay"

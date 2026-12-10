@@ -88,7 +88,7 @@ def screen(discovery, held_out, cap):
             "heldOutSelectedP90Ms": None if selected is None else held_out.replay(set(selected), cap)}
 
 
-def audit(trace, lean):
+def archived_rank_offers(trace):
     raw = trace.read_bytes()
     digest = sha256(raw).hexdigest()
     if digest != json.loads(REFERENCE.read_bytes())["sourceSha256"]:
@@ -97,6 +97,11 @@ def audit(trace, lean):
     offers = [{"offerId": int(row["id"]), "arrivalMs": row["arrivalMs"] - BURST_START_MS,
                "rank": row["recordedRank"], "beforeFirstScheduleMs": row["beforeFirstSchedule"],
                "prefillMs": row["prefillMs"], "storeReuse": row["storeReuse"]} for row in records]
+    return digest, offers
+
+
+def audit(trace, lean):
+    digest, offers = archived_rank_offers(trace)
     discovery, held_out = (Window.from_offers([row for row in offers if start <= row["arrivalMs"] < end])
                            for start, end in ((0, 20000), (20000, 120000)))
     previous = json.loads(REFERENCE_CEILING.read_bytes())

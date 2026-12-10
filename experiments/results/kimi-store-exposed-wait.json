@@ -1,0 +1,1087 @@
+{
+  "archiveLeanVerdict": {
+    "details": {
+      "discovery": {
+        "baselineP90Ms": 71633,
+        "conservativeCrossings": 0,
+        "conservativeP90Ms": 71633,
+        "crossingsNeeded": 11,
+        "decision": "unresolved",
+        "offers": 1453,
+        "optimisticCrossings": 68,
+        "optimisticP90Ms": 32912,
+        "storeReuseOffers": 1130,
+        "targetP90Ms": 64469,
+        "witnessedOffers": 0
+      },
+      "heldOut": {
+        "baselineP90Ms": 75976,
+        "conservativeCrossings": 0,
+        "conservativeP90Ms": 75976,
+        "crossingsNeeded": 89,
+        "decision": "unresolved",
+        "offers": 2323,
+        "optimisticCrossings": 228,
+        "optimisticP90Ms": 34581,
+        "storeReuseOffers": 1901,
+        "targetP90Ms": 68378,
+        "witnessedOffers": 0
+      }
+    },
+    "reason": "kimi_store_exposed_wait_bounds_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "kind": "kimi-store-exposed-wait",
+  "negativeControls": {
+    "different_scheduler_attempt": "invalid_kimi_store_exposed_wait",
+    "lease_expires_before_gpu": "invalid_kimi_store_exposed_wait",
+    "native_interval_outside_offer": "invalid_kimi_store_exposed_wait",
+    "ready_after_schedule": "invalid_kimi_store_exposed_wait",
+    "stale_lease_version": "invalid_kimi_store_exposed_wait",
+    "unrelated_clock": "invalid_kimi_store_exposed_wait",
+    "witness_without_store_reuse": "invalid_kimi_store_exposed_wait",
+    "wrong_gpu_rank": "invalid_kimi_store_exposed_wait"
+  },
+  "schemaVersion": 1,
+  "scope": "Counterfactual direct wait at fixed placement. The GB300 archive lacks native dependency timestamps.",
+  "scriptedClockFixtures": {
+    "exposed": {
+      "input": {
+        "kind": "kimi-store-exposed-wait",
+        "offers": [
+          {
+            "attempt": {
+              "attemptId": "winner",
+              "rank": 1,
+              "requestId": "request-0",
+              "workerId": "prefill-1"
+            },
+            "offer": {
+              "arrivalMs": 0,
+              "beforeFirstScheduleMs": 40,
+              "offerId": 0,
+              "prefillMs": 100,
+              "rank": 1,
+              "storeReuse": true
+            },
+            "witness": {
+              "enqueue": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 0,
+                "lowNs": 0
+              },
+              "firstDependentIssue": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "issue": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 50000000,
+                  "lowNs": 50000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-0",
+                  "lookupId": "lookup-0"
+                }
+              },
+              "firstSchedule": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 40000000,
+                "lowNs": 40000000
+              },
+              "store": {
+                "acquired": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 0,
+                  "lowNs": 0
+                },
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "knownValidThrough": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 60000000,
+                  "lowNs": 60000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-0",
+                  "lookupId": "lookup-0"
+                },
+                "ready": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 30000000,
+                  "lowNs": 30000000
+                },
+                "submitted": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 4000000,
+                  "lowNs": 4000000
+                }
+              },
+              "withoutKV": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "eligibility": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 9000000,
+                  "lowNs": 9000000
+                },
+                "workerAvailable": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 10000000,
+                  "lowNs": 10000000
+                }
+              }
+            }
+          },
+          {
+            "attempt": {
+              "attemptId": "winner",
+              "rank": 1,
+              "requestId": "request-1",
+              "workerId": "prefill-1"
+            },
+            "offer": {
+              "arrivalMs": 20000,
+              "beforeFirstScheduleMs": 40,
+              "offerId": 1,
+              "prefillMs": 100,
+              "rank": 1,
+              "storeReuse": true
+            },
+            "witness": {
+              "enqueue": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 0,
+                "lowNs": 0
+              },
+              "firstDependentIssue": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "issue": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 50000000,
+                  "lowNs": 50000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-1",
+                  "lookupId": "lookup-1"
+                }
+              },
+              "firstSchedule": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 40000000,
+                "lowNs": 40000000
+              },
+              "store": {
+                "acquired": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 0,
+                  "lowNs": 0
+                },
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "knownValidThrough": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 60000000,
+                  "lowNs": 60000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-1",
+                  "lookupId": "lookup-1"
+                },
+                "ready": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 30000000,
+                  "lowNs": 30000000
+                },
+                "submitted": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 4000000,
+                  "lowNs": 4000000
+                }
+              },
+              "withoutKV": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "eligibility": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 9000000,
+                  "lowNs": 9000000
+                },
+                "workerAvailable": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 10000000,
+                  "lowNs": 10000000
+                }
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "sourceSha256": "f0df1e24b7bf39153e01cc867adb5850c1d48f03a4f3ea008cf0d518f5396d3b"
+      },
+      "leanVerdict": {
+        "details": {
+          "discovery": {
+            "baselineP90Ms": 100,
+            "conservativeCrossings": 1,
+            "conservativeP90Ms": 80,
+            "crossingsNeeded": 1,
+            "decision": "observed_bound_clears_target",
+            "offers": 1,
+            "optimisticCrossings": 1,
+            "optimisticP90Ms": 80,
+            "storeReuseOffers": 1,
+            "targetP90Ms": 90,
+            "witnessedOffers": 1
+          },
+          "heldOut": {
+            "baselineP90Ms": 100,
+            "conservativeCrossings": 1,
+            "conservativeP90Ms": 80,
+            "crossingsNeeded": 1,
+            "decision": "observed_bound_clears_target",
+            "offers": 1,
+            "optimisticCrossings": 1,
+            "optimisticP90Ms": 80,
+            "storeReuseOffers": 1,
+            "targetP90Ms": 90,
+            "witnessedOffers": 1
+          }
+        },
+        "reason": "kimi_store_exposed_wait_bounds_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    "hidden_by_worker": {
+      "input": {
+        "kind": "kimi-store-exposed-wait",
+        "offers": [
+          {
+            "attempt": {
+              "attemptId": "winner",
+              "rank": 1,
+              "requestId": "request-0",
+              "workerId": "prefill-1"
+            },
+            "offer": {
+              "arrivalMs": 0,
+              "beforeFirstScheduleMs": 40,
+              "offerId": 0,
+              "prefillMs": 100,
+              "rank": 1,
+              "storeReuse": true
+            },
+            "witness": {
+              "enqueue": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 0,
+                "lowNs": 0
+              },
+              "firstDependentIssue": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "issue": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 50000000,
+                  "lowNs": 50000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-0",
+                  "lookupId": "lookup-0"
+                }
+              },
+              "firstSchedule": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 40000000,
+                "lowNs": 40000000
+              },
+              "store": {
+                "acquired": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 0,
+                  "lowNs": 0
+                },
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "knownValidThrough": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 60000000,
+                  "lowNs": 60000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-0",
+                  "lookupId": "lookup-0"
+                },
+                "ready": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 30000000,
+                  "lowNs": 30000000
+                },
+                "submitted": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 4000000,
+                  "lowNs": 4000000
+                }
+              },
+              "withoutKV": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "eligibility": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 9000000,
+                  "lowNs": 9000000
+                },
+                "workerAvailable": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 35000000,
+                  "lowNs": 35000000
+                }
+              }
+            }
+          },
+          {
+            "attempt": {
+              "attemptId": "winner",
+              "rank": 1,
+              "requestId": "request-1",
+              "workerId": "prefill-1"
+            },
+            "offer": {
+              "arrivalMs": 20000,
+              "beforeFirstScheduleMs": 40,
+              "offerId": 1,
+              "prefillMs": 100,
+              "rank": 1,
+              "storeReuse": true
+            },
+            "witness": {
+              "enqueue": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 0,
+                "lowNs": 0
+              },
+              "firstDependentIssue": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "issue": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 50000000,
+                  "lowNs": 50000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-1",
+                  "lookupId": "lookup-1"
+                }
+              },
+              "firstSchedule": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 40000000,
+                "lowNs": 40000000
+              },
+              "store": {
+                "acquired": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 0,
+                  "lowNs": 0
+                },
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "knownValidThrough": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 60000000,
+                  "lowNs": 60000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-1",
+                  "lookupId": "lookup-1"
+                },
+                "ready": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 30000000,
+                  "lowNs": 30000000
+                },
+                "submitted": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 4000000,
+                  "lowNs": 4000000
+                }
+              },
+              "withoutKV": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "eligibility": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 9000000,
+                  "lowNs": 9000000
+                },
+                "workerAvailable": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 35000000,
+                  "lowNs": 35000000
+                }
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "sourceSha256": "f24727ff36aed9f5da3c298f4f4b17891ea24eb3925c429c00d7d0485611f658"
+      },
+      "leanVerdict": {
+        "details": {
+          "discovery": {
+            "baselineP90Ms": 100,
+            "conservativeCrossings": 0,
+            "conservativeP90Ms": 100,
+            "crossingsNeeded": 1,
+            "decision": "even_optimistic_ceiling_misses_target",
+            "offers": 1,
+            "optimisticCrossings": 0,
+            "optimisticP90Ms": 100,
+            "storeReuseOffers": 1,
+            "targetP90Ms": 90,
+            "witnessedOffers": 1
+          },
+          "heldOut": {
+            "baselineP90Ms": 100,
+            "conservativeCrossings": 0,
+            "conservativeP90Ms": 100,
+            "crossingsNeeded": 1,
+            "decision": "even_optimistic_ceiling_misses_target",
+            "offers": 1,
+            "optimisticCrossings": 0,
+            "optimisticP90Ms": 100,
+            "storeReuseOffers": 1,
+            "targetP90Ms": 90,
+            "witnessedOffers": 1
+          }
+        },
+        "reason": "kimi_store_exposed_wait_bounds_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    "missing_capture": {
+      "input": {
+        "kind": "kimi-store-exposed-wait",
+        "offers": [
+          {
+            "attempt": {
+              "attemptId": "winner",
+              "rank": 1,
+              "requestId": "request-0",
+              "workerId": "prefill-1"
+            },
+            "offer": {
+              "arrivalMs": 0,
+              "beforeFirstScheduleMs": 40,
+              "offerId": 0,
+              "prefillMs": 100,
+              "rank": 1,
+              "storeReuse": true
+            },
+            "witness": null
+          },
+          {
+            "attempt": {
+              "attemptId": "winner",
+              "rank": 1,
+              "requestId": "request-1",
+              "workerId": "prefill-1"
+            },
+            "offer": {
+              "arrivalMs": 20000,
+              "beforeFirstScheduleMs": 40,
+              "offerId": 1,
+              "prefillMs": 100,
+              "rank": 1,
+              "storeReuse": true
+            },
+            "witness": null
+          }
+        ],
+        "schemaVersion": 1,
+        "sourceSha256": "809df48a90ccb74154b419c764c932008151c6c61049bd4aca3d07d17876b1da"
+      },
+      "leanVerdict": {
+        "details": {
+          "discovery": {
+            "baselineP90Ms": 100,
+            "conservativeCrossings": 0,
+            "conservativeP90Ms": 100,
+            "crossingsNeeded": 1,
+            "decision": "unresolved",
+            "offers": 1,
+            "optimisticCrossings": 1,
+            "optimisticP90Ms": 60,
+            "storeReuseOffers": 1,
+            "targetP90Ms": 90,
+            "witnessedOffers": 0
+          },
+          "heldOut": {
+            "baselineP90Ms": 100,
+            "conservativeCrossings": 0,
+            "conservativeP90Ms": 100,
+            "crossingsNeeded": 1,
+            "decision": "unresolved",
+            "offers": 1,
+            "optimisticCrossings": 1,
+            "optimisticP90Ms": 60,
+            "storeReuseOffers": 1,
+            "targetP90Ms": 90,
+            "witnessedOffers": 0
+          }
+        },
+        "reason": "kimi_store_exposed_wait_bounds_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    "outward_rounding": {
+      "input": {
+        "kind": "kimi-store-exposed-wait",
+        "offers": [
+          {
+            "attempt": {
+              "attemptId": "winner",
+              "rank": 1,
+              "requestId": "request-0",
+              "workerId": "prefill-1"
+            },
+            "offer": {
+              "arrivalMs": 0,
+              "beforeFirstScheduleMs": 40,
+              "offerId": 0,
+              "prefillMs": 100,
+              "rank": 1,
+              "storeReuse": true
+            },
+            "witness": {
+              "enqueue": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 0,
+                "lowNs": 0
+              },
+              "firstDependentIssue": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "issue": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 50000000,
+                  "lowNs": 50000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-0",
+                  "lookupId": "lookup-0"
+                }
+              },
+              "firstSchedule": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 40000000,
+                "lowNs": 40000000
+              },
+              "store": {
+                "acquired": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 0,
+                  "lowNs": 0
+                },
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "knownValidThrough": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 60000000,
+                  "lowNs": 60000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-0",
+                  "lookupId": "lookup-0"
+                },
+                "ready": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 20100000,
+                  "lowNs": 19600000
+                },
+                "submitted": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 4000000,
+                  "lowNs": 4000000
+                }
+              },
+              "withoutKV": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "eligibility": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 9000000,
+                  "lowNs": 9000000
+                },
+                "workerAvailable": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 10000000,
+                  "lowNs": 10000000
+                }
+              }
+            }
+          },
+          {
+            "attempt": {
+              "attemptId": "winner",
+              "rank": 1,
+              "requestId": "request-1",
+              "workerId": "prefill-1"
+            },
+            "offer": {
+              "arrivalMs": 20000,
+              "beforeFirstScheduleMs": 40,
+              "offerId": 1,
+              "prefillMs": 100,
+              "rank": 1,
+              "storeReuse": true
+            },
+            "witness": {
+              "enqueue": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 0,
+                "lowNs": 0
+              },
+              "firstDependentIssue": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "issue": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 50000000,
+                  "lowNs": 50000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-1",
+                  "lookupId": "lookup-1"
+                }
+              },
+              "firstSchedule": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 40000000,
+                "lowNs": 40000000
+              },
+              "store": {
+                "acquired": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 0,
+                  "lowNs": 0
+                },
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "knownValidThrough": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 60000000,
+                  "lowNs": 60000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-1",
+                  "lookupId": "lookup-1"
+                },
+                "ready": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 20100000,
+                  "lowNs": 19600000
+                },
+                "submitted": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 4000000,
+                  "lowNs": 4000000
+                }
+              },
+              "withoutKV": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "eligibility": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 9000000,
+                  "lowNs": 9000000
+                },
+                "workerAvailable": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 10000000,
+                  "lowNs": 10000000
+                }
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "sourceSha256": "05587765ad6c164acd8f678026ebdb554078467e56644843865795fa4437816f"
+      },
+      "leanVerdict": {
+        "details": {
+          "discovery": {
+            "baselineP90Ms": 100,
+            "conservativeCrossings": 0,
+            "conservativeP90Ms": 91,
+            "crossingsNeeded": 1,
+            "decision": "unresolved",
+            "offers": 1,
+            "optimisticCrossings": 1,
+            "optimisticP90Ms": 89,
+            "storeReuseOffers": 1,
+            "targetP90Ms": 90,
+            "witnessedOffers": 1
+          },
+          "heldOut": {
+            "baselineP90Ms": 100,
+            "conservativeCrossings": 0,
+            "conservativeP90Ms": 91,
+            "crossingsNeeded": 1,
+            "decision": "unresolved",
+            "offers": 1,
+            "optimisticCrossings": 1,
+            "optimisticP90Ms": 89,
+            "storeReuseOffers": 1,
+            "targetP90Ms": 90,
+            "witnessedOffers": 1
+          }
+        },
+        "reason": "kimi_store_exposed_wait_bounds_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    "uncertain_order": {
+      "input": {
+        "kind": "kimi-store-exposed-wait",
+        "offers": [
+          {
+            "attempt": {
+              "attemptId": "winner",
+              "rank": 1,
+              "requestId": "request-0",
+              "workerId": "prefill-1"
+            },
+            "offer": {
+              "arrivalMs": 0,
+              "beforeFirstScheduleMs": 40,
+              "offerId": 0,
+              "prefillMs": 100,
+              "rank": 1,
+              "storeReuse": true
+            },
+            "witness": {
+              "enqueue": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 0,
+                "lowNs": 0
+              },
+              "firstDependentIssue": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "issue": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 50000000,
+                  "lowNs": 50000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-0",
+                  "lookupId": "lookup-0"
+                }
+              },
+              "firstSchedule": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 40000000,
+                "lowNs": 40000000
+              },
+              "store": {
+                "acquired": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 0,
+                  "lowNs": 0
+                },
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "knownValidThrough": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 60000000,
+                  "lowNs": 60000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-0",
+                  "lookupId": "lookup-0"
+                },
+                "ready": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 27000000,
+                  "lowNs": 20000000
+                },
+                "submitted": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 4000000,
+                  "lowNs": 4000000
+                }
+              },
+              "withoutKV": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-0",
+                  "workerId": "prefill-1"
+                },
+                "eligibility": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 9000000,
+                  "lowNs": 9000000
+                },
+                "workerAvailable": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 16000000,
+                  "lowNs": 13000000
+                }
+              }
+            }
+          },
+          {
+            "attempt": {
+              "attemptId": "winner",
+              "rank": 1,
+              "requestId": "request-1",
+              "workerId": "prefill-1"
+            },
+            "offer": {
+              "arrivalMs": 20000,
+              "beforeFirstScheduleMs": 40,
+              "offerId": 1,
+              "prefillMs": 100,
+              "rank": 1,
+              "storeReuse": true
+            },
+            "witness": {
+              "enqueue": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 0,
+                "lowNs": 0
+              },
+              "firstDependentIssue": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "issue": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 50000000,
+                  "lowNs": 50000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-1",
+                  "lookupId": "lookup-1"
+                }
+              },
+              "firstSchedule": {
+                "clock": "fixture-host-boot-time-namespace-monotonic",
+                "highNs": 40000000,
+                "lowNs": 40000000
+              },
+              "store": {
+                "acquired": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 0,
+                  "lowNs": 0
+                },
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "knownValidThrough": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 60000000,
+                  "lowNs": 60000000
+                },
+                "lease": {
+                  "cacheVersion": "epoch-7",
+                  "leaseId": "slot-1",
+                  "lookupId": "lookup-1"
+                },
+                "ready": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 27000000,
+                  "lowNs": 20000000
+                },
+                "submitted": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 4000000,
+                  "lowNs": 4000000
+                }
+              },
+              "withoutKV": {
+                "attempt": {
+                  "attemptId": "winner",
+                  "rank": 1,
+                  "requestId": "request-1",
+                  "workerId": "prefill-1"
+                },
+                "eligibility": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 9000000,
+                  "lowNs": 9000000
+                },
+                "workerAvailable": {
+                  "clock": "fixture-host-boot-time-namespace-monotonic",
+                  "highNs": 16000000,
+                  "lowNs": 13000000
+                }
+              }
+            }
+          }
+        ],
+        "schemaVersion": 1,
+        "sourceSha256": "794dab805d4ec3d7f3e833ce20db9e7ae2df14e392911c8da3027500641b8922"
+      },
+      "leanVerdict": {
+        "details": {
+          "discovery": {
+            "baselineP90Ms": 100,
+            "conservativeCrossings": 0,
+            "conservativeP90Ms": 96,
+            "crossingsNeeded": 1,
+            "decision": "unresolved",
+            "offers": 1,
+            "optimisticCrossings": 1,
+            "optimisticP90Ms": 86,
+            "storeReuseOffers": 1,
+            "targetP90Ms": 90,
+            "witnessedOffers": 1
+          },
+          "heldOut": {
+            "baselineP90Ms": 100,
+            "conservativeCrossings": 0,
+            "conservativeP90Ms": 96,
+            "crossingsNeeded": 1,
+            "decision": "unresolved",
+            "offers": 1,
+            "optimisticCrossings": 1,
+            "optimisticP90Ms": 86,
+            "storeReuseOffers": 1,
+            "targetP90Ms": 90,
+            "witnessedOffers": 1
+          }
+        },
+        "reason": "kimi_store_exposed_wait_bounds_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  },
+  "sourceSha256": "dab310c29cfbdb85056b10a9e4755a3a5a14d5b159b09c48e5436f55fbadfbcc",
+  "windowsMs": {
+    "discovery": [
+      0,
+      20000
+    ],
+    "heldOut": [
+      20000,
+      120000
+    ]
+  }
+}

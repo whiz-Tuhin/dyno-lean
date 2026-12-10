@@ -2090,6 +2090,19 @@ def snapshot(state: Path) -> dict:
                                            f"{capped['heldOutSelectedCrossings']} of {capped['heldOutCrossingsNeeded']} "
                                            f"held out · all ranks cross {capped['heldOutAllRankCrossings']}"),
                                 **recorded_receipt(store_rank_name)})
+    store_wait_name = "kimi-store-exposed-wait.json"
+    store_wait = read(campaign_dashboard.RESULTS / store_wait_name).get("archiveLeanVerdict", {})
+    windows = store_wait.get("details", {})
+    if (store_wait.get("reason") == "kimi_store_exposed_wait_bounds_checked" and
+            set(windows) == {"discovery", "heldOut"} and
+            all(window.get("decision") == "unresolved" for window in windows.values())):
+        offers = sum(window["offers"] for window in windows.values())
+        witnessed = sum(window["witnessedOffers"] for window in windows.values())
+        hardware_checks.append({"title": "Kimi KV wait on the prefill critical path", "state": "CHECKED",
+                                "collection": "Pinned GB300 archive replay and separate scripted clocks",
+                                "status": (f"{offers:,} archived offers · {witnessed} with joined native clocks · "
+                                           "10% p90 opportunity unresolved in both windows"),
+                                **recorded_receipt(store_wait_name)})
     lookup_timing_receipt = "kimi-k31-mooncake-timing-fixture.json"
     lookup_timing = read(campaign_dashboard.RESULTS / lookup_timing_receipt)
     lookup_verdict = lookup_timing.get("leanVerdict", {})

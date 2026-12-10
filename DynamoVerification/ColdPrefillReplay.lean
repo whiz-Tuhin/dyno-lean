@@ -272,13 +272,149 @@ private def storeRankScreen (discovery heldOut : List StoreRankOffer) (cap : Opt
     ("heldOutMinimumRanksWithHindsight", toJson ((minimumPrefix heldOutOrder heldOutNeeded).map List.length)),
     ("discoverySelectedP90Ms", toJson (replay discovery)), ("heldOutSelectedP90Ms", toJson (replay heldOut))]
 
+private def validStoreOffers (offers : List StoreRankOffer) : Bool :=
+  offers.any (·.arrivalMs < 20000) && offers.any (·.arrivalMs ≥ 20000) &&
+  (Std.HashSet.ofList (offers.map (·.offerId))).size == offers.length &&
+  offers.all (fun row => row.rank < 32 && row.arrivalMs < 120000 &&
+    0 < row.prefillMs && row.beforeFirstScheduleMs ≤ row.prefillMs)
+
 def storeRankHoldout (offers : List StoreRankOffer) (caps : List (Option Nat)) : Option (List Json) :=
-  let discovery := offers.filter (·.arrivalMs < 20000)
-  let heldOut := offers.filter (·.arrivalMs ≥ 20000)
-  if discovery.isEmpty || heldOut.isEmpty || caps.isEmpty || !caps.Nodup || caps.contains (some 0) ||
-      (Std.HashSet.ofList (offers.map (·.offerId))).size != offers.length ||
-      !offers.all (fun row => row.rank < 32 && row.arrivalMs < 120000 &&
-        0 < row.prefillMs && row.beforeFirstScheduleMs ≤ row.prefillMs) then none
-  else some (caps.map (storeRankScreen discovery heldOut))
+  if !validStoreOffers offers || caps.isEmpty || !caps.Nodup || caps.contains (some 0) then none
+  else some (caps.map (storeRankScreen (offers.filter (·.arrivalMs < 20000)) (offers.filter (·.arrivalMs ≥ 20000))))
+
+structure Attempt where
+  requestId : String
+  attemptId : String
+  workerId : String
+  rank : Nat
+  deriving FromJson, BEq, Hashable
+
+structure StoreLease where
+  lookupId : String
+  leaseId : String
+  cacheVersion : String
+  deriving FromJson, BEq
+
+/-- Bounds in one worker monotonic clock, including any timestamp uncertainty. -/
+structure ClockRange where
+  clock : String
+  lowNs : Nat
+  highNs : Nat
+  deriving FromJson
+
+structure StoreInterval where
+  attempt : Attempt
+  lease : StoreLease
+  submitted : ClockRange
+  ready : ClockRange
+  acquired : ClockRange
+  knownValidThrough : ClockRange
+  deriving FromJson
+
+structure KVIgnoredReadiness where
+  attempt : Attempt
+  eligibility : ClockRange
+  workerAvailable : ClockRange
+  deriving FromJson
+
+structure DependentIssue where
+  attempt : Attempt
+  lease : StoreLease
+  issue : ClockRange
+  deriving FromJson
+
+structure StoreWaitWitness where
+  enqueue : ClockRange
+  firstSchedule : ClockRange
+  store : StoreInterval
+  /-- Derived with the KV gate masked and all other gates preserved. -/
+  withoutKV : KVIgnoredReadiness
+  firstDependentIssue : DependentIssue
+  deriving FromJson
+
+structure StoreWaitRow where
+  offer : StoreRankOffer
+  attempt : Option Attempt
+  witness : Option StoreWaitWitness
+  deriving FromJson
+
+private def StoreWaitRow.valid (row : StoreWaitRow) : Bool :=
+  let validAttempt := row.attempt.all fun a =>
+    a.rank == row.offer.rank && !a.requestId.isEmpty && !a.attemptId.isEmpty && !a.workerId.isEmpty
+  validAttempt && row.witness.all fun w =>
+    let s := w.store
+    let r := w.withoutKV
+    let gpu := w.firstDependentIssue
+    let clock := w.enqueue.clock
+    let markers := [w.enqueue, w.firstSchedule, s.submitted, s.ready, s.acquired, s.knownValidThrough,
+      r.eligibility, r.workerAvailable, gpu.issue]
+    row.offer.storeReuse && row.attempt == some s.attempt && r.attempt == s.attempt &&
+    gpu.attempt == s.attempt && gpu.lease == s.lease &&
+    !s.lease.lookupId.isEmpty && !s.lease.leaseId.isEmpty && !s.lease.cacheVersion.isEmpty &&
+    !clock.isEmpty && markers.all (fun m => m.clock == clock && m.lowNs ≤ m.highNs) &&
+    w.enqueue.highNs ≤ w.firstSchedule.lowNs &&
+    w.firstSchedule.highNs - w.enqueue.lowNs ≤ (row.offer.beforeFirstScheduleMs + 1) * 1000000 &&
+    s.submitted.highNs ≤ s.ready.lowNs &&
+    s.acquired.highNs ≤ s.ready.lowNs && s.ready.highNs ≤ w.firstSchedule.lowNs &&
+    r.eligibility.highNs ≤ w.firstSchedule.lowNs && r.workerAvailable.highNs ≤ gpu.issue.lowNs &&
+    w.firstSchedule.highNs ≤ gpu.issue.lowNs && gpu.issue.highNs ≤ s.knownValidThrough.lowNs
+
+private def exposed (cap ready other : Nat) : Nat := min cap (ready - other)
+
+theorem exposedWithinBounds (cap ready other readyLow readyHigh otherLow otherHigh : Nat)
+    (h₁ : readyLow ≤ ready) (h₂ : ready ≤ readyHigh) (h₃ : otherLow ≤ other) (h₄ : other ≤ otherHigh) :
+    exposed cap readyLow otherHigh ≤ exposed cap ready other ∧
+      exposed cap ready other ≤ exposed cap readyHigh otherLow := by
+  unfold exposed
+  have monotone (x y : Nat) (h : x ≤ y) : min cap x ≤ min cap y :=
+    Nat.le_min.mpr ⟨Nat.min_le_left _ _, Nat.le_trans (Nat.min_le_right _ _) h⟩
+  exact ⟨monotone _ _ (by omega), monotone _ _ (by omega)⟩
+
+private def StoreWaitRow.credit (row : StoreWaitRow) : Nat × Nat :=
+  let cap := row.offer.beforeFirstScheduleMs
+  if !row.offer.storeReuse then (0, 0) else
+  match row.witness with
+  | none => (0, cap)
+  | some w =>
+    let t := w.store
+    let r := w.withoutKV
+    let nsPerMs := 1000000
+    let otherHigh := max (max w.enqueue.highNs t.submitted.highNs)
+      (max r.eligibility.highNs r.workerAvailable.highNs)
+    let otherLow := max (max w.enqueue.lowNs t.submitted.lowNs)
+      (max r.eligibility.lowNs r.workerAvailable.lowNs)
+    let low := exposed (cap * nsPerMs) t.ready.lowNs otherHigh
+    let high := exposed (cap * nsPerMs) t.ready.highNs otherLow
+    (low / nsPerMs, (high + nsPerMs - 1) / nsPerMs)
+
+private def storeWaitWindow (pop : List StoreWaitRow) : Json :=
+  let initial := pop.map (·.offer.prefillMs)
+  let baseline := storeRankP90 initial
+  let target := baseline * 90 / 100
+  let credits := pop.map StoreWaitRow.credit
+  let conservative := pop.zipWith (fun row (lo, _) => row.offer.prefillMs - lo) credits
+  let optimistic := pop.zipWith (fun row (_, hi) => row.offer.prefillMs - hi) credits
+  let conservativeP90 := storeRankP90 conservative
+  let optimisticP90 := storeRankP90 optimistic
+  let crossings (adjusted : List Nat) := (initial.zip adjusted).countP (fun (a, b) => target < a && b ≤ target)
+  let needed := (90 * pop.length + 99) / 100 - initial.countP (· ≤ target)
+  let decision := if optimisticP90 > target then "even_optimistic_ceiling_misses_target"
+                  else if conservativeP90 ≤ target then "observed_bound_clears_target"
+                  else "unresolved"
+  Json.mkObj [("offers", toJson pop.length), ("storeReuseOffers", toJson (pop.countP (·.offer.storeReuse))),
+    ("witnessedOffers", toJson (pop.countP (·.witness.isSome))), ("baselineP90Ms", toJson baseline),
+    ("targetP90Ms", toJson target), ("conservativeP90Ms", toJson conservativeP90),
+    ("optimisticP90Ms", toJson optimisticP90), ("crossingsNeeded", toJson needed),
+    ("conservativeCrossings", toJson (crossings conservative)), ("optimisticCrossings", toJson (crossings optimistic)),
+    ("decision", toJson decision)]
+
+def storeWaitBounds (rows : List StoreWaitRow) : Option (List (String × Json)) := do
+  let attempts := rows.filterMap (·.attempt)
+  if !validStoreOffers (rows.map (·.offer)) ||
+      (Std.HashSet.ofList attempts).size != attempts.length || !rows.all StoreWaitRow.valid then none
+  else
+    let discovery := rows.filter (·.offer.arrivalMs < 20000)
+    let heldOut := rows.filter (·.offer.arrivalMs ≥ 20000)
+    some [("discovery", storeWaitWindow discovery), ("heldOut", storeWaitWindow heldOut)]
 
 end DynamoVerification.ColdPrefillReplay
