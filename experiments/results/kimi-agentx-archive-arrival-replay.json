@@ -1,0 +1,459 @@
+{
+  "kind": "kimi-agentx-archive-arrival-replay",
+  "measurementScope": "Archived Kimi C56 client clocks with scripted additional duration per turn. Verifies same-execution continuation constraints, without modeling forks or joins.",
+  "points": [
+    {
+      "archiveRequestCounts": {
+        "profiling": 9511,
+        "warmup": 619
+      },
+      "contiguousChains": 1259,
+      "executionCount": 1259,
+      "independentReplayMatched": true,
+      "jobId": "45687",
+      "layout": "1P3D",
+      "leanInputSha256": "cc6094cad42d8893b26a8524409daf37cbee840a07767d5b493f7fd70a943c32",
+      "leanVerdict": {
+        "details": {
+          "scenarios": [
+            {
+              "addedServiceNs": 0,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 1000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 283710,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 513280,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 5000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 4283710,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 306,
+                  "maxDelayNs": 35374897,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 3326875,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 145,
+                  "maxDelayNs": 23020419,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 10000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 9283710,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 369,
+                  "maxDelayNs": 80374897,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 8326875,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 366,
+                  "maxDelayNs": 68020419,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 25000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 24283710,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 448,
+                  "maxDelayNs": 225106760,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 23326875,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 447,
+                  "maxDelayNs": 203020419,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 50000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 49283710,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 448,
+                  "maxDelayNs": 475106760,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 48326875,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 448,
+                  "maxDelayNs": 434738570,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 100000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 99283710,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 448,
+                  "maxDelayNs": 975106760,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 98326875,
+                  "offers": 9511
+                },
+                "warmup": {
+                  "lateOffers": 448,
+                  "maxDelayNs": 934738570,
+                  "offers": 619
+                }
+              }
+            }
+          ]
+        },
+        "reason": "glm_arrival_replay_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "links": {
+        "profiling->profiling": 8293,
+        "warmup->profiling": 70,
+        "warmup->warmup": 508
+      },
+      "offersReportingParent": {
+        "profiling": 5312,
+        "warmup": 239
+      },
+      "peakInFlightRequests": {
+        "profiling": 41,
+        "warmup": 81
+      },
+      "profileSha256": "c96dba5e54715dc13f852a92a522083726acef58f780bc09526eb6e043db749a",
+      "sendToleranceNs": 10000000
+    },
+    {
+      "archiveRequestCounts": {
+        "profiling": 9882,
+        "warmup": 619
+      },
+      "contiguousChains": 1297,
+      "executionCount": 1297,
+      "independentReplayMatched": true,
+      "jobId": "45722",
+      "layout": "1P5D",
+      "leanInputSha256": "13b1034abb28dfe522f4c529d5c0a6835e5a8fa9cbc5d96aed7e54dc938a71e7",
+      "leanVerdict": {
+        "details": {
+          "scenarios": [
+            {
+              "addedServiceNs": 0,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 1000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 444574,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 2752289,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 0,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 5000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 4444574,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 305,
+                  "maxDelayNs": 38752289,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 3747964,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 194,
+                  "maxDelayNs": 29079269,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 10000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 9444574,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 368,
+                  "maxDelayNs": 83752289,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 0,
+                  "maxDelayNs": 8747964,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 367,
+                  "maxDelayNs": 74079269,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 25000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 24444574,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 447,
+                  "maxDelayNs": 227660294,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 23747964,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 446,
+                  "maxDelayNs": 209079269,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 50000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 49444574,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 447,
+                  "maxDelayNs": 477660294,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 48747964,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 447,
+                  "maxDelayNs": 440254453,
+                  "offers": 619
+                }
+              }
+            },
+            {
+              "addedServiceNs": 100000000,
+              "retainClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 99444574,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 447,
+                  "maxDelayNs": 977660294,
+                  "offers": 619
+                }
+              },
+              "zeroClientDispatch": {
+                "profiling": {
+                  "lateOffers": 55,
+                  "maxDelayNs": 98747964,
+                  "offers": 9882
+                },
+                "warmup": {
+                  "lateOffers": 447,
+                  "maxDelayNs": 940254453,
+                  "offers": 619
+                }
+              }
+            }
+          ]
+        },
+        "reason": "glm_arrival_replay_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "links": {
+        "profiling->profiling": 8626,
+        "warmup->profiling": 70,
+        "warmup->warmup": 508
+      },
+      "offersReportingParent": {
+        "profiling": 5517,
+        "warmup": 239
+      },
+      "peakInFlightRequests": {
+        "profiling": 38,
+        "warmup": 81
+      },
+      "profileSha256": "b522e738481a6687b6752589c06b13cc18877113b179453c16710bbe44e3f9f2",
+      "sendToleranceNs": 10000000
+    }
+  ],
+  "schemaVersion": 1
+}

@@ -2436,6 +2436,24 @@ def snapshot(state: Path) -> dict:
                                 "collection": "Pinned worker handler and scripted CPU timing",
                                 "status": (f"{winning['checkedCases']} Lean checks · one crossing with the winning attempt "
                                            "and earlier GPU issue and first token · live serving measurement pending")})
+    kimi_arrival_receipt = "kimi-agentx-archive-arrival-replay.json"
+    kimi_arrivals = read(campaign_dashboard.RESULTS / kimi_arrival_receipt)
+    arrival_points = kimi_arrivals.get("points", [])
+    if (kimi_arrivals.get("kind") == "kimi-agentx-archive-arrival-replay" and len(arrival_points) == 2
+            and all(point.get("independentReplayMatched") and point.get("leanVerdict", {}).get("status") == "accepted"
+                    for point in arrival_points)):
+        timed = sum(point["archiveRequestCounts"]["profiling"] for point in arrival_points)
+        delayed = [
+            scenario["retainClientDispatch"]["profiling"]["lateOffers"]
+            for point in arrival_points for scenario in point["leanVerdict"]["details"]["scenarios"]
+            if scenario["addedServiceNs"] == 25_000_000
+        ]
+        if len(delayed) == len(arrival_points):
+            hardware_checks.append({"title": "Kimi AgentX continuation arrivals", "state": "CHECKED",
+                                    "collection": "Archived GB300 timestamps and modeled continuation delays",
+                                    "status": (f"{timed:,} timed offers across two stock archives · a modeled 25 ms longer "
+                                               f"response moved {delayed[0]:,} and {delayed[1]:,} timed sends beyond 10 ms"),
+                                    **recorded_receipt(kimi_arrival_receipt)})
     bracket_receipt = "kimi-agentx-observer-bracket-fixture.json"
     bracket = read(campaign_dashboard.RESULTS / bracket_receipt)
     if (bracket.get("matchedRepeatsAccepted") and bracket.get("differentRepeatedOutputOrderWithheld")

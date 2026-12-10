@@ -25,15 +25,15 @@ def peak_in_flight(intervals):
     return peak
 
 
-def arrival_chains(client):
+def arrival_chains(metadata, expected):
     executions = defaultdict(dict)
     intervals = defaultdict(list)
     identities = set()
-    for meta in profile_metadata(client):
+    for meta in metadata:
         phase, conversation, index = native_key(meta)
         execution, request = meta["x_correlation_id"], meta["x_request_id"]
         credit, start, end = (meta[key] for key in ("credit_issued_ns", "request_start_ns", "request_end_ns"))
-        if (phase not in EXPECTED or meta["was_cancelled"] or meta["context_overflow_skip"]
+        if (phase not in expected or meta["was_cancelled"] or meta["context_overflow_skip"]
                 or not isinstance(execution, str) or not execution or not isinstance(request, str) or not request
                 or request in identities or any(type(value) is not int for value in (credit, start, end))
                 or not 0 < credit <= start < end or index in executions[execution]):
@@ -41,8 +41,9 @@ def arrival_chains(client):
         identities.add(request)
         executions[execution][index] = (phase, conversation, credit, start, end)
         intervals[phase].append((start, end))
-    if {phase: len(values) for phase, values in intervals.items()} != EXPECTED:
-        raise ValueError("expected all warmup and profiling requests from archived GB300 job 48819")
+    observed_counts = {phase: len(values) for phase, values in intervals.items()}
+    if observed_counts != expected:
+        raise ValueError("the archive differs from its warmup and profiling offer counts")
     origin = min(start for values in intervals.values() for start, _ in values)
     links = Counter()
     chains = []
@@ -65,7 +66,7 @@ def arrival_chains(client):
             current.append({"profiled": phase == "profiling", "startNs": start - origin,
                             "durationNs": end - start, "clientDispatchNs": dispatch})
         chains.append(current)
-    evidence = {"archiveRequestCounts": EXPECTED, "executionCount": len(executions), "contiguousChains": len(chains),
+    evidence = {"archiveRequestCounts": observed_counts, "executionCount": len(executions), "contiguousChains": len(chains),
                 "links": dict(links), "peakInFlightRequests": {key: peak_in_flight(v) for key, v in intervals.items()}}
     return chains, evidence
 
@@ -85,17 +86,13 @@ def recompute(chains, service_delay, tolerance, retain_dispatch):
     return results
 
 
-def qualify(client, lean, *, tape=None):
-    client_digest = file_sha256(client)
-    if client_digest != ARCHIVED_CLIENT_SHA:
-        raise ValueError("use the archived client export from GB300 job 48819")
-    chains, evidence = arrival_chains(client)
+def check_arrival_chains(chains, lean, delays, tape=None):
     tolerance = MAX_SEND_TOLERANCE_NS
     payload = {"schemaVersion": 1, "kind": "glm-arrival-replay", "chains": chains,
-               "sendToleranceNs": tolerance, "addedServiceNs": SERVICE_DELAYS_NS}
+               "sendToleranceNs": tolerance, "addedServiceNs": delays}
     verdict = check(lean, payload, "accepted", command=COMMAND)
     expected = [{"addedServiceNs": delay, "zeroClientDispatch": recompute(chains, delay, tolerance, False),
-                 "retainClientDispatch": recompute(chains, delay, tolerance, True)} for delay in SERVICE_DELAYS_NS]
+                "retainClientDispatch": recompute(chains, delay, tolerance, True)} for delay in delays]
     if expected != verdict["details"]["scenarios"] or any(
             count["lateOffers"] for mode in ("zeroClientDispatch", "retainClientDispatch")
             for count in expected[0][mode].values()):
@@ -103,10 +100,18 @@ def qualify(client, lean, *, tape=None):
     raw = json_bytes(payload)
     if tape is not None:
         tape.write_bytes(raw)
+    return {"leanInputSha256": sha256(raw), "sendToleranceNs": tolerance, "leanVerdict": verdict,
+            "independentReplayMatched": True}
+
+
+def qualify(client, lean, *, tape=None):
+    client_digest = file_sha256(client)
+    if client_digest != ARCHIVED_CLIENT_SHA:
+        raise ValueError("use the archived client export from GB300 job 48819")
+    chains, evidence = arrival_chains(profile_metadata(client), EXPECTED)
     return {"schemaVersion": 1, "kind": "glm-c640-arrival-replay", "referenceJob": JOB,
             "scope": "Archived client start and completion clocks; modeled same-execution continuation delays",
-            "clientExportSha256": client_digest, "leanInputSha256": sha256(raw),
-            "sendToleranceNs": tolerance, **evidence, "leanVerdict": verdict, "independentReplayMatched": True}
+            "clientExportSha256": client_digest, **evidence, **check_arrival_chains(chains, lean, SERVICE_DELAYS_NS, tape)}
 
 
 def main():

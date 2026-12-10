@@ -12,7 +12,7 @@ from zipfile import ZipFile
 from experiments.audit_glm_c640 import PROFILE, PROFILE_WINDOW, check
 from experiments.check_glm_c640_serving_result import normalize_arm, profile_counts
 from experiments.glm_agentx_send_capture import KIND as HTTP_KIND, PHASE_KIND
-from experiments.glm_c640_arrival_replay import COMMAND as ARRIVAL_REPLAY, recompute
+from experiments.glm_c640_arrival_replay import COMMAND as ARRIVAL_REPLAY, arrival_chains, recompute
 from experiments.glm_fixed_offers import PlannedOffer, audit_observed_sends, check_sends, phase_origins, read_plan
 from experiments.pin_glm_rubin_dataset import MARKER, WORKLOAD, install
 from experiments.prepare_glm_rubin_overlap import ALLOCATION, PACKET_KIND
@@ -369,6 +369,21 @@ class GlmServingProfileTest(unittest.TestCase):
 
 @unittest.skipUnless(LEAN.is_file(), "run lake build to exercise the arrival replay")
 class GlmArrivalReplayTest(unittest.TestCase):
+    def test_receipt_reports_the_selected_archive_counts(self):
+        metadata = [
+            {
+                "benchmark_phase": phase, "conversation_id": "conversation", "turn_index": turn,
+                "x_correlation_id": "execution", "x_request_id": f"request-{turn}",
+                "credit_issued_ns": 10 + 20 * turn, "request_start_ns": 11 + 20 * turn,
+                "request_end_ns": 20 + 20 * turn, "was_cancelled": False, "context_overflow_skip": False,
+            }
+            for turn, phase in enumerate(("warmup", "profiling"))
+        ]
+        counts = {"warmup": 1, "profiling": 1}
+        _, evidence = arrival_chains(metadata, counts)
+        self.assertEqual(evidence["archiveRequestCounts"], counts)
+        self.assertEqual(evidence["links"], {"warmup->profiling": 1})
+
     def test_warmup_delay_carries_into_profiling_and_keeps_independent_offers_fixed(self):
         chains = [[{"profiled": False, "startNs": 0, "durationNs": 100, "clientDispatchNs": 0},
                    {"profiled": True, "startNs": 115, "durationNs": 20, "clientDispatchNs": 10}],

@@ -315,6 +315,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-agentx-stock-prefill-fixture.json", "kimi-agentx-store-get-fixture.json", "kimi-agentx-archived-frontend-timing.json",
         "kimi-agentx-worker-prefill-otel.json", "kimi-agentx-stock-prefill-attempt-fixture.json",
         "kimi-agentx-archived-decode-ceiling.json", "kimi-agentx-decode-handoff-fixture.json", "kimi-agentx-decode-capacity-fixture.json",
+        "kimi-agentx-archive-arrival-replay.json",
         "kimi-agentx-decode-device-fixture.json",
         "kimi-agentx-observer-bracket-fixture.json",
         "kimi-agentx-lyris-stock-launch-fixture.json", "kimi-agentx-lyris-1p5d-stock-launch-fixture.json",
@@ -869,6 +870,15 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], links=record["links"], requestCounts=record["archiveRequestCounts"],
                        peakInFlightRequests=record["peakInFlightRequests"], toleranceNs=record["sendToleranceNs"],
                        scenarios=verdict["details"]["scenarios"], leanVerdict=verdict["reason"])
+    if record.get("kind") == "kimi-agentx-archive-arrival-replay":
+        summary.update(scope=record["measurementScope"], points=[
+            {"jobId": point["jobId"], "layout": point["layout"], "requestCounts": point["archiveRequestCounts"],
+             "links": point["links"], "independentReplayMatched": point["independentReplayMatched"],
+             "leanStatus": point["leanVerdict"]["status"], "sendToleranceNs": point["sendToleranceNs"],
+             "scenarios": [scenario for scenario in point["leanVerdict"]["details"]["scenarios"]
+                           if scenario["addedServiceNs"] in (0, 25_000_000)]}
+            for point in record["points"]
+        ])
     if record.get("kind") == "glm-c640-offer-timing-qualification":
         summary.update(scope=record["scope"], offersByPhase=record["offersByPhase"],
                        shiftedOffers=record["additionalGpuShiftedOffers"],
