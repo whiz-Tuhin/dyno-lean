@@ -83,7 +83,7 @@ def trace_attempt_fixture(trace_id, before, after):
 
 
 def response_gather_fixture(packet, source, *, require_transfer_queue=False, require_selective_flush=False,
-                            require_gather_owner=False):
+                            require_gather_owner=False, require_rank_timing=False):
     records = []
     logger = NS(info=lambda line: records.append(json.loads(line.removeprefix("DYNO_LEAN_GLM_PREFILL "))))
     spec = importlib.util.spec_from_file_location("response_gather_fixture", packet / "overlay" / PROBE)
@@ -189,6 +189,8 @@ def response_gather_fixture(packet, source, *, require_transfer_queue=False, req
         if require_gather_owner:
             result["gatherOwnershipFixture"] = {"uniqueOwnerObserved": True, "duplicateOwnerObserved": True,
                                                 "rootAndProducerOrdinalsMatch": all(row["gatherOrdinal"] == 1 for row in records)}
+        if require_rank_timing:
+            result["rankTimingFixture"] = rank_timing_fixture(tap)
     return result
 
 
@@ -237,6 +239,7 @@ def selective_flush_cost_fixture():
         gather["transferQueue"]["selectiveEligible"] = True
         gather["producerOrdinal"] = 12
         gather["uniqueOwner"] = {"world": 32, "rootOrdinal": 12, "rootIteration": 1, "contributors": [0]}
+        gather["rankWaitNs"] = [35] * 32
     scope = "selectiveFlushCostEnvelope"
     result = check_local_release_ceiling(offers, chains, 110)["details"][scope]
     content, output = result["firstContent"], result["firstOutput"]
@@ -246,6 +249,7 @@ def selective_flush_cost_fixture():
         raise ValueError("the cost screen confused local cost slack with a fleet-wide penalty or later first output")
     unbound = deepcopy(chains)
     del unbound[1]["responseGather"]["uniqueOwner"]
+    del unbound[1]["responseGather"]["rankWaitNs"]
     missing = check_local_release_ceiling(offers, unbound, 110)["details"][scope]
     if missing["eligibleOffersWithOwner"] != 2 or missing["firstContent"]["classification"] != "free_release_misses_target":
         raise ValueError("the cost screen credited a response without proof of ownership")
@@ -257,6 +261,18 @@ def selective_flush_cost_fixture():
             raise
     else:
         raise ValueError("the cost screen accepted multiple contributors to a first response")
+    busy = deepcopy(chains)
+    for chain in busy:
+        chain["responseGather"]["rankWaitNs"][31] = 0
+    busy_result = check_local_release_ceiling(offers, busy, 110)["details"][scope]
+    if (busy_result["eligibleOffersWithAllRankWaits"] != 3 or
+            busy_result["firstContent"]["additionalCrossingsWithFreeRelease"] != 0):
+        raise ValueError("a blocked peer must leave the credited first-token advance at zero")
+    partial = deepcopy(chains)
+    del partial[1]["responseGather"]["rankWaitNs"]
+    partial_result = check_local_release_ceiling(offers, partial, 110)["details"][scope]
+    if partial_result["eligibleOffersWithAllRankWaits"] != 2 or partial_result["firstContent"]["additionalCrossingsWithFreeRelease"] != 1:
+        raise ValueError("the cost screen treated missing peer durations as available slack")
     chains[1]["responseGather"]["transferQueue"]["selectiveEligible"] = False
     held = check_local_release_ceiling(offers, chains, 110)["details"][scope]
     if held["eligibleOffers"] != 2 or held["firstContent"]["classification"] != "free_release_misses_target":
@@ -270,7 +286,31 @@ def selective_flush_cost_fixture():
     else:
         raise ValueError("the cost screen accepted selective eligibility without an observed transfer merge")
     return {"eligibleAndHeldResponsesDifferentiated": True, "eligibilityWithoutMergeRejected": True,
-            "unboundOwnerUncredited": True, "duplicateOwnerRejected": True, "fixedCostScreen": result}
+            "unboundOwnerUncredited": True, "duplicateOwnerRejected": True, "fixedCostScreen": result,
+            "busyPeerCreditedZero": True, "missingPeerDataUncredited": True}
+
+
+def rank_timing_fixture(tap):
+    from tempfile import TemporaryDirectory
+
+    from .glm_first_token_rank_tape import join_rank_tapes
+
+    with TemporaryDirectory(prefix="dyno-glm-rank-tape-") as directory, patch.object(tap, "RANK_TIMING_DIRECTORY", directory):
+        files = {}
+        for rank in range(32):
+            worker = NS(iter_counter=4, dist=NS(rank=rank), _dyno_rank_merge=(4, 100 if rank == 31 else 65))
+            tap.rank_gather_wait(worker, 12, 100)
+            tape = worker._dyno_rank_tape
+            files[rank] = Path(tape.name).name
+            tape.close()
+        joined, hashes = join_rank_tapes(Path(directory), files, {(12, 4), (12, 5)})
+        if joined != {(12, 4): [35] * 31 + [0]} or len(hashes) != 32:
+            raise ValueError("the rank tapes changed a producer gap or joined the wrong iteration")
+        (Path(directory) / files[31]).write_bytes(b"partial")
+        partial, _ = join_rank_tapes(Path(directory), files, {(12, 4)})
+        if partial:
+            raise ValueError("a partial rank tape must give the collective zero credit")
+    return {"completeRankVectorVerified": True, "busyPeerRecorded": True, "partialTapeUncredited": True}
 
 
 def tap_fixture(packet, source):

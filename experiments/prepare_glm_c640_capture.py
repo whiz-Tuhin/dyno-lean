@@ -22,7 +22,8 @@ from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
 from .glm_phase_profile_control import NS, PHASE_LOG, seconds_ns
 from .pin_glm_rubin_dataset import WORKLOAD
-from .stage_glm_prefill_trace import FIRST_TOKEN_ENV, RESPONSE_GATHER_ENV, REVISION, TRANSFER_ENV, stage
+from .stage_glm_prefill_trace import (FIRST_TOKEN_ENV, RANK_TIMING_DIRECTORY, RANK_TIMING_ENV,
+                                     RESPONSE_GATHER_ENV, REVISION, TRANSFER_ENV, stage)
 
 
 BASELINE_SHA = "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99"
@@ -70,7 +71,7 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
             observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False,
             capture_first_token=False, capture_first_content=False, capture_first_token_chain=False,
             matched_sidecars=False, full_prefill_host_capture=False, arm_time_limit=ARM_TIME_LIMIT,
-            capture_output_parity=False, response_gather=False):
+            capture_output_parity=False, response_gather=False, rank_timing=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     if arm_time_limit is not None:
         for config in by_phase.values():
@@ -103,6 +104,8 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
                 if response_gather:
                     decode_env.update({RESPONSE_GATHER_ENV: "1",
                                        "DYNO_LEAN_GLM_FIRST_TOKEN_EVENT_LIMIT": str(FIRST_TOKEN_GATHER_EVENT_LIMIT)})
+                if rank_timing:
+                    decode_env[RANK_TIMING_ENV] = RANK_TIMING_DIRECTORY
     for phase, config in by_phase.items():
         if matched_sidecars:
             config.setdefault("container_mounts", {})[str(mounted_packet)] = PROFILE_ROOT
@@ -238,7 +241,7 @@ def prepare(args):
                       capture_first_token=capture_first_token, capture_first_content=capture_first_token,
                       capture_first_token_chain=capture_first_token_chain, matched_sidecars=sidecar_pair is not None,
                       full_prefill_host_capture=full_prefill_host_capture, capture_output_parity=capture_output_parity,
-                      response_gather=response_gather)
+                      response_gather=response_gather, rank_timing=response_gather)
     args.output.mkdir(parents=True, exist_ok=False)
     if sidecar_pair:
         sidecars = args.output / "sidecars"
@@ -326,7 +329,7 @@ if output_parity := os.environ.get({OUTPUT_ENV!r}):
                                                                  FIRST_TOKEN_CHAIN_EVENT_LIMIT)}}
                  if capture_first_token_chain else {}),
               **({"firstTokenResponseGather": True, "firstTokenTransferQueue": True, "firstTokenSelectiveFlush": True,
-                  "firstTokenGatherOwnership": True}
+                  "firstTokenGatherOwnership": True, "firstTokenRankTiming": RANK_TIMING_DIRECTORY}
                  if response_gather else {}),
               **({"firstTokenSidecarPair": sidecar_pair} if sidecar_pair else {}),
               **({"fullPrefillHostCapture": {"stride": 1, "eventsPerProcess":

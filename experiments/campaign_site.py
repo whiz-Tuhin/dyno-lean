@@ -1990,6 +1990,14 @@ def snapshot(state: Path) -> dict:
                                 "collection": "Pinned CPU fixture and offline recipes · GPU run pending",
                                 "status": "32 rank contributions checked · duplicate and missing owners get no selective savings",
                                 **recorded_receipt(owner_packet)})
+    rank_timing_name = "glm-c640-rank-timing-qualification.json"
+    rank_timing = read(campaign_dashboard.RESULTS / rank_timing_name)
+    if (rank_timing.get("fixture", {}).get("completeRankVectorVerified")
+            and rank_timing.get("busyPeerCreditedZero") and rank_timing.get("missingPeerDataUncredited")):
+        hardware_checks.append({"title": "GLM c640 slowest-rank gather check", "state": "CHECKED",
+                                "collection": "CPU fixtures and offline recipes · GPU run awaiting submission",
+                                "status": "Requires all 32 rank timings · zero credit for a busy peer or missing record",
+                                **recorded_receipt(rank_timing_name)})
     bracket_name = "glm-c640-host-bracket-launch-qualification.json"
     bracket = read(campaign_dashboard.RESULTS / bracket_name)
     if (bracket.get("sameHostsInBothFollowups") and bracket.get("failedOrMismatchedArmStoppedAdvance")

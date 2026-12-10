@@ -29,7 +29,7 @@ from .prepare_glm_c640_capture import (
     PREFILL_HOST_EVENT_LIMIT, checked_sidecar_pair, read_baseline, recipes,
 )
 from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY
-from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, FIRST_TOKEN_ENV, GRPC, PROBE
+from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, FIRST_TOKEN_ENV, GRPC, PROBE, RANK_TIMING_DIRECTORY
 
 
 MODULE = "tensorrt_llm.grpc.openengine.servicer"
@@ -153,6 +153,7 @@ def qualify(packet, baseline_path, *, source=None):
     transfer_queue = manifest.get("firstTokenTransferQueue", False)
     selective_flush = manifest.get("firstTokenSelectiveFlush", False)
     gather_ownership = manifest.get("firstTokenGatherOwnership", False)
+    rank_timing = manifest.get("firstTokenRankTiming")
     host_limit = JOINT_PREFILL_HOST_EVENT_LIMIT if joint else PREFILL_HOST_EVENT_LIMIT
     if full_prefill is not None and (not observe_transfers or full_prefill != {
             "stride": 1, "eventsPerProcess": host_limit}):
@@ -167,6 +168,8 @@ def qualify(packet, baseline_path, *, source=None):
         raise ValueError("selective release observation requires the pinned transfer queue")
     if gather_ownership and not selective_flush:
         raise ValueError("gather ownership observation requires the pinned selective release trace")
+    if rank_timing is not None and (rank_timing != RANK_TIMING_DIRECTORY or not gather_ownership):
+        raise ValueError("rank timing requires the pinned gather ownership trace and journal directory")
     if chain is not None and (not capture_first_token or not capture_first_content or chain != {
             "httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1,
             "eventsPerProcess": FIRST_TOKEN_GATHER_EVENT_LIMIT if response_gather else FIRST_TOKEN_CHAIN_EVENT_LIMIT}):
@@ -205,7 +208,8 @@ def qualify(packet, baseline_path, *, source=None):
                        capture_first_token=capture_first_token, capture_first_content=capture_first_content,
                        capture_first_token_chain=chain is not None, matched_sidecars=sidecar_pair is not None,
                        full_prefill_host_capture=full_prefill is not None, arm_time_limit=arm_time_limit,
-                       capture_output_parity=capture_output_parity, response_gather=response_gather)
+                       capture_output_parity=capture_output_parity, response_gather=response_gather,
+                       rank_timing=rank_timing is not None)
     if configs != expected:
         raise ValueError("a capture phase changed the measured serving or workload configuration")
     counterexample = deepcopy(configs["gpu-profile"])
@@ -228,7 +232,7 @@ def qualify(packet, baseline_path, *, source=None):
         if response_gather:
             first_token_check["responseGatherFixture"] = response_gather_fixture(
                 packet, source, require_transfer_queue=transfer_queue, require_selective_flush=selective_flush,
-                require_gather_owner=gather_ownership)
+                require_gather_owner=gather_ownership, require_rank_timing=rank_timing is not None)
     template = Path(__file__).with_name("glm_prefill_bootstrap.py").read_text()
     return {"schemaVersion": 1, "kind": "glm-c640-capture-packet-qualification", "archivedConfigSha256": manifest["archivedConfigSha256"],
             "sourceRevision": manifest["sourceRevision"], "archivedRuntimeIdentity": baseline["identity"],

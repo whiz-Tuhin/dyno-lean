@@ -11,7 +11,7 @@ from zipfile import BadZipFile, ZipFile
 from dynosim.capture import json_bytes
 from . import audit_glm_c640 as audit
 from .check_glm_c640_serving_result import read_json
-from .check_glm_first_token_tap import read_content_journal, reconcile_client, summarize as summarize_tokens
+from .check_glm_first_token_tap import RANK_TAPE, RANK_TAPE_LOST, read_content_journal, reconcile_client, summarize as summarize_tokens
 from .check_glm_pair_witness import LEAN
 from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events, verify
 from .check_glm_prefill_observer_envelope import qualify as qualify_observers
@@ -67,7 +67,8 @@ def checked_events(path, host, job, overlay):
             required = RANK_MODULES
         elif native == "firstTokenContextResult":
             required |= {result_module}
-        elif native in ("firstTokenImport", "firstTokenResponseGather", "firstTokenGatherOwners", "firstTokenGatherOwnersGap"):
+        elif native in ("firstTokenImport", "firstTokenResponseGather", "firstTokenGatherOwners", "firstTokenGatherOwnersGap",
+                        RANK_TAPE, RANK_TAPE_LOST):
             required |= {MODULES[EXECUTOR]}
         elif native.startswith("firstToken"):
             required = RPC_MODULES
@@ -172,7 +173,7 @@ def match_profile_observer(receipt, job, input_digests, send_digest, *, phase="g
 
 def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean, *, profiles=(),
             window_receipt=None, reader_catalog=None, send_journals=None, observer_runs=None, host_ceiling=False,
-            first_content=None, decode_logs=()):
+            first_content=None, decode_logs=(), rank_timing=None):
     planned = read_json(packet / "packet.json")
     overlay_path = packet / "overlay/manifest.json"
     overlay_sha = audit.sha256(overlay_path)
@@ -188,6 +189,8 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     if joint != bool(decode_logs) or (joint and (not host_ceiling or not planned.get("firstTokenChainCapture")
                                                 or not planned.get("firstTokenSidecarPair"))):
         raise ValueError("joint attribution requires the sealed combined host trace, first content and decode logs")
+    if rank_timing is not None and (not joint or not planned.get("firstTokenRankTiming")):
+        raise ValueError("the rank timing journals require the sealed combined host capture")
     overlay = read_json(overlay_path)["overlaySha256"]
     if (MOVER in overlay) != planned.get("nativeTransferObservations", False):
         raise ValueError("stock NIXL transfer capture does not match the sealed recipe")
@@ -336,7 +339,7 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
         token_events = (row for path, host in sources for row in checked_events(path, host, job_id, overlay)
                         if row["event"].startswith("firstToken") or row["event"] == "limit")
         token_summary = summarize_tokens(token_events, job_id, attempts=token_attempts, bound_tokens=bound,
-                                         lean=lean, checked_chains=checked_chains,
+                                         lean=lean, checked_chains=checked_chains, rank_timing=rank_timing,
                                          release_profile=(outcomes, P90_TARGET_NS) if "hostPeerOverlapTargetNs" in payload else None)
         if planned.get("firstTokenFormatterBoundary") and any("formatter" not in chain for chain in checked_chains.values()):
             raise ValueError("a checked token chain is missing the sealed formatter boundary")
@@ -377,6 +380,7 @@ def main():
                         help="screen peer overlap from the full host trace and two exact-output stock controls")
     parser.add_argument("--first-content", type=Path, help="native first-content journal for a joint host trace")
     parser.add_argument("--decode-log", type=Path, action="append", default=[], help="decode logs for the joint host trace")
+    parser.add_argument("--rank-timing", type=Path, help="native decode rank timing tape directory from the host trace")
     parser.add_argument("--lean", type=Path, default=LEAN)
     args = parser.parse_args()
     fingerprints = {"prefillFingerprint": args.prefill_fingerprint, "decodeFingerprint": args.decode_fingerprint}
@@ -384,7 +388,7 @@ def main():
                      fingerprints, args.lean, profiles=args.nsys, window_receipt=args.profile_window_receipt,
                      reader_catalog=args.kv_reader_symbols, send_journals=args.send_journals,
                      observer_runs=args.observer_runs, host_ceiling=args.host_ceiling,
-                     first_content=args.first_content, decode_logs=args.decode_log)
+                     first_content=args.first_content, decode_logs=args.decode_log, rank_timing=args.rank_timing)
     args.output.write_bytes(json_bytes(result))
     details = result["leanVerdict"]["details"]
     if decision := details.get("peerOverlapP90Decision"):

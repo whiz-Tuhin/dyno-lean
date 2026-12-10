@@ -1,11 +1,13 @@
 """Bounded diagnostic events installed only in the pinned GLM prefill image."""
 
+import atexit
 from contextlib import contextmanager, nullcontext
 from hashlib import blake2b
 import json
 import os
 from pathlib import Path
 import socket
+from struct import Struct
 from threading import Lock, get_native_id
 from time import monotonic_ns, time_ns
 
@@ -23,6 +25,8 @@ FIRST_TOKEN = os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN") == "1" and bool(SCOPE)
 STRIDE = int(os.environ.get("DYNO_LEAN_GLM_PREFILL_STRIDE", "8")) if ENABLED else 8
 FIRST_TOKEN_STRIDE = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE", "8")) if FIRST_TOKEN else 8
 RESPONSE_GATHER = FIRST_TOKEN and os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_RESPONSE_GATHER") == "1"
+RANK_TIMING_DIRECTORY = os.environ.get("DYNO_LEAN_GLM_RANK_TIMING_DIR") if RESPONSE_GATHER else None
+RANK_TIMING_ROW = Struct("<QQQ")
 RECEIVE_STAGES = FIRST_TOKEN and os.environ.get("DYNO_LEAN_GLM_RECEIVE_STAGES") == "1"
 RECEIVE_POLL_BRACKETS = RECEIVE_STAGES and os.environ.get("DYNO_LEAN_GLM_RECEIVE_POLL_BRACKETS") == "1"
 HANDOFF_PHASES = RECEIVE_STAGES and os.environ.get("DYNO_LEAN_GLM_HANDOFF_PHASES") == "1"
@@ -151,9 +155,13 @@ def first_token_pending_transfer(executor, responses):
 
 def first_token_transfer_merged(executor, responses, terminations):
     pending = getattr(executor, "_dyno_prepared_first_tokens", None)
-    if not pending:
+    if not pending and not RANK_TIMING_DIRECTORY:
         return
     when = monotonic_ns()
+    if RANK_TIMING_DIRECTORY:
+        executor._dyno_rank_merge = (int(executor.iter_counter), when)
+    if not pending:
+        return
     counts = {}
     for request_id, _ in responses:
         counts[request_id] = counts.get(request_id, 0) + 1
@@ -168,8 +176,8 @@ def first_token_transfer_merged(executor, responses, terminations):
 
 
 def first_token_gather_started(executor, responses):
-    pending = getattr(executor, "_dyno_prepared_first_tokens", None)
-    if not pending:
+    pending = getattr(executor, "_dyno_prepared_first_tokens", {})
+    if not pending and not RANK_TIMING_DIRECTORY:
         return None
     tracked = []
     for _, response in responses:
@@ -177,7 +185,7 @@ def first_token_gather_started(executor, responses):
             original, fields = match
             if original is response:
                 tracked.append(fields)
-    if not tracked:
+    if not tracked and not RANK_TIMING_DIRECTORY:
         return None
     mode = "local"
     if executor.enable_attention_dp and executor.dist.world_size != 1:
@@ -185,13 +193,38 @@ def first_token_gather_started(executor, responses):
     return monotonic_ns(), mode, tracked
 
 
-def first_token_gather_finished(capture, ordinal=None):
+def first_token_gather_finished(executor, capture, ordinal=None):
     if capture is not None:
         start, mode, tracked = capture
         done = monotonic_ns()
         for fields in tracked:
             emit("firstTokenResponseGather", **fields, gatherStartNs=start, timestampNs=done, mode=mode,
                  **({"gatherOrdinal": ordinal} if ordinal is not None else {}))
+        if RANK_TIMING_DIRECTORY and ordinal is not None:
+            rank_gather_wait(executor, ordinal, start)
+
+
+def rank_gather_wait(executor, ordinal, start):
+    mark = executor.__dict__.pop("_dyno_rank_merge", None)
+    if mark is None or mark[0] != executor.iter_counter or mark[1] > start or ordinal > 2_000_000:
+        return
+    tape = getattr(executor, "_dyno_rank_tape", None)
+    if tape is False:
+        return
+    try:
+        if tape is None:
+            directory = Path(RANK_TIMING_DIRECTORY)
+            directory.mkdir(parents=True, exist_ok=True)
+            rank = int(executor.dist.rank)
+            filename = f"rank-{rank:02d}-{_host}-{os.getpid()}.bin"
+            tape = (directory / filename).open("xb", buffering=65_536)
+            executor._dyno_rank_tape = tape
+            atexit.register(tape.close)
+            emit("firstTokenRankTimingTape", rank=rank, filename=filename)
+        tape.write(RANK_TIMING_ROW.pack(ordinal, mark[0], start - mark[1]))
+    except OSError:
+        executor._dyno_rank_tape = False
+        emit("firstTokenRankTimingLost", rank=int(executor.dist.rank))
 
 
 def first_token_gather_ordinal(executor):

@@ -1,0 +1,27 @@
+{
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "busyPeerCreditedZero": true,
+  "fixture": {
+    "busyPeerRecorded": true,
+    "completeRankVectorVerified": true,
+    "partialTapeUncredited": true
+  },
+  "identicalStockControls": true,
+  "inputManifestSha256": "00c22d34e870d7aee0b6454155b35e98578298c55a2f01f2594c9090a70411ee",
+  "kind": "glm-c640-rank-timing-qualification",
+  "measurementScope": "Pinned executor CPU fixture, 32 buffered rank journals, Lean replay of scripted offsets, and offline Slurm rendering",
+  "missingPeerDataUncredited": true,
+  "nextGate": "Check all-rank coverage, matched stock variation, and first-token ownership on the 48-GPU stock bracket. Apply the conservative minimum delay across the complete rank vector before pricing the selective release.",
+  "packetSha256": "c37f7fa1a818cdde7d97746e98160de40e9d3fea9c1dffc4575f72efda1e0db1",
+  "renderedArmsSha256": {
+    "gpu-profile": "b018e2f90023f3ef4de187b9e76f6eeb100ff19284e96720a3217116cf1ce18d",
+    "host-trace": "56201d711f7bad22e07298d3081835954ab6abc65a3a0bd337be3410094ea814",
+    "stock-after": "29f173f3edb38ce5f61cc3e218eaec3b335c3b3f1d42932863cf69b780724371",
+    "stock-before": "56b4b856abe937833e915facb61e5dec8bdad3d7ef354c5dc46912b6395efa5f"
+  },
+  "schemaVersion": 1
+}

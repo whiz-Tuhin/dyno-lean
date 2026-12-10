@@ -11,6 +11,7 @@ from .check_glm_prefill_trace import TRACEPARENT, read_events
 from .check_glm_pair_witness import LEAN
 from .glm_agentx_first_content_capture import KIND as CLIENT_KIND
 from .glm_fixed_offers import read_journals
+from .glm_first_token_rank_tape import join_rank_tapes
 
 
 RECEIVE_STAGES = {"firstTokenReceivePosted": "postedNs", "firstTokenLocalComplete": "localCompleteNs",
@@ -23,6 +24,8 @@ EARLY_FENCE = "firstTokenGenEarlyFence"
 RESPONSE_GATHER = "firstTokenResponseGather"
 GATHER_OWNERS = "firstTokenGatherOwners"
 GATHER_OWNERS_GAP = "firstTokenGatherOwnersGap"
+RANK_TAPE = "firstTokenRankTimingTape"
+RANK_TAPE_LOST = "firstTokenRankTimingLost"
 
 
 def receive_stage_key(row):
@@ -158,7 +161,7 @@ def check_local_release_ceiling(offers, chains, target, lean=LEAN):
 
 
 def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow_rejected=False,
-              release_profile=None, checked_chains=None):
+              release_profile=None, checked_chains=None, rank_timing=None):
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected the numeric Slurm job ID of one host-trace arm")
     if (attempts is None) != (bound_tokens is None):
@@ -168,6 +171,8 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
     imports = defaultdict(list)
     producer_gathers = defaultdict(list)
     gather_owners = defaultdict(list)
+    tape_files = defaultdict(list)
+    failed_tapes = set()
     root_sessions = set()
     root_ordinals = set()
     sources = defaultdict(list)
@@ -193,6 +198,18 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
             continue
         if event == RESPONSE_GATHER:
             producer_gathers[receive_stage_key(row)].append(row)
+            continue
+        if event in (RANK_TAPE, RANK_TAPE_LOST):
+            rank = row.get("rank")
+            if type(rank) is not int or not 0 <= rank < 32:
+                raise ValueError("rank timing tape marker belongs to an invalid rank")
+            if event == RANK_TAPE_LOST:
+                failed_tapes.add(rank)
+            else:
+                expected = f"rank-{rank:02d}-{row['hostname']}-{row['pid']}.bin"
+                if row.get("filename") != expected or Path(expected).name != expected:
+                    raise ValueError("rank timing tape name does not match its recorded process")
+                tape_files[rank].append(expected)
             continue
         if event in (GATHER_OWNERS, GATHER_OWNERS_GAP):
             root_sessions.add(position[:3])
@@ -280,6 +297,21 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
                     raise ValueError("first-token selective eligibility requires a checked transfer merge")
                 gather["transferQueue"]["selectiveEligible"] = queue["selectiveEligible"]
         joined_gathers[key] = gather
+    tape_hashes = {}
+    if rank_timing is not None:
+        files = {rank: names[0] for rank, names in tape_files.items() if len(names) == 1 and rank not in failed_tapes}
+        targets = {(row["producerOrdinal"], row["iteration"]) for row in joined_gathers.values()
+                   if "uniqueOwner" in row and row.get("transferQueue", {}).get("selectiveEligible")}
+        waits, tape_hashes = join_rank_tapes(rank_timing, files, targets)
+        for gather in joined_gathers.values():
+            queue = gather.get("transferQueue", {})
+            if ("uniqueOwner" in gather and queue.get("selectiveEligible")
+                    and (vector := waits.get((gather["producerOrdinal"], gather["iteration"]))) is not None):
+                if vector[gather["rank"]] != gather["startNs"] - queue["mergedNs"]:
+                    producer_coverage["rankTapeProducerDisagrees"] += 1
+                else:
+                    gather["rankWaitNs"] = vector
+                    producer_coverage["allRankWaitsVerified"] += 1
     cohorts = defaultdict(list)
     formatter_wait, formatter_cost, post_format = [], [], []
     imported_to_result = []
@@ -350,6 +382,8 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
                                          "formatCall": percentiles(formatter_cost), "afterFormatToYield": percentiles(post_format)}
     if producer_gathers:
         report["responseGatherCoverage"] = dict(producer_coverage)
+    if rank_timing is not None:
+        report["rankTimingTapeSha256"] = tape_hashes
     if attempts is not None:
         payload = {"schemaVersion": 1, "kind": "serving-first-token-chain", "rows": chains}
         expected = ("accepted", "rejected") if allow_rejected else "accepted"
@@ -375,6 +409,7 @@ def main():
     parser.add_argument("--trace", type=Path, help="native Dynamo OTLP trace JSONL for independent backend attempts")
     parser.add_argument("--release-target-ns", type=int, help="target for the unchanged-arrivals release-only ceiling")
     parser.add_argument("--expected-profiled-offers", type=int, help="required full profiled-offer count for target replay")
+    parser.add_argument("--rank-timing", type=Path, help="native decode rank timing tape directory")
     args = parser.parse_args()
     client = (args.client_profile, args.client_content, args.client_sends)
     attempts, bound_tokens, content = None, None, None
@@ -401,7 +436,7 @@ def main():
                     raise ValueError("the archived target replay must include the complete profiled population")
                 release_profile = (offers, args.release_target_ns)
     record = summarize(read_events(args.log), args.job, attempts=attempts, bound_tokens=bound_tokens,
-                       release_profile=release_profile)
+                       release_profile=release_profile, rank_timing=args.rank_timing)
     if content is not None:
         record["clientContent"] = content
     args.output.write_bytes(json_bytes(record))

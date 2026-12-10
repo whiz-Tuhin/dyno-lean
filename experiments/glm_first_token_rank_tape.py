@@ -1,0 +1,36 @@
+"""Join the per-rank binary duration journals from the c640 stock trace."""
+
+from hashlib import sha256
+from struct import Struct
+
+
+ROW = Struct("<QQQ")
+WORLD = 32
+LIMIT = 2_000_000
+
+
+def join_rank_tapes(directory, files, targets):
+    """Return 32 same-ordinal durations for covered gathers and hashes of the input bytes."""
+    if set(files) != set(range(WORLD)) or not targets:
+        return {}, {}
+    joined, hashes = {}, {}
+    for rank, name in sorted(files.items()):
+        path = directory / name
+        if path.parent != directory or path.is_symlink() or not path.is_file():
+            return {}, {}
+        digest = sha256()
+        previous = 0
+        with path.open('rb') as tape:
+            while chunk := tape.read(ROW.size * 4096):
+                digest.update(chunk)
+                # A killed process can leave an incomplete last row. Its gather remains uncredited.
+                complete = len(chunk) // ROW.size * ROW.size
+                for ordinal, iteration, wait in ROW.iter_unpack(chunk[:complete]):
+                    if not previous < ordinal <= LIMIT:
+                        raise ValueError(f'rank timing tape {name} has invalid or repeated gather order')
+                    previous = ordinal
+                    key = ordinal, iteration
+                    if key in targets:
+                        joined.setdefault(key, {})[rank] = wait
+        hashes[name] = digest.hexdigest()
+    return {key: [waits[rank] for rank in range(WORLD)] for key, waits in joined.items() if len(waits) == WORLD}, hashes

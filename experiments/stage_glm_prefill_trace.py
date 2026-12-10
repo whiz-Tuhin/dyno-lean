@@ -28,6 +28,8 @@ MOVER = "kv_pool/mover/nixl.py"
 TRANSFER_ENV = "DYNO_LEAN_GLM_NATIVE_TRANSFERS"
 FIRST_TOKEN_ENV = "DYNO_LEAN_GLM_FIRST_TOKEN"
 RESPONSE_GATHER_ENV = "DYNO_LEAN_GLM_FIRST_TOKEN_RESPONSE_GATHER"
+RANK_TIMING_ENV = "DYNO_LEAN_GLM_RANK_TIMING_DIR"
+RANK_TIMING_DIRECTORY = "/logs/dyno-lean-first-token-ranks"
 RECEIVE_STAGES_ENV = "DYNO_LEAN_GLM_RECEIVE_STAGES"
 FIRST_TOKEN_DEPENDENCIES = {
     "streaming.py": "e5e76917cd633661420cabffc08d2a1c09c70ce74025e725c041c9716bef3c62",
@@ -97,7 +99,7 @@ FIRST_TOKEN_GATHER_PATCHES = (
                 "                    first_token_ordinal = dyno_trace.first_token_gather_ordinal(self)\n"
                 + GATHER_TP),
     (GATHER_OUTPUT, GATHER_OUTPUT + "        if first_token_gather is not None:\n"
-                                   "            dyno_trace.first_token_gather_finished(first_token_gather, first_token_ordinal)\n"
+                                   "            dyno_trace.first_token_gather_finished(self, first_token_gather, first_token_ordinal)\n"
                                    "        if first_token_ordinal is not None and self.dist.rank == 0:\n"
                                    "            dyno_trace.first_token_gather_owners(self, first_token_ordinal, responses_list)\n"),
 )
