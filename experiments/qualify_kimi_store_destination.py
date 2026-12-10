@@ -54,7 +54,7 @@ def excerpt(path, name, method, label, width):
     raise ValueError(f"missing pinned {name}.{method} observation")
 
 
-def exercise(pool, paths, case, enabled, device=False):
+def exercise(pool, paths, case, enabled, device=False, completion_ns=None, stale_result=False):
     portions, calls, lines = [], [], []
     queue = Record(append_n=portions.extend, prepend_n=lambda blocks: portions.__setitem__(slice(0, 0), blocks),
                    popleft_n=lambda count: [portions.pop(0) for _ in range(count)], remove=portions.remove)
@@ -95,10 +95,19 @@ def exercise(pool, paths, case, enabled, device=False):
                         if body and ast.unparse(body[-1]) == "model_output = self.model(**model_inputs)"]
             branch, = branches
             forward = compile(ast.Module(body=branch[-2:], type_ignores=[]), str(paths / MODEL_RUNNER), "exec")
+    if completion_ns is not None:
+        update = functions(paths / SCHEDULER, "Scheduler")["update_from_output"]
+        ready_result, = [node for node in ast.walk(update) if isinstance(node, ast.If) and
+                         ast.unparse(node.test) == "prefill_stats is not None"]
+        result = compile(ast.Module(body=[ready_result], type_ignores=[]), str(paths / SCHEDULER), "exec")
+        scheduler.kv_cache_manager.estimate_cached_tokens = lambda _: 16
+        scheduler.vllm_config = Record(watermark_config=None)
+        req.sampling_params = None
     install = excerpt(paths / MODEL_RUNNER, "GPUModelRunner", "add_requests",
                       "self.block_tables.append_block_ids(req_index, block_ids, overwrite=True)", 2 if enabled else 1)
     sched_env = {"dyno_lean_prefill_reuse_shadow": shadow, "self": scheduler, "request": req,
-                 "RequestStatus": Record(WAITING_FOR_REMOTE_KVS="remote"), "scheduled_new_reqs": []}
+                 "RequestStatus": Record(WAITING_FOR_REMOTE_KVS="remote", FINISHED_ERROR="error"),
+                 "scheduled_new_reqs": []}
     now = 10
     if device:
         class Event:
@@ -127,6 +136,7 @@ def exercise(pool, paths, case, enabled, device=False):
     with (patch.object(shadow, "SCOPE", SCOPE), patch.object(shadow, "CAPTURE_TIMING", enabled),
           patch.object(shadow, "CAPTURE_STORE_LOADS", enabled), patch.object(shadow, "CAPTURE_DESTINATION", enabled),
           patch.object(shadow, "CAPTURE_DEVICE_FORWARD", enabled and device),
+          patch.object(shadow, "CAPTURE_PREFILL_WINDOW", enabled and completion_ns is not None),
           patch.object(shadow, "clock_domain", return_value=CLOCK_A),
           patch.object(shadow, "monotonic_ns", side_effect=lambda: now),
           patch.object(shadow, "uuid4", return_value=Record(hex="fixed-fixture-pool")),
@@ -178,6 +188,11 @@ def exercise(pool, paths, case, enabled, device=False):
                 raise ValueError(f"unexpected CUDA event placement for {case}")
             if len(completed) != int(saw_checkpoint and case != "device_unobserved"):
                 raise ValueError(f"device evidence had wrong coverage for {case}")
+        if completion_ns is not None:
+            now = completion_ns
+            sched_env.update(prefill_stats=Record(finalize=lambda tokens: calls.append(("result", tokens))),
+                             new_token_ids=[123], output_is_stale=stale_result)
+            exec(result, sched_env)
     return lines, (calls, live.ref_cnt, len(portions))
 
 

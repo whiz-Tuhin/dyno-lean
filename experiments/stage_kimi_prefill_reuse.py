@@ -23,10 +23,10 @@ KV_CACHE_MANAGER_SHA256 = "fd237b8fb838dbda01ce76b6a1efb2428c43892b95cea73812ea6
 
 
 def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False, causal_store_clocks=False,
-          destination=False, device_forward=False):
+          destination=False, device_forward=False, prefill_window=False):
     destination = destination or device_forward
     store_load_timing = store_load_timing or causal_store_clocks or destination
-    stage_timing = stage_timing or queue_gates or store_load_timing
+    stage_timing = stage_timing or queue_gates or store_load_timing or prefill_window
     probe = Path(__file__).with_name("vllm_prefill_reuse_shadow.py").read_bytes()
     files = {PROBE: probe}
     request_begin = "        return cls(\n            request_id=request.request_id,"
@@ -105,6 +105,14 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
              "                    )\n"
              + before_kv),
         )
+    if prefill_window:
+        result = "                if prefill_stats is not None:\n                    prefill_stats.finalize("
+        edits[SCHEDULER] += ((result, "                if prefill_stats is not None:\n"
+            "                    if dyno_lean_prefill_reuse_shadow.CAPTURE_PREFILL_WINDOW:\n"
+            "                        dyno_lean_prefill_reuse_shadow.prefill_result(\n"
+            "                            request, new_token_ids, output_is_stale, request.status == RequestStatus.FINISHED_ERROR,\n"
+            "                        )\n"
+            "                    prefill_stats.finalize("),)
     edits.update({f"{mooncake.STORE_PATH}/{name}": replacements for name, replacements in mooncake.EDITS.items()})
     if stage_timing:
         for name, replacements in mooncake.TIMING_EDITS.items():
@@ -232,6 +240,8 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         manifest["destination"] = True
     if device_forward:
         manifest["deviceForward"] = True
+    if prefill_window:
+        manifest["prefillWindow"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
@@ -246,9 +256,10 @@ def main():
     parser.add_argument("--causal-store-clocks", action="store_true", help="include per-worker receive reports in the scheduler process")
     parser.add_argument("--destination", action="store_true", help="include allocator and model input table observations")
     parser.add_argument("--device-forward", action="store_true", help="include bounded CUDA stream checkpoints")
+    parser.add_argument("--prefill-window", action="store_true", help="include the native first prefill result marker")
     args = parser.parse_args()
     stage(args.source, args.output, args.stage_timing, args.queue_gates, args.store_load_timing,
-          args.causal_store_clocks, args.destination, args.device_forward)
+          args.causal_store_clocks, args.destination, args.device_forward, args.prefill_window)
 
 
 if __name__ == "__main__":

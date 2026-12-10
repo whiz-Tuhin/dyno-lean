@@ -81,7 +81,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm-c640-first-token-provenance", "kimi-store-exposed-wait", "kimi-prefill-queue-gates-fixture",
+    "modelling": ("glm-c640-first-token-provenance", "kimi-stock-prefill-screen-fixture", "kimi-store-exposed-wait",
+                  "kimi-prefill-queue-gates-fixture",
                   "kimi-prefill-store-load-timing-fixture", "kimi-causal-store-clocks-fixture",
                   "kimi-store-destination-fixture", "kimi-device-forward-fixture",
                   "kimi-mooncake-stage-ceiling", "kimi-store-rank-holdout",
@@ -102,7 +103,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("kimi-device-forward-fixture", "kimi-store-destination-fixture", "kimi-prefill-queue-gates-fixture", "kimi-store-exposed-wait",
+    "serving": ("kimi-stock-prefill-screen-fixture", "kimi-device-forward-fixture", "kimi-store-destination-fixture",
+                "kimi-prefill-queue-gates-fixture", "kimi-store-exposed-wait",
                 "kimi-causal-store-clocks-fixture", "kimi-prefill-store-load-timing-fixture",
                 "glm-c640-arrival-replay", "glm-prefill-observer-envelope-qualification", "glm-c640-joint-host-packet", "glm-first-token-queue-vote-qualification",
                 "glm-c640-full-prefill-host-packet", "glm-prefill-host-scale-qualification",
@@ -290,7 +292,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-mooncake-stage-ceiling.json",
         "kimi-store-rank-holdout.json", "kimi-store-exposed-wait.json", "kimi-prefill-queue-gates-fixture.json",
         "kimi-prefill-store-load-timing-fixture.json", "kimi-causal-store-clocks-fixture.json",
-        "kimi-store-destination-fixture.json", "kimi-device-forward-fixture.json",
+        "kimi-store-destination-fixture.json", "kimi-device-forward-fixture.json", "kimi-stock-prefill-screen-fixture.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
         "kimi-k31-ranked-native-forward-qualification.json", "kimi-k31-ranked-nixl-push-qualification.json",
         "kimi-k31-ranked-first-decode-validation.json",
@@ -796,6 +798,11 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], engineRevision=record["manifest"]["engineRevision"],
                        matchedNativeOutcomes=record["matchedNativeOutcomes"], cases=record["caseOutcomes"],
                        negativeControls=record["negativeControls"])
+    if record.get("kind") == "kimi-stock-prefill-screen-fixture":
+        summary.update(scope=record["scope"], engineRevision=record["manifest"]["engineRevision"],
+                       matchedNativeOutcomes=record["matchedNativeOutcomes"],
+                       windows=record["receipt"]["leanVerdict"]["details"]["stockPrefillScreen"],
+                       missingEndpoint=record["missingEndpoint"])
     if record.get("kind") == "dynamo-admission-expiry-cpu":
         summary.update(scope=record["measurementScope"], upstreamQueueSha=record["publicMainQueueBlobSha"],
                        upstreamUnitTests=record["upstreamUnitTests"],

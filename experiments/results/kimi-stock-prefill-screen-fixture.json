@@ -1,0 +1,176 @@
+{
+  "kind": "kimi-stock-prefill-screen-fixture",
+  "manifest": {
+    "destination": true,
+    "engineRevision": "2b096412faa28485e8c1c2b9dac8e0ba803927c6",
+    "overlaySha256": {
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "d9278e030cddf7f75503a26fad0be942fc41150eaf1d131e6c63b805a5fea48d",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "95f3d1c2e52820b69a48c793160fa4d324e427fab24b8a6c02b6ebfb971d3ec3",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "3539805718f354925c6d7ee1fa90cde935ecbe79fbe995ae4f1912a45835dd2f",
+      "vllm/v1/core/block_pool.py": "f744075f37c00bf7c0c00c48ea795ca12d63df680fae445d5ee8463ead24a7e7",
+      "vllm/v1/core/sched/scheduler.py": "95220583d1007cb50e770520204d29dc227e9fd7c6eaf23162f4603edd1d9b5e",
+      "vllm/v1/dyno_lean_prefill_reuse_shadow.py": "8cc551ff360ecce5570c7d8e04dfa9fa5dbe7a0db9395d20e10e2e60956835ab",
+      "vllm/v1/request.py": "d1762ae6c80e0df54b6ace67d861c41853800c2e3576d87c10f893d432fe88ee",
+      "vllm/v1/worker/gpu/model_runner.py": "2e97562e77d8493a101e33cf4851a2578ae66ae9200d3cfc7a984e15bc0c6687"
+    },
+    "prefillWindow": true,
+    "sourceSha256": {
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "aadc251144c41829f65486556660e565e8d7f83abdcea2e31de0f20639c234f6",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/protocol.py": "b4f57dd47f147a556890a1dd8183f56ec8a6b66ee8dc4a8c96d092f5a1cc2373",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "471ed485035ccd07eda3ab5f1d18c7df0f1599531546dd794e9fba5b9d73e464",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "11d89d85a166b442347240b859bfad786ec741b9e6ca3b1b0500b34e4e3347e8",
+      "vllm/v1/core/block_pool.py": "30d66bd2ee5c79974e17e883aeaddb19fdc66137d7deddd68211b9ef782ab8f1",
+      "vllm/v1/core/kv_cache_manager.py": "fd237b8fb838dbda01ce76b6a1efb2428c43892b95cea73812ea685c4eed77f7",
+      "vllm/v1/core/sched/scheduler.py": "f88ea608b49dd8ca651812e36446e64b61b3e4684d228df766781067a61e09b8",
+      "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204",
+      "vllm/v1/worker/gpu/model_runner.py": "d771633e46a5ada43dd2e02878ef5d5f0e6d302e2a4bfcba1bf7d0671c014df6"
+    },
+    "stageTiming": true,
+    "storeLoadTiming": true
+  },
+  "matchedNativeOutcomes": true,
+  "missingEndpoint": {
+    "completeOffers": 1,
+    "decision": "inconclusive_missing_native_endpoints",
+    "offers": 2
+  },
+  "missingRankUsesPendingCeiling": true,
+  "receipt": {
+    "kind": "prefill-reuse-shadow-check",
+    "leanVerdict": {
+      "details": {
+        "checkedOffers": 4,
+        "joinedTimingOffers": 4,
+        "nativeStatsPresent": 4,
+        "routeZeroWorkerZeroWithoutNativeStats": 0,
+        "routerEstimateMissing": 0,
+        "routerZeroOffers": 4,
+        "routerZerosWithCheckedStoreHit": 0,
+        "routerZerosWithExternalReuse": 4,
+        "routerZerosWithNativeReuse": 4,
+        "routerZerosWithNativeZero": 0,
+        "routerZerosWithNativeZeroAndCheckedStoreMiss": 0,
+        "routerZerosWithNativeZeroWithoutCheckedStoreMiss": 0,
+        "routerZerosWithoutNativeStats": 0,
+        "stockPrefillScreen": {
+          "discovery": {
+            "completeOffers": 2,
+            "crossingsNeeded": 1,
+            "observedP90Ns": 200,
+            "offers": 2,
+            "qualifiedReadOffers": 2,
+            "readService": {
+              "additionalCrossings": 0,
+              "decision": "even_optimistic_ceiling_misses_target",
+              "optimisticP90Ns": 190
+            },
+            "targetP90Ns": 180,
+            "wholePendingInterval": {
+              "additionalCrossings": 1,
+              "decision": "headroom_unresolved",
+              "optimisticP90Ns": 150
+            }
+          },
+          "heldOut": {
+            "completeOffers": 2,
+            "crossingsNeeded": 1,
+            "observedP90Ns": 600,
+            "offers": 2,
+            "qualifiedReadOffers": 2,
+            "readService": {
+              "additionalCrossings": 0,
+              "decision": "even_optimistic_ceiling_misses_target",
+              "optimisticP90Ns": 590
+            },
+            "targetP90Ns": 540,
+            "wholePendingInterval": {
+              "additionalCrossings": 0,
+              "decision": "even_optimistic_ceiling_misses_target",
+              "optimisticP90Ns": 550
+            }
+          }
+        },
+        "timingByReuse": {
+          "cacheHit": {
+            "createdToEnqueueP90Ns": 0,
+            "createdToScheduleP90Ns": 90,
+            "enqueueToFirstConsiderationP90Ns": 20,
+            "externalLookupP90Ns": 0,
+            "firstConsiderationToScheduleP90Ns": 70,
+            "localLookupP90Ns": 0,
+            "nativeOffers": 4,
+            "otherAfterConsiderationP90Ns": 20,
+            "remotePendingOffers": 4,
+            "remotePendingP90Ns": 50,
+            "storeDestination": {
+              "allRanksMatchedFirstHostForward": 4,
+              "offers": 4,
+              "retainedAtSchedule": 4
+            },
+            "storeTransferTiming": {
+              "completeOffers": 4,
+              "lastRankReturnToSchedulerP90Ns": 10,
+              "offers": 4,
+              "sameClockDeliveryOffers": 4,
+              "workerLoads": 4,
+              "workerReadStartToReturnP90Ns": 10,
+              "workerSubmitToReadStartP90Ns": 15
+            },
+            "timedOffers": 4
+          },
+          "checkedMiss": {
+            "createdToEnqueueP90Ns": null,
+            "createdToScheduleP90Ns": null,
+            "enqueueToFirstConsiderationP90Ns": null,
+            "externalLookupP90Ns": null,
+            "firstConsiderationToScheduleP90Ns": null,
+            "localLookupP90Ns": null,
+            "nativeOffers": 0,
+            "otherAfterConsiderationP90Ns": null,
+            "remotePendingOffers": 0,
+            "remotePendingP90Ns": null,
+            "timedOffers": 0
+          },
+          "unconfirmedZero": {
+            "createdToEnqueueP90Ns": null,
+            "createdToScheduleP90Ns": null,
+            "enqueueToFirstConsiderationP90Ns": null,
+            "externalLookupP90Ns": null,
+            "firstConsiderationToScheduleP90Ns": null,
+            "localLookupP90Ns": null,
+            "nativeOffers": 0,
+            "otherAfterConsiderationP90Ns": null,
+            "remotePendingOffers": 0,
+            "remotePendingP90Ns": null,
+            "timedOffers": 0
+          }
+        },
+        "wireReuseDisagreesWithNative": 0,
+        "workerReportsMissing": 4
+      },
+      "reason": "prefill_stock_screen_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "matchedRouterRows": 4,
+    "schemaVersion": 1,
+    "sources": {
+      "engineLogSha256": [
+        "354029499ed8f9052048d7ea43825601b50580607c7db4580bb3dd2c9440314e"
+      ],
+      "frontendTraceSha256": "955adaacc2133b8baf2f69d4da261f4412ddd15c30293d51bf55004a8a8892a3",
+      "planSha256": "a800f4b0c042079dc7347c1eade8552ad9b325b30356d6ef5f47e4b0541c70ad",
+      "routerLogSha256": "873c560bcf19a681070adaefde0c9e76417eff35ed354272da3e471bc95f1467",
+      "storeLoadLogSha256": [
+        "55740c49991e178bd90e0ce854cf8f745235ef1dfb490b18afc8883675acba93"
+      ],
+      "storeTopologySha256": "bc62d1d4d4dde081375bf39528b8397887ebe1c7c10e71d0a794848afc9b3f5a",
+      "topologySha256": "7b68a2c609940412336f79ea57d39488e81a7f2caa5c3b81a77899a907829268"
+    }
+  },
+  "schemaVersion": 1,
+  "scope": "Pinned native completion hook and sealed synthetic stock offers with scripted clocks",
+  "staleResultWithheld": true,
+  "wrongAttemptRejected": true
+}

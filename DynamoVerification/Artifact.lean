@@ -703,7 +703,12 @@ def checkPrefillReuseShadow (input : Json) : Verdict :=
       ⟨.rejected, "invalid_prefill_reuse_shadow_evidence", [], none⟩
     else
       let summary := PrefillReuseShadow.summarize offers
-      if requireTiming && !offers.all PrefillReuseShadow.Row.hasJoinedTiming then
+      if offers.any (·.prefillArrivalUs.isSome) then
+        if offers.all PrefillReuseShadow.Row.hasPrefillEndpoint then
+          ⟨.accepted, "prefill_stock_screen_checked", summary, none⟩
+        else
+          ⟨.inconclusive, "prefill_stock_screen_incomplete", summary, none⟩
+      else if requireTiming && !offers.all PrefillReuseShadow.Row.hasJoinedTiming then
         ⟨.inconclusive, "prefill_stage_timing_incomplete", summary, none⟩
       else if requireTiming then
         ⟨.accepted, "prefill_stage_timing_checked", summary, none⟩

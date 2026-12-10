@@ -11,7 +11,7 @@ from .check_handoff_isolation import frontend_trace
 from .kimi_store_load_join import add_causal_witnesses, capture_join, worker_registry
 from .live_engine_codesign import load_plan
 from .prepare_ranked_first_decode import nonnegative
-from .vllm_prefill_reuse_shadow import MARKER as NATIVE_MARKER
+from .vllm_prefill_reuse_shadow import MARKER as NATIVE_MARKER, PREFILL_RESULT_MARKER
 
 
 ROUTER_MARKER = "DYNO_LEAN_PREFILL_SHADOW "
@@ -50,7 +50,7 @@ def registry(layout):
     return source
 
 
-def join(frontend, routes, native, layout, store_capture=None):
+def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=None):
     expected = {}
     rows = {}
     for offer, trace in frontend.items():
@@ -82,6 +82,7 @@ def join(frontend, routes, native, layout, store_capture=None):
                 raise ValueError("worker report preceded the captured router decision")
             rows[request]["workerReportedTokens"] = evidence["workerReportedTokens"]
     attempts = set()
+    lifecycle = {}
     for raw in native:
         for event in events(raw, NATIVE_MARKER, expected):
             request = event["requestId"]
@@ -98,6 +99,23 @@ def join(frontend, routes, native, layout, store_capture=None):
                                        "storeLookup": event.get("storeLookup"), "timing": event.get("timing")}
             if store_capture is not None:
                 rows[request]["native"]["storeTransfers"] = store_capture(event)
+            if prefill_arrivals is not None:
+                lifecycle[request] = (event["scope"], event["engineDpRank"], event["attemptId"])
+    if prefill_arrivals is not None:
+        seen_results = set()
+        for row in rows.values():
+            row["prefillArrivalUs"] = prefill_arrivals[row["offerId"]]
+        for raw in native:
+            for event in events(raw, PREFILL_RESULT_MARKER, expected):
+                name = event["requestId"]
+                identity = (event["scope"], event["engineDpRank"], event["attemptId"])
+                timing = (rows[name]["native"] or {}).get("timing")
+                if (name in seen_results or lifecycle.get(name) != identity or timing is None
+                        or not event["clock"] or timing.get("schedulerClock") != event["clock"]
+                        or not nonnegative(event["completedNs"])):
+                    raise ValueError("the native prefill result does not join to its first schedule and clock")
+                seen_results.add(name)
+                timing["completedNs"] = event["completedNs"]
     result = list(rows.values())
     if store_capture is not None:
         add_causal_witnesses(result)
@@ -105,11 +123,22 @@ def join(frontend, routes, native, layout, store_capture=None):
 
 
 def check(plan_path, frontend_path, router_path, native_paths, topology_path, count, checker,
-          require_stage_timing=False, store_worker_topology=None, store_worker_logs=()):
+          require_stage_timing=False, store_worker_topology=None, store_worker_logs=(), screen_stock_prefill=False):
     plan, plan_digest = load_plan(plan_path)
     if not 0 < count <= len(plan["requests"]):
         raise ValueError("capture requires a nonempty fixed prefix of the sealed plan")
     offers = {row["id"]: row for row in plan["requests"][:count]}
+    arrivals = None
+    if screen_stock_prefill:
+        start = plan.get("prefillScreenBurstStartUs")
+        if (not nonnegative(start) or count != len(plan["requests"])
+                or start + 120_000_000 > plan["windowUs"]):
+            raise ValueError("screening needs the full sealed workload and a 120-second predeclared burst window")
+        offers = {key: value for key, value in offers.items()
+                  if start <= value["arrivalUs"] < start + 120_000_000}
+        arrivals = {key: value["arrivalUs"] - start for key, value in offers.items()}
+        if not any(us < 20_000_000 for us in arrivals.values()) or not any(us >= 20_000_000 for us in arrivals.values()):
+            raise ValueError("both sealed prefill arrival windows need offers")
     frontend, trace_digest = frontend_trace(frontend_path, offers)
     if frontend.keys() != offers.keys():
         raise ValueError("frontend trace does not cover every selected offer")
@@ -126,7 +155,7 @@ def check(plan_path, frontend_path, router_path, native_paths, topology_path, co
                          "storeLoadLogSha256": [sha256(raw) for raw in raw_loads]}
     ordered_frontend = {offer: frontend[offer] for offer in offers}
     joined, route_rows = join(ordered_frontend, raw_router, raw_native,
-                              registry(json.loads(raw_topology)), store_capture)
+                              registry(json.loads(raw_topology)), store_capture, arrivals)
     with TemporaryDirectory(prefix="dyno-prefill-shadow-") as folder:
         inputs = Path(folder) / "evidence.json"
         inputs.write_text(json.dumps({"schemaVersion": 1, "kind": "prefill-reuse-shadow", "offers": joined,
@@ -145,6 +174,7 @@ def main():
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--require-stage-timing", action="store_true")
+    parser.add_argument("--screen-stock-prefill", action="store_true")
     parser.add_argument("--frontend-trace", type=Path, required=True)
     parser.add_argument("--router-log", type=Path, required=True)
     parser.add_argument("--native-log", type=Path, action="append", default=[])
@@ -158,7 +188,7 @@ def main():
         parser.error("--store-worker-log requires --store-worker-topology")
     result = check(args.plan, args.frontend_trace, args.router_log, args.native_log, args.topology, args.count,
                    args.checker.resolve(), args.require_stage_timing, args.store_worker_topology,
-                   args.store_worker_log)
+                   args.store_worker_log, args.screen_stock_prefill)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     raise SystemExit(0 if result["leanVerdict"]["status"] == "accepted" else 1)
 

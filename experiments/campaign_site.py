@@ -2116,6 +2116,16 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{checked['allRanksMatchedDeviceForward']} of {checked['offers']} "
                                            "cases matched through stream completion · loaded verification pending"),
                                 **recorded_receipt(device_forward_receipt)})
+    stock_screen_receipt = "kimi-stock-prefill-screen-fixture.json"
+    stock_screen = read(campaign_dashboard.RESULTS / stock_screen_receipt)
+    screen_verdict = stock_screen.get("receipt", {}).get("leanVerdict", {})
+    if screen_verdict.get("reason") == "prefill_stock_screen_checked" and stock_screen.get("matchedNativeOutcomes"):
+        checked = screen_verdict["details"]["stockPrefillScreen"]
+        hardware_checks.append({"title": "Kimi fixed-stock prefill ceiling", "state": "CHECKED",
+                                "collection": "Pinned native result hook with scripted stock arrivals",
+                                "status": (f"{sum(window['completeOffers'] for window in checked.values())} scripted native "
+                                           "endpoints · read-only ceiling and whole pending interval checked separately"),
+                                **recorded_receipt(stock_screen_receipt)})
     store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
     store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
     windows = store_ceiling.get("windows", [])

@@ -225,6 +225,19 @@ python3 -B -m experiments.qualify_kimi_device_forward /path/to/int96c /tmp/kimi-
 
 Enable `DYNO_LEAN_PREFILL_DEVICE_FORWARD=1` with the existing stage, store-load and destination flags. Retain coordinator and worker logs through clean shutdown. Treat the observer start as a diagnostic and compare its throughput, output parity and latency against both bracket stock repeats before using its timing. Keep unjoined or overly wide intervals in the comparison as unresolved observations.
 
+#### Screen the fixed stock cohort before changing the read path
+
+On the pinned frontend, `prefill_time_ms` ends at the first token and can include handoff and decode. This screen uses a worker-local endpoint. It measures from native enqueue until the scheduler publishes the first non-stale token with prefill statistics. It joins that result to the registered winning attempt and original clock. It measures a result on the prefill engine, before any client TTFT comparison.
+
+The screen reports two optimistic ceilings. The **read service** case removes the longest parallel read interval for the same offer, keeping notification and other delays fixed. For a different worker clock, it uses the coordinator's upper bound on that rank's return and the scheduler's own earlier pending marker, without subtracting foreign clock timestamps. The **whole pending interval** case removes the scheduler's recorded remote-wait interval before first schedule. If read evidence is missing, the first case gets the full second ceiling. A missing native endpoint leaves its entire arrival window inconclusive. These estimates hold arrivals, placements, scheduler and poll behavior, and all other durations fixed. A ceiling that misses rules out that direct mechanism under those assumptions. A ceiling that reaches the target leaves the actually exposed wait unresolved. [Native endpoint and replay fixture](results/kimi-stock-prefill-screen-fixture.json)
+
+```sh
+python3 -B -m experiments.stage_kimi_prefill_reuse /path/to/int96c /tmp/kimi-prefill-observers --queue-gates --causal-store-clocks --device-forward --prefill-window
+python3 -B -m experiments.qualify_kimi_stock_prefill_screen /path/to/int96c /tmp/kimi-stock-prefill-screen.json
+```
+
+Enable `DYNO_LEAN_PREFILL_WINDOW=1` on the scoped prefill engine. Set `prefillScreenBurstStartUs` in the sealed workload plan before the run. Run the shadow checker with `--screen-stock-prefill`, the full plan count, and the matched coordinator, worker, router and frontend logs. The two windows keep all offers arriving in 0–20 and 20–120 seconds relative to that anchor. The 10% target and crossing count come from that run's own native p90 in each window.
+
 ### Decision for a loaded residency test
 
 The December 10 Astra review prioritized one stock dependency capture over a residency comparison. Bracket the observer start with fresh stock repeats and check output parity, tail latency and qualified goodput. The historical HT1 jobs served vLLM int-5. The observer is qualified on int-96c. The HT1 export has no native attempt ID, so attach each observed wait to the offer from the run that produced it. To investigate the historical configuration, port the observer to the exact int-5 source and first reproduce its operating point. To run the int-96c observer, seal a new stock baseline and derive the crossing counts from that run's fixed burst and held-out arrival cohorts.

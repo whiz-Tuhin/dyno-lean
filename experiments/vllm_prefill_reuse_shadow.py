@@ -21,7 +21,9 @@ CAPTURE_QUEUE_GATES = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_QUEUE
 CAPTURE_STORE_LOADS = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_STORE_LOAD_TIMING") == "1"
 CAPTURE_DESTINATION = CAPTURE_STORE_LOADS and os.environ.get("DYNO_LEAN_PREFILL_DESTINATION") == "1"
 CAPTURE_DEVICE_FORWARD = CAPTURE_DESTINATION and os.environ.get("DYNO_LEAN_PREFILL_DEVICE_FORWARD") == "1"
+CAPTURE_PREFILL_WINDOW = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_WINDOW") == "1"
 MARKER = "DYNO_LEAN_PREFILL_NATIVE "
+PREFILL_RESULT_MARKER = "DYNO_LEAN_PREFILL_RESULT "
 STORE_LOAD_MARKER = "DYNO_LEAN_PREFILL_STORE_LOAD "
 STORE_REPORT_MARKER = "DYNO_LEAN_PREFILL_STORE_REPORT "
 LOGGER = logging.getLogger("vllm.dyno_lean.prefill_shadow")
@@ -248,7 +250,7 @@ class PrefillTiming:
             timing["storeLookupTiming"] = self.store_lookup
         if CAPTURE_QUEUE_GATES:
             timing["pendingGates"] = list(self.first_pending_gates.values())
-        if CAPTURE_STORE_LOADS:
+        if CAPTURE_STORE_LOADS or CAPTURE_PREFILL_WINDOW:
             timing["schedulerClock"] = clock_domain()
         if self.destination is not None and "scheduled" in self.destination:
             timing["destination"] = self.destination
@@ -447,6 +449,15 @@ def remember(request, engine_input):
             request.dyno_lean_prefill_timing = PrefillTiming()
 
 
+def prefill_result(request, tokens, stale, failed):
+    identity = getattr(request, "dyno_lean_prefill_result", None)
+    if identity is None or not tokens or stale or failed or request.num_preemptions:
+        return
+    request.dyno_lean_prefill_result = None
+    event = {"schemaVersion": 1, **identity, "clock": clock_domain(), "completedNs": monotonic_ns()}
+    LOGGER.info("%s%s", PREFILL_RESULT_MARKER, json.dumps(event, separators=(",", ":")))
+
+
 def record(scheduler, output):
     for entry in output.scheduled_new_reqs:
         request = scheduler.requests.get(entry.req_id)
@@ -471,4 +482,6 @@ def record(scheduler, output):
             evidence["storeLookup"] = lookup
         if timing is not None:
             evidence.update(timing.evidence())
+        if CAPTURE_PREFILL_WINDOW and "timing" in evidence:
+            request.dyno_lean_prefill_result = {key: evidence[key] for key in ("requestId", "attemptId", "scope", "engineDpRank")}
         LOGGER.info("%s%s", MARKER, json.dumps(evidence, separators=(",", ":")))

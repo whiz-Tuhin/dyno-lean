@@ -151,6 +151,7 @@ structure StageTiming where
   pendingGates : Option (List PendingGateSample)
   schedulerClock : Option String
   destination : Option DestinationObservation
+  completedNs : Option Nat
   deriving FromJson
 
 def StageTiming.valid (timing : StageTiming) : Bool :=
@@ -160,6 +161,8 @@ def StageTiming.valid (timing : StageTiming) : Bool :=
   timing.pendingGates.all (validPendingGates · timing.spans) &&
   timing.schedulerClock.all RouteCalibration.isDigest &&
   timing.destination.all DestinationObservation.valid &&
+  timing.completedNs.all (fun endNs => timing.schedulerClock.isSome && timing.scheduledNs ≤ endNs &&
+    timing.enqueuedNs < endNs) &&
   spansValid timing.scheduledNs timing.consideredNs timing.spans
 
 def StageTiming.totalFor (timing : StageTiming) (kind : String) : Nat :=
@@ -338,6 +341,7 @@ structure Row where
   routerBestTokens : Option Nat
   workerReportedTokens : Option Nat
   native : Option NativeReuse
+  prefillArrivalUs : Option Nat
   deriving FromJson
 
 def Row.valid (row : Row) : Bool :=
@@ -410,14 +414,98 @@ def valid (rows : List Row) : Bool :=
       !rows.all Row.valid then false
   else
     let anchors := storeAnchors rows
+    let arrivals := rows.filterMap (·.prefillArrivalUs)
+    (arrivals.isEmpty || (arrivals.length == rows.length && arrivals.all (· < 120000000) &&
+      arrivals.any (· < 20000000) && arrivals.any (· ≥ 20000000))) &&
     rows.all (·.hasValidCausalWitnesses anchors)
 
 def Row.hasJoinedTiming (row : Row) : Bool :=
   row.routerSelectedTokens.isSome && row.native.any (·.timing.isSome)
 
+def Row.hasPrefillEndpoint (row : Row) : Bool :=
+  row.hasJoinedTiming && row.native.any (fun n => n.timing.any (·.completedNs.isSome))
+
 private def p90 (sample : List Nat) : Json :=
   let sorted := sample.mergeSort
   toJson (sorted[(90 * sorted.length + 99) / 100 - 1]?)
+
+/-- If each of the parallel returns advances by at most cap, their last return cannot advance further. -/
+theorem lastReturnAdvanceBound (returns : List (Nat × Nat)) (cap : Nat)
+    (bounded : ∀ entry, entry ∈ returns → entry.1 ≤ entry.2 + cap) :
+    (returns.map Prod.fst).foldr max 0 - (returns.map Prod.snd).foldr max 0 ≤ cap := by
+  have latest : (returns.map Prod.fst).foldr max 0 ≤ (returns.map Prod.snd).foldr max 0 + cap := by
+    induction returns with
+    | nil => simp
+    | cons first rest ih =>
+      have head := bounded first (by simp)
+      have tail := ih (fun entry mem => bounded entry (List.mem_cons_of_mem _ mem))
+      simp only [List.map_cons, List.foldr_cons]
+      omega
+  omega
+
+private def Row.readCeiling (row : Row) (anchors : Std.HashMap StoreReference StoreAnchor) :
+    Option Nat := do
+  let native ← row.native
+  let timing ← native.timing
+  let clock ← timing.schedulerClock
+  let wait ← timing.singleRemoteWait
+  let transfers ← native.storeTransfers
+  if !native.destinationForwardMatches then none
+  else
+    let caps ← transfers.loads.mapM fun load => do
+      if load.clock == some clock then some (load.returnedNs - load.startedNs)
+      else
+        let witness ← load.causalWitness
+        let (_, hi) ← causalBounds anchors ⟨row.offerId, load.index⟩ witness
+        -- The scheduler entered its wait before the rank could start its read.
+        some (hi - wait.startNs)
+    some (caps.foldl max 0)
+
+private structure PrefillScreenRow where
+  durationNs : Nat
+  readCap : Nat
+  pendingCap : Nat
+  qualifiedRead : Bool
+
+private def Row.prefillScreenRow (row : Row) (anchors : Std.HashMap StoreReference StoreAnchor) :
+    Option PrefillScreenRow := do
+  let timing ← row.native.bind (·.timing)
+  let done ← timing.completedNs
+  let cap := min (timing.scheduledNs - timing.enqueuedNs) (timing.totalFor "remotePending")
+  let known := row.readCeiling anchors
+  return ⟨done - timing.enqueuedNs, min cap (known.getD cap), cap, known.isSome⟩
+
+private def prefillWindowScreen (offers : List Row) (anchors : Std.HashMap StoreReference StoreAnchor) : Json :=
+  let sample := offers.filterMap (·.prefillScreenRow anchors)
+  if sample.length != offers.length then Json.mkObj [
+    ("offers", toJson offers.length), ("completeOffers", toJson sample.length),
+    ("decision", toJson "inconclusive_missing_native_endpoints")]
+  else
+    let initial := sample.map (·.durationNs)
+    let rank := (90 * sample.length + 99) / 100 - 1
+    let p90Ns := fun (values : List Nat) => values.mergeSort[rank]?.getD 0
+    let baseline := p90Ns initial
+    let target := baseline * 90 / 100
+    let evaluate := fun (cap : PrefillScreenRow → Nat) =>
+      let revised := sample.map fun r => r.durationNs - cap r
+      let p := p90Ns revised
+      Json.mkObj [("optimisticP90Ns", toJson p),
+        ("additionalCrossings", toJson ((initial.zip revised).countP (fun (a, b) => target < a && b ≤ target))),
+        ("decision", toJson (if p > target then "even_optimistic_ceiling_misses_target" else "headroom_unresolved"))]
+    Json.mkObj [("offers", toJson sample.length), ("completeOffers", toJson sample.length),
+      ("qualifiedReadOffers", toJson (sample.countP (·.qualifiedRead))),
+      ("observedP90Ns", toJson baseline), ("targetP90Ns", toJson target),
+      ("crossingsNeeded", toJson (rank + 1 - initial.countP (· ≤ target))),
+      ("readService", evaluate (·.readCap)), ("wholePendingInterval", evaluate (·.pendingCap))]
+
+private def stockPrefillScreen (rows : List Row) : List (String × Json) :=
+  if !rows.any (·.prefillArrivalUs.isSome) then []
+  else
+    let anchors := storeAnchors rows
+    let discovery := rows.filter (fun r => r.prefillArrivalUs.any (· < 20000000))
+    let heldOut := rows.filter (fun r => r.prefillArrivalUs.any (· ≥ 20000000))
+    [("stockPrefillScreen", Json.mkObj [
+      ("discovery", prefillWindowScreen discovery anchors), ("heldOut", prefillWindowScreen heldOut anchors)])]
 
 private structure StoreReadiness where
   schedulerClock : String
@@ -573,6 +661,7 @@ def summarize (rows : List Row) : List (String × Json) :=
      ("cacheHit", timingSummary (natives.filter (·.total > 0))),
      ("checkedMiss", timingSummary (natives.filter NativeReuse.zeroWithCheckedStoreMiss)),
      ("unconfirmedZero", timingSummary (natives.filter (fun native =>
-       native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++ causalDeliverySummary rows ++ deviceStreamEvidence rows
+       native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++
+    causalDeliverySummary rows ++ deviceStreamEvidence rows ++ stockPrefillScreen rows
 
 end DynamoVerification.PrefillReuseShadow
