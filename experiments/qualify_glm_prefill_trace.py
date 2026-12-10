@@ -31,7 +31,7 @@ def probe_module(path, name, pid, source_clock, events):
     spec = importlib.util.spec_from_file_location(name, path)
     probe = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(probe)
-    probe.os = NS(getpid=lambda: pid)
+    probe.os = NS(getpid=lambda: pid, readlink=os.readlink)
     probe.monotonic_ns = source_clock.monotonic_ns
     return probe
 
@@ -192,6 +192,10 @@ def qualify(overlay, lean):
     drive(cls, worker, rpc, source_clock, np, next(sampled), 102, failed=True)
     expected = {"server-100", "server-101", "server-102"}
     rows, summary = join(events, expected)
+    clocks = {row["pid"]: row["prefillMonotonicClock"] for row in events if "prefillMonotonicClock" in row}
+    if (set(clocks) != {701, 702} or len(set(clocks.values())) != 1 or not clocks[701]
+            or any(row.get("monotonicClock") != clocks[701] for row in rows)):
+        raise ValueError("the staged recorder did not bind worker events to the shared kernel clock")
     verdict = verify(lean, rows)
     if (verdict["details"]["checkedRankLoads"] != 2 or verdict["details"]["scheduledBeforePoll"] != 1
             or summary["rankLoadCoverage"]["failedOrEmptyRead"] != 1):
@@ -221,6 +225,7 @@ def qualify(overlay, lean):
     return {"kind": "glm-prefill-pool-timing-qualification", "schemaVersion": 1,
             "scope": "pinned pool start, drain and poll methods with CPU stand-ins", **summary,
             "leanVerdict": verdict, "unrelatedWorkerRejected": True, "unrelatedLedgerRejected": True,
+            "processesWithClockIdentity": len(clocks), "rankLoadsWithClockIdentity": len(rows),
             "wrongForwardRankRejected": True,
             "invertedSlotFenceControl": rejected["reason"],
             "overlappingPeerGroupControl": crossed_peers["reason"],

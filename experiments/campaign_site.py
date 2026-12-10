@@ -1249,11 +1249,21 @@ def snapshot(state: Path) -> dict:
                                                    f"with {packet['armTimeLimit']} per arm"),
                                         "state": "CHECKED", "collection": "Pinned stock and candidate code with CPU stand-ins",
                                         **recorded_receipt(attribution)})
-            cases = rehearsal.get("nativeTransferDependencyReplayQualification", {}).get("controls", {})
+            transfer = rehearsal.get("nativeTransferDependencyReplayQualification", {})
+            cases = transfer.get("controls", {})
             if cases:
                 kv = cases["kvLimited"]["advanceWithFixedScheduleAndStreamNs"] / 1_000_000
                 held = cases["fixedScheduleHolds"]["advanceWithFixedScheduleAndStreamNs"] / 1_000_000
                 fixture = f"simulated rank events credit {kv:g} ms with KV limiting and {held:g} ms with fixed scheduling limiting"
+            if clock_cases := transfer.get("clockControls", {}).get("cases"):
+                mixed = clock_cases["shiftWithDifferentClock"]
+                apparent = clock_cases["shiftMislabeledAsSameClock"]
+                hardware_checks.append({"title": "GLM c640 multi-rank clock qualification",
+                                        "status": (f"Mixed or missing rank clocks withheld "
+                                                   f"{(mixed['coveredP90Ns'] - apparent['coveredP90Ns']) / 1e6:.3f} ms "
+                                                   "of apparent archive-replay p90 savings"),
+                                        "state": "CHECKED", "collection": "Archived offers and one synthetic rank clock shift",
+                                        **recorded_receipt(attribution)})
             if rehearsal.get("profileWindowQualification"):
                 fixture += " · profiler delay checked against measured archive traffic"
             if reader := rehearsal.get("kvReaderTargetQualification"):

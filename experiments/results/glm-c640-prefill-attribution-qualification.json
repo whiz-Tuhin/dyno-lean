@@ -149,6 +149,193 @@
     "scope": "pinned adapter and forward observer with CPU stand-ins and simulated CUDA profiler export",
     "simulatedGraphAndEagerCudaJoins": 2
   },
+  "directAdvanceScreen": {
+    "captureManifestSha256": "259677d744142dbe5a99f8b5d0183ce1e1b2b5e86de025fe6dce023977879a18",
+    "independentArchiveReplayMatched": true,
+    "leanInputSha256": "9f24d0d2892df0f166094ccb4497eb43d4a127d407bcdd39586573b7e8dbb9e5",
+    "leanVerdict": {
+      "details": {
+        "screen": {
+          "additionalCrossingsRequired": 916,
+          "allOffers": {
+            "caps": [
+              {
+                "additionalCrossings": 65,
+                "capNs": 48171105,
+                "optimisticP90Ns": 8767883663
+              },
+              {
+                "additionalCrossings": 336,
+                "capNs": 250000000,
+                "optimisticP90Ns": 8566054768
+              },
+              {
+                "additionalCrossings": 671,
+                "capNs": 500000000,
+                "optimisticP90Ns": 8316054768
+              },
+              {
+                "additionalCrossings": 1268,
+                "capNs": 1000000000,
+                "optimisticP90Ns": 7816054768
+              },
+              {
+                "additionalCrossings": 2364,
+                "capNs": 2000000000,
+                "optimisticP90Ns": 6816054768
+              },
+              {
+                "additionalCrossings": 4484,
+                "capNs": 5000000000,
+                "optimisticP90Ns": 3816054768
+              },
+              {
+                "additionalCrossings": 7446,
+                "capNs": 15475430494,
+                "optimisticP90Ns": 0
+              }
+            ],
+            "maximumAdditionalCrossings": 10143,
+            "minimumCapForTargetNs": 706054768
+          },
+          "baselineAtOrBelowTarget": 82129,
+          "baselineP90Ns": 8816054768,
+          "joinedLongCacheRichCohort": {
+            "caps": [
+              {
+                "additionalCrossings": 49,
+                "capNs": 48171105,
+                "optimisticP90Ns": 8784670667
+              },
+              {
+                "additionalCrossings": 248,
+                "capNs": 250000000,
+                "optimisticP90Ns": 8649865740
+              },
+              {
+                "additionalCrossings": 481,
+                "capNs": 500000000,
+                "optimisticP90Ns": 8472642488
+              },
+              {
+                "additionalCrossings": 890,
+                "capNs": 1000000000,
+                "optimisticP90Ns": 8138267542
+              },
+              {
+                "additionalCrossings": 1652,
+                "capNs": 2000000000,
+                "optimisticP90Ns": 7489927346
+              },
+              {
+                "additionalCrossings": 3058,
+                "capNs": 5000000000,
+                "optimisticP90Ns": 6174047843
+              },
+              {
+                "additionalCrossings": 5157,
+                "capNs": 15475430494,
+                "optimisticP90Ns": 4574459728
+              }
+            ],
+            "maximumAdditionalCrossings": 7258,
+            "minimumCapForTargetNs": 1034408590
+          },
+          "offers": 92272,
+          "selectedCommonCaptureWindow": {
+            "caps": [
+              {
+                "additionalCrossings": 10,
+                "capNs": 48171105,
+                "optimisticP90Ns": 8809028255
+              },
+              {
+                "additionalCrossings": 47,
+                "capNs": 250000000,
+                "optimisticP90Ns": 8779005291
+              },
+              {
+                "additionalCrossings": 86,
+                "capNs": 500000000,
+                "optimisticP90Ns": 8748464759
+              },
+              {
+                "additionalCrossings": 161,
+                "capNs": 1000000000,
+                "optimisticP90Ns": 8690489180
+              },
+              {
+                "additionalCrossings": 289,
+                "capNs": 2000000000,
+                "optimisticP90Ns": 8584959388
+              },
+              {
+                "additionalCrossings": 489,
+                "capNs": 5000000000,
+                "optimisticP90Ns": 8441094412
+              },
+              {
+                "additionalCrossings": 824,
+                "capNs": 15475430494,
+                "optimisticP90Ns": 8183542495
+              }
+            ],
+            "maximumAdditionalCrossings": 1380,
+            "minimumCapForTargetNs": 17655895478
+          },
+          "targetNs": 8110000000
+        }
+      },
+      "reason": "serving_advance_screen_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "minimumCapForAnyCommonWindowNs": 15475430494,
+    "nativeComponentContrastNs": 48171105,
+    "nativeComponentJobId": "275131",
+    "nativeComponentReceiptSha256": "5549caf0283c916b4c72f4f190c9a0dad1c104c5b87ad1ab5bb918631150afa6",
+    "reselectedCommonWindows": [
+      {
+        "capNs": 48171105,
+        "offers": 17,
+        "startRelativeToMeasuredNs": 391800179328
+      },
+      {
+        "capNs": 250000000,
+        "offers": 54,
+        "startRelativeToMeasuredNs": 362330897304
+      },
+      {
+        "capNs": 500000000,
+        "offers": 105,
+        "startRelativeToMeasuredNs": 400978903362
+      },
+      {
+        "capNs": 1000000000,
+        "offers": 200,
+        "startRelativeToMeasuredNs": 362330897304
+      },
+      {
+        "capNs": 2000000000,
+        "offers": 333,
+        "startRelativeToMeasuredNs": 362330897304
+      },
+      {
+        "capNs": 5000000000,
+        "offers": 556,
+        "startRelativeToMeasuredNs": 365050222801
+      },
+      {
+        "capNs": 15475430494,
+        "offers": 916,
+        "startRelativeToMeasuredNs": 366267797072
+      }
+    ],
+    "scope": "Archived GB300 direct TTFT sensitivity with arrivals and other work held fixed",
+    "selectedOffsetNs": 300615316540,
+    "windowDurationNs": 180000000000
+  },
   "graphLaunchStreamPreparation": {
     "allocation": {
       "concurrency": 640,
@@ -259,12 +446,78 @@
     "archivedProfiledRequests": 92272,
     "archivedWarmups": 7085,
     "checkedNativeGlmGpuCaptures": 0,
+    "clockControls": {
+      "capturePacket": {
+        "allocation": {
+          "concurrency": 640,
+          "gpus": 48,
+          "nodes": 12
+        },
+        "armTimeLimit": "02:15:00",
+        "nativeServingCaptures": 0,
+        "renderedArms": [
+          "stock-before",
+          "host-trace",
+          "gpu-profile",
+          "stock-after"
+        ],
+        "sha256": "192d6b33f6e190293467ad7cbf6b9877b5a45910a006611e2a375db7a9016779"
+      },
+      "cases": {
+        "sameClockWithUnchangedLimitingRank": {
+          "coveredP90Ns": 8816054768,
+          "hostPairEvidenceOffers": 1,
+          "offersWithReaderReplay": 1,
+          "sharedClockOffers": 1,
+          "unboundClockOffers": 0
+        },
+        "shiftMislabeledAsSameClock": {
+          "coveredP90Ns": 8815911348,
+          "hostPairEvidenceOffers": 1,
+          "offersWithReaderReplay": 1,
+          "sharedClockOffers": 1,
+          "unboundClockOffers": 0
+        },
+        "shiftWithDifferentClock": {
+          "coveredP90Ns": 8816054768,
+          "hostPairEvidenceOffers": 1,
+          "offersWithReaderReplay": 0,
+          "sharedClockOffers": 0,
+          "unboundClockOffers": 1
+        },
+        "shiftWithMissingClock": {
+          "coveredP90Ns": 8816054768,
+          "hostPairEvidenceOffers": 1,
+          "offersWithReaderReplay": 0,
+          "sharedClockOffers": 0,
+          "unboundClockOffers": 1
+        }
+      },
+      "rankOffsetNs": 20000000,
+      "recorderQualification": {
+        "overlayManifestSha256": "4c982a87ebe586396d779cec8bab1f3a464a26e16b02bcd4911f3ba399b8f9bb",
+        "processesWithClockIdentity": 2,
+        "rankLoadsWithClockIdentity": 2
+      }
+    },
     "controls": {
       "fixedScheduleHolds": {
         "advanceWithFixedScheduleAndStreamNs": 0,
         "candidateWholeWorkloadP90Ns": 8816054768,
         "completeRankLeases": true,
         "firstPeerDescriptors": 1,
+        "hostPeerOverlapCeiling": {
+          "additionalCrossingsPossible": 7327,
+          "additionalCrossingsRequired": 916,
+          "additionalCrossingsWithObservedHostPairs": 0,
+          "classification": "target_remains_possible_under_host_ceiling",
+          "model": "direct_adjacent_peer_overlap_at_fixed_service_times_on_parallel_ranks",
+          "offers": 92272,
+          "offersWithCompleteHostPairEvidence": 1,
+          "offersWithUnobservedHostAllowance": 60673,
+          "optimisticP90Ns": 3622345973,
+          "targetNs": 8110000000
+        },
         "latestPollAdvanceNs": 8000000,
         "peerOverlapP90Decision": {
           "additionalCrossingsAllowedForUncoveredOffers": 7327,
@@ -285,7 +538,13 @@
           "uncoveredPossiblyEligibleOffers": 60673
         },
         "scheduleNs": 38000000,
-        "wholeWorkloadP90Ns": 8816054768,
+        "wholeWorkloadP90Ns": 8816054768
+      },
+      "kvLimited": {
+        "advanceWithFixedScheduleAndStreamNs": 8000000,
+        "candidateWholeWorkloadP90Ns": 8815911348,
+        "completeRankLeases": true,
+        "firstPeerDescriptors": 1,
         "hostPeerOverlapCeiling": {
           "additionalCrossingsPossible": 7327,
           "additionalCrossingsRequired": 916,
@@ -297,13 +556,7 @@
           "offersWithUnobservedHostAllowance": 60673,
           "optimisticP90Ns": 3622345973,
           "targetNs": 8110000000
-        }
-      },
-      "kvLimited": {
-        "advanceWithFixedScheduleAndStreamNs": 8000000,
-        "candidateWholeWorkloadP90Ns": 8815911348,
-        "completeRankLeases": true,
-        "firstPeerDescriptors": 1,
+        },
         "latestPollAdvanceNs": 8000000,
         "peerOverlapP90Decision": {
           "additionalCrossingsAllowedForUncoveredOffers": 7327,
@@ -324,7 +577,13 @@
           "uncoveredPossiblyEligibleOffers": 60673
         },
         "scheduleNs": 20000000,
-        "wholeWorkloadP90Ns": 8815911348,
+        "wholeWorkloadP90Ns": 8815911348
+      },
+      "missingRankLease": {
+        "advanceWithFixedScheduleAndStreamNs": 8000000,
+        "candidateWholeWorkloadP90Ns": 8816054768,
+        "completeRankLeases": false,
+        "firstPeerDescriptors": 1,
         "hostPeerOverlapCeiling": {
           "additionalCrossingsPossible": 7327,
           "additionalCrossingsRequired": 916,
@@ -336,13 +595,7 @@
           "offersWithUnobservedHostAllowance": 60673,
           "optimisticP90Ns": 3622345973,
           "targetNs": 8110000000
-        }
-      },
-      "missingRankLease": {
-        "advanceWithFixedScheduleAndStreamNs": 8000000,
-        "candidateWholeWorkloadP90Ns": 8816054768,
-        "completeRankLeases": false,
-        "firstPeerDescriptors": 1,
+        },
         "latestPollAdvanceNs": 8000000,
         "peerOverlapP90Decision": {
           "additionalCrossingsAllowedForUncoveredOffers": 7327,
@@ -363,7 +616,13 @@
           "uncoveredPossiblyEligibleOffers": 60673
         },
         "scheduleNs": 20000000,
-        "wholeWorkloadP90Ns": 8815911348,
+        "wholeWorkloadP90Ns": 8815911348
+      },
+      "splitDescriptorRejectsPair": {
+        "advanceWithFixedScheduleAndStreamNs": 8000000,
+        "candidateWholeWorkloadP90Ns": 8816054768,
+        "completeRankLeases": true,
+        "firstPeerDescriptors": 2,
         "hostPeerOverlapCeiling": {
           "additionalCrossingsPossible": 7327,
           "additionalCrossingsRequired": 916,
@@ -375,13 +634,7 @@
           "offersWithUnobservedHostAllowance": 60673,
           "optimisticP90Ns": 3622345973,
           "targetNs": 8110000000
-        }
-      },
-      "splitDescriptorRejectsPair": {
-        "advanceWithFixedScheduleAndStreamNs": 8000000,
-        "candidateWholeWorkloadP90Ns": 8816054768,
-        "completeRankLeases": true,
-        "firstPeerDescriptors": 2,
+        },
         "latestPollAdvanceNs": 8000000,
         "peerOverlapP90Decision": {
           "additionalCrossingsAllowedForUncoveredOffers": 7327,
@@ -402,19 +655,7 @@
           "uncoveredPossiblyEligibleOffers": 60673
         },
         "scheduleNs": 20000000,
-        "wholeWorkloadP90Ns": 8815911348,
-        "hostPeerOverlapCeiling": {
-          "additionalCrossingsPossible": 7327,
-          "additionalCrossingsRequired": 916,
-          "additionalCrossingsWithObservedHostPairs": 0,
-          "classification": "target_remains_possible_under_host_ceiling",
-          "model": "direct_adjacent_peer_overlap_at_fixed_service_times_on_parallel_ranks",
-          "offers": 92272,
-          "offersWithCompleteHostPairEvidence": 1,
-          "offersWithUnobservedHostAllowance": 60673,
-          "optimisticP90Ns": 3622345973,
-          "targetNs": 8110000000
-        }
+        "wholeWorkloadP90Ns": 8815911348
       }
     },
     "scope": "measured archived client and OTel timings with synthetic transfer, schedule, and stream events on one offer",
@@ -567,6 +808,41 @@
   },
   "offersRetainedWithoutSimulatedNativeEvents": 92271,
   "overlayManifestSha256": "726bd1eb1e747d568188c96220d8106bdd8cd2e234c9b83dbe98b4320b3aa675",
+  "peerPairEligibilityPacketPreparation": {
+    "allocation": {
+      "concurrency": 640,
+      "gpus": 48,
+      "nodes": 12
+    },
+    "archiveJobId": "48819",
+    "archivedSlurmElapsedSeconds": 6474,
+    "armTimeLimit": "02:15:00",
+    "nativeServingCaptures": 0,
+    "overlayManifestSha256": "78bd6e51fe398edb05e378e468670e23339dfd879b98157eae6c063506fdbe2f",
+    "packetSha256": "9db21ae351a55a4bf1bca5b12f874a65dabeff75895031c91c1292f42be378da",
+    "profileDelaySecs": "300.61531654",
+    "profileDurationSecs": 180,
+    "renderedArms": {
+      "gpu-profile": {
+        "configSha256": "5efba2914c60c955b32bf15bc57c60d107aca5f21e7f51c09a8e4461ea9a0470",
+        "sbatchSha256": "08c7c1f161c707f9f8ac16ca7687590ed385a4990a39776adb60c8366521c325"
+      },
+      "host-trace": {
+        "configSha256": "83184502170e95ab0e94fee3327c8ab05b3b16cc2ea9f69ebca5239442deda9c",
+        "sbatchSha256": "d639d57fdf76a5744cce39127bfad936d56fb00d4c7fb40a84c0b47bf373c940"
+      },
+      "stock-after": {
+        "configSha256": "1dea00e027c7f88694172a8e3729779169bd2e21e6a7f9ce09aecfca5739489f",
+        "sbatchSha256": "ba6f0517eef7070e1e4e5befbf0163c60566196b3ed30be6db242ecf1805b73e"
+      },
+      "stock-before": {
+        "configSha256": "1dea00e027c7f88694172a8e3729779169bd2e21e6a7f9ce09aecfca5739489f",
+        "sbatchSha256": "dcaa07ba99fe40b0ad521087f6c4317ac5d4722a116982d4929c6614b8a1157c"
+      }
+    },
+    "scope": "source-sealed capture and local SRT rendering with cluster preflight deferred",
+    "srtRevision": "e2b674a7c3b1b0d01cef607fdeff823a06253b58"
+  },
   "phaseRelativeControlQualification": {
     "checkedNativeGlmGpuCaptures": 0,
     "cudaLaunchOptions": [
@@ -1168,227 +1444,5 @@
     "predecessorEndingAfterTheObservedFirstKernelRejected": true,
     "scope": "simulated CUPTI SQLite events and four request-rank timings",
     "tailCoverageReported": true
-  },
-  "directAdvanceScreen": {
-    "captureManifestSha256": "259677d744142dbe5a99f8b5d0183ce1e1b2b5e86de025fe6dce023977879a18",
-    "leanInputSha256": "9f24d0d2892df0f166094ccb4497eb43d4a127d407bcdd39586573b7e8dbb9e5",
-    "leanVerdict": {
-      "details": {
-        "screen": {
-          "additionalCrossingsRequired": 916,
-          "allOffers": {
-            "caps": [
-              {
-                "additionalCrossings": 65,
-                "capNs": 48171105,
-                "optimisticP90Ns": 8767883663
-              },
-              {
-                "additionalCrossings": 336,
-                "capNs": 250000000,
-                "optimisticP90Ns": 8566054768
-              },
-              {
-                "additionalCrossings": 671,
-                "capNs": 500000000,
-                "optimisticP90Ns": 8316054768
-              },
-              {
-                "additionalCrossings": 1268,
-                "capNs": 1000000000,
-                "optimisticP90Ns": 7816054768
-              },
-              {
-                "additionalCrossings": 2364,
-                "capNs": 2000000000,
-                "optimisticP90Ns": 6816054768
-              },
-              {
-                "additionalCrossings": 4484,
-                "capNs": 5000000000,
-                "optimisticP90Ns": 3816054768
-              },
-              {
-                "additionalCrossings": 7446,
-                "capNs": 15475430494,
-                "optimisticP90Ns": 0
-              }
-            ],
-            "maximumAdditionalCrossings": 10143,
-            "minimumCapForTargetNs": 706054768
-          },
-          "baselineAtOrBelowTarget": 82129,
-          "baselineP90Ns": 8816054768,
-          "joinedLongCacheRichCohort": {
-            "caps": [
-              {
-                "additionalCrossings": 49,
-                "capNs": 48171105,
-                "optimisticP90Ns": 8784670667
-              },
-              {
-                "additionalCrossings": 248,
-                "capNs": 250000000,
-                "optimisticP90Ns": 8649865740
-              },
-              {
-                "additionalCrossings": 481,
-                "capNs": 500000000,
-                "optimisticP90Ns": 8472642488
-              },
-              {
-                "additionalCrossings": 890,
-                "capNs": 1000000000,
-                "optimisticP90Ns": 8138267542
-              },
-              {
-                "additionalCrossings": 1652,
-                "capNs": 2000000000,
-                "optimisticP90Ns": 7489927346
-              },
-              {
-                "additionalCrossings": 3058,
-                "capNs": 5000000000,
-                "optimisticP90Ns": 6174047843
-              },
-              {
-                "additionalCrossings": 5157,
-                "capNs": 15475430494,
-                "optimisticP90Ns": 4574459728
-              }
-            ],
-            "maximumAdditionalCrossings": 7258,
-            "minimumCapForTargetNs": 1034408590
-          },
-          "offers": 92272,
-          "selectedCommonCaptureWindow": {
-            "caps": [
-              {
-                "additionalCrossings": 10,
-                "capNs": 48171105,
-                "optimisticP90Ns": 8809028255
-              },
-              {
-                "additionalCrossings": 47,
-                "capNs": 250000000,
-                "optimisticP90Ns": 8779005291
-              },
-              {
-                "additionalCrossings": 86,
-                "capNs": 500000000,
-                "optimisticP90Ns": 8748464759
-              },
-              {
-                "additionalCrossings": 161,
-                "capNs": 1000000000,
-                "optimisticP90Ns": 8690489180
-              },
-              {
-                "additionalCrossings": 289,
-                "capNs": 2000000000,
-                "optimisticP90Ns": 8584959388
-              },
-              {
-                "additionalCrossings": 489,
-                "capNs": 5000000000,
-                "optimisticP90Ns": 8441094412
-              },
-              {
-                "additionalCrossings": 824,
-                "capNs": 15475430494,
-                "optimisticP90Ns": 8183542495
-              }
-            ],
-            "maximumAdditionalCrossings": 1380,
-            "minimumCapForTargetNs": 17655895478
-          },
-          "targetNs": 8110000000
-        }
-      },
-      "reason": "serving_advance_screen_checked",
-      "reward": null,
-      "schemaVersion": 1,
-      "status": "accepted"
-    },
-    "minimumCapForAnyCommonWindowNs": 15475430494,
-    "nativeComponentContrastNs": 48171105,
-    "nativeComponentJobId": "275131",
-    "nativeComponentReceiptSha256": "5549caf0283c916b4c72f4f190c9a0dad1c104c5b87ad1ab5bb918631150afa6",
-    "reselectedCommonWindows": [
-      {
-        "capNs": 48171105,
-        "offers": 17,
-        "startRelativeToMeasuredNs": 391800179328
-      },
-      {
-        "capNs": 250000000,
-        "offers": 54,
-        "startRelativeToMeasuredNs": 362330897304
-      },
-      {
-        "capNs": 500000000,
-        "offers": 105,
-        "startRelativeToMeasuredNs": 400978903362
-      },
-      {
-        "capNs": 1000000000,
-        "offers": 200,
-        "startRelativeToMeasuredNs": 362330897304
-      },
-      {
-        "capNs": 2000000000,
-        "offers": 333,
-        "startRelativeToMeasuredNs": 362330897304
-      },
-      {
-        "capNs": 5000000000,
-        "offers": 556,
-        "startRelativeToMeasuredNs": 365050222801
-      },
-      {
-        "capNs": 15475430494,
-        "offers": 916,
-        "startRelativeToMeasuredNs": 366267797072
-      }
-    ],
-    "scope": "Archived GB300 direct TTFT sensitivity with arrivals and other work held fixed",
-    "selectedOffsetNs": 300615316540,
-    "windowDurationNs": 180000000000,
-    "independentArchiveReplayMatched": true
-  },
-  "peerPairEligibilityPacketPreparation": {
-    "scope": "source-sealed capture and local SRT rendering with cluster preflight deferred",
-    "archiveJobId": "48819",
-    "archivedSlurmElapsedSeconds": 6474,
-    "armTimeLimit": "02:15:00",
-    "allocation": {
-      "concurrency": 640,
-      "gpus": 48,
-      "nodes": 12
-    },
-    "profileDelaySecs": "300.61531654",
-    "profileDurationSecs": 180,
-    "packetSha256": "9db21ae351a55a4bf1bca5b12f874a65dabeff75895031c91c1292f42be378da",
-    "overlayManifestSha256": "78bd6e51fe398edb05e378e468670e23339dfd879b98157eae6c063506fdbe2f",
-    "srtRevision": "e2b674a7c3b1b0d01cef607fdeff823a06253b58",
-    "renderedArms": {
-      "stock-before": {
-        "configSha256": "1dea00e027c7f88694172a8e3729779169bd2e21e6a7f9ce09aecfca5739489f",
-        "sbatchSha256": "dcaa07ba99fe40b0ad521087f6c4317ac5d4722a116982d4929c6614b8a1157c"
-      },
-      "host-trace": {
-        "configSha256": "83184502170e95ab0e94fee3327c8ab05b3b16cc2ea9f69ebca5239442deda9c",
-        "sbatchSha256": "d639d57fdf76a5744cce39127bfad936d56fb00d4c7fb40a84c0b47bf373c940"
-      },
-      "gpu-profile": {
-        "configSha256": "5efba2914c60c955b32bf15bc57c60d107aca5f21e7f51c09a8e4461ea9a0470",
-        "sbatchSha256": "08c7c1f161c707f9f8ac16ca7687590ed385a4990a39776adb60c8366521c325"
-      },
-      "stock-after": {
-        "configSha256": "1dea00e027c7f88694172a8e3729779169bd2e21e6a7f9ce09aecfca5739489f",
-        "sbatchSha256": "ba6f0517eef7070e1e4e5befbf0163c60566196b3ed30be6db242ecf1805b73e"
-      }
-    },
-    "nativeServingCaptures": 0
   }
 }

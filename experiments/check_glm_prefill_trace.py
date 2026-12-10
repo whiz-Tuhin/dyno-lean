@@ -89,6 +89,7 @@ def workspace_samples(windows, rpc, expected_requests, attempts=None):
 def join(events, expected_requests=None, *, marker_identities=None, workspace_rows=None,
          attempts=None, linked_rows=None, device_anchors=None):
     sequence_by_process = defaultdict(set)
+    rank_clocks = {}
     rpc = defaultdict(list)
     rank_requests = defaultdict(lambda: defaultdict(list))
     windows = defaultdict(lambda: defaultdict(list))
@@ -100,6 +101,11 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
                 or row["sequence"] < 1 or row["sequence"] in sequence_by_process[process]):
             raise ValueError("invalid prefill recorder identity or duplicate sequence")
         sequence_by_process[process].add(row["sequence"])
+        if "prefillMonotonicClock" in row:
+            clock = row["prefillMonotonicClock"]
+            if row["sequence"] != 1 or (clock is not None and (not isinstance(clock, str) or not clock)):
+                raise ValueError("invalid monotonic clock identity in prefill recorder")
+            rank_clocks[process] = clock
         event = row["event"]
         event_counts[event] += 1
         if event == "rpc":
@@ -121,7 +127,7 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
     seen_requests = set()
     reasons = Counter()
     profiled_markers = set()
-    for (scope, host, _, _, rank, _), group in rank_requests.items():
+    for (scope, host, pid, epoch, rank, _), group in rank_requests.items():
         # Batches can include requests that use only local cache or compute their entire prefix.
         if "poolLoad" not in group:
             continue
@@ -170,6 +176,8 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
                                         "groups": load["peerGroups"]}
         if load.get("leaseDeadlineNs") is not None:
             accepted[-1]["leaseDeadlineNs"] = load["leaseDeadlineNs"]
+        if clock := rank_clocks.get((scope, host, pid, epoch)):
+            accepted[-1]["monotonicClock"] = clock
         if marker and device_anchors is not None and forward.get("markerPushedNs") is not None:
             anchor = (host, forward["pid"], forward["threadId"], forward["timestampNs"], forward["markerPushedNs"])
             if device_anchors.setdefault(marker, anchor) != anchor:

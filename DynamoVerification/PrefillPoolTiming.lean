@@ -116,6 +116,7 @@ structure AnchoredGpuIssue where
 
 structure Row where
   rank : Option Nat := none
+  monotonicClock : Option String := none
   queuedNs : Nat
   dequeuedNs : Nat
   slotReadyNs : Nat

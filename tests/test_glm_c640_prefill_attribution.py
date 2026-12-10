@@ -25,7 +25,7 @@ from experiments.glm_nsys_prefill import PREFIX, Timeline, collect_by_marker, ra
 from experiments.glm_phase_profile_control import checked_window, seconds_ns
 from experiments.qualify_glm_kv_reader import MARKER as GRAPH_FIXTURE_MARKER, SYMBOL as GRAPH_FIXTURE_SYMBOL
 from experiments.qualify_glm_kv_reader import qualify as qualify_kv_reader, write_reader_fixture
-from experiments.qualify_glm_c640_transfer_replay import simulated_ranks
+from experiments.qualify_glm_c640_transfer_replay import clock_controls, simulated_ranks
 from experiments.qualify_glm_nsys_prefill import write_fixture
 from experiments.stage_glm_prefill_trace import MOVER
 
@@ -42,6 +42,7 @@ def sample_events(trace_id, span_id="f" * 16):
         process = {**common, "pid": rank + 70, "rank": rank}
         request = {"nativeId": 33, "clientId": 91}
         yield {**process, "sequence": 1, "event": "poolLoad", "nativeId": 33, "failed": False, "bytes": 8,
+               "prefillMonotonicClock": f"{HOST}/fixture-boot/time:[42]",
                "queuedNs": 5, "dequeuedNs": 7, "slotReadyNs": 12, "readFinishedNs": 32, "timestampNs": 33,
                "localPeer": 0, "peerGroups": [{"peer": 1, "tier": "gpu", "bytes": 4, "startNs": 12, "endNs": 20},
                                              {"peer": 2, "tier": "gpu", "bytes": 4, "startNs": 20, "endNs": 32}]}
@@ -516,6 +517,20 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(partial["additionalCrossingsPossible"], 1)
         self.assertEqual(partial["offersWithCompleteHostPairEvidence"], 0)
         self.assertEqual(partial["offersWithUnobservedHostAllowance"], 2)
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_clock_shift_cannot_be_scored_as_prefill_progress(self):
+        ms = 1_000_000
+        offer = {"clientTtftNs": 105 * ms,
+                 "stages": {"serverTtftNs": 105 * ms, "prefillGenerateNs": 60 * ms,
+                            "decodeGenerateNs": 12 * ms, "decodeAdmissionNs": 2 * ms},
+                 "reportedPrompt": {"tokens": 65536, "cacheReadTokens": 32768}}
+        payload = {"schemaVersion": 1, "kind": "serving-trace-tail",
+                   "rows": [offer, {"clientTtftNs": 80 * ms}],
+                   "p90TargetNs": 100 * ms, "hostPeerOverlapTargetNs": 100 * ms}
+        cases = clock_controls(payload, offer, LEAN)["cases"]
+        self.assertEqual(cases["shiftMislabeledAsSameClock"]["coveredP90Ns"], 97 * ms)
+        self.assertEqual(cases["shiftWithDifferentClock"]["coveredP90Ns"], 105 * ms)
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_p90_target_respects_the_staged_candidates_pairing_constraints(self):

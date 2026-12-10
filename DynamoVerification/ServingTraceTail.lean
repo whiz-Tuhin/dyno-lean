@@ -560,10 +560,15 @@ private structure TransferReplay where
   attestedReaders : Bool
   readerDependency : Option (Nat × Nat)
 
+private def sharedRankClock (ranks : List PrefillPoolTiming.Row) : Bool :=
+  ranks.head?.any fun first => first.monotonicClock.any fun clock =>
+    !clock.isEmpty && ranks.all (·.monotonicClock == some clock)
+
 private def transferReplay (ranks : List PrefillPoolTiming.Row)
     (rankAdvance : PrefillPoolTiming.Row → Option Nat := PrefillPoolTiming.Row.observedRemoteOverlap) :
     Option TransferReplay := do
-  if !(ranks.any fun rank => rank.peerReads.any (fun reads => reads.groups.any (·.observedTransfers.isSome))) then
+  if !sharedRankClock ranks ||
+      !(ranks.any fun rank => rank.peerReads.any (fun reads => reads.groups.any (·.observedTransfers.isSome))) then
     none
   else
     let earlierPolls ← ranks.mapM fun rank => do
@@ -858,6 +863,7 @@ private def summarizeTransferReplay (rows : List Row) (tailCut : Nat) : List (St
 private def summarizeNative (rows : List Row) : List (String × Json) := Id.run do
   let observed := rows.filterMap (·.prefillNative)
   if observed.isEmpty then return []
+  let sharedClockRows := observed.filter sharedRankClock
   let maxRank (ranks : List PrefillPoolTiming.Row) (interval : PrefillPoolTiming.Row → Nat) :=
     (ranks.map interval).foldl max 0
   let dist (interval : PrefillPoolTiming.Row → Nat) :=
@@ -866,10 +872,10 @@ private def summarizeNative (rows : List Row) : List (String × Json) := Id.run 
     p90 (rows.map fun row => row.clientTtftNs - (row.prefillNative.map advance).getD 0)
   let readyWait (rank : PrefillPoolTiming.Row) := rank.forwardNs - rank.polledNs
   let earlierPoll (rank : PrefillPoolTiming.Row) := rank.polledNs - rank.peerOverlapBound
-  let advanceLatestPoll (ranks : List PrefillPoolTiming.Row) :=
+  let latestPollAdvance (ranks : List PrefillPoolTiming.Row) :=
     maxRank ranks (·.polledNs) - maxRank ranks earlierPoll
   let checkedStreamWork (ranks : List PrefillPoolTiming.Row) :=
-    ranks.all (·.gpuIssue.isSome) && ranks.any (·.sameStreamFloor.isSome)
+    sharedRankClock ranks && ranks.all (·.gpuIssue.isSome) && ranks.any (·.sameStreamFloor.isSome)
   let afterStreamFloor (ranks : List PrefillPoolTiming.Row) :=
     let floor := maxRank ranks (fun rank => rank.sameStreamFloor.getD 0)
     max (maxRank ranks (·.polledNs)) floor - max (maxRank ranks earlierPoll) floor
@@ -877,7 +883,7 @@ private def summarizeNative (rows : List Row) : List (String × Json) := Id.run 
   let streamDetails := if streamRows.isEmpty then [] else
     [("offersWithObservedSameStreamWork", toJson streamRows.length),
      ("offersWithAllModeledPollSavingsHiddenBySameStreamWork", toJson (streamRows.countP fun ranks =>
-       advanceLatestPoll ranks > 0 && afterStreamFloor ranks == 0)),
+       latestPollAdvance ranks > 0 && afterStreamFloor ranks == 0)),
      ("advanceAfterObservedSameStreamWorkNs", DecodeWaitAudit.distribution (streamRows.map afterStreamFloor)),
      ("p90ApplyingIdealOverlapAfterSameStreamWorkNs", toJson (replay fun ranks =>
        if checkedStreamWork ranks then afterStreamFloor ranks else 0))]
@@ -894,6 +900,8 @@ private def summarizeNative (rows : List Row) : List (String × Json) := Id.run 
   return [("nativePrefill", Json.mkObj ([
     ("offersWithAllFourRanks", toJson observed.length),
     ("offersWithoutAllFourRanks", toJson (rows.length - observed.length)),
+    ("offersWithOneSharedRankClock", toJson sharedClockRows.length),
+    ("offersWithUnboundRankClocks", toJson (observed.length - sharedClockRows.length)),
     ("offersAtOrAboveClientP90", toJson tail.length),
     ("tailOffersWithAllFourRanks", toJson (tail.countP (·.prefillNative.isSome))),
     ("tailOffersWithObservedSameStreamWork", toJson (tail.countP fun row => row.prefillNative.any checkedStreamWork)),
@@ -901,8 +909,9 @@ private def summarizeNative (rows : List Row) : List (String × Json) := Id.run 
     ("maxRankSlotFenceNs", dist (fun rank => rank.slotReadyNs - rank.dequeuedNs)),
     ("maxRankHostReadyToForwardNs", dist readyWait),
     ("maxRankIdealPeerOverlapNs", dist PrefillPoolTiming.Row.peerOverlapBound),
-    ("latestPollAdvanceWithIdealPeerOverlapNs", DecodeWaitAudit.distribution (observed.map advanceLatestPoll)),
-    ("p90ApplyingIdealPeerOverlapToLatestPollNs", toJson (replay advanceLatestPoll)),
+    ("latestPollAdvanceWithIdealPeerOverlapNs", DecodeWaitAudit.distribution (sharedClockRows.map latestPollAdvance)),
+    ("p90ApplyingIdealPeerOverlapToLatestPollNs", toJson (replay fun ranks =>
+      if sharedRankClock ranks then latestPollAdvance ranks else 0)),
     ("p90RemovingObservedHostReadyToForwardNs", toJson (replay (maxRank · readyWait)))] ++ deviceDetails ++ streamDetails ++
       PrefillPoolTiming.summarizeTransferWindows observed.flatten ++ summarizeTransferReplay rows tailCut))]
 

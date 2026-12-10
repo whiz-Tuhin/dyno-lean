@@ -22,13 +22,14 @@ def simulated_ranks(schedule_ms, *, single_descriptor=False):
 
     first_peer = ([transfer(12, 13, 20, 4096)] if single_descriptor else
                   [transfer(12, 13, 19, 2048), transfer(14, 15, 20, 2048)])
-    return [{"rank": rank, "queuedNs": 5 * MILLISECOND, "dequeuedNs": 7 * MILLISECOND,
+    return [{"rank": rank, "monotonicClock": "fixture-host/fixture-boot/time:[42]",
+             "queuedNs": 5 * MILLISECOND, "dequeuedNs": 7 * MILLISECOND,
              "slotReadyNs": 12 * MILLISECOND, "readFinishedNs": 32 * MILLISECOND, "publishedNs": 33 * MILLISECOND,
              "leaseDeadlineNs": 100 * MILLISECOND,
              "polledNs": 35 * MILLISECOND, "scheduledNs": schedule_ms * MILLISECOND, "forwardNs": 42 * MILLISECOND,
              "peerReads": {"localPeer": 0, "bytes": 8192, "groups": [
                  {"peer": 1, "tier": "gpu", "bytes": 4096, "startNs": 12 * MILLISECOND, "endNs": 20 * MILLISECOND,
-                  "observedTransfers": first_peer, "nextPairEligible": single_descriptor},
+                  "observedTransfers": [window.copy() for window in first_peer], "nextPairEligible": single_descriptor},
                  {"peer": 2, "tier": "gpu", "bytes": 4096, "startNs": 20 * MILLISECOND, "endNs": 32 * MILLISECOND,
                   "observedTransfers": [transfer(22, 23, 30, 4096)], "nextPairEligible": False}]},
              "gpuIssue": {"markerPushedNs": 44 * MILLISECOND, "profiler": {
@@ -37,6 +38,52 @@ def simulated_ranks(schedule_ms, *, single_descriptor=False):
                  "kernelStartNs": 1005 * MILLISECOND, "kernelEndNs": 1012 * MILLISECOND,
                  "graphLaunch": False, "kvReader": {"symbol": "fixture_reader"}, "sameStreamPredecessor": {
                      "startNs": 900 * MILLISECOND, "endNs": 978 * MILLISECOND}}}} for rank in range(4)]
+
+
+def clock_controls(payload, selected, lean):
+    def score():
+        details = audit.check(lean, payload, "accepted")["details"]
+        native = details["nativePrefill"]
+        decision = details["peerOverlapP90Decision"]
+        return {"sharedClockOffers": native["offersWithOneSharedRankClock"],
+                "unboundClockOffers": native["offersWithUnboundRankClocks"],
+                "offersWithReaderReplay": decision["coveredEligibleOffers"],
+                "coveredP90Ns": decision["coveredConservativeP90Ns"],
+                "hostPairEvidenceOffers": details["hostPeerOverlapCeiling"]["offersWithCompleteHostPairEvidence"]}
+
+    ranks = simulated_ranks(20, single_descriptor=True)
+    ranks[-1]["peerReads"]["groups"][0]["nextPairEligible"] = False
+    ranks[-1]["peerReads"]["groups"][1].update(peer=1, tier="host")
+    selected["prefillNative"] = ranks
+    common_clock = score()
+    shifted_rank = ranks[0]
+    offset = 20 * MILLISECOND
+    for key in shifted_rank:
+        if key.endswith("Ns"):
+            shifted_rank[key] += offset
+    shifted_rank["gpuIssue"]["markerPushedNs"] += offset
+    for group in shifted_rank["peerReads"]["groups"]:
+        group["startNs"] += offset
+        group["endNs"] += offset
+        for window in group["observedTransfers"]:
+            for key in window:
+                if key.endswith("Ns"):
+                    window[key] += offset
+    aliased_clock = score()
+    shifted_rank["monotonicClock"] = "fixture-host/fixture-boot/time:[43]"
+    mixed_clock = score()
+    del shifted_rank["monotonicClock"]
+    missing_clock = score()
+    cases = {"sameClockWithUnchangedLimitingRank": common_clock, "shiftMislabeledAsSameClock": aliased_clock,
+             "shiftWithDifferentClock": mixed_clock, "shiftWithMissingClock": missing_clock}
+    if (common_clock["coveredP90Ns"] != selected["clientTtftNs"]
+            or aliased_clock["coveredP90Ns"] >= common_clock["coveredP90Ns"]
+            or any(case["offersWithReaderReplay"] != 0 or case["unboundClockOffers"] != 1
+                   or case["coveredP90Ns"] != common_clock["coveredP90Ns"]
+                   for case in (mixed_clock, missing_clock))
+            or any(case["hostPairEvidenceOffers"] != 1 for case in cases.values())):
+        raise ValueError("the four-rank replay scored an unbound clock or lost a local transfer duration")
+    return {"rankOffsetNs": offset, "cases": cases}
 
 
 def qualify(archive, lean):
@@ -107,7 +154,8 @@ def qualify(archive, lean):
             "archivedJobId": reference["archivedJobId"], "archivedProfiledRequests": len(outcomes),
             "archivedWarmups": phases["warmup"], "archiveAttemptBindings": coverage["joined"],
             "selectedPrompt": selected["reportedPrompt"], "archivedFirstTokenP90Ns": baseline,
-            "archivedInputSha256": digests, "checkedNativeGlmGpuCaptures": 0, "controls": cases}
+            "archivedInputSha256": digests, "checkedNativeGlmGpuCaptures": 0, "controls": cases,
+            "clockControls": clock_controls(payload, selected, lean)}
 
 
 if __name__ == "__main__":

@@ -82,6 +82,8 @@ def emit(event, **fields):
         _rows += 1
         row = {"schemaVersion": 1, "event": event, "scope": SCOPE, "hostname": _host,
                "pid": _pid, "processEpoch": _epoch, "sequence": _rows, **fields}
+        if ENABLED and _rows == 1:
+            row["prefillMonotonicClock"] = _clock_scope()
     logger.info(MARKER + json.dumps(row, separators=(",", ":")))
 
 
@@ -92,8 +94,6 @@ def rpc(request_id, client_id, trace_headers):
 
 
 def _clock_scope():
-    if not FIRST_TOKEN:
-        return None
     try:
         boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
         return f"{_host}/{boot}/{os.readlink('/proc/self/ns/time')}"
@@ -101,7 +101,7 @@ def _clock_scope():
         return None
 
 
-FIRST_TOKEN_CLOCK = _clock_scope()
+FIRST_TOKEN_CLOCK = _clock_scope() if FIRST_TOKEN else None
 
 
 def first_token_context_result(client_id, params):
