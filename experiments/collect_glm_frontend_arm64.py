@@ -14,11 +14,11 @@ from tarfile import TarError, open as open_tar
 from .campaign_loop import DEFAULT_STATE, now, write_json
 from .collect_scala_rubin_copy import TERMINAL_FAILURES, ssh_command
 from .glm_rubin_handoff_load import (
-    EARLY_RECEIVE_ARMS, IDLE_BATCH_ARMS, ORDERS, PROMPTS, WARMUP_ORDERS, verify as verify_handoff_load,
+    EARLY_RECEIVE_ARMS, IDLE_BATCH_ARMS, ORDERS, PADDING_ELISION_ARMS, PROMPTS, WARMUP_ORDERS, verify as verify_handoff_load,
     verify_early_receive, verify_idle_batch,
 )
 from .glm_rubin_model_token_smoke import ARMS as MODEL_ARMS, PAIR_KIND, SIDECAR_ARMS, TRACE_FILES
-from .glm_rubin_padding_trace import verify_padding_trace
+from .glm_rubin_padding_trace import verify_padding_elision, verify_padding_trace
 from .qualify_glm_c640_frontend_wire import CASES
 
 
@@ -31,10 +31,12 @@ HANDOFF_PHASES_TRACKER = "glm-rubin-handoff-phases"
 IDLE_BATCH_TRACKER = "glm-rubin-idle-batch"
 EARLY_RECEIVE_TRACKER = "glm-rubin-early-receive"
 PADDING_TRACKER = "glm-rubin-padding-trace"
+PADDING_ELISION_TRACKER = "glm-rubin-padding-elision"
 HANDOFF_TRACKERS = (HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER, HANDOFF_PHASES_TRACKER, IDLE_BATCH_TRACKER,
-                    EARLY_RECEIVE_TRACKER, PADDING_TRACKER)
+                    EARLY_RECEIVE_TRACKER, PADDING_TRACKER, PADDING_ELISION_TRACKER)
 ACCOUNT = "coreai_mlperf_inference"
 PADDING_ACCOUNT = "coreai_comparch_aarwlt"
+PADDING_ELISION_ACCOUNT = "coreai_comparch_inferencex"
 IMAGE = ("nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@"
          "sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4")
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +57,11 @@ def capture_files(job, model):
                         for prompt in range(len(PROMPTS))) if job.get("receiveStages") else ()
         if job.get("idleBatchTrial") or job.get("earlyReceiveTrial"):
             arms = EARLY_RECEIVE_ARMS if job.get("earlyReceiveTrial") else IDLE_BATCH_ARMS
+        elif job.get("paddingElisionTrial"):
+            arms = PADDING_ELISION_ARMS
+        else:
+            arms = ()
+        if arms:
             return (*MODEL_ATTESTATIONS, *TRACE_FILES,
                     *(f"{arm}-{name}" for arm in arms for name in (*measured, *warmups)))
         return (*MODEL_ATTESTATIONS, *TRACE_FILES, *measured, *warmups)
@@ -126,6 +133,8 @@ def verify_completed_capture(local, name, job):
         return verify_early_receive(local, job["sidecarSha256"], lean)
     if name == PADDING_TRACKER:
         return verify_padding_trace(local, job["sidecarSha256"], lean)
+    if name == PADDING_ELISION_TRACKER:
+        return verify_padding_elision(local, job["sidecarSha256"], lean)
     if name in HANDOFF_TRACKERS:
         return verify_handoff_load(local, job["sidecarSha256"], lean, receive_stages=bool(job.get("receiveStages")),
                                    require_local_ready=bool(job.get("requireLocalReady")),
@@ -162,21 +171,25 @@ def collect_locked(state, tracker, name, *, retry_check=False):
     idle_batch = name == IDLE_BATCH_TRACKER
     early_receive = name == EARLY_RECEIVE_TRACKER
     padding_trace = name == PADDING_TRACKER
+    padding_elision = name == PADDING_ELISION_TRACKER
     handoff_phases = name == HANDOFF_PHASES_TRACKER
     experiment = {TRACKER: "frontend-wire", MODEL_TRACKER: "model-token", PAIR_TRACKER: "model-token-pair",
                   HANDOFF_LOAD_TRACKER: "handoff-load", HANDOFF_STAGES_TRACKER: "handoff-stages",
                   HANDOFF_PHASES_TRACKER: "handoff-phases", IDLE_BATCH_TRACKER: "idle-batch",
-                  EARLY_RECEIVE_TRACKER: "early-receive", PADDING_TRACKER: "padding-trace"}[name]
-    expected_account = PADDING_ACCOUNT if padding_trace else ACCOUNT
+                  EARLY_RECEIVE_TRACKER: "early-receive", PADDING_TRACKER: "padding-trace",
+                  PADDING_ELISION_TRACKER: "padding-elision"}[name]
+    expected_account = {PADDING_TRACKER: PADDING_ACCOUNT,
+                        PADDING_ELISION_TRACKER: PADDING_ELISION_ACCOUNT}.get(name, ACCOUNT)
     remote = f"/lustre/fsw/{expected_account}/tkhare/research/dyno-lean-glm-{experiment}-{digest[:12]}"
     identity = (job["cluster"], job["account"], job["partition"], job["remoteStage"], job["image"])
     if (identity != ("rhea", expected_account, "backfill", remote, IMAGE) or
             not re.fullmatch(r"[0-9]+", identifier) or not re.fullmatch(r"[0-9a-f]{64}", digest)
             or paired != bool(job.get("sidecarPair"))
             or (handoff and name != HANDOFF_LOAD_TRACKER) != bool(job.get("receiveStages"))
-            or ((handoff_phases or padding_trace) and not job.get("requireLocalReady"))
+            or ((handoff_phases or padding_trace or padding_elision) and not job.get("requireLocalReady"))
             or idle_batch != bool(job.get("idleBatchTrial"))
             or early_receive != bool(job.get("earlyReceiveTrial"))
+            or padding_elision != bool(job.get("paddingElisionTrial"))
             or handoff != bool(re.fullmatch(r"[0-9a-f]{64}", job.get("sidecarSha256", "")))):
         raise ValueError("unexpected ARM64 frontend job identity")
     listing = subprocess.check_output([*ssh_command(),

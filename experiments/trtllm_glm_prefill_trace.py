@@ -26,6 +26,7 @@ RECEIVE_STAGES = FIRST_TOKEN and os.environ.get("DYNO_LEAN_GLM_RECEIVE_STAGES") 
 HANDOFF_PHASES = RECEIVE_STAGES and os.environ.get("DYNO_LEAN_GLM_HANDOFF_PHASES") == "1"
 EARLY_RECEIVE_MODE = os.environ.get("DYNO_LEAN_GLM_EARLY_RECEIVE_MODE") if HANDOFF_PHASES else None
 PADDING_TRACE = HANDOFF_PHASES and os.environ.get("DYNO_LEAN_GLM_PADDING_TRACE") == "1"
+PADDING_ELISION_MODE = os.environ.get("DYNO_LEAN_GLM_PADDING_ELISION_MODE") if PADDING_TRACE else None
 IDLE_BATCH_MODE = os.environ.get("DYNO_LEAN_GLM_IDLE_BATCH_MODE") if RECEIVE_STAGES else None
 if not 1 <= STRIDE <= 256 or not 1 <= FIRST_TOKEN_STRIDE <= 256:
     raise ValueError("GLM trace sample strides must be between 1 and 256")
@@ -148,6 +149,27 @@ def padding_forward_end(executor):
     emit("adpForwardPassEnd", iteration=executor.iter_counter, rank=executor.dist.rank,
          world=executor.dist.world_size, clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns())
 
+
+def padding_elision_arm():
+    arm, separator, block = Path(PADDING_ELISION_MODE).read_text().strip().partition(":")
+    if block == "primer" and arm == "stock":
+        return 0
+    prefix, marker, index = block.rpartition("b")
+    if (not separator or arm not in ("stock", "skip") or not marker or index not in "01234567"
+            or len(index) != 1 or prefix not in (f"{arm}-", f"{arm}-warm-")):
+        raise ValueError("invalid padding elision trial arm")
+    return 4 * (int(index) + 1) + 2 * prefix.endswith("warm-") + int(arm == "skip")
+
+
+def padding_elision_vote(executor, batch, requests, pending, arm, skip):
+    emit("adpElisionVote", iteration=executor.iter_counter, rank=executor.dist.rank,
+         world=executor.dist.world_size, clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns(), arm=arm, skipped=skip,
+         state=dict(rows=len(requests), realRows=sum(not request.is_attention_dp_dummy for request in requests),
+                    encoderRows=len(batch.encoder_requests), hasPendingDummy=pending is not None,
+                    scheduledPendingDummy=any(req is pending for req in requests),
+                    pendingGeneration=any(req is pending for req in batch.generation_requests),
+                    preparedDummy=getattr(pending, 'py_seq_slot', None) is not None,
+                    previousBatch=executor.previous_batch is not None))
 
 def idle_batch_policy(items):
     if not (IDLE_BATCH_MODE and items and all(item.is_normal_request for item in items)):

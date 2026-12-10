@@ -203,7 +203,7 @@ def hardware_in_flight(state: Path) -> dict:
                  "kvcr-journal-arm64", "kvcr-serving-arm64-preflight", "kvcr-engine-calibration", "vera-rubin-agentx-primer-budget",
                  "glm-rubin-model-token-smoke", "glm-rubin-model-token-pair", "glm-rubin-handoff-load",
                  "glm-rubin-handoff-stages", "glm-rubin-handoff-phases", "glm-rubin-idle-batch", "glm-rubin-early-receive",
-                 "glm-rubin-padding-trace", "glm-openengine-arm64",
+                 "glm-rubin-padding-trace", "glm-rubin-padding-elision", "glm-openengine-arm64",
                  SCALA_K3_RESIDENCY):
         groups[name] = [name]
     groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
@@ -441,7 +441,7 @@ def review_inputs(state: Path) -> list[Path]:
                     "glm-openengine-arm64-*.json", "glm-rubin-model-token-pair-*.json", "glm-rubin-handoff-load-*.json",
                     "glm-rubin-handoff-stages-*.json",
                     "glm-rubin-handoff-phases-*.json", "glm-rubin-idle-batch-*.json", "glm-rubin-early-receive-*.json",
-                    "glm-rubin-padding-trace-*.json",
+                    "glm-rubin-padding-trace-*.json", "glm-rubin-padding-elision-*.json",
                     "gb300-cohort-readiness-step-audit-*.json", "gb300-cohort-wait-headroom-*.json", "kvcr-journal-arm64-*.json",
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
@@ -480,6 +480,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / "glm-rubin-idle-batch").glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "glm-rubin-handoff-phases").glob("*/result.json"))[-2:])
     hardware.extend(sorted((state / "glm-rubin-early-receive").glob("*/result.json"))[-2:])
+    hardware.extend(sorted((state / "glm-rubin-padding-elision").glob("*/result.json"))[-2:])
     hardware.extend(sorted((state / "glm-rubin-padding-trace").glob("*/result.json"))[-2:])
     for track in GLM_HANDOFF_TRACKERS:
         job = campaign_loop.campaign_serving.read(state / f"{track}.json")
@@ -650,6 +651,11 @@ def receipt_summary(path: Path) -> dict:
                 summary["beforePostMediansNs"] = phases
     if record.get("kind") in ("glm-rubin-idle-batch", "glm-rubin-early-receive"):
         summary.update(scope=record["scope"], verdict=record["status"], criteria=record["criteria"], pairs=record["pairs"])
+    if record.get("kind") == "glm-rubin-padding-elision":
+        summary.update(scope=record["scope"], verdict=record["status"], criteria=record["criteria"],
+                       leanVerdict=record.get("leanVerdict"), pairs=[
+                           {"load": pair["load"], **{arm: pair[arm]["firstTokenP90Ns"] for arm in ("stock", "skip")}}
+                           for pair in record["pairs"]])
     if record.get("kind") == "glm-rubin-padding-trace":
         summary.update(scope=record["scope"], status=record["status"],
                        paddingMedianOverlapNs=record.get("paddingMedianOverlapNs"),

@@ -47,6 +47,7 @@ from .collect_glm_rubin_base import (
 from .collect_glm_frontend_arm64 import (
     EARLY_RECEIVE_TRACKER as GLM_RUBIN_EARLY_RECEIVE,
     PADDING_TRACKER as GLM_RUBIN_PADDING,
+    PADDING_ELISION_TRACKER as GLM_RUBIN_PADDING_ELISION,
     HANDOFF_LOAD_TRACKER as GLM_RUBIN_HANDOFF_LOAD, HANDOFF_STAGES_TRACKER as GLM_RUBIN_HANDOFF_STAGES,
     HANDOFF_PHASES_TRACKER as GLM_RUBIN_HANDOFF_PHASES,
     IDLE_BATCH_TRACKER as GLM_RUBIN_IDLE_BATCH,
@@ -165,6 +166,7 @@ def glm_rubin_handoff_rows(state: Path) -> list[dict]:
     experiments = (
         (GLM_RUBIN_EARLY_RECEIVE, "Rhea GLM ready-only receive before forward", "stock and ready-only KV receive before forward"),
         (GLM_RUBIN_PADDING, "Rhea GLM padding-only forward timing", "stock decode trace from both attention-DP ranks"),
+        (GLM_RUBIN_PADDING_ELISION, "Rhea GLM padding-only forward skip", "stock and rank-checked padding skip"),
     )
     for name, title, description in experiments:
         if not (job := cluster_job(state, f"{name}.json")):
@@ -217,6 +219,14 @@ def glm_rubin_handoff_rows(state: Path) -> list[dict]:
                            paddingMedianOverlapNs=medians)
                 row["status"] += (f" · {detail['paddingOnlyPasses']}/{detail['matchedForwardPasses']} recorded passes had only padding"
                                   f" · median overlap with burst intake {medians['burst'] / 1e6:.1f} ms")
+            if name == GLM_RUBIN_PADDING_ELISION and (pairs := receipt["pairs"]):
+                detail = receipt["leanVerdict"]["details"]
+                gains = [(pair["stock"]["firstTokenP90Ns"] - pair["skip"]["firstTokenP90Ns"]) / 1e6
+                         for pair in pairs if pair["load"] == "burst"]
+                row.update(comparison=pairs, checkedPairs=detail["passingPairs"], criteria=receipt["criteria"])
+                row["status"] += (f" · {detail['passingPairs']}/{len(pairs)} pairs passed"
+                                  f" · {sum(detail['skippedPassesDuringIntake'])} checked skips during intake"
+                                  f" · burst first-token p90 savings {min(gains):+.1f} to {max(gains):+.1f} ms")
     return rows
 
 
@@ -3824,6 +3834,8 @@ def main() -> None:
             collectors += (("GLM ready-only receives before forward", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_EARLY_RECEIVE)),)
         if (args.state / f"{GLM_RUBIN_PADDING}.json").is_file():
             collectors += (("GLM stock padding-forward trace", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_PADDING)),)
+        if (args.state / f"{GLM_RUBIN_PADDING_ELISION}.json").is_file():
+            collectors += (("GLM matched padding-forward skip", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_PADDING_ELISION)),)
         if (args.state / f"{GLM_RUBIN_IDLE_BATCH}.json").is_file():
             collectors += (("GLM idle intake batching", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_IDLE_BATCH)),)
         if (args.state / f"{GLM_OPENENGINE_ARM64}.json").is_file():

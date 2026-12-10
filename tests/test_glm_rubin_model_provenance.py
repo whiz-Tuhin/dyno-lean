@@ -14,9 +14,9 @@ from experiments.check_glm_first_token_tap import LEAN, check_local_release_ceil
 from experiments.check_glm_prefill_trace import MARKER
 from experiments.collect_glm_openengine_arm64 import ACCOUNT, IMAGE, TRACKER, collect_locked
 from experiments import collect_glm_frontend_arm64 as frontend_collect
-from experiments.glm_rubin_handoff_load import EARLY_RECEIVE_ARMS, ORDERS, arm_order, verify_early_receive
+from experiments.glm_rubin_handoff_load import EARLY_RECEIVE_ARMS, ORDERS, PADDING_ELISION_ARMS, arm_order, verify_early_receive
 from experiments.glm_rubin_model_token_smoke import ARMS, PAIR_KIND, TRACE_FILES, launch_commands, native_provenance, qualify_pair
-from experiments.glm_rubin_padding_trace import padding_witness
+from experiments.glm_rubin_padding_trace import padding_witness, trial_votes
 from experiments.prepare_glm_c640_capture import checked_sidecar_pair
 
 
@@ -200,6 +200,51 @@ class ModelProvenanceTest(unittest.TestCase):
         witness["passes"][0]["ranks"].pop()
         self.assertEqual(check(LEAN, witness, "rejected", command="check-glm-adp-padding")["reason"],
                          "invalid_adp_padding_trace")
+
+    def test_padding_elision_rejects_an_unsafe_vote_and_requires_measured_engagement(self):
+        ms = 1_000_000
+        state = {"rows": 1, "realRows": 0, "encoderRows": 0, "hasPendingDummy": True,
+                 "scheduledPendingDummy": True, "pendingGeneration": True, "preparedDummy": False,
+                 "previousBatch": False}
+        pairs, events = [], []
+        for index, load in enumerate(ORDERS):
+            pair = {"load": load, "order": list(arm_order(index, PADDING_ELISION_ARMS))}
+            for arm in PADDING_ELISION_ARMS:
+                skip = arm == "skip"
+                code = 4 * (index + 1) + skip
+                if load == "burst":
+                    for rank in range(2):
+                        who = {"scope": "job", "pid": 10 + rank, "processEpoch": "a", "clock": "node",
+                               "world": 2, "rank": rank, "iteration": code}
+                        events.append({**who, "event": "adpElisionVote", "timestampNs": 15 * ms,
+                                       "arm": code, "skipped": skip, "state": dict(state)})
+                        if not skip:
+                            events.extend([{**who, "event": "adpForwardStart", "timestampNs": 16 * ms,
+                                            "rows": 1, "realRows": 0},
+                                           {**who, "event": "adpForwardPassEnd", "timestampNs": 50 * ms}])
+                pair[arm] = {"clock": "node", "firstTokenP90Ns": (170 if skip else 220) * ms,
+                             "responseP90Ns": 500 * ms,
+                             "intake": [{"offerId": str(i), "clock": "node", "load": load, "receivedNs": 10 * ms,
+                                         "activatedNs": (35 if skip else 80) * ms} for i in range(4)]}
+            pairs.append(pair)
+        votes = trial_votes(events)
+        for index, pair in enumerate(pairs):
+            for arm in PADDING_ELISION_ARMS:
+                pair[arm]["votes"] = votes.get(4 * (index + 1) + (arm == "skip"), [])
+        payload = {"schemaVersion": 1, "kind": "glm-adp-elision-trial", "pairs": pairs}
+        command = "check-glm-adp-elision-trial"
+        verified = check(LEAN, payload, "accepted", command=command)
+        self.assertEqual(verified["details"]["passingPairs"], 8)
+        unsafe = deepcopy(payload)
+        unsafe["pairs"][1]["skip"]["votes"][0]["ranks"][1]["state"]["previousBatch"] = True
+        self.assertEqual(check(LEAN, unsafe, "rejected", command=command)["reason"], "invalid_adp_elision_trial")
+        missing = deepcopy(payload)
+        missing["pairs"][1]["skip"]["votes"][0]["ranks"][0]["timeNs"] = 40 * ms
+        self.assertEqual(check(LEAN, missing, "inconclusive", command=command)["reason"],
+                         "adp_elision_engagement_incomplete")
+        unexpected_forward = next(row for row in events if row["event"] == "adpElisionVote" and row["skipped"])
+        with self.assertRaisesRegex(ValueError, "disagrees with the observed native forward"):
+            trial_votes([*events, {**unexpected_forward, "event": "adpForwardStart"}])
 
     def test_loaded_packet_rejects_a_sidecar_that_differs_from_the_build_receipt(self):
         with TemporaryDirectory() as temporary:

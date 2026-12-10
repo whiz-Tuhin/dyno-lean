@@ -44,6 +44,9 @@ fi
 if [[ $1 == padding-trace ]]; then
   exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output --receive-stages --handoff-phases --padding-trace
 fi
+if [[ $1 == padding-elision ]]; then
+  exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output --padding-elision-trial
+fi
 if [[ $1 == early-receive ]]; then
   exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output --early-receive-trial
 fi

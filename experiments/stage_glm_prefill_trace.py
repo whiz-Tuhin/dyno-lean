@@ -97,6 +97,32 @@ GEN_START = "            self._transceiver.request_and_receive_async(req)"
 PEER_OPEN = "        fetches = self._open_peer_source(req)\n        # Claimed to be transferring"
 BEFORE_FORWARD = "                        self._stage_mark('pre_forward')"
 AFTER_FORWARD_PASS = "                self._stage_mark('tail')"
+QUEUE_GATHER = "            batch_sizes = self.dist.tp_cp_allgather_int64(\n                [scheduled_batch.batch_size])[:, 0]"
+PADDING_VOTE = """            if (dyno_trace.PADDING_ELISION_MODE and self.dist.world_size == 2
+                    and self.dist.pp_size == 1 and self.dist.cp_size == 1
+                    and self._is_kv_manager_v2 and self.kv_connector_manager is None
+                    and not self.disable_overlap_scheduler
+                    and not self.is_warmup and not self.is_benchmark_disagg):
+                requests = scheduled_batch.all_requests()
+                pending = self._pending_adp_dummy_request
+                fresh_dummy_only = (pending is not None and len(requests) == 1
+                                    and requests[0] is pending and pending.is_attention_dp_dummy
+                                    and len(scheduled_batch.generation_requests) == 1
+                                    and getattr(pending, 'py_seq_slot', None) is None
+                                    and not scheduled_batch.encoder_requests and self.previous_batch is None)
+                # Rank zero selects the treatment in the vote all ranks already share.
+                # Arm-file switches between blocks cannot split the forward decision.
+                arm = (dyno_trace.padding_elision_arm() if self.dist.rank == 0 and fresh_dummy_only else 0)
+                votes = self.dist.tp_cp_allgather_int64(
+                    [scheduled_batch.batch_size, int(fresh_dummy_only), arm]).tolist()
+                if votes[0][2] and all(total == 1 and fresh for total, fresh, _ in votes):
+                    skip = bool(votes[0][2] & 1)
+                    dyno_trace.padding_elision_vote(self, scheduled_batch, requests, pending, votes[0][2], skip)
+                    # The normal veto path rolls back growth and the freshly allocated dummy.
+                    if skip:
+                        return False, False
+                return all(total > 0 for total, _, _ in votes), scheduled_batch.batch_size > 0
+"""
 DEFERRED_SIGNATURE = ('    @nvtx_range("start_deferred_gen_receives")\n'
                       '    def start_deferred_gen_receives(self, wait_all: bool = True) -> None:')
 DEFERRED_EMPTY = "        if not self._deferred_gen_receives:\n            return\n        deferred, self._deferred_gen_receives = self._deferred_gen_receives, []"
@@ -347,7 +373,7 @@ def mirror_package(source, destination, replacements):
 
 def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False, first_token=False,
           receive_stages=False, idle_batch_trial=False, handoff_phases=False, early_receive_trial=False,
-          padding_trace=False):
+          padding_trace=False, padding_elision_trial=False):
     source_hashes = dict(SOURCES)
     originals = {name: (source / name).read_bytes() for name in source_hashes}
     patches = dict(PATCHES)
@@ -395,6 +421,10 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
             (AFTER_FORWARD_PASS, "                if dyno_trace.PADDING_TRACE and can_queue:\n"
              "                    dyno_trace.padding_forward_end(self)\n" + AFTER_FORWARD_PASS),
         )
+    if padding_elision_trial:
+        if not padding_trace or idle_batch_trial:
+            raise ValueError("the padding trial needs stock forward observations and its own queue decision")
+        patches[EXECUTOR] += ((QUEUE_GATHER, PADDING_VOTE + QUEUE_GATHER),)
     if idle_batch_trial:
         if not receive_stages:
             raise ValueError("idle batch trials require receive-stage capture")

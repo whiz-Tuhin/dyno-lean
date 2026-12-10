@@ -21,6 +21,7 @@ ORDERS = ("serial", "burst", "burst", "serial", "burst", "serial", "serial", "bu
 WARMUP_ORDERS = ("serial", "burst", "burst", "serial")
 IDLE_BATCH_ARMS = ("stock", "idle4")
 EARLY_RECEIVE_ARMS = ("stock", "early")
+PADDING_ELISION_ARMS = ("stock", "skip")
 FOCAL_OUTPUT = "662ecbbb0b0443e2b0b2d68ca442d819a2a684db437e9d33d53e60763941f880"
 PROMPTS = (
     "Name one primary color.",
@@ -376,6 +377,7 @@ if __name__ == "__main__":
     parser.add_argument("--idle-batch-trial", action="store_true")
     parser.add_argument("--early-receive-trial", action="store_true")
     parser.add_argument("--padding-trace", action="store_true")
+    parser.add_argument("--padding-elision-trial", action="store_true")
     parser.add_argument("--handoff-phases", action="store_true", help="trace activation, admission and fetch handoff")
     args = parser.parse_args()
     if args.handoff_phases and (not args.receive_stages or args.idle_batch_trial or args.early_receive_trial):
@@ -384,8 +386,16 @@ if __name__ == "__main__":
         parser.error("choose one crossover")
     if args.padding_trace and not args.handoff_phases:
         parser.error("the padding observer needs stock handoff phases")
+    if args.padding_elision_trial and (args.padding_trace or args.early_receive_trial or args.idle_batch_trial):
+        parser.error("the padding elision crossover needs its own trace and workload")
     if args.stage:
-        if args.early_receive_trial:
+        if args.padding_elision_trial:
+            flag = args.output / "padding-elision-mode"
+            select_arm(flag, "stock", "primer")
+            run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
+                workload=partial(crossover_workload, arms=PADDING_ELISION_ARMS, flag=flag, group="paddingElisionArms"),
+                receive_stages=True, handoff_phases=True, padding_trace=True, padding_elision_mode=flag)
+        elif args.early_receive_trial:
             flag = args.output / "early-receive-mode"
             select_arm(flag, "stock", "primer")
             run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
@@ -402,7 +412,11 @@ if __name__ == "__main__":
                 workload=partial(workload, receive_stages=args.receive_stages), receive_stages=args.receive_stages,
                 handoff_phases=args.handoff_phases, padding_trace=args.padding_trace)
     else:
-        if args.padding_trace:
+        if args.padding_elision_trial:
+            from .glm_rubin_padding_trace import verify_padding_elision
+
+            result = verify_padding_elision(args.verify, args.sidecar_sha256, args.lean)
+        elif args.padding_trace:
             from .glm_rubin_padding_trace import verify_padding_trace
 
             result = verify_padding_trace(args.verify, args.sidecar_sha256, args.lean)

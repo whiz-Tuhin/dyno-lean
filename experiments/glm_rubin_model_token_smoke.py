@@ -116,7 +116,7 @@ def start_collector(stack, stage, output, env, port):
 
 
 def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=None, receive_stages=False,
-        idle_batch_mode=None, handoff_phases=False, early_receive_mode=None, padding_trace=False):
+        idle_batch_mode=None, handoff_phases=False, early_receive_mode=None, padding_trace=False, padding_elision_mode=None):
     job = os.environ["SLURM_JOB_ID"]
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected a Slurm allocation")
@@ -160,6 +160,8 @@ def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=No
                 role_env["DYNO_LEAN_GLM_EARLY_RECEIVE_MODE"] = str(early_receive_mode)
             if role == "decode" and padding_trace:
                 role_env["DYNO_LEAN_GLM_PADDING_TRACE"] = "1"
+                if padding_elision_mode is not None:
+                    role_env["DYNO_LEAN_GLM_PADDING_ELISION_MODE"] = str(padding_elision_mode)
             if role == "decode" and idle_batch_mode is not None:
                 role_env["DYNO_LEAN_GLM_IDLE_BATCH_MODE"] = str(idle_batch_mode)
             children.append(stack.enter_context(process(engine, role_env, output / f"{role}-engine.log")))

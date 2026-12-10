@@ -373,6 +373,80 @@ def adpPaddingTraceSummary (passes : List AdpForwardPass) (offers : List AdpInta
      ("paddingOnlyOverlapNs", toJson ((padding.map (overlap offer)).sum)),
      ("anyForwardOverlapNs", toJson ((passes.map (overlap offer)).sum))]))]
 
+structure AdpElisionTrialRank where
+  rank : Nat
+  clock : String
+  timeNs : Nat
+  state : AdpElisionRank
+  skipped : Bool
+  forward : Option AdpForwardRank
+  deriving FromJson
+
+structure AdpElisionTrialVote where
+  iteration : Nat
+  ranks : List AdpElisionTrialRank
+  deriving FromJson
+
+def AdpElisionTrialVote.valid (vote : AdpElisionTrialVote) (clock : String) (skip : Bool) : Bool :=
+  vote.ranks.map (·.rank) == [0, 1] && vote.ranks.all fun rank =>
+    rank.clock == clock && rank.state.valid && rank.state.canElide && rank.skipped == skip &&
+      if skip then rank.forward.isNone else rank.forward.any fun forward =>
+        forward.rank == rank.rank && forward.clock == clock && forward.rows == 1 && forward.realRows == 0 &&
+          rank.timeNs ≤ forward.startedNs && forward.startedNs < forward.passEndedNs
+
+def AdpElisionTrialVote.overlaps (vote : AdpElisionTrialVote) (offer : AdpIntakeOffer) : Bool :=
+  let votedAt := vote.ranks.foldl (fun time rank => max time rank.timeNs) 0
+  let forwards := vote.ranks.filterMap (·.forward)
+  if forwards.isEmpty then
+    offer.receivedNs ≤ votedAt && votedAt < offer.activatedNs
+  else
+    let pass : AdpForwardPass := ⟨vote.iteration, forwards⟩
+    max offer.receivedNs pass.startNs < min offer.activatedNs pass.endNs
+
+structure AdpElisionTrialArm where
+  firstTokenP90Ns : Nat
+  responseP90Ns : Nat
+  clock : String
+  intake : List AdpIntakeOffer
+  votes : List AdpElisionTrialVote
+  deriving FromJson
+
+def AdpElisionTrialArm.valid (arm : AdpElisionTrialArm) (load : String) (skip : Bool) : Bool :=
+  arm.firstTokenP90Ns > 0 && arm.firstTokenP90Ns ≤ arm.responseP90Ns && !arm.clock.isEmpty &&
+    arm.intake.length == 4 && (arm.intake.map (·.offerId)).eraseDups.length == 4 &&
+    arm.intake.all (fun offer => offer.load == load && offer.valid arm.clock) &&
+    (arm.votes.map (·.iteration)).eraseDups.length == arm.votes.length &&
+    arm.votes.all (·.valid arm.clock skip)
+
+def AdpElisionTrialArm.intakeP90 (arm : AdpElisionTrialArm) : Nat :=
+  (p90 (arm.intake.map fun offer => offer.activatedNs - offer.receivedNs)).getD 0
+
+def AdpElisionTrialArm.engaged (arm : AdpElisionTrialArm) : Nat :=
+  arm.votes.countP fun vote => arm.intake.any vote.overlaps
+
+structure AdpElisionTrialPair where
+  load : String
+  order : List String
+  stock : AdpElisionTrialArm
+  skip : AdpElisionTrialArm
+  deriving FromJson
+
+def AdpElisionTrialPair.engaged (pair : AdpElisionTrialPair) : Bool :=
+  pair.load != "burst" || (pair.stock.engaged > 0 && pair.skip.engaged > 0)
+
+def AdpElisionTrialPair.passes (pair : AdpElisionTrialPair) : Bool :=
+  pair.engaged && pair.skip.responseP90Ns ≤ pair.stock.responseP90Ns + 15000000 &&
+    if pair.load == "burst" then
+      pair.skip.intakeP90 + 25000000 ≤ pair.stock.intakeP90 &&
+        pair.skip.firstTokenP90Ns + 25000000 ≤ pair.stock.firstTokenP90Ns
+    else pair.skip.firstTokenP90Ns ≤ pair.stock.firstTokenP90Ns + 10000000
+
+def adpElisionTrialPlanValid (pairs : List AdpElisionTrialPair) : Bool :=
+  pairs.map (·.load) == ["serial", "burst", "burst", "serial", "burst", "serial", "serial", "burst"] &&
+    pairs.zipIdx.all fun (pair, position) =>
+      pair.stock.clock == pair.skip.clock && pair.stock.valid pair.load false && pair.skip.valid pair.load true &&
+        pair.order == if position % 2 == 0 then ["stock", "skip"] else ["skip", "stock"]
+
 /-- Clock bounds use a common origin at the client offer and include calibration error. -/
 structure TokenObservation where
   offerId : String

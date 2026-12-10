@@ -10,34 +10,8 @@ from types import SimpleNamespace as NS
 from .audit_glm_c640 import check
 from .campaign_loop import write_json
 from .check_glm_pair_witness import LEAN
-from .stage_glm_prefill_trace import EXECUTOR, SOURCES
+from .stage_glm_prefill_trace import EXECUTOR, PADDING_VOTE, QUEUE_GATHER, SOURCES
 from .vllm_nixl_receive_probe import patch_source
-
-
-QUEUE_GATHER = "            batch_sizes = self.dist.tp_cp_allgather_int64(\n                [scheduled_batch.batch_size])[:, 0]"
-PADDING_VOTE = """            if (dyno_trace.PADDING_ELISION_MODE and self.dist.world_size == 2
-                    and self.dist.pp_size == 1 and self.dist.cp_size == 1
-                    and self._is_kv_manager_v2 and self.kv_connector_manager is None
-                    and not self.disable_overlap_scheduler
-                    and not self.is_warmup and not self.is_benchmark_disagg):
-                requests = scheduled_batch.all_requests()
-                pending = self._pending_adp_dummy_request
-                fresh_dummy_only = (pending is not None and len(requests) == 1
-                                    and requests[0] is pending and pending.is_attention_dp_dummy
-                                    and len(scheduled_batch.generation_requests) == 1
-                                    and getattr(pending, 'py_seq_slot', None) is None
-                                    and not scheduled_batch.encoder_requests and self.previous_batch is None)
-                # Rank zero selects the treatment in the vote all ranks already share.
-                # Arm-file switches between blocks cannot split the forward decision.
-                skip_requested = (self.dist.rank == 0 and fresh_dummy_only
-                                  and dyno_trace.padding_elision_enabled())
-                votes = self.dist.tp_cp_allgather_int64(
-                    [scheduled_batch.batch_size, int(fresh_dummy_only), int(skip_requested)]).tolist()
-                if votes[0][2] and all(total == 1 and fresh for total, fresh, _ in votes):
-                    # The normal veto path rolls back growth and the freshly allocated dummy.
-                    return False, False
-                return all(total > 0 for total, _, _ in votes), scheduled_batch.batch_size > 0
-"""
 
 
 def candidate_source(stock):
@@ -133,9 +107,9 @@ def replay(source, name, enabled, ranks):
     def select_arm():
         if selected[0] != 0:
             raise ValueError("only the lead rank may select the treatment")
-        return enabled
+        return 4 + int(enabled)
 
-    trace = NS(PADDING_ELISION_MODE=True, padding_elision_enabled=select_arm)
+    trace = NS(PADDING_ELISION_MODE=True, padding_elision_arm=select_arm, padding_elision_vote=lambda *args: None)
     executor_type = native_methods(source, trace)
     executors = [setup_rank(executor_type, rank, rows, **state) for rank, (rows, state) in enumerate(ranks)]
     votes = []

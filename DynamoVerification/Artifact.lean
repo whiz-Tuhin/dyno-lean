@@ -273,6 +273,26 @@ def checkAdpElisionFixture (input : Json) : Verdict :=
       ⟨.accepted, "adp_elision_cpu_cases_checked", details, none⟩
     else ⟨.rejected, "adp_elision_cpu_cases_rejected", details, none⟩
 
+def checkAdpElisionTrial (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.AdpElisionTrialPair) := do
+    header input "glm-adp-elision-trial"
+    field input "pairs"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok pairs =>
+    if !ServingTraceTail.adpElisionTrialPlanValid pairs then
+      ⟨.rejected, "invalid_adp_elision_trial", [], none⟩
+    else
+      let passes := pairs.map (·.passes)
+      let engaged := pairs.map (·.engaged)
+      let details := [("pairPasses", toJson passes), ("passingPairs", toJson (passes.countP id)),
+                      ("intakeSavingsNs", toJson (pairs.map fun pair => pair.stock.intakeP90 - pair.skip.intakeP90)),
+                      ("stockPassesOverlappingIntake", toJson (pairs.map (·.stock.engaged))),
+                      ("skippedPassesDuringIntake", toJson (pairs.map (·.skip.engaged)))]
+      if passes.all id then ⟨.accepted, "adp_elision_thresholds_met", details, none⟩
+      else if !engaged.all id then ⟨.inconclusive, "adp_elision_engagement_incomplete", details, none⟩
+      else ⟨.rejected, "adp_elision_thresholds_missed", details, none⟩
+
 def checkServingAdvanceScreen (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.AdvanceOffer × Nat × List Nat) := do
     header input "serving-advance-screen"
