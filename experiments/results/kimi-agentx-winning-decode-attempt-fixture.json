@@ -1,0 +1,104 @@
+{
+  "archive": {
+    "exactRequestAndOutputLedgerAvailable": false,
+    "gpuCount": 48,
+    "jobId": "45722",
+    "requiredAdditionalCrossings": 239,
+    "timedOffers": 9882,
+    "warmupOffers": 619
+  },
+  "checkedCases": 26,
+  "controls": {
+    "duplicate_winning_scheduler_row": {
+      "additionalCrossings": 0,
+      "offers": 10,
+      "projectedP90Ns": 980,
+      "stockP90Ns": 980
+    },
+    "finish_reason_changed": null,
+    "frontend_first_token_unchanged": {
+      "additionalCrossings": 0,
+      "offers": 10,
+      "projectedP90Ns": 980,
+      "stockP90Ns": 980
+    },
+    "gpu_issue_unchanged": {
+      "additionalCrossings": 0,
+      "offers": 10,
+      "projectedP90Ns": 980,
+      "stockP90Ns": 980
+    },
+    "insufficient_gpu_advance": {
+      "additionalCrossings": 0,
+      "offers": 10,
+      "projectedP90Ns": 945,
+      "stockP90Ns": 980
+    },
+    "offer_offset_changed": null,
+    "only_losing_scheduler_row": {
+      "additionalCrossings": 0,
+      "offers": 10,
+      "projectedP90Ns": 980,
+      "stockP90Ns": 980
+    },
+    "output_order_changed": null,
+    "positive": {
+      "additionalCrossings": 1,
+      "offers": 10,
+      "projectedP90Ns": 680,
+      "stockP90Ns": 980
+    },
+    "terminal_chunk_only_marker": {
+      "additionalCrossings": 0,
+      "offers": 10,
+      "projectedP90Ns": 980,
+      "stockP90Ns": 980
+    },
+    "tied_gpu_result": {
+      "additionalCrossings": 0,
+      "offers": 10,
+      "projectedP90Ns": 980,
+      "stockP90Ns": 980
+    },
+    "wrong_gpu_batch": {
+      "additionalCrossings": 0,
+      "offers": 10,
+      "projectedP90Ns": 980,
+      "stockP90Ns": 980
+    },
+    "wrong_gpu_clock": {
+      "additionalCrossings": 0,
+      "offers": 10,
+      "projectedP90Ns": 980,
+      "stockP90Ns": 980
+    }
+  },
+  "designerReplay": {
+    "elapsedSeconds": 51.3,
+    "exitCode": 0,
+    "model": "gpt-6.2-sol",
+    "reasoningEffort": "xhigh",
+    "timedOut": false
+  },
+  "kind": "kimi-agentx-winning-decode-attempt-fixture",
+  "leanAssertionsSha256": "0dd85b4bc680b2a9500fe7dd600a0600edf032ca6925dd79609a26d6803296ca",
+  "liveServingVerdict": "unmeasured",
+  "logOrderReversed": true,
+  "measurementScope": "Pinned Dynamo Python output handling with scripted worker, GPU and frontend timing",
+  "offersPerArm": 10,
+  "pinnedSourceSha256": {
+    "backend.rs": "c430acbb8bd2ec134cf065a548797d10f6d51fca70d9dfaf74ffeaf53f9e854a",
+    "handlers.py": "98533ad85dce9d45255e4b8d38c823d4e2820355668d9891fa179678dfb2d04f",
+    "llm_backend.rs": "555490e33fe94cea648dfdb034585e3bd47bbfa5632a717e5d19b5793b835afc",
+    "request_guard.rs": "be109ca18640530d8686d14dd090ae35b4b8316c2019375273f8da6182a2f6a6"
+  },
+  "pins": {
+    "agentXEnginePin": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7 (not run)",
+    "dynamo": "e78fed08a42ecde86725f316bb15991086b98f75",
+    "dynoLean": "f19bf8b5a805a385216627b6b2015b6e1d04ef34"
+  },
+  "schemaVersion": 1,
+  "sourceRound": "20261210T185735076673Z",
+  "status": "checked",
+  "suiteSha256": "9d85817c8c364ba1dc7dd3ef31ad34807ef516a6944079c9e7b17f3765cb2787"
+}

@@ -2426,6 +2426,16 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{timing_status} · "
                                            f"{decode_launch['allocatedGpus']} GB300 GPUs per arm · live measurement pending"),
                                 **recorded_receipt(capacity_receipt)})
+    winning = read(campaign_dashboard.RESULTS / "kimi-agentx-winning-decode-attempt-fixture.json")
+    winning_controls = winning.get("controls", {})
+    if (winning.get("status") == "checked" and winning.get("logOrderReversed")
+            and winning_controls.get("positive", {}).get("additionalCrossings") == 1
+            and all(winning_controls.get(case, {}).get("additionalCrossings") == 0 for case in (
+                "only_losing_scheduler_row", "gpu_issue_unchanged", "frontend_first_token_unchanged"))):
+        hardware_checks.append({"title": "Kimi AgentX winning decode attempt to first token", "state": "CHECKED",
+                                "collection": "Pinned worker handler and scripted CPU timing",
+                                "status": (f"{winning['checkedCases']} Lean checks · one crossing with the winning attempt "
+                                           "and earlier GPU issue and first token · live serving measurement pending")})
     bracket_receipt = "kimi-agentx-observer-bracket-fixture.json"
     bracket = read(campaign_dashboard.RESULTS / bracket_receipt)
     if (bracket.get("matchedRepeatsAccepted") and bracket.get("differentRepeatedOutputOrderWithheld")
