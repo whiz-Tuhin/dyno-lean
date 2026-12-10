@@ -27,7 +27,8 @@ TRACE_FILES = ("native-spans.jsonl", "first-token-events.log")
 def launch_commands(stage, ports, role):
     grpc_port = ports[role]
     engine = [sys.executable, "-B", "-m", "tensorrt_llm.commands.serve", MODEL_PATH, "--grpc", "--grpc-protocol",
-              "openengine", "--host", "127.0.0.1", "--port", str(grpc_port), "--served_model_name", MODEL_NAME,
+              "openengine", "--host", "127.0.0.1", "--port", str(grpc_port), "--openengine-metrics-port",
+              str(ports[f"{role}-metrics"]), "--served_model_name", MODEL_NAME,
               "--extra_llm_api_options", str(stage / f"{role}.yaml"), "--tensor_parallel_size", "2",
               "--moe_expert_parallel_size", "2", "--pipeline_parallel_size", "1"]
     sidecar = [sys.executable, "-B", "-m", "dynamo.trtllm.sidecar", "--model-path", MODEL_PATH,
@@ -82,8 +83,19 @@ def wait_tcp_ports(ports, children, timeout):
         raise TimeoutError(f"diagnostic listeners did not open on ports {sorted(pending)}")
 
 
-def start_collector(stack, stage, output, env):
-    port = free_port()
+def wait_worker_registration(discovery, children):
+    deadline = time.monotonic() + 25
+    instances = discovery / "v1" / "instances"
+    while time.monotonic() < deadline:
+        if any(child.poll() is not None for child in children):
+            raise RuntimeError("a diagnostic process exited before both worker roles registered")
+        if all(any(instances.glob(f"dynamo%2F{role}%2Fgenerate%2F*")) for role in ("prefill", "backend")):
+            return
+        time.sleep(0.25)
+    raise TimeoutError("both prefill and decode must register before the request sequence")
+
+
+def start_collector(stack, stage, output, env, port):
     config = output / "otel-collector.json"
     config.write_bytes(json_bytes({
         "receivers": {"otlp": {"protocols": {"grpc": {"endpoint": f"127.0.0.1:{port}"}}}},
@@ -113,14 +125,14 @@ def run(stage, output, *, capture_traces=False):
     engine_env = dict(env, PYTHONPATH=f"{stage}/overlay-packet/bootstrap:{env['PYTHONPATH']}",
                       DYNO_LEAN_GLM_FIRST_TOKEN="1", DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE="1",
                       DYNO_LEAN_GLM_TRACE_SCOPE="glm-c640")
-    ports = {role: free_port() for role in ("prefill", "decode", "frontend")}
+    ports = {service: free_port() for service in ("prefill", "decode", "frontend", "prefill-metrics", "decode-metrics", "otel")}
     if len(set(ports.values())) != len(ports):
         raise RuntimeError("selected duplicate local ports")
     frontend = [sys.executable, "-B", "-m", "dynamo.frontend", "--discovery-backend", "file", "--request-plane", "tcp",
                 "--http-host", "127.0.0.1", "--http-port", str(ports["frontend"]), "--enforce-disagg"]
     observations = {}
     with ExitStack() as stack:
-        trace_env = start_collector(stack, stage, output, env) if capture_traces else {}
+        trace_env = start_collector(stack, stage, output, env, ports["otel"]) if capture_traces else {}
         children = []
         for role, gpus in (("prefill", "0,1"), ("decode", "2,3")):
             engine, sidecar = launch_commands(stage, ports, role)
@@ -132,6 +144,7 @@ def run(stage, output, *, capture_traces=False):
         frontend_env = {**env, **trace_env, "CUDA_VISIBLE_DEVICES": "", "OTEL_SERVICE_NAME": "dynamo-frontend"}
         children.append(stack.enter_context(process(frontend, frontend_env, output / "frontend.log")))
         wait_tcp_ports((ports["prefill"], ports["decode"]), children, 420)
+        wait_worker_registration(discovery, children)
         if wait_for_model(ports["frontend"], tuple(children), timeout=25) != MODEL_NAME:
             raise ValueError("the Dynamo frontend registered an unexpected model")
         for arm in ARMS:

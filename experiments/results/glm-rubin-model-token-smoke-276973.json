@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-rubin-model-token-smoke",
+  "status": "startup_failed",
+  "slurmJobId": "276973",
+  "slurmState": "FAILED",
+  "slurmExitCode": "1:0",
+  "node": "rhea0020",
+  "elapsed": "00:05:56",
+  "inputManifestSha256": "48600d49e80183059c0905eeddc6440d34d9afebad39de06448d8eed68d11742",
+  "failureLogSha256": "203adf1486fb1cea07bf6eb38145cec9c1059b5f2b93227a2f9f554a6624e0fb",
+  "measurementScope": "One Rhea Rubin node with two prefill and two decode GPUs. Both engines loaded weights. The decode sidecar registered locally and prefill exited before the request sequence.",
+  "failureReason": "The prefill OpenEngine metrics server reported EADDRINUSE while binding the shared default at 127.0.0.1:8001. The prefill sidecar then reported GetServerInfo transport failure."
+}

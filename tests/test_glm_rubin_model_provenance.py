@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from experiments.check_glm_prefill_trace import MARKER
-from experiments.glm_rubin_model_token_smoke import TRACE_FILES, native_provenance
+from experiments.glm_rubin_model_token_smoke import TRACE_FILES, launch_commands, native_provenance
 
 
 def attributes(**values):
@@ -13,6 +13,13 @@ def attributes(**values):
 
 
 class ModelProvenanceTest(unittest.TestCase):
+    def test_same_node_roles_use_separate_openengine_metrics_ports(self):
+        ports = {"prefill": 9211, "decode": 9212, "prefill-metrics": 9213, "decode-metrics": 9214}
+        for role in ("prefill", "decode"):
+            engine, sidecar = launch_commands(Path("/input"), ports, role)
+            self.assertEqual(engine[engine.index("--openengine-metrics-port") + 1], str(ports[f"{role}-metrics"]))
+            self.assertEqual(sidecar[sidecar.index("--grpc-endpoint") + 1], f"127.0.0.1:{ports[role]}")
+
     def test_bind_frontend_and_worker_tapes_with_an_independent_trace(self):
         job = "7"
         offer = f"glm-smoke-{job}-diagnostic"
