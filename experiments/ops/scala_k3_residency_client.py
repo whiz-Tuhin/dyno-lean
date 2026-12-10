@@ -16,6 +16,7 @@ CLIENTS = 48
 INPUT_TOKENS = 65536
 OUTPUT_TOKENS = 512
 SEED = 20261119
+STREAM_IDLE_TIMEOUT_SECONDS = 420
 
 
 def request_rows(url, label, seed=SEED):
@@ -32,7 +33,9 @@ def request_rows(url, label, seed=SEED):
         start.wait()
         offered = monotonic_ns()
         tokens, arrivals, finish = [], [], None
-        with requests.post(url + "/generate", json=payload, stream=True, timeout=(10, 180)) as response:
+        # A cold wave can take more than three minutes to reach the last request's first token.
+        with requests.post(url + "/generate", json=payload, stream=True,
+                           timeout=(10, STREAM_IDLE_TIMEOUT_SECONDS)) as response:
             response.raise_for_status()
             for raw in response.iter_lines(chunk_size=1024):
                 if not raw.startswith(b"data: ") or raw == b"data: [DONE]":
@@ -59,8 +62,12 @@ def request_rows(url, label, seed=SEED):
 
     with ThreadPoolExecutor(max_workers=CLIENTS) as workers:
         futures = [workers.submit(run, item) for item in enumerate(prompts)]
+        print(f"{label}: offering {CLIENTS} requests with {INPUT_TOKENS} input tokens each", flush=True)
         start.wait()
-        return [future.result() for future in futures]
+        rows = [future.result() for future in futures]
+    last_first_token = max(row["arrivalsNs"][0] - row["offeredNs"] for row in rows)
+    print(f"{label}: completed {len(rows)} requests, max first-token delay {last_first_token / 1e9:.1f} s", flush=True)
+    return rows
 
 
 def read_scala_state(url):

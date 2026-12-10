@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "kind": "scala-k3-residency-timeout",
+  "comparisonAvailable": false,
+  "scope": "Two-node Rubin Slurm failure, same-shape reference and corrected retry submission",
+  "workload": {
+    "clients": 48,
+    "inputTokens": 65536,
+    "outputTokens": 512,
+    "measuredWavesPerArm": 2
+  },
+  "failure": {
+    "jobId": "276003",
+    "phase": "stock warmup",
+    "exitCode": "143:0",
+    "elapsedSeconds": 1297,
+    "streamIdleTimeoutSeconds": 180,
+    "engineDecodeBatchObserved": 47,
+    "errorTailSha256": "0c7b3afe8bc40165de7248d302abb31ea61837469a89a63baa1d2a980f6a15e1"
+  },
+  "reference": {
+    "jobId": "272606",
+    "lastFirstTokenSeconds": 183.8734440690023,
+    "nativeClientReceiptSha256": "f8eb6a5274caeb3eec31fdb21cae98124d2931be7366e78a2c4373cc32ec40e5"
+  },
+  "retry": {
+    "jobId": "276321",
+    "testOnlyAdvisoryId": "276318",
+    "cluster": "rhea",
+    "nodes": 2,
+    "partition": "backfill",
+    "wallTimeMinutes": 105,
+    "streamIdleTimeoutSeconds": 420,
+    "armClientTimeoutSeconds": 1200,
+    "inputsManifestSha256": "b8038b68fb117e5f978960c898b70c16561aefc9fcc58189beb62ab1b678de21",
+    "engineSourceRevision": "88d5ba84de3f5243febc5a337593d38acace1003",
+    "delayedLoopbackExactTokenIdsChecked": true
+  }
+}

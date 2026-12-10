@@ -901,6 +901,10 @@ def snapshot(state: Path) -> dict:
         tracking = read(state / f"{SCALA_K3_RESIDENCY}.json")
         collection = tracking.get("collection", "pending")
         status = f"Rhea {residency['state']} · stock vs four resident MLA layers · standalone Kimi K3 SGLang"
+        if seconds := tracking.get("streamIdleTimeoutSeconds"):
+            previous = tracking["previousJobId"]
+            status += f" · {seconds} s idle-read limit after warmup timeout in job {previous}"
+            residency.update(recorded_receipt(f"scala-k3-residency-timeout-{previous}.json"))
         if collection in {"job_failed", "check_failed"}:
             status += " · comparison did not produce checked measurements"
         result_path = state / SCALA_K3_RESIDENCY / residency["jobId"] / "result.json"

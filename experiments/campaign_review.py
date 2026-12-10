@@ -885,6 +885,9 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "scala-k3-residency":
         summary.update(scope=record["scope"], slurmJobId=record["slurmJobId"], armOrder=record["armOrder"],
                        pairedDecode=record["leanVerdict"]["details"])
+    if record.get("kind") == "scala-k3-residency-timeout":
+        summary.update(failure=record["failure"], reference=record["reference"], retry=record["retry"],
+                       comparisonAvailable=record["comparisonAvailable"])
     if record.get("kind") == "glm-prefill-pool-timing-qualification":
         summary["workspaceFixture"] = record.get("workspace")
         summary["workspaceBackfillFixture"] = record.get("workspaceBackfillQualification")

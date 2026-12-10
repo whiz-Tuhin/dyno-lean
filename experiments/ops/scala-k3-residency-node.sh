@@ -70,7 +70,8 @@ if [[ $node == 0 ]]; then
         fi
         sleep 3
     done
-    timeout 540 python3 -B "$stage/scala_k3_residency_client.py" --output "$arm_dir"
+    printf '%s server is ready on %s\n' "$arm" "$(hostname)"
+    timeout 1200 python3 -B "$stage/scala_k3_residency_client.py" --output "$arm_dir"
     touch "$arm_dir/client-completed"
 else
     while [[ ! -f $arm_dir/client-completed ]]; do
