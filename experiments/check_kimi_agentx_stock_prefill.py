@@ -33,8 +33,9 @@ def prefix_forward_rows(logs, registration, *, marker=PREFIX_FORWARD_MARKER):
         forward = {name: row[name] for name in PREFIX_FIELDS}
         if marker == PROMPT_END_FORWARD_MARKER:
             forward["promptTokens"] = row["promptTokens"]
-        if "installedStoreSlots" in row:
-            forward["installedStoreSlots"] = row["installedStoreSlots"]
+        for field in ("installedStoreSlots", "placeholderTokens"):
+            if field in row:
+                forward[field] = row[field]
         by_attempt[(*key, row["attemptId"])].append(forward)
     return {attempt: sorted(ranks, key=lambda rank: rank["tpRank"]) for attempt, ranks in by_attempt.items()}
 

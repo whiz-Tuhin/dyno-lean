@@ -192,6 +192,10 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
     if prompt_end != bool(plan.get("promptEndForward")) or (prompt_end and (
             not prefix_forward or b"DYNO_LEAN_PREFILL_PROMPT_END_FORWARD " not in probe.read_bytes())):
         raise ValueError("the staged observer does not match the plan's prompt-end evidence setting")
+    fixed_drafts = bool(manifest.get("promptEndFixedDrafts"))
+    if fixed_drafts != bool(plan.get("promptEndFixedDrafts")) or (fixed_drafts and (
+            not prompt_end or b"def placeholder_count(" not in probe.read_bytes())):
+        raise ValueError("the staged observer does not match the plan's placeholder evidence setting")
     verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal)
     verify_dry_run(packet, dry_run_dir, nodes, prefix_forward, prefix_destination)
     raw_worker = worker_log.read_bytes()
@@ -229,6 +233,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "prefixDestination": prefix_destination,
         "prefixCausalReports": prefix_causal,
         "promptEndForward": prompt_end,
+        "promptEndFixedDrafts": fixed_drafts,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,
         "workerRegistrationLogSha256": sha256(raw_worker),

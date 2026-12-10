@@ -70,7 +70,7 @@ def scheduler_event(paths, reservations, allocate, case):
         exec(reservations[1], environment)
         shadow.scheduled(request)
         output = Record(scheduled_new_reqs=[Record(req_id=attempt, num_computed_tokens=request.num_computed_tokens)],
-                        num_scheduled_tokens={attempt: 6})
+                        num_scheduled_tokens={attempt: 6}, scheduled_spec_decode_tokens={})
         shadow.record(scheduler, output)
         if case == "released-after-schedule":
             allocate["free_blocks"](pool, [block])

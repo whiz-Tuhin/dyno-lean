@@ -2274,15 +2274,20 @@ def snapshot(state: Path) -> dict:
                                 "status": "Eager and both graph paths checked · missing rank stays incomplete · live device evidence pending",
                                 **recorded_receipt(prefix_forward_receipt)})
         ends = prefix_forward.get("promptEndCases", {})
-        if (len(ends) == 3 and all(case["allEightRanksCompleted"] == 1 for case in ends.values())
+        if (set(ends) == {"cold", "local-bounded", "remote-full-hit", "remote-full-hit-padded"}
+                and all(case["allEightRanksCompleted"] == 1 for case in ends.values())
+                and ends["remote-full-hit-padded"].get("allEightRanksCompletedWithPlaceholders") == 1
+                and prefix_forward.get("paddedSchedule") == {"scheduledTokens": 5, "placeholderTokens": 4, "promptTokens": 1}
+                and prefix_forward.get("fixedMixedBatchObserved")
+                and prefix_forward.get("adaptiveRealDraftAndWrongPackedWidthWithheld")
                 and prefix_forward.get("firstChunkMissingRankAndMissingResultWithheld")
                 and prefix_forward.get("wrongPromptEndPositionRankProcessAndClockRejected")
                 and prefix_forward.get("resumedBeyondPromptWithheld")
                 and prefix_forward.get("devicePaddingMaskNotTruthTested")):
             hardware_checks.append({"title": "Kimi AgentX last prompt chunk on all eight ranks", "state": "CHECKED",
                                     "collection": "Pinned model-runner code with scripted CUDA events",
-                                    "status": ("Cold, partial and unpadded full-hit cases checked · first chunk alone earns no "
-                                               "credit · batches with scheduled drafts remain unresolved"),
+                                    "status": ("Cold, partial and both full-hit paths checked · one prompt token separated from "
+                                               "four placeholders · adaptive draft widths remain unresolved"),
                                     **recorded_receipt(prefix_forward_receipt)})
     prefix_destination_receipt = "kimi-agentx-prefix-destination-fixture.json"
     prefix_destination = read(campaign_dashboard.RESULTS / prefix_destination_receipt)

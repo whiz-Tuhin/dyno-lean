@@ -1,25 +1,42 @@
 {
+  "adaptiveRealDraftAndWrongPackedWidthWithheld": true,
   "devicePaddingMaskNotTruthTested": true,
   "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
   "firstChunkMissingRankAndMissingResultWithheld": true,
+  "fixedMixedBatchObserved": true,
   "incompleteRankStayedIncomplete": true,
   "kind": "kimi-agentx-prefix-forward-fixture",
   "nativeOutputsPreserved": true,
+  "paddedSchedule": {
+    "placeholderTokens": 4,
+    "promptTokens": 1,
+    "scheduledTokens": 5
+  },
   "promptEndCases": {
     "cold": {
       "allEightRanksCompleted": 1,
+      "allEightRanksCompletedWithPlaceholders": 0,
       "checkedAttempts": 1,
       "missingFirstResult": 0,
       "missingRankEvidence": 0
     },
     "local-bounded": {
       "allEightRanksCompleted": 1,
+      "allEightRanksCompletedWithPlaceholders": 0,
       "checkedAttempts": 1,
       "missingFirstResult": 0,
       "missingRankEvidence": 0
     },
     "remote-full-hit": {
       "allEightRanksCompleted": 1,
+      "allEightRanksCompletedWithPlaceholders": 0,
+      "checkedAttempts": 1,
+      "missingFirstResult": 0,
+      "missingRankEvidence": 0
+    },
+    "remote-full-hit-padded": {
+      "allEightRanksCompleted": 1,
+      "allEightRanksCompletedWithPlaceholders": 1,
       "checkedAttempts": 1,
       "missingFirstResult": 0,
       "missingRankEvidence": 0

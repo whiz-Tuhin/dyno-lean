@@ -123,7 +123,8 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
             (folder / f"{name}.yaml").write_text(recipe)
     plan = json_bytes({"schemaVersion": 1, "kind": KIND, "model": MODEL, "concurrency": CONCURRENCY,
                        "durationSeconds": duration_seconds, "burstOffsetNs": burst_offset_us * 1000,
-                       "promptEndForward": overlay["promptEndForward"]})
+                       "promptEndForward": overlay["promptEndForward"],
+                       "promptEndFixedDrafts": overlay["promptEndFixedDrafts"]})
     (output / "window-plan.json").write_bytes(plan)
     files = {path.relative_to(output).as_posix(): sha256(path.read_bytes())
              for path in sorted(output.rglob("*")) if path.is_file()}
@@ -131,6 +132,7 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
                 "clientVersion": HARNESS_VERSION, "prefixReplayDecision": overlay["prefixReplayDecision"],
                 "prefixForward": overlay["prefixForward"], "prefixDestination": overlay["prefixDestination"],
                 "prefixCausalReports": overlay["prefixCausalReports"], "promptEndForward": overlay["promptEndForward"],
+                "promptEndFixedDrafts": overlay["promptEndFixedDrafts"],
                 "windowPlanSha256": sha256(plan), "filesSha256": files}
     if launch:
         manifest.update(reference)

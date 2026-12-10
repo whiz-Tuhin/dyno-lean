@@ -316,22 +316,25 @@ structure PrefixReplayDecision where
   loadFailed : Bool
   firstScheduledPosition : Nat
   scheduledTokens : Nat
+  placeholderTokens : Option Nat
   deriving FromJson
 
 def PrefixReplayDecision.valid (d : PrefixReplayDecision) (promptTokens : Nat) : Bool :=
   let replay := if d.windowLoaded then 0 else min d.windowTokens d.hitTokens
   let sampling := if d.remote && replay == 0 && d.hitTokens == d.contextTokens then 1 else 0
+  let placeholders := d.placeholderTokens.getD 0
   d.contextTokens == promptTokens && 0 < d.contextTokens && d.hitTokens ≤ d.contextTokens &&
     (!d.loadFailed || (d.remote && !d.windowLoaded)) &&
     d.replayTokens == replay && d.samplingTokens == sampling &&
-    d.firstScheduledPosition + replay + sampling == d.hitTokens && 0 < d.scheduledTokens
+    d.firstScheduledPosition + replay + sampling == d.hitTokens && 0 < d.scheduledTokens &&
+    (placeholders == 0 || (d.scheduledTokens == 1 + placeholders && d.firstScheduledPosition + 1 == promptTokens))
 
 def PrefixReplayDecision.overlapTokens (d : PrefixReplayDecision) : Nat :=
-  min d.scheduledTokens (d.hitTokens - d.firstScheduledPosition)
+  min (d.scheduledTokens - d.placeholderTokens.getD 0) (d.hitTokens - d.firstScheduledPosition)
 
 theorem PrefixReplayDecision.overlapBound (d : PrefixReplayDecision) :
     d.overlapTokens ≤ d.scheduledTokens ∧ d.overlapTokens ≤ d.hitTokens - d.firstScheduledPosition := by
-  exact ⟨Nat.min_le_left _ _, Nat.min_le_right _ _⟩
+  exact ⟨Nat.le_trans (Nat.min_le_left _ _) (Nat.sub_le ..), Nat.min_le_right _ _⟩
 
 structure PrefixForwardRank where
   tpRank : Nat
@@ -349,6 +352,7 @@ structure PrefixForwardRank where
   streamEndSeenNs : Nat
   installedStoreSlots : Option String
   promptTokens : Option Nat
+  placeholderTokens : Option Nat
   deriving FromJson
 
 private def PrefixForwardRank.validCheckpoint (rank : PrefixForwardRank) : Bool :=
@@ -357,20 +361,23 @@ private def PrefixForwardRank.validCheckpoint (rank : PrefixForwardRank) : Bool 
     rank.installedStoreSlots.all RouteCalibration.isDigest &&
     (rank.mode == "eager" || rank.mode == "piecewise" || rank.mode == "full") &&
     0 < rank.scheduledTokens && rank.scheduledTokens ≤ rank.batchTokens &&
+    (rank.placeholderTokens.getD 0 == 0 || rank.scheduledTokens == 1 + rank.placeholderTokens.getD 0) &&
     rank.hostIssueNs ≤ rank.streamStartEnqueuedNs && rank.streamStartEnqueuedNs ≤ rank.streamStartSeenNs &&
     rank.streamStartSeenNs ≤ rank.streamEndSeenNs
 
 private def PrefixForwardRank.endsPrompt (rank : PrefixForwardRank) (promptTokens : Nat) : Bool :=
-  rank.promptTokens == some promptTokens && rank.firstScheduledPosition + rank.scheduledTokens == promptTokens
+  rank.promptTokens == some promptTokens &&
+    rank.firstScheduledPosition + (rank.scheduledTokens - rank.placeholderTokens.getD 0) == promptTokens
 
 theorem PrefixForwardRank.checkedEndReachesPrompt (rank : PrefixForwardRank) (promptTokens : Nat)
     (checked : rank.endsPrompt promptTokens = true) :
-    rank.firstScheduledPosition + rank.scheduledTokens = promptTokens := by
+    rank.firstScheduledPosition + (rank.scheduledTokens - rank.placeholderTokens.getD 0) = promptTokens := by
   exact beq_iff_eq.mp (Bool.and_eq_true_iff.mp checked).2
 
 private def PrefixForwardRank.sameBatch (rank first : PrefixForwardRank) : Bool :=
   rank.batchDigest == first.batchDigest && rank.batchTokens == first.batchTokens && rank.mode == first.mode &&
-  rank.firstScheduledPosition == first.firstScheduledPosition && rank.scheduledTokens == first.scheduledTokens
+  rank.firstScheduledPosition == first.firstScheduledPosition && rank.scheduledTokens == first.scheduledTokens &&
+  rank.placeholderTokens.getD 0 == first.placeholderTokens.getD 0
 
 private def forwardGroupValid (ranks : List PrefixForwardRank) : Bool :=
   (Std.HashSet.ofList (ranks.map (·.tpRank))).size == ranks.length &&
@@ -379,7 +386,8 @@ private def forwardGroupValid (ranks : List PrefixForwardRank) : Bool :=
 
 private def prefixForwardValid (ranks : List PrefixForwardRank) (decision : PrefixReplayDecision) : Bool :=
   forwardGroupValid ranks && ranks.head?.all (fun rank =>
-    rank.firstScheduledPosition == decision.firstScheduledPosition && rank.scheduledTokens == decision.scheduledTokens)
+    rank.firstScheduledPosition == decision.firstScheduledPosition && rank.scheduledTokens == decision.scheduledTokens &&
+      rank.placeholderTokens.getD 0 == decision.placeholderTokens.getD 0)
 
 private def PrefixForwardRank.followsFirst (last first : PrefixForwardRank) : Bool :=
   last.dcpRank == first.dcpRank && last.pid == first.pid && last.clock == first.clock &&
@@ -405,9 +413,14 @@ def NativeReuse.total (native : NativeReuse) : Nat := native.localTokens + nativ
 private def NativeReuse.promptEndValid (native : NativeReuse) (ranks : List PrefixForwardRank)
     (promptTokens : Nat) : Bool :=
   forwardGroupValid ranks && ranks.all (fun rank => rank.endsPrompt promptTokens &&
+    (rank.placeholderTokens.getD 0 == 0 || native.prefixReplay.any (fun first =>
+      first.firstScheduledPosition == rank.firstScheduledPosition &&
+      first.placeholderTokens.getD 0 == rank.placeholderTokens.getD 0)) &&
     native.prefixReplay.all (fun first =>
-      if first.firstScheduledPosition == rank.firstScheduledPosition then first.scheduledTokens == rank.scheduledTokens
-      else first.firstScheduledPosition + first.scheduledTokens ≤ rank.firstScheduledPosition) &&
+      if first.firstScheduledPosition == rank.firstScheduledPosition then
+        first.scheduledTokens == rank.scheduledTokens && first.placeholderTokens.getD 0 == rank.placeholderTokens.getD 0
+      else first.firstScheduledPosition + (first.scheduledTokens - first.placeholderTokens.getD 0) ≤
+        rank.firstScheduledPosition) &&
     (native.prefixForward.bind (·.find? (fun first => first.tpRank == rank.tpRank))).all rank.followsFirst &&
     native.timing.any (fun timing => timing.completedNs.any fun completed =>
       timing.schedulerClock != some rank.clock ||
@@ -817,6 +830,8 @@ private def promptEndForwardSummary (natives : List NativeReuse) : List (String 
   if checked.isEmpty then [] else
     [("promptEndForward", Json.mkObj [
       ("checkedAttempts", toJson checked.length), ("allEightRanksCompleted", toJson allRanks.length),
+      ("allEightRanksCompletedWithPlaceholders", toJson (allRanks.countP (fun native =>
+        (native.promptEndForward.bind (·.head?)).any (fun rank => rank.placeholderTokens.getD 0 > 0)))),
       ("missingFirstResult", toJson (checked.length - withResult.length)),
       ("missingRankEvidence", toJson (withResult.length - allRanks.length))])]
 

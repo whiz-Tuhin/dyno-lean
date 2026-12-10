@@ -45,7 +45,7 @@ def scheduler_paths(path):
     return namespace, sync_path
 
 
-def exercise(paths, name, case, capture, *, with_result=False):
+def exercise(paths, name, case, capture, *, with_result=False, scheduled_drafts=()):
     methods, sync = paths
     remote, failed, restored, window, hit, scheduled, _, _ = case
     request = Record(request_id=name, num_tokens=CONTEXT, num_prompt_tokens=CONTEXT, num_preemptions=0,
@@ -62,6 +62,7 @@ def exercise(paths, name, case, capture, *, with_result=False):
     worker._mark_prefix_replay = lambda *args, **kwargs: methods["_mark_prefix_replay"](worker, *args, **kwargs)
     now = 10
     with (patch.object(shadow, "SCOPE", SCOPE), patch.object(shadow, "CAPTURE_PREFILL_WINDOW", capture),
+          patch.object(shadow, "CAPTURE_PREFIX_FORWARD", bool(scheduled_drafts)),
           patch.object(shadow, "CAPTURE_TIMING", with_result), patch.object(shadow, "monotonic_ns", lambda: now),
           patch.object(shadow, "clock_domain", return_value="a" * 64),
           patch.object(shadow.LOGGER, "info") as info):
@@ -76,7 +77,8 @@ def exercise(paths, name, case, capture, *, with_result=False):
             exec(sync, namespace)
             request.num_computed_tokens = namespace["num_computed_tokens"]
         output = Record(scheduled_new_reqs=[Record(req_id=name, num_computed_tokens=request.num_computed_tokens)],
-                        num_scheduled_tokens={name: scheduled})
+                        num_scheduled_tokens={name: scheduled + len(scheduled_drafts)},
+                        scheduled_spec_decode_tokens={name: scheduled_drafts} if scheduled_drafts else {})
         now = 20
         shadow.scheduled(request)
         shadow.record(worker, output)

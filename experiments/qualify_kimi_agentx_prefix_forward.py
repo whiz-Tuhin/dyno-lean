@@ -46,7 +46,8 @@ def call_sites(path, observed):
 
 
 def run_call(code, rank, mode, *, capture=True, dummy=False, has_drafts=False, wrong_stream=False,
-             offer=OFFER, installer=None, installed_block=7, chunks=((40, 6),), prefill_length=CONTEXT):
+             offer=OFFER, installer=None, installed_block=7, chunks=((40, 6),), prefill_length=CONTEXT,
+             scheduled_drafts=(), peer_drafts=(), adaptive=False, wrong_offsets=False):
     emitted, calls = [], []
     clock = count(1500 if installer is not None else 100).__next__
     stream = object()
@@ -64,6 +65,8 @@ def run_call(code, rank, mode, *, capture=True, dummy=False, has_drafts=False, w
                     dyno_lean_prefix_cuda=cuda, dyno_lean_prefix_capture=ForwardCompletionBounds(cuda, stream, 1, clock=clock),
                     dyno_lean_prefix_coordinates={"dpRank": 0, "tpRank": rank, "dcpRank": rank,
                                                   "clock": "a" * 64, "pid": 1 + rank},
+                    speculative_config=Record(num_speculative_tokens=4),
+                    adaptive_verification=object() if adaptive else None,
                     req_states=Record(prompt_len=Record(np=[CONTEXT, 64])),
                     kv_cache_config=Record(prefix_cacheable_group_ids=[0]), pcp_manager=None,
                     block_tables=Record(append_block_ids=lambda *args, **kwargs: None))
@@ -74,13 +77,16 @@ def run_call(code, rank, mode, *, capture=True, dummy=False, has_drafts=False, w
         if installer is not None:
             exec(installer, {**env, "req_index": 0, "req_id": offer, "new_req_data": Record(block_ids=([installed_block],))})
         for index, (position, tokens) in enumerate(chunks):
+            drafts = {request: row for request, row in ((offer, (7,) if has_drafts else scheduled_drafts),
+                                                         ("other", peer_drafts)) if row}
             env["input_batch"] = Record(req_ids=[offer, "other"], idx_mapping_np=[0, 1],
                                         num_computed_tokens_np=[position, 64], num_scheduled_tokens=[tokens, 4],
                                         prefill_len_np=[prefill_length, 64], is_prefilling_np=[True, False],
+                                        query_start_loc_np=[0, tokens + int(wrong_offsets), tokens + 4],
                                         has_prefill=True, is_padding=PaddingMask(), num_tokens=tokens + 4)
             env["scheduler_output"] = Record(scheduled_new_reqs=[] if index else [Record(req_id=offer)],
-                                             num_scheduled_tokens={offer: tokens},
-                                             scheduled_spec_decode_tokens={offer: [7]} if has_drafts else {})
+                                             num_scheduled_tokens={offer: tokens, "other": 4},
+                                             scheduled_spec_decode_tokens=drafts)
             complete = False
             exec(code, env)
             before_poll = len(emitted)
@@ -101,15 +107,37 @@ def verify_record(lean, native, logs, status):
     return artifact, check(lean, artifact, status, command="check-prefill-reuse-shadow")
 
 
-def verify_prompt_end(lean, scheduler, stock, observed):
+def scheduler_placeholders(path):
+    tree = ast.parse(path.read_bytes())
+    schedule, = (node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "schedule")
+    padding, = (node for node in ast.walk(schedule) if isinstance(node, ast.If)
+                and ast.unparse(node.body[0]) == "padded_num_tokens = 1 + self.num_spec_tokens")
+    emit, = (node for node in ast.walk(schedule) if isinstance(node, ast.If) and ast.unparse(node.test) == "pad_spec_decode")
+    loop = ast.parse("for _ in (None,): pass").body[0]
+    loop.body = [padding, emit]
+    native = compile(ast.fix_missing_locations(ast.Module(body=[loop], type_ignores=[])), str(path), "exec")
+    state = {"self": Record(num_spec_tokens=4, dynamic_sd_lookup=None, num_sampled_tokens_per_step=1, max_model_len=128),
+             "num_new_tokens": 1, "prefill_scheduled": False, "scheduled_running_reqs": [],
+             "num_computed_tokens": CONTEXT - 1, "request_token_budget": 16, "pad_spec_decode": False,
+             "scheduled_spec_decode_tokens": {}, "request_id": "remote-full-hit"}
+    exec(native, state)
+    return state["num_new_tokens"], tuple(state["scheduled_spec_decode_tokens"]["remote-full-hit"])
+
+
+def verify_prompt_end(lean, scheduler, stock, observed, padded):
     reports = {}
-    for offer, mode, chunks in ((OFFER, "eager", ((40, 6), (46, 10), (56, 8))),
-                                ("remote-full-hit", "full", ((63, 1),)), ("cold", "piecewise", ((0, 8), (8, 56)))):
-        _, native = exercise(scheduler, offer, CASES[offer], True, with_result=True)
+    padded_width, placeholders = padded
+    cases = ((OFFER, OFFER, "eager", ((40, 6), (46, 10), (56, 8)), (), (7, 8)),
+             ("remote-full-hit", "remote-full-hit", "full", ((63, 1),), (), ()),
+             ("remote-full-hit-padded", "remote-full-hit", "full", ((63, padded_width),), placeholders, (7, 8)),
+             ("cold", "cold", "piecewise", ((0, 8), (8, 56)), (), ()))
+    for name, offer, mode, chunks, drafts, peer in cases:
+        _, native = exercise(scheduler, offer, CASES[offer], True, with_result=True, scheduled_drafts=drafts)
         logs = []
         for rank in range(8):
-            baseline = run_call(stock[mode], rank, mode, offer=offer, chunks=chunks)
-            enabled = run_call(observed[mode], rank, mode, offer=offer, chunks=chunks)
+            args = {"offer": offer, "chunks": chunks, "scheduled_drafts": drafts, "peer_drafts": peer}
+            baseline = run_call(stock[mode], rank, mode, **args)
+            enabled = run_call(observed[mode], rank, mode, **args)
             if enabled[:2] != baseline[:2] or len(enabled[2]) != 2:
                 raise ValueError("the observer changed a model call or failed to separate first and terminal chunks")
             logs.extend(enabled[2])
@@ -130,10 +158,26 @@ def verify_prompt_end(lean, scheduler, stock, observed):
 
         evidence = artifact(ends, native)
         verdict = summary(evidence)["details"]["promptEndForward"]
-        if verdict != {"checkedAttempts": 1, "allEightRanksCompleted": 1, "missingFirstResult": 0,
+        if verdict != {"checkedAttempts": 1, "allEightRanksCompleted": 1,
+                       "allEightRanksCompletedWithPlaceholders": int(bool(drafts)), "missingFirstResult": 0,
                        "missingRankEvidence": 0}:
             raise ValueError(f"the all-rank prompt end did not join for {offer}")
-        reports[offer] = verdict
+        reports[name] = verdict
+        if drafts:
+            last = evidence["offers"][0]["native"]["promptEndForward"]
+            if not all(row["scheduledTokens"] == padded_width and row["placeholderTokens"] == len(drafts) for row in last):
+                raise ValueError("runtime evidence did not retain separate scheduled and placeholder widths")
+            for path in ("prefixReplay", "promptEndForward"):
+                altered = deepcopy(evidence)
+                value = altered["offers"][0]["native"][path]
+                (value[-1] if isinstance(value, list) else value).pop("placeholderTokens")
+                if summary(altered, "rejected")["reason"] != "invalid_prefill_reuse_shadow_evidence":
+                    raise ValueError(f"padded prompt end qualified without matching {path} evidence")
+            for control in ({"adaptive": True}, {"wrong_offsets": True}, {"scheduled_drafts": (-1, -1, -1, 7)},
+                            {"scheduled_drafts": (-1, -1, -1)}):
+                rejected = run_call(observed[mode], 0, mode, **{**args, **control})
+                if rejected[2]:
+                    raise ValueError(f"a padded prefill with {list(control)} received worker evidence")
         if offer != OFFER:
             continue
         key = (SCOPE, 0, offer)
@@ -191,14 +235,19 @@ def qualify(source, lean):
                 if rejected["reason"] != "invalid_prefill_reuse_shadow_evidence":
                     raise ValueError(f"wrong rejection for altered forward field {key}")
             verified[mode] = summary
-        terminal = verify_prompt_end(lean, scheduler, stock, observed)
+        padded = scheduler_placeholders(source / SCHEDULER)
+        if padded != (5, (-1, -1, -1, -1)) or scheduler_placeholders(overlay / SCHEDULER) != padded:
+            raise ValueError("the stock or observed scheduler did not reserve four placeholders for the cache-hit token")
+        terminal = verify_prompt_end(lean, scheduler, stock, observed, padded)
     return {"schemaVersion": 1, "kind": "kimi-agentx-prefix-forward-fixture", "engineRevision": manifest["engineRevision"],
             "scope": "Pinned model-runner call sites and scheduler decision with scripted CUDA events",
             "nativeOutputsPreserved": True, "incompleteRankStayedIncomplete": True,
             "wrongPositionBatchRankAndClockRejected": True, "verifiedModes": verified,
             "promptEndCases": terminal, "firstChunkMissingRankAndMissingResultWithheld": True,
             "wrongPromptEndPositionRankProcessAndClockRejected": True, "resumedBeyondPromptWithheld": True,
-            "devicePaddingMaskNotTruthTested": True}
+            "devicePaddingMaskNotTruthTested": True,
+            "paddedSchedule": {"scheduledTokens": padded[0], "placeholderTokens": len(padded[1]), "promptTokens": 1},
+            "fixedMixedBatchObserved": True, "adaptiveRealDraftAndWrongPackedWidthWithheld": True}
 
 
 if __name__ == "__main__":

@@ -232,7 +232,7 @@ def store_blocks_installed(runner, attempt, block_ids):
             capture["installedSlots"] = slots_digest([group[:count] for group, count in zip(groups, counts)])
 
 
-def store_first_forward(runner, input_batch, output, mode, *, host_issue=None):
+def store_first_forward(runner, input_batch, output, mode, *, host_issue=None, attempts=None):
     marks = []
     if not _pending_forwards or runner.pcp_manager is not None:
         return marks
@@ -241,6 +241,8 @@ def store_first_forward(runner, input_batch, output, mode, *, host_issue=None):
     with _forward_lock:
         for attempt, prefill, tokens in zip(input_batch.req_ids, input_batch.is_prefilling_np,
                                             input_batch.num_scheduled_tokens, strict=True):
+            if attempts is not None and attempt not in attempts:
+                continue
             capture = _pending_forwards.get(attempt)
             if not capture or "installedSlots" not in capture:
                 continue
@@ -301,11 +303,19 @@ def setup_prefix_forward(runner):
     runner.dyno_lean_prefix_capture = ForwardCompletionBounds(cuda, stream, _DEVICE_BATCH_CAPACITY)
 
 
+def placeholder_count(drafts):
+    # Pinned vLLM uses -1 for the reserved slots after a one-token prefill.
+    return len(drafts) if all(token == -1 for token in drafts) else 0
+
+
 def prefix_forward_region(runner, batch, scheduler_output, mode, dummy_run):
     capture = getattr(runner, "dyno_lean_prefix_capture", None)
     # is_padding is a device mask. Use the real CPU rows and dummy flag below.
-    if (not CAPTURE_PREFIX_FORWARD or not capture or dummy_run or not batch.has_prefill
-            or scheduler_output.scheduled_spec_decode_tokens):
+    if not CAPTURE_PREFIX_FORWARD or not capture or dummy_run or not batch.has_prefill:
+        return nullcontext()
+    drafts_by_attempt = scheduler_output.scheduled_spec_decode_tokens
+    if drafts_by_attempt and runner.adaptive_verification is not None:
+        # The adaptive path can change the packed row widths on the GPU.
         return nullcontext()
     if not (len(batch.req_ids) == len(batch.num_computed_tokens_np)
             == len(batch.num_scheduled_tokens) == len(batch.is_prefilling_np)
@@ -315,6 +325,13 @@ def prefix_forward_region(runner, batch, scheduler_output, mode, dummy_run):
         batch.req_ids, batch.num_computed_tokens_np, batch.num_scheduled_tokens, batch.is_prefilling_np, strict=True)]
     if int(batch.num_tokens) != sum(tokens for _, _, tokens, _ in rows):
         return nullcontext()
+    digest_rows = rows
+    if drafts_by_attempt:
+        offsets = list(map(int, batch.query_start_loc_np[:len(rows) + 1]))
+        if (len(offsets) != len(rows) + 1 or offsets[0] != 0 or offsets[-1] != int(batch.num_tokens)
+                or any(end - begin != row[2] for row, begin, end in zip(rows, offsets[:-1], offsets[1:], strict=True))):
+            return nullcontext()
+        digest_rows = [(row, len(drafts_by_attempt.get(row[0], ()))) for row in rows]
     admitted = {entry.req_id for entry in scheduler_output.scheduled_new_reqs}
     dispatch = []
     prompt_lengths = runner.req_states.prompt_len.np
@@ -324,22 +341,34 @@ def prefix_forward_region(runner, batch, scheduler_output, mode, dummy_run):
             continue
         prompt_length = int(prompt_lengths[slot])
         first = attempt in admitted
+        drafts = drafts_by_attempt.get(attempt, ())
+        placeholders = placeholder_count(drafts)
+        if drafts and (not first or not placeholders or runner.speculative_config is None
+                       or placeholders != runner.speculative_config.num_speculative_tokens
+                       or tokens != placeholders + 1 or start + 1 != prompt_length
+                       or prompt_length != int(prefill_length)):
+            continue
         # The runner can also prefill previously produced tokens after a retry.
         # Require its active prefill sequence to end at the original prompt boundary.
-        terminal = start + tokens == int(prefill_length) == prompt_length
+        terminal = start + tokens - placeholders == int(prefill_length) == prompt_length
         if first or terminal:
-            dispatch.append((first, prompt_length if terminal else None, {
+            member = {
                 "attemptId": attempt, "firstScheduledPosition": start, "scheduledTokens": tokens,
-            }))
+            }
+            if placeholders:
+                member["placeholderTokens"] = placeholders
+            dispatch.append((first, prompt_length if terminal else None, member))
     if not dispatch:
         return nullcontext()
     issue = monotonic_ns()
     common = {"schemaVersion": 1, "scope": SCOPE, **runner.dyno_lean_prefix_coordinates,
-              "batchTokens": int(batch.num_tokens), "batchDigest": slots_digest(rows), "mode": mode, "hostIssueNs": issue}
+              "batchTokens": int(batch.num_tokens), "batchDigest": slots_digest(digest_rows),
+              "mode": mode, "hostIssueNs": issue}
     stores = {}
-    if CAPTURE_DESTINATION and any(first for first, _, _ in dispatch):
+    opening_attempts = {member["attemptId"] for first, _, member in dispatch if first}
+    if CAPTURE_DESTINATION and opening_attempts:
         stores = {row["attemptId"]: row["installedSlots"] for row in
-                  store_first_forward(runner, batch, scheduler_output, mode, host_issue=issue)}
+                  store_first_forward(runner, batch, scheduler_output, mode, host_issue=issue, attempts=opening_attempts)}
     for _, _, member in dispatch:
         member.update(common)
         if member["attemptId"] in stores:
@@ -641,6 +670,10 @@ def record(scheduler, output):
         if replay := getattr(request, "dyno_lean_prefix_replay", None):
             evidence["prefixReplay"] = {**replay, "firstScheduledPosition": entry.num_computed_tokens,
                                         "scheduledTokens": output.num_scheduled_tokens[entry.req_id]}
+            if CAPTURE_PREFIX_FORWARD:
+                drafts = output.scheduled_spec_decode_tokens.get(entry.req_id, ())
+                if placeholders := placeholder_count(drafts):
+                    evidence["prefixReplay"]["placeholderTokens"] = placeholders
             request.dyno_lean_prefix_replay = None
         if timing is not None:
             evidence.update(timing.evidence())
