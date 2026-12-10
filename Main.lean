@@ -53,6 +53,7 @@ private def usage := "dyno-lean replay <trace.json> | dyno-lean replay-batch <tr
   " | dyno-lean check-serving-first-token <receipt.json> | dyno-lean check-frontend-wire-tokens <receipt.json>" ++
   " | dyno-lean check-serving-first-token-chain <receipt.json>" ++
   " | dyno-lean check-serving-joint-host-ceiling <receipt.json>" ++
+  " | dyno-lean check-first-token-queue-vote <receipt.json>" ++
   " | dyno-lean check-glm-idle-batch <receipt.json>" ++
   " | dyno-lean check-glm-early-receive <receipt.json>" ++
   " | dyno-lean check-glm-adp-padding <receipt.json>" ++
@@ -200,6 +201,7 @@ private def run (args : List String) : IO (Except String Verdict) := do
   | ["check-serving-first-token", path] => return (← readArtifact path).map checkServingFirstToken
   | ["check-serving-first-token-chain", path] => return (← readArtifact path).map checkServingFirstTokenChain
   | ["check-serving-joint-host-ceiling", path] => return (← readArtifact path).map checkJointHostCeiling
+  | ["check-first-token-queue-vote", path] => return (← readArtifact path).map checkFirstTokenQueueVote
   | ["check-glm-idle-batch", path] => return (← readArtifact path).map checkIdleBatchTrial
   | ["check-glm-early-receive", path] => return (← readArtifact path).map checkEarlyReceiveTrial
   | ["check-glm-adp-padding", path] => return (← readArtifact path).map checkAdpPaddingTrace

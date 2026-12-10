@@ -1,0 +1,43 @@
+{
+  "archivedSlurmJobId": "48819",
+  "argumentsSha256": "a8166cefaac688a779b56c8627c866f351a75de29b31b34bc04c9bff1cec00e0",
+  "engineRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
+  "executorSha256": "5d017565f398696f7faae38bfa34092d6938e4f69cb6980d4cf0636ec5d2462c",
+  "kind": "glm-first-token-queue-vote-qualification",
+  "leanVerdict": {
+    "details": {
+      "cases": 69,
+      "casesAuthorizingGather": 34,
+      "earlyResponses": 34,
+      "lateResponses": 1,
+      "world": 32
+    },
+    "reason": "first_token_queue_vote_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "nativeEarlyResponseOption": {
+    "aggregated_control": true,
+    "archived_disaggregation_requested": false,
+    "overlap_disabled_control": false
+  },
+  "negativeControls": {
+    "empty_rank_treated_as_ready": "invalid_first_token_queue_vote",
+    "late_ready_response_dropped": "invalid_first_token_queue_vote",
+    "peer_skipped_collective": "invalid_first_token_queue_vote",
+    "response_published_twice": "invalid_first_token_queue_vote"
+  },
+  "nextGate": "Measure how often a prepared response waits for the existing gather, then qualify actual early delivery, errors, and inter-token latency before a serving claim.",
+  "runtimeSettings": {
+    "cacheTransceiver": "NIXL",
+    "disable_overlap_scheduler": false,
+    "enable_client_io_during_gpu_wait": false,
+    "enable_early_first_token_response": false,
+    "enable_packed_sync": false
+  },
+  "schemaVersion": 1,
+  "scope": "Exact pinned flag validator and native queue-decision method with a stand-in collective. Response delivery booleans are a model.",
+  "status": "cpu_qualified",
+  "witnessSha256": "ead377a98f17c5b4648334646042b17d842b3457fd65294b170643f5087536dc"
+}

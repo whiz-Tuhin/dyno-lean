@@ -198,6 +198,39 @@ theorem splitFirstResultToRpc {first input done yielded : Nat}
 theorem postFormatterAdvanceLeImportToYield {imported done yielded : Nat}
     (ordered : imported ≤ done) : yielded - done ≤ yielded - imported := by omega
 
+def firstTokenQueueWord (batchSize : Nat) (mayPrepare : Bool) : Nat :=
+  2 * batchSize + if mayPrepare then 1 else 0
+
+theorem firstTokenQueueWord_roundTrip (batchSize : Nat) (mayPrepare : Bool) :
+    (firstTokenQueueWord batchSize mayPrepare / 2, firstTokenQueueWord batchSize mayPrepare % 2 == 1) =
+      (batchSize, mayPrepare) := by
+  cases mayPrepare <;> simp [firstTokenQueueWord] <;> omega
+
+structure FirstTokenQueueVoteCase where
+  name : String
+  batchSizes : List Nat
+  mayPrepare : List Bool
+  responsePrepared : List Bool
+  controlWords : List Nat
+  nativeReady : List (Bool × Bool)
+  candidateReady : List (Bool × Bool)
+  earlyGatherByRank : List Bool
+  earlyResponses : List Bool
+  lateResponses : List Bool
+  deriving FromJson
+
+def FirstTokenQueueVoteCase.valid (row : FirstTokenQueueVoteCase) (world maxBatch : Nat) : Bool :=
+  let queue := row.batchSizes.all (· > 0)
+  let gather := queue && row.mayPrepare.any id
+  !row.name.isEmpty && row.batchSizes.length == world && row.mayPrepare.length == world &&
+    row.responsePrepared.length == world && row.batchSizes.all (· ≤ maxBatch) &&
+    row.responsePrepared.all (fun ready => !ready || queue) &&
+    row.controlWords == List.zipWith firstTokenQueueWord row.batchSizes row.mayPrepare &&
+    row.nativeReady == row.batchSizes.map (fun size => (queue, decide (size > 0))) &&
+    row.candidateReady == row.nativeReady && row.earlyGatherByRank == List.replicate world gather &&
+    row.earlyResponses == row.responsePrepared.map (fun ready => ready && gather) &&
+    row.lateResponses == row.responsePrepared.map (fun ready => ready && !gather)
+
 theorem splitImportToEngineResult {imported prepared start done result : Nat}
     (prep : imported ≤ prepared) (queued : prepared ≤ start) (gathered : start ≤ done) (ready : done ≤ result) :
     (prepared - imported) + (start - prepared) + (done - start) + (result - done) = result - imported := by omega

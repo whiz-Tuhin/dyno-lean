@@ -1939,6 +1939,15 @@ def snapshot(state: Path) -> dict:
                                 "collection": "Sealed recipe and CPU fixture · GPU run pending",
                                 "status": "48 GPUs · same-offer KV, response gather and formatter timing · exact-output and stock controls",
                                 **recorded_receipt(joint_prefill_packet)})
+    first_token_vote_name = "glm-first-token-queue-vote-qualification.json"
+    first_token_vote = read(campaign_dashboard.RESULTS / first_token_vote_name)
+    if first_token_vote.get("leanVerdict", {}).get("status") == "accepted":
+        details = first_token_vote["leanVerdict"]["details"]
+        hardware_checks.append({"title": "GLM first-token response gather vote", "state": "CHECKED",
+                                "collection": "Pinned executor and Lean model · CPU qualification",
+                                "status": (f"{details['cases']} cases on {details['world']} fixture ranks · "
+                                           "NIXL disables stock early-response option · unchanged vote width"),
+                                **recorded_receipt(first_token_vote_name)})
     host_scale_receipt = "glm-prefill-host-scale-qualification.json"
     host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)
     if host_scale.get("fullLeanReplay", {}).get("reason") == "serving_trace_tail_checked":

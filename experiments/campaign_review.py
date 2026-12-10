@@ -99,7 +99,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-c640-arrival-replay", "glm-prefill-observer-envelope-qualification", "glm-c640-joint-host-packet", "glm-c640-full-prefill-host-packet", "glm-prefill-host-scale-qualification",
+    "serving": ("glm-c640-arrival-replay", "glm-prefill-observer-envelope-qualification", "glm-c640-joint-host-packet", "glm-first-token-queue-vote-qualification",
+                "glm-c640-full-prefill-host-packet", "glm-prefill-host-scale-qualification",
                 "glm-rubin-model-token-pair", "glm-c640-first-token-sidecar-packet", "glm-openengine-trace-context", "glm-openengine-arm64", "glm-rubin-model-token-smoke", "glm-c640-frontend-arm64", "glm-c640-frontend-wire-qualification", "glm-agentx-first-content-qualification", "glm-c640-first-token", "glm-c640-prefill-attribution-qualification", "glm-c640-workspace-engagement", "glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
                 KVCR_CAPACITY, KVCR_LOADED, KVCR_BUDGET, KVCR_PROMOTION_TRACE, KVCR_OUTPUT_ISOLATION,
@@ -303,6 +304,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-first-token-sidecar-packet.json",
         "glm-c640-full-prefill-host-packet.json",
         "glm-c640-joint-host-packet.json",
+        "glm-first-token-queue-vote-qualification.json",
         "glm-c640-arrival-replay.json",
         "glm-adp-elision-cpu.json",
         "glm-rubin-dep16-padding-qualification.json",
@@ -704,6 +706,9 @@ def receipt_summary(path: Path) -> dict:
                                                      "recorderReadback", "nativeFixture", "nextGate")})
         if rubin := record.get("archivedRubinFormatterCeiling"):
             summary["archivedRubinFormatterCeiling"] = rubin
+    if record.get("kind") == "glm-first-token-queue-vote-qualification":
+        summary.update({key: record[key] for key in ("scope", "runtimeSettings", "nativeEarlyResponseOption",
+                                                     "leanVerdict", "negativeControls", "nextGate")})
     if record.get("kind") == "glm-prefill-host-scale-qualification":
         summary.update({key: record[key] for key in ("scope", "offers", "workers", "ranksPerWorker", "summary", "median",
                                                     "missingRankRejected", "fullLeanReplay")})

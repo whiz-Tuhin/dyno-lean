@@ -179,6 +179,22 @@ def checkFrontendWireTokens (input : Json) : Verdict :=
     else
       ⟨.rejected, "frontend_wire_projection_or_token_mismatch", [], none⟩
 
+def checkFirstTokenQueueVote (input : Json) : Verdict :=
+  let decoded : Except String (Nat × Nat × List ServingTraceTail.FirstTokenQueueVoteCase) := do
+    header input "glm-first-token-queue-vote"
+    return (← field input "world", ← field input "maxBatch", ← field input "cases")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (world, maxBatch, cases) =>
+    if world != 32 || maxBatch != 5 || cases.isEmpty ||
+        !(cases.map (·.name)).Nodup || !(cases.all (·.valid world maxBatch)) then
+      ⟨.rejected, "invalid_first_token_queue_vote", [], none⟩
+    else ⟨.accepted, "first_token_queue_vote_checked",
+      [("cases", toJson cases.length), ("world", toJson world),
+       ("casesAuthorizingGather", toJson (cases.countP (fun row => row.earlyGatherByRank.any id))),
+       ("earlyResponses", toJson ((cases.map (fun row => row.earlyResponses.countP id)).sum)),
+       ("lateResponses", toJson ((cases.map (fun row => row.lateResponses.countP id)).sum))], none⟩
+
 def checkJointHostCeiling (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.JointHostOffer × Nat) := do
     header input "serving-joint-host-ceiling"
