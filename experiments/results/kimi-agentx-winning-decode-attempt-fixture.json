@@ -1,11 +1,42 @@
 {
   "archive": {
+    "distinctClientRequestIds": 10501,
     "exactRequestAndOutputLedgerAvailable": false,
     "gpuCount": 48,
     "jobId": "45722",
+    "profileMetadataFields": [
+      "agent_depth",
+      "benchmark_phase",
+      "context_overflow_skip",
+      "conversation_id",
+      "credit_issued_ns",
+      "parent_correlation_id",
+      "phase_index",
+      "phase_kind",
+      "phase_name",
+      "profiling_index",
+      "record_processor_id",
+      "request_ack_ns",
+      "request_end_ns",
+      "request_start_ns",
+      "root_correlation_id",
+      "session_num",
+      "source_inner_idx",
+      "source_kind",
+      "source_outer_idx",
+      "source_trace_id",
+      "turn_index",
+      "was_cancelled",
+      "worker_id",
+      "x_correlation_id",
+      "x_request_id"
+    ],
+    "profileSha256": "b522e738481a6687b6752589c06b13cc18877113b179453c16710bbe44e3f9f2",
     "requiredAdditionalCrossings": 239,
     "timedOffers": 9882,
-    "warmupOffers": 619
+    "warmupOffers": 619,
+    "workflowProfileArtifactId": "14204524744",
+    "workflowRun": "43673516330"
   },
   "checkedCases": 26,
   "controls": {
