@@ -62,6 +62,15 @@
             "minimumCapForTargetNs": 2661002339
           }
         },
+        "directReleaseDecision": {
+          "classification": "unobserved_paths_can_change_target_decision",
+          "coveredConservativeCrossings": 0,
+          "coveredOptimisticCrossings": 0,
+          "coveredOptimisticP90Ns": 8816054768,
+          "offersRequiredAtOrBelowTarget": 83045,
+          "optimisticP90WithUnobservedJoinedIntervalsNs": 7895441453,
+          "unobservedJoinedCrossingsAllowed": 1171
+        },
         "firstOutputDelayP90Ns": 0,
         "joinedDecodeIntervals": 92178,
         "joinedTokenPaths": 0,
@@ -276,6 +285,15 @@
       "details": {
         "afterImportCrossings": 1,
         "clientP90Ns": 100,
+        "directReleaseDecision": {
+          "classification": "covered_conservative_model_reaches_target",
+          "coveredConservativeCrossings": 1,
+          "coveredOptimisticCrossings": 1,
+          "coveredOptimisticP90Ns": 66,
+          "offersRequiredAtOrBelowTarget": 1,
+          "optimisticP90WithUnobservedJoinedIntervalsNs": 66,
+          "unobservedJoinedCrossingsAllowed": 0
+        },
         "joinedDecodeIntervals": 1,
         "joinedTokenPaths": 1,
         "offers": 1,

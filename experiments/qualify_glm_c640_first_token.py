@@ -105,13 +105,23 @@ def verify_replay(lean):
                     earliestNs=earliest, latestNs=latest)
 
     path = dict(committed=event(10, 14), handedOff=event(19, 21), imported=event(50, 58),
-                emitted=event(93, 97), received=event(99, 101), fixedReleaseReadyLatestNs=70)
+                emitted=event(93, 97), received=event(99, 101), fixedReleaseReadyLatestNs=70,
+                fixedReleaseReadyEarliestNs=63)
     row = dict(offerId="offer", clientTtftNs=100, decodeIntervalNs=65, transfer=path)
     payload = dict(schemaVersion=1, kind="serving-first-token", targetNs=80, offers=[row])
     verdict = audit.check(lean, payload, "accepted", command=CHECK)
     details = verdict["details"]
     if (details["p90ModelingEarlierEmissionAfterImportNs"], details["afterImportCrossings"]) != (77, 1):
         raise ValueError("replay ignored the independent readiness floor or clock uncertainty")
+    decision = details["directReleaseDecision"]
+    if (decision["classification"], decision["coveredOptimisticP90Ns"]) != (
+            "covered_conservative_model_reaches_target", 66):
+        raise ValueError("the certified release interval does not include both clock bounds")
+    for target, expected in ((70, "clock_or_release_bounds_straddle_target"),
+                             (60, "optimistic_joined_decode_misses_target")):
+        narrowed = audit.check(lean, {**payload, "targetNs": target}, "accepted", command=CHECK)["details"]
+        if narrowed["directReleaseDecision"]["classification"] != expected:
+            raise ValueError("first-token target decision ignored the optimistic release bound")
     controls = {}
     for name, stage, field, value in (
             ("differentToken", "received", "tokenId", 64),
@@ -125,7 +135,8 @@ def verify_replay(lean):
         controls[name] = audit.check(lean, {**payload, "offers": [changed]}, "rejected", command=CHECK)["reason"]
     unobserved = {**row, "offerId": "unobserved", "transfer": None}
     partial = audit.check(lean, {**payload, "offers": [row, unobserved]}, "accepted", command=CHECK)["details"]
-    if partial["p90ModelingEarlierEmissionAfterImportNs"] != 100 or partial["offersWithModeledAdvance"] != 1:
+    if (partial["p90ModelingEarlierEmissionAfterImportNs"] != 100 or partial["offersWithModeledAdvance"] != 1
+            or partial["directReleaseDecision"]["classification"] != "unobserved_paths_can_change_target_decision"):
         raise ValueError("replay assigned a reduction to an unobserved path")
     screen_payload = {**payload, "decodeAdvanceCapsNs": [19, 20, 40], "offers": [row, {
         **unobserved, "clientTtftNs": 82, "decodeIntervalNs": None,

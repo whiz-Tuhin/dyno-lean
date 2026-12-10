@@ -113,6 +113,7 @@ structure FirstTokenPath where
   emitted : TokenObservation
   received : TokenObservation
   fixedReleaseReadyLatestNs : Nat
+  fixedReleaseReadyEarliestNs : Option Nat := none
   deriving FromJson
 
 structure FirstTokenOffer where
@@ -129,6 +130,7 @@ private def FirstTokenPath.valid (path : FirstTokenPath) (offerId : String) (ttf
     events.all (fun event => event.offerId == offerId && event.attemptId == path.committed.attemptId &&
       event.tokenId == path.committed.tokenId && event.position == 0 && event.earliestNs ≤ event.latestNs) &&
     (events.zip events.tail).all (fun (earlier, later) => earlier.latestNs ≤ later.earliestNs) &&
+    path.fixedReleaseReadyEarliestNs.all (fun ready => ready ≤ path.fixedReleaseReadyLatestNs && ready ≤ path.emitted.latestNs) &&
     path.received.earliestNs ≤ ttft && ttft ≤ path.received.latestNs
 
 def FirstTokenOffer.valid (offer : FirstTokenOffer) : Bool :=
@@ -141,6 +143,15 @@ private def FirstTokenOffer.modeledAdvance (offer : FirstTokenOffer) : Nat :=
   (offer.transfer.map fun path =>
     min (offer.decodeIntervalNs.getD 0)
       (path.emitted.earliestNs - max path.imported.latestNs path.fixedReleaseReadyLatestNs)).getD 0
+
+private def FirstTokenOffer.optimisticAdvance (offer : FirstTokenOffer) : Option Nat :=
+  offer.transfer.map fun path => min (offer.decodeIntervalNs.getD 0)
+    (path.emitted.latestNs - max path.imported.earliestNs (path.fixedReleaseReadyEarliestNs.getD 0))
+
+/-- Widening the clock and release bounds cannot lower the optimistic savings. -/
+theorem firstTokenClockAdvanceBounds {emitLo emitHi importLo importHi readyLo readyHi budget : Nat}
+    (emitted : emitLo ≤ emitHi) (imported : importLo ≤ importHi) (ready : readyLo ≤ readyHi) :
+    min budget (emitLo - max importHi readyHi) ≤ min budget (emitHi - max importLo readyLo) := by omega
 
 /-- Emission can only be moved within the observed interval after import. -/
 theorem importedTokenAdvanceBound (emitted imported ready interval : Nat) :
@@ -172,6 +183,17 @@ def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) (caps : List
   let afterImport := offers.map fun offer => offer.clientTtftNs - offer.modeledAdvance
   let outputTimes := offers.filterMap (·.clientTtfoNs)
   let outputDelays := offers.filterMap fun offer => offer.clientTtfoNs.map (· - offer.clientTtftNs)
+  let reaches (times : List Nat) := times.countP (· ≤ cutoff)
+  let threshold := (90 * offers.length + 99) / 100
+  let coveredOptimistic := offers.map fun offer => offer.clientTtftNs - (offer.optimisticAdvance.getD 0)
+  let joinedOptimistic := offers.map fun offer => offer.clientTtftNs -
+    (offer.optimisticAdvance.getD (offer.decodeIntervalNs.getD 0))
+  let classification :=
+    if threshold ≤ reaches baseline then "baseline_meets_target"
+    else if threshold ≤ reaches afterImport then "covered_conservative_model_reaches_target"
+    else if reaches joinedOptimistic < threshold then "optimistic_joined_decode_misses_target"
+    else if threshold ≤ reaches coveredOptimistic then "clock_or_release_bounds_straddle_target"
+    else "unobserved_paths_can_change_target_decision"
   [("offers", toJson offers.length),
    ("joinedDecodeIntervals", toJson (offers.countP (·.decodeIntervalNs.isSome))),
    ("joinedTokenPaths", toJson (offers.countP (·.transfer.isSome))),
@@ -180,6 +202,13 @@ def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) (caps : List
    ("p90RemovingJoinedDecodeIntervalsNs", toJson (p90 joinedInterval)),
    ("p90ModelingEarlierEmissionAfterImportNs", toJson (p90 afterImport)),
    ("targetNs", toJson cutoff),
+   ("directReleaseDecision", Json.mkObj [("classification", toJson classification),
+     ("offersRequiredAtOrBelowTarget", toJson threshold),
+     ("coveredConservativeCrossings", toJson (reaches afterImport - reaches baseline)),
+     ("coveredOptimisticCrossings", toJson (reaches coveredOptimistic - reaches baseline)),
+     ("unobservedJoinedCrossingsAllowed", toJson (reaches joinedOptimistic - reaches coveredOptimistic)),
+     ("coveredOptimisticP90Ns", toJson (p90 coveredOptimistic)),
+     ("optimisticP90WithUnobservedJoinedIntervalsNs", toJson (p90 joinedOptimistic))]),
    ("afterImportCrossings", toJson (offers.countP (fun offer =>
      offer.clientTtftNs > cutoff && offer.clientTtftNs - offer.modeledAdvance ≤ cutoff)))] ++
   (if outputTimes.isEmpty then [] else
