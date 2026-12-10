@@ -13,51 +13,67 @@ from tarfile import TarError, open as open_tar
 
 from .campaign_loop import DEFAULT_STATE, now, write_json
 from .collect_scala_rubin_copy import TERMINAL_FAILURES, ssh_command
+from .glm_rubin_model_token_smoke import ARMS as MODEL_ARMS
 from .qualify_glm_c640_frontend_wire import CASES
 
 
 TRACKER = "glm-c640-frontend-arm64"
+MODEL_TRACKER = "glm-rubin-model-token-smoke"
 ACCOUNT = "coreai_mlperf_inference"
 IMAGE = ("nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@"
          "sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4")
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_FILES = ("inputs.sha256", "image.txt", "wire/capture.json", *(f"wire/{name}.sse" for name in CASES))
+MODEL_FILES = ("inputs.sha256", "image.txt", "capture.json", "gpus.csv", "model-check.log",
+               *(f"{arm}{suffix}" for arm in MODEL_ARMS for suffix in ("-request.json", ".sse")))
 
 
-def verified_files(raw, job):
+def verified_files(raw, job, *, model=False):
+    expected = MODEL_FILES if model else OUTPUT_FILES
     try:
         with open_tar(fileobj=BytesIO(raw), mode="r:") as archive:
             members = archive.getmembers()
-            if (len(members) != len(OUTPUT_FILES) or {m.name for m in members} != set(OUTPUT_FILES) or
+            if (len(members) != len(expected) or {m.name for m in members} != set(expected) or
                     any(not member.isfile() or not 0 < member.size <= 1_048_576 for member in members)):
                 raise ValueError("ARM64 capture archive differs from the expected files")
-            files = {name: archive.extractfile(name).read() for name in OUTPUT_FILES}
+            files = {name: archive.extractfile(name).read() for name in expected}
     except TarError as error:
         raise ValueError("could not read the ARM64 capture archive") from error
-    capture = json.loads(files["wire/capture.json"])
+    capture = json.loads(files["capture.json" if model else "wire/capture.json"])
     if (sha256(files["inputs.sha256"]).hexdigest() != job["inputManifestSha256"] or
             files["image.txt"].decode().strip() != IMAGE or
-            (capture["slurmJobId"], capture["architecture"]) != (job["jobId"], "aarch64")):
+            capture["slurmJobId"] != job["jobId"]):
         raise ValueError("ARM64 capture identity does not match the submitted job")
+    if model:
+        inventory = files["gpus.csv"].decode().splitlines()[1:]
+        if (len(inventory) != 4 or any(row.split(",")[2].strip() != "10.7" for row in inventory) or
+                files["model-check.log"].decode().splitlines() != ["config.json: OK", "model.safetensors.index.json: OK"]):
+            raise ValueError("model smoke did not verify the GLM manifest and four Rubin GPUs")
+    elif capture["architecture"] != "aarch64":
+        raise ValueError("the frontend smoke did not use ARM64")
     return files
 
 
-def collect(state=DEFAULT_STATE):
-    tracker = state / f"{TRACKER}.json"
-    with (state / f"{TRACKER}.lock").open("a") as lock:
+def collect(state=DEFAULT_STATE, *, name=TRACKER):
+    if name not in (TRACKER, MODEL_TRACKER):
+        raise ValueError("unknown ARM64 frontend diagnostic")
+    tracker = state / f"{name}.json"
+    with (state / f"{name}.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return json.loads(tracker.read_bytes())
-        return collect_locked(state, tracker)
+        return collect_locked(state, tracker, name)
 
 
-def collect_locked(state, tracker):
+def collect_locked(state, tracker, name):
     job = json.loads(tracker.read_bytes())
     if job["collection"] != "pending":
         return job
     identifier, digest = job["jobId"], job["inputManifestSha256"]
-    remote = f"/lustre/fsw/{ACCOUNT}/tkhare/research/dyno-lean-glm-frontend-wire-{digest[:12]}"
+    model = name == MODEL_TRACKER
+    experiment = "model-token" if model else "frontend-wire"
+    remote = f"/lustre/fsw/{ACCOUNT}/tkhare/research/dyno-lean-glm-{experiment}-{digest[:12]}"
     identity = (job["cluster"], job["account"], job["partition"], job["remoteStage"], job["image"])
     if (identity != ("rhea", ACCOUNT, "backfill", remote, IMAGE) or
             not re.fullmatch(r"[0-9]+", identifier) or not re.fullmatch(r"[0-9a-f]{64}", digest)):
@@ -74,10 +90,11 @@ def collect_locked(state, tracker):
     slurm = slurm.split()[0].rstrip("+")
     job.update(state=slurm, exitCode=exit_code, node=node, elapsed=elapsed, updatedAt=now())
     out = f"{remote}/job-{identifier}"
-    local = state / TRACKER / identifier
+    local = state / name / identifier
     if slurm == "COMPLETED" and exit_code == "0:0":
-        raw = subprocess.check_output([*ssh_command(), f"cd {out} && tar -cf - -- {' '.join(OUTPUT_FILES)}"], timeout=5)
-        files = verified_files(raw, job)
+        expected = MODEL_FILES if model else OUTPUT_FILES
+        raw = subprocess.check_output([*ssh_command(), f"cd {out} && tar -cf - -- {' '.join(expected)}"], timeout=5)
+        files = verified_files(raw, job, model=model)
         for name, content in files.items():
             path = local / name
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -85,15 +102,22 @@ def collect_locked(state, tracker):
         python = job["verifierPython"]
         if not Path(python).is_absolute():
             raise ValueError("the AgentX verifier requires its pinned absolute interpreter path")
-        subprocess.run([python, "-B", "-m", "experiments.qualify_glm_c640_frontend_wire", "--verify-capture", str(local / "wire")],
-                       cwd=ROOT, env={**os.environ, "PYTHONPATH": job["verifierPythonPath"]}, check=True, timeout=4)
-        verdict = json.loads((local / "wire/result.json").read_bytes())
+        capture_path = local if model else local / "wire"
+        module = "experiments.glm_rubin_model_token_smoke" if model else "experiments.qualify_glm_c640_frontend_wire"
+        command = [python, "-B", "-m", module, "--verify-capture", str(capture_path)]
+        if model:
+            command.extend(("--output", str(capture_path / "result.json")))
+        subprocess.run(command, cwd=ROOT, env={**os.environ, "PYTHONPATH": job["verifierPythonPath"]}, check=True, timeout=4)
+        verdict = json.loads((capture_path / "result.json").read_bytes())
         verdict.update(image=IMAGE, inputManifestSha256=digest, slurmState=slurm, slurmExitCode=exit_code,
                        account=account, partition=partition, node=node, elapsed=elapsed)
         write_json(local / "result.json", verdict)
         job.update(collection="checked", resultSha256=sha256((local / "result.json").read_bytes()).hexdigest())
     elif slurm in TERMINAL_FAILURES or slurm == "COMPLETED":
-        log = subprocess.check_output([*ssh_command(), f"tail -n 70 {remote}/slurm-{identifier}.log {out}/capture.log 2>/dev/null || true"],
+        logs = ("launch.log", "prefill-engine.log", "decode-engine.log", "prefill-sidecar.log",
+                "decode-sidecar.log", "frontend.log") if model else ("capture.log",)
+        paths = " ".join(f"{out}/{log}" for log in logs)
+        log = subprocess.check_output([*ssh_command(), f"tail -n 70 {remote}/slurm-{identifier}.log {paths} 2>/dev/null || true"],
                                       timeout=5)
         local.mkdir(parents=True, exist_ok=True, mode=0o700)
         (local / "failure.log").write_bytes(log)
@@ -105,4 +129,6 @@ def collect_locked(state, tracker):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
-    print(json.dumps(collect(parser.parse_args().state), sort_keys=True))
+    parser.add_argument("--name", choices=(TRACKER, MODEL_TRACKER), default=TRACKER)
+    args = parser.parse_args()
+    print(json.dumps(collect(args.state, name=args.name), sort_keys=True))

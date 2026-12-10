@@ -44,7 +44,9 @@ from .collect_glm_rubin_base import (
     ALTERNATE_TRACKER as GLM_RUBIN_RELEASE_BASE, DEPENDENCIES_TRACKER as GLM_RUBIN_RELEASE_DEPENDENCIES,
     ENGINE_TRACKER as GLM_RUBIN_RELEASE_ENGINE, TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
 )
-from .collect_glm_frontend_arm64 import TRACKER as GLM_FRONTEND_ARM64, collect as collect_glm_frontend_arm64
+from .collect_glm_frontend_arm64 import (
+    MODEL_TRACKER as GLM_RUBIN_MODEL_TOKEN, TRACKER as GLM_FRONTEND_ARM64, collect as collect_glm_frontend_arm64,
+)
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
@@ -1432,6 +1434,25 @@ def snapshot(state: Path) -> dict:
         if collection == "job_failed":
             record["status"] += f" · exit {descriptor['exitCode']}"
         hardware_checks.append(record)
+    model_smoke = cluster_job(state, f"{GLM_RUBIN_MODEL_TOKEN}.json")
+    if model_smoke:
+        descriptor = read(state / f"{GLM_RUBIN_MODEL_TOKEN}.json")
+        collection = descriptor["collection"]
+        job_id = model_smoke["jobId"]
+        label = f"Slurm {job_id} {model_smoke['state'].lower()} · two prefill GPUs and two decode GPUs"
+        result_path = state / GLM_RUBIN_MODEL_TOKEN / job_id / "result.json"
+        if (collection == "checked" and result_path.is_file()
+                and hashlib.sha256(result_path.read_bytes()).hexdigest() == descriptor.get("resultSha256")):
+            result = read(result_path)
+            if result.get("status") == "model_smoke_checked":
+                label = f"Slurm {job_id} completed · stock and diagnostic response chunks matched · client first token observed"
+            else:
+                label = f"Slurm {job_id} completed · response parity or first-token identity inconclusive"
+        elif collection == "job_failed":
+            label += f" · exit {descriptor['exitCode']}"
+        hardware_checks.append({**model_smoke, "title": "GLM-5.3 NVFP4 one-node token diagnostic", "cluster": "rhea",
+                                "collection": collection, "status": label,
+                                **recorded_receipt(f"{GLM_RUBIN_MODEL_TOKEN}-{job_id}.json")})
     provenance_receipt = "kimi-k31-mooncake-provenance-fixture.json"
     provenance = read(campaign_dashboard.RESULTS / provenance_receipt)
     provenance_verdict = provenance.get("leanVerdict", {})
@@ -3243,6 +3264,8 @@ def main() -> None:
                             partial(collect_glm_rubin_base, name=GLM_RUBIN_RELEASE_ENGINE)),)
         if (args.state / f"{GLM_FRONTEND_ARM64}.json").is_file():
             collectors += (("GLM ARM64 frontend token smoke", collect_glm_frontend_arm64),)
+        if (args.state / f"{GLM_RUBIN_MODEL_TOKEN}.json").is_file():
+            collectors += (("GLM model-backed token smoke", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_MODEL_TOKEN)),)
 
         def refresh(item):
             name, collect = item

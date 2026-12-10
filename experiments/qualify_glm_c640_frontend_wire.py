@@ -109,16 +109,21 @@ def check_streams(streams):
             "stockFramesWithTokenIds": sum(row["tokenIds"] is not None for row in stock)}
 
 
-def check_client_frames(directory):
+def parsed_client_frames(directory, cases):
     modules = pinned_modules()
     endpoint = modules["endpoints.openai_chat"].ChatEndpoint(model_endpoint=None)
     sse = modules["common.models.record_models"].SSEMessage
     messages = {}
-    for label in ("stock", "extensions"):
+    for label, annotate in cases.items():
         raw = (directory / f"{label}.sse").read_text()
         replies = [sse.parse(line, index) for index, line in enumerate(raw.splitlines(), start=1) if line.startswith("data: ")]
-        first = next(parsed for reply in replies if (parsed := endpoint.parse_response(reply)) and parsed.data)
-        messages[label] = first_chat_frame(endpoint, replies, first, with_token_ids=label == "extensions")
+        first = next((parsed for reply in replies if (parsed := endpoint.parse_response(reply)) and parsed.data), None)
+        messages[label] = first_chat_frame(endpoint, replies, first, with_token_ids=annotate) if first else {"matchingFrames": 0}
+    return messages
+
+
+def check_client_frames(directory):
+    messages = parsed_client_frames(directory, {"stock": False, "extensions": True})
     if (messages["stock"]["matchingFrames"] != 1 or messages["extensions"]["matchingFrames"] != 1 or
             "firstContentTokenIds" in messages["stock"] or messages["extensions"].get("firstContentTokenIds") != TOKENS[:1]):
         raise ValueError("the pinned AgentX parser failed to bind the frontend's diagnostic ID to first content")

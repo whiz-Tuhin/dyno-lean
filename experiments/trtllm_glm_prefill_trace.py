@@ -21,6 +21,9 @@ GRAPH_LAUNCH_STREAMS = NVTX and os.environ.get("DYNO_LEAN_GLM_GRAPH_LAUNCH_STREA
 NATIVE_TRANSFERS = ENABLED and os.environ.get("DYNO_LEAN_GLM_NATIVE_TRANSFERS") == "1"
 FIRST_TOKEN = os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN") == "1" and bool(SCOPE)
 STRIDE = 8
+FIRST_TOKEN_STRIDE = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE", STRIDE)) if FIRST_TOKEN else STRIDE
+if not 1 <= FIRST_TOKEN_STRIDE <= 256:
+    raise ValueError("first-token sample stride must be between 1 and 256")
 WORKSPACE_STRIDE = 64
 EVENT_LIMIT = 100_000
 _lock = Lock()
@@ -30,8 +33,8 @@ _rows = 0
 _host = socket.gethostname() if ENABLED or FIRST_TOKEN else None
 
 
-def _in_sample(native_id):
-    return blake2b(str(native_id).encode(), digest_size=1).digest()[0] < 256 // STRIDE
+def _in_sample(native_id, stride=STRIDE):
+    return blake2b(str(native_id).encode(), digest_size=1).digest()[0] < 256 // stride
 
 
 def selected(native_id):
@@ -83,7 +86,7 @@ def first_token_context_result(client_id, params):
 
 
 def first_token_imported(req, tokens):
-    if req.py_client_id is None or len(tokens) != 1 or not _in_sample(int(req.py_client_id)):
+    if req.py_client_id is None or len(tokens) != 1 or not _in_sample(int(req.py_client_id), FIRST_TOKEN_STRIDE):
         return
     emit("firstTokenImport", clientId=int(req.py_client_id), nativeId=int(req.request_id),
          tokenId=int(tokens[0]), contextId=str(req.context_phase_params.req_id),
@@ -148,7 +151,7 @@ def first_token_rpc(request_id, client_id, trace_headers, params, *, received_at
         return None
     prefill = params.request_type == "context_only"
     client_id = int(client_id)
-    if not prefill and not _in_sample(client_id):
+    if not prefill and not _in_sample(client_id, FIRST_TOKEN_STRIDE):
         return None
     probe = FirstTokenRpc(request_id, client_id, traceparent, prefill)
     if not prefill:
