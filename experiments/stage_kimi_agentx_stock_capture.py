@@ -9,6 +9,7 @@ from dynosim.capture import json_bytes, sha256
 from .check_kimi_agentx_stock_prefill import KIND
 from .glm_agentx_send_capture import HARNESS_VERSION, SENDS_DIR, SENDS_ENV
 from .kimi_agentx_single_prefill import SCOPE as PREFILL_SCOPE
+from .stage_kimi_decode_handoff import stage as stage_decode
 from .stage_kimi_prefill_reuse import stage
 
 
@@ -77,6 +78,12 @@ def load_recipes(reference, platform, mounted_packet, account, duration_seconds,
                 "DYNO_LEAN_PREFILL_PREFIX_FORWARD": "1", "DYNO_LEAN_PREFILL_DESTINATION": "1",
                 "DYNO_LEAN_KIMI_PREFILL_OVERLAY": str(PACKET_MOUNT / "prefill-overlay"),
             })
+            decode = config["roles"]["decode"]["env"]
+            decode_bootstrap = str(PACKET_MOUNT / "decode-bootstrap")
+            prior = decode.get("PYTHONPATH")
+            decode.update({"PYTHONPATH": f"{decode_bootstrap}:{prior}" if prior else decode_bootstrap,
+                           "DYNO_LEAN_KIMI_DECODE_HANDOFF": "1",
+                           "DYNO_LEAN_KIMI_DECODE_OVERLAY": str(PACKET_MOUNT / "decode-overlay")})
         recipes[name] = yaml.safe_dump(config, sort_keys=False, width=200)
     return recipes, {"referenceSlurmJobId": job_id, "layout": layout, "gpuCount": gpu_count,
                      "armOrder": list(recipes), "referenceRecipeSha256": reference_digest,
@@ -115,6 +122,17 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
         raise SystemExit(f"Could not initialize the pinned Kimi prefill observer: {error}") from error
 """
     write_bootstrap(output / "prefill-bootstrap", "kimi_agentx_prefill_import.py", prefill_startup)
+    stage_decode(source, output / "decode-overlay")
+    decode_startup = """import os
+
+if overlay := os.environ.get("DYNO_LEAN_KIMI_DECODE_OVERLAY"):
+    try:
+        from kimi_agentx_prefill_import import install_decode
+        install_decode(overlay)
+    except Exception as error:
+        raise SystemExit(f"Could not initialize the pinned Kimi decode observer: {error}") from error
+"""
+    write_bootstrap(output / "decode-bootstrap", "kimi_agentx_prefill_import.py", decode_startup)
     if launch:
         recipes, reference = launch
         folder = output / "recipes"
@@ -124,7 +142,7 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
     plan = json_bytes({"schemaVersion": 1, "kind": KIND, "model": MODEL, "concurrency": CONCURRENCY,
                        "durationSeconds": duration_seconds, "burstOffsetNs": burst_offset_us * 1000,
                        "promptEndForward": overlay["promptEndForward"],
-                       "promptEndFixedDrafts": overlay["promptEndFixedDrafts"]})
+                       "promptEndFixedDrafts": overlay["promptEndFixedDrafts"], "decodeHandoff": True})
     (output / "window-plan.json").write_bytes(plan)
     files = {path.relative_to(output).as_posix(): sha256(path.read_bytes())
              for path in sorted(output.rglob("*")) if path.is_file()}
@@ -133,6 +151,7 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
                 "prefixForward": overlay["prefixForward"], "prefixDestination": overlay["prefixDestination"],
                 "prefixCausalReports": overlay["prefixCausalReports"], "promptEndForward": overlay["promptEndForward"],
                 "promptEndFixedDrafts": overlay["promptEndFixedDrafts"],
+                "decodeHandoff": True,
                 "windowPlanSha256": sha256(plan), "filesSha256": files}
     if launch:
         manifest.update(reference)

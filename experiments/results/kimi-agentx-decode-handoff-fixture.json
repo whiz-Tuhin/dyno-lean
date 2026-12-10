@@ -1,0 +1,19 @@
+{
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "failedAndOtherConnectorWithheld": true,
+  "kind": "kimi-agentx-decode-handoff-fixture",
+  "missingRankWithheld": true,
+  "mixedClockVerdict": {
+    "admissionToFirstResultP90Ns": 25,
+    "allEightNixlReturns": 1,
+    "matchedDecodeAttempts": 1,
+    "pendingToReadyP90Ns": 50,
+    "prefillAttempts": 1,
+    "readyToAdmissionP90Ns": 25
+  },
+  "repeatedLoadWithheld": true,
+  "schemaVersion": 1,
+  "scope": "Pinned decode scheduler and NIXL worker paths with scripted receive state and clocks",
+  "stockResultsPreserved": true,
+  "wrongAttemptAndLocalOrderRejected": true
+}

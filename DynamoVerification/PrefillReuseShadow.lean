@@ -397,6 +397,48 @@ private def PrefixForwardRank.followsFirst (last first : PrefixForwardRank) : Bo
         last.streamStartSeenNs == first.streamStartSeenNs && last.streamEndSeenNs == first.streamEndSeenNs
     else first.streamStartEnqueuedNs ≤ last.hostIssueNs)
 
+structure DecodeNixlReturn where
+  decodeAttempt : String
+  decodeEngine : String
+  prefillAttempt : String
+  prefillEngine : String
+  clock : String
+  tpRank : Nat
+  dcpRank : Nat
+  pid : Nat
+  returnedNs : Nat
+  deriving FromJson
+
+structure DecodeHandoff where
+  decodeAttempt : String
+  decodeEngine : String
+  prefillAttempt : String
+  prefillEngine : String
+  clock : String
+  pendingNs : Nat
+  readyNs : Nat
+  admittedNs : Nat
+  firstResultNs : Nat
+  externalTokens : Nat
+  workers : List DecodeNixlReturn
+  deriving FromJson
+
+private def DecodeHandoff.valid (d : DecodeHandoff) (prefillAttempt : String) (ttft : Option Nat) : Bool :=
+  [d.prefillAttempt, d.prefillEngine, d.decodeAttempt, d.decodeEngine, d.clock].all RouteCalibration.isDigest &&
+    d.prefillAttempt == prefillAttempt && d.prefillEngine != d.decodeEngine && 0 < d.externalTokens &&
+    d.pendingNs ≤ d.readyNs && d.readyNs ≤ d.admittedNs && d.admittedNs ≤ d.firstResultNs &&
+    ttft.all (fun elapsed => d.firstResultNs - d.pendingNs ≤ elapsed) &&
+    (Std.HashSet.ofList (d.workers.map (·.tpRank))).size == d.workers.length &&
+    (Std.HashSet.ofList (d.workers.map (fun rank => (rank.clock, rank.pid)))).size == d.workers.length &&
+    d.workers.all (fun rank => rank.tpRank < 8 && rank.dcpRank == rank.tpRank && 0 < rank.pid &&
+      RouteCalibration.isDigest rank.clock && rank.prefillAttempt == d.prefillAttempt &&
+      rank.prefillEngine == d.prefillEngine && rank.decodeAttempt == d.decodeAttempt && rank.decodeEngine == d.decodeEngine &&
+      (rank.clock != d.clock || (d.pendingNs ≤ rank.returnedNs && rank.returnedNs ≤ d.readyNs)))
+
+theorem DecodeHandoff.readyWaitWithinLocalInterval (d : DecodeHandoff)
+    (ordered : d.pendingNs ≤ d.readyNs) (result : d.admittedNs ≤ d.firstResultNs) :
+    d.admittedNs - d.readyNs ≤ d.firstResultNs - d.pendingNs := by omega
+
 structure NativeReuse where
   localTokens : Nat
   externalTokens : Nat
@@ -406,6 +448,8 @@ structure NativeReuse where
   prefixReplay : Option PrefixReplayDecision
   prefixForward : Option (List PrefixForwardRank)
   promptEndForward : Option (List PrefixForwardRank)
+  prefillAttempt : Option String
+  decodeHandoff : Option DecodeHandoff
   deriving FromJson
 
 def NativeReuse.total (native : NativeReuse) : Nat := native.localTokens + native.externalTokens
@@ -492,6 +536,8 @@ def Row.valid (row : Row) : Bool :=
         native.prefixReplay.all (·.valid promptTokens) &&
         native.prefixForward.all (fun ranks => native.prefixReplay.any (prefixForwardValid ranks)) &&
         native.promptEndForward.all (fun ranks => native.promptEndValid ranks promptTokens) &&
+        native.prefillAttempt.all RouteCalibration.isDigest &&
+        native.decodeHandoff.all (fun d => native.prefillAttempt.any (fun attempt => d.valid attempt row.frontendTtftNs)) &&
         native.timing.all StageTiming.valid &&
         native.storeTransfers.all (fun capture => native.timing.any capture.valid)) &&
       match row.routerSelectedTokens, row.routerBestTokens with
@@ -565,7 +611,9 @@ private def StockProfilingWindow.inHeldOut (window : StockProfilingWindow) (arri
   window.burstOffsetUs + 20000000 ≤ arrival && arrival < window.burstOffsetUs + 120000000
 
 def valid (rows : List Row) (profiling : Option StockProfilingWindow := none) : Bool :=
+  let decodeIds := rows.filterMap (fun row => (row.native.bind (·.decodeHandoff)).map (fun d => (d.decodeEngine, d.decodeAttempt)))
   if rows.isEmpty || (Std.HashSet.ofList (rows.map (·.offerId))).size != rows.length ||
+      (Std.HashSet.ofList decodeIds).size != decodeIds.length ||
       !rows.all Row.valid then false
   else
     let anchors := storeAnchors rows
@@ -835,6 +883,18 @@ private def promptEndForwardSummary (natives : List NativeReuse) : List (String 
       ("missingFirstResult", toJson (checked.length - withResult.length)),
       ("missingRankEvidence", toJson (withResult.length - allRanks.length))])]
 
+private def decodeHandoffSummary (natives : List NativeReuse) : List (String × Json) :=
+  let eligible := natives.filter (·.prefillAttempt.isSome)
+  let matched := eligible.filterMap (·.decodeHandoff)
+  let ranked := matched.filter (fun d => d.workers.length == 8)
+  if eligible.isEmpty then [] else
+    [("decodeHandoff", Json.mkObj [
+      ("prefillAttempts", toJson eligible.length), ("matchedDecodeAttempts", toJson matched.length),
+      ("allEightNixlReturns", toJson ranked.length),
+      ("pendingToReadyP90Ns", p90 (ranked.map (fun d => d.readyNs - d.pendingNs))),
+      ("readyToAdmissionP90Ns", p90 (ranked.map (fun d => d.admittedNs - d.readyNs))),
+      ("admissionToFirstResultP90Ns", p90 (ranked.map (fun d => d.firstResultNs - d.admittedNs)))])]
+
 private def prefixDestinationSummary (natives : List NativeReuse) : List (String × Json) :=
   let observed := natives.filter (fun n => n.prefixReplay.any (·.remote) && n.prefixForward.isSome)
   let matched := observed.filter NativeReuse.prefixDestinationMatches
@@ -896,6 +956,7 @@ def summarize (rows : List Row) (profiling : Option StockProfilingWindow := none
      ("unconfirmedZero", timingSummary (natives.filter (fun native =>
        native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++
     prefixReplaySummary natives ++ prefixForwardSummary natives ++ promptEndForwardSummary natives ++
+    decodeHandoffSummary natives ++
     prefixDestinationSummary natives ++
     causalDeliverySummary rows ++ deviceStreamEvidence rows ++ stockPrefillScreen rows profiling
 

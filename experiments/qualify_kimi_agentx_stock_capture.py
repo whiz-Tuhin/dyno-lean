@@ -12,7 +12,9 @@ from tempfile import TemporaryDirectory
 from dynosim.capture import json_bytes, sha256
 from .audit_kimi_agentx_frontend import frontend_rows
 from .glm_agentx_send_capture import HARNESS_VERSION, SENDS_DIR, SENDS_ENV
-from .kimi_agentx_prefill_import import BLOCK_POOL, CONNECTOR_OUTPUT, ENGINE_REVISION, KV_CACHE_MANAGER, MODEL_RUNNER, ORIGINALS, STORE_DATA
+from .kimi_agentx_prefill_import import (
+    BLOCK_POOL, CONNECTOR_OUTPUT, DECODE_ORIGINALS, ENGINE_REVISION, KV_CACHE_MANAGER, MODEL_RUNNER, ORIGINALS, STORE_DATA,
+)
 from .kimi_agentx_single_prefill import layout_from_worker_log
 from .stage_kimi_agentx_stock_capture import ARCHIVED_RECIPES, ARMS, CONCURRENCY, FRONTEND_TRACE, PACKET_MOUNT, PREFILL_SCOPE
 
@@ -29,6 +31,7 @@ FRONTEND_ENV = {
     "DYN_REQUEST_TRACE_RECORDS": "request_end", "DYN_REQUEST_TRACE_SINKS": "file",
     "DYN_REQUEST_TRACE_FILE_FORMAT": "jsonl", "DYN_REQUEST_TRACE_FILE_PATH": FRONTEND_TRACE,
 }
+DECODE_ENV = {"DYNO_LEAN_KIMI_DECODE_HANDOFF": "1", "DYNO_LEAN_KIMI_DECODE_OVERLAY": str(PACKET_MOUNT / "decode-overlay")}
 SRT_REVISION = "2d9079c678e059c41d9186bbb7b14a16c414b8bc"
 RESULTS = Path(__file__).with_name("results")
 LOADER_TEST = """
@@ -100,6 +103,17 @@ def verify_recipes(packet, manifest, reference):
         prefill_env["DYNO_LEAN_PREFILL_PREFIX_FORWARD"] = "1"
     if manifest.get("prefixDestination"):
         prefill_env["DYNO_LEAN_PREFILL_DESTINATION"] = "1"
+    if manifest.get("decodeHandoff"):
+        actual = observed["roles"]["decode"]["env"]
+        baseline = original["roles"]["decode"]["env"].get("PYTHONPATH")
+        bootstrap = str(PACKET_MOUNT / "decode-bootstrap")
+        if actual.pop("PYTHONPATH") != (f"{bootstrap}:{baseline}" if baseline else bootstrap):
+            raise ValueError("unexpected decode bootstrap")
+        if baseline is not None:
+            actual["PYTHONPATH"] = baseline
+        for key, expected in DECODE_ENV.items():
+            if actual.pop(key) != expected:
+                raise ValueError(f"unexpected decode observer setting {key}")
     for actual, expected in ((observed["roles"]["prefill"]["env"], prefill_env),
                              (observed["frontend"]["env"], FRONTEND_ENV)):
         for key, value in expected.items():
@@ -153,7 +167,41 @@ def verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_cau
             raise ValueError("a different vLLM build did not stop before executing the prefill process")
 
 
-def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination):
+def verify_decode_loader(packet, source):
+    command = """
+from importlib.util import find_spec
+from pathlib import Path
+import os
+probe = find_spec('vllm.v1.dyno_lean_kimi_decode_handoff')
+assert probe.origin.startswith(os.environ['DYNO_LEAN_KIMI_DECODE_OVERLAY'])
+worker = 'vllm.distributed.kv_transfer.kv_connector.v1.nixl.base_worker'
+assert 'decode-overlay' in find_spec(worker).loader.get_code(worker).co_filename
+"""
+    with TemporaryDirectory(prefix="kimi-decode-import-") as directory:
+        packages = Path(directory)
+        for name in DECODE_ORIGINALS:
+            path = packages / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            for parent in path.relative_to(packages).parents:
+                if parent != Path("."):
+                    (packages / parent / "__init__.py").touch()
+            path.write_bytes((source / name).read_bytes())
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(packet / "decode-bootstrap"), directory)),
+               "DYNO_LEAN_KIMI_DECODE_OVERLAY": str(packet / "decode-overlay")}
+        result = subprocess.run([sys.executable, "-B", "-c", command], env=env, capture_output=True, text=True, timeout=10)
+        if result.returncode:
+            raise ValueError(result.stderr)
+        if any((packages / name).read_bytes() != (source / name).read_bytes() for name in DECODE_ORIGINALS):
+            raise ValueError("decode observer mutated the installed package")
+        drift = packages / "vllm/v1/request.py"
+        drift.write_bytes(drift.read_bytes() + b"\n")
+        result = subprocess.run([sys.executable, "-B", "-c", "print('unexpected-startup')"], env=env,
+                                capture_output=True, text=True, timeout=10)
+        if result.returncode == 0 or "installed vLLM file differs from the pinned image" not in result.stderr or result.stdout:
+            raise ValueError("a different vLLM build did not stop before starting decode observation")
+
+
+def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination, decode_handoff):
     for arm in ARMS:
         output = (directory / f"pinned-{arm}.txt").read_text()
         recipe = (packet / "recipes" / f"{arm}.yaml").read_text()
@@ -166,12 +214,14 @@ def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination)
                 or "#SBATCH --gpus-per-node" in output or str(PACKET_MOUNT) not in output
                 or ("DYNO_LEAN_PREFILL_PREFIX_FORWARD" in output) != (prefix_forward and arm == "observed")
                 or ("DYNO_LEAN_PREFILL_DESTINATION" in output) != (prefix_destination and arm == "observed")
+                or ("DYNO_LEAN_KIMI_DECODE_" in output) != (decode_handoff and arm == "observed")
                 or ("DYNO_LEAN_KIMI_PREFILL_" in output) != (arm == "observed")):
             raise ValueError(f"offline rendered Slurm request differs from the qualified {arm} recipe")
 
 
 def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
-    manifest = json.loads((packet / "capture-manifest.json").read_bytes())
+    raw_manifest = (packet / "capture-manifest.json").read_bytes()
+    manifest = json.loads(raw_manifest)
     for name, digest in manifest["filesSha256"].items():
         if sha256((packet / name).read_bytes()) != digest:
             raise ValueError(f"sealed packet file has changed: {name}")
@@ -196,8 +246,13 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
     if fixed_drafts != bool(plan.get("promptEndFixedDrafts")) or (fixed_drafts and (
             not prompt_end or b"def placeholder_count(" not in probe.read_bytes())):
         raise ValueError("the staged observer does not match the plan's placeholder evidence setting")
+    decode_handoff = bool(manifest.get("decodeHandoff"))
+    if decode_handoff != bool(plan.get("decodeHandoff")):
+        raise ValueError("decode observer differs from the sealed plan")
     verify_loader(packet, engine, prefix_forward, prefix_destination, prefix_causal)
-    verify_dry_run(packet, dry_run_dir, nodes, prefix_forward, prefix_destination)
+    if decode_handoff:
+        verify_decode_loader(packet, engine)
+    verify_dry_run(packet, dry_run_dir, nodes, prefix_forward, prefix_destination, decode_handoff)
     raw_worker = worker_log.read_bytes()
     archive_rows = json.loads((RESULTS / "kimi-agentx-archived-frontend-timing.json").read_bytes())["points"]
     worker_rows = json.loads((RESULTS / "kimi-agentx-worker-prefill-otel.json").read_bytes())["points"]
@@ -223,6 +278,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "scope": f"Archived {manifest['layout']} recipe validation and CPU import against pinned engine source files",
         "referenceSlurmJobId": job_id, "layout": manifest["layout"], "engineRevision": ENGINE_REVISION,
         "clientVersion": HARNESS_VERSION, "windowPlanSha256": manifest["windowPlanSha256"],
+        "captureManifestSha256": sha256(raw_manifest),
         "armOrder": list(ARMS), "roles": roles, "slurmNodes": nodes,
         "allocatedGpus": 4 * nodes,
         "localSlurmDryRunPassed": True, "localSlurmRendererRevision": SRT_REVISION,
@@ -234,6 +290,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "prefixCausalReports": prefix_causal,
         "promptEndForward": prompt_end,
         "promptEndFixedDrafts": fixed_drafts,
+        "decodeHandoff": decode_handoff,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,
         "workerRegistrationLogSha256": sha256(raw_worker),

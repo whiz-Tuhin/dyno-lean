@@ -7,7 +7,9 @@
     "observed",
     "stock-after"
   ],
+  "captureManifestSha256": "eb60e91b976ad3ce458d31cd18a9ab673aa6d7b324866353585314aadddd785e",
   "clientVersion": "1.0.14",
+  "decodeHandoff": true,
   "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
   "installedFilesUnchanged": true,
   "installedSourceDriftRejected": true,
@@ -25,9 +27,9 @@
   "promptEndFixedDrafts": true,
   "promptEndForward": true,
   "recipesSha256": {
-    "observed": "4258e3ec9d84ddd00503a3114066f75576f0e5fb31882113d4c415042ff65807",
-    "stock-after": "e1363c18b623a5c4fb60d3dffc30c97c5b19f86dcc31dbd2abab327d7bc684b0",
-    "stock-before": "ed19e6e0dd44581cd236442856f64d61690f23e66041ca1e5067f5d3b05faaae"
+    "observed": "f56018b27e54b25ca0710fd371be70771388f9410614c8ee20c30fe9f6fbb76b",
+    "stock-after": "634998ea0a3c7b1e807b6a85fc5e9da959057493871d857dc97c1fd67d1f97ef",
+    "stock-before": "84d1cf58a726167285a4e5cbc0b289fdf0d82233c5a0d85a35952cf9c54e4775"
   },
   "referenceSlurmJobId": "45722",
   "roles": {
@@ -45,6 +47,6 @@
   "schemaVersion": 1,
   "scope": "Archived 1P5D recipe validation and CPU import against pinned engine source files",
   "slurmNodes": 12,
-  "windowPlanSha256": "88b10479d354b1f6b707deadbeffc9a9c890c1024894c9c7c2c0801cfaa4f24a",
+  "windowPlanSha256": "20ac0fa4978d37055f6a30b55efa521e91ac1887637556860420c50af49d4827",
   "workerRegistrationLogSha256": "2051aef5d556ff520c2ea1f8652d9cf66365dc4a92af5380da1d3020c73713d4"
 }

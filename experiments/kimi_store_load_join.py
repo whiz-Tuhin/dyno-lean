@@ -38,7 +38,7 @@ def worker_registry(data):
     return groups
 
 
-def records(raw_logs, marker):
+def marked_json(raw_logs, marker):
     for raw in raw_logs:
         for line in raw.decode().splitlines():
             if marker in line and line.lstrip().startswith("{"):
@@ -48,10 +48,15 @@ def records(raw_logs, marker):
             if not found:
                 continue
             row, _ = json.JSONDecoder().raw_decode(payload)
-            if (row["schemaVersion"] != 1 or not isinstance(row["scope"], str) or not row["scope"]
-                    or not isinstance(row["attemptId"], str) or not row["attemptId"]):
-                raise ValueError("invalid Kimi store timing event identity")
             yield row
+
+
+def records(raw_logs, marker):
+    for row in marked_json(raw_logs, marker):
+        if (row["schemaVersion"] != 1 or not isinstance(row["scope"], str) or not row["scope"]
+                or not isinstance(row["attemptId"], str) or not row["attemptId"]):
+            raise ValueError("invalid Kimi store timing event identity")
+        yield row
 
 
 def load_events(raw_logs):

@@ -13,6 +13,7 @@ from .check_glm_pair_witness import LEAN
 from .check_prefill_reuse_shadow import join, registry
 from .glm_agentx_send_capture import ATTEMPT_KIND, ATTEMPTS_DIR, HARNESS_VERSION
 from .glm_fixed_offers import PHASES, read_journals
+from .kimi_agentx_decode_join import decode_handoffs
 from .kimi_agentx_single_prefill import layout_from_worker_log
 from .kimi_store_load_join import capture_join, records, worker_registry
 from .vllm_prefill_reuse_shadow import PREFIX_FORWARD_MARKER, PROMPT_END_FORWARD_MARKER
@@ -152,11 +153,14 @@ def frontend_rows(raw, offered):
 
 
 def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, frontend_path, native_paths,
-           topology_path, lean, *, registration_log=None, store_topology=None, store_logs=(), prefix_forward_logs=()):
+           topology_path, lean, *, registration_log=None, store_topology=None, store_logs=(), prefix_forward_logs=(),
+           decode_logs=()):
     if prefix_forward_logs and registration_log is None:
         raise ValueError("prefix forward evidence requires the independent TP8/DCP8 prefill leader registration")
     summary = json.loads(summary_path.read_bytes())
     plan = load_window(plan_path, plan_sha, summary)
+    if decode_logs and plan.get("decodeHandoff") is not True:
+        raise ValueError("decode handoff logs require a sealed plan with that observer")
     attempts, origins, attempt_digests = load_attempts(journals, job)
     origin = origins["profiling"]
     if abs(wall_ns(summary["start_time"]) - origin) >= 1000:
@@ -214,9 +218,14 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
             group, = layout
             ranks = {(0, 0, tp): tp for tp in range(8)}
             store_capture = capture_join({group: ranks}, raw_logs, native, require_read_token=True)
+    handoff = None
+    if plan.get("decodeHandoff") is True:
+        raw_decode = [path.read_bytes() for path in decode_logs]
+        handoff = decode_handoffs(raw_decode, complete)
+        sources["decodeHandoffLogSha256"] = [sha256(raw) for raw in raw_decode]
     joined, _ = join(complete, b"", native, layout, store_capture,
                      {request: planned[request][0] for request in complete}, prefix_forwards=forward_rows,
-                     prompt_end_forwards=prompt_end_rows)
+                     prompt_end_forwards=prompt_end_rows, decode_handoffs=handoff)
     rows = {row["offerId"]: row for row in joined}
     for request, trace in complete.items():
         ttft = trace.get("ttft_ms")
@@ -254,6 +263,7 @@ def main():
     parser.add_argument("--store-worker-topology", type=Path)
     parser.add_argument("--store-worker-log", type=Path, action="append", default=[])
     parser.add_argument("--prefix-forward-log", type=Path, action="append", default=[])
+    parser.add_argument("--decode-handoff-log", type=Path, action="append", default=[])
     parser.add_argument("--lean", type=Path, default=LEAN)
     args = parser.parse_args()
     if args.store_worker_log and not args.store_worker_topology:
@@ -263,7 +273,8 @@ def main():
     result = verify(args.plan, args.plan_sha256, args.job, args.journals, args.profile, args.summary, args.frontend_trace,
                     args.native_log, args.topology, args.lean, registration_log=args.prefill_registration_log,
                     store_topology=args.store_worker_topology,
-                    store_logs=args.store_worker_log, prefix_forward_logs=args.prefix_forward_log)
+                    store_logs=args.store_worker_log, prefix_forward_logs=args.prefix_forward_log,
+                    decode_logs=args.decode_handoff_log)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     raise SystemExit(0 if result["leanVerdict"]["status"] == "accepted" else 1)
 

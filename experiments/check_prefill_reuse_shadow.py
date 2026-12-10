@@ -51,7 +51,7 @@ def registry(layout):
 
 
 def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=None, prefix_forwards=None,
-         *, prompt_end_forwards=None):
+         *, prompt_end_forwards=None, decode_handoffs=None):
     expected = {}
     rows = {}
     for offer, trace in frontend.items():
@@ -98,6 +98,11 @@ def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=
             rows[request]["native"] = {"localTokens": event["localCachedTokens"],
                                        "externalTokens": event["externalCachedTokens"],
                                        "storeLookup": event.get("storeLookup"), "timing": event.get("timing")}
+            if decode_handoffs is not None:
+                prefill_attempt = sha256(event["attemptId"].encode())
+                handoff = decode_handoffs.get(request)
+                rows[request]["native"].update(prefillAttempt=prefill_attempt,
+                    decodeHandoff=handoff if handoff and handoff["prefillAttempt"] == prefill_attempt else None)
             if "prefixReplay" in event:
                 rows[request]["native"]["prefixReplay"] = event["prefixReplay"]
                 if prefix_forwards is not None:

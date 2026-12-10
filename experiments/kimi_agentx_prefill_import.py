@@ -17,6 +17,9 @@ BLOCK_POOL = "vllm/v1/core/block_pool.py"
 KV_CACHE_MANAGER = "vllm/v1/core/kv_cache_manager.py"
 CONNECTOR_OUTPUT = "vllm/distributed/kv_transfer/kv_connector/utils.py"
 STORE_DATA = "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py"
+DECODE_PROBE = "vllm/v1/dyno_lean_kimi_decode_handoff.py"
+DECODE_ORIGINALS = frozenset(("vllm/v1/request.py", "vllm/v1/core/sched/scheduler.py",
+                             "vllm/distributed/kv_transfer/kv_connector/v1/nixl/base_worker.py"))
 ORIGINALS = frozenset((
     "vllm/v1/request.py",
     "vllm/v1/core/sched/scheduler.py",
@@ -63,6 +66,20 @@ def install(overlay):
     if (metadata["engineRevision"] != ENGINE_REVISION or originals.keys() != expected_originals
             or staged.keys() != expected_staged):
         raise ValueError("expected the pinned AgentX prefill overlay")
+    install_modules(overlay, originals, staged)
+
+
+def install_decode(overlay):
+    overlay = Path(overlay)
+    metadata = json.loads((overlay / "decode-handoff-manifest.json").read_bytes())
+    originals, staged = metadata["sourceSha256"], metadata["overlaySha256"]
+    if (metadata["kind"] != "kimi-agentx-decode-handoff" or metadata["engineRevision"] != ENGINE_REVISION
+            or originals.keys() != DECODE_ORIGINALS or staged.keys() != DECODE_ORIGINALS | {DECODE_PROBE}):
+        raise ValueError("expected the pinned AgentX decode handoff overlay")
+    install_modules(overlay, originals, staged)
+
+
+def install_modules(overlay, originals, staged):
     vllm = PathFinder.find_spec("vllm")
     if vllm is None or not vllm.submodule_search_locations or len(vllm.submodule_search_locations) != 1:
         raise ValueError("expected one vLLM package in the prefill process")
@@ -74,10 +91,10 @@ def install(overlay):
     for name, expected in staged.items():
         candidate = overlay / name
         if sha256(candidate.read_bytes()).hexdigest() != expected:
-            raise ValueError(f"staged prefill file differs from its manifest: {name}")
+            raise ValueError(f"staged vLLM file differs from its manifest: {name}")
         original = (root / name).resolve() if name in originals else None
         module = ".".join(Path(name).with_suffix("").parts)
         if module in sys.modules:
-            raise ValueError(f"prefill instrumentation must start before importing {module}")
+            raise ValueError(f"instrumentation must start before importing {module}")
         modules[module] = (original, candidate.resolve())
     sys.meta_path.insert(0, OverlayFinder(modules))

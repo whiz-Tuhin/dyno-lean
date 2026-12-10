@@ -2308,6 +2308,17 @@ def snapshot(state: Path) -> dict:
                                 "status": ("Mooncake-specific reports preserve stock aggregation · "
                                            "unrelated NIXL, failed reads and mismatched reports leave no timing bound"),
                                 **recorded_receipt(causal_reports_receipt)})
+    decode_handoff_receipt = "kimi-agentx-decode-handoff-fixture.json"
+    decode_handoff = read(campaign_dashboard.RESULTS / decode_handoff_receipt)
+    if (decode_handoff.get("stockResultsPreserved") and decode_handoff.get("failedAndOtherConnectorWithheld")
+            and decode_handoff.get("wrongAttemptAndLocalOrderRejected") and decode_handoff.get("missingRankWithheld")
+            and decode_handoff.get("repeatedLoadWithheld")
+            and decode_handoff.get("mixedClockVerdict", {}).get("allEightNixlReturns") == 1):
+        hardware_checks.append({"title": "Kimi AgentX decode NIXL readiness and admission", "state": "CHECKED",
+                                "collection": "Pinned decode scheduler and NIXL worker with scripted state and clocks",
+                                "status": ("Eight receive reports joined to the exact prefill attempt · scheduler intervals "
+                                           "checked on one clock · loaded GPU measurements pending"),
+                                **recorded_receipt(decode_handoff_receipt)})
     agentx_get_receipt = "kimi-agentx-store-get-fixture.json"
     agentx_get = read(campaign_dashboard.RESULTS / agentx_get_receipt)
     get_verdict = agentx_get.get("leanVerdict", {})
