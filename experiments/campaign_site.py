@@ -44,6 +44,7 @@ from .collect_glm_rubin_base import (
     ALTERNATE_TRACKER as GLM_RUBIN_RELEASE_BASE, DEPENDENCIES_TRACKER as GLM_RUBIN_RELEASE_DEPENDENCIES,
     ENGINE_TRACKER as GLM_RUBIN_RELEASE_ENGINE, TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
 )
+from .collect_glm_frontend_arm64 import TRACKER as GLM_FRONTEND_ARM64, collect as collect_glm_frontend_arm64
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
@@ -1398,13 +1399,31 @@ def snapshot(state: Path) -> dict:
         if (frontend_wire.get("leanVerdict", {}).get("reason") == "frontend_wire_projection_and_tokens_checked" and
                 frontend_wire.get("client", {}).get("matchedFirstContentInBothCases") is True):
             hardware_checks.append({"title": "GLM-5.3 frontend token ID diagnostic",
-                                    "status": "Archived-version x86 frontend exposed IDs on diagnostic SSE chunks · Lean checked stock content parity · ARM64 smoke pending",
+                                    "status": "Archived-version x86 frontend exposed IDs on diagnostic SSE chunks · Lean checked stock content parity",
                                     "state": "CHECKED", "collection": "Native frontend and AgentX CPU fixture",
                                     **recorded_receipt(frontend_wire_receipt)})
         if glm_probe.get("reason") == "prefill_pool_timing_checked":
             hardware_checks.append({"title": "GLM-5.3 prefill KV trace qualification",
                                     "status": "CPU fixture with pinned pool methods · live GLM trace pending",
                                     "state": "COMPLETED", "collection": "checked", **recorded_receipt(glm_probe_receipt)})
+    arm64_wire = cluster_job(state, f"{GLM_FRONTEND_ARM64}.json")
+    if arm64_wire:
+        descriptor = read(state / f"{GLM_FRONTEND_ARM64}.json")
+        collection = descriptor["collection"]
+        job_id = arm64_wire["jobId"]
+        record = {**arm64_wire, "title": "Rhea ARM64 Dynamo token ID smoke", "cluster": "rhea", "collection": collection,
+                  "status": f"Slurm {job_id} {arm64_wire['state'].lower()} · archived GLM image and published ARM64 wheel"}
+        result_path = state / GLM_FRONTEND_ARM64 / job_id / "result.json"
+        if collection == "checked" and result_path.is_file() and hashlib.sha256(result_path.read_bytes()).hexdigest() == descriptor.get("resultSha256"):
+            wire = read(result_path)
+            verdict = wire.get("leanVerdict", {})
+            if wire.get("slurmJobId") == job_id and verdict.get("reason") == "frontend_wire_projection_and_tokens_checked":
+                record["status"] = (f"Slurm {job_id} completed · {verdict['details']['frames']} SSE frames matched · "
+                                    "pinned AgentX parser matched first-content ID")
+                record.update(recorded_receipt(f"{GLM_FRONTEND_ARM64}-{job_id}.json"))
+        if collection == "job_failed":
+            record["status"] += f" · exit {descriptor['exitCode']}"
+        hardware_checks.append(record)
     provenance_receipt = "kimi-k31-mooncake-provenance-fixture.json"
     provenance = read(campaign_dashboard.RESULTS / provenance_receipt)
     provenance_verdict = provenance.get("leanVerdict", {})
@@ -3214,6 +3233,8 @@ def main() -> None:
         if (args.state / f"{GLM_RUBIN_RELEASE_ENGINE}.json").is_file():
             collectors += (("GLM Rubin alternate engine image",
                             partial(collect_glm_rubin_base, name=GLM_RUBIN_RELEASE_ENGINE)),)
+        if (args.state / f"{GLM_FRONTEND_ARM64}.json").is_file():
+            collectors += (("GLM ARM64 frontend token smoke", collect_glm_frontend_arm64),)
 
         def refresh(item):
             name, collect = item

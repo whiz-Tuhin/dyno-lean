@@ -1,0 +1,85 @@
+{
+  "alternativeCases": {
+    "idLogprobs": {
+      "framesWithTokenIds": 0,
+      "sameProjectedStream": true
+    },
+    "idMode": {
+      "framesWithTokenIds": 0,
+      "sameProjectedStream": true
+    }
+  },
+  "architecture": "aarch64",
+  "client": {
+    "diagnosticFirstContentIds": [
+      8
+    ],
+    "matchedFirstContentInBothCases": true
+  },
+  "firstDiagnosticIds": [
+    8
+  ],
+  "fixtureTokenIds": [
+    8,
+    12,
+    8,
+    14
+  ],
+  "kind": "glm-c640-dynamo-frontend-wire-qualification",
+  "leanVerdict": {
+    "details": {
+      "frames": 4,
+      "tokens": 4
+    },
+    "reason": "frontend_wire_projection_and_tokens_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "measurementScope": "Published aarch64 Dynamo frontend, TCP, pinned AgentX parser, and deterministic CPU backend",
+  "mutationControls": {
+    "changedContent": "frontend_wire_projection_or_token_mismatch",
+    "droppedRepeatedId": "frontend_wire_projection_or_token_mismatch"
+  },
+  "nativeLibrarySha256": "4322b0dd1bb11813d2a7779825b655ddfc8245d476bdb4da0552e584d7972462",
+  "publicWheelSha256": {
+    "publishedRuntimeArm64": "0b7dfb76001dc48102d68613b8c3a79b69cb49a4435cdc779778481b0075ced2",
+    "python": "5a22a97f5d35851799c91b15e9ead0f3039f26d4a72d7871d77a7dd0b339aa46",
+    "runtimeX86": "c878e4030dd914a97cc9028c0a747f553173490551b7caae8bf8dc843b0d1f73"
+  },
+  "rawSseSha256ByCase": {
+    "extensions": "e2965eaa6f62674ad9c57282313ee98886ba1d442645f35ca060238d14defac1",
+    "idLogprobs": "705b86df687e69e24336ecd59882eff526e1ed560ee388142205cc824cd9f93c",
+    "idMode": "446d631dbc2d535cd682ab2b98a6e83cfd3536b9eec233a7a05e888259ff7ec0",
+    "stock": "4f74a62c16453235c02a5a7a161867ed1307f4baf9762b243da85b3d5c0181f8"
+  },
+  "schemaVersion": 1,
+  "slurmJobId": "276778",
+  "stockFramesWithTokenIds": 0,
+  "tokenIdsByFrame": [
+    [
+      8
+    ],
+    [
+      12
+    ],
+    [
+      8
+    ],
+    [
+      14
+    ]
+  ],
+  "versions": {
+    "ai-dynamo": "1.7.0.dev20261030",
+    "ai-dynamo-runtime": "1.7.0.dev20261030"
+  },
+  "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
+  "inputManifestSha256": "18cddafdc513678d2ecf2324f7f10d0b47b0d41940174e3b910d241ed769c52c",
+  "slurmState": "COMPLETED",
+  "slurmExitCode": "0:0",
+  "account": "coreai_mlperf_inference",
+  "partition": "backfill",
+  "node": "rhea0080",
+  "elapsed": "00:01:53"
+}

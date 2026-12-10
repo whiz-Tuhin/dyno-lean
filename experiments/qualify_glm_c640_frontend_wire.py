@@ -10,6 +10,7 @@ from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
+import platform
 import shutil
 import sys
 
@@ -27,7 +28,13 @@ WHEEL_SHA256 = {
     "runtimeX86": "c878e4030dd914a97cc9028c0a747f553173490551b7caae8bf8dc843b0d1f73",
     "publishedRuntimeArm64": "0b7dfb76001dc48102d68613b8c3a79b69cb49a4435cdc779778481b0075ced2",
 }
-X86_LIBRARY_SHA256 = "d10e67f1c6a412459311601bcd13f08a64e806a7825625e9efaf04bca3ebb5d1"
+LIBRARY_SHA256 = {
+    "x86_64": "d10e67f1c6a412459311601bcd13f08a64e806a7825625e9efaf04bca3ebb5d1",
+    "aarch64": "4322b0dd1bb11813d2a7779825b655ddfc8245d476bdb4da0552e584d7972462",
+}
+CASES = {"stock": {}, "extensions": {"nvext": {"extra_fields": ["completion_token_ids"]}},
+         "idMode": {"return_tokens_as_token_ids": True},
+         "idLogprobs": {"return_tokens_as_token_ids": True, "logprobs": True, "top_logprobs": 0}}
 FIXTURE = Path(__file__).resolve().parents[1] / "examples/live-mocker-tokenizer"
 
 
@@ -118,10 +125,15 @@ def check_client_frames(directory):
     return {"matchedFirstContentInBothCases": True, "diagnosticFirstContentIds": messages["extensions"]["firstContentTokenIds"]}
 
 
-def run(directory):
+def capture(directory):
     versions = {name: metadata.version(name) for name in ("ai-dynamo", "ai-dynamo-runtime")}
     if any(version != VERSION for version in versions.values()):
         raise ValueError("first-token frontend qualification needs the archived Dynamo wheel version")
+    architecture = platform.machine()
+    with Path(find_spec("dynamo._core").origin).open("rb") as binary:
+        digest = file_digest(binary, "sha256").hexdigest()
+    if digest != LIBRARY_SHA256.get(architecture):
+        raise ValueError("the runtime library differs from the verified published wheel for this architecture")
     model = directory / "model"
     shutil.copytree(FIXTURE, model)
     tokenizer_config = model / "tokenizer_config.json"
@@ -137,44 +149,65 @@ def run(directory):
     frontend = [sys.executable, "-B", "-m", "dynamo.frontend", "--discovery-backend", "file", "--request-plane", "tcp",
                 "--http-host", "127.0.0.1", "--http-port", str(port)]
     worker = [sys.executable, "-B", "-m", "experiments.qualify_glm_c640_frontend_wire", "--serve", str(model)]
-    cases = {"stock": {}, "extensions": {"nvext": {"extra_fields": ["completion_token_ids"]}},
-             "idMode": {"return_tokens_as_token_ids": True},
-             "idLogprobs": {"return_tokens_as_token_ids": True, "logprobs": True, "top_logprobs": 0}}
-    streams = {}
+    hashes = {}
     with (process(worker, env, directory / "worker.log") as backend,
           process(frontend, env, directory / "frontend.log") as server):
         name = wait_for_model(port, (backend, server), timeout=20)
         base = {"model": name, "messages": [{"role": "user", "content": "hello"}],
                 "temperature": 0, "stream": True, "max_tokens": len(TOKENS)}
-        for label, extra in cases.items():
+        for label, extra in CASES.items():
             status, raw = response(port, {**base, **extra}, label)
             (directory / f"{label}.sse").write_bytes(raw)
             if status != 200:
                 raise ValueError(f"{label} returned HTTP {status} in {directory}")
-            streams[label] = inspect_stream(raw)
-    with Path(find_spec("dynamo._core").origin).open("rb") as binary:
-        digest = file_digest(binary, "sha256").hexdigest()
-    if digest != X86_LIBRARY_SHA256:
-        raise ValueError("the runtime library differs from the verified published x86 wheel")
-    return {"schemaVersion": 1, "kind": "glm-c640-dynamo-frontend-wire-qualification", "versions": versions,
-            "nativeLibrarySha256": digest, "publicWheelSha256": WHEEL_SHA256, "fixtureTokenIds": TOKENS,
-            "rawSseSha256ByCase": {label: sha256((directory / f"{label}.sse").read_bytes()).hexdigest() for label in streams},
+            inspect_stream(raw)
+            hashes[label] = sha256(raw).hexdigest()
+    return {"schemaVersion": 1, "kind": "glm-c640-dynamo-frontend-wire-capture", "versions": versions,
+            "architecture": architecture, "slurmJobId": os.environ.get("SLURM_JOB_ID"),
+            "nativeLibrarySha256": digest, "rawSseSha256ByCase": hashes}
+
+
+def qualify_capture(directory, observed):
+    architecture = observed["architecture"]
+    if (observed.get("schemaVersion") != 1 or observed.get("kind") != "glm-c640-dynamo-frontend-wire-capture" or
+            not LIBRARY_SHA256.get(architecture) or observed["nativeLibrarySha256"] != LIBRARY_SHA256[architecture] or
+            observed["versions"] != {"ai-dynamo": VERSION, "ai-dynamo-runtime": VERSION} or
+            set(observed["rawSseSha256ByCase"]) != set(CASES)):
+        raise ValueError("the capture metadata does not bind the published runtime and the expected cases")
+    streams = {}
+    for label, digest in observed["rawSseSha256ByCase"].items():
+        raw = (directory / f"{label}.sse").read_bytes()
+        if sha256(raw).hexdigest() != digest:
+            raise ValueError(f"captured response changed for {label}")
+        streams[label] = inspect_stream(raw)
+    return {**observed, "kind": "glm-c640-dynamo-frontend-wire-qualification",
+            "publicWheelSha256": WHEEL_SHA256, "fixtureTokenIds": TOKENS,
             **check_streams(streams), "client": check_client_frames(directory),
-            "measurementScope": "Published x86 Dynamo frontend, TCP, pinned AgentX parser, and deterministic CPU backend"}
+            "measurementScope": (f"Published {architecture} Dynamo frontend, TCP, pinned AgentX parser, "
+                                 "and deterministic CPU backend")}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path)
+    mode.add_argument("--capture-only", type=Path, help="record native SSE for separate Lean checking")
+    mode.add_argument("--verify-capture", type=Path, help="check a previously recorded capture")
     mode.add_argument("--serve", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.serve is not None:
         asyncio.run(serve(args.serve))
+    elif args.verify_capture is not None:
+        directory = args.verify_capture.resolve()
+        (directory / "result.json").write_bytes(json_bytes(qualify_capture(directory, json.loads(
+            (directory / "capture.json").read_bytes()))))
     else:
-        output = args.output.resolve()
+        output = (args.output or args.capture_only).resolve()
         output.mkdir(parents=True)
-        (output / "result.json").write_bytes(json_bytes(run(output)))
+        observed = capture(output)
+        (output / "capture.json").write_bytes(json_bytes(observed))
+        if args.output is not None:
+            (output / "result.json").write_bytes(json_bytes(qualify_capture(output, observed)))
 
 
 if __name__ == "__main__":
