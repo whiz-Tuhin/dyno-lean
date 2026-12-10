@@ -364,12 +364,19 @@ structure AdpElisionCase where
   enabled : Bool
   ranks : List AdpElisionRank
   observed : List AdpElisionObservation
+  world : Option Nat := none
+  collectiveInput : Option (List (List Int)) := none
   deriving FromJson
 
 def AdpElisionCase.valid (row : AdpElisionCase) : Bool :=
   let skip := adpCanElide row.enabled row.ranks
   let queue := !skip && row.ranks.all (0 < ·.rows)
-  !row.name.isEmpty && row.ranks.length == 2 && row.ranks.length == row.observed.length &&
+  let world := row.world.getD 2
+  let input := row.ranks.zipIdx.map fun (rank, index) =>
+    [if rank.canElide then (if index == 0 && row.enabled then (-2 : Int) else -1) else Int.ofNat rank.rows]
+  let shapeMatches := if world == 16 then row.collectiveInput == some input else row.collectiveInput.isNone
+  !row.name.isEmpty && (world == 2 || world == 16) && row.ranks.length == world &&
+    row.ranks.length == row.observed.length && shapeMatches &&
     row.ranks.all (·.valid) && (row.ranks.zip row.observed).all fun (rank, observation) =>
       let removeDummy := !queue && rank.hasPendingDummy
       let freeIndividualPools := removeDummy && !rank.preparedDummy

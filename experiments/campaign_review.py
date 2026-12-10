@@ -304,6 +304,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-full-prefill-host-packet.json",
         "glm-c640-arrival-replay.json",
         "glm-adp-elision-cpu.json",
+        "glm-rubin-dep16-padding-qualification.json",
         "glm-rubin-bootstrap-recovery-280149-280190.json",
         "glm-prefill-host-scale-qualification.json",
         "glm-prefill-observer-envelope-qualification.json",
@@ -666,7 +667,7 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], status=record["status"],
                        paddingMedianOverlapNs=record.get("paddingMedianOverlapNs"),
                        paddingLeanVerdict=record.get("paddingLeanVerdict"), paddingCaptureError=record.get("paddingCaptureError"))
-    if record.get("kind") == "glm-adp-elision-cpu":
+    if record.get("kind") in ("glm-adp-elision-cpu", "glm-rubin-dep16-padding-qualification"):
         summary.update(scope=record["scope"], leanVerdict=record["leanVerdict"],
                        negativeControls={name: verdict["details"]["rejectedCases"]
                                          for name, verdict in record["negativeControls"].items()})

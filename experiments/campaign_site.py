@@ -1828,6 +1828,15 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**batch, "title": "Rhea GLM idle intake batching", "collection": tracker["collection"],
                                 "status": label, **recorded_receipt(f"{GLM_RUBIN_IDLE_BATCH}-{job_id}.json")})
     hardware_checks.extend(glm_rubin_handoff_rows(state))
+    dep16_name = "glm-rubin-dep16-padding-qualification.json"
+    dep16 = read(campaign_dashboard.RESULTS / dep16_name)
+    if dep16.get("leanVerdict", {}).get("status") == "accepted":
+        counts = dep16["leanVerdict"]["details"]
+        hardware_checks.append({"title": "Rubin GLM AgentX decode padding vote",
+                                "status": (f"{counts['passed']}/{counts['cases']} native scheduler cases on CPU · "
+                                           f"{dep16['world']} simulated ranks · one 64-bit word per vote · awaiting serving validation"),
+                                "state": "CHECKED", "collection": "CPU qualification",
+                                **recorded_receipt(dep16_name)})
     recovery_name = "glm-rubin-bootstrap-recovery-280149-280190.json"
     recovery = read(campaign_dashboard.RESULTS / recovery_name)
     if recovery.get("status") == "startup_failure_retried":

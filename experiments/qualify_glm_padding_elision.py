@@ -36,7 +36,8 @@ class CpuVotes:
         if isinstance(index, tuple):
             rows, column = index
             return CpuVotes([row[column] for row in self.values[rows]])
-        return CpuVotes(self.values[index])
+        item = self.values[index]
+        return CpuVotes(item) if isinstance(item, list) else item
 
     def reshape(self, rows, width):
         if (rows, width) != (-1, 1):
@@ -46,6 +47,9 @@ class CpuVotes:
     def all(self):
         return all(self.values)
 
+    def __lt__(self, value):
+        return CpuVotes([row < value for row in self.values])
+
     def any(self):
         return any(self.values)
 
@@ -53,20 +57,21 @@ class CpuVotes:
         return self.values
 
 
-def native_methods(source, trace):
-    names = {"_can_queue", "_revert_unexecuted_alloc", "_finalize_adp_dummy_allocation"}
+def native_methods(source, trace, *, rollback="_revert_unexecuted_alloc", environ=None):
+    names = {"_can_queue", rollback, "_finalize_adp_dummy_allocation"}
     owner = next(node for node in ast.parse(source).body if isinstance(node, ast.ClassDef) and node.name == "PyExecutor")
     methods = [item for item in owner.body if isinstance(item, ast.FunctionDef) and item.name in names]
     for method in methods:
         method.decorator_list = []
-    scope = {"dyno_trace": trace, "LlmRequestState": NS(GENERATION_COMPLETE="complete"),
+    scope = {"dyno_trace": trace, "os": NS(environ=environ if environ is not None else {}),
+             "LlmRequestState": NS(GENERATION_COMPLETE="complete"),
              "ResourceManagerType": NS(SPEC_RESOURCE_MANAGER="speculative")}
     exec(compile(ast.Module(body=methods, type_ignores=[]), EXECUTOR, "exec"), scope)
     return type("Executor", (), {name: scope[name] for name in names})
 
 
 def setup_rank(executor_type, rank, rows, *, pending=False, prepared=False, carried=False,
-               encoders=0, after_schedule=False, context_dummy=False):
+               encoders=0, after_schedule=False, context_dummy=False, world=2):
     executor = executor_type()
     dummy = NS(is_attention_dp_dummy=True, py_seq_slot=0 if prepared else None,
                py_skip_gen_alloc_revert=after_schedule) if pending else None
@@ -93,7 +98,7 @@ def setup_rank(executor_type, rank, rows, *, pending=False, prepared=False, carr
     executor.draft_kv_cache_manager = NS(free_resources=freed["Draft"].append)
     executor.resource_manager = NS(get_resource_manager=lambda _: NS(free_resources=freed["Speculative"].append))
     executor._terminate_request = freed["Full"].append
-    executor.dist = NS(rank=rank, tp_rank=rank, world_size=2, pp_size=1, cp_size=1)
+    executor.dist = NS(rank=rank, tp_rank=rank, world_size=world, tp_size=world, pp_size=1, cp_size=1)
     model = {"rows": len(scheduled), "realRows": rows.count("real"), "encoderRows": encoders,
              "hasPendingDummy": pending, "scheduledPendingDummy": "pending" in rows,
              "pendingGeneration": "pending" in rows and not context_dummy,
@@ -101,7 +106,7 @@ def setup_rank(executor_type, rank, rows, *, pending=False, prepared=False, carr
     return executor, batch, dummy, freed, reverted, model
 
 
-def replay(source, name, enabled, ranks):
+def replay(source, name, enabled, ranks, *, rollback="_revert_unexecuted_alloc", leader_env=None):
     selected = [None]
 
     def select_arm():
@@ -110,8 +115,10 @@ def replay(source, name, enabled, ranks):
         return 4 + int(enabled)
 
     trace = NS(PADDING_ELISION_MODE=True, padding_elision_arm=select_arm, padding_elision_vote=lambda *args: None)
-    executor_type = native_methods(source, trace)
-    executors = [setup_rank(executor_type, rank, rows, **state) for rank, (rows, state) in enumerate(ranks)]
+    environ = {}
+    executor_type = native_methods(source, trace, rollback=rollback, environ=environ)
+    executors = [setup_rank(executor_type, rank, rows, world=len(ranks), **state)
+                 for rank, (rows, state) in enumerate(ranks)]
     votes = []
 
     def gather(payload):
@@ -120,21 +127,26 @@ def replay(source, name, enabled, ranks):
 
     for executor, batch, *_ in executors:
         selected[0] = executor.dist.rank
+        if leader_env is not None:
+            # Deliberately invert the setting on followers. Only the lead counts.
+            environ[leader_env] = str(int(enabled == (selected[0] == 0)))
         executor.dist.tp_cp_allgather_int64 = gather
         try:
             executor._can_queue(batch)
         except VoteRecorded:
             continue
-        raise ValueError("the native batch decision skipped the two-rank vote")
+        raise ValueError("the native batch decision skipped the rank vote")
 
     observations = []
     for executor, batch, dummy, freed, reverted, _ in executors:
         selected[0] = executor.dist.rank
+        if leader_env is not None:
+            environ[leader_env] = str(int(enabled == (selected[0] == 0)))
         executor.dist.tp_cp_allgather_int64 = lambda payload: CpuVotes(votes)
         # The production call site reverts unexecuted growth before releasing the dummy.
         can_queue, local = executor._can_queue(batch)
         if not can_queue:
-            executor._revert_unexecuted_alloc(batch)
+            getattr(executor, rollback)(batch)
         executor._finalize_adp_dummy_allocation(can_queue)
         expected_growth = [id(request) for request in batch.generation_requests
                            if not can_queue and not getattr(request, "py_skip_gen_alloc_revert", False)]
@@ -147,7 +159,8 @@ def replay(source, name, enabled, ranks):
                              "removedDummy": dummy is not None and not any(request is dummy for request in executor.active_requests),
                              "freedPrimary": len(freed["Primary"]), "freedDraft": len(freed["Draft"]),
                              "freedSpeculative": len(freed["Speculative"]), "fullTeardown": len(freed["Full"])})
-    return {"name": name, "enabled": enabled, "ranks": [entry[-1] for entry in executors], "observed": observations}
+    return {"name": name, "enabled": enabled, "ranks": [entry[-1] for entry in executors], "observed": observations,
+            **({"world": len(ranks), "collectiveInput": votes} if leader_env is not None else {})}
 
 
 def qualify(stock, lean):

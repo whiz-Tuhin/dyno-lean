@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-rubin-dep16-padding-qualification",
+  "status": "cpu_qualified",
+  "sourceRevision": "e3962ebb5f04581625570c6ded90dace3485919a",
+  "sourceSha256": "d766af3ee11c131054232cd4df7d467555ca3509e2a9558dabbdc4c6397c6ed3",
+  "candidateSha256": "059b7228cf40c14f77e859803ddfd8ac8659f624053944010ae903b422ef31ec",
+  "world": 16,
+  "scope": "Native queue and rollback methods with one int64 per rank and a CPU collective fixture",
+  "witnessSha256": "234677618ca4343055c26c6e1d5c15c78e6bb3a0aea719b6f7c3610b475d6eeb",
+  "leanVerdict": {
+    "details": {
+      "cases": 130,
+      "elided": [
+        "skip_all_fresh"
+      ],
+      "passed": 130,
+      "rejectedCases": []
+    },
+    "reason": "adp_elision_cpu_cases_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "stockMatches": 129,
+  "negativeControls": {
+    "widenedVote": {
+      "details": {
+        "cases": 1,
+        "elided": [],
+        "passed": 0,
+        "rejectedCases": [
+          "skip_all_fresh"
+        ]
+      },
+      "reason": "adp_elision_cpu_cases_rejected",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "rejected"
+    },
+    "leakedDraft": {
+      "details": {
+        "cases": 1,
+        "elided": [],
+        "passed": 0,
+        "rejectedCases": [
+          "skip_all_fresh"
+        ]
+      },
+      "reason": "adp_elision_cpu_cases_rejected",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "rejected"
+    },
+    "skippedRealWork": {
+      "details": {
+        "cases": 1,
+        "elided": [],
+        "passed": 0,
+        "rejectedCases": [
+          "rank_15_real"
+        ]
+      },
+      "reason": "adp_elision_cpu_cases_rejected",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "rejected"
+    }
+  }
+}
