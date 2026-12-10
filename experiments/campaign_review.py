@@ -80,7 +80,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm53-c640-serving-trace-tail", "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
+    "modelling": ("glm-c640-first-token-provenance", "glm53-c640-serving-trace-tail",
+                  "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("scala-k3-residency", "scala-rubin-copy", "scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
                 "glm-nixl-native-pool-overlap", "glm-nixl-cross-host-overlap",
