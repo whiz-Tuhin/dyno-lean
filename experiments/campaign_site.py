@@ -2415,6 +2415,12 @@ def snapshot(state: Path) -> dict:
                 and anchor_checks.get("earlierReportReference", {}).get("additionalCrossings") == 1
                 and anchor_checks.get("laterPendingReference", {}).get("crossingUpperBound", {}).get("maxAdditionalCrossings") == 0):
             timing_status = "Split-host replay · one crossing with an earlier completion bound · zero with a later readiness bound"
+        tied = before_report.get("turnOpenCoincidesWithReady", {})
+        replay = tied.get("replay", {})
+        if (tied.get("forcedPlacementRejected") == "invalid_kimi_decode_capacity_witness"
+                and replay.get("additionalCrossings") == 0
+                and replay.get("crossingUpperBound", {}).get("maxAdditionalCrossings") == 1):
+            timing_status += " · equal readiness and turn timestamps earn zero checked crossings"
         hardware_checks.append({"title": "Kimi AgentX decode capacity before the KV completion report",
                                 "state": "STAGED", "collection": "C56 ten-offer CPU replay and local Slurm dry run",
                                 "status": (f"{timing_status} · "

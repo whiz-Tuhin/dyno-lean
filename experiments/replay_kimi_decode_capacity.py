@@ -1,6 +1,6 @@
 """Propose earlier decode admissions from stock turns and send them to Lean."""
 
-from bisect import bisect_left
+from bisect import bisect_right
 from collections import defaultdict, deque
 from heapq import heapify, heappop, heappush
 from itertools import groupby
@@ -103,7 +103,7 @@ def earlier_turn(turns, openings, active, consumed, stock, needed):
             or not original["openedNs"] <= stock["admittedNs"] <= original["sealedNs"] <= stock["firstResultNs"]):
         return None
     first, _, _, latest, report = readiness(stock)
-    first_index = bisect_left(openings, (latest, 0))
+    first_index = bisect_right(openings, latest, key=lambda entry: entry[0])
     for index in range(first_index, len(openings)):
         _, seq = openings[index]
         turn = turns[seq]

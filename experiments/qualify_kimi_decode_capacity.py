@@ -108,6 +108,7 @@ def check_before_report(path, lean):
     delayed_report = check_capacity(rows, turns, lean)["leanVerdict"]["details"]["replay"]
     full, _, _ = run(early_slots=0)
     late, _, _ = run(rank_at=120)
+    tied, tied_rows, tied_turns = run(rank_at=100)
     split, split_rows, split_turns = run(rank_at=3_500, foreign=True)
     omitted, _, _ = run(omit_early=True)
     if tuple(x["additionalCrossings"] for x in (spare, delayed_report, full, late, split, omitted)) != (1, 1, 0, 0, 0, 0):
@@ -117,11 +118,20 @@ def check_before_report(path, lean):
             or spare["crossingUpperBound"]["maxAdditionalCrossings"] != 1
             or full["crossingUpperBound"]["maxAdditionalCrossings"] != 0
             or late["crossingUpperBound"]["maxAdditionalCrossings"] != 0
+            or tied["additionalCrossings"] != 0
+            or tied["crossingUpperBound"]["maxAdditionalCrossings"] != 1
             or split["crossingUpperBound"]["maxAdditionalCrossings"] != 1
             or omitted["crossingUpperBound"]["unscoredLateOffersGranted"] != 2):
         raise ValueError("Lean credited missing readiness or used it to rule out a possible admission")
+    # A fabricated placement at the tied turn must fail even if it bypasses the proposer.
+    tied_offers = [{"offerId": row["offerId"], "frontendTtftNs": row["frontendTtftNs"],
+                    "stock": stock_admission(row, True)} for row in tied_rows]
+    tied_claim = {"schemaVersion": 1, "kind": "kimi-decode-capacity", "offers": tied_offers,
+                  "turns": tied_turns, "claims": [{"offerId": "B", "earlierSeq": 1}]}
+    rejected = check(lean, tied_claim, "rejected", command=COMMAND)["reason"]
     return {"spareSlot": spare, "afterReportControl": delayed_report, "fullBatch": full, "lateRank": late,
-            "splitClock": split, "missingTurn": omitted, "rankClockAnchors": check_rank_anchors(split_rows, split_turns, lean)}
+            "splitClock": split, "missingTurn": omitted, "rankClockAnchors": check_rank_anchors(split_rows, split_turns, lean),
+            "turnOpenCoincidesWithReady": {"replay": tied, "forcedPlacementRejected": rejected}}
 
 
 def reference_offer(rows, *, pending, report, foreign_return, first_turn=1):

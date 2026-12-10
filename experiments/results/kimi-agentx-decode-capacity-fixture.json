@@ -167,6 +167,25 @@
       "projectedP90Ns": 980,
       "recordedTurns": 4,
       "targetNs": 882
+    },
+    "turnOpenCoincidesWithReady": {
+      "forcedPlacementRejected": "invalid_kimi_decode_capacity_witness",
+      "replay": {
+        "additionalCrossings": 0,
+        "assignedEarlierTurns": 0,
+        "baselineP90Ns": 980,
+        "crossingUpperBound": {
+          "checkedLateOffers": 2,
+          "maxAdditionalCrossings": 1,
+          "relaxedPlacementCrossings": 1,
+          "unscoredLateOffersGranted": 0
+        },
+        "crossingsNeeded": 1,
+        "offers": 10,
+        "projectedP90Ns": 980,
+        "recordedTurns": 4,
+        "targetNs": 882
+      }
     }
   },
   "beforeReportLaunch": {

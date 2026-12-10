@@ -186,7 +186,7 @@ private def reserve (turns : Std.HashMap TurnKey Turn) (uses : Std.HashMap TurnK
     let earlier ← turns[s.keyAt seq]?
     let original ← turns[s.keyAt s.seq]?
     let knownReady := (s.pendingPull.map (·.latestReturn)).getD s.readyNs
-    if !(earlier.hasStockForward && knownReady ≤ earlier.openedNs && s.earlyEnough earlier.openedNs &&
+    if !(earlier.hasStockForward && knownReady < earlier.openedNs && s.earlyEnough earlier.openedNs &&
         earlier.sealedNs < original.sealedNs &&
         original.hasStockForward && original.openedNs ≤ s.admittedNs && s.admittedNs ≤ original.sealedNs &&
         original.sealedNs ≤ s.firstResultNs) then none else
@@ -227,8 +227,8 @@ private def crossingTurns (byTurn : Std.HashMap TurnKey Turn) (s : StockAdmissio
       let turn ← byTurn[s.keyAt seq]?
       if !(turn.sealedNs ≤ next.openedNs) then return ← none
       available := available && turn.unpausedNoPreemption && 0 < turn.activeLeft
-      -- Every new first forward needs at least one token and one input. Its
-      -- actual padding and page cost can change when it moves to another batch.
+      -- A readiness tie can be possible without proving a feasible placement.
+      -- Padding and page cost can change when the forward moves to another batch.
       if available && turn.hasStockForward && possibleReady ≤ turn.openedNs && s.earlyEnough turn.openedNs &&
           needed ≤ stock.sealedNs - turn.sealedNs &&
           0 < turn.tokensLeft && 0 < turn.inputsLeft then
