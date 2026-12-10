@@ -1,0 +1,51 @@
+{
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "archivedSlurmJobId": "48819",
+  "communicatorSha256": "4c4ea7ed565a37281649653633e808c4314b27d50964f924b44525deb033584f",
+  "engineRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
+  "gatherOwnershipFixture": {
+    "duplicateOwnerObserved": true,
+    "rootAndProducerOrdinalsMatch": true,
+    "uniqueOwnerObserved": true
+  },
+  "identicalStockControls": true,
+  "inputManifestSha256": "fc9d673e4e79e8d6d761475946efe28097090efab3af5b692c5c56b6f75d6813",
+  "kind": "glm-c640-gather-owner-qualification",
+  "leanNegativeControls": {
+    "duplicateOwnerRejected": true,
+    "unboundOwnerUncredited": true
+  },
+  "measurementScope": "Pinned executor with a scripted 32-rank payload, Lean ownership checks, and offline Slurm rendering",
+  "nextGate": "Run the traced GB300 stock arm between its matched stock controls. Measure first-token ownership coverage, including changed ordinals and duplicate contributors, before crediting selective-release savings.",
+  "packetSha256": "b5703a739adbfec9d3dbc771f338a44d04ec8d759d27900b9ad0d41741670a55",
+  "paths": [
+    "immediate",
+    "transfer-flush",
+    "merged-transfer-flush",
+    "merged-terminal-response",
+    "merged-duplicate-owner"
+  ],
+  "renderedArms": {
+    "gpu-profile": {
+      "recipeSha256": "905ae3f6ee7ba65c636cbc1b72c726a670ddf1b960b28b80e2a26c7699780b1f",
+      "sbatchSha256": "150dbd7d716c44e6500b3f42b6a7e0ba63154c1c2f141a2f7887c91a53304c9c"
+    },
+    "host-trace": {
+      "recipeSha256": "a060acb0c2988b8438437b53d1e2b7adf70eb3b4a14abc1b0f7480e51bdcb600",
+      "sbatchSha256": "9b7a1c2fb6b76d0fdbcc5caa7e8e46bf95a8eea3044cd0d9880ab411571a5522"
+    },
+    "stock-after": {
+      "recipeSha256": "611414224d674467c4fa6804db197c4c138b50077a6bbf9c00ad5c5cd87130af",
+      "sbatchSha256": "b96072d090c76597017b3ca24ded74b396b49bbd7e43dd8d19eb455148795641"
+    },
+    "stock-before": {
+      "recipeSha256": "611414224d674467c4fa6804db197c4c138b50077a6bbf9c00ad5c5cd87130af",
+      "sbatchSha256": "04a8c166f57721b1a31ad7103a25be3d9d4469ae7b4d479caec4ce74631d14db"
+    }
+  },
+  "schemaVersion": 1
+}

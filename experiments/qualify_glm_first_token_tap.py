@@ -82,7 +82,8 @@ def trace_attempt_fixture(trace_id, before, after):
     return attempts
 
 
-def response_gather_fixture(packet, source, *, require_transfer_queue=False, require_selective_flush=False):
+def response_gather_fixture(packet, source, *, require_transfer_queue=False, require_selective_flush=False,
+                            require_gather_owner=False):
     records = []
     logger = NS(info=lambda line: records.append(json.loads(line.removeprefix("DYNO_LEAN_GLM_PREFILL "))))
     spec = importlib.util.spec_from_file_location("response_gather_fixture", packet / "overlay" / PROBE)
@@ -96,7 +97,7 @@ def response_gather_fixture(packet, source, *, require_transfer_queue=False, req
         raise ValueError("the response gather fixture needs the decode-only trace")
     tap.monotonic_ns = iter(range(1000, 1100)).__next__
 
-    def exercise(path, *, deferred, merge, terminal=False):
+    def exercise(path, *, deferred, merge, terminal=False, duplicate=False):
         calls = []
         response = NS(client_id=2, request_id=77, result=NS(is_final=terminal))
         request = NS(py_client_id=2, py_request_id=77, request_id=77, py_decoding_iter=1,
@@ -104,7 +105,9 @@ def response_gather_fixture(packet, source, *, require_transfer_queue=False, req
 
         def gather(responses):
             calls.append(("gather", responses))
-            return [responses]
+            if not require_gather_owner:
+                return [responses]
+            return [responses, *([[]] * 30), responses if duplicate else []]
 
         def route(responses):
             calls.append(("route", responses))
@@ -133,7 +136,9 @@ def response_gather_fixture(packet, source, *, require_transfer_queue=False, req
                 if calls or not executor._merged_transfer_flush:
                     raise ValueError("the merge path unexpectedly invoked the response collective")
                 executor._enqueue_responses([])
-        expected = [(name, [(77, response)]) for name in ("gather", "route", "deliver")]
+        payload = [(77, response)]
+        delivered = payload * (2 if duplicate else 1)
+        expected = [("gather", payload), ("route", delivered), ("deliver", delivered)]
         if calls != expected or executor._merged_transfer_flush or executor._pending_transfer_responses:
             raise ValueError("the observed response changed native buffering, gathering or delivery")
         if getattr(executor, "_dyno_prepared_first_tokens", None):
@@ -147,6 +152,19 @@ def response_gather_fixture(packet, source, *, require_transfer_queue=False, req
         paths += ("merged-terminal-response",)
         exercise(source / EXECUTOR, deferred=True, merge=True, terminal=True)
         exercise(packet / "overlay" / EXECUTOR, deferred=True, merge=True, terminal=True)
+    if require_gather_owner:
+        paths += ("merged-duplicate-owner",)
+        exercise(source / EXECUTOR, deferred=True, merge=True, duplicate=True)
+        exercise(packet / "overlay" / EXECUTOR, deferred=True, merge=True, duplicate=True)
+    owners = [row for row in records if row["event"] == "firstTokenGatherOwners"]
+    if require_gather_owner:
+        if (len(owners) != len(paths) or any(row["world"] != 32 or row["gatherOrdinal"] != 1
+                or row["iteration"] != 17 or row["owners"] != [{"nativeId": 77, "clientId": 2,
+                    "ranks": [0, 31] if index == len(paths) - 1 else [0]}] for index, row in enumerate(owners))):
+            raise ValueError("the pinned root did not report all contributors to the first response")
+        if any(row["event"] not in {"firstTokenGatherOwners", "firstTokenResponseGather"} for row in records):
+            raise ValueError("the pinned root reported a collective gap")
+        records = [row for row in records if row["event"] == "firstTokenResponseGather"]
     if len(records) != len(paths) or any(row["event"] != "firstTokenResponseGather" or row["nativeId"] != 77
                                or row["clientId"] != 2 or row["contextId"] != "91" or row["tokenId"] != 9329
                                or row["rank"] != 0 or row["mode"] != "tp-gather"
@@ -168,6 +186,9 @@ def response_gather_fixture(packet, source, *, require_transfer_queue=False, req
             if retained.get("selectiveEligible") is not True or records[3]["transferQueue"].get("selectiveEligible") is not False:
                 raise ValueError("only the nonterminal prepared first token should be eligible for selective release")
             result["selectiveFlushCostFixture"] = selective_flush_cost_fixture()
+        if require_gather_owner:
+            result["gatherOwnershipFixture"] = {"uniqueOwnerObserved": True, "duplicateOwnerObserved": True,
+                                                "rootAndProducerOrdinalsMatch": all(row["gatherOrdinal"] == 1 for row in records)}
     return result
 
 
@@ -212,7 +233,10 @@ def merged_flush_ceiling_fixture():
 def selective_flush_cost_fixture():
     offers, chains = merged_flush_fixture_inputs()
     for chain in chains:
-        chain["responseGather"]["transferQueue"]["selectiveEligible"] = True
+        gather = chain["responseGather"]
+        gather["transferQueue"]["selectiveEligible"] = True
+        gather["producerOrdinal"] = 12
+        gather["uniqueOwner"] = {"world": 32, "rootOrdinal": 12, "rootIteration": 1, "contributors": [0]}
     scope = "selectiveFlushCostEnvelope"
     result = check_local_release_ceiling(offers, chains, 110)["details"][scope]
     content, output = result["firstContent"], result["firstOutput"]
@@ -220,6 +244,19 @@ def selective_flush_cost_fixture():
          content["maxExtraCostOnNewCrossingsNs"], content["maxUniformExtraLatencyAcrossAllOffersNs"]) != (2, 2, 15, 0)
             or output["classification"] != "free_release_misses_target" or output["maxExtraCostOnNewCrossingsNs"] is not None):
         raise ValueError("the cost screen confused local cost slack with a fleet-wide penalty or later first output")
+    unbound = deepcopy(chains)
+    del unbound[1]["responseGather"]["uniqueOwner"]
+    missing = check_local_release_ceiling(offers, unbound, 110)["details"][scope]
+    if missing["eligibleOffersWithOwner"] != 2 or missing["firstContent"]["classification"] != "free_release_misses_target":
+        raise ValueError("the cost screen credited a response without proof of ownership")
+    unbound[1]["responseGather"]["uniqueOwner"] = {"world": 32, "rootOrdinal": 12, "rootIteration": 1, "contributors": [0, 31]}
+    try:
+        check_local_release_ceiling(offers, unbound, 110)
+    except ValueError as error:
+        if "invalid_serving_first_token_evidence" not in str(error):
+            raise
+    else:
+        raise ValueError("the cost screen accepted multiple contributors to a first response")
     chains[1]["responseGather"]["transferQueue"]["selectiveEligible"] = False
     held = check_local_release_ceiling(offers, chains, 110)["details"][scope]
     if held["eligibleOffers"] != 2 or held["firstContent"]["classification"] != "free_release_misses_target":
@@ -232,7 +269,8 @@ def selective_flush_cost_fixture():
             raise
     else:
         raise ValueError("the cost screen accepted selective eligibility without an observed transfer merge")
-    return {"eligibleAndHeldResponsesDifferentiated": True, "eligibilityWithoutMergeRejected": True, "fixedCostScreen": result}
+    return {"eligibleAndHeldResponsesDifferentiated": True, "eligibilityWithoutMergeRejected": True,
+            "unboundOwnerUncredited": True, "duplicateOwnerRejected": True, "fixedCostScreen": result}
 
 
 def tap_fixture(packet, source):

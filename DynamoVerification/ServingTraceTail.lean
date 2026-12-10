@@ -133,6 +133,13 @@ structure FirstTokenTransferQueue where
   selectiveEligible : Option Bool := none
   deriving FromJson
 
+structure FirstTokenGatherOwner where
+  world : Nat
+  rootOrdinal : Nat
+  rootIteration : Nat
+  contributors : List Nat
+  deriving FromJson
+
 structure FirstTokenResponseGather where
   preparedNs : Nat
   startNs : Nat
@@ -141,11 +148,16 @@ structure FirstTokenResponseGather where
   iteration : Nat
   mode : String
   transferQueue : Option FirstTokenTransferQueue := none
+  producerOrdinal : Option Nat := none
+  uniqueOwner : Option FirstTokenGatherOwner := none
   deriving FromJson
 
 def FirstTokenResponseGather.valid (row : FirstTokenResponseGather) (imported result : Nat) : Bool :=
   ["local", "tp-gather", "all-gather"].contains row.mode && imported ≤ row.preparedNs &&
     row.preparedNs ≤ row.startNs && row.startNs ≤ row.doneNs && row.doneNs ≤ result &&
+    row.producerOrdinal.all (fun ordinal => 0 < ordinal && row.mode == "tp-gather") &&
+    row.uniqueOwner.all (fun owner => owner.world == 32 && row.rank < owner.world &&
+      row.producerOrdinal == some owner.rootOrdinal && row.iteration == owner.rootIteration && owner.contributors == [row.rank]) &&
     row.transferQueue.all (fun q => row.preparedNs ≤ q.queuedNs && q.queuedNs ≤ row.startNs &&
       q.mergedNs.all (fun merged => row.mode == "tp-gather" && q.queuedNs ≤ merged && merged ≤ row.startNs) &&
       (q.selectiveEligible.isNone || q.mergedNs.isSome))
@@ -841,6 +853,9 @@ private def FirstTokenOffer.selectiveFlushEligibility (offer : FirstTokenOffer) 
   let queue ← gather.transferQueue
   queue.selectiveEligible
 
+private def FirstTokenOffer.hasGatherOwner (offer : FirstTokenOffer) : Bool :=
+  offer.localChain.any fun chain => chain.responseGather.any (·.uniqueOwner.isSome)
+
 private def selectiveFlushCost (elapsed advances : List Nat) (target : Nat) : Json :=
   let revised := List.zipWith Nat.sub elapsed advances
   let required := (90 * elapsed.length + 99) / 100 - elapsed.countP (· ≤ target)
@@ -862,7 +877,7 @@ private def selectiveFlushCostEnvelope (offers : List FirstTokenOffer) (target :
   let eligibility := offers.map (·.selectiveFlushEligibility)
   if eligibility.all (·.isNone) then [] else
     let advances := List.zipWith (fun offer eligible =>
-      if eligible == some true then offer.mergedFlushAdvance.getD 0 else 0) offers eligibility
+      if eligible == some true && offer.hasGatherOwner then offer.mergedFlushAdvance.getD 0 else 0) offers eligibility
     let firstContent := selectiveFlushCost (offers.map (·.clientTtftNs)) advances target
     let firstOutput := if offers.all (·.clientTtfoNs.isSome) then
       let outputAdvances := List.zipWith (fun offer advance =>
@@ -871,7 +886,9 @@ private def selectiveFlushCostEnvelope (offers : List FirstTokenOffer) (target :
       else []
     [("selectiveFlushCostEnvelope", Json.mkObj ([
       ("targetNs", toJson target), ("offersWithObservedEligibility", toJson (eligibility.countP (·.isSome))),
-      ("eligibleOffers", toJson (eligibility.countP (· == some true))), ("firstContent", firstContent)] ++ firstOutput))]
+      ("eligibleOffers", toJson (eligibility.countP (· == some true))),
+      ("eligibleOffersWithOwner", toJson ((offers.zip eligibility).countP (fun (offer, flag) =>
+        flag == some true && offer.hasGatherOwner))), ("firstContent", firstContent)] ++ firstOutput))]
 
 /-- Widening the clock and release bounds cannot lower the optimistic savings. -/
 theorem firstTokenClockAdvanceBounds {emitLo emitHi importLo importHi readyLo readyHi budget : Nat}

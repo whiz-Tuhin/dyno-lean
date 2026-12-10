@@ -417,6 +417,21 @@ class ModelProvenanceTest(unittest.TestCase):
             queued = checked_stages()["hostTrace"]
             self.assertEqual(queued["responseGatherCoverage"]["mergedTransferFlush"], 1)
             self.assertEqual(queued["chainLeanVerdict"]["details"]["offersWithJoinedResponseGather"], 1)
+            gathered["gatherOrdinal"] = 11
+            owner = dict(event("GatherOwners", 18, "decode", 3, 79, "native"), gatherOrdinal=11,
+                         iteration=3, world=32, owners=[{"nativeId": 9, "clientId": 2, "ranks": [0]}])
+            stages.append(owner)
+            bound = checked_stages()["hostTrace"]
+            self.assertEqual(bound["responseGatherCoverage"]["rootConfirmedUniqueOwner"], 1)
+            owner["owners"][0]["ranks"].append(31)
+            duplicated = checked_stages()["hostTrace"]
+            self.assertEqual(duplicated["responseGatherCoverage"]["rootUnconfirmedOwner"], 1)
+            owner["owners"][0]["ranks"].pop()
+            owner["gatherOrdinal"] -= 1
+            stale = checked_stages()["hostTrace"]
+            self.assertEqual(stale["responseGatherCoverage"]["rootUnconfirmedOwner"], 1)
+            stages.pop()
+            del gathered["gatherOrdinal"]
             del gathered["transferQueue"]["mergedNs"]
             with self.assertRaisesRegex(ValueError, "selective eligibility requires"):
                 checked_stages()

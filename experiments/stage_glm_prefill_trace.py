@@ -80,6 +80,7 @@ FIRST_TOKEN_RESPONSE = "                new_responses.append((req.py_request_id,
 FIRST_TOKEN_TRANSFER_QUEUE = "            self._pending_transfer_responses.extend(new_responses)\n"
 FIRST_TOKEN_TRANSFER_MERGE = "            if self._merged_transfer_flush is None:\n"
 GATHER_INPUT = "        responses = list(responses)\n"
+GATHER_TP = "                responses_list = self.dist.tp_gather(responses)\n"
 GATHER_OUTPUT = "                    responses = gather_responses\n"
 FIRST_TOKEN_GATHER_PATCHES = (
     (FIRST_TOKEN_RESPONSE, FIRST_TOKEN_RESPONSE + "\n                if dyno_trace.RESPONSE_GATHER:\n"
@@ -90,9 +91,15 @@ FIRST_TOKEN_GATHER_PATCHES = (
      "                dyno_trace.first_token_transfer_merged(self, responses, requests_to_terminate)\n"
      + FIRST_TOKEN_TRANSFER_MERGE),
     (GATHER_INPUT, GATHER_INPUT + "        first_token_gather = (dyno_trace.first_token_gather_started(self, responses)\n"
-                                 "                              if dyno_trace.RESPONSE_GATHER else None)\n"),
+                                 "                              if dyno_trace.RESPONSE_GATHER else None)\n"
+                                 "        first_token_ordinal = None\n"),
+    (GATHER_TP, "                if dyno_trace.RESPONSE_GATHER:\n"
+                "                    first_token_ordinal = dyno_trace.first_token_gather_ordinal(self)\n"
+                + GATHER_TP),
     (GATHER_OUTPUT, GATHER_OUTPUT + "        if first_token_gather is not None:\n"
-                                   "            dyno_trace.first_token_gather_finished(first_token_gather)\n"),
+                                   "            dyno_trace.first_token_gather_finished(first_token_gather, first_token_ordinal)\n"
+                                   "        if first_token_ordinal is not None and self.dist.rank == 0:\n"
+                                   "            dyno_trace.first_token_gather_owners(self, first_token_ordinal, responses_list)\n"),
 )
 SCHEDULE_RECEIVES = "        completed_receives = self.disagg.completed_gen_receives(scheduled_batch)"
 RECEIVE_FETCH = "            fetches.fetch(extent, expected_write_bytes=paged_bytes + state_bytes)\n        except Exception:"

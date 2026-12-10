@@ -1981,6 +1981,15 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{selective_cost['archiveRequiredCrossings']:,} extra offers needed at the archived cutoff · "
                                            "eligible first content and output checked against local and fleet-wide cost"),
                                 **recorded_receipt(selective_cost_name)})
+    owner_packet = "glm-c640-gather-owner-qualification.json"
+    owner = read(campaign_dashboard.RESULTS / owner_packet)
+    owner_fixture = owner.get("gatherOwnershipFixture", {})
+    if (owner_fixture.get("uniqueOwnerObserved") and owner_fixture.get("duplicateOwnerObserved")
+            and owner_fixture.get("rootAndProducerOrdinalsMatch") and len(owner.get("renderedArms", {})) == 4):
+        hardware_checks.append({"title": "GLM c640 response ownership", "state": "CHECKED",
+                                "collection": "Pinned CPU fixture and offline recipes · GPU run pending",
+                                "status": "32 rank contributions checked · duplicate and missing owners get no selective savings",
+                                **recorded_receipt(owner_packet)})
     host_scale_receipt = "glm-prefill-host-scale-qualification.json"
     host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)
     if host_scale.get("fullLeanReplay", {}).get("reason") == "serving_trace_tail_checked":

@@ -152,6 +152,7 @@ def qualify(packet, baseline_path, *, source=None):
     response_gather = manifest.get("firstTokenResponseGather", False)
     transfer_queue = manifest.get("firstTokenTransferQueue", False)
     selective_flush = manifest.get("firstTokenSelectiveFlush", False)
+    gather_ownership = manifest.get("firstTokenGatherOwnership", False)
     host_limit = JOINT_PREFILL_HOST_EVENT_LIMIT if joint else PREFILL_HOST_EVENT_LIMIT
     if full_prefill is not None and (not observe_transfers or full_prefill != {
             "stride": 1, "eventsPerProcess": host_limit}):
@@ -164,6 +165,8 @@ def qualify(packet, baseline_path, *, source=None):
         raise ValueError("transfer queue observation requires the pinned response gather")
     if selective_flush and not transfer_queue:
         raise ValueError("selective release observation requires the pinned transfer queue")
+    if gather_ownership and not selective_flush:
+        raise ValueError("gather ownership observation requires the pinned selective release trace")
     if chain is not None and (not capture_first_token or not capture_first_content or chain != {
             "httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1,
             "eventsPerProcess": FIRST_TOKEN_GATHER_EVENT_LIMIT if response_gather else FIRST_TOKEN_CHAIN_EVENT_LIMIT}):
@@ -224,7 +227,8 @@ def qualify(packet, baseline_path, *, source=None):
             raise ValueError("the sealed first-token formatter boundaries were not exercised")
         if response_gather:
             first_token_check["responseGatherFixture"] = response_gather_fixture(
-                packet, source, require_transfer_queue=transfer_queue, require_selective_flush=selective_flush)
+                packet, source, require_transfer_queue=transfer_queue, require_selective_flush=selective_flush,
+                require_gather_owner=gather_ownership)
     template = Path(__file__).with_name("glm_prefill_bootstrap.py").read_text()
     return {"schemaVersion": 1, "kind": "glm-c640-capture-packet-qualification", "archivedConfigSha256": manifest["archivedConfigSha256"],
             "sourceRevision": manifest["sourceRevision"], "archivedRuntimeIdentity": baseline["identity"],

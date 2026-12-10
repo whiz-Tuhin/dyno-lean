@@ -21,6 +21,8 @@ BEFORE_POST = {"firstTokenGenActivated": "activatedNs", "firstTokenGenAdmitted":
                "firstTokenGenReleased": "releasedNs", "firstTokenGenPeerOpen": "peerOpenNs"}
 EARLY_FENCE = "firstTokenGenEarlyFence"
 RESPONSE_GATHER = "firstTokenResponseGather"
+GATHER_OWNERS = "firstTokenGatherOwners"
+GATHER_OWNERS_GAP = "firstTokenGatherOwnersGap"
 
 
 def receive_stage_key(row):
@@ -165,6 +167,9 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
     handoffs = defaultdict(list)
     imports = defaultdict(list)
     producer_gathers = defaultdict(list)
+    gather_owners = defaultdict(list)
+    root_sessions = set()
+    root_ordinals = set()
     sources = defaultdict(list)
     receive_stages = defaultdict(lambda: defaultdict(list))
     inventory = Counter()
@@ -189,6 +194,28 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         if event == RESPONSE_GATHER:
             producer_gathers[receive_stage_key(row)].append(row)
             continue
+        if event in (GATHER_OWNERS, GATHER_OWNERS_GAP):
+            root_sessions.add(position[:3])
+            ordinal = row.get("gatherOrdinal")
+            if type(ordinal) is not int or ordinal <= 0 or (*position[:3], ordinal) in root_ordinals:
+                raise ValueError("first-token root gather has a missing or duplicated ordinal")
+            root_ordinals.add((*position[:3], ordinal))
+            if event == GATHER_OWNERS_GAP:
+                continue
+            if (row.get("world") != 32 or type(row.get("iteration")) is not int or row["iteration"] < 0
+                    or not isinstance(row.get("owners"), list) or not row["owners"]):
+                raise ValueError("first-token root gather must identify a full TP world")
+            for owner in row["owners"]:
+                if not isinstance(owner, dict):
+                    raise ValueError("first-token root gather contains an invalid response record")
+                ids = owner.get("nativeId"), owner.get("clientId")
+                ranks = owner.get("ranks")
+                if (any(type(value) is not int or value < 0 for value in ids) or not isinstance(ranks, list)
+                        or not ranks or any(type(rank) is not int or not 0 <= rank < 32 for rank in ranks)):
+                    raise ValueError("first-token root gather contains an invalid request or contributor")
+                gather_owners[ids].append({"world": 32, "rootOrdinal": ordinal, "rootIteration": row["iteration"],
+                                           "contributors": ranks})
+            continue
         if event == "firstTokenContextResult":
             sources[row["scope"], row["clientId"], row["contextId"]].append(row)
             continue
@@ -206,6 +233,7 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
     coverage = Counter()
     producer_coverage = Counter()
     joined_gathers = {}
+    owner_capture_complete = len(root_sessions) == 1 and not inventory[GATHER_OWNERS_GAP]
     for key, candidates in producer_gathers.items():
         scope, _, _, _, _, client, clock = key
         sample = only(candidates)
@@ -223,6 +251,18 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         producer_coverage["matchedProducerImport"] += 1
         gather = {"preparedNs": edges[0], "startNs": edges[1], "doneNs": edges[2],
                   "rank": sample["rank"], "iteration": sample["iteration"], "mode": sample["mode"]}
+        if "gatherOrdinal" in sample:
+            ordinal = sample["gatherOrdinal"]
+            if type(ordinal) is not int or ordinal <= 0 or sample["mode"] != "tp-gather":
+                raise ValueError("first-token producer gather ordinal is invalid")
+            gather["producerOrdinal"] = ordinal
+            owner = only(gather_owners[sample["nativeId"], client]) if owner_capture_complete else None
+            if (owner is not None and owner["rootOrdinal"] == ordinal and owner["rootIteration"] == sample["iteration"]
+                    and owner["contributors"] == [sample["rank"]]):
+                gather["uniqueOwner"] = owner
+                producer_coverage["rootConfirmedUniqueOwner"] += 1
+            else:
+                producer_coverage["rootUnconfirmedOwner"] += 1
         if "transferQueue" in sample:
             queue = sample["transferQueue"]
             queued = queue.get("queuedNs") if isinstance(queue, dict) else None

@@ -185,12 +185,56 @@ def first_token_gather_started(executor, responses):
     return monotonic_ns(), mode, tracked
 
 
-def first_token_gather_finished(capture):
+def first_token_gather_finished(capture, ordinal=None):
     if capture is not None:
         start, mode, tracked = capture
         done = monotonic_ns()
         for fields in tracked:
-            emit("firstTokenResponseGather", **fields, gatherStartNs=start, timestampNs=done, mode=mode)
+            emit("firstTokenResponseGather", **fields, gatherStartNs=start, timestampNs=done, mode=mode,
+                 **({"gatherOrdinal": ordinal} if ordinal is not None else {}))
+
+
+def first_token_gather_ordinal(executor):
+    # The c640 recipe is one 32-rank TP world. Other topologies have no owner witness.
+    if executor.dist.world_size != 32:
+        return None
+    if not hasattr(executor, "_dyno_gather_ordinal"):
+        if tuple(executor.dist.mapping.tp_group) != tuple(range(32)):
+            return None
+        executor._dyno_gather_ordinal = 0
+    executor._dyno_gather_ordinal += 1
+    return executor._dyno_gather_ordinal
+
+
+def first_token_gather_owners(executor, ordinal, contributions):
+    if getattr(executor, "_dyno_gather_owner_gap", False):
+        return
+    if (not isinstance(contributions, (list, tuple)) or len(contributions) != 32
+            or any(not isinstance(part, (list, tuple)) for part in contributions)):
+        executor._dyno_gather_owner_gap = True
+        emit("firstTokenGatherOwnersGap", gatherOrdinal=ordinal)
+        return
+    seen = executor.__dict__.setdefault("_dyno_gather_seen_requests", set())
+    first = {}
+    for rank, part in enumerate(contributions):
+        for request_id, response in part:
+            native = int(request_id)
+            if native < 0 or native in seen:
+                continue
+            ranks, clients = first.setdefault(native, ([], set()))
+            ranks.append(rank)
+            client_id = response.client_id
+            if client_id is not None and int(client_id) >= 0 and _in_sample(int(client_id), FIRST_TOKEN_STRIDE):
+                clients.add(int(client_id))
+    if len(seen) + len(first) > EVENT_LIMIT:
+        emit("limit")
+        return
+    seen.update(first)
+    owners = [{"nativeId": native, "clientId": client, "ranks": ranks}
+              for native, (ranks, clients) in first.items() for client in sorted(clients)]
+    if owners:
+        emit("firstTokenGatherOwners", gatherOrdinal=ordinal, iteration=executor.iter_counter, world=32,
+             owners=owners)
 
 
 def first_token_receive_stage(event, req, **observation):

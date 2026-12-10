@@ -105,7 +105,7 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-c640-selective-cost-qualification", "glm-first-token-flush-qualification",
+    "serving": ("glm-c640-gather-owner-qualification", "glm-c640-selective-cost-qualification", "glm-first-token-flush-qualification",
                 "glm-c640-merged-flush-qualification", "glm-first-token-queue-vote-qualification",
                 "kimi-agentx-causal-reports-fixture", "kimi-agentx-prefix-destination-fixture",
                 "kimi-agentx-prefix-forward-fixture", "kimi-agentx-prefix-replay-fixture",
@@ -333,6 +333,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-first-token-queue-vote-qualification.json",
         "glm-first-token-flush-qualification.json",
         "glm-c640-selective-cost-qualification.json",
+        "glm-c640-gather-owner-qualification.json",
         "glm-c640-arrival-replay.json",
         "glm-adp-elision-cpu.json",
         "glm-rubin-dep16-padding-qualification.json",
@@ -749,6 +750,10 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "glm-c640-selective-cost-qualification":
         summary.update({key: record[key] for key in ("measurementScope", "allocation", "archiveCutoffNs",
                                                      "archiveRequiredCrossings", "nativeFixture", "nextGate")})
+        summary["renderedArms"] = sorted(record["renderedArms"])
+    if record.get("kind") == "glm-c640-gather-owner-qualification":
+        summary.update({key: record[key] for key in ("measurementScope", "allocation", "gatherOwnershipFixture",
+                                                     "leanNegativeControls", "nextGate")})
         summary["renderedArms"] = sorted(record["renderedArms"])
     if record.get("kind") == "glm-prefill-host-scale-qualification":
         summary.update({key: record[key] for key in ("scope", "offers", "workers", "ranksPerWorker", "summary", "median",
