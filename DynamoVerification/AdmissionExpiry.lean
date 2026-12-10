@@ -45,4 +45,32 @@ def cases : List Observation :=
     [0, 2, 9].flatMap fun backlog =>
       [-1, 0, 1].map (generate shape backlog)
 
+structure ActorObservation where
+  wake : String
+  lane : String
+  backlog : Nat
+  deadlineOffsetMs : Int
+  deadlineOutcome : String
+  dispatch : String
+  pending : Nat
+  pendingTokens : Nat
+  newExpiryRejections : Nat
+  deriving FromJson, DecidableEq
+
+def actorCase (wake lane : String) (backlog : Nat) (offset : Int) : ActorObservation :=
+  let expired := offset ≤ 0
+  let capacity := wake == "capacity"
+  let deadlineOutcome := if expired then "expired" else if capacity then "admitted" else "pending"
+  let dispatch := if capacity then (if expired then "oldest" else "deadline") else "none"
+  let pending := if expired && capacity then backlog - 1
+                 else if !decide expired && !capacity then backlog + 1
+                 else backlog
+  ⟨wake, lane, backlog, offset, deadlineOutcome, dispatch, pending, pending * 64, (if expired then 1 else 0)⟩
+
+def actorCases : List ActorObservation :=
+  ["timer", "capacity"].flatMap fun wake =>
+    ["shared", "exact"].flatMap fun lane =>
+      [2, 9].flatMap fun backlog =>
+        [-1, 0, 1].map (actorCase wake lane backlog)
+
 end DynamoVerification.AdmissionExpiry

@@ -50,6 +50,22 @@ Each row includes 16 alternating-order pairs on each of two logical CPUs, using 
 python3 -B -m experiments.compare_admission_expiry --output .lake/admission-expiry-measurement --pairs 16 --sample-ms 20
 ```
 
+The follow-up drives the native scheduler actor with one busy worker and a backlog of requests. It triggers either the expiry timer with the worker still busy or a capacity wake that lets the oldest valid request book the freed worker. The experiment uses the scheduler's existing test factory and a paused Tokio clock to control the deadline. The CPU timer runs from the ready actor turn to the observed reply or replies. Queue setup, advancing the clock, releasing the worker, and reading counters sit outside that interval. A pinned worker-lane request exercises the ordinary expiry path as a control.
+
+| Actor path | Other queued requests | Stock median wall time | Candidate median wall time |
+| --- | ---: | ---: | ---: |
+| Timer, worker busy | 128 | 2.98 µs | 0.93 µs |
+| Timer, worker busy | 8,192 | 231.35 µs | 1.07 µs |
+| Worker capacity, then next booking | 128 | 3.67 µs | 1.56 µs |
+| Worker capacity, then next booking | 8,192 | 233.33 µs | 2.09 µs |
+| Worker capacity, pinned deadline control | 8,192 | 10.47 µs | 10.54 µs |
+
+The comparison used 12 alternating-order process pairs on one logical CPU and 48 timed turns per process after warmup. Both builds matched all **24 Lean-checked actor cases** across the two wake paths, inclusive deadlines, and pinned and shared requests. Lean checked the deadline reply, which request booked the worker, pending requests and tokens, and the rejection count. The paired interval for the pinned control included parity. Serving impact still depends on how often real workloads reach the eligible shared queue case. [Actor raw timings and verdicts](results/dynamo-admission-expiry-actor-cpu.json)
+
+```sh
+python3 -B -m experiments.compare_admission_expiry_actor --output .lake/admission-expiry-actor --pairs 12 --turns 48
+```
+
 ## Branches
 
 | Branch | Work |

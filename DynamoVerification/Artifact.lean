@@ -270,6 +270,18 @@ def checkAdmissionExpiry (input : Json) : Verdict :=
     else
       ⟨.rejected, "admission_expiry_differs_from_oracle", [], none⟩
 
+def checkAdmissionExpiryActor (input : Json) : Verdict :=
+  let decoded : Except String (List AdmissionExpiry.ActorObservation) := do
+    header input "admission-expiry-actor-observations"
+    rows input "cases" fromJson?
+  match decoded with
+  | .error message => invalidInput message
+  | .ok observed =>
+    if observed = AdmissionExpiry.actorCases then
+      ⟨.accepted, "admission_expiry_actor_matches_oracle", [("casesChecked", toJson observed.length)], none⟩
+    else
+      ⟨.rejected, "admission_expiry_actor_differs_from_oracle", [], none⟩
+
 def checkPrefillWorkspace (input : Json) : Verdict :=
   let decoded : Except String (List PrefillWorkspace.Sample) := do
     header input "prefill-workspace"

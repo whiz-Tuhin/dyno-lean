@@ -867,6 +867,18 @@ def snapshot(state: Path) -> dict:
                                            "36 deadline and dispatch cases per build"),
                                 "state": "CHECKED", "collection": "Paired native CPU queue benchmark",
                                 **recorded_receipt(admission_expiry_receipt)})
+    actor_expiry_receipt = "dynamo-admission-expiry-actor-cpu.json"
+    actor_expiry = read(campaign_dashboard.RESULTS / actor_expiry_receipt)
+    if all(actor_expiry.get("leanVerdicts", {}).get(arm, {}).get("status") == "accepted"
+           for arm in ("baseline", "candidate")):
+        turn = next(case for case in actor_expiry["cases"] if case["wake"] == "capacity"
+                    and case["lane"] == "shared" and case["backlog"] == 8192)
+        hardware_checks.append({"title": "Dynamo scheduler expiry and next dispatch",
+                                "status": (f"{turn['medianBaselineNs'] / 1000:.2f} µs stock to "
+                                           f"{turn['medianCandidateNs'] / 1000:.2f} µs candidate · "
+                                           "24 timer and capacity cases checked per build"),
+                                "state": "CHECKED", "collection": "Paired native CPU actor with paused deadlines",
+                                **recorded_receipt(actor_expiry_receipt)})
     sandbox_receipt = "sandbox-receipt-lean.json"
     sandbox = read(campaign_dashboard.RESULTS / sandbox_receipt)
     sandbox_verdict = sandbox.get("proof", {}).get("verdict", {})
