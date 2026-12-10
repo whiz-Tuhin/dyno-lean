@@ -1590,6 +1590,15 @@ def snapshot(state: Path) -> dict:
                                            f"join time {old['wallNs'] / 1e9:.2f} to {new['wallNs'] / 1e9:.2f} s"),
                                 "state": "CHECKED", "collection": "Matched synthetic collector benchmark",
                                 **recorded_receipt(host_scale_receipt)})
+    observer_receipt = "glm-prefill-observer-envelope-qualification.json"
+    observer = read(campaign_dashboard.RESULTS / observer_receipt).get("cases", {})
+    if (observer.get("observerDelayed", {}).get("details", {}).get("metricsOutsideStockRange") == ["TTFT"]
+            and observer.get("changedRequestBody", {}).get("details", {}).get("classification") == "workload_changed"
+            and observer.get("changedAllocation", {}).get("reason") == "invalid_prefill_observer_controls"):
+        hardware_checks.append({"title": "GLM prefill observer overhead checks",
+                                "status": "Stock-repeat comparison flagged a TTFT shift, a changed request body, and different nodes",
+                                "state": "CHECKED", "collection": "Synthetic calibration controls · live measurements pending",
+                                **recorded_receipt(observer_receipt)})
     for previous_id, cause in (("276924", "offline model registration"), ("276973", "prefill metrics port collision")):
         if model_smoke and model_smoke["jobId"] == previous_id:
             continue

@@ -405,6 +405,38 @@ structure StageAdvanceOffer where
   decodeBudgetNs : Nat
   deriving FromJson
 
+structure PrefillObserverArm where
+  phase : String
+  jobId : String
+  turnBodyMultisetSha256 : String
+  stackSha256 : String
+  begunNs : Nat
+  finishedNs : Nat
+  offers : Nat
+  ttftP90Ns : Nat
+  itlP90Ns : Nat
+  deriving FromJson
+
+def PrefillObserverArm.valid (arm : PrefillObserverArm) : Bool :=
+  !arm.jobId.isEmpty && arm.turnBodyMultisetSha256.length == 64 && arm.stackSha256.length == 64 &&
+    0 < arm.begunNs && arm.begunNs < arm.finishedNs && 0 < arm.offers && 0 < arm.ttftP90Ns && 0 < arm.itlP90Ns
+
+def prefillObserverEnvelope (before observed after : PrefillObserverArm) : List (String × Json) :=
+  let matched := before.turnBodyMultisetSha256 == observed.turnBodyMultisetSha256 &&
+    observed.turnBodyMultisetSha256 == after.turnBodyMultisetSha256 &&
+    before.offers == observed.offers && observed.offers == after.offers
+  let metrics := [("TTFT", before.ttftP90Ns, observed.ttftP90Ns, after.ttftP90Ns),
+    ("ITL", before.itlP90Ns, observed.itlP90Ns, after.itlP90Ns)]
+  let outside := metrics.filterMap fun (name, first, traced, last) =>
+    if traced < min first last || max first last < traced then some name else none
+  let comparisons := metrics.map fun (name, first, traced, last) =>
+    (name, Json.mkObj [("stockBeforeP90Ns", toJson first), ("hostTraceP90Ns", toJson traced),
+      ("stockAfterP90Ns", toJson last)])
+  [("workloadBodiesMatched", toJson matched), ("metrics", Json.mkObj comparisons),
+   ("metricsOutsideStockRange", toJson (if matched then outside else [])),
+   ("classification", toJson (if !matched then "workload_changed" else if outside.isEmpty then
+     "within_stock_repeat_range" else "outside_stock_repeat_range"))]
+
 def StageAdvanceOffer.valid (offer : StageAdvanceOffer) : Bool :=
   !offer.offerId.isEmpty && offer.clientTtftNs > 0 &&
     offer.prefillBudgetNs + offer.decodeBudgetNs ≤ offer.clientTtftNs

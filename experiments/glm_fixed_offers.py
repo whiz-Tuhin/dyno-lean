@@ -156,6 +156,7 @@ def audit_observed_sends(journals, client, job_id, allocation):
     counts = dict.fromkeys(sorted(PHASES), 0)
     skipped = dict.fromkeys(sorted(PHASES), 0)
     captured = []
+    turn_bodies = Counter()
     request_ids = set()
     for meta in profile_metadata(client):
         phase, conversation, turn = native_key(meta)
@@ -172,10 +173,12 @@ def audit_observed_sends(journals, client, job_id, allocation):
             raise ValueError("the native client and HTTP journal disagree about a request or its phase clock")
         counts[phase] += 1
         captured.append((request_id, phase, conversation, turn, witness[0], witness[1]))
+        turn_bodies[phase, conversation, turn, witness[1]] += 1
     if sends or not all(counts.values()):
         raise ValueError("the native client and the HTTP capture have different coverage")
     ledger = {"jobId": job_id, "phaseOriginsUnixNs": origins, "sends": sorted(captured)}
     return {"sendReceiptSha256": sha256(json_bytes(ledger)).hexdigest(), "capturedByPhase": counts,
+            "turnBodyMultisetSha256": sha256(json_bytes(sorted(turn_bodies.items()))).hexdigest(),
             "missingCancelledOrOverflowByPhase": skipped, "phaseOriginsUnixNs": origins, "fixedArrivalsVerified": False}
 
 

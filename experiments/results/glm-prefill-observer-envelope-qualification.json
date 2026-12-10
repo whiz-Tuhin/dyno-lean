@@ -1,0 +1,86 @@
+{
+  "cases": {
+    "changedAllocation": {
+      "details": {},
+      "reason": "invalid_prefill_observer_controls",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "rejected"
+    },
+    "changedRequestBody": {
+      "details": {
+        "classification": "workload_changed",
+        "metrics": {
+          "ITL": {
+            "hostTraceP90Ns": 10000000,
+            "stockAfterP90Ns": 10000000,
+            "stockBeforeP90Ns": 10000000
+          },
+          "TTFT": {
+            "hostTraceP90Ns": 550000000,
+            "stockAfterP90Ns": 510000000,
+            "stockBeforeP90Ns": 500000000
+          }
+        },
+        "metricsOutsideStockRange": [],
+        "workloadBodiesMatched": false
+      },
+      "reason": "prefill_observer_envelope_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "observerDelayed": {
+      "details": {
+        "classification": "outside_stock_repeat_range",
+        "metrics": {
+          "ITL": {
+            "hostTraceP90Ns": 10000000,
+            "stockAfterP90Ns": 10000000,
+            "stockBeforeP90Ns": 10000000
+          },
+          "TTFT": {
+            "hostTraceP90Ns": 550000000,
+            "stockAfterP90Ns": 510000000,
+            "stockBeforeP90Ns": 500000000
+          }
+        },
+        "metricsOutsideStockRange": [
+          "TTFT"
+        ],
+        "workloadBodiesMatched": true
+      },
+      "reason": "prefill_observer_envelope_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "withinStockRange": {
+      "details": {
+        "classification": "within_stock_repeat_range",
+        "metrics": {
+          "ITL": {
+            "hostTraceP90Ns": 10000000,
+            "stockAfterP90Ns": 10000000,
+            "stockBeforeP90Ns": 10000000
+          },
+          "TTFT": {
+            "hostTraceP90Ns": 505000000,
+            "stockAfterP90Ns": 510000000,
+            "stockBeforeP90Ns": 500000000
+          }
+        },
+        "metricsOutsideStockRange": [],
+        "workloadBodiesMatched": true
+      },
+      "reason": "prefill_observer_envelope_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    }
+  },
+  "kind": "glm-prefill-observer-envelope-qualification",
+  "packetSha256": "12cab2550f18604d41d736dad2297806e70eec6235e7553c30ea6d4863d12fe8",
+  "schemaVersion": 1,
+  "scope": "Sealed GLM full-prefill recipe and synthetic native job exports, client profiles and HTTP journals"
+}

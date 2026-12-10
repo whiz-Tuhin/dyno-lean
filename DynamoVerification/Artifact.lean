@@ -239,6 +239,24 @@ def checkServingStageAdvance (input : Json) : Verdict :=
       ⟨.accepted, "serving_stage_advance_checked",
         [("screen", ServingTraceTail.jointStageAdvanceScreen offers target prefill decode)], none⟩
 
+def checkPrefillObserverEnvelope (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.PrefillObserverArm) := do
+    header input "prefill-observer-envelope"
+    field input "arms"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok [before, observed, after] =>
+    if [before.phase, observed.phase, after.phase] != ["stock-before", "host-trace", "stock-after"] ||
+        ![before, observed, after].all ServingTraceTail.PrefillObserverArm.valid ||
+        !([before.jobId, observed.jobId, after.jobId].Nodup) ||
+        before.finishedNs > observed.begunNs || observed.finishedNs > after.begunNs ||
+        before.stackSha256 != observed.stackSha256 || observed.stackSha256 != after.stackSha256 then
+      ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
+    else
+      ⟨.accepted, "prefill_observer_envelope_checked",
+        ServingTraceTail.prefillObserverEnvelope before observed after, none⟩
+  | .ok _ => ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
+
 def checkPrefillWorkspace (input : Json) : Verdict :=
   let decoded : Except String (List PrefillWorkspace.Sample) := do
     header input "prefill-workspace"
