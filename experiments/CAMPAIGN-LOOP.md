@@ -42,6 +42,8 @@ The dashboard refreshes every ten seconds and listens only on loopback. Its evid
 
 The GB300 AgentX panel reads `.lake/agent-campaign/agentx/status.json`. Record `state` and `summary` while preparing the run, then record the numeric `job_id` returned by Slurm. Stage that job’s output receipts under `agentx/<job_id>/` in the same dashboard state directory. The panel links `run.json` and `pair-result.json`. It displays the A/B metrics when both AgentX profiles pass submission validity and their imported ARM64 runtimes match `input-lock.json`, `baseline-imports.json`, and `candidate-imports.json`. A smoke pass appears as startup status. Publish each downloaded receipt with an atomic rename so refreshes see complete files. When Slurm completes and the receipts pass validation, the desk collector records `Completed and verified` and regenerates the thread draft with the same paired metrics.
 
+The Rubin GLM handoff collector records Slurm completion before fetching the archive. A transient download error keeps collection pending on the same job. A missing capture file or failed evidence check records `check_failed` and saves `check-failure.json` beside the local capture. After correcting the cause, run `python3 -B -m experiments.collect_glm_frontend_arm64 --name <tracker> --retry-check` to check the same allocation again. The private dashboard carries the checked ready-only comparison even while the repository replay is being archived. It shows the captured padding-pass count and the overlap with the checked intake windows for the padding trace.
+
 ## Control the timer
 
 ```bash

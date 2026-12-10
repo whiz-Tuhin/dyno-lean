@@ -21,6 +21,7 @@ from . import (
     collect_trtllm_stock_reference, collect_sglang_graph_smoke,
 )
 from .gb300_handoff_metrics import SHORT_LOAD_EXPERIMENT
+from .collect_glm_frontend_arm64 import HANDOFF_TRACKERS as GLM_HANDOFF_TRACKERS
 from .collect_cohort_readiness import NAME as COHORT_READINESS
 from .collect_scala_k3_residency import TRACKER as SCALA_K3_RESIDENCY
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED
@@ -479,6 +480,13 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / "glm-rubin-handoff-phases").glob("*/result.json"))[-2:])
     hardware.extend(sorted((state / "glm-rubin-early-receive").glob("*/result.json"))[-2:])
     hardware.extend(sorted((state / "glm-rubin-padding-trace").glob("*/result.json"))[-2:])
+    for track in GLM_HANDOFF_TRACKERS:
+        job = campaign_loop.campaign_serving.read(state / f"{track}.json")
+        job_id = str(job.get("jobId", ""))
+        if job.get("collection") == "check_failed" and job_id.isascii() and job_id.isdecimal():
+            path = state / track / job_id / "check-failure.json"
+            if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == job.get("failureSha256"):
+                hardware.append(path)
     hardware.extend(path for path in sorted((state / "scala-rubin-copy").glob("*/result.json"))[-3:]
                     if not (tracked / "results" / f"scala-rubin-copy-{path.parent.name}.json").is_file())
     hardware.extend(path for path in sorted((state / "scala-k3-residency").glob("*/result.json"))[-3:]
@@ -645,6 +653,8 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], status=record["status"],
                        paddingMedianOverlapNs=record.get("paddingMedianOverlapNs"),
                        paddingLeanVerdict=record.get("paddingLeanVerdict"), paddingCaptureError=record.get("paddingCaptureError"))
+    if record.get("kind") == "glm-arm64-capture-check-failure":
+        summary.update(status="check_failed", stage=record["stage"], reason=record["reason"])
     if record.get("kind") == "glm-c640-first-token-sidecar-packet":
         summary.update(scope=record["scope"], sidecarPair=record["sidecarPair"], allocation=record["allocation"],
                        archivedSlurmJobId=record["archivedSlurmJobId"], sidecarByPhase=record["sidecarByPhase"],

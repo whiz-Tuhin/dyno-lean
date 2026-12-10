@@ -2,14 +2,18 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
+from subprocess import CalledProcessError, TimeoutExpired
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from experiments.audit_glm_c640 import check
+from experiments.campaign_loop import write_json
+from experiments.campaign_site import glm_rubin_handoff_rows
 from experiments.check_glm_first_token_tap import LEAN, check_local_release_ceiling
 from experiments.check_glm_prefill_trace import MARKER
 from experiments.collect_glm_openengine_arm64 import ACCOUNT, IMAGE, TRACKER, collect_locked
+from experiments import collect_glm_frontend_arm64 as frontend_collect
 from experiments.glm_rubin_handoff_load import EARLY_RECEIVE_ARMS, ORDERS, arm_order, verify_early_receive
 from experiments.glm_rubin_model_token_smoke import ARMS, PAIR_KIND, TRACE_FILES, launch_commands, native_provenance, qualify_pair
 from experiments.glm_rubin_padding_trace import padding_witness
@@ -21,6 +25,64 @@ def attributes(**values):
 
 
 class ModelProvenanceTest(unittest.TestCase):
+    def test_completed_handoff_transient_and_invalid_capture_have_distinct_states(self):
+        kind = frontend_collect.EARLY_RECEIVE_TRACKER
+        manifest = "b" * 64
+        job = {"jobId": "7", "collection": "pending", "state": "RUNNING", "cluster": "rhea",
+               "account": frontend_collect.ACCOUNT, "partition": "backfill", "image": frontend_collect.IMAGE,
+               "remoteStage": f"/lustre/fsw/{frontend_collect.ACCOUNT}/tkhare/research/dyno-lean-glm-early-receive-{manifest[:12]}",
+               "inputManifestSha256": manifest, "sidecarSha256": "a" * 64, "receiveStages": True, "earlyReceiveTrial": True}
+        completed = f"7|COMPLETED|0:0|node|{frontend_collect.ACCOUNT}|backfill|1|00:06:30\n"
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            tracker = root / f"{kind}.json"
+            path = root / kind / "7"
+            write_json(tracker, job)
+            timed_out = TimeoutExpired("ssh", 15)
+            with patch.object(frontend_collect.subprocess, "check_output", side_effect=[completed, timed_out]):
+                status = frontend_collect.collect_locked(root, tracker, kind)
+            self.assertEqual((status["state"], status["collection"]), ("COMPLETED", "pending"))
+            self.assertIn("retrying", glm_rubin_handoff_rows(root)[0]["status"])
+
+            missing = CalledProcessError(44, "ssh")
+            with patch.object(frontend_collect.subprocess, "check_output", side_effect=[completed, missing]):
+                status = frontend_collect.collect_locked(root, tracker, kind)
+            self.assertEqual((status["state"], status["collection"]), ("COMPLETED", "check_failed"))
+            failure = path / "check-failure.json"
+            self.assertEqual(sha256(failure.read_bytes()).hexdigest(), status["failureSha256"])
+            self.assertIn("capture check failed", glm_rubin_handoff_rows(root)[0]["status"])
+            with patch.object(frontend_collect.subprocess, "check_output") as ssh:
+                self.assertEqual(frontend_collect.collect_locked(root, tracker, kind)["collection"], "check_failed")
+                ssh.assert_not_called()
+
+            result = {"status": "inconclusive", "pairs": [], "slurmJobId": "7"}
+            with patch.object(frontend_collect.subprocess, "check_output", side_effect=[completed, b"archive"]), \
+                 patch.object(frontend_collect, "verified_files", return_value={"capture.json": b"{}"}), \
+                 patch.object(frontend_collect, "verify_completed_capture", return_value=result.copy()):
+                status = frontend_collect.collect_locked(root, tracker, kind, retry_check=True)
+            self.assertEqual((status["state"], status["collection"]), ("COMPLETED", "checked"))
+            self.assertEqual(glm_rubin_handoff_rows(root)[0]["qualification"], "inconclusive")
+
+            receipt = json.loads((path / "result.json").read_bytes())
+            receipt.update(status="qualified_diagnostic_gain", criteria={"minimumBurstP90SavingsNs": 25_000_000},
+                           pairs=[{"load": "burst", "stock": {"firstTokenP90Ns": 400_000_000},
+                                   "early": {"firstTokenP90Ns": 350_000_000, "pendingBeforeForward": 2}}],
+                           leanVerdict={"details": {"earlyFencesPerBurst": [1], "passingPairs": 1}})
+            write_json(path / "result.json", receipt)
+            status["resultSha256"] = sha256((path / "result.json").read_bytes()).hexdigest()
+            write_json(tracker, status)
+            row, = glm_rubin_handoff_rows(root)
+            self.assertEqual(row["comparison"], receipt["pairs"])
+            self.assertIn("+50.0", row["status"])
+
+            receipt["slurmJobId"] = "8"
+            write_json(path / "result.json", receipt)
+            status["resultSha256"] = sha256((path / "result.json").read_bytes()).hexdigest()
+            write_json(tracker, status)
+            row, = glm_rubin_handoff_rows(root)
+            self.assertIn("receipt identity check failed", row["status"])
+            self.assertNotIn("comparison", row)
+
     def test_idle_batch_checks_each_pair_and_rejects_wrong_order(self):
         stock = {"firstTokenP90Ns": 250_000_000, "responseP90Ns": 450_000_000, "maxIdleFetch": 1}
         pairs = []

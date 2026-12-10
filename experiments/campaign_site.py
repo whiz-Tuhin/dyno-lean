@@ -160,6 +160,66 @@ def recorded_receipt(name: str) -> dict:
     return {"receiptUrl": f"{RECEIPT_ROOT}/{name}"} if (campaign_dashboard.RESULTS / name).is_file() else {}
 
 
+def glm_rubin_handoff_rows(state: Path) -> list[dict]:
+    rows = []
+    experiments = (
+        (GLM_RUBIN_EARLY_RECEIVE, "Rhea GLM ready-only receive before forward", "stock and ready-only KV receive before forward"),
+        (GLM_RUBIN_PADDING, "Rhea GLM padding-only forward timing", "stock decode trace from both attention-DP ranks"),
+    )
+    for name, title, description in experiments:
+        if not (job := cluster_job(state, f"{name}.json")):
+            continue
+        job_id = job["jobId"]
+        tracker = campaign_dashboard.read_json(state / f"{name}.json")
+        collection = tracker["collection"]
+        row = {**job, "title": title, "collection": collection,
+               "status": f"Slurm {job_id} {job['state'].lower()} · {description}"}
+        rows.append(row)
+        if collection == "check_failed":
+            stage = tracker.get("checkFailureStage", "evidence verification")
+            row["status"] = f"Slurm {job_id} completed · capture check failed during {stage}"
+        elif collection == "job_failed":
+            row["status"] = f"Slurm {job_id} {job['state'].lower()} · job exited {tracker['exitCode']}"
+        elif collection == "pending" and job["state"] == "COMPLETED":
+            detail = tracker.get("collectionError", "awaiting capture verification")
+            row["status"] = f"Slurm {job_id} completed · {detail}"
+        elif collection == "checked":
+            path = state / name / job_id / "result.json"
+            try:
+                raw = path.read_bytes()
+                receipt = json.loads(raw)
+            except (OSError, ValueError):
+                receipt, raw = {}, b""
+            if (not isinstance(receipt, dict) or not raw or hashlib.sha256(raw).hexdigest() != tracker.get("resultSha256")
+                    or receipt.get("slurmJobId") != job_id
+                    or receipt.get("inputManifestSha256") != tracker.get("inputManifestSha256")):
+                row["collection"] = "check_failed"
+                row["status"] = f"Slurm {job_id} completed · published receipt identity check failed"
+                continue
+            row.update(qualification=receipt["status"], resultSha256=tracker["resultSha256"],
+                       status=receipt["status"].replace("_", " "))
+            archived = campaign_dashboard.RESULTS / f"{name}-{job_id}.json"
+            if archived.is_file() and hashlib.sha256(archived.read_bytes()).hexdigest() == tracker["resultSha256"]:
+                row.update(recorded_receipt(archived.name))
+            if name == GLM_RUBIN_EARLY_RECEIVE and (pairs := receipt["pairs"]):
+                detail = receipt["leanVerdict"]["details"]
+                bursts = [pair for pair in pairs if pair["load"] == "burst"]
+                gains = [(pair["stock"]["firstTokenP90Ns"] - pair["early"]["firstTokenP90Ns"]) / 1e6 for pair in bursts]
+                pending = sum(pair["early"]["pendingBeforeForward"] for pair in bursts)
+                fences = sum(detail["earlyFencesPerBurst"])
+                row.update(comparison=pairs, checkedPairs=detail["passingPairs"], criteria=receipt["criteria"])
+                row["status"] += (f" · {detail['passingPairs']}/{len(pairs)} pairs passed"
+                                  f" · {fences}/{pending} pending burst receives passed their fence before forward"
+                                  f" · burst first-token p90 savings {min(gains):+.1f} to {max(gains):+.1f} ms")
+            if name == GLM_RUBIN_PADDING and (medians := receipt.get("paddingMedianOverlapNs")):
+                detail = receipt["paddingLeanVerdict"]["details"]
+                row.update(paddingOnlyPasses=detail["paddingOnlyPasses"], matchedForwardPasses=detail["matchedForwardPasses"],
+                           paddingMedianOverlapNs=medians)
+                row["status"] += (f" · {detail['paddingOnlyPasses']}/{detail['matchedForwardPasses']} recorded passes had only padding"
+                                  f" · median overlap with burst intake {medians['burst'] / 1e6:.1f} ms")
+    return rows
+
+
 def kvcr_output_isolation_snapshot(state: Path) -> dict | None:
     job = cluster_job(state, KVCR_OUTPUT_ISOLATION_TRACKER)
     if not job:
@@ -1737,41 +1797,7 @@ def snapshot(state: Path) -> dict:
                      f"{max(serial_changes):+.1f} and {max(response_changes):+.1f} ms")
         hardware_checks.append({**batch, "title": "Rhea GLM idle intake batching", "collection": tracker["collection"],
                                 "status": label, **recorded_receipt(f"{GLM_RUBIN_IDLE_BATCH}-{job_id}.json")})
-    if early := cluster_job(state, f"{GLM_RUBIN_EARLY_RECEIVE}.json"):
-        job_id = early["jobId"]
-        tracker = read(state / f"{GLM_RUBIN_EARLY_RECEIVE}.json")
-        path = state / GLM_RUBIN_EARLY_RECEIVE / job_id / "result.json"
-        label = f"Slurm {job_id} {early['state'].lower()} · stock and ready-only KV receive before forward"
-        if (tracker["collection"] == "checked" and path.is_file()
-                and hashlib.sha256(path.read_bytes()).hexdigest() == tracker.get("resultSha256")):
-            receipt = read(path)
-            label = receipt["status"].replace("_", " ")
-            if pairs := receipt["pairs"]:
-                bursts = [pair for pair in pairs if pair["load"] == "burst"]
-                savings = [(row["stock"]["firstTokenP90Ns"] - row["early"]["firstTokenP90Ns"]) / 1e6 for row in bursts]
-                pending = sum(row["early"]["pendingBeforeForward"] for row in bursts)
-                fences = sum(row["early"]["checkedEarlyFences"] for row in bursts)
-                label += (f" · {fences}/{pending} pending burst receives passed their fence before forward"
-                          f" · burst first-token p90 savings {min(savings):+.1f} to {max(savings):+.1f} ms")
-        hardware_checks.append({**early, "title": "Rhea GLM ready-only receive before forward",
-                                "collection": tracker["collection"], "status": label,
-                                **recorded_receipt(f"{GLM_RUBIN_EARLY_RECEIVE}-{job_id}.json")})
-    if padding := cluster_job(state, f"{GLM_RUBIN_PADDING}.json"):
-        job_id = padding["jobId"]
-        tracker = read(state / f"{GLM_RUBIN_PADDING}.json")
-        path = state / GLM_RUBIN_PADDING / job_id / "result.json"
-        label = f"Slurm {job_id} {padding['state'].lower()} · stock decode trace from both attention-DP ranks"
-        if (tracker["collection"] == "checked" and path.is_file()
-                and hashlib.sha256(path.read_bytes()).hexdigest() == tracker.get("resultSha256")):
-            receipt = read(path)
-            label = receipt["status"].replace("_", " ")
-            if medians := receipt.get("paddingMedianOverlapNs"):
-                counts = receipt["paddingLeanVerdict"]["details"]
-                label += (f" · {counts['paddingOnlyPasses']}/{counts['matchedForwardPasses']} recorded passes had only padding"
-                          f" · median overlap with burst intake {medians['burst'] / 1e6:.1f} ms")
-        hardware_checks.append({**padding, "title": "Rhea GLM padding-only forward timing",
-                                "collection": tracker["collection"], "status": label,
-                                **recorded_receipt(f"{GLM_RUBIN_PADDING}-{job_id}.json")})
+    hardware_checks.extend(glm_rubin_handoff_rows(state))
     loaded_packet = "glm-c640-first-token-sidecar-packet.json"
     recipe = read(campaign_dashboard.RESULTS / loaded_packet)
     if recipe.get("status") == "recipe_schema_checked":

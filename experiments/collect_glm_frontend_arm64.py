@@ -105,7 +105,7 @@ def verified_files(raw, job, *, model=False):
     return files
 
 
-def collect(state=DEFAULT_STATE, *, name=TRACKER):
+def collect(state=DEFAULT_STATE, *, name=TRACKER, retry_check=False):
     if name not in (TRACKER, MODEL_TRACKER, PAIR_TRACKER, *HANDOFF_TRACKERS):
         raise ValueError("unknown ARM64 frontend diagnostic")
     tracker = state / f"{name}.json"
@@ -114,12 +114,46 @@ def collect(state=DEFAULT_STATE, *, name=TRACKER):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return json.loads(tracker.read_bytes())
-        return collect_locked(state, tracker, name)
+        return collect_locked(state, tracker, name, retry_check=retry_check)
 
 
-def collect_locked(state, tracker, name):
+def verify_completed_capture(local, name, job):
+    model = name != TRACKER
+    lean = ROOT / ".lake/build/bin/dyno-lean"
+    if name == IDLE_BATCH_TRACKER:
+        return verify_idle_batch(local, job["sidecarSha256"], lean)
+    if name == EARLY_RECEIVE_TRACKER:
+        return verify_early_receive(local, job["sidecarSha256"], lean)
+    if name == PADDING_TRACKER:
+        return verify_padding_trace(local, job["sidecarSha256"], lean)
+    if name in HANDOFF_TRACKERS:
+        return verify_handoff_load(local, job["sidecarSha256"], lean, receive_stages=bool(job.get("receiveStages")),
+                                   require_local_ready=bool(job.get("requireLocalReady")),
+                                   handoff_phases=name == HANDOFF_PHASES_TRACKER)
+
+    python = job["verifierPython"]
+    if not Path(python).is_absolute():
+        raise ValueError("the AgentX verifier requires its pinned absolute interpreter path")
+    capture_path = local if model else local / "wire"
+    module = "experiments.glm_rubin_model_token_smoke" if model else "experiments.qualify_glm_c640_frontend_wire"
+    command = [python, "-B", "-m", module, "--verify-capture", str(capture_path)]
+    if model:
+        command.extend(("--output", str(capture_path / "result.json")))
+    subprocess.run(command, cwd=ROOT, env={**os.environ, "PYTHONPATH": job["verifierPythonPath"]}, check=True, timeout=4)
+    return json.loads((capture_path / "result.json").read_bytes())
+
+
+def record_check_failure(local, job, phase, reason):
+    local.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = local / "check-failure.json"
+    write_json(path, {"kind": "glm-arm64-capture-check-failure", "slurmJobId": job["jobId"],
+                      "inputManifestSha256": job["inputManifestSha256"], "stage": phase, "reason": reason[:512]})
+    job.update(collection="check_failed", checkFailureStage=phase, failureSha256=sha256(path.read_bytes()).hexdigest())
+
+
+def collect_locked(state, tracker, name, *, retry_check=False):
     job = json.loads(tracker.read_bytes())
-    if job["collection"] != "pending":
+    if job["collection"] != "pending" and not (retry_check and job["collection"] == "check_failed"):
         return job
     identifier, digest = job["jobId"], job["inputManifestSha256"]
     model = name != TRACKER
@@ -156,6 +190,11 @@ def collect_locked(state, tracker, name):
         raise ValueError("the ARM64 smoke used an unexpected allocation")
     slurm = slurm.split()[0].rstrip("+")
     job.update(state=slurm, exitCode=exit_code, node=node, elapsed=elapsed, updatedAt=now())
+    if retry_check:
+        job.update(collection="pending")
+    job.pop("collectionError", None)
+    job.pop("checkFailureStage", None)
+    job.pop("failureSha256", None)
     out = f"{remote}/job-{identifier}"
     local = state / name / identifier
     if paired and slurm == "RUNNING":
@@ -169,44 +208,45 @@ def collect_locked(state, tracker, name):
         except subprocess.SubprocessError:
             job.pop("activeArm", None)
     if slurm == "COMPLETED" and exit_code == "0:0":
+        # Preserve the Slurm observation even when the archive or verifier is temporarily unavailable.
+        write_json(tracker, job)
         if model:
             members = " ".join(file for file in capture_files(job, model) if file != "inputs.sha256")
-            archive = f"tar -cf - -C {remote} inputs.sha256 -C {out} {members}"
+            archive = (f"test -f {remote}/inputs.sha256 || exit 44; cd {out} || exit 44; "
+                       f"for member in {members}; do test -f \"$member\" || exit 44; done; "
+                       f"tar -cf - -C {remote} inputs.sha256 -C {out} {members}")
         else:
-            archive = f"tar -cf - -C {out} {' '.join(OUTPUT_FILES)}"
-        raw = subprocess.check_output([*ssh_command(), archive], timeout=15 if handoff else 5)
-        files = verified_files(raw, job, model=model)
-        for name, content in files.items():
-            path = local / name
-            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            path.write_bytes(content)
-        if idle_batch:
-            verdict = verify_idle_batch(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean")
-        elif early_receive:
-            verdict = verify_early_receive(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean")
-        elif padding_trace:
-            verdict = verify_padding_trace(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean")
-        elif handoff:
-            verdict = verify_handoff_load(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean",
-                                          receive_stages=bool(job.get("receiveStages")),
-                                          require_local_ready=bool(job.get("requireLocalReady")),
-                                          handoff_phases=handoff_phases)
-        else:
-            python = job["verifierPython"]
-            if not Path(python).is_absolute():
-                raise ValueError("the AgentX verifier requires its pinned absolute interpreter path")
-            capture_path = local if model else local / "wire"
-            module = "experiments.glm_rubin_model_token_smoke" if model else "experiments.qualify_glm_c640_frontend_wire"
-            command = [python, "-B", "-m", module, "--verify-capture", str(capture_path)]
-            if model:
-                command.extend(("--output", str(capture_path / "result.json")))
-            subprocess.run(command, cwd=ROOT, env={**os.environ, "PYTHONPATH": job["verifierPythonPath"]}, check=True, timeout=4)
-            verdict = json.loads((capture_path / "result.json").read_bytes())
-        verdict.update(image=IMAGE, inputManifestSha256=digest, slurmState=slurm, slurmExitCode=exit_code,
-                       account=account, partition=partition, node=node, elapsed=elapsed)
-        write_json(local / "result.json", verdict)
-        job.update(collection="checked", resultSha256=sha256((local / "result.json").read_bytes()).hexdigest())
+            members = " ".join(OUTPUT_FILES)
+            archive = (f"cd {out} || exit 44; for member in {members}; do test -f \"$member\" || exit 44; done; "
+                       f"tar -cf - {members}")
+        phase = "archive download"
+        try:
+            raw = subprocess.check_output([*ssh_command(), archive], timeout=15 if handoff else 5)
+            phase = "capture identity"
+            files = verified_files(raw, job, model=model)
+            for filename, content in files.items():
+                path = local / filename
+                path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                path.write_bytes(content)
+            phase = "evidence verification"
+            verdict = verify_completed_capture(local, name, job)
+            verdict.update(image=IMAGE, inputManifestSha256=digest, slurmState=slurm, slurmExitCode=exit_code,
+                           account=account, partition=partition, node=node, elapsed=elapsed)
+            write_json(local / "result.json", verdict)
+            job.update(collection="checked", resultSha256=sha256((local / "result.json").read_bytes()).hexdigest())
+        except subprocess.CalledProcessError as error:
+            if phase == "archive download" and error.returncode != 44:
+                job["collectionError"] = "archive transfer interrupted, retrying"
+            else:
+                reason = ("the completed allocation lacks a required capture file" if phase == "archive download"
+                          else f"verifier exited with status {error.returncode}")
+                record_check_failure(local, job, phase, reason)
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
+            record_check_failure(local, job, phase, str(error))
+        except (OSError, subprocess.TimeoutExpired):
+            job["collectionError"] = f"{phase} interrupted, retrying"
     elif slurm in TERMINAL_FAILURES or slurm == "COMPLETED":
+        write_json(tracker, job)
         worker_logs = ("prefill-engine.log", "decode-engine.log", "prefill-sidecar.log", "decode-sidecar.log",
                        "frontend.log", "otel-collector.log")
         if paired:
@@ -228,5 +268,6 @@ if __name__ == "__main__":
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
     parser.add_argument("--name", choices=(TRACKER, MODEL_TRACKER, PAIR_TRACKER, *HANDOFF_TRACKERS),
                         default=TRACKER)
+    parser.add_argument("--retry-check", action="store_true", help="recheck a completed allocation after a capture failure")
     args = parser.parse_args()
-    print(json.dumps(collect(args.state, name=args.name), sort_keys=True))
+    print(json.dumps(collect(args.state, name=args.name, retry_check=args.retry_check), sort_keys=True))
