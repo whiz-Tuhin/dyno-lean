@@ -627,6 +627,13 @@ def receipt_summary(path: Path) -> dict:
                                                     "missingRankRejected", "fullLeanReplay")})
     if record.get("kind") == "glm-prefill-observer-envelope-qualification":
         summary.update(scope=record["scope"], packetSha256=record["packetSha256"], cases=record["cases"])
+        if strict := record.get("profileOutputParityQualification"):
+            summary["profileOutputParity"] = {
+                "scope": strict["scope"], "nativeServingCaptures": strict["nativeServingCaptures"],
+                "classifications": {name: verdict["details"]["classification"]
+                                    for name, verdict in strict["cases"].items()},
+                "profileIdentityBound": strict["stockEvidenceCannotQualifyProfile"]["status"] == "inconclusive",
+            }
     if record.get("kind") == "kimi-k31-gb300-cold-prefill-replay" and (budgets := record.get("warmWaitBudgetScreen")):
         summary["warmWaitBudgetScreen"] = budgets
     if record.get("kind") == "kimi-cold-prefill-idle-spill-replay":

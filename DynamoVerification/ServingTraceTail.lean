@@ -424,27 +424,43 @@ structure PrefillObserverArm where
   offers : Nat
   ttftP90Ns : Nat
   itlP90Ns : Nat
+  turnOutputsSha256 : Option String := none
   deriving FromJson
 
 def PrefillObserverArm.valid (arm : PrefillObserverArm) : Bool :=
   !arm.jobId.isEmpty && arm.turnBodyMultisetSha256.length == 64 && arm.stackSha256.length == 64 &&
+    arm.turnOutputsSha256.all (·.length == 64) &&
     0 < arm.begunNs && arm.begunNs < arm.finishedNs && 0 < arm.offers && 0 < arm.ttftP90Ns && 0 < arm.itlP90Ns
 
-def prefillObserverEnvelope (before observed after : PrefillObserverArm) : List (String × Json) :=
-  let matched := before.turnBodyMultisetSha256 == observed.turnBodyMultisetSha256 &&
-    observed.turnBodyMultisetSha256 == after.turnBodyMultisetSha256 &&
-    before.offers == observed.offers && observed.offers == after.offers
-  let metrics := [("TTFT", before.ttftP90Ns, observed.ttftP90Ns, after.ttftP90Ns),
-    ("ITL", before.itlP90Ns, observed.itlP90Ns, after.itlP90Ns)]
-  let outside := metrics.filterMap fun (name, first, traced, last) =>
-    if traced < min first last || max first last < traced then some name else none
-  let comparisons := metrics.map fun (name, first, traced, last) =>
-    (name, Json.mkObj [("stockBeforeP90Ns", toJson first), ("hostTraceP90Ns", toJson traced),
-      ("stockAfterP90Ns", toJson last)])
-  [("workloadBodiesMatched", toJson matched), ("metrics", Json.mkObj comparisons),
-   ("metricsOutsideStockRange", toJson (if matched then outside else [])),
-   ("classification", toJson (if !matched then "workload_changed" else if outside.isEmpty then
-     "within_stock_repeat_range" else "outside_stock_repeat_range"))]
+def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : Option PrefillObserverArm := none) :
+    String × List (String × Json) :=
+  let arms := [observed, after] ++ gpu.toList
+  let matched := arms.all fun arm =>
+    arm.turnBodyMultisetSha256 == before.turnBodyMultisetSha256 && arm.offers == before.offers
+  let outputsMatch := before.turnOutputsSha256.isSome &&
+    arms.all (·.turnOutputsSha256 == before.turnOutputsSha256)
+  let compare (diagnostic : PrefillObserverArm) (field : String) :=
+    let metrics := [("TTFT", before.ttftP90Ns, diagnostic.ttftP90Ns, after.ttftP90Ns),
+      ("ITL", before.itlP90Ns, diagnostic.itlP90Ns, after.itlP90Ns)]
+    let outside := metrics.filterMap fun (name, first, traced, last) =>
+      if traced < min first last || max first last < traced then some name else none
+    let comparisons := metrics.map fun (name, first, traced, last) =>
+      (name, Json.mkObj [("stockBeforeP90Ns", toJson first), (field, toJson traced),
+        ("stockAfterP90Ns", toJson last)])
+    (outside, Json.mkObj comparisons)
+  let (outsideHost, hostMetrics) := compare observed "hostTraceP90Ns"
+  let (outsideGpu, gpuMetrics) := (gpu.map (compare · "gpuProfileP90Ns")).getD ([], Json.null)
+  let classification :=
+    if !matched then "workload_changed"
+    else if gpu.isSome && !outputsMatch then "outputs_changed_or_missing"
+    else if outsideHost.isEmpty && outsideGpu.isEmpty then "within_stock_repeat_range"
+    else "outside_stock_repeat_range"
+  (classification,
+   [("workloadBodiesMatched", toJson matched), ("metrics", hostMetrics),
+    ("metricsOutsideStockRange", toJson (if matched then outsideHost else [])),
+    ("classification", toJson classification)] ++
+   (if gpu.isSome then [("exactOutputsMatched", toJson outputsMatch), ("gpuProfileMetrics", gpuMetrics),
+     ("gpuProfileMetricsOutsideStockRange", toJson (if matched then outsideGpu else []))] else []))
 
 def StageAdvanceOffer.valid (offer : StageAdvanceOffer) : Bool :=
   !offer.offerId.isEmpty && offer.clientTtftNs > 0 &&

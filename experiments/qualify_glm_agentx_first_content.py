@@ -10,7 +10,7 @@ from types import SimpleNamespace as NS
 
 from dynosim.capture import json_bytes
 from .check_glm_first_token_tap import reconcile_client
-from .glm_agentx_first_content_capture import SOURCE_HASHES, install
+from .glm_agentx_first_content_capture import SOURCE_HASHES, install, install_output_parity
 
 
 async def qualify():
@@ -28,8 +28,8 @@ async def qualify():
     reader.process_valid_record = Parser.process_valid_record.__get__(reader)
     reader._extract_spec_decode_acceptance = Parser._extract_spec_decode_acceptance
 
-    def frame(delta, timestamp, *, token_ids=None):
-        value = {"object": "chat.completion.chunk", "choices": [{"index": 0, "delta": delta}]}
+    def frame(delta, timestamp, *, token_ids=None, finish=None):
+        value = {"object": "chat.completion.chunk", "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
         if token_ids is not None:
             value["nvext"] = {"completion_token_ids": token_ids}
         return SSEMessage.parse("data: " + json.dumps(value), timestamp)
@@ -57,6 +57,39 @@ async def qualify():
     offer = NS(turns=[turn], model_endpoint=NS(endpoint=config, primary_model_name="glm-fixture"),
                system_message=None, user_context_message=None)
     stock_body = endpoint.format_payload(offer)
+
+    def terminal_request(name, *, changed_stop=False, incomplete=False):
+        record = request(name)
+        record.responses = [
+            frame({"reasoning_content": "fixture reasoning"}, 180, token_ids=[8]),
+            frame({"content": "fixture output"}, 230, token_ids=[21, 34]),
+        ]
+        if not incomplete:
+            record.responses.append(frame({}, 240, finish="length" if changed_stop else "stop"))
+        return record
+
+    plain_output = await Parser.parse_request_record(reader, terminal_request("stock-output"))
+    output_rows = []
+    native_parser, native_format = Parser.parse_request_record, ChatEndpoint.format_payload
+    native_frame = ChatEndpoint._parse_json_response
+    install_output_parity(output_rows.append)
+    try:
+        observed_body = deepcopy(endpoint.format_payload(offer))
+        observed_body["nvext"]["extra_fields"].remove("completion_token_ids")
+        if observed_body != stock_body or turn.extra_body != body:
+            raise ValueError("output parity capture changed a stock request field")
+        measured_output = await Parser.parse_request_record(reader, terminal_request("output-parity"))
+        await Parser.parse_request_record(reader, terminal_request("different-stop", changed_stop=True))
+        await Parser.parse_request_record(reader, terminal_request("no-stop", incomplete=True))
+    finally:
+        Parser.parse_request_record, ChatEndpoint.format_payload = native_parser, native_format
+        ChatEndpoint._parse_json_response = native_frame
+    exact, changed, incomplete = [row["result"] for row in output_rows]
+    if (plain_output.responses != measured_output.responses or exact["completionTokenCount"] != 3
+            or exact["completionTokenSha256"] != changed["completionTokenSha256"]
+            or (exact["finishReason"], changed["finishReason"]) != ("stop", "length") or incomplete is not None):
+        raise ValueError("the pinned parser did not preserve responses, token IDs and terminal reason")
+
     with TemporaryDirectory(prefix="dyno-agentx-first-content-") as directory:
         install(directory, "48819", annotate_tokens=True)
         diagnostic_body = deepcopy(endpoint.format_payload(offer))
@@ -103,6 +136,10 @@ async def qualify():
             "diagnosticRequestPreservedStockFields": True,
             "earlierTokenOnlyFrameExcludedFromFirstPosition": True,
             "ambiguousFrameDigestWithheld": True, "missingPayloadDistinguished": True,
+            "outputParityQualification": {"tokenCount": exact["completionTokenCount"],
+                "orderedTokenDigest": exact["completionTokenSha256"], "terminalReason": exact["finishReason"],
+                "changedStopDetected": True, "missingStopWithheld": True, "nativeParsedResponsesPreserved": True,
+                "stockFieldsPreservedApartFromTokenAnnotation": True},
             "measurementScope": "Pinned AgentX parser and metric code on CPU with controlled SSE input"}
 
 

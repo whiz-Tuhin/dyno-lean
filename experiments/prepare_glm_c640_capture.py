@@ -15,6 +15,7 @@ import yaml
 from dynosim.capture import json_bytes
 from .glm_agentx_first_content_capture import (
     DIRECTORY as FIRST_CONTENT_DIR, ENV as FIRST_CONTENT_ENV, TOKEN_IDS_ENV,
+    OUTPUT_DIRECTORY, OUTPUT_ENV,
 )
 from .glm_agentx_send_capture import SENDS_DIR, SENDS_ENV
 from .glm_c640_profile_window import check_profile_window
@@ -64,7 +65,8 @@ def profile_settings(delay, duration, *, observe_reader_events=False):
 def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False,
             observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False,
             capture_first_token=False, capture_first_content=False, capture_first_token_chain=False,
-            matched_sidecars=False, full_prefill_host_capture=False, arm_time_limit=ARM_TIME_LIMIT):
+            matched_sidecars=False, full_prefill_host_capture=False, arm_time_limit=ARM_TIME_LIMIT,
+            capture_output_parity=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     if arm_time_limit is not None:
         for config in by_phase.values():
@@ -112,6 +114,8 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
                 env[TOKEN_IDS_ENV] = "1"
             if phase_clock:
                 env[PHASE_ENV] = PHASE_LOG
+            if capture_output_parity:
+                env[OUTPUT_ENV] = OUTPUT_DIRECTORY
     gpu = by_phase["gpu-profile"]
     if phase_relative:
         if gpu["benchmark"]["command"] != NATIVE_COMMAND:
@@ -180,11 +184,14 @@ def prepare(args):
     phase_relative = getattr(args, "from_benchmark_phase", False)
     graph_launch_streams = getattr(args, "graph_launch_streams", False)
     capture_sends = getattr(args, "capture_sends", False)
+    capture_output_parity = getattr(args, "capture_output_parity", False)
     capture_first_token_chain = getattr(args, "capture_first_token_chain", False)
     capture_first_token = getattr(args, "capture_first_token", False) or capture_first_token_chain
     full_prefill_host_capture = getattr(args, "full_prefill_host_capture", False)
     if full_prefill_host_capture and (capture_first_token or mover is None):
         raise ValueError("full prefill host capture requires native transfer observations in a separate token-free diagnostic")
+    if capture_output_parity and not (full_prefill_host_capture and capture_sends and phase_relative):
+        raise ValueError("output parity requires a phase-relative full prefill packet with HTTP send capture")
     sidecar_directory = getattr(args, "first_token_sidecars", None)
     if sidecar_directory and not capture_first_token_chain:
         raise ValueError("the matched sidecar pair requires first-token chain capture")
@@ -212,7 +219,7 @@ def prepare(args):
                       phase_relative=phase_relative, graph_launch_streams=graph_launch_streams, capture_sends=capture_sends,
                       capture_first_token=capture_first_token, capture_first_content=capture_first_token,
                       capture_first_token_chain=capture_first_token_chain, matched_sidecars=sidecar_pair is not None,
-                      full_prefill_host_capture=full_prefill_host_capture)
+                      full_prefill_host_capture=full_prefill_host_capture, capture_output_parity=capture_output_parity)
     args.output.mkdir(parents=True, exist_ok=False)
     if sidecar_pair:
         sidecars = args.output / "sidecars"
@@ -236,7 +243,7 @@ def prepare(args):
         phase_bootstrap.mkdir()
         recorder = parent / "glm_agentx_send_capture.py"
         (phase_bootstrap / recorder.name).write_bytes(recorder.read_bytes())
-        if capture_first_token:
+        if capture_first_token or capture_output_parity:
             observer = parent / "glm_agentx_first_content_capture.py"
             (phase_bootstrap / observer.name).write_bytes(observer.read_bytes())
         (phase_bootstrap / "sitecustomize.py").write_text(f"""import os
@@ -256,6 +263,17 @@ if first_content := os.environ.get({FIRST_CONTENT_ENV!r}):
                               annotate_tokens=os.environ.get({TOKEN_IDS_ENV!r}) == '1')
     except Exception as error:
         raise SystemExit(f'Could not initialize sealed AgentX first-content capture: {{error}}') from error
+if output_parity := os.environ.get({OUTPUT_ENV!r}):
+    try:
+        from pathlib import Path
+        from glm_agentx_send_capture import append_journals
+        from glm_agentx_first_content_capture import OUTPUT_KIND, install_output_parity
+        directory = Path(output_parity)
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        emit, _ = append_journals(os.environ['SLURM_JOB_ID'], directory, kind=OUTPUT_KIND)
+        install_output_parity(emit)
+    except Exception as error:
+        raise SystemExit(f'Could not initialize sealed AgentX output parity capture: {{error}}') from error
 """)
     if phase_relative:
         controller = parent / "glm_phase_profile_control.py"
@@ -273,6 +291,7 @@ if first_content := os.environ.get({FIRST_CONTENT_ENV!r}):
               "nativeTransferObservations": mover is not None,
               **({"peerPairEligibilityObservations": True} if mover is not None else {}),
               **({"httpSendJournal": SENDS_DIR} if capture_sends else {}),
+              **({"outputParityJournal": OUTPUT_DIRECTORY} if capture_output_parity else {}),
               **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
               **({"firstTokenTracePhase": "host-trace", "firstContentJournal": FIRST_CONTENT_DIR}
                  if capture_first_token else {}),
@@ -300,6 +319,8 @@ def main():
     parser.add_argument("--from-benchmark-phase", action="store_true", help="start the GPU capture relative to native AgentX profiling")
     parser.add_argument("--graph-launch-streams", action="store_true", help="mark host graph launches and collect CUDA event completion")
     parser.add_argument("--capture-sends", action="store_true", help="record native HTTP sends in every benchmark stage")
+    parser.add_argument("--capture-output-parity", action="store_true",
+                        help="journal ordered completion token digests and terminal reasons in every arm")
     parser.add_argument("--capture-first-token", action="store_true", help="record first-token OpenEngine boundaries in the host trace")
     parser.add_argument("--capture-first-token-chain", action="store_true",
                         help="capture unsampled worker tokens, diagnostic client IDs and HTTP body digests in the host trace")

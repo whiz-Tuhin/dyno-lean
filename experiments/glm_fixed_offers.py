@@ -71,10 +71,15 @@ def sealed_plan(packet, manifest):
     return plan
 
 
-def profile_metadata(client):
+def profile_records(client):
     with ZipFile(client) as archive, archive.open(PROFILE) as profile:
         for line in profile:
-            yield json.loads(line)["metadata"]
+            yield json.loads(line)
+
+
+def profile_metadata(client):
+    for row in profile_records(client):
+        yield row["metadata"]
 
 
 def native_key(meta):
@@ -147,7 +152,7 @@ def read_journals(journals, job_id):
     return sends, origins
 
 
-def audit_observed_sends(journals, client, job_id, allocation):
+def audit_observed_sends(journals, client, job_id, allocation, *, completion_digests=None):
     """Check the native HTTP coverage of a closed-loop arm without assuming fixed arrivals."""
     sends, origins = read_journals(journals, job_id)
     start, end = allocation
@@ -157,8 +162,11 @@ def audit_observed_sends(journals, client, job_id, allocation):
     skipped = dict.fromkeys(sorted(PHASES), 0)
     captured = []
     turn_bodies = Counter()
+    turn_outputs = {}
+    completions = completion_digests.copy() if completion_digests is not None else None
     request_ids = set()
-    for meta in profile_metadata(client):
+    for row in profile_records(client):
+        meta = row["metadata"]
         phase, conversation, turn = native_key(meta)
         request_id = meta["x_request_id"]
         if not isinstance(request_id, str) or not request_id or request_id in request_ids:
@@ -173,12 +181,25 @@ def audit_observed_sends(journals, client, job_id, allocation):
             raise ValueError("the native client and HTTP journal disagree about a request or its phase clock")
         counts[phase] += 1
         captured.append((request_id, phase, conversation, turn, witness[0], witness[1]))
-        turn_bodies[phase, conversation, turn, witness[1]] += 1
+        turn_key = (phase, conversation, turn, witness[1])
+        turn_bodies[turn_key] += 1
+        if completions is not None:
+            outcome = completions.pop(request_id, None)
+            completion_count = row["metrics"].get("usage_completion_tokens")
+            if (outcome is None or not completion_count or completion_count["unit"] != "tokens"
+                    or type(completion_count["value"]) is not int or completion_count["value"] != outcome[0]):
+                raise ValueError("the completion journal lacks the exact native token count for an HTTP offer")
+            if turn_outputs.setdefault(turn_key, outcome) != outcome:
+                raise ValueError("identical logical bodies produced different outputs within an arm")
     if sends or not all(counts.values()):
         raise ValueError("the native client and the HTTP capture have different coverage")
+    if completions:
+        raise ValueError("completion journal contains requests absent from the native profile")
     ledger = {"jobId": job_id, "phaseOriginsUnixNs": origins, "sends": sorted(captured)}
     return {"sendReceiptSha256": sha256(json_bytes(ledger)).hexdigest(), "capturedByPhase": counts,
             "turnBodyMultisetSha256": sha256(json_bytes(sorted(turn_bodies.items()))).hexdigest(),
+            **({"turnOutputsSha256": sha256(json_bytes(sorted(turn_outputs.items()))).hexdigest()}
+               if completions is not None else {}),
             "missingCancelledOrOverflowByPhase": skipped, "phaseOriginsUnixNs": origins, "fixedArrivalsVerified": False}
 
 

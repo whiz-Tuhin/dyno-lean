@@ -27,7 +27,7 @@ SENDS_ENV = "DYNO_LEAN_AGENTX_HTTP_SENDS"
 SENDS_DIR = f"/logs/agentic/{JOURNAL_DIR}"
 
 
-def append_journals(job_id, output):
+def append_journals(job_id, output, *, kind=KIND):
     prefix = f"{job_id}-{socket.gethostname()}-{time_ns()}"
     descriptors = {}
     lock = Lock()
@@ -44,7 +44,7 @@ def append_journals(job_id, output):
         close()
 
     def emit(row, destination=output):
-        line = json.dumps({"kind": KIND, "jobId": job_id, **row}, separators=(",", ":")).encode() + b"\n"
+        line = json.dumps({"kind": kind, "jobId": job_id, **row}, separators=(",", ":")).encode() + b"\n"
         with lock:
             fd = descriptors.get(destination)
             if fd is None:

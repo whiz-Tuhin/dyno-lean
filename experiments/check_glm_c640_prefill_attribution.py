@@ -6,13 +6,15 @@ from datetime import datetime
 import json
 from pathlib import Path
 import re
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 from dynosim.capture import json_bytes
 from . import audit_glm_c640 as audit
 from .check_glm_c640_serving_result import read_json
 from .check_glm_pair_witness import LEAN
 from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events, verify
+from .check_glm_prefill_observer_envelope import qualify as qualify_observers
+from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY
 from .glm_agentx_send_capture import SENDS_DIR
 from .glm_c640_tail_coverage import P90_TARGET_NS
 from .glm_fixed_offers import audit_observed_sends
@@ -145,8 +147,18 @@ def prefill_capture_sessions(workers, hosts, job):
     return sessions
 
 
+def match_profile_observer(receipt, job, input_digests, send_digest):
+    arm = next((row for row in receipt["arms"] if row["phase"] == "gpu-profile"), None)
+    if (arm is None or arm["jobId"] != job or arm["inputSha256"] != input_digests
+            or arm["sendReceiptSha256"] != send_digest):
+        return {"status": "inconclusive", "reason": "observer_evidence_for_a_different_profile"}
+    verdict = receipt["leanVerdict"]
+    return {"status": verdict["status"], "reason": verdict["reason"],
+            "classification": verdict["details"].get("classification"), "observerPacketSha256": receipt["packetSha256"]}
+
+
 def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean, *, profiles=(),
-            window_receipt=None, reader_catalog=None, send_journals=None):
+            window_receipt=None, reader_catalog=None, send_journals=None, observer_runs=None):
     planned = read_json(packet / "packet.json")
     overlay_path = packet / "overlay/manifest.json"
     overlay_sha = audit.sha256(overlay_path)
@@ -210,6 +222,20 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     if send_journals is not None:
         allocation = (round(slurm_start * NS), round(slurm_end * NS))
         http = {"observedHttpSends": audit_observed_sends(send_journals, client, job_id, allocation)}
+    input_digests = {name: audit.sha256(path) for name, path in (
+        ("job", job_path), ("benchmark", benchmark_path), ("client", client))}
+    comparison = {}
+    measuring_overlap = bool(profiles and consumer_symbols and planned.get("nativeTransferObservations"))
+    if measuring_overlap:
+        comparison = {"status": "inconclusive", "reason": "missing_matched_stock_and_output_controls"}
+        if observer_runs is not None and planned.get("outputParityJournal") == OUTPUT_DIRECTORY and http:
+            try:
+                observers = qualify_observers(packet, observer_runs, lean)
+            except (BadZipFile, OSError, KeyError, ValueError) as error:
+                comparison = {"status": "inconclusive", "reason": "observer_controls_unusable", "detail": str(error)}
+            else:
+                comparison = match_profile_observer(observers, job_id, input_digests,
+                                                    http["observedHttpSends"]["sendReceiptSha256"])
     worker_zero, = (path for path in logs if path.name.endswith("_prefill_w0.out"))
     workers = audit.prefill_logs(worker_zero, [path for path in logs if path != worker_zero])
     if len(workers) != 4 or len(logs) != 4:
@@ -267,7 +293,7 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": [
         {key: row.get(key) for key in ("clientTtftNs", "reportedPrompt", "stages", "prefillNative")}
         for row in outcomes.values()]}
-    if profiles and consumer_symbols and planned.get("nativeTransferObservations"):
+    if comparison.get("status") == "accepted" and comparison.get("classification") == "within_stock_repeat_range":
         payload["p90TargetNs"] = P90_TARGET_NS
     verdict = audit.check(lean, payload, "accepted")
     details = verdict["details"]
@@ -280,9 +306,9 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
             "clientCoverage": coverage, "placementCoverage": placement, "nativeCoverage": native,
             "rankCoverage": rank_coverage, "leanVerdict": verdict, "overlayManifestSha256": overlay_sha,
             **workspace, **http, **profiler,
-            "inputSha256": {name: audit.sha256(path) for name, path in (
-                ("job", job_path), ("benchmark", benchmark_path), ("client", client), ("trace", trace),
-                *workers.items(), *fingerprints.items())}}
+            **({"matchedObserverComparison": comparison} if comparison else {}),
+            "inputSha256": input_digests | {name: audit.sha256(path) for name, path in (
+                ("trace", trace), *workers.items(), *fingerprints.items())}}
 
 
 def main():
@@ -294,16 +320,20 @@ def main():
     parser.add_argument("--profile-window-receipt", type=Path, help="bench-side acknowledged Nsight window")
     parser.add_argument("--send-journals", type=Path, help="native HTTP journal directory from the sealed client capture")
     parser.add_argument("--kv-reader-symbols", type=Path, help="attested offline catalog for a sealed launch-stream capture")
+    parser.add_argument("--observer-runs", type=Path, help="four matched arm directories with exact completion digests")
     parser.add_argument("--lean", type=Path, default=LEAN)
     args = parser.parse_args()
     fingerprints = {"prefillFingerprint": args.prefill_fingerprint, "decodeFingerprint": args.decode_fingerprint}
     result = qualify(args.packet, args.job, args.benchmark, args.client, args.trace, args.prefill_log,
                      fingerprints, args.lean, profiles=args.nsys, window_receipt=args.profile_window_receipt,
-                     reader_catalog=args.kv_reader_symbols, send_journals=args.send_journals)
+                     reader_catalog=args.kv_reader_symbols, send_journals=args.send_journals,
+                     observer_runs=args.observer_runs)
     args.output.write_bytes(json_bytes(result))
     details = result["leanVerdict"]["details"]
     if decision := details.get("peerOverlapP90Decision"):
         return int(decision["classification"] == "unresolved_by_capture")
+    if result.get("matchedObserverComparison"):
+        return 3
     checked = details.get("nativePrefill", {})
     if args.nsys and result.get("kvReaderSymbolCatalogSha256"):
         deps = checked.get("nativeTransferDependencyReplay", {})

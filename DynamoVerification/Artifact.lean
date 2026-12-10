@@ -246,17 +246,31 @@ def checkPrefillObserverEnvelope (input : Json) : Verdict :=
     field input "arms"
   match decoded with
   | .error message => invalidInput message
-  | .ok [before, observed, after] =>
-    if [before.phase, observed.phase, after.phase] != ["stock-before", "host-trace", "stock-after"] ||
-        ![before, observed, after].all ServingTraceTail.PrefillObserverArm.valid ||
-        !([before.jobId, observed.jobId, after.jobId].Nodup) ||
-        before.finishedNs > observed.begunNs || observed.finishedNs > after.begunNs ||
-        before.stackSha256 != observed.stackSha256 || observed.stackSha256 != after.stackSha256 then
+  | .ok arms =>
+    let valid := arms.all ServingTraceTail.PrefillObserverArm.valid &&
+      (arms.map (·.jobId)).Nodup &&
+      (arms.zip arms.tail).all fun (first, second) =>
+        first.finishedNs ≤ second.begunNs && first.stackSha256 == second.stackSha256
+    if !valid then
       ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
     else
-      ⟨.accepted, "prefill_observer_envelope_checked",
-        ServingTraceTail.prefillObserverEnvelope before observed after, none⟩
-  | .ok _ => ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
+      match arms with
+      | [before, observed, after] =>
+        if arms.map (·.phase) != ["stock-before", "host-trace", "stock-after"] then
+          ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
+        else
+          ⟨.accepted, "prefill_observer_envelope_checked",
+            (ServingTraceTail.prefillObserverEnvelope before observed after).2, none⟩
+      | [before, observed, profile, after] =>
+        if arms.map (·.phase) != ["stock-before", "host-trace", "gpu-profile", "stock-after"] then
+          ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
+        else
+          let (classification, details) := ServingTraceTail.prefillObserverEnvelope before observed after (some profile)
+          if classification == "within_stock_repeat_range" then
+            ⟨.accepted, "prefill_observer_envelope_checked", details, none⟩
+          else
+            ⟨.inconclusive, "prefill_observer_comparison_unqualified", details, none⟩
+      | _ => ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
 
 def checkAdmissionExpiry (input : Json) : Verdict :=
   let decoded : Except String (List AdmissionExpiry.Observation) := do

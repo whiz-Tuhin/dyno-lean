@@ -4,20 +4,45 @@ import argparse
 from datetime import datetime
 import json
 from pathlib import Path
+import re
 from zipfile import ZipFile
 
 from dynosim.capture import json_bytes, sha256
 from .audit_glm_c640 import PROFILE_WINDOW, check
-from .check_glm_c640_serving_result import nanos, profile_counts, read_json
+from .check_glm_c640_serving_result import file_sha256, nanos, profile_counts, read_json
 from .check_glm_pair_witness import LEAN
 from .glm_agentx_send_capture import JOURNAL_DIR, SENDS_DIR
+from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPUT_JOURNAL, OUTPUT_KIND
 from .glm_fixed_offers import audit_observed_sends
 from .prepare_glm_c640_capture import BASELINE_SHA
 from .prepare_glm_c640_overlap import REFERENCE_STACK
 
 
 PHASES = ("stock-before", "host-trace", "stock-after")
+PROFILE_PHASES = ("stock-before", "host-trace", "gpu-profile", "stock-after")
 COMMAND = "check-prefill-observer-envelope"
+
+
+def read_completion_digests(directory, job):
+    outcomes = {}
+    for path in sorted(directory.glob("*.jsonl")):
+        with path.open("rb") as stream:
+            for line in stream:
+                row = json.loads(line)
+                request = row["requestId"]
+                if (row.get("kind") != OUTPUT_KIND or row.get("jobId") != job
+                        or not isinstance(request, str) or not request or request in outcomes):
+                    raise ValueError("completion journal has a foreign or duplicate request")
+                result = row["result"]
+                if result is None:
+                    raise ValueError("completion journal includes a response with missing token IDs or stop reason")
+                count, digest, finish = (result[key] for key in (
+                    "completionTokenCount", "completionTokenSha256", "finishReason"))
+                if (type(count) is not int or count <= 0 or not isinstance(digest, str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", digest) or not isinstance(finish, str) or not finish):
+                    raise ValueError("invalid exact completion fingerprint")
+                outcomes[request] = (count, digest, finish)
+    return outcomes or None
 
 
 def observed_arm(directory, phase, packet):
@@ -44,7 +69,9 @@ def observed_arm(directory, phase, packet):
     finished = nanos(window["benchmark_end_time_unix"], "s")
     if not allocated <= begun < finished <= released or window["max_concurrency"] != allocation["concurrency"]:
         raise ValueError(f"{phase} profiling window does not belong to the measured allocation")
-    sends = audit_observed_sends(directory / JOURNAL_DIR, client, job, (allocated, released))
+    outcomes = read_completion_digests(directory / OUTPUT_JOURNAL, job) if "outputParityJournal" in packet else None
+    sends = audit_observed_sends(directory / JOURNAL_DIR, client, job, (allocated, released),
+                                 completion_digests=outcomes)
     counts, _, _, ttft, itl = profile_counts(client, None)
     accounting = benchmark["request_accounting"]
     if (counts["error"] or accounting["records_error_dropped"] or window["completed"] != counts["profiling"]
@@ -56,7 +83,10 @@ def observed_arm(directory, phase, packet):
     stack["dataset"] = benchmark["dataset"]
     return {"phase": phase, "jobId": job, "offers": counts["profiling"], "begunNs": begun, "finishedNs": finished,
             "ttftP90Ns": ttft, "itlP90Ns": itl, "stackSha256": sha256(json_bytes(stack)),
-            "turnBodyMultisetSha256": sends["turnBodyMultisetSha256"], "sendReceiptSha256": sends["sendReceiptSha256"]}
+            "turnBodyMultisetSha256": sends["turnBodyMultisetSha256"], "sendReceiptSha256": sends["sendReceiptSha256"],
+            "turnOutputsSha256": sends.get("turnOutputsSha256"),
+            "inputSha256": {"job": file_sha256(directory / "job.json"),
+                            "benchmark": file_sha256(directory / "benchmark.json"), "client": file_sha256(client)}}
 
 
 def qualify(packet_dir, runs, lean=LEAN):
@@ -65,15 +95,21 @@ def qualify(packet_dir, runs, lean=LEAN):
     if (packet.get("kind") != "glm-c640-capture-packet" or packet.get("archivedConfigSha256") != BASELINE_SHA
             or not packet.get("fullPrefillHostCapture") or packet.get("httpSendJournal") != SENDS_DIR):
         raise ValueError("use the sealed native GLM prefill host packet with HTTP journals in all arms")
-    for phase in PHASES:
+    output_parity = packet.get("outputParityJournal")
+    if output_parity not in (None, OUTPUT_DIRECTORY):
+        raise ValueError("unexpected exact output parity journal")
+    phases = PROFILE_PHASES if output_parity is not None else PHASES
+    for phase in phases:
         name = f"{phase}.yaml"
         if sha256((packet_dir / name).read_bytes()) != packet["fileSha256"][name]:
             raise ValueError(f"the sealed {phase} recipe changed")
-    arms = [observed_arm(runs / phase, phase, packet) for phase in PHASES]
+    arms = [observed_arm(runs / phase, phase, packet) for phase in phases]
     payload = {"schemaVersion": 1, "kind": "prefill-observer-envelope", "arms": arms}
-    verdict = check(lean, payload, ("accepted", "rejected"), command=COMMAND)
+    verdict = check(lean, payload, ("accepted", "rejected", "inconclusive"), command=COMMAND)
     return {**payload, "packetSha256": sha256(raw), "leanVerdict": verdict,
-            "scope": "Closed-loop comparison using observed stock repeats, request body multisets, and native p90 metrics"}
+            "scope": ("Closed-loop comparison using observed stock repeats, request bodies, exact outputs and native p90 metrics"
+                      if output_parity is not None else
+                      "Closed-loop comparison using observed stock repeats, request body multisets, and native p90 metrics")}
 
 
 def main():
@@ -84,7 +120,7 @@ def main():
     args = parser.parse_args()
     result = qualify(args.packet, args.runs, args.lean)
     args.output.write_bytes(json_bytes(result))
-    return int(result["leanVerdict"]["status"] != "accepted")
+    return int(result["leanVerdict"]["details"].get("classification") != "within_stock_repeat_range")
 
 
 if __name__ == "__main__":

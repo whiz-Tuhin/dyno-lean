@@ -1675,7 +1675,8 @@ def snapshot(state: Path) -> dict:
                                 "state": "CHECKED", "collection": "Matched synthetic collector benchmark",
                                 **recorded_receipt(host_scale_receipt)})
     observer_receipt = "glm-prefill-observer-envelope-qualification.json"
-    observer = read(campaign_dashboard.RESULTS / observer_receipt).get("cases", {})
+    observer_record = read(campaign_dashboard.RESULTS / observer_receipt)
+    observer = observer_record.get("cases", {})
     if (observer.get("observerDelayed", {}).get("details", {}).get("metricsOutsideStockRange") == ["TTFT"]
             and observer.get("changedRequestBody", {}).get("details", {}).get("classification") == "workload_changed"
             and observer.get("changedAllocation", {}).get("reason") == "invalid_prefill_observer_controls"):
@@ -1683,6 +1684,16 @@ def snapshot(state: Path) -> dict:
                                 "status": "Stock-repeat comparison flagged a TTFT shift, a changed request body, and different nodes",
                                 "state": "CHECKED", "collection": "Synthetic calibration controls · live measurements pending",
                                 **recorded_receipt(observer_receipt)})
+    if strict := observer_record.get("profileOutputParityQualification"):
+        cases = strict["cases"]
+        if (cases["matchedProfile"]["status"] == "accepted"
+                and cases["changedCompletionTokens"]["status"] == "inconclusive"
+                and cases["gpuProfileDelayed"]["status"] == "inconclusive"):
+            hardware_checks.append({"title": "GLM c640 stock controls for GPU attribution",
+                                    "status": (f"Exact outputs and both diagnostics checked against stock repeats · "
+                                               f"{len(cases) - 1} mismatched or perturbed cases withheld"),
+                                    "state": "CHECKED", "collection": "Pinned AgentX parser and synthetic four-arm reports",
+                                    **recorded_receipt(observer_receipt)})
     journal_receipt = "glm-agentx-journal-write-qualification.json"
     journal = read(campaign_dashboard.RESULTS / journal_receipt)
     if journal.get("journalBytesIdentical") and journal.get("nativeLoopback", {}).get("clientAndPeerDigestsMatched"):

@@ -8,34 +8,39 @@ from zipfile import ZipFile
 from dynosim.capture import json_bytes, sha256
 from experiments.audit_glm_c640 import PROFILE, PROFILE_WINDOW
 from experiments.check_glm_pair_witness import LEAN
-from experiments.check_glm_prefill_observer_envelope import PHASES, qualify
+from experiments.check_glm_c640_prefill_attribution import match_profile_observer
+from experiments.check_glm_prefill_observer_envelope import PHASES, PROFILE_PHASES, qualify
+from experiments.glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPUT_JOURNAL, OUTPUT_KIND, CompletionDigest
 from experiments.glm_agentx_send_capture import JOURNAL_DIR, KIND, PHASE_KIND, SENDS_DIR
 from experiments.prepare_glm_c640_capture import BASELINE_SHA
 from experiments.prepare_glm_c640_overlap import REFERENCE_STACK
 
 
-def fixture(root, packet=None):
+def fixture(root, packet=None, *, output_parity=False):
     model = "nvidia/GLM-5.3-NVFP4"
     image = "pinned-image"
     if packet is None:
         packet = root / "packet"
         packet.mkdir()
         files = {}
-        for phase in PHASES:
+        for phase in PROFILE_PHASES if output_parity else PHASES:
             source = phase.encode()
             name = phase + ".yaml"
             (packet / name).write_bytes(source)
             files[name] = sha256(source)
         (packet / "packet.json").write_bytes(json_bytes({"kind": "glm-c640-capture-packet",
             "archivedConfigSha256": BASELINE_SHA, "fullPrefillHostCapture": {"stride": 1}, "httpSendJournal": SENDS_DIR,
+            **({"outputParityJournal": OUTPUT_DIRECTORY} if output_parity else {}),
             "fileSha256": files, "identity": {"model": {"repo": model}, "container": {"image": image}},
             "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}))
     else:
         runtime = json.loads((packet / "packet.json").read_bytes())["identity"]
         model, image = runtime["model"]["repo"], runtime["container"]["image"]
+        output_parity = json.loads((packet / "packet.json").read_bytes()).get("outputParityJournal") == OUTPUT_DIRECTORY
+    phases = PROFILE_PHASES if output_parity else PHASES
 
-    def arm(phase, ttft, *, changed_body=False, nodes="fixture-nodes"):
-        index = PHASES.index(phase)
+    def arm(phase, ttft, *, changed_body=False, nodes="fixture-nodes", changed_token=False, changed_stop=False):
+        index = phases.index(phase)
         directory = root / phase
         journals = directory / JOURNAL_DIR
         journals.mkdir(parents=True, exist_ok=True)
@@ -55,6 +60,7 @@ def fixture(root, packet=None):
         origins = {"warmup": (start + 1) * ns, "profiling": (start + 3) * ns}
         sends = [{"kind": PHASE_KIND, "jobId": job, "phase": key, "originUnixNs": value} for key, value in origins.items()]
         rows = []
+        completions = []
         for i, section in enumerate(("warmup", "profiling", "profiling")):
             request = f"{job}/{i}"
             begins = origins[section] + i + 10
@@ -67,11 +73,21 @@ def fixture(root, packet=None):
                                       "context_overflow_skip": False}, "metrics": {
                              "time_to_first_token": {"value": ttft, "unit": "ms"},
                              "output_token_count": {"value": 3, "unit": "tokens"},
+                             "usage_completion_tokens": {"value": 3, "unit": "tokens"},
                              "decode_duration": {"value": 20, "unit": "ms"}}})
+            completions.append({"kind": OUTPUT_KIND, "jobId": job, "requestId": request, "result": {
+                "completionTokenCount": 3,
+                "completionTokenSha256": sha256(("changed-output" if changed_token and i == 2 else str(i)).encode()),
+                "finishReason": "length" if changed_stop and i == 2 else "stop",
+            }})
         if phase == "host-trace":
             sends.reverse()
             rows.reverse()
         (journals / "sends.jsonl").write_text("\n".join(json.dumps(row) for row in sends))
+        if output_parity:
+            outputs = directory / OUTPUT_JOURNAL
+            outputs.mkdir(exist_ok=True)
+            (outputs / "outputs.jsonl").write_text("\n".join(json.dumps(row) for row in completions))
         with ZipFile(directory / "client.zip", "w") as archive:
             archive.writestr(PROFILE, "\n".join(json.dumps(row) for row in rows))
             archive.writestr(PROFILE_WINDOW, json_bytes({"benchmark_start_time_unix": start + 3,
@@ -101,3 +117,57 @@ class PrefillObserverEnvelopeTest(unittest.TestCase):
             self.assertEqual(changed["metricsOutsideStockRange"], [])
             arm("host-trace", 505, nodes="other-nodes")
             self.assertEqual(qualify(packet, root)["leanVerdict"]["reason"], "invalid_prefill_observer_controls")
+
+    def test_gpu_profile_requires_matching_outputs_and_stays_inside_both_stock_controls(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet, arm = fixture(root, output_parity=True)
+            arm("host-trace", 505)
+            arm("gpu-profile", 506)
+            receipt = qualify(packet, root)
+            verdict = receipt["leanVerdict"]
+            self.assertEqual(verdict["status"], "accepted")
+            self.assertTrue(verdict["details"]["exactOutputsMatched"])
+            profile = receipt["arms"][2]
+            self.assertEqual(match_profile_observer(receipt, profile["jobId"], profile["inputSha256"],
+                                                    profile["sendReceiptSha256"])["status"], "accepted")
+            for evidence in (receipt["arms"][0], {**profile, "sendReceiptSha256": "different"}):
+                self.assertEqual(match_profile_observer(
+                    receipt, evidence["jobId"], evidence["inputSha256"], evidence["sendReceiptSha256"]
+                )["reason"], "observer_evidence_for_a_different_profile")
+
+            cases = ((540, {}, "outside_stock_repeat_range"),
+                     (506, {"changed_body": True}, "workload_changed"),
+                     (506, {"changed_token": True}, "outputs_changed_or_missing"),
+                     (506, {"changed_stop": True}, "outputs_changed_or_missing"))
+            for ttft, edits, classification in cases:
+                with self.subTest(classification=classification, edits=edits):
+                    arm("gpu-profile", ttft, **edits)
+                    result = qualify(packet, root)["leanVerdict"]
+                    self.assertEqual(result["status"], "inconclusive")
+                    self.assertEqual(result["details"]["classification"], classification)
+            arm("gpu-profile", 506)
+            (root / "gpu-profile" / OUTPUT_JOURNAL / "outputs.jsonl").unlink()
+            self.assertEqual(qualify(packet, root)["leanVerdict"]["details"]["classification"],
+                             "outputs_changed_or_missing")
+
+    def test_output_fingerprint_is_chunk_independent_and_requires_terminal_reason(self):
+        def frame(ids=None, finish=None):
+            data = {"object": "chat.completion.chunk", "choices": [{"index": 0, "finish_reason": finish}]}
+            if ids is not None:
+                data["nvext"] = {"completion_token_ids": ids}
+            return data
+
+        def completion_digest(frames):
+            digest = CompletionDigest()
+            for chunk in frames:
+                digest.add(chunk)
+            return digest.result()
+
+        split = completion_digest([frame([10]), frame([20, 30]), frame(finish="stop")])
+        packed = completion_digest([frame([10, 20, 30], finish="stop")])
+        self.assertEqual(split, packed)
+        self.assertEqual(split["completionTokenCount"], 3)
+        self.assertNotEqual(split, completion_digest([frame([10, 30, 20], finish="stop")]))
+        self.assertNotEqual(split, completion_digest([frame([10, 20, 30], finish="length")]))
+        self.assertIsNone(completion_digest([frame([10, 20, 30])]))

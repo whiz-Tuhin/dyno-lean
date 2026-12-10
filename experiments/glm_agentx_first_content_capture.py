@@ -1,5 +1,6 @@
 """Observe the native AgentX content selected for TTFT after a request completes."""
 
+from contextvars import ContextVar
 from functools import wraps
 from hashlib import sha256
 from importlib.metadata import version
@@ -7,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import socket
+from struct import pack
 from time import time_ns
 
 
@@ -14,6 +16,11 @@ ENV = "DYNO_LEAN_AGENTX_FIRST_CONTENT"
 TOKEN_IDS_ENV = "DYNO_LEAN_AGENTX_REQUEST_TOKEN_IDS"
 DIRECTORY = "/logs/agentic/dyno-lean-first-content"
 KIND = "agentx-first-content"
+OUTPUT_ENV = "DYNO_LEAN_AGENTX_OUTPUT_PARITY"
+OUTPUT_JOURNAL = "dyno-lean-agentx-outputs"
+OUTPUT_DIRECTORY = f"/logs/agentic/{OUTPUT_JOURNAL}"
+OUTPUT_KIND = "agentx-completion-digest"
+_OUTPUT = ContextVar("agentx_completion_digest", default=None)
 SOURCE_HASHES = {
     "records.inference_result_parser": "21a00e0f005bf907f289d544c6002985719dd083544227aa485d26122a540ca3",
     "endpoints.openai_chat": "1560670c574c9633411e2171717be8ba7eacdbe3429a820250bfcbb2fbb54b22",
@@ -138,6 +145,89 @@ def request_token_ids(format_payload):
         return payload
 
     return format_diagnostic
+
+
+class CompletionDigest:
+    """Hash ordered token IDs from JSON the native parser has already decoded."""
+
+    def __init__(self):
+        self.digest = sha256()
+        self.count = 0
+        self.finish = None
+        self.invalid = False
+
+    def add(self, frame):
+        self.invalid = self.invalid or not self._add(frame)
+
+    def _add(self, frame):
+        if not isinstance(frame, dict):
+            return False
+        if frame.get("object") != "chat.completion.chunk" or "error" in frame:
+            return False
+        choices = frame.get("choices")
+        if not isinstance(choices, list) or len(choices) > 1:
+            return False
+        extension = frame.get("nvext")
+        ids = extension.get("completion_token_ids") if isinstance(extension, dict) else None
+        if ids is not None and (not isinstance(ids, list) or
+                                not all(type(token) is int and 0 <= token < 2**32 for token in ids)):
+            return False
+        if ids:
+            if len(choices) != 1 or self.finish is not None:
+                return False
+            self.digest.update(pack(f"<{len(ids)}I", *ids))
+            self.count += len(ids)
+        if choices:
+            choice, = choices
+            if not isinstance(choice, dict) or choice.get("index") != 0:
+                return False
+            terminal = choice.get("finish_reason")
+            if terminal is not None:
+                if not isinstance(terminal, str) or not terminal or self.finish is not None:
+                    return False
+                self.finish = terminal
+        return True
+
+    def result(self):
+        if self.invalid or not self.count or self.finish is None:
+            return None
+        return {"completionTokenCount": self.count, "completionTokenSha256": self.digest.hexdigest(),
+                "finishReason": self.finish}
+
+
+def observe_outputs(method, endpoint_cls, emit):
+    @wraps(method)
+    async def parse(self, request_record):
+        info = request_record.request_info
+        if info is None or not info.x_request_id or type(self.endpoint) is not endpoint_cls:
+            return await method(self, request_record)
+        output = CompletionDigest()
+        token = _OUTPUT.set(output)
+        try:
+            result = await method(self, request_record)
+        finally:
+            _OUTPUT.reset(token)
+        if not result.has_error:
+            emit({"requestId": info.x_request_id, "result": output.result()})
+        return result
+    return parse
+
+
+def install_output_parity(emit):
+    modules = pinned_modules()
+    parser = modules["records.inference_result_parser"].InferenceResultParser
+    endpoint = modules["endpoints.openai_chat"].ChatEndpoint
+    original_frame = endpoint._parse_json_response
+
+    @wraps(original_frame)
+    def parse_frame(self, perf_ns, frame):
+        if (output := _OUTPUT.get()) is not None:
+            output.add(frame)
+        return original_frame(self, perf_ns, frame)
+
+    endpoint.format_payload = request_token_ids(endpoint.format_payload)
+    endpoint._parse_json_response = parse_frame
+    parser.parse_request_record = observe_outputs(parser.parse_request_record, endpoint, emit)
 
 
 def install(output, job_id, *, annotate_tokens=False):

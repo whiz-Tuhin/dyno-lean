@@ -27,6 +27,7 @@ from .prepare_glm_c640_capture import (
     CLIENT_BOOTSTRAP, FIRST_TOKEN_CHAIN_EVENT_LIMIT, PHASES, PREFILL_HOST_EVENT_LIMIT, checked_sidecar_pair,
     read_baseline, recipes,
 )
+from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY
 from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, FIRST_TOKEN_ENV, GRPC, PROBE
 
 
@@ -138,6 +139,7 @@ def qualify(packet, baseline_path, *, source=None):
     phase_relative = manifest.get("profileWindowBasis") == "agentx-profiling-phase"
     graph_streams = manifest.get("graphLaunchStreamMarkers", False)
     capture_sends = "httpSendJournal" in manifest
+    capture_output_parity = "outputParityJournal" in manifest
     capture_first_token = manifest.get("firstTokenTracePhase") == "host-trace"
     capture_first_content = "firstContentJournal" in manifest
     chain = manifest.get("firstTokenChainCapture")
@@ -156,6 +158,10 @@ def qualify(packet, baseline_path, *, source=None):
         raise ValueError("the reader catalog requires transfer observations")
     if capture_sends and manifest["httpSendJournal"] != SENDS_DIR:
         raise ValueError("the recorded HTTP journal directory differs from the capture recipe")
+    if capture_output_parity and (
+            manifest["outputParityJournal"] != OUTPUT_DIRECTORY or not capture_sends or not phase_relative
+            or full_prefill is None or f"{CLIENT_BOOTSTRAP}/glm_agentx_first_content_capture.py" not in manifest["fileSha256"]):
+        raise ValueError("the full prefill comparison is missing its sealed output parity recorder")
     if capture_first_content and (not capture_first_token or manifest["firstContentJournal"] != FIRST_CONTENT_DIR or
                                   f"{CLIENT_BOOTSTRAP}/glm_agentx_first_content_capture.py" not in manifest["fileSha256"]):
         raise ValueError("the first-content journal requires its sealed observer and the host first-token trace")
@@ -177,7 +183,8 @@ def qualify(packet, baseline_path, *, source=None):
                        phase_relative=phase_relative, graph_launch_streams=graph_streams, capture_sends=capture_sends,
                        capture_first_token=capture_first_token, capture_first_content=capture_first_content,
                        capture_first_token_chain=chain is not None, matched_sidecars=sidecar_pair is not None,
-                       full_prefill_host_capture=full_prefill is not None, arm_time_limit=arm_time_limit)
+                       full_prefill_host_capture=full_prefill is not None, arm_time_limit=arm_time_limit,
+                       capture_output_parity=capture_output_parity)
     if configs != expected:
         raise ValueError("a capture phase changed the measured serving or workload configuration")
     counterexample = deepcopy(configs["gpu-profile"])
@@ -204,6 +211,7 @@ def qualify(packet, baseline_path, *, source=None):
             "matchedServingAndWorkload": True, "acceptedDraftSettingDriftRejected": True,
             **({"phaseOffsetNs": seconds_ns(delay)} if phase_relative else {}),
             **({"httpCaptureArms": list(PHASES)} if capture_sends else {}),
+            **({"outputParityArms": list(PHASES)} if capture_output_parity else {}),
             **({"firstTokenChainCapture": chain} if chain is not None else {}),
             **({"fullPrefillHostCapture": check_prefill_host_recorder(packet, configs)} if full_prefill is not None else {}),
             "profileDurationSecs": duration, "loader": loader_fixture(template, first_token=capture_first_token),

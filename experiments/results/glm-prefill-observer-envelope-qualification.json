@@ -82,5 +82,303 @@
   "kind": "glm-prefill-observer-envelope-qualification",
   "packetSha256": "eb54817a6f5209bd5625613d675443537a07ea64a6413ce0185408bf5315d148",
   "schemaVersion": 1,
-  "scope": "Sealed GLM full-prefill recipe and synthetic native job exports, client profiles and HTTP journals"
+  "scope": "Sealed GLM full-prefill recipe and synthetic native job exports, client profiles and HTTP journals",
+  "profileOutputParityQualification": {
+    "scope": "Pinned AgentX parser with controlled SSE responses and synthetic native reports for the locally rendered packet",
+    "packetSha256": "9214beabca510baf317bc539955933e27f70f6085f14a1d5c590667b778ff9ba",
+    "allocation": {
+      "concurrency": 640,
+      "gpus": 48,
+      "nodes": 12
+    },
+    "armTimeLimit": "02:15:00",
+    "renderedArms": {
+      "stock-before": "d975cefa9be889ab9135af9126545d6dc6dc05cbf63d36728fe482b20dc76e91",
+      "host-trace": "1b82cbb7d56b4bd0fc422b42b611b706a4c363f30717d765e4552a2a81ba6e38",
+      "gpu-profile": "859cedefaab108e40e4cdae6048756e7f140ce0d78c79edc09e62e60bbd3a282",
+      "stock-after": "5f145078edc8034df737965a4b504138bfe51a6aa2feb078e654c7a0a70c40fe"
+    },
+    "nativeClientQualification": {
+      "changedStopDetected": true,
+      "missingStopWithheld": true,
+      "nativeParsedResponsesPreserved": true,
+      "orderedTokenDigest": "0cf545ef912dc6f2805a1dbe59258db77605630c57c4289344463047c37d7b05",
+      "stockFieldsPreservedApartFromTokenAnnotation": true,
+      "terminalReason": "stop",
+      "tokenCount": 3
+    },
+    "archivedTimedOffers": 92272,
+    "archivedTimedOffersWithPositiveTokenCounts": 92272,
+    "archivedTimedOffersWithExactCompletionEvidence": 0,
+    "nativeServingCaptures": 0,
+    "stockEvidenceCannotQualifyProfile": {
+      "status": "inconclusive",
+      "reason": "observer_evidence_for_a_different_profile"
+    },
+    "cases": {
+      "matchedProfile": {
+        "details": {
+          "classification": "within_stock_repeat_range",
+          "exactOutputsMatched": true,
+          "gpuProfileMetrics": {
+            "ITL": {
+              "gpuProfileP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "gpuProfileP90Ns": 506000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "gpuProfileMetricsOutsideStockRange": [],
+          "metrics": {
+            "ITL": {
+              "hostTraceP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "hostTraceP90Ns": 505000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "metricsOutsideStockRange": [],
+          "workloadBodiesMatched": true
+        },
+        "reason": "prefill_observer_envelope_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "gpuProfileDelayed": {
+        "details": {
+          "classification": "outside_stock_repeat_range",
+          "exactOutputsMatched": true,
+          "gpuProfileMetrics": {
+            "ITL": {
+              "gpuProfileP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "gpuProfileP90Ns": 540000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "gpuProfileMetricsOutsideStockRange": [
+            "TTFT"
+          ],
+          "metrics": {
+            "ITL": {
+              "hostTraceP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "hostTraceP90Ns": 505000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "metricsOutsideStockRange": [],
+          "workloadBodiesMatched": true
+        },
+        "reason": "prefill_observer_comparison_unqualified",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "inconclusive"
+      },
+      "changedProfileBody": {
+        "details": {
+          "classification": "workload_changed",
+          "exactOutputsMatched": false,
+          "gpuProfileMetrics": {
+            "ITL": {
+              "gpuProfileP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "gpuProfileP90Ns": 506000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "gpuProfileMetricsOutsideStockRange": [],
+          "metrics": {
+            "ITL": {
+              "hostTraceP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "hostTraceP90Ns": 505000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "metricsOutsideStockRange": [],
+          "workloadBodiesMatched": false
+        },
+        "reason": "prefill_observer_comparison_unqualified",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "inconclusive"
+      },
+      "changedCompletionTokens": {
+        "details": {
+          "classification": "outputs_changed_or_missing",
+          "exactOutputsMatched": false,
+          "gpuProfileMetrics": {
+            "ITL": {
+              "gpuProfileP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "gpuProfileP90Ns": 506000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "gpuProfileMetricsOutsideStockRange": [],
+          "metrics": {
+            "ITL": {
+              "hostTraceP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "hostTraceP90Ns": 505000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "metricsOutsideStockRange": [],
+          "workloadBodiesMatched": true
+        },
+        "reason": "prefill_observer_comparison_unqualified",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "inconclusive"
+      },
+      "changedFinishReason": {
+        "details": {
+          "classification": "outputs_changed_or_missing",
+          "exactOutputsMatched": false,
+          "gpuProfileMetrics": {
+            "ITL": {
+              "gpuProfileP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "gpuProfileP90Ns": 506000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "gpuProfileMetricsOutsideStockRange": [],
+          "metrics": {
+            "ITL": {
+              "hostTraceP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "hostTraceP90Ns": 505000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "metricsOutsideStockRange": [],
+          "workloadBodiesMatched": true
+        },
+        "reason": "prefill_observer_comparison_unqualified",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "inconclusive"
+      },
+      "missingCompletionLedger": {
+        "details": {
+          "classification": "outputs_changed_or_missing",
+          "exactOutputsMatched": false,
+          "gpuProfileMetrics": {
+            "ITL": {
+              "gpuProfileP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "gpuProfileP90Ns": 506000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "gpuProfileMetricsOutsideStockRange": [],
+          "metrics": {
+            "ITL": {
+              "hostTraceP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "hostTraceP90Ns": 505000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "metricsOutsideStockRange": [],
+          "workloadBodiesMatched": true
+        },
+        "reason": "prefill_observer_comparison_unqualified",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "inconclusive"
+      },
+      "hostTraceDelayed": {
+        "details": {
+          "classification": "outside_stock_repeat_range",
+          "exactOutputsMatched": true,
+          "gpuProfileMetrics": {
+            "ITL": {
+              "gpuProfileP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "gpuProfileP90Ns": 506000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "gpuProfileMetricsOutsideStockRange": [],
+          "metrics": {
+            "ITL": {
+              "hostTraceP90Ns": 10000000,
+              "stockAfterP90Ns": 10000000,
+              "stockBeforeP90Ns": 10000000
+            },
+            "TTFT": {
+              "hostTraceP90Ns": 515000000,
+              "stockAfterP90Ns": 510000000,
+              "stockBeforeP90Ns": 500000000
+            }
+          },
+          "metricsOutsideStockRange": [
+            "TTFT"
+          ],
+          "workloadBodiesMatched": true
+        },
+        "reason": "prefill_observer_comparison_unqualified",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "inconclusive"
+      }
+    }
+  }
 }
