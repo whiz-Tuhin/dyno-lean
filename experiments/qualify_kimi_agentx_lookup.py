@@ -154,7 +154,7 @@ def exercise(native, waiting, case, capture):
         result = scheduler.get_num_new_matched_tokens(offer, 0)
         running, budget, load_count = 32, 64, 2
         if case == "cap-fallback":
-            engine.scheduler_config.max_async_kv_loads_per_step = 0
+            engine.scheduler_config.max_async_kv_loads_per_step = 0 if second else 2
             if second:
                 running = 31
                 engine._aborted_kv_loads[:] = [1]
@@ -228,6 +228,7 @@ def exercise(native, waiting, case, capture):
 
 
 def qualify(source, packet, lean):
+    packet = packet.resolve()
     raw_manifest = (packet / "capture-manifest.json").read_bytes()
     manifest = json.loads(raw_manifest)
     if manifest.get("lookupService") is not True or manifest.get("lookupCapacity") is not True:
@@ -279,7 +280,7 @@ def qualify(source, packet, lean):
         raise ValueError(f"Lean did not reproduce the native lookup timing breakdown: {pipeline}")
     capacity = ("capacitySamples", "pollsWithBothCapacityGatesClosed", "fullySampledLookupsBlockedAtAllPolls",
                 "lookupsWithAnOpenCapacityGate", "lookupsWithIncompleteCapacitySamples")
-    if tuple(pipeline[key] for key in capacity) != (12, 10, 1, 1, 1):
+    if tuple(pipeline[key] for key in capacity) != (12, 11, 1, 1, 1):
         raise ValueError(f"Lean did not distinguish closed, open and incomplete capacity samples: {pipeline}")
     negatives = {}
     for name, field, value in (("beforeConsideration", "firstNs", 180), ("afterConsume", "lastNs", 750), ("noPolls", "polls", 0)):
@@ -304,7 +305,41 @@ def qualify(source, packet, lean):
         negatives["unsealedTimingOnly"] = "rejected"
     else:
         raise ValueError("a capacity packet accepted timing from the previous observer")
+    # Add scripted endpoints to exercise the stock-window checker on the native lookup samples.
+    window_rows = deepcopy(rows)
+    for i, row in enumerate(window_rows):
+        row["prefillArrivalUs"] = 0 if row["offerId"] == "prefetched-pending" else 20_000_000 + i
+        row["frontendTtftNs"] = 1600
+        row["native"]["timing"].update(completedNs=900, schedulerClock=sha256(b"scripted C56 host clock"))
+    window = {"schemaVersion": 1, "kind": "prefill-reuse-shadow", "offers": window_rows,
+              "stockProfilingWindow": {"durationUs": 120_000_000, "burstOffsetUs": 0, "lookupCapacity": True}}
+    checked = check(lean, window, "accepted", command="check-prefill-reuse-shadow")
+    ceiling = checked["details"]["lookupFrontendTtftScreen"]
+    full, discovery, held = (ceiling[key] for key in ("fullRun", "discovery", "heldOut"))
+    if (full["offers"], full["allClosedOffers"], full["openPollOffers"], full["partialOffers"],
+            full["unresolvedOffers"], full["additionalCrossings"], full["crossingsNeeded"]) != (7, 1, 1, 1, 4, 6, 7):
+        raise ValueError(f"Lookup ceiling lost capacity coverage or changed the population: {full}")
+    if (discovery["optimisticP90Ns"], discovery["decision"], held["optimisticP90Ns"], held["decision"]) != (
+            1500, "even_optimistic_ceiling_misses_target", 1070, "headroom_unresolved"):
+        raise ValueError(f"Lookup ceiling did not use the earliest available poll: {ceiling}")
+
+    incomplete = deepcopy(window)
+    blocked = next(row for row in incomplete["offers"] if row["offerId"] == "prefetched-pending")
+    blocked["native"]["timing"]["storeLookupTiming"]["pending"]["gates"].pop()
+    partial = check(lean, incomplete, "accepted", command="check-prefill-reuse-shadow")
+    opening = partial["details"]["lookupFrontendTtftScreen"]["discovery"]
+    if (opening["partialOffers"], opening["optimisticP90Ns"], opening["decision"]) != (1, 1030, "headroom_unresolved"):
+        raise ValueError(f"An omitted poll made the ceiling too narrow: {opening}")
+    blocked["native"]["timing"].pop("completedNs")
+    missing = check(lean, incomplete, "inconclusive", command="check-prefill-reuse-shadow")
+    missing_screen = missing["details"]["lookupFrontendTtftScreen"]["fullRun"]
+    if missing_screen != {"offers": len(window_rows), "completeOffers": len(window_rows) - 1,
+                          "decision": "inconclusive_missing_native_endpoints"}:
+        raise ValueError(f"A missing endpoint escaped the window census: {missing_screen}")
+
     return {"kind": "kimi-agentx-lookup-service-qualification", "schemaVersion": 1,
+            "lookupCapacityCeiling": {"leanInputSha256": sha256(json_bytes(window)), "screen": ceiling,
+                                      "omittedPoll": opening, "missingEndpoint": missing_screen},
             "measurementScope": "pinned C56 lookup client, waiting branch and wire codec with scripted capacity, clocks and replies",
             "engineRevision": AGENTX_REVISION, "windowPlanSha256": manifest["windowPlanSha256"],
             "captureManifestSha256": sha256(raw_manifest),

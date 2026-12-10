@@ -808,6 +808,8 @@ def receipt_summary(path: Path) -> dict:
                                                      "joinedProfilingWindows", "launchQualification")})
     if record.get("kind") == "kimi-agentx-lookup-service-qualification":
         summary.update({key: record[key] for key in ("measurementScope", "cases", "negativeControls", "nextGate")})
+        if ceiling := record.get("lookupCapacityCeiling"):
+            summary["scriptedLookupCapacityCeiling"] = ceiling
         summary["scriptedLookupPipeline"] = record["leanVerdict"]["details"]["timingByReuse"]["cacheHit"]["storeLookupPipeline"]
         summary["launchQualification"] = {key: record["launchQualification"][key] for key in (
             "layout", "allocatedGpus", "engineRevision", "referenceSlurmJobId", "localSlurmDryRunPassed", "lookupService")}

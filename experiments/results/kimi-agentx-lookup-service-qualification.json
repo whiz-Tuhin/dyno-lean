@@ -30,7 +30,7 @@
               "observedNs": 230,
               "poll": 1,
               "running": 32,
-              "stepLoadLimit": null,
+              "stepLoadLimit": 2,
               "stepLoads": 2,
               "tokenBudget": 64
             },
@@ -406,7 +406,7 @@
             "lookupsWithIncompleteCapacitySamples": 1,
             "observedPendingLookups": 3,
             "pendingPolls": 13,
-            "pollsWithBothCapacityGatesClosed": 10,
+            "pollsWithBothCapacityGatesClosed": 11,
             "prefetchedLookups": 2,
             "returnAfterFirstConsiderationP90Ns": 430,
             "returnToFirstObservedP90Ns": 150,
@@ -451,6 +451,72 @@
     "schemaVersion": 1,
     "status": "accepted"
   },
+  "lookupCapacityCeiling": {
+    "leanInputSha256": "45ae28c115221511dd8f2aa754e9d3b93e276d70ab206209ba7278a0f30efe57",
+    "missingEndpoint": {
+      "completeOffers": 6,
+      "decision": "inconclusive_missing_native_endpoints",
+      "offers": 7
+    },
+    "omittedPoll": {
+      "additionalCrossings": 1,
+      "allClosedOffers": 0,
+      "completeOffers": 1,
+      "crossingsNeeded": 1,
+      "decision": "headroom_unresolved",
+      "observedP90Ns": 1600,
+      "offers": 1,
+      "openPollOffers": 0,
+      "optimisticP90Ns": 1030,
+      "partialOffers": 1,
+      "targetP90Ns": 1440,
+      "unresolvedOffers": 0
+    },
+    "screen": {
+      "discovery": {
+        "additionalCrossings": 0,
+        "allClosedOffers": 1,
+        "completeOffers": 1,
+        "crossingsNeeded": 1,
+        "decision": "even_optimistic_ceiling_misses_target",
+        "observedP90Ns": 1600,
+        "offers": 1,
+        "openPollOffers": 0,
+        "optimisticP90Ns": 1500,
+        "partialOffers": 0,
+        "targetP90Ns": 1440,
+        "unresolvedOffers": 0
+      },
+      "fullRun": {
+        "additionalCrossings": 6,
+        "allClosedOffers": 1,
+        "completeOffers": 7,
+        "crossingsNeeded": 7,
+        "decision": "even_optimistic_ceiling_misses_target",
+        "observedP90Ns": 1600,
+        "offers": 7,
+        "openPollOffers": 1,
+        "optimisticP90Ns": 1500,
+        "partialOffers": 1,
+        "targetP90Ns": 1440,
+        "unresolvedOffers": 4
+      },
+      "heldOut": {
+        "additionalCrossings": 6,
+        "allClosedOffers": 0,
+        "completeOffers": 6,
+        "crossingsNeeded": 6,
+        "decision": "headroom_unresolved",
+        "observedP90Ns": 1600,
+        "offers": 6,
+        "openPollOffers": 1,
+        "optimisticP90Ns": 1070,
+        "partialOffers": 1,
+        "targetP90Ns": 1440,
+        "unresolvedOffers": 4
+      }
+    }
+  },
   "matchedNativeOutcomes": true,
   "measurementScope": "pinned C56 lookup client, waiting branch and wire codec with scripted capacity, clocks and replies",
   "negativeControls": {
@@ -462,7 +528,7 @@
     "unorderedGate": "invalid_prefill_reuse_shadow_evidence",
     "unsealedTimingOnly": "rejected"
   },
-  "nextGate": "Collect the C56 observed arm bracketed by fresh stock runs. Join exact offer and attempt IDs. A closed compute gate and a closed async-load gate eliminate that recorded pass as an opportunity. An open gate needs a matching KV-block and workspace budget, transfer readiness, and earliest GPU issue. Count only exposed earlier admission in the matched native trace, above observer overhead and stock variation.",
+  "nextGate": "Collect the C56 observed arm bracketed by untraced stock runs with identical GPU allocation and exact offer and output identity. Use the capacity ceiling on the original full offer population to reject a same-lookup timing change if even optimistic earlier schedule falls short. When the ceiling clears, confirm all-rank KV validity, admission budgets, and first GPU issue for the candidate batch before a matched timing experiment.",
   "schemaVersion": 1,
   "windowPlanSha256": "16fe2052a50df35a3e80ed9e8c40717cb316ccbf1718c8810bf1a45400fcc573"
 }

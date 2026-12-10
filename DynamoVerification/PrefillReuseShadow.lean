@@ -85,6 +85,32 @@ theorem LookupCapacity.bothBlocked (g : LookupCapacity) (compute : g.computeBloc
     (load : g.loadBlocked = true) (asyncLoad : Bool) : g.blocksProgress asyncLoad = true := by
   cases asyncLoad <;> simp [blocksProgress, compute, load]
 
+private def earliestLookupCapacity (stockConsumeNs : Nat) : List LookupCapacity → Nat
+  | [] => stockConsumeNs
+  | gate :: rest =>
+    let later := earliestLookupCapacity stockConsumeNs rest
+    if gate.computeBlocked && gate.loadBlocked then later else min gate.observedNs later
+
+/-- An examined poll that could admit either kind of work is no earlier than the bound. -/
+theorem earliestLookupCapacity_le_possiblePoll (stockConsumeNs : Nat) (samples : List LookupCapacity)
+    (gate : LookupCapacity) (observed : gate ∈ samples) (asyncLoad : Bool)
+    (canProgress : gate.blocksProgress asyncLoad = false) :
+    earliestLookupCapacity stockConsumeNs samples ≤ gate.observedNs := by
+  induction samples with
+  | nil => simp at observed
+  | cons first rest ih =>
+    rcases List.mem_cons.mp observed with same | later
+    · subst first
+      have openGate : (gate.computeBlocked && gate.loadBlocked) = false := by
+        cases asyncLoad <;> simp [LookupCapacity.blocksProgress] at canProgress <;> simp [canProgress]
+      simp only [earliestLookupCapacity, openGate, Bool.false_eq_true, if_false]
+      exact Nat.min_le_left ..
+    · have bound := ih later
+      unfold earliestLookupCapacity
+      split
+      · exact bound
+      · exact Nat.le_trans (Nat.min_le_right ..) bound
+
 structure LookupPending where
   firstNs : Nat
   lastNs : Nat
@@ -666,6 +692,7 @@ private def Row.hasValidCausalWitnesses (row : Row) (anchors : Std.HashMap Store
 structure StockProfilingWindow where
   durationUs : Nat
   burstOffsetUs : Nat
+  lookupCapacity : Option Bool
   deriving FromJson
 
 private def StockProfilingWindow.inOpening (window : StockProfilingWindow) (arrival : Nat) : Bool :=
@@ -793,6 +820,50 @@ private def prefillWindowScreen (offers : List Row) (anchors : Std.HashMap Store
       ("crossingsNeeded", toJson (rank + 1 - initial.countP (· ≤ target))),
       ("readService", evaluate (·.readCap)), ("wholePendingInterval", evaluate (·.pendingCap))] ++ zeroStages)
 
+private structure LookupScreenRow where
+  ttftNs : Nat
+  maxAdvanceNs : Nat
+  coverage : String
+
+private def Row.lookupScreenRow (row : Row) : Option LookupScreenRow := do
+  let timing ← row.native.bind (·.timing)
+  let ttft ← row.screenDuration true
+  let pending := timing.storeLookupTiming.bind (·.pending)
+  let (earliest, coverage) := match timing.storeLookupTiming, pending with
+    | some lookup, some wait =>
+      match wait.gates with
+      | some gates =>
+        if gates.length == wait.polls then
+          (earliestLookupCapacity lookup.consumedNs gates,
+            if gates.all (fun g => g.computeBlocked && g.loadBlocked) then "all_closed" else "open_poll")
+        else (wait.firstNs, "partial")
+      | none => (wait.firstNs, "partial")
+    | _, _ => (timing.enqueuedNs, "unresolved")
+  return ⟨ttft, timing.scheduledNs - max timing.enqueuedNs earliest, coverage⟩
+
+private def lookupWindowScreen (offers : List Row) : Json :=
+  let sample := offers.filterMap Row.lookupScreenRow
+  let counts := [("offers", toJson offers.length), ("completeOffers", toJson sample.length)]
+  if sample.length != offers.length then
+    Json.mkObj (counts ++ [("decision", toJson "inconclusive_missing_native_endpoints")])
+  else
+    let initial := sample.map (·.ttftNs)
+    let revised := sample.map (fun row => row.ttftNs - row.maxAdvanceNs)
+    let rank := (90 * sample.length + 99) / 100 - 1
+    let baseline := initial.mergeSort[rank]?.getD 0
+    let target := baseline * 90 / 100
+    let optimistic := revised.mergeSort[rank]?.getD 0
+    Json.mkObj (counts ++ [
+      ("observedP90Ns", toJson baseline), ("targetP90Ns", toJson target),
+      ("crossingsNeeded", toJson (rank + 1 - initial.countP (· ≤ target))),
+      ("optimisticP90Ns", toJson optimistic),
+      ("additionalCrossings", toJson ((initial.zip revised).countP (fun (a, b) => target < a && b ≤ target))),
+      ("allClosedOffers", toJson (sample.countP (·.coverage == "all_closed"))),
+      ("openPollOffers", toJson (sample.countP (·.coverage == "open_poll"))),
+      ("partialOffers", toJson (sample.countP (·.coverage == "partial"))),
+      ("unresolvedOffers", toJson (sample.countP (·.coverage == "unresolved"))),
+      ("decision", toJson (if optimistic > target then "even_optimistic_ceiling_misses_target" else "headroom_unresolved"))])
+
 private def stockPrefillScreen (rows : List Row) (profiling : Option StockProfilingWindow) : List (String × Json) :=
   let anchors := storeAnchors rows
   match profiling with
@@ -801,7 +872,10 @@ private def stockPrefillScreen (rows : List Row) (profiling : Option StockProfil
     let heldOut := rows.filter (fun row => row.prefillArrivalUs.any window.inHeldOut)
     [("stockFrontendTtftScreen", Json.mkObj [
       ("fullRun", prefillWindowScreen rows anchors true),
-      ("discovery", prefillWindowScreen discovery anchors true), ("heldOut", prefillWindowScreen heldOut anchors true)])]
+      ("discovery", prefillWindowScreen discovery anchors true), ("heldOut", prefillWindowScreen heldOut anchors true)])] ++
+    (if window.lookupCapacity == some true then [("lookupFrontendTtftScreen", Json.mkObj [
+      ("fullRun", lookupWindowScreen rows), ("discovery", lookupWindowScreen discovery),
+      ("heldOut", lookupWindowScreen heldOut)])] else [])
   | none =>
     if !rows.any (·.prefillArrivalUs.isSome) then [] else
     let discovery := rows.filter (fun r => r.prefillArrivalUs.any (· < 20000000))

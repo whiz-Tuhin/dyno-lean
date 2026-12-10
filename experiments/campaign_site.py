@@ -2700,6 +2700,8 @@ def snapshot(state: Path) -> dict:
         check_status = f"{len(lookup_observer['cases'])} native CPU cases checked"
         if capacity is not None:
             check_status += f" · {capacity} scripted scheduler capacity checks"
+        if lookup_observer.get("lookupCapacityCeiling", {}).get("screen", {}).get("fullRun"):
+            check_status += " · first-token headroom check qualified on CPU"
         hardware_checks.append({"title": "Kimi AgentX Mooncake lookup timing",
                                 "state": "STAGED", "collection": "C56 CPU replay and local Slurm dry run",
                                 "status": (f"{check_status} · "

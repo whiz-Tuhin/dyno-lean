@@ -277,6 +277,7 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
                 "offers": [rows[request] for request in sorted(rows)]}
     if plan.get("lookupCapacity") is True:
         require_lookup_capacity(artifact["offers"])
+        artifact["stockProfilingWindow"]["lookupCapacity"] = True
     verdict = check(lean, artifact, ("accepted", "inconclusive"), command="check-prefill-reuse-shadow")
     capacity = ({"decodeCapacity": check_capacity(artifact["offers"], turn_rows, lean)}
                 if plan.get("decodeCapacity") is True else {})
