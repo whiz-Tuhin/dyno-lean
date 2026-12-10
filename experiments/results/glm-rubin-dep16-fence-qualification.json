@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-rubin-dep16-fence-qualification",
+  "status": "locally_qualified",
+  "scope": "Pinned scheduler hooks and native diagnostic format exercised with CPU stand-ins. Times and padding votes are fixture inputs.",
+  "engineRevision": "e3962ebb5f04581625570c6ded90dace3485919a",
+  "renderedArms": [
+    "stock-before",
+    "observe",
+    "stock-after"
+  ],
+  "allocation": {
+    "concurrency": 504,
+    "gpus": 28,
+    "nodes": 7,
+    "prefillWorkers": 3,
+    "ranksPerPrefillWorker": 4
+  },
+  "decodeRanks": 16,
+  "sampleStride": 16,
+  "sourceSha256": {
+    "tensorrt_llm/_torch/pyexecutor/py_executor.py": "d766af3ee11c131054232cd4df7d467555ca3509e2a9558dabbdc4c6397c6ed3",
+    "tensorrt_llm/_torch/disaggregation/orchestration/coordinator.py": "a244bc208ba2832e3db198a00a63df282cf5f97727dfb4227e69dc0c9c2e83d6",
+    "tensorrt_llm/_torch/disaggregation/diagnostics.py": "cbb141346d48d73092917fdde8250dadf3177433544c1087fead2e4fc800cb16"
+  },
+  "overlaySha256": {
+    "tensorrt_llm/_torch/disaggregation/orchestration/coordinator.py": "f694b8338f300ac6f1378dcce89fc058f0ffc4aeef9b2fd5d638ff2566f378b3",
+    "tensorrt_llm/_torch/pyexecutor/py_executor.py": "babb5540a7511f0186ca4d9751193a734b32a6421fa282c8ef716a73b4d8adc2",
+    "tensorrt_llm/dyno_lean_glm_dep16.py": "051c43fbd8bc98d2397b6a0ac2582f87047271e952df9f05ade56e82afddf3ba"
+  },
+  "nativePollingCases": [
+    {
+      "case": "fence_pending_with_work",
+      "queries": 2,
+      "firstPollPending": true,
+      "receiveStarts": 1
+    },
+    {
+      "case": "fence_pending_after_pad",
+      "queries": 2,
+      "firstPollPending": true,
+      "receiveStarts": 1
+    },
+    {
+      "case": "no_fence",
+      "queries": 0,
+      "firstPollPending": false,
+      "receiveStarts": 1
+    },
+    {
+      "case": "cancelled",
+      "queries": 0,
+      "firstPollPending": false,
+      "receiveStarts": 0
+    }
+  ],
+  "negativeControls": [
+    "dropped_events",
+    "second_process",
+    "different_host",
+    "overlapping_polls",
+    "forward_overlaps_positive_poll",
+    "pad_outside_block",
+    "partial_profile_block",
+    "legacy_block_without_monotonic_clock",
+    "different_installed_module_source"
+  ],
+  "fenceCoverage": {
+    "sampleStride": 16,
+    "droppedEvents": 0,
+    "sampledProcessCount": 1,
+    "incomplete": 1,
+    "status": "joined"
+  },
+  "leanVerdict": {
+    "details": {
+      "admissionToReceiveP90Ns": 270,
+      "checkedBlocks": 1,
+      "checkedSamples": 3,
+      "checkedVotes": 256,
+      "checkedWallNs": 2000,
+      "eligibleVotes": 1,
+      "hostForwardP90Ns": 15,
+      "hostForwardSumNs": 15,
+      "initiallyPending": 2,
+      "isolatedAdmissionToReceiveP90Ns": 270,
+      "isolatedKnownPendingLowerP90Ns": 100,
+      "isolatedReadyToReceiveLowerP90Ns": 10,
+      "observedForwards": 1,
+      "pendingWithRealWork": 2,
+      "realWorkWithoutObservedPad": 1,
+      "windowNs": 3000
+    },
+    "reason": "dep16_padding_votes_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "nextGate": "Deploying the exact engine image and checking observer overhead against both stock runs on the same hosts.",
+  "fixtureSha256": "0c322ccea69539f3adcb97202aa45f581c9a7864364dbe9255b040093bbfdf3e"
+}

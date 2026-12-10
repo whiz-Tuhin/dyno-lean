@@ -7,7 +7,7 @@ import json
 from pathlib import Path, PurePosixPath
 
 from dynosim.capture import json_bytes
-from .glm_rubin_dep16_observer import BLOCK, JOURNAL
+from .glm_rubin_dep16_observer import BLOCK, JOURNAL, RECEIVE_SAMPLE_STRIDE
 from .pin_glm_rubin_dataset import WORKLOAD
 from .prepare_glm_c640_capture import PROFILE_ROOT, check_mount, seal
 from .prepare_glm_rubin_overlap import (ALLOCATION, CLIENT_REVISION, ENGINE_REVISION, RUBIN_SENDS_DIR, SRT_REVISION,
@@ -22,6 +22,8 @@ OBSERVER_ENV = "DYNO_LEAN_GLM_DEP16_OBSERVER"
 HELPER = "tensorrt_llm/dyno_lean_glm_dep16.py"
 SCOPE = "glm-rubin-c504-dep16"
 ARM_TIME = "03:00:00"
+COORDINATOR = "tensorrt_llm/_torch/disaggregation/orchestration/coordinator.py"
+COORDINATOR_SHA = "a244bc208ba2832e3db198a00a63df282cf5f97727dfb4227e69dc0c9c2e83d6"
 
 
 def observed_source(stock):
@@ -38,10 +40,24 @@ def observed_source(stock):
     return patch_source(stock.decode(), (
         ("import os\n", "import os\nfrom tensorrt_llm import dyno_lean_glm_dep16 as dyno_dep16\n"),
         (QUEUE_GATHER, vote + QUEUE_GATHER),
-        (pre_forward, pre_forward + "\n                        dyno_dep16.forward_begin(self)"),
-        (post_forward, "                    dyno_dep16.forward_end(self, batch_outputs is not None)\n" + post_forward),
+        (pre_forward, pre_forward + "\n                        dyno_dep16.forward_begin(self, scheduled_batch, disagg_diagnostics)"),
+        (post_forward, "                    dyno_dep16.forward_end(self, batch_outputs is not None, disagg_diagnostics)\n"
+                       + post_forward),
         (tail, "                dyno_dep16.iteration_end(self)\n" + tail),
     ), EXECUTOR)
+
+
+def observed_coordinator(stock):
+    if sha256(stock).hexdigest() != COORDINATOR_SHA:
+        raise ValueError("the DEP16 observer requires the pinned Rubin receive coordinator")
+    guard = "            if ready is not None and not ready.query():\n                continue\n"
+    return patch_source(stock.decode(), (
+        ("import time\n", "import time\nfrom tensorrt_llm import dyno_lean_glm_dep16 as dyno_dep16\n"),
+        (guard, "            started = dyno_dep16.capture_fence(self, req, disagg_diagnostics)\n"
+                "            fence_ready = ready is None or ready.query()\n"
+                "            dyno_dep16.fence_result(self, req, disagg_diagnostics, started, ready is not None, fence_ready)\n"
+                "            if not fence_ready:\n                continue\n"),
+    ), COORDINATOR)
 
 
 def phase_recipe(stock, mounted_packet, phase):
@@ -52,6 +68,7 @@ def phase_recipe(stock, mounted_packet, phase):
         env = config["roles"]["decode"]["env"]
         previous_path = env.get("PYTHONPATH")
         env.update({OBSERVER_ENV: "1", "DYNO_LEAN_GLM_TRACE_SCOPE": SCOPE,
+                    "TRTLLM_DISAGG_TRANSFER_DIAGNOSTICS": "1",
                     "PYTHONPATH": f"{PROFILE_ROOT}/bootstrap" + (f":{previous_path}" if previous_path else "")})
     config["name"] += "-dep16-" + phase
     config["srun_options"]["container-name"] += "-dep16-" + phase
@@ -78,15 +95,15 @@ def prepare(args):
     args.capture_sends = True
     stock, accepted = stock_recipe(args, image)
     check_topology(stock)
-    overlay = observed_source(args.stock_executor.read_bytes())
     helper = Path(__file__).with_name("glm_rubin_dep16_observer.py").read_bytes()
+    files = {EXECUTOR: observed_source(args.stock_executor.read_bytes()),
+             COORDINATOR: observed_coordinator(args.stock_coordinator.read_bytes()), HELPER: helper}
     stage_client(args, image, record_placement=True)
-    files = {EXECUTOR: overlay, HELPER: helper}
     for name, raw in files.items():
         target = args.output / "overlay" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
-    manifest = {"sourceRevision": ENGINE_REVISION, "sourceSha256": {EXECUTOR: EXECUTOR_SHA},
+    manifest = {"sourceRevision": ENGINE_REVISION, "sourceSha256": {EXECUTOR: EXECUTOR_SHA, COORDINATOR: COORDINATOR_SHA},
                 "overlaySha256": {name: sha256(raw).hexdigest() for name, raw in files.items()}}
     (args.output / "overlay/manifest.json").write_bytes(json_bytes(manifest))
     configs = {phase: phase_recipe(stock, args.mounted_packet, phase) for phase in PHASES}
@@ -94,13 +111,15 @@ def prepare(args):
         "rheaEngineBuild": image, "engineRevision": ENGINE_REVISION, "srtRevision": SRT_REVISION,
         "clientRevision": CLIENT_REVISION, "forcedAcceptedTokens": accepted, "allocation": ALLOCATION,
         "workload": WORKLOAD, "sendJournalDir": RUBIN_SENDS_DIR, "decodeJournalDir": JOURNAL,
-        "decodeRanks": WORLD, "votesPerBlock": BLOCK, "mountedPacket": str(args.mounted_packet),
+        "decodeRanks": WORLD, "votesPerBlock": BLOCK, "receiveFenceSampleStride": RECEIVE_SAMPLE_STRIDE,
+        "mountedPacket": str(args.mounted_packet),
         "requireSameHosts": True, "armTimeLimit": ARM_TIME, "paddingSkipEnabled": False, "scope": SCOPE})
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for key in ("recipe", "model_config", "acceptance", "site", "client", "stock_executor", "output", "rhea_engine_receipt"):
+    for key in ("recipe", "model_config", "acceptance", "site", "client", "stock_executor", "stock_coordinator",
+                "output", "rhea_engine_receipt"):
         parser.add_argument("--" + key.replace("_", "-"), type=Path, required=True)
     parser.add_argument("--mounted-packet", type=PurePosixPath, required=True)
     parser.add_argument("--rhea-account", default="coreai_comparch_inferencex")

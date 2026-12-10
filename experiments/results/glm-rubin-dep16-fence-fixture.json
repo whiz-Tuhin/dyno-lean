@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-rubin-dep16-padding-observer",
+  "profileStartUnixNs": 10000500,
+  "profileEndUnixNs": 10003500,
+  "blocks": [
+    {
+      "event": "block",
+      "sequence": 0,
+      "votes": 256,
+      "startUnixNs": 10001000,
+      "endUnixNs": 10003000,
+      "elapsedNs": 2000,
+      "startMonoNs": 1000,
+      "endMonoNs": 3000,
+      "candidates": [
+        {
+          "index": 55,
+          "votes": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "voteNs": 1500,
+          "iterationEndNs": 1530,
+          "hostForwardNs": 15
+        }
+      ]
+    }
+  ],
+  "fenceSamples": [
+    {
+      "offerId": "fixture-decoder/28/5028",
+      "admittedNs": 1100,
+      "receiveStartNs": 1370,
+      "firstReadyAfterNs": 1360,
+      "firstReadyBeforeNs": 1350,
+      "lastPendingBeforeNs": 1200,
+      "forwards": [
+        {
+          "startNs": 1250,
+          "endNs": 1300,
+          "realRows": 1
+        }
+      ]
+    },
+    {
+      "offerId": "fixture-decoder/37/5037",
+      "admittedNs": 1450,
+      "receiveStartNs": 1720,
+      "firstReadyAfterNs": 1710,
+      "firstReadyBeforeNs": 1700,
+      "lastPendingBeforeNs": 1550,
+      "forwards": [
+        {
+          "startNs": 1600,
+          "endNs": 1650,
+          "realRows": 1
+        }
+      ]
+    },
+    {
+      "offerId": "fixture-decoder/49/5049",
+      "admittedNs": 2100,
+      "receiveStartNs": 2210,
+      "firstReadyAfterNs": 2200,
+      "firstReadyBeforeNs": 2200,
+      "lastPendingBeforeNs": null,
+      "forwards": []
+    }
+  ]
+}

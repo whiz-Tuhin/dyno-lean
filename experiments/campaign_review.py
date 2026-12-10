@@ -306,6 +306,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-adp-elision-cpu.json",
         "glm-rubin-dep16-padding-qualification.json",
         "glm-rubin-dep16-observer-rehearsal.json",
+        "glm-rubin-dep16-fence-qualification.json",
         "glm-rubin-release-readback-280527.json",
         "glm-rubin-srt-runtime-staging.json",
         "glm-rubin-srt-runtime-280553.json",
@@ -678,6 +679,9 @@ def receipt_summary(path: Path) -> dict:
                                          for name, verdict in record["negativeControls"].items()})
     if record.get("kind") == "glm-rubin-dep16-observer-rehearsal":
         summary.update({key: record[key] for key in ("scope", "allocation", "renderedArms", "launcher", "negativeControls")})
+    if record.get("kind") == "glm-rubin-dep16-fence-qualification":
+        summary.update({key: record[key] for key in ("scope", "allocation", "renderedArms", "nativePollingCases",
+                                                     "negativeControls", "leanVerdict", "nextGate")})
     if record.get("kind") == "glm-rubin-padding-headroom":
         fields = ("block", "removedAllPaddingVoteToEndNs", "stockP90Ns", "observedSkipP90Ns", "remainingGapToObservedNs")
         summary.update(scope=record["scope"], bursts=[{key: row[key] for key in fields} | {

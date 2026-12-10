@@ -1,6 +1,7 @@
-"""Check unanimous padding votes during native Rubin AgentX offers."""
+"""Check padding votes and sampled receive fences during Rubin AgentX offers."""
 
 import argparse
+from collections import defaultdict
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -10,7 +11,8 @@ from dynosim.capture import json_bytes
 from .audit_glm_c640 import check, sha256 as file_sha256
 from .check_glm_pair_witness import LEAN
 from .glm_fixed_offers import PHASES, read_journals
-from .prepare_glm_rubin_dep16_observer import EXECUTOR, HELPER, KIND, PHASES as ARMS, SCOPE, WORLD
+from .glm_rubin_dep16_observer import RECEIVE_SAMPLE_STRIDE, sample_receive_id
+from .prepare_glm_rubin_dep16_observer import COORDINATOR, EXECUTOR, HELPER, KIND, PHASES as ARMS, SCOPE, WORLD
 from .pin_glm_rubin_dataset import verify_log
 
 
@@ -60,11 +62,78 @@ def checked_packet(packet):
     if file_sha256(overlay) != manifest["fileSha256"]["overlay/manifest.json"]:
         raise ValueError("the observer overlay manifest differs from its packet")
     overlay = json.loads(overlay.read_bytes())["overlaySha256"]
-    if set(overlay) != {EXECUTOR, HELPER} or any(
+    expected = {EXECUTOR, HELPER}
+    if manifest.get("receiveFenceSampleStride") is not None:
+        if manifest["receiveFenceSampleStride"] != RECEIVE_SAMPLE_STRIDE:
+            raise ValueError("the DEP16 fence sample stride differs from the sealed rule")
+        expected.add(COORDINATOR)
+    if set(overlay) != expected or any(
             overlay[name] != manifest["fileSha256"][f"overlay/{name}"]
             or overlay[name] != file_sha256(packet / "overlay" / name) for name in overlay):
         raise ValueError("the observer source differs from its packet")
     return manifest, overlay
+
+
+def receive_fence_samples(logs, header, stride, start, end):
+    groups = defaultdict(lambda: defaultdict(list))
+    processes = set()
+    drops = 0
+    identity = header["pid"], header.get("diagnosticHost", header["host"])
+    known = {"gen_kv_admission_result", "dyno_dep16_receive_fence", "dyno_dep16_pending_during_forward",
+             "gen_receive_start"}
+    for row in marked_rows(logs, "[DISAGG_TRANSFER_DIAG] "):
+        if (row.get("pid"), row.get("host")) != identity:
+            continue
+        event = row["event"]
+        if event == "diagnostics_events_dropped":
+            drops += row["dropped_events"]
+            continue
+        local_id = row.get("local_request_id")
+        if (event not in known or row.get("side") != "gen" or row.get("rank") != 0
+                or type(local_id) is not int or local_id < 0 or not sample_receive_id(local_id)):
+            continue
+        if (row.get("schema_version") != 1 or not isinstance(row.get("process_uuid"), str) or not row["process_uuid"]
+                or type(row.get("request_id")) is not int or type(row.get("monotonic_ns")) is not int
+                or type(row.get("wall_ns")) is not int):
+            raise ValueError("invalid native receive diagnostic identity or clock")
+        processes.add(row["process_uuid"])
+        if event != "gen_kv_admission_result" or row["outcome"] == "admitted":
+            groups[row["process_uuid"], local_id, row["request_id"]][event].append(row)
+
+    coverage = {"sampleStride": stride, "droppedEvents": drops, "sampledProcessCount": len(processes), "incomplete": 0}
+    if drops or len(processes) != 1:
+        return [], {**coverage, "status": "inconclusive"}
+    samples = []
+    for (process, local_id, request_id), rows in groups.items():
+        admitted = rows["gen_kv_admission_result"]
+        receives = rows["gen_receive_start"]
+        fences = rows["dyno_dep16_receive_fence"]
+        if not any(start <= row["wall_ns"] <= end for row in admitted + receives + fences):
+            continue
+        if (len(admitted) != 1 or len(receives) != 1 or not fences
+                or not all(start <= row["wall_ns"] <= end for row in admitted + receives + fences)):
+            coverage["incomplete"] += 1
+            continue
+        fences = sorted(fences, key=lambda row: row["monotonic_ns"])
+        if (any(type(poll.get("ready")) is not bool or type(poll.get("fence_present")) is not bool
+                or type(poll.get("query_before_ns")) is not int for poll in fences)
+                or not fences[-1]["ready"] or any(poll["ready"] for poll in fences[:-1])
+                or any(not poll["fence_present"] for poll in fences[:-1])
+                or any(not admitted[0]["monotonic_ns"] <= poll["query_before_ns"] <= poll["monotonic_ns"]
+                       for poll in fences)
+                or any(previous["monotonic_ns"] > current["query_before_ns"]
+                       for previous, current in zip(fences, fences[1:]))):
+            coverage["incomplete"] += 1
+            continue
+        samples.append({"offerId": f"{process}/{local_id}/{request_id}", "admittedNs": admitted[0]["monotonic_ns"],
+                        "receiveStartNs": receives[0]["monotonic_ns"], "firstReadyAfterNs": fences[-1]["monotonic_ns"],
+                        "firstReadyBeforeNs": fences[-1]["query_before_ns"],
+                        "lastPendingBeforeNs": fences[-2]["query_before_ns"] if len(fences) > 1 else None,
+                        "forwards": sorted(({"startNs": row["forward_begin_ns"], "endNs": row["monotonic_ns"],
+                                             "realRows": row["real_rows"]}
+                                            for row in rows["dyno_dep16_pending_during_forward"]),
+                                           key=lambda row: row["startNs"])})
+    return samples, {**coverage, "status": "joined" if samples else "inconclusive"}
 
 
 def check_capture(packet, tape, client_log, decode_logs, journals, profile, lean):
@@ -84,6 +153,8 @@ def check_capture(packet, tape, client_log, decode_logs, journals, profile, lean
     verify_log(client_log, job, manifest["workload"])
     modules = {"tensorrt_llm._torch.pyexecutor.py_executor": overlay[EXECUTOR],
                "tensorrt_llm.dyno_lean_glm_dep16": overlay[HELPER]}
+    if COORDINATOR in overlay:
+        modules["tensorrt_llm._torch.disaggregation.orchestration.coordinator"] = overlay[COORDINATOR]
     imports = {(row["module"], row["sha256"]) for row in marked_rows(decode_logs, "DYNO_LEAN_GLM_IMPORT ")
                if row.get("scope") == f"{SCOPE}/{job}/{host}" and row.get("pid") == header["pid"]}
     if imports != set(modules.items()):
@@ -91,12 +162,17 @@ def check_capture(packet, tape, client_log, decode_logs, journals, profile, lean
     start, end, counts = timing_window(journals, profile, job)
     witness = {"schemaVersion": 1, "kind": "glm-rubin-dep16-padding-observer", "profileStartUnixNs": start,
                "profileEndUnixNs": end, "blocks": blocks}
+    fence_coverage = None
+    if stride := manifest.get("receiveFenceSampleStride"):
+        witness["fenceSamples"], fence_coverage = receive_fence_samples(decode_logs, header, stride, start, end)
     verdict = check(lean, witness, ("accepted", "inconclusive", "rejected"), command="check-glm-dep16-padding-observer")
     result = {"schemaVersion": 1, "kind": "glm-rubin-dep16-padding-capture", "slurmJobId": job,
               "status": "checked_observation" if verdict["status"] == "accepted" else verdict["status"],
               "scope": "Stock opportunity inside the timed HTTP send interval, with stock overhead controls still required",
               "sourceSha256": file_sha256(tape), "clientProfileSha256": file_sha256(profile),
               "witnessSha256": sha256(json_bytes(witness)).hexdigest(), "capturedOffers": counts, "leanVerdict": verdict}
+    if fence_coverage is not None:
+        result["receiveFenceCoverage"] = fence_coverage
     return result, witness
 
 

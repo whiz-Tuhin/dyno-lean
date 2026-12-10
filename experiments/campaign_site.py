@@ -1882,6 +1882,14 @@ def snapshot(state: Path) -> dict:
                                 "status": "Stock / observe / stock rendered · seven matched hosts · verified image required to submit",
                                 "state": "CHECKED", "collection": "Local packet and trace rehearsal",
                                 **recorded_receipt(observer_rehearsal_name)})
+    receive_fence_name = "glm-rubin-dep16-fence-qualification.json"
+    receive_fence = read(campaign_dashboard.RESULTS / receive_fence_name)
+    if receive_fence.get("leanVerdict", {}).get("status") == "accepted":
+        hardware_checks.append({"title": "Rubin GLM AgentX receive-fence capture rehearsal",
+                                "status": (f"{len(receive_fence['nativePollingCases'])} CPU cases preserved queries and receives · "
+                                           "three arms rendered · live incidence and overhead pending"),
+                                "state": "CHECKED", "collection": "CPU and packet qualification",
+                                **recorded_receipt(receive_fence_name)})
     recovery_name = "glm-rubin-bootstrap-recovery-280149-280190.json"
     recovery = read(campaign_dashboard.RESULTS / recovery_name)
     if recovery.get("status") == "startup_failure_retried":

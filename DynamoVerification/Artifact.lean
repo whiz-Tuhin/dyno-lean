@@ -294,18 +294,24 @@ def checkAdpElisionTrial (input : Json) : Verdict :=
       else ⟨.rejected, "adp_elision_thresholds_missed", details, none⟩
 
 def checkDep16PaddingObserver (input : Json) : Verdict :=
-  let decoded : Except String (Nat × Nat × List ServingTraceTail.Dep16VoteBlock) := do
+  let decoded : Except String (Nat × Nat × List ServingTraceTail.Dep16VoteBlock × List ServingTraceTail.Dep16FenceSample) := do
     header input "glm-rubin-dep16-padding-observer"
-    return (← field input "profileStartUnixNs", ← field input "profileEndUnixNs", ← field input "blocks")
+    return (← field input "profileStartUnixNs", ← field input "profileEndUnixNs", ← field input "blocks",
+            (← optionalField input "fenceSamples").getD [])
   match decoded with
   | .error message => invalidInput message
-  | .ok (start, finish, blocks) =>
+  | .ok (start, finish, blocks, samples) =>
     if blocks.isEmpty then ⟨.inconclusive, "dep16_observer_no_blocks", [], none⟩
     else if !ServingTraceTail.dep16VoteBlocksValid start finish blocks then
       ⟨.rejected, "invalid_dep16_observer_blocks", [], none⟩
+    else if !(samples.all (·.valid)) || (samples.map (·.offerId)).eraseDups.length != samples.length then
+      ⟨.rejected, "invalid_dep16_receive_fence_samples", [], none⟩
     else
-      let details := ServingTraceTail.dep16VoteBlockSummary start finish blocks
-      if blocks.any (fun block => start ≤ block.startUnixNs && block.endUnixNs ≤ finish) then
+      let pads := ServingTraceTail.dep16VoteBlockSummary start finish blocks
+      let measured := blocks.filter (fun block => start ≤ block.startUnixNs && block.endUnixNs ≤ finish)
+      let details := if samples.isEmpty then pads else
+        pads ++ ServingTraceTail.dep16FenceSummary samples measured
+      if !measured.isEmpty then
         ⟨.accepted, "dep16_padding_votes_checked", details, none⟩
       else ⟨.inconclusive, "dep16_observer_no_measured_blocks", details, none⟩
 

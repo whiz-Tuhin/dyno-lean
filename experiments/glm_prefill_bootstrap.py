@@ -35,6 +35,8 @@ if os.environ.get("DYNO_LEAN_GLM_NATIVE_TRANSFERS") == "1":
 PATCHED = OVERLAP_MODULES if OVERLAP_MODE is not None else TRACE_MODULES
 if DEP16_OBSERVER:
     PATCHED = {"tensorrt_llm._torch.pyexecutor.py_executor": TRACE_MODULES["tensorrt_llm._torch.pyexecutor.py_executor"]}
+    PATCHED["tensorrt_llm._torch.disaggregation.orchestration.coordinator"] = (
+        "tensorrt_llm/_torch/disaggregation/orchestration/coordinator.py")
     HELPERS = {"tensorrt_llm.dyno_lean_glm_dep16": "tensorrt_llm/dyno_lean_glm_dep16.py"}
 
 

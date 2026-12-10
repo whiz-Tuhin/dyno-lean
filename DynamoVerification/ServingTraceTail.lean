@@ -501,6 +501,8 @@ structure Dep16PaddingVote where
   index : Nat
   votes : List Int
   hostForwardNs : Option Nat := none
+  voteNs : Option Nat := none
+  iterationEndNs : Option Nat := none
   deriving FromJson
 
 structure Dep16VoteBlock where
@@ -510,11 +512,24 @@ structure Dep16VoteBlock where
   endUnixNs : Nat
   elapsedNs : Nat
   candidates : List Dep16PaddingVote
+  startMonoNs : Option Nat := none
+  endMonoNs : Option Nat := none
   deriving FromJson
+
+def Dep16VoteBlock.clockValid (block : Dep16VoteBlock) : Bool :=
+  match block.startMonoNs, block.endMonoNs with
+  | none, none => block.candidates.all (fun vote => vote.voteNs.isNone && vote.iterationEndNs.isNone)
+  | some start, some finish => start < finish && finish - start == block.elapsedNs &&
+      block.candidates.all fun vote =>
+        match vote.voteNs, vote.iterationEndNs with
+        | some atVote, some atEnd => start ≤ atVote && atVote < atEnd && atEnd ≤ finish &&
+            vote.hostForwardNs.all (· ≤ atEnd - atVote)
+        | _, _ => false
+  | _, _ => false
 
 def Dep16VoteBlock.valid (block : Dep16VoteBlock) : Bool :=
   let wall := block.endUnixNs - block.startUnixNs
-  block.votes == 256 && 0 < block.startUnixNs && 0 < wall && 0 < block.elapsedNs &&
+  block.votes == 256 && 0 < block.startUnixNs && 0 < wall && 0 < block.elapsedNs && block.clockValid &&
     wall ≤ block.elapsedNs + 10000000 && block.elapsedNs ≤ wall + 10000000 &&
     (block.candidates.map (·.index)).eraseDups.length == block.candidates.length &&
     block.candidates.all fun vote =>
@@ -524,7 +539,54 @@ def Dep16VoteBlock.valid (block : Dep16VoteBlock) : Bool :=
 def dep16VoteBlocksValid (start finish : Nat) (blocks : List Dep16VoteBlock) : Bool :=
   0 < start && start < finish && !blocks.isEmpty && blocks.all (·.valid) &&
     blocks.zipIdx.all (fun (block, index) => block.sequence == index) &&
-    (blocks.zip blocks.tail).all (fun (a, b) => a.endUnixNs ≤ b.startUnixNs)
+    (blocks.zip blocks.tail).all (fun (a, b) => a.endUnixNs ≤ b.startUnixNs &&
+      match a.endMonoNs, b.startMonoNs with
+      | none, none => true
+      | some endA, some startB => endA ≤ startB
+      | _, _ => false)
+
+structure Dep16ReceiveForward where
+  startNs : Nat
+  endNs : Nat
+  realRows : Nat
+  deriving FromJson
+
+structure Dep16FenceSample where
+  offerId : String
+  admittedNs : Nat
+  receiveStartNs : Nat
+  firstReadyBeforeNs : Nat
+  firstReadyAfterNs : Nat
+  lastPendingBeforeNs : Option Nat := none
+  forwards : List Dep16ReceiveForward
+  deriving FromJson
+
+def Dep16FenceSample.valid (sample : Dep16FenceSample) : Bool :=
+  !sample.offerId.isEmpty && 0 < sample.admittedNs && sample.admittedNs ≤ sample.firstReadyBeforeNs &&
+    sample.firstReadyBeforeNs ≤ sample.firstReadyAfterNs && sample.firstReadyAfterNs ≤ sample.receiveStartNs &&
+    sample.lastPendingBeforeNs.all (fun t => sample.admittedNs ≤ t && t < sample.firstReadyBeforeNs) &&
+    sample.forwards.all (fun run => sample.admittedNs ≤ run.startNs && run.startNs < run.endNs &&
+      run.endNs ≤ sample.firstReadyBeforeNs && 0 < run.realRows) &&
+    (sample.forwards.zip sample.forwards.tail).all (fun (a, b) => a.endNs ≤ b.startNs)
+
+def Dep16FenceSample.knownWithoutPadding (sample : Dep16FenceSample) (blocks : List Dep16VoteBlock) : Bool :=
+  blocks.any fun block =>
+    (block.startMonoNs.any (· ≤ sample.admittedNs)) && (block.endMonoNs.any (sample.receiveStartNs ≤ ·)) &&
+      block.candidates.all (fun pad => (pad.iterationEndNs.any (· ≤ sample.admittedNs)) ||
+                                      (pad.voteNs.any (sample.receiveStartNs ≤ ·)))
+
+def dep16FenceSummary (samples : List Dep16FenceSample) (blocks : List Dep16VoteBlock) : List (String × Json) :=
+  let pending := samples.filter (·.lastPendingBeforeNs.isSome)
+  let realWork := pending.filter fun row => !row.forwards.isEmpty
+  let isolated := realWork.filter (·.knownWithoutPadding blocks)
+  [("checkedSamples", toJson samples.length), ("initiallyPending", toJson pending.length),
+   ("pendingWithRealWork", toJson realWork.length), ("realWorkWithoutObservedPad", toJson isolated.length),
+   ("admissionToReceiveP90Ns", toJson (p90 (samples.map (fun s => s.receiveStartNs - s.admittedNs)))),
+   ("isolatedAdmissionToReceiveP90Ns", toJson (p90 (isolated.map (fun s => s.receiveStartNs - s.admittedNs)))),
+   ("isolatedKnownPendingLowerP90Ns", toJson (p90 (isolated.filterMap fun s =>
+      s.lastPendingBeforeNs.map (· - s.admittedNs)))),
+   ("isolatedReadyToReceiveLowerP90Ns", toJson (p90 (isolated.map (fun s =>
+      s.receiveStartNs - s.firstReadyAfterNs))))]
 
 def dep16VoteBlockSummary (start finish : Nat) (blocks : List Dep16VoteBlock) : List (String × Json) :=
   let measured := blocks.filter (fun block => start ≤ block.startUnixNs && block.endUnixNs ≤ finish)
