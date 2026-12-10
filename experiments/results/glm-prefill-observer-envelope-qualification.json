@@ -116,6 +116,42 @@
       },
       "scope": "Pinned native loader with fixture bytes, synthetic four-arm reports, and local SRT renders"
     },
+    "placementLaunchQualification": {
+      "scope": "Four local SRT renders with fixture submissions and native Slurm accounting format; site preflight pending",
+      "packetSha256": "f24412a2dfa15468468ea99c0728a40e9d14e97d1829a6dd3b4fa389ab52e1f4",
+      "sameHostsForFollowups": true,
+      "retryReturnsExistingJobId": true,
+      "referenceSlurmJob": "48819",
+      "nativeSlurmFormatReadback": {
+        "cluster": "rhea",
+        "jobId": "277323",
+        "allocationNodes": 1
+      },
+      "archivedHostListExpandedBySlurm": 12,
+      "liveGb300Submissions": 0,
+      "phases": [
+        {
+          "phase": "stock-before",
+          "pinnedHostCount": 0,
+          "scriptSha256": "20aa9463532ff2e3d7485ad1fbca4b2acb890e90aa946caa271816edc3d04159"
+        },
+        {
+          "phase": "host-trace",
+          "pinnedHostCount": 12,
+          "scriptSha256": "37f4f257dcaad78c2aaa800f135dfb0075a892e700d7af543cfe28ec40be00bb"
+        },
+        {
+          "phase": "gpu-profile",
+          "pinnedHostCount": 12,
+          "scriptSha256": "7d81daf24bf819cc5485c2422df900dd27e0d38fce6164a6e9f36805a2d1eba1"
+        },
+        {
+          "phase": "stock-after",
+          "pinnedHostCount": 12,
+          "scriptSha256": "f2d209dffd4d34f3158b1267e91393ce871a86955e255fa2723f6cf22ce49b25"
+        }
+      ]
+    },
   "profileOutputParityQualification": {
     "scope": "Pinned AgentX parser with controlled SSE responses and synthetic native reports for the locally rendered packet",
     "packetSha256": "9214beabca510baf317bc539955933e27f70f6085f14a1d5c590667b778ff9ba",

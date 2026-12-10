@@ -1689,9 +1689,11 @@ def snapshot(state: Path) -> dict:
         if (cases["matchedProfile"]["status"] == "accepted"
                 and cases["changedCompletionTokens"]["status"] == "inconclusive"
                 and cases["gpuProfileDelayed"]["status"] == "inconclusive"):
+            placement = observer_record.get("placementLaunchQualification", {})
+            placement_note = " · twelve-host launch rehearsal passed" if placement.get("sameHostsForFollowups") else ""
             hardware_checks.append({"title": "GLM c640 stock controls for GPU attribution",
                                     "status": (f"Exact outputs and both diagnostics checked against stock repeats · "
-                                               f"{len(cases) - 1} mismatched or perturbed cases withheld"),
+                                               f"{len(cases) - 1} mismatched or perturbed cases withheld{placement_note}"),
                                     "state": "CHECKED", "collection": "Pinned AgentX parser and synthetic four-arm reports",
                                     **recorded_receipt(observer_receipt)})
     if corpus := observer_record.get("corpusPinQualification"):

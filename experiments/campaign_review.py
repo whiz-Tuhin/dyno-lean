@@ -642,6 +642,8 @@ def receipt_summary(path: Path) -> dict:
             }
         if corpus := record.get("corpusPinQualification"):
             summary["corpusPinQualification"] = corpus
+        if placement := record.get("placementLaunchQualification"):
+            summary["placementLaunchQualification"] = placement
     if record.get("kind") == "kimi-k31-gb300-cold-prefill-replay" and (budgets := record.get("warmWaitBudgetScreen")):
         summary["warmWaitBudgetScreen"] = budgets
     if record.get("kind") == "kimi-cold-prefill-idle-spill-replay":

@@ -12,8 +12,9 @@ from experiments.check_glm_c640_prefill_attribution import match_profile_observe
 from experiments.check_glm_prefill_observer_envelope import CLIENT_LOG, COMMAND, PHASES, PROFILE_PHASES, qualify
 from experiments.glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPUT_JOURNAL, OUTPUT_KIND, CompletionDigest
 from experiments.glm_agentx_send_capture import JOURNAL_DIR, KIND, PHASE_KIND, SENDS_DIR
+from experiments.glm_c640_observer_launch import DIRECTIVES, launch_plan, phase_name, submit_once
 from experiments.pin_glm_rubin_dataset import MARKER, WORKLOAD
-from experiments.prepare_glm_c640_capture import BASELINE_SHA
+from experiments.prepare_glm_c640_capture import ARM_TIME_LIMIT, BASELINE_SHA
 from experiments.prepare_glm_c640_overlap import REFERENCE_STACK
 
 
@@ -197,3 +198,64 @@ class PrefillObserverEnvelopeTest(unittest.TestCase):
         self.assertNotEqual(split, completion_digest([frame([10, 30, 20], finish="stop")]))
         self.assertNotEqual(split, completion_digest([frame([10, 20, 30], finish="length")]))
         self.assertIsNone(completion_digest([frame([10, 20, 30])]))
+
+
+class ObserverLaunchTest(unittest.TestCase):
+    def test_continuation_pins_completed_hosts_and_reuses_submission_receipt(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet, _ = fixture(root, output_parity=True)
+            raw = packet / "packet.json"
+            manifest = json.loads(raw.read_bytes())
+            raw.write_bytes(json_bytes({**manifest, "phases": list(PROFILE_PHASES), "armTimeLimit": ARM_TIME_LIMIT}))
+            rendered = root / "rendered"
+            for phase in PROFILE_PHASES:
+                stage = rendered / phase
+                stage.mkdir(parents=True)
+                script = stage / "sbatch_script.sh"
+                script.write_text("\n".join(f"#SBATCH --{flag}={value}" for flag, value in DIRECTIVES.items()))
+                (stage / "config.yaml").write_bytes((packet / f"{phase}.yaml").read_bytes())
+                (stage / "render.json").write_bytes(json_bytes({"total_nodes": 12, "heterogeneous": False,
+                                                              "script": str(script)}))
+
+            stock = launch_plan(packet, rendered, "stock-before", "fixture_account")
+            self.assertIsNone(stock["hosts"])
+            name = phase_name(stock["packetSha256"], "stock-before")
+            hosts = [f"fixture-{index:02}" for index in range(12)]
+            completed = f"900|{name}|COMPLETED|0:0|fixture-[00-11]|12\n"
+
+            def read_allocation(command):
+                if command[0] == "sacct":
+                    return completed
+                self.assertEqual(command, ["scontrol", "show", "hostnames", "fixture-[00-11]"])
+                return "\n".join(reversed(hosts))
+
+            trace = launch_plan(packet, rendered, "host-trace", "fixture_account", "900", run=read_allocation)
+            for command in (trace["preflight"], trace["submit"]):
+                self.assertIn("--nodelist=" + ",".join(hosts), command)
+            self.assertEqual(trace["hosts"], hosts)
+            with self.assertRaisesRegex(ValueError, "completed matching Slurm job"):
+                launch_plan(packet, rendered, "gpu-profile", "fixture_account", "900", run=read_allocation)
+            for bad in (completed.replace("COMPLETED|0:0", "FAILED|1:0"), completed.replace("|12", "|10")):
+                with self.assertRaisesRegex(ValueError, "completed matching Slurm job"):
+                    launch_plan(packet, rendered, "host-trace", "fixture_account", "900", run=lambda _: bad)
+
+            calls = []
+
+            def scheduler(command):
+                calls.append(command)
+                return "901;fixture-cluster\n" if "--parsable" in command else "preflight passed"
+
+            receipt = rendered / "host-trace/submission.json"
+            self.assertEqual(submit_once(trace, receipt, run=scheduler)["acceptedJob"], "901")
+            self.assertEqual(submit_once(trace, receipt, run=scheduler)["acceptedJob"], "901")
+            self.assertEqual(calls, [trace["preflight"], trace["submit"]])
+            conflict = rendered / "stock-before/submission.json"
+            with self.assertRaisesRegex(ValueError, "no numeric ID"):
+                submit_once(stock, conflict, run=lambda _: "")
+            with self.assertRaisesRegex(ValueError, "outcome is uncertain"):
+                submit_once(stock, conflict, run=lambda _: self.fail("the arm must not be submitted twice"))
+
+            (rendered / "host-trace/config.yaml").write_text("changed recipe")
+            with self.assertRaisesRegex(ValueError, "differs from the sealed capture arm"):
+                launch_plan(packet, rendered, "host-trace", "fixture_account", "900", run=read_allocation)
