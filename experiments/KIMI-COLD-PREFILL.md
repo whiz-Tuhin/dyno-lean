@@ -115,3 +115,24 @@ These timestamps can overlap the first-inspection queue interval and the schedul
 ```sh
 python3 -B -m experiments.qualify_kimi_mooncake_timing /path/to/int96c /tmp/kimi-mooncake-timing.json
 ```
+
+### How much can a faster store path move the tail?
+
+The older GB300 run records local-cache and external-cache tokens separately. The first 20 seconds of the burst include **1,130 requests with external reuse, 7 with local-only reuse, and 316 with zero reuse**. The check pins the same archive and burst as the earlier prefill replay. It keeps all 1,453 requests in the percentile and offers a direct advance only to requests with external reuse, bounded by each one's observed time before first scheduling. All arrival times, placements, and other intervals stay fixed.
+
+A related historical configuration measured roughly **2.7 s p90** from the asynchronous load's in-progress marker to the scheduler completion marker. Using **2.7 s as a uniform replay cap** on the older burst moves **4 of the 11 additional requests** needed below the 10% cutoff. Giving all external-cache hits up to **5 s** moves **5 of 11** and lowers p90 from **71.633 to 67.439 s**. That same 5 s screen misses the 10% target in all five later windows from the same run. The source wait was a percentile on a separate configuration. The fixed caps describe sensitivity scenarios and leave open larger direct savings and effects on other requests. [Historical load timing](</home/tkhare/Inference/submissions-context/tasks/nvlink-vs-rdma-pd-disagg/cross-rack/step3/repo/notes/serving/loadwall.md:96>) · [Checked archive replay](results/kimi-mooncake-stage-ceiling.json)
+
+| Seconds from burst start | Requests | Observed prefill p90 | Additional crossings at 5 s / needed | Minimum cap to reach 10% |
+| --- | ---: | ---: | ---: | ---: |
+| 0–20 | 1,453 | 71.633 s | 5 / 11 | 8.940 s |
+| 20–120 | 2,323 | 75.976 s | 51 / 89 | 17.715 s |
+| 120–240 | 3,023 | 57.616 s | 78 / 95 | 6.800 s |
+| 240–360 | 3,359 | 62.554 s | 74 / 113 | 8.782 s |
+| 360–480 | 2,715 | 78.277 s | 58 / 97 | 10.997 s |
+| 480–600 | 2,530 | 88.604 s | 58 / 98 | 10.509 s |
+
+Lean independently recomputes the percentile and crossing count at each cap and at the smallest successful cap and its preceding millisecond. A loaded capture can replace these uniform credits with each request's measured queue and lookup intervals. If the same request-level ceiling still misses, measure changes that alter batch admission or relieve rank pressure across multiple requests before spending a full serving pair on store transfer time alone.
+
+```sh
+python3 -B -m experiments.audit_kimi_mooncake_stage_ceiling /path/to/ht1_burst_prefill.csv /tmp/kimi-mooncake-ceiling.json
+```

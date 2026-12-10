@@ -80,7 +80,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm-c640-first-token-provenance", "kimi-k31-mooncake-timing-fixture",
+    "modelling": ("glm-c640-first-token-provenance", "kimi-mooncake-stage-ceiling",
+                  "kimi-k31-mooncake-timing-fixture",
                   "kimi-prefill-stage-timing-fixture", "kimi-prefill-stage-budget-replay",
                   "kimi-cold-prefill-idle-spill-replay", "kimi-k31-gb300-cold-prefill-replay",
                   "glm53-c640-serving-trace-tail", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
@@ -269,6 +270,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-prefill-stage-budget-replay.json", "kimi-prefill-stage-timing-fixture.json",
         "kimi-prefill-reuse-shadow-native-fixture.json", "kimi-k31-mooncake-lookup-audit.json",
         "kimi-k31-mooncake-provenance-fixture.json", "kimi-k31-mooncake-timing-fixture.json",
+        "kimi-mooncake-stage-ceiling.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
         "kimi-k31-ranked-native-forward-qualification.json", "kimi-k31-ranked-nixl-push-qualification.json",
         "kimi-k31-ranked-first-decode-validation.json",
@@ -631,6 +633,15 @@ def receipt_summary(path: Path) -> dict:
                                    "targets": [{key: target[key] for key in ("requestedP90ReductionPct", "targetMs",
                                                                                "minimumFractionBasisPoints")}
                                                for target in scenario["targets"]]} for scenario in record["scenarios"]])
+    if record.get("kind") == "kimi-mooncake-stage-ceiling":
+        summary.update(scope=record["scope"], targetReductionPct=record["targetReductionPct"],
+                       windows=[{
+                           **{key: window[key] for key in ("windowSeconds", "observedRequests", "cacheTiers",
+                               "observedPrefillP90Ms", "targetPrefillP90Ms", "crossingsNeeded", "minimumUniformCapMs")},
+                           "fixedCaps": [cell for cell in window["sensitivities"]
+                                         if cell["capMs"] in record["fixedCapsMs"]],
+                           "leanStatus": window["leanVerdict"]["status"],
+                       } for window in record["windows"]])
     if record.get("kind") == "glm-agentx-journal-write-qualification":
         summary.update({key: record[key] for key in ("scope", "sends", "median", "journalBytesIdentical", "nativeLoopback",
                                                     "forkIsolationChecked", "phaseMirrorChecked", "shortWriteRejected")})

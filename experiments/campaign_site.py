@@ -1656,6 +1656,20 @@ def snapshot(state: Path) -> dict:
                                            "Lean checked queue, lookup and remote completion spans · loaded capture pending"),
                                 "state": "CHECKED", "collection": "Pinned engine code with a scripted clock",
                                 **recorded_receipt(stage_timing_receipt)})
+    store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
+    store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
+    windows = store_ceiling.get("windows", [])
+    if windows and all(window.get("leanVerdict", {}).get("status") == "accepted" for window in windows):
+        burst = windows[0]
+        capped = [next(cell for cell in window["sensitivities"] if cell["capMs"] == 5000) for window in windows]
+        misses = sum(cell["additionalCrossings"] < window["crossingsNeeded"]
+                     for cell, window in zip(capped, windows, strict=True))
+        hardware_checks.append({"title": "Kimi Mooncake direct prefill savings ceiling",
+                                "status": (f"Up to 5 s per store hit crosses {capped[0]['additionalCrossings']} of "
+                                           f"{burst['crossingsNeeded']} needed · misses the 10% p90 target in "
+                                           f"{misses}/{len(windows)} archived windows"),
+                                "state": "CHECKED", "collection": "Original ranks and all other observed time held fixed",
+                                **recorded_receipt(store_ceiling_receipt)})
     lookup_timing_receipt = "kimi-k31-mooncake-timing-fixture.json"
     lookup_timing = read(campaign_dashboard.RESULTS / lookup_timing_receipt)
     lookup_verdict = lookup_timing.get("leanVerdict", {})

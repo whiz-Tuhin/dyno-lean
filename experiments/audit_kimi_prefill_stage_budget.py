@@ -17,17 +17,20 @@ BASIS_POINTS = 10_000
 MS_IN_NS = 1_000_000
 
 
-def burst_rows(raw):
+def observed_rows(raw, start_ms=BURST_START_MS, end_ms=BURST_END_MS):
     rows = []
     for index, row in enumerate(csv.DictReader(StringIO(raw.decode("utf-8")))):
         arrival, scheduled, finished = (milliseconds(row[name]) for name in ("a", "s", "f"))
-        if not BURST_START_MS <= arrival < BURST_END_MS:
+        if not start_ms <= arrival < end_ms:
             continue
+        prompt, local, external, uncached = (int(row[name]) for name in ("np", "local", "ext", "unc"))
         if not arrival <= scheduled <= finished or finished == arrival:
             raise ValueError("the Kimi trace contains invalid prefill stage ordering")
-        rows.append({"id": str(index), "prefillMs": finished - arrival,
+        if min(local, external, uncached) < 0 or prompt <= 0 or local + external + uncached != prompt:
+            raise ValueError("the Kimi trace does not partition prompt tokens into cache tiers")
+        rows.append({"id": str(index), "arrivalMs": arrival, "prefillMs": finished - arrival,
                      "beforeFirstSchedule": scheduled - arrival, "afterFirstSchedule": finished - scheduled,
-                     "cold": int(row["unc"]) == int(row["np"])})
+                     "cold": uncached == prompt, "storeReuse": external > 0})
     return rows
 
 
@@ -71,7 +74,7 @@ def audit(path, lean):
     digest = sha256(raw)
     if digest != reference["sourceSha256"]:
         raise ValueError("expected the pinned Kimi prefill CSV")
-    rows = burst_rows(raw)
+    rows = observed_rows(raw)
     percentile_rank = (90 * len(rows) + 99) // 100
     baseline = sorted(row["prefillMs"] for row in rows)[percentile_rank - 1]
     if (len(rows), baseline * MS_IN_NS) != (reference["prefillReplaySummary"]["offers"],

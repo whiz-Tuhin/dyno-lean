@@ -1,0 +1,668 @@
+{
+  "fixedCapsMs": [
+    2700,
+    3000,
+    5000
+  ],
+  "kind": "kimi-mooncake-stage-ceiling",
+  "schemaVersion": 1,
+  "scope": "Fixed-arrival direct pre-schedule reductions on external-cache reuse records from archived GB300 Kimi AgentX",
+  "sourceSha256": "dab310c29cfbdb85056b10a9e4755a3a5a14d5b159b09c48e5436f55fbadfbcc",
+  "targetReductionPct": 10,
+  "windows": [
+    {
+      "cacheTiers": {
+        "localReuseOnly": 7,
+        "storeReuse": 1130,
+        "zeroReuse": 316
+      },
+      "crossingsNeeded": 11,
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 11,
+            "baselineP90Ns": 71633000000,
+            "decodeCases": [
+              {
+                "additionalDecodeOnlyCrossings": 0,
+                "decodeCapNs": 0,
+                "decodeOnlyP90Ns": 71633000000,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 4,
+                      "capNs": 2700000000,
+                      "optimisticP90Ns": 68933000000
+                    },
+                    {
+                      "additionalCrossings": 4,
+                      "capNs": 3000000000,
+                      "optimisticP90Ns": 68633000000
+                    },
+                    {
+                      "additionalCrossings": 5,
+                      "capNs": 5000000000,
+                      "optimisticP90Ns": 67439000000
+                    },
+                    {
+                      "additionalCrossings": 10,
+                      "capNs": 8939000000,
+                      "optimisticP90Ns": 64470000000
+                    },
+                    {
+                      "additionalCrossings": 11,
+                      "capNs": 8940000000,
+                      "optimisticP90Ns": 64469000000
+                    },
+                    {
+                      "additionalCrossings": 68,
+                      "capNs": 250541000000,
+                      "optimisticP90Ns": 32912000000
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 68,
+                  "minimumCapForTargetNs": 8940000000
+                },
+                "remainingCrossingsRequired": 11
+              }
+            ],
+            "decodeEligibleOffers": 0,
+            "offers": 1453,
+            "prefillEligibleOffers": 1130,
+            "targetNs": 64469000000
+          }
+        },
+        "reason": "serving_stage_advance_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "maximumStoreCrossings": 68,
+      "minimumUniformCapMs": 8940,
+      "observedPrefillP90Ms": 71633,
+      "observedRequests": 1453,
+      "sensitivities": [
+        {
+          "additionalCrossings": 4,
+          "capMs": 2700,
+          "replayedP90Ms": 68933
+        },
+        {
+          "additionalCrossings": 4,
+          "capMs": 3000,
+          "replayedP90Ms": 68633
+        },
+        {
+          "additionalCrossings": 5,
+          "capMs": 5000,
+          "replayedP90Ms": 67439
+        },
+        {
+          "additionalCrossings": 10,
+          "capMs": 8939,
+          "replayedP90Ms": 64470
+        },
+        {
+          "additionalCrossings": 11,
+          "capMs": 8940,
+          "replayedP90Ms": 64469
+        },
+        {
+          "additionalCrossings": 68,
+          "capMs": 250541,
+          "replayedP90Ms": 32912
+        }
+      ],
+      "targetPrefillP90Ms": 64469,
+      "windowSeconds": [
+        0,
+        20
+      ]
+    },
+    {
+      "cacheTiers": {
+        "localReuseOnly": 3,
+        "storeReuse": 1901,
+        "zeroReuse": 419
+      },
+      "crossingsNeeded": 89,
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 89,
+            "baselineP90Ns": 75976000000,
+            "decodeCases": [
+              {
+                "additionalDecodeOnlyCrossings": 0,
+                "decodeCapNs": 0,
+                "decodeOnlyP90Ns": 75976000000,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 29,
+                      "capNs": 2700000000,
+                      "optimisticP90Ns": 74531000000
+                    },
+                    {
+                      "additionalCrossings": 33,
+                      "capNs": 3000000000,
+                      "optimisticP90Ns": 74231000000
+                    },
+                    {
+                      "additionalCrossings": 51,
+                      "capNs": 5000000000,
+                      "optimisticP90Ns": 72587000000
+                    },
+                    {
+                      "additionalCrossings": 88,
+                      "capNs": 17714000000,
+                      "optimisticP90Ns": 68379000000
+                    },
+                    {
+                      "additionalCrossings": 89,
+                      "capNs": 17715000000,
+                      "optimisticP90Ns": 68378000000
+                    },
+                    {
+                      "additionalCrossings": 228,
+                      "capNs": 255240000000,
+                      "optimisticP90Ns": 34581000000
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 228,
+                  "minimumCapForTargetNs": 17715000000
+                },
+                "remainingCrossingsRequired": 89
+              }
+            ],
+            "decodeEligibleOffers": 0,
+            "offers": 2323,
+            "prefillEligibleOffers": 1901,
+            "targetNs": 68378000000
+          }
+        },
+        "reason": "serving_stage_advance_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "maximumStoreCrossings": 228,
+      "minimumUniformCapMs": 17715,
+      "observedPrefillP90Ms": 75976,
+      "observedRequests": 2323,
+      "sensitivities": [
+        {
+          "additionalCrossings": 29,
+          "capMs": 2700,
+          "replayedP90Ms": 74531
+        },
+        {
+          "additionalCrossings": 33,
+          "capMs": 3000,
+          "replayedP90Ms": 74231
+        },
+        {
+          "additionalCrossings": 51,
+          "capMs": 5000,
+          "replayedP90Ms": 72587
+        },
+        {
+          "additionalCrossings": 88,
+          "capMs": 17714,
+          "replayedP90Ms": 68379
+        },
+        {
+          "additionalCrossings": 89,
+          "capMs": 17715,
+          "replayedP90Ms": 68378
+        },
+        {
+          "additionalCrossings": 228,
+          "capMs": 255240,
+          "replayedP90Ms": 34581
+        }
+      ],
+      "targetPrefillP90Ms": 68378,
+      "windowSeconds": [
+        20,
+        120
+      ]
+    },
+    {
+      "cacheTiers": {
+        "localReuseOnly": 2,
+        "storeReuse": 2561,
+        "zeroReuse": 460
+      },
+      "crossingsNeeded": 95,
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 95,
+            "baselineP90Ns": 57616000000,
+            "decodeCases": [
+              {
+                "additionalDecodeOnlyCrossings": 0,
+                "decodeCapNs": 0,
+                "decodeOnlyP90Ns": 57616000000,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 37,
+                      "capNs": 2700000000,
+                      "optimisticP90Ns": 55149000000
+                    },
+                    {
+                      "additionalCrossings": 46,
+                      "capNs": 3000000000,
+                      "optimisticP90Ns": 54887000000
+                    },
+                    {
+                      "additionalCrossings": 78,
+                      "capNs": 5000000000,
+                      "optimisticP90Ns": 53192000000
+                    },
+                    {
+                      "additionalCrossings": 94,
+                      "capNs": 6799000000,
+                      "optimisticP90Ns": 51855000000
+                    },
+                    {
+                      "additionalCrossings": 95,
+                      "capNs": 6800000000,
+                      "optimisticP90Ns": 51854000000
+                    },
+                    {
+                      "additionalCrossings": 315,
+                      "capNs": 147801000000,
+                      "optimisticP90Ns": 25909000000
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 315,
+                  "minimumCapForTargetNs": 6800000000
+                },
+                "remainingCrossingsRequired": 95
+              }
+            ],
+            "decodeEligibleOffers": 0,
+            "offers": 3023,
+            "prefillEligibleOffers": 2561,
+            "targetNs": 51854000000
+          }
+        },
+        "reason": "serving_stage_advance_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "maximumStoreCrossings": 315,
+      "minimumUniformCapMs": 6800,
+      "observedPrefillP90Ms": 57616,
+      "observedRequests": 3023,
+      "sensitivities": [
+        {
+          "additionalCrossings": 37,
+          "capMs": 2700,
+          "replayedP90Ms": 55149
+        },
+        {
+          "additionalCrossings": 46,
+          "capMs": 3000,
+          "replayedP90Ms": 54887
+        },
+        {
+          "additionalCrossings": 78,
+          "capMs": 5000,
+          "replayedP90Ms": 53192
+        },
+        {
+          "additionalCrossings": 94,
+          "capMs": 6799,
+          "replayedP90Ms": 51855
+        },
+        {
+          "additionalCrossings": 95,
+          "capMs": 6800,
+          "replayedP90Ms": 51854
+        },
+        {
+          "additionalCrossings": 315,
+          "capMs": 147801,
+          "replayedP90Ms": 25909
+        }
+      ],
+      "targetPrefillP90Ms": 51854,
+      "windowSeconds": [
+        120,
+        240
+      ]
+    },
+    {
+      "cacheTiers": {
+        "localReuseOnly": 2,
+        "storeReuse": 2816,
+        "zeroReuse": 541
+      },
+      "crossingsNeeded": 113,
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 113,
+            "baselineP90Ns": 62554000000,
+            "decodeCases": [
+              {
+                "additionalDecodeOnlyCrossings": 0,
+                "decodeCapNs": 0,
+                "decodeOnlyP90Ns": 62554000000,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 33,
+                      "capNs": 2700000000,
+                      "optimisticP90Ns": 60487000000
+                    },
+                    {
+                      "additionalCrossings": 40,
+                      "capNs": 3000000000,
+                      "optimisticP90Ns": 60487000000
+                    },
+                    {
+                      "additionalCrossings": 74,
+                      "capNs": 5000000000,
+                      "optimisticP90Ns": 59048000000
+                    },
+                    {
+                      "additionalCrossings": 112,
+                      "capNs": 8781000000,
+                      "optimisticP90Ns": 56299000000
+                    },
+                    {
+                      "additionalCrossings": 113,
+                      "capNs": 8782000000,
+                      "optimisticP90Ns": 56298000000
+                    },
+                    {
+                      "additionalCrossings": 309,
+                      "capNs": 110635000000,
+                      "optimisticP90Ns": 30145000000
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 309,
+                  "minimumCapForTargetNs": 8782000000
+                },
+                "remainingCrossingsRequired": 113
+              }
+            ],
+            "decodeEligibleOffers": 0,
+            "offers": 3359,
+            "prefillEligibleOffers": 2816,
+            "targetNs": 56298000000
+          }
+        },
+        "reason": "serving_stage_advance_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "maximumStoreCrossings": 309,
+      "minimumUniformCapMs": 8782,
+      "observedPrefillP90Ms": 62554,
+      "observedRequests": 3359,
+      "sensitivities": [
+        {
+          "additionalCrossings": 33,
+          "capMs": 2700,
+          "replayedP90Ms": 60487
+        },
+        {
+          "additionalCrossings": 40,
+          "capMs": 3000,
+          "replayedP90Ms": 60487
+        },
+        {
+          "additionalCrossings": 74,
+          "capMs": 5000,
+          "replayedP90Ms": 59048
+        },
+        {
+          "additionalCrossings": 112,
+          "capMs": 8781,
+          "replayedP90Ms": 56299
+        },
+        {
+          "additionalCrossings": 113,
+          "capMs": 8782,
+          "replayedP90Ms": 56298
+        },
+        {
+          "additionalCrossings": 309,
+          "capMs": 110635,
+          "replayedP90Ms": 30145
+        }
+      ],
+      "targetPrefillP90Ms": 56298,
+      "windowSeconds": [
+        240,
+        360
+      ]
+    },
+    {
+      "cacheTiers": {
+        "localReuseOnly": 0,
+        "storeReuse": 2293,
+        "zeroReuse": 422
+      },
+      "crossingsNeeded": 97,
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 97,
+            "baselineP90Ns": 78277000000,
+            "decodeCases": [
+              {
+                "additionalDecodeOnlyCrossings": 0,
+                "decodeCapNs": 0,
+                "decodeOnlyP90Ns": 78277000000,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 38,
+                      "capNs": 2700000000,
+                      "optimisticP90Ns": 76488000000
+                    },
+                    {
+                      "additionalCrossings": 41,
+                      "capNs": 3000000000,
+                      "optimisticP90Ns": 76421000000
+                    },
+                    {
+                      "additionalCrossings": 58,
+                      "capNs": 5000000000,
+                      "optimisticP90Ns": 74941000000
+                    },
+                    {
+                      "additionalCrossings": 96,
+                      "capNs": 10996000000,
+                      "optimisticP90Ns": 70450000000
+                    },
+                    {
+                      "additionalCrossings": 97,
+                      "capNs": 10997000000,
+                      "optimisticP90Ns": 70449000000
+                    },
+                    {
+                      "additionalCrossings": 265,
+                      "capNs": 134224000000,
+                      "optimisticP90Ns": 36232000000
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 265,
+                  "minimumCapForTargetNs": 10997000000
+                },
+                "remainingCrossingsRequired": 97
+              }
+            ],
+            "decodeEligibleOffers": 0,
+            "offers": 2715,
+            "prefillEligibleOffers": 2293,
+            "targetNs": 70449000000
+          }
+        },
+        "reason": "serving_stage_advance_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "maximumStoreCrossings": 265,
+      "minimumUniformCapMs": 10997,
+      "observedPrefillP90Ms": 78277,
+      "observedRequests": 2715,
+      "sensitivities": [
+        {
+          "additionalCrossings": 38,
+          "capMs": 2700,
+          "replayedP90Ms": 76488
+        },
+        {
+          "additionalCrossings": 41,
+          "capMs": 3000,
+          "replayedP90Ms": 76421
+        },
+        {
+          "additionalCrossings": 58,
+          "capMs": 5000,
+          "replayedP90Ms": 74941
+        },
+        {
+          "additionalCrossings": 96,
+          "capMs": 10996,
+          "replayedP90Ms": 70450
+        },
+        {
+          "additionalCrossings": 97,
+          "capMs": 10997,
+          "replayedP90Ms": 70449
+        },
+        {
+          "additionalCrossings": 265,
+          "capMs": 134224,
+          "replayedP90Ms": 36232
+        }
+      ],
+      "targetPrefillP90Ms": 70449,
+      "windowSeconds": [
+        360,
+        480
+      ]
+    },
+    {
+      "cacheTiers": {
+        "localReuseOnly": 3,
+        "storeReuse": 2135,
+        "zeroReuse": 392
+      },
+      "crossingsNeeded": 98,
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 98,
+            "baselineP90Ns": 88604000000,
+            "decodeCases": [
+              {
+                "additionalDecodeOnlyCrossings": 0,
+                "decodeCapNs": 0,
+                "decodeOnlyP90Ns": 88604000000,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 38,
+                      "capNs": 2700000000,
+                      "optimisticP90Ns": 86490000000
+                    },
+                    {
+                      "additionalCrossings": 38,
+                      "capNs": 3000000000,
+                      "optimisticP90Ns": 86190000000
+                    },
+                    {
+                      "additionalCrossings": 58,
+                      "capNs": 5000000000,
+                      "optimisticP90Ns": 84266000000
+                    },
+                    {
+                      "additionalCrossings": 97,
+                      "capNs": 10508000000,
+                      "optimisticP90Ns": 79744000000
+                    },
+                    {
+                      "additionalCrossings": 98,
+                      "capNs": 10509000000,
+                      "optimisticP90Ns": 79743000000
+                    },
+                    {
+                      "additionalCrossings": 258,
+                      "capNs": 170465000000,
+                      "optimisticP90Ns": 41622000000
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 258,
+                  "minimumCapForTargetNs": 10509000000
+                },
+                "remainingCrossingsRequired": 98
+              }
+            ],
+            "decodeEligibleOffers": 0,
+            "offers": 2530,
+            "prefillEligibleOffers": 2135,
+            "targetNs": 79743000000
+          }
+        },
+        "reason": "serving_stage_advance_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "maximumStoreCrossings": 258,
+      "minimumUniformCapMs": 10509,
+      "observedPrefillP90Ms": 88604,
+      "observedRequests": 2530,
+      "sensitivities": [
+        {
+          "additionalCrossings": 38,
+          "capMs": 2700,
+          "replayedP90Ms": 86490
+        },
+        {
+          "additionalCrossings": 38,
+          "capMs": 3000,
+          "replayedP90Ms": 86190
+        },
+        {
+          "additionalCrossings": 58,
+          "capMs": 5000,
+          "replayedP90Ms": 84266
+        },
+        {
+          "additionalCrossings": 97,
+          "capMs": 10508,
+          "replayedP90Ms": 79744
+        },
+        {
+          "additionalCrossings": 98,
+          "capMs": 10509,
+          "replayedP90Ms": 79743
+        },
+        {
+          "additionalCrossings": 258,
+          "capMs": 170465,
+          "replayedP90Ms": 41622
+        }
+      ],
+      "targetPrefillP90Ms": 79743,
+      "windowSeconds": [
+        480,
+        600
+      ]
+    }
+  ]
+}
