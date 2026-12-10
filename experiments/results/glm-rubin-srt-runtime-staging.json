@@ -1,0 +1,18 @@
+{
+  "allocationNodes": 7,
+  "dependencyLockSha256": "3b64264f771042900f9b563e64529e7e3578e6d83d88aa584fe0ca473e27cce1",
+  "kind": "glm-rubin-srt-runtime-staging",
+  "loginPython": "3.12.16",
+  "nativeRuntimeJob": "280553",
+  "renderedArms": [
+    "stock-before",
+    "observe",
+    "stock-after"
+  ],
+  "runtimeArchiveSha256": "6b435909934ee1de712ab87b0b6304d83733a435e03465adf3e200df47c7dea8",
+  "schemaVersion": 1,
+  "scope": "Rhea login render with fixture engine and checked ARM64 assets staged in private scratch",
+  "sourceRevision": "d02c43a305981443ec612fe968b1693bb831d05d",
+  "status": "login_rendering_checked",
+  "tachometerSha256": "65f99a372682fad4720954bc2a9c5d90692e8c473e817411be720994026bdb26"
+}

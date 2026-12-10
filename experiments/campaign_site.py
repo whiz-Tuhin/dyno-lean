@@ -43,6 +43,8 @@ from .collect_scala_k3_residency import TRACKER as SCALA_K3_RESIDENCY, collect a
 from .collect_glm_rubin_base import (
     ALTERNATE_TRACKER as GLM_RUBIN_RELEASE_BASE, DEPENDENCIES_TRACKER as GLM_RUBIN_RELEASE_DEPENDENCIES,
     ENGINE_TRACKER as GLM_RUBIN_RELEASE_ENGINE, TRACKER as GLM_RUBIN_BASE, collect as collect_glm_rubin_base,
+    RELEASE_READBACK_TRACKER as GLM_RUBIN_RELEASE_READBACK,
+    SRT_RUNTIME_TRACKER as GLM_RUBIN_SRT_RUNTIME,
 )
 from .collect_glm_frontend_arm64 import (
     EARLY_RECEIVE_TRACKER as GLM_RUBIN_EARLY_RECEIVE,
@@ -1496,6 +1498,29 @@ def snapshot(state: Path) -> dict:
             }.get(collection, "Checking compiler, transport headers and GPU support in the accessible release image")
             hardware_checks.append({"title": "GLM Rubin release image build probe", "status": description,
                                     "collection": collection, "cluster": "Rhea", **release})
+        if probe := cluster_job(state, f"{GLM_RUBIN_RELEASE_READBACK}.json"):
+            tracking = read(state / f"{GLM_RUBIN_RELEASE_READBACK}.json")
+            collection = tracking["collection"]
+            description = "Checking the installed scheduler and AgentX client, plus the exact build checkout"
+            if "installedSchedulerMatches" in tracking:
+                scheduler = "matches" if tracking["installedSchedulerMatches"] else "differs"
+                client = "matches" if tracking["installedAgentxMatches"] else "differs or is absent"
+                checkout = "pinned build checkout passed" if tracking["nativeCheckoutChecked"] else "pinned build checkout unverified"
+                description = f"Installed scheduler {scheduler} · AgentX client {client} · {checkout}"
+            elif collection == "job_failed":
+                description = "Probe stopped before recording the release scheduler"
+            hardware_checks.append({"title": "GLM Rubin release scheduler readback", "status": description,
+                                    "collection": collection, "cluster": "Rhea", **probe,
+                                    **recorded_receipt(f"{GLM_RUBIN_RELEASE_READBACK}-{probe['jobId']}.json")})
+        if runtime := cluster_job(state, f"{GLM_RUBIN_SRT_RUNTIME}.json"):
+            collection = read(state / f"{GLM_RUBIN_SRT_RUNTIME}.json")["collection"]
+            description = {"checked": "Pinned SRT launcher, locked Python and native sidecar binaries checked on ARM64",
+                           "job_failed": "ARM64 launcher startup failed",
+                           "check_failed": "ARM64 launcher output did not verify"}.get(
+                               collection, "Pinned SRT staged and login renderer checked · validating ARM64 launcher")
+            hardware_checks.append({"title": "Rubin AgentX SRT runtime", "status": description,
+                                    "collection": collection, "cluster": "Rhea", **runtime,
+                                    **recorded_receipt("glm-rubin-srt-runtime-staging.json")})
         if dependencies := cluster_job(state, f"{GLM_RUBIN_RELEASE_DEPENDENCIES}.json"):
             collection = read(state / f"{GLM_RUBIN_RELEASE_DEPENDENCIES}.json").get("collection", "pending")
             description = {
@@ -3861,6 +3886,11 @@ def main() -> None:
         if (args.state / f"{GLM_RUBIN_RELEASE_ENGINE}.json").is_file():
             collectors += (("GLM Rubin alternate engine image",
                             partial(collect_glm_rubin_base, name=GLM_RUBIN_RELEASE_ENGINE)),)
+        if (args.state / f"{GLM_RUBIN_RELEASE_READBACK}.json").is_file():
+            collectors += (("GLM Rubin release scheduler readback",
+                            partial(collect_glm_rubin_base, name=GLM_RUBIN_RELEASE_READBACK)),)
+        if (args.state / f"{GLM_RUBIN_SRT_RUNTIME}.json").is_file():
+            collectors += (("Rubin AgentX SRT runtime", partial(collect_glm_rubin_base, name=GLM_RUBIN_SRT_RUNTIME)),)
         if (args.state / f"{GLM_FRONTEND_ARM64}.json").is_file():
             collectors += (("GLM ARM64 frontend token smoke", collect_glm_frontend_arm64),)
         if (args.state / f"{GLM_RUBIN_MODEL_TOKEN}.json").is_file():

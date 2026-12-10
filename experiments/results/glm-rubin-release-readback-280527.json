@@ -1,0 +1,23 @@
+{
+  "kind": "glm-rubin-release-readback",
+  "slurmJobId": "280527",
+  "installed": {
+    "agentxClientPresent": false,
+    "agentxClientRevision": null,
+    "architecture": "aarch64",
+    "cudaCapability": [
+      10,
+      7
+    ],
+    "schemaVersion": 1,
+    "sourceSha256": {
+      "kvPoolAdapter": "a543f231732cfbdc39e499f94e365c486a815ccfc91576e2fb3f668bc1a367be",
+      "kvPoolMover": "16dadf34759839374c2e72acb23ece5c3c6ec9ac3090381bdcaca1f707d498ab",
+      "scheduler": "5d017565f398696f7faae38bfa34092d6938e4f69cb6980d4cf0636ec5d2462c"
+    }
+  },
+  "installedSchedulerMatches": false,
+  "installedAgentxMatches": false,
+  "nativeCheckoutChecked": true,
+  "imageCompilationMeasured": false
+}

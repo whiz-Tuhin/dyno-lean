@@ -306,6 +306,8 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-adp-elision-cpu.json",
         "glm-rubin-dep16-padding-qualification.json",
         "glm-rubin-dep16-observer-rehearsal.json",
+        "glm-rubin-release-readback-280527.json",
+        "glm-rubin-srt-runtime-staging.json",
         "glm-rubin-bootstrap-recovery-280149-280190.json",
         "glm-prefill-host-scale-qualification.json",
         "glm-prefill-observer-envelope-qualification.json",
