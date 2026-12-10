@@ -1,0 +1,853 @@
+{
+  "kind": "glm-rubin-handoff-stages",
+  "slurmJobId": "279348",
+  "exactCompletionParity": false,
+  "focalCompletionParity": true,
+  "allOffersMatchedLengthAndFinish": true,
+  "status": "timing_checked",
+  "warmupBlocks": 4,
+  "warmupLoadConfirmed": true,
+  "blocks": [
+    {
+      "mode": "serial",
+      "clientFirstContentNs": {
+        "p50Ns": 247205361,
+        "p90Ns": 251670267,
+        "p99Ns": 251670267
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 72786120,
+          "decodeReceiveToImportP90Ns": 74236170,
+          "engineResultToRpcYieldP90Ns": 193167,
+          "joinedOffers": 4,
+          "localCompletionToPublicationP90Ns": 74853,
+          "localReadyStageOffers": 4,
+          "localReadyToSuccessfulWaitP90Ns": 137140,
+          "postToLocalCompletionP90Ns": 71743566,
+          "postToLocalReadyP90Ns": 71636269,
+          "prefillResultToHandoffP90Ns": 581394,
+          "publicationToSchedulerPickupP90Ns": 170251,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 107297,
+              "offerId": "glm-load-279348-b0-p0",
+              "pickupToImport": 259363,
+              "postToLocalReady": 71636269,
+              "publicationToPickup": 151206,
+              "receiveToPost": 2011350,
+              "successfulWaitToPublication": 70685
+            },
+            {
+              "localReadyToSuccessfulWait": 115677,
+              "offerId": "glm-load-279348-b0-p1",
+              "pickupToImport": 264530,
+              "postToLocalReady": 71366932,
+              "publicationToPickup": 170251,
+              "receiveToPost": 1959554,
+              "successfulWaitToPublication": 71946
+            },
+            {
+              "localReadyToSuccessfulWait": 137140,
+              "offerId": "glm-load-279348-b0-p2",
+              "pickupToImport": 257076,
+              "postToLocalReady": 71405118,
+              "publicationToPickup": 154251,
+              "receiveToPost": 1989730,
+              "successfulWaitToPublication": 74853
+            },
+            {
+              "localReadyToSuccessfulWait": 99353,
+              "offerId": "glm-load-279348-b0-p3",
+              "pickupToImport": 261818,
+              "postToLocalReady": 71560370,
+              "publicationToPickup": 146732,
+              "receiveToPost": 1960294,
+              "successfulWaitToPublication": 68426
+            }
+          ],
+          "receiveStageOffers": 4,
+          "receiveToPostP90Ns": 2011350,
+          "schedulerPickupToImportP90Ns": 264530
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "focalClientFirstContentNs": 246619533,
+      "focalLeanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 71365952,
+          "decodeReceiveToImportP90Ns": 74236170,
+          "engineResultToRpcYieldP90Ns": 117835,
+          "joinedOffers": 1,
+          "localCompletionToPublicationP90Ns": 70685,
+          "localReadyStageOffers": 1,
+          "localReadyToSuccessfulWaitP90Ns": 107297,
+          "postToLocalCompletionP90Ns": 71743566,
+          "postToLocalReadyP90Ns": 71636269,
+          "prefillResultToHandoffP90Ns": 490384,
+          "publicationToSchedulerPickupP90Ns": 151206,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 107297,
+              "offerId": "glm-load-279348-b0-p0",
+              "pickupToImport": 259363,
+              "postToLocalReady": 71636269,
+              "publicationToPickup": 151206,
+              "receiveToPost": 2011350,
+              "successfulWaitToPublication": 70685
+            }
+          ],
+          "receiveStageOffers": 1,
+          "receiveToPostP90Ns": 2011350,
+          "schedulerPickupToImportP90Ns": 259363
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "burst",
+      "clientFirstContentNs": {
+        "p50Ns": 488773143,
+        "p90Ns": 489012618,
+        "p99Ns": 489012618
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 74178632,
+          "decodeReceiveToImportP90Ns": 217230473,
+          "engineResultToRpcYieldP90Ns": 564033,
+          "joinedOffers": 4,
+          "localCompletionToPublicationP90Ns": 102408,
+          "localReadyStageOffers": 4,
+          "localReadyToSuccessfulWaitP90Ns": 126973,
+          "postToLocalCompletionP90Ns": 72984762,
+          "postToLocalReadyP90Ns": 72861011,
+          "prefillResultToHandoffP90Ns": 633876,
+          "publicationToSchedulerPickupP90Ns": 296659,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 85278,
+              "offerId": "glm-load-279348-b1-p1",
+              "pickupToImport": 267837,
+              "postToLocalReady": 71934808,
+              "publicationToPickup": 296659,
+              "receiveToPost": 2240482,
+              "successfulWaitToPublication": 73964
+            },
+            {
+              "localReadyToSuccessfulWait": 126973,
+              "offerId": "glm-load-279348-b1-p3",
+              "pickupToImport": 318040,
+              "postToLocalReady": 72676889,
+              "publicationToPickup": 187862,
+              "receiveToPost": 143825375,
+              "successfulWaitToPublication": 95334
+            },
+            {
+              "localReadyToSuccessfulWait": 123751,
+              "offerId": "glm-load-279348-b1-p2",
+              "pickupToImport": 272613,
+              "postToLocalReady": 72861011,
+              "publicationToPickup": 205965,
+              "receiveToPost": 143287463,
+              "successfulWaitToPublication": 74426
+            },
+            {
+              "localReadyToSuccessfulWait": 82760,
+              "offerId": "glm-load-279348-b1-p0",
+              "pickupToImport": 343920,
+              "postToLocalReady": 72545110,
+              "publicationToPickup": 185742,
+              "receiveToPost": 143442575,
+              "successfulWaitToPublication": 102408
+            }
+          ],
+          "receiveStageOffers": 4,
+          "receiveToPostP90Ns": 143825375,
+          "schedulerPickupToImportP90Ns": 343920
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "focalClientFirstContentNs": 488773143,
+      "focalLeanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 72958436,
+          "decodeReceiveToImportP90Ns": 216702515,
+          "engineResultToRpcYieldP90Ns": 534449,
+          "joinedOffers": 1,
+          "localCompletionToPublicationP90Ns": 102408,
+          "localReadyStageOffers": 1,
+          "localReadyToSuccessfulWaitP90Ns": 82760,
+          "postToLocalCompletionP90Ns": 72627870,
+          "postToLocalReadyP90Ns": 72545110,
+          "prefillResultToHandoffP90Ns": 633876,
+          "publicationToSchedulerPickupP90Ns": 185742,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 82760,
+              "offerId": "glm-load-279348-b1-p0",
+              "pickupToImport": 343920,
+              "postToLocalReady": 72545110,
+              "publicationToPickup": 185742,
+              "receiveToPost": 143442575,
+              "successfulWaitToPublication": 102408
+            }
+          ],
+          "receiveStageOffers": 1,
+          "receiveToPostP90Ns": 143442575,
+          "schedulerPickupToImportP90Ns": 343920
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "burst",
+      "clientFirstContentNs": {
+        "p50Ns": 427188430,
+        "p90Ns": 504773044,
+        "p99Ns": 504773044
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 78351194,
+          "decodeReceiveToImportP90Ns": 222666767,
+          "engineResultToRpcYieldP90Ns": 550949,
+          "joinedOffers": 4,
+          "localCompletionToPublicationP90Ns": 97834,
+          "localReadyStageOffers": 4,
+          "localReadyToSuccessfulWaitP90Ns": 117779,
+          "postToLocalCompletionP90Ns": 74661080,
+          "postToLocalReadyP90Ns": 74575895,
+          "prefillResultToHandoffP90Ns": 771858,
+          "publicationToSchedulerPickupP90Ns": 280946,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 85185,
+              "offerId": "glm-load-279348-b2-p0",
+              "pickupToImport": 263901,
+              "postToLocalReady": 74575895,
+              "publicationToPickup": 280946,
+              "receiveToPost": 2444723,
+              "successfulWaitToPublication": 68085
+            },
+            {
+              "localReadyToSuccessfulWait": 74232,
+              "offerId": "glm-load-279348-b2-p1",
+              "pickupToImport": 328623,
+              "postToLocalReady": 72702194,
+              "publicationToPickup": 182354,
+              "receiveToPost": 149281530,
+              "successfulWaitToPublication": 97834
+            },
+            {
+              "localReadyToSuccessfulWait": 69648,
+              "offerId": "glm-load-279348-b2-p2",
+              "pickupToImport": 269596,
+              "postToLocalReady": 4405278,
+              "publicationToPickup": 192297,
+              "receiveToPost": 145834288,
+              "successfulWaitToPublication": 65010
+            },
+            {
+              "localReadyToSuccessfulWait": 117779,
+              "offerId": "glm-load-279348-b2-p3",
+              "pickupToImport": 314270,
+              "postToLocalReady": 72824778,
+              "publicationToPickup": 186206,
+              "receiveToPost": 148503366,
+              "successfulWaitToPublication": 86408
+            }
+          ],
+          "receiveStageOffers": 4,
+          "receiveToPostP90Ns": 149281530,
+          "schedulerPickupToImportP90Ns": 328623
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "focalClientFirstContentNs": 355899646,
+      "focalLeanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 75169788,
+          "decodeReceiveToImportP90Ns": 77718735,
+          "engineResultToRpcYieldP90Ns": 516309,
+          "joinedOffers": 1,
+          "localCompletionToPublicationP90Ns": 68085,
+          "localReadyStageOffers": 1,
+          "localReadyToSuccessfulWaitP90Ns": 85185,
+          "postToLocalCompletionP90Ns": 74661080,
+          "postToLocalReadyP90Ns": 74575895,
+          "prefillResultToHandoffP90Ns": 771858,
+          "publicationToSchedulerPickupP90Ns": 280946,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 85185,
+              "offerId": "glm-load-279348-b2-p0",
+              "pickupToImport": 263901,
+              "postToLocalReady": 74575895,
+              "publicationToPickup": 280946,
+              "receiveToPost": 2444723,
+              "successfulWaitToPublication": 68085
+            }
+          ],
+          "receiveStageOffers": 1,
+          "receiveToPostP90Ns": 2444723,
+          "schedulerPickupToImportP90Ns": 263901
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "serial",
+      "clientFirstContentNs": {
+        "p50Ns": 252098027,
+        "p90Ns": 253631411,
+        "p99Ns": 253631411
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 72181949,
+          "decodeReceiveToImportP90Ns": 76828071,
+          "engineResultToRpcYieldP90Ns": 586903,
+          "joinedOffers": 4,
+          "localCompletionToPublicationP90Ns": 83177,
+          "localReadyStageOffers": 4,
+          "localReadyToSuccessfulWaitP90Ns": 121714,
+          "postToLocalCompletionP90Ns": 74102141,
+          "postToLocalReadyP90Ns": 73980427,
+          "prefillResultToHandoffP90Ns": 750700,
+          "publicationToSchedulerPickupP90Ns": 150732,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 121714,
+              "offerId": "glm-load-279348-b3-p0",
+              "pickupToImport": 258207,
+              "postToLocalReady": 73980427,
+              "publicationToPickup": 149446,
+              "receiveToPost": 2246129,
+              "successfulWaitToPublication": 72148
+            },
+            {
+              "localReadyToSuccessfulWait": 87815,
+              "offerId": "glm-load-279348-b3-p1",
+              "pickupToImport": 262419,
+              "postToLocalReady": 72064642,
+              "publicationToPickup": 150732,
+              "receiveToPost": 2078739,
+              "successfulWaitToPublication": 69974
+            },
+            {
+              "localReadyToSuccessfulWait": 117899,
+              "offerId": "glm-load-279348-b3-p2",
+              "pickupToImport": 263882,
+              "postToLocalReady": 71055569,
+              "publicationToPickup": 143603,
+              "receiveToPost": 2277676,
+              "successfulWaitToPublication": 70825
+            },
+            {
+              "localReadyToSuccessfulWait": 78435,
+              "offerId": "glm-load-279348-b3-p3",
+              "pickupToImport": 256594,
+              "postToLocalReady": 70601196,
+              "publicationToPickup": 146075,
+              "receiveToPost": 2306648,
+              "successfulWaitToPublication": 83177
+            }
+          ],
+          "receiveStageOffers": 4,
+          "receiveToPostP90Ns": 2306648,
+          "schedulerPickupToImportP90Ns": 263882
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "focalClientFirstContentNs": 252596634,
+      "focalLeanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 71460164,
+          "decodeReceiveToImportP90Ns": 76828071,
+          "engineResultToRpcYieldP90Ns": 430133,
+          "joinedOffers": 1,
+          "localCompletionToPublicationP90Ns": 72148,
+          "localReadyStageOffers": 1,
+          "localReadyToSuccessfulWaitP90Ns": 121714,
+          "postToLocalCompletionP90Ns": 74102141,
+          "postToLocalReadyP90Ns": 73980427,
+          "prefillResultToHandoffP90Ns": 544819,
+          "publicationToSchedulerPickupP90Ns": 149446,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 121714,
+              "offerId": "glm-load-279348-b3-p0",
+              "pickupToImport": 258207,
+              "postToLocalReady": 73980427,
+              "publicationToPickup": 149446,
+              "receiveToPost": 2246129,
+              "successfulWaitToPublication": 72148
+            }
+          ],
+          "receiveStageOffers": 1,
+          "receiveToPostP90Ns": 2246129,
+          "schedulerPickupToImportP90Ns": 258207
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "burst",
+      "clientFirstContentNs": {
+        "p50Ns": 486322695,
+        "p90Ns": 486807106,
+        "p99Ns": 486807106
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 73810388,
+          "decodeReceiveToImportP90Ns": 215668959,
+          "engineResultToRpcYieldP90Ns": 1064407,
+          "joinedOffers": 4,
+          "localCompletionToPublicationP90Ns": 110843,
+          "localReadyStageOffers": 4,
+          "localReadyToSuccessfulWaitP90Ns": 125417,
+          "postToLocalCompletionP90Ns": 72686442,
+          "postToLocalReadyP90Ns": 72561025,
+          "prefillResultToHandoffP90Ns": 561559,
+          "publicationToSchedulerPickupP90Ns": 291901,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 78140,
+              "offerId": "glm-load-279348-b4-p2",
+              "pickupToImport": 265372,
+              "postToLocalReady": 71502859,
+              "publicationToPickup": 291901,
+              "receiveToPost": 2349973,
+              "successfulWaitToPublication": 65991
+            },
+            {
+              "localReadyToSuccessfulWait": 74824,
+              "offerId": "glm-load-279348-b4-p0",
+              "pickupToImport": 331466,
+              "postToLocalReady": 71962206,
+              "publicationToPickup": 185252,
+              "receiveToPost": 143004368,
+              "successfulWaitToPublication": 110843
+            },
+            {
+              "localReadyToSuccessfulWait": 125417,
+              "offerId": "glm-load-279348-b4-p1",
+              "pickupToImport": 267548,
+              "postToLocalReady": 72561025,
+              "publicationToPickup": 198086,
+              "receiveToPost": 142019683,
+              "successfulWaitToPublication": 74538
+            },
+            {
+              "localReadyToSuccessfulWait": 113992,
+              "offerId": "glm-load-279348-b4-p3",
+              "pickupToImport": 311900,
+              "postToLocalReady": 72085012,
+              "publicationToPickup": 190974,
+              "receiveToPost": 142090415,
+              "successfulWaitToPublication": 99260
+            }
+          ],
+          "receiveStageOffers": 4,
+          "receiveToPostP90Ns": 143004368,
+          "schedulerPickupToImportP90Ns": 331466
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "focalClientFirstContentNs": 486529484,
+      "focalLeanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 72219763,
+          "decodeReceiveToImportP90Ns": 215668959,
+          "engineResultToRpcYieldP90Ns": 1064407,
+          "joinedOffers": 1,
+          "localCompletionToPublicationP90Ns": 110843,
+          "localReadyStageOffers": 1,
+          "localReadyToSuccessfulWaitP90Ns": 74824,
+          "postToLocalCompletionP90Ns": 72037030,
+          "postToLocalReadyP90Ns": 71962206,
+          "prefillResultToHandoffP90Ns": 310466,
+          "publicationToSchedulerPickupP90Ns": 185252,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 74824,
+              "offerId": "glm-load-279348-b4-p0",
+              "pickupToImport": 331466,
+              "postToLocalReady": 71962206,
+              "publicationToPickup": 185252,
+              "receiveToPost": 143004368,
+              "successfulWaitToPublication": 110843
+            }
+          ],
+          "receiveStageOffers": 1,
+          "receiveToPostP90Ns": 143004368,
+          "schedulerPickupToImportP90Ns": 331466
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "serial",
+      "clientFirstContentNs": {
+        "p50Ns": 250123085,
+        "p90Ns": 254551667,
+        "p99Ns": 254551667
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 72225875,
+          "decodeReceiveToImportP90Ns": 76828255,
+          "engineResultToRpcYieldP90Ns": 613987,
+          "joinedOffers": 4,
+          "localCompletionToPublicationP90Ns": 75538,
+          "localReadyStageOffers": 4,
+          "localReadyToSuccessfulWaitP90Ns": 112463,
+          "postToLocalCompletionP90Ns": 74255159,
+          "postToLocalReadyP90Ns": 74176417,
+          "prefillResultToHandoffP90Ns": 660792,
+          "publicationToSchedulerPickupP90Ns": 148427,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 86167,
+              "offerId": "glm-load-279348-b5-p0",
+              "pickupToImport": 259603,
+              "postToLocalReady": 72067253,
+              "publicationToPickup": 148427,
+              "receiveToPost": 2343436,
+              "successfulWaitToPublication": 71492
+            },
+            {
+              "localReadyToSuccessfulWait": 79972,
+              "offerId": "glm-load-279348-b5-p1",
+              "pickupToImport": 258076,
+              "postToLocalReady": 70289989,
+              "publicationToPickup": 144714,
+              "receiveToPost": 2230908,
+              "successfulWaitToPublication": 65307
+            },
+            {
+              "localReadyToSuccessfulWait": 112463,
+              "offerId": "glm-load-279348-b5-p2",
+              "pickupToImport": 254289,
+              "postToLocalReady": 70477490,
+              "publicationToPickup": 145436,
+              "receiveToPost": 2244667,
+              "successfulWaitToPublication": 75538
+            },
+            {
+              "localReadyToSuccessfulWait": 78742,
+              "offerId": "glm-load-279348-b5-p3",
+              "pickupToImport": 258299,
+              "postToLocalReady": 74176417,
+              "publicationToPickup": 137621,
+              "receiveToPost": 2112185,
+              "successfulWaitToPublication": 64991
+            }
+          ],
+          "receiveStageOffers": 4,
+          "receiveToPostP90Ns": 2343436,
+          "schedulerPickupToImportP90Ns": 259603
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "focalClientFirstContentNs": 250123085,
+      "focalLeanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 72225875,
+          "decodeReceiveToImportP90Ns": 74976378,
+          "engineResultToRpcYieldP90Ns": 595542,
+          "joinedOffers": 1,
+          "localCompletionToPublicationP90Ns": 71492,
+          "localReadyStageOffers": 1,
+          "localReadyToSuccessfulWaitP90Ns": 86167,
+          "postToLocalCompletionP90Ns": 72153420,
+          "postToLocalReadyP90Ns": 72067253,
+          "prefillResultToHandoffP90Ns": 646117,
+          "publicationToSchedulerPickupP90Ns": 148427,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 86167,
+              "offerId": "glm-load-279348-b5-p0",
+              "pickupToImport": 259603,
+              "postToLocalReady": 72067253,
+              "publicationToPickup": 148427,
+              "receiveToPost": 2343436,
+              "successfulWaitToPublication": 71492
+            }
+          ],
+          "receiveStageOffers": 1,
+          "receiveToPostP90Ns": 2343436,
+          "schedulerPickupToImportP90Ns": 259603
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "serial",
+      "clientFirstContentNs": {
+        "p50Ns": 249375875,
+        "p90Ns": 252469021,
+        "p99Ns": 252469021
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 72668628,
+          "decodeReceiveToImportP90Ns": 73392273,
+          "engineResultToRpcYieldP90Ns": 592014,
+          "joinedOffers": 4,
+          "localCompletionToPublicationP90Ns": 67779,
+          "localReadyStageOffers": 4,
+          "localReadyToSuccessfulWaitP90Ns": 84167,
+          "postToLocalCompletionP90Ns": 70847057,
+          "postToLocalReadyP90Ns": 70764687,
+          "prefillResultToHandoffP90Ns": 636782,
+          "publicationToSchedulerPickupP90Ns": 181371,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 84167,
+              "offerId": "glm-load-279348-b6-p0",
+              "pickupToImport": 265012,
+              "postToLocalReady": 70325526,
+              "publicationToPickup": 150751,
+              "receiveToPost": 2224379,
+              "successfulWaitToPublication": 67334
+            },
+            {
+              "localReadyToSuccessfulWait": 79501,
+              "offerId": "glm-load-279348-b6-p1",
+              "pickupToImport": 266965,
+              "postToLocalReady": 70550554,
+              "publicationToPickup": 181371,
+              "receiveToPost": 2102240,
+              "successfulWaitToPublication": 67779
+            },
+            {
+              "localReadyToSuccessfulWait": 82370,
+              "offerId": "glm-load-279348-b6-p2",
+              "pickupToImport": 250623,
+              "postToLocalReady": 70764687,
+              "publicationToPickup": 141492,
+              "receiveToPost": 2088017,
+              "successfulWaitToPublication": 65084
+            },
+            {
+              "localReadyToSuccessfulWait": 79704,
+              "offerId": "glm-load-279348-b6-p3",
+              "pickupToImport": 255650,
+              "postToLocalReady": 70524379,
+              "publicationToPickup": 148390,
+              "receiveToPost": 2154037,
+              "successfulWaitToPublication": 65825
+            }
+          ],
+          "receiveStageOffers": 4,
+          "receiveToPostP90Ns": 2224379,
+          "schedulerPickupToImportP90Ns": 266965
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "focalClientFirstContentNs": 250304956,
+      "focalLeanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 71798935,
+          "decodeReceiveToImportP90Ns": 73117169,
+          "engineResultToRpcYieldP90Ns": 549255,
+          "joinedOffers": 1,
+          "localCompletionToPublicationP90Ns": 67334,
+          "localReadyStageOffers": 1,
+          "localReadyToSuccessfulWaitP90Ns": 84167,
+          "postToLocalCompletionP90Ns": 70409693,
+          "postToLocalReadyP90Ns": 70325526,
+          "prefillResultToHandoffP90Ns": 620153,
+          "publicationToSchedulerPickupP90Ns": 150751,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 84167,
+              "offerId": "glm-load-279348-b6-p0",
+              "pickupToImport": 265012,
+              "postToLocalReady": 70325526,
+              "publicationToPickup": 150751,
+              "receiveToPost": 2224379,
+              "successfulWaitToPublication": 67334
+            }
+          ],
+          "receiveStageOffers": 1,
+          "receiveToPostP90Ns": 2224379,
+          "schedulerPickupToImportP90Ns": 265012
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    },
+    {
+      "mode": "burst",
+      "clientFirstContentNs": {
+        "p50Ns": 494142311,
+        "p90Ns": 494587232,
+        "p99Ns": 494587232
+      },
+      "offeredRequests": 4,
+      "httpLoadConfirmed": true,
+      "leanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 76678401,
+          "decodeReceiveToImportP90Ns": 214958071,
+          "engineResultToRpcYieldP90Ns": 499041,
+          "joinedOffers": 4,
+          "localCompletionToPublicationP90Ns": 96501,
+          "localReadyStageOffers": 4,
+          "localReadyToSuccessfulWaitP90Ns": 120862,
+          "postToLocalCompletionP90Ns": 73394967,
+          "postToLocalReadyP90Ns": 73274494,
+          "prefillResultToHandoffP90Ns": 1147185,
+          "publicationToSchedulerPickupP90Ns": 304688,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 78251,
+              "offerId": "glm-load-279348-b7-p2",
+              "pickupToImport": 267493,
+              "postToLocalReady": 71172013,
+              "publicationToPickup": 304688,
+              "receiveToPost": 2504540,
+              "successfulWaitToPublication": 62963
+            },
+            {
+              "localReadyToSuccessfulWait": 120862,
+              "offerId": "glm-load-279348-b7-p3",
+              "pickupToImport": 318475,
+              "postToLocalReady": 71769130,
+              "publicationToPickup": 182871,
+              "receiveToPost": 142474806,
+              "successfulWaitToPublication": 91927
+            },
+            {
+              "localReadyToSuccessfulWait": 79842,
+              "offerId": "glm-load-279348-b7-p0",
+              "pickupToImport": 338854,
+              "postToLocalReady": 71642268,
+              "publicationToPickup": 181113,
+              "receiveToPost": 142374055,
+              "successfulWaitToPublication": 96501
+            },
+            {
+              "localReadyToSuccessfulWait": 120473,
+              "offerId": "glm-load-279348-b7-p1",
+              "pickupToImport": 267920,
+              "postToLocalReady": 73274494,
+              "publicationToPickup": 199519,
+              "receiveToPost": 140387094,
+              "successfulWaitToPublication": 71529
+            }
+          ],
+          "receiveStageOffers": 4,
+          "receiveToPostP90Ns": 142474806,
+          "schedulerPickupToImportP90Ns": 338854
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "focalClientFirstContentNs": 494142311,
+      "focalLeanVerdict": {
+        "details": {
+          "decodeImportToResultP90Ns": 75548217,
+          "decodeReceiveToImportP90Ns": 214712633,
+          "engineResultToRpcYieldP90Ns": 492300,
+          "joinedOffers": 1,
+          "localCompletionToPublicationP90Ns": 96501,
+          "localReadyStageOffers": 1,
+          "localReadyToSuccessfulWaitP90Ns": 79842,
+          "postToLocalCompletionP90Ns": 71722110,
+          "postToLocalReadyP90Ns": 71642268,
+          "prefillResultToHandoffP90Ns": 374429,
+          "publicationToSchedulerPickupP90Ns": 181113,
+          "receiveStageIntervalsNs": [
+            {
+              "localReadyToSuccessfulWait": 79842,
+              "offerId": "glm-load-279348-b7-p0",
+              "pickupToImport": 338854,
+              "postToLocalReady": 71642268,
+              "publicationToPickup": 181113,
+              "receiveToPost": 142374055,
+              "successfulWaitToPublication": 96501
+            }
+          ],
+          "receiveStageOffers": 1,
+          "receiveToPostP90Ns": 142374055,
+          "schedulerPickupToImportP90Ns": 338854
+        },
+        "reason": "serving_first_token_chain_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      }
+    }
+  ],
+  "scope": "Warmed GLM-5.3 receive-stage timing at two client concurrency levels on one Rubin tray",
+  "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
+  "inputManifestSha256": "c5d7214b3138df4174d341f9cc369185843a9199cf2bea34e702988fd75b0df2",
+  "slurmState": "COMPLETED",
+  "slurmExitCode": "0:0",
+  "account": "coreai_mlperf_inference",
+  "partition": "backfill",
+  "node": "rhea0164",
+  "elapsed": "00:06:39"
+}

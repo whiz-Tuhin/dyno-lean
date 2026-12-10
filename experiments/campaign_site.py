@@ -1668,9 +1668,12 @@ def snapshot(state: Path) -> dict:
             result = read(path)
             joined = sum(block["leanVerdict"]["details"].get("joinedOffers", 0) for block in result["blocks"])
             total = sum(block["offeredRequests"] for block in result["blocks"])
-            label = f"{result['status']} · Lean joined {joined}/{total} first-token paths"
+            status = "timing checked" if result["status"] == "timing_checked" else result["status"]
+            label = f"{status} · Lean joined {joined}/{total} first-token paths"
             if not result["exactCompletionParity"]:
-                label += " · completion parity failed"
+                parity_label = ("some background completions differed" if result.get("focalCompletionParity")
+                                else "completion parity failed")
+                label += f" · {parity_label}"
             if name == GLM_RUBIN_HANDOFF_STAGES:
                 complete = sum(block["leanVerdict"]["details"].get("receiveStageOffers", 0) for block in result["blocks"])
                 label += f" · {complete}/{total} complete receive-stage traces"
@@ -1679,7 +1682,14 @@ def snapshot(state: Path) -> dict:
                     label += f" · {ready}/{total} observed before rank consensus"
                 if result.get("focalCompletionParity"):
                     label += " · focal output matched"
-            if joined == total and all(block["httpLoadConfirmed"] for block in result["blocks"]):
+                if result["status"] == "timing_checked" and tracker.get("requireLocalReady"):
+                    for mode in ("serial", "burst"):
+                        rows = [row for block in result["blocks"] if block["mode"] == mode
+                                for row in block["leanVerdict"]["details"]["receiveStageIntervalsNs"]]
+                        posting = median(row["receiveToPost"] for row in rows) / 1e6
+                        ready = median(row["postToLocalReady"] for row in rows) / 1e6
+                        label += f" · {mode} median {posting:.1f} ms before posting, {ready:.1f} ms from posting to observed readiness"
+            elif joined == total and all(block["httpLoadConfirmed"] for block in result["blocks"]):
                 for mode in ("serial", "burst"):
                     p90s = [b["leanVerdict"]["details"]["decodeReceiveToImportP90Ns"] / 1e6
                              for b in result["blocks"] if b["mode"] == mode]
