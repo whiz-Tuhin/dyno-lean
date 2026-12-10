@@ -59,6 +59,12 @@ def pending(scheduler, request, external_tokens):
     if type(selected).__name__ != "NixlPullConnector" or not selected.engine_id:
         return
     trace.update(decodeEngine=digest(selected.engine_id), pendingNs=monotonic_ns(), externalTokens=external_tokens)
+    # A pull starting inside a scheduler turn cannot join that turn. Retain
+    # every complete turn from the next one, before the report is visible.
+    trace["firstPendingTurnSeq"] = getattr(scheduler, "dyno_lean_turn_seq", 0) + 1
+    if not hasattr(scheduler, "dyno_lean_pending_pulls"):
+        scheduler.dyno_lean_pending_pulls = {}
+    scheduler.dyno_lean_pending_pulls[request.request_id] = request
 
 
 def reported(scheduler, request, output):
@@ -70,25 +76,22 @@ def reported(scheduler, request, output):
     elif "pendingNs" in trace and "readyNs" not in trace and not request.num_preemptions:
         trace["readyNs"] = monotonic_ns()
         trace["firstObservedTurnSeq"] = getattr(scheduler, "dyno_lean_turn_seq", 0) + 1
-        if not hasattr(scheduler, "dyno_lean_ready"):
-            scheduler.dyno_lean_ready = {}
-        scheduler.dyno_lean_ready[request.request_id] = request
 
 
 def open_turn(scheduler):
-    ready = getattr(scheduler, "dyno_lean_ready", None)
-    if not ready or not (clock := clock_domain()):
+    pulls = getattr(scheduler, "dyno_lean_pending_pulls", None)
+    if not pulls:
         return None
-    for attempt, request in list(ready.items()):
+    for attempt, request in list(pulls.items()):
         if (scheduler.requests.get(attempt) is not request or not getattr(request, "dyno_lean_decode_handoff", None)
                 or request.num_preemptions):
-            ready.pop(attempt)
-    if not ready:
-        return None
-    engines = {request.dyno_lean_decode_handoff["decodeEngine"] for request in ready.values()}
-    if len(engines) != 1:
+            pulls.pop(attempt)
+    if not pulls:
         return None
     scheduler.dyno_lean_turn_seq = getattr(scheduler, "dyno_lean_turn_seq", 0) + 1
+    engines = {request.dyno_lean_decode_handoff["decodeEngine"] for request in pulls.values()}
+    if len(engines) != 1 or not (clock := clock_domain()):
+        return None
     engine, = engines
     return {"seq": scheduler.dyno_lean_turn_seq, "openedNs": monotonic_ns(),
             "decodeEngine": engine, "clock": clock, "schedulerPid": os.getpid()}
@@ -109,8 +112,9 @@ def close_turn(scheduler, turn, output, tokens_left, inputs_left, pages_used, pr
 
 def admitted(scheduler, request, turn, work_tokens, draft_slots, context_pages):
     trace = getattr(request, "dyno_lean_decode_handoff", None)
-    if waiting := getattr(scheduler, "dyno_lean_ready", None):
-        waiting.pop(request.request_id, None)
+    pulls = getattr(scheduler, "dyno_lean_pending_pulls", None)
+    if pulls and pulls.get(request.request_id) is request:
+        pulls.pop(request.request_id)
     if trace and "readyNs" in trace and "admittedNs" not in trace and not request.num_preemptions:
         trace["admittedNs"] = monotonic_ns()
         if turn and turn["decodeEngine"] == trace["decodeEngine"]:

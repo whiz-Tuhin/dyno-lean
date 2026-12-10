@@ -16,12 +16,30 @@ def group(value):
     return tuple(value[key] for key in IDENTITY)
 
 
-def stock_admission(row):
+def stock_admission(row, before_report=False):
     handoff = (row.get("native") or {}).get("decodeHandoff")
     if not handoff or len(handoff["workers"]) != 8 or not handoff.get("stockTurn"):
         return None
-    return {**handoff["stockTurn"], "firstObservedTurnSeq": handoff.get("firstObservedTurnSeq"),
-            **{key: handoff[key] for key in ("decodeEngine", "clock", "readyNs", "admittedNs", "firstResultNs")}}
+    stock = {**handoff["stockTurn"], "firstObservedTurnSeq": handoff.get("firstObservedTurnSeq"),
+             **{key: handoff[key] for key in ("decodeEngine", "clock", "readyNs", "admittedNs", "firstResultNs")}}
+    if before_report:
+        first = handoff.get("firstPendingTurnSeq")
+        if first is None or stock["firstObservedTurnSeq"] is None:
+            return None
+        stock["pendingPull"] = {"firstTurn": first, "handoff": handoff}
+    return stock
+
+
+def readiness(stock):
+    reported = stock["readyNs"]
+    pull = stock.get("pendingPull")
+    if not pull:
+        return stock.get("firstObservedTurnSeq"), reported, reported, reported, None
+    handoff = pull["handoff"]
+    local = [rank["returnedNs"] for rank in handoff["workers"] if rank["clock"] == handoff["clock"]]
+    earliest = max([handoff["pendingNs"], *local])
+    latest = earliest if len(local) == len(handoff["workers"]) else reported
+    return pull["firstTurn"], handoff["pendingNs"], earliest, latest, reported
 
 
 def earlier_turn(turns, openings, active, consumed, stock, needed):
@@ -29,13 +47,15 @@ def earlier_turn(turns, openings, active, consumed, stock, needed):
     if (not original or not original["hasStockForward"]
             or not original["openedNs"] <= stock["admittedNs"] <= original["sealedNs"] <= stock["firstResultNs"]):
         return None
-    first_index = bisect_left(openings, (stock["readyNs"], 0))
+    first, _, _, latest, report = readiness(stock)
+    first_index = bisect_left(openings, (latest, 0))
     for index in range(first_index, len(openings)):
         _, seq = openings[index]
         turn = turns[seq]
-        if seq < (stock.get("firstObservedTurnSeq") or 0):
+        if seq < (first or 0):
             continue
-        if seq >= stock["seq"] or original["sealedNs"] - turn["sealedNs"] < needed:
+        if seq >= stock["seq"] or (report is not None and turn["openedNs"] >= report
+                                  or original["sealedNs"] - turn["sealedNs"] < needed):
             break
         tokens, inputs, pages = consumed[seq]
         if (not turn["hasStockForward"] or tokens + stock["tokens"] > turn["tokensLeft"]
@@ -78,10 +98,10 @@ def propose(offers, turns):
 
 
 def crossing_turns(turns, stock, needed):
-    first = stock.get("firstObservedTurnSeq")
+    first, coverage_start, earliest, _, report = readiness(stock)
     start, last = turns.get(first), turns.get(stock["seq"])
     if (not first or first > stock["seq"] or not start or not last or not last["hasStockForward"]
-            or stock["readyNs"] > start["openedNs"]
+            or coverage_start > start["openedNs"]
             or not last["openedNs"] <= stock["admittedNs"] <= last["sealedNs"] <= stock["firstResultNs"]):
         return None
     candidates = []
@@ -92,7 +112,8 @@ def crossing_turns(turns, stock, needed):
         if not turn or turn["sealedNs"] > next_open:
             return None
         available = available and turn["unpausedNoPreemption"] and turn["activeLeft"] > 0
-        if (available and turn["hasStockForward"] and last["sealedNs"] - turn["sealedNs"] >= needed
+        if (available and turn["hasStockForward"] and earliest <= turn["openedNs"]
+                and (report is None or turn["openedNs"] < report) and last["sealedNs"] - turn["sealedNs"] >= needed
                 and turn["tokensLeft"] > 0 and turn["inputsLeft"] > 0):
             candidates.append((*group(stock), seq))
         next_open = turn["openedNs"]
@@ -157,11 +178,11 @@ def maximum_crossing_cut(offers, turns):
             "matching": [{"offerId": offer, "earlierSeq": turn[-1]} for offer, turn in sorted(matching.items())]}
 
 
-def check_capacity(rows, turns, lean):
+def check_capacity(rows, turns, lean, *, before_report=False):
     if not turns or any(row.get("frontendTtftNs") is None for row in rows):
         return {"status": "inconclusive", "recordedTurns": len(turns), "offers": len(rows),
                 "reason": "missing decode turns" if not turns else "missing original frontend first-token timings"}
-    offers = [{"offerId": row["offerId"], "frontendTtftNs": row["frontendTtftNs"], "stock": stock_admission(row)}
+    offers = [{"offerId": row["offerId"], "frontendTtftNs": row["frontendTtftNs"], "stock": stock_admission(row, before_report)}
               for row in rows]
     claims = propose(offers, turns)
     artifact = {"schemaVersion": 1, "kind": "kimi-decode-capacity", "offers": offers, "turns": turns, "claims": claims,
@@ -172,7 +193,8 @@ def check_capacity(rows, turns, lean):
     if replay["additionalCrossings"] > maximum:
         raise ValueError("the checked placement exceeded the relaxed crossing bound")
     below_target = maximum < replay["crossingsNeeded"]
-    return {"scope": "Greedy placement checked against the recorded stock scheduler budgets",
+    return {"scope": ("Placement before stock report with all-rank return bounds and recorded scheduler budgets"
+                      if before_report else "Greedy placement checked against the recorded stock scheduler budgets"),
             "earlyAdmissionAloneMissesTargetInModel": below_target,
             "matchedStockAdmissions": sum(offer["stock"] is not None for offer in offers),
             "leanInputSha256": sha256(json_bytes(artifact)), "leanVerdict": verdict}

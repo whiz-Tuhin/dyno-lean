@@ -15,7 +15,7 @@ from .check_glm_pair_witness import LEAN
 from .kimi_agentx_decode_join import decode_handoffs
 from .qualify_kimi_decode_handoff import hooks
 from .replay_kimi_decode_capacity import COMMAND, check_capacity, maximum_crossing_cut, propose
-from .stage_kimi_decode_handoff import SCHEDULER, stage
+from .stage_kimi_decode_handoff import PROBE, SCHEDULER, stage
 
 
 def staged_turns(path):
@@ -27,33 +27,49 @@ def staged_turns(path):
     return tuple(compile(ast.Module(body=[node], type_ignores=[]), str(path), "exec") for node in (setup, seal))
 
 
-def capture(path):
+def capture(path, *, report=90, early_slots=1, last_rank_at=88, foreign_rank=False, omit_early=False):
     setup, seal = staged_turns(path)
     scheduler_hooks = hooks(path)
-    engine = handoff.digest("engine")
     names = ("A", "B")
     requests = {name: Record(request_id=name, num_preemptions=0, status="running", dyno_lean_decode_handoff={
-        "requestId": name, "decodeEngine": engine, "pendingNs": 80, "externalTokens": 63,
+        "requestId": name,
         "prefillAttempt": handoff.digest("prefill-" + name), "prefillEngine": handoff.digest("prefill-engine"),
     }) for name in names}
+    child = type("NixlPullConnector", (), {"engine_id": "engine"})()
+    connector = type("MultiConnector", (), {"_requests_to_connector": dict.fromkeys(names, 0), "_connectors": (child,)})()
     scheduler = Record(requests=requests, max_num_active_reqs=4, max_num_running_reqs=5, max_prefill_context_pages=1,
                        running=[object(), object(), object()], num_waiting_for_streaming_input=0,
-                       _pause_state=Record(name="UNPAUSED"))
+                       _pause_state=Record(name="UNPAUSED"), connector=connector)
     environment = {"handoff": handoff, "self": scheduler, "kv_connector_output": Record(failed_recving=()),
                    "scheduler_output": Record(total_num_scheduled_tokens=17), "token_budget": 5, "input_budget": 7,
                    "prefill_context_pages": 0, "preempted_reqs": (), "num_new_tokens": 5, "draft_slots": 2,
-                   "context_pages": 1, "new_token_ids": [9], "output_is_stale": False,
+                   "context_pages": 1, "new_token_ids": [9], "output_is_stale": False, "num_external_computed_tokens": 63,
                    "RequestStatus": Record(FINISHED_ERROR="failed")}
     logs = []
-    now = 90
+    now = 80
     with (patch.object(handoff, "ENABLED", True), patch.object(handoff, "clock_domain", return_value="a" * 64),
           patch.object(handoff.os, "getpid", return_value=7), patch.object(handoff, "monotonic_ns", lambda: now),
           patch.object(handoff.LOGGER, "info", side_effect=lambda _, marker, body: logs.append(marker + body))):
         for request in requests.values():
-            exec(scheduler_hooks["reported"], {**environment, "req": request})
+            exec(scheduler_hooks["pending"], {**environment, "request": request})
+        for rank in range(8):
+            now = last_rank_at if rank == 7 else 88
+            worker = Record(engine_id="engine", world_size=8, dcp_size=8, pcp_size=1, pp_size=1, tp_rank=rank, dcp_rank=rank)
+            with (patch.object(handoff, "clock_domain", return_value=("b" if foreign_rank and rank == 7 else "a") * 64),
+                  patch.object(handoff.os, "getpid", return_value=rank + 20)):
+                handoff.worker_returns(worker, [(name, "prefill-engine", "prefill-" + name) for name in names])
         for seq in range(1, 5):
+            if seq == (1 if report < 100 else 2):
+                now = report
+                for request in requests.values():
+                    exec(scheduler_hooks["reported"], {**environment, "req": request})
             now = seq * 100
-            exec(setup, environment)
+            scheduler.running = [object()] * (4 - early_slots if seq == 1 else 3)
+            if omit_early and seq == 1:
+                with patch.object(handoff, "clock_domain", return_value=None):
+                    exec(setup, environment)
+            else:
+                exec(setup, environment)
             if seq >= 3:
                 name = names[seq - 3]
                 now += 5
@@ -73,11 +89,44 @@ def capture(path):
     return handoffs, turns
 
 
+def check_before_report(path, lean):
+    def run(early_slots=1, rank_at=90, foreign=False, omit_early=False):
+        handoffs, turns = capture(path, report=150, early_slots=early_slots,
+                                  last_rank_at=rank_at, foreign_rank=foreign, omit_early=omit_early)
+        if [turn["seq"] for turn in turns] != ([2, 3, 4] if omit_early else [1, 2, 3, 4]):
+            raise ValueError("the native observer did not retain coverage starting with the pending pull")
+        rows = [{"offerId": f"stock-{i}", "frontendTtftNs": 500 + i} for i in range(8)]
+        rows += [{"offerId": name, "frontendTtftNs": ttft, "native": {"decodeHandoff": handoffs[name]}}
+                 for name, ttft in (("A", 1000), ("B", 980))]
+        verdict = check_capacity(rows, turns, lean, before_report=True)["leanVerdict"]["details"]["replay"]
+        return verdict, rows, turns
+
+    spare, rows, turns = run()
+    delayed_report = check_capacity(rows, turns, lean)["leanVerdict"]["details"]["replay"]
+    full, _, _ = run(early_slots=0)
+    late, _, _ = run(rank_at=120)
+    split, _, _ = run(rank_at=3_500, foreign=True)
+    omitted, _, _ = run(omit_early=True)
+    if tuple(x["additionalCrossings"] for x in (spare, delayed_report, full, late, split, omitted)) != (1, 1, 0, 0, 0, 0):
+        raise ValueError("the same stock trace did not distinguish before- and after-report capacity")
+    if (spare["recordedTurns"] != 4 or spare["offers"] != 10 or spare["crossingsNeeded"] != 1
+            or (spare["projectedP90Ns"], delayed_report["projectedP90Ns"]) != (680, 780)
+            or spare["crossingUpperBound"]["maxAdditionalCrossings"] != 1
+            or full["crossingUpperBound"]["maxAdditionalCrossings"] != 0
+            or late["crossingUpperBound"]["maxAdditionalCrossings"] != 0
+            or split["crossingUpperBound"]["maxAdditionalCrossings"] != 1
+            or omitted["crossingUpperBound"]["unscoredLateOffersGranted"] != 2):
+        raise ValueError("Lean credited missing readiness or used it to rule out a possible admission")
+    return {"spareSlot": spare, "afterReportControl": delayed_report, "fullBatch": full, "lateRank": late,
+            "splitClock": split, "missingTurn": omitted}
+
+
 def qualify(source, lean):
     with TemporaryDirectory(prefix="kimi-decode-capacity-") as directory:
         overlay = Path(directory) / "overlay"
         manifest = stage(source, overlay)
         handoffs, turns = capture(overlay / SCHEDULER)
+        before_report = check_before_report(overlay / SCHEDULER, lean)
     if len(turns) != 4 or len(handoffs) != 2 or [t["activeLeft"] for t in turns] != [1, 1, 1, 1]:
         raise ValueError("the staged hooks did not capture the stock scheduling sequence and its budgets")
     offers = [{"offerId": name, "frontendTtftNs": ttft,
@@ -164,13 +213,14 @@ def qualify(source, lean):
                     "relaxedPlacementCrossings": 0, "maxAdditionalCrossings": 2}:
         raise ValueError("missing turn coverage was used to rule out a possible crossing")
     return {"schemaVersion": 1, "kind": "kimi-agentx-decode-capacity-fixture", "engineRevision": manifest["engineRevision"],
+            "decodeObserverSha256": {path: manifest["overlaySha256"][path] for path in (PROBE, SCHEDULER)},
             "scope": "Pinned scheduler hooks with scripted stock batches and NIXL readiness",
             "singleSlotReplay": single, "twoSlotReplay": both,
             "overlappingActiveSlotAndSharedBudgetsRejected": True,
             "missingTurnPauseAndDuplicateOfferRejected": True, "partialRanksWithheld": True,
             "sharedTurnUpperBound": bound, "alternatePlacementUpperBound": augmented,
             "missingTurnUpperBound": uncovered, "invalidCutAndOverbookedMatchingRejected": True,
-            "variablePaddingPreservedInUpperBound": True}
+            "variablePaddingPreservedInUpperBound": True, "beforeReport": before_report}
 
 
 if __name__ == "__main__":

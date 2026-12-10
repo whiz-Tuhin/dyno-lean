@@ -486,7 +486,7 @@ structure DecodeHandoff where
   workers : List DecodeNixlReturn
   deriving FromJson
 
-private def DecodeHandoff.valid (d : DecodeHandoff) (prefillAttempt : String) (ttft : Option Nat) : Bool :=
+def DecodeHandoff.valid (d : DecodeHandoff) (prefillAttempt : String) (ttft : Option Nat) : Bool :=
   [d.prefillAttempt, d.prefillEngine, d.decodeAttempt, d.decodeEngine, d.clock].all RouteCalibration.isDigest &&
     d.prefillAttempt == prefillAttempt && d.prefillEngine != d.decodeEngine && 0 < d.externalTokens &&
     d.pendingNs ≤ d.readyNs && d.readyNs ≤ d.admittedNs && d.admittedNs ≤ d.firstResultNs &&

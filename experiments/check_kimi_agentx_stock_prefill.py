@@ -280,6 +280,8 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
     verdict = check(lean, artifact, ("accepted", "inconclusive"), command="check-prefill-reuse-shadow")
     capacity = ({"decodeCapacity": check_capacity(artifact["offers"], turn_rows, lean)}
                 if plan.get("decodeCapacity") is True else {})
+    if plan.get("decodeBeforeReport") is True:
+        capacity["decodeBeforeReport"] = check_capacity(artifact["offers"], turn_rows, lean, before_report=True)
     pressure = ({"storePressure": pressure_evidence(native, complete, layout, lean)}
                 if plan.get("storePressure") is True else {})
     return {"kind": KIND + "-check", "schemaVersion": 1, "jobId": job, "phaseOriginsUnixNs": origins, **capacity, **pressure,

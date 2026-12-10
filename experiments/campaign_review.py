@@ -108,8 +108,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("kimi-agentx-archived-decode-ceiling", "kimi-agentx-observer-bracket-fixture",
-                "kimi-agentx-decode-capacity-fixture", "kimi-agentx-decode-handoff-fixture",
+    "serving": ("kimi-agentx-decode-capacity-fixture", "kimi-agentx-archived-decode-ceiling",
+                "kimi-agentx-observer-bracket-fixture", "kimi-agentx-decode-handoff-fixture",
                 "kimi-agentx-causal-reports-fixture", "kimi-agentx-prefix-forward-fixture",
                 "glm-c640-rank-tape-scale", "glm-c640-rank-timing-qualification", "glm-c640-pool-control-screen", "glm-c640-pool-read-tail-screen",
                 "glm-c640-host-bracket-launch-qualification", "glm-c640-gather-owner-qualification",
@@ -989,7 +989,8 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], singleSlotReplay=record["singleSlotReplay"], twoSlotReplay=record["twoSlotReplay"],
                        overlappingActiveSlotAndSharedBudgetsRejected=record["overlappingActiveSlotAndSharedBudgetsRejected"],
                        **{key: record[key] for key in ("sharedTurnUpperBound", "alternatePlacementUpperBound", "missingTurnUpperBound",
-                                                       "variablePaddingPreservedInUpperBound") if key in record})
+                                                       "variablePaddingPreservedInUpperBound", "beforeReport",
+                                                       "beforeReportLaunch") if key in record})
     if record.get("kind") == "kimi-agentx-observer-bracket-fixture":
         summary.update({key: record[key] for key in ("scope", "matchedRepeatsAccepted", "differentRepeatedOutputOrderWithheld",
                                                     "changedFinishReasonWithheld", "offerTimingDriftWithheld",

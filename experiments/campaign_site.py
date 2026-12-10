@@ -2371,6 +2371,16 @@ def snapshot(state: Path) -> dict:
                                 "status": ("Two contenders and one spare turn bound to one crossing · alternate placement "
                                            "can recover both · missing turns receive optimistic credit"),
                                 **recorded_receipt(capacity_receipt)})
+    before_report = capacity.get("beforeReport", {})
+    decode_launch = capacity.get("beforeReportLaunch", {})
+    if (decode_launch.get("decodeBeforeReport") and decode_launch.get("localSlurmDryRunPassed")
+            and before_report.get("spareSlot", {}).get("additionalCrossings") == 1
+            and before_report.get("fullBatch", {}).get("additionalCrossings") == 0):
+        hardware_checks.append({"title": "Kimi AgentX decode capacity before the KV completion report",
+                                "state": "STAGED", "collection": "C56 ten-offer CPU replay and local Slurm dry run",
+                                "status": ("Earlier batch recovered · one crossing with a spare slot · zero with a full batch · "
+                                           f"{decode_launch['allocatedGpus']} GB300 GPUs per arm · live measurement pending"),
+                                **recorded_receipt(capacity_receipt)})
     bracket_receipt = "kimi-agentx-observer-bracket-fixture.json"
     bracket = read(campaign_dashboard.RESULTS / bracket_receipt)
     if (bracket.get("matchedRepeatsAccepted") and bracket.get("differentRepeatedOutputOrderWithheld")

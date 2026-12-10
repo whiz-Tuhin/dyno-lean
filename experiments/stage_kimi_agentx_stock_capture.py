@@ -179,6 +179,8 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_DECODE_OVERLAY"):
             (folder / f"{name}.yaml").write_text(recipe)
     diagnostics = {key: bool(overlay.get(key)) for key in ("promptEndForward", "promptEndFixedDrafts")}
     diagnostics.update(decodeHandoff=standard, decodeCapacity=standard, decodeCapacityCoverage=standard)
+    if standard:
+        diagnostics["decodeBeforeReport"] = True
     if store_pressure:
         diagnostics["storePressure"] = True
     if lookup_service:

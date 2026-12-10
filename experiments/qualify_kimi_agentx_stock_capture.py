@@ -300,6 +300,11 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         observer = packet / "decode-overlay/vllm/v1/dyno_lean_kimi_decode_handoff.py"
         if b'"firstObservedTurnSeq"' not in observer.read_bytes():
             raise ValueError("the staged decode observer cannot check the first turn after readiness")
+    before_report = bool(manifest.get("decodeBeforeReport"))
+    if before_report != bool(plan.get("decodeBeforeReport")) or (before_report and not capacity_coverage):
+        raise ValueError("decode capture before the report differs from the sealed plan")
+    if before_report and b'"firstPendingTurnSeq"' not in observer.read_bytes():
+        raise ValueError("the staged decode observer cannot check turns before the report")
     store_pressure = bool(manifest.get("storePressure"))
     lookup_service = bool(manifest.get("lookupService"))
     lookup_capacity = bool(manifest.get("lookupCapacity"))
@@ -355,6 +360,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "decodeHandoff": decode_handoff,
         "decodeCapacity": decode_capacity,
         "decodeCapacityCoverage": capacity_coverage,
+        "decodeBeforeReport": before_report,
         "outputParityEnabledInAllArms": output_parity,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,

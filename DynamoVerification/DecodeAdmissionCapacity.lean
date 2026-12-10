@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import DynamoVerification.PrefillReuseShadow
 import DynamoVerification.RouteCalibration
 
 namespace DynamoVerification.DecodeAdmissionCapacity
@@ -20,6 +21,11 @@ structure Turn where
   unpausedNoPreemption : Bool
   deriving FromJson
 
+structure PendingPull where
+  firstTurn : Nat
+  handoff : PrefillReuseShadow.DecodeHandoff
+  deriving FromJson
+
 structure StockAdmission where
   decodeEngine : String
   clock : String
@@ -32,6 +38,7 @@ structure StockAdmission where
   inputs : Nat
   pages : Nat
   firstObservedTurnSeq : Option Nat
+  pendingPull : Option PendingPull
   deriving FromJson
 
 structure Offer where
@@ -71,11 +78,35 @@ private def Turn.valid (t : Turn) : Bool :=
   RouteCalibration.isDigest t.decodeEngine && RouteCalibration.isDigest t.clock &&
     0 < t.schedulerPid && 0 < t.seq && t.openedNs ≤ t.sealedNs
 
+private def StockAdmission.validPull (s : StockAdmission) (ttft : Nat) (p : PendingPull) : Bool :=
+  let handoff := p.handoff
+  0 < p.firstTurn && s.firstObservedTurnSeq.any (fun first => p.firstTurn ≤ first && first ≤ s.seq) &&
+    handoff.workers.length == 8 && handoff.valid handoff.prefillAttempt (some ttft) &&
+    handoff.decodeEngine == s.decodeEngine && handoff.clock == s.clock && handoff.readyNs == s.readyNs &&
+    handoff.admittedNs == s.admittedNs && handoff.firstResultNs == s.firstResultNs
+
+private def PendingPull.earliestReturn (p : PendingPull) : Nat :=
+  p.handoff.workers.foldl (fun latest rank =>
+    if rank.clock == p.handoff.clock then max latest rank.returnedNs else latest) p.handoff.pendingNs
+
+private def PendingPull.latestReturn (p : PendingPull) : Nat :=
+  if p.handoff.workers.all (·.clock == p.handoff.clock) then p.earliestReturn else p.handoff.readyNs
+
+private def StockAdmission.firstTurn (s : StockAdmission) : Option Nat :=
+  s.pendingPull.map (·.firstTurn) <|> s.firstObservedTurnSeq
+
+private def StockAdmission.coverageStartsNs (s : StockAdmission) : Nat :=
+  (s.pendingPull.map (·.handoff.pendingNs)).getD s.readyNs
+
+private def StockAdmission.earlyEnough (s : StockAdmission) (opened : Nat) : Bool :=
+  s.pendingPull.all (fun _ => opened < s.readyNs)
+
 private def Offer.valid (o : Offer) : Bool :=
   !o.offerId.isEmpty && 0 < o.frontendTtftNs && o.stock.all (fun s =>
     RouteCalibration.isDigest s.decodeEngine && RouteCalibration.isDigest s.clock &&
     0 < s.schedulerPid && 0 < s.seq && 0 < s.tokens && s.tokens ≤ s.inputs &&
-    s.readyNs ≤ s.admittedNs && s.admittedNs ≤ s.firstResultNs && s.firstResultNs - s.readyNs ≤ o.frontendTtftNs)
+    s.readyNs ≤ s.admittedNs && s.admittedNs ≤ s.firstResultNs && s.firstResultNs - s.readyNs ≤ o.frontendTtftNs &&
+    s.pendingPull.all (s.validPull o.frontendTtftNs))
 
 private structure Use where
   active : Nat := 0
@@ -89,10 +120,12 @@ private def Use.fits (u : Use) (t : Turn) : Bool :=
 
 private def reserve (turns : Std.HashMap TurnKey Turn) (uses : Std.HashMap TurnKey Use)
     (s : StockAdmission) (seq : Nat) : Option (Std.HashMap TurnKey Use × Nat) := do
-  if !(0 < seq && seq < s.seq && s.firstObservedTurnSeq.all (· ≤ seq)) then none else
+  if !(0 < seq && seq < s.seq && s.firstTurn.all (· ≤ seq)) then none else
     let earlier ← turns[s.keyAt seq]?
     let original ← turns[s.keyAt s.seq]?
-    if !(earlier.hasStockForward && s.readyNs ≤ earlier.openedNs && earlier.sealedNs < original.sealedNs &&
+    let knownReady := (s.pendingPull.map (·.latestReturn)).getD s.readyNs
+    if !(earlier.hasStockForward && knownReady ≤ earlier.openedNs && s.earlyEnough earlier.openedNs &&
+        earlier.sealedNs < original.sealedNs &&
         original.hasStockForward && original.openedNs ≤ s.admittedNs && s.admittedNs ≤ original.sealedNs &&
         original.sealedNs ≤ s.firstResultNs) then none else
       let mut uses := uses
@@ -118,11 +151,12 @@ private def p90 (values : List Nat) : Option Nat :=
 it one crossing. A closed hold interval must preserve each individual stock turn. -/
 private def crossingTurns (byTurn : Std.HashMap TurnKey Turn) (s : StockAdmission) (needed : Nat) :
     Option (List Nat) := do
-  let first ← s.firstObservedTurnSeq
+  let first ← s.firstTurn
   let start ← byTurn[s.keyAt first]?
   let stock ← byTurn[s.keyAt s.seq]?
-  if !(0 < first && first ≤ s.seq && s.readyNs ≤ start.openedNs && stock.hasStockForward &&
+  if !(0 < first && first ≤ s.seq && s.coverageStartsNs ≤ start.openedNs && stock.hasStockForward &&
       stock.openedNs ≤ s.admittedNs && s.admittedNs ≤ stock.sealedNs && stock.sealedNs ≤ s.firstResultNs) then none else
+    let possibleReady := (s.pendingPull.map (·.earliestReturn)).getD s.readyNs
     let mut available := true
     let mut candidates := []
     let mut next := stock
@@ -133,7 +167,8 @@ private def crossingTurns (byTurn : Std.HashMap TurnKey Turn) (s : StockAdmissio
       available := available && turn.unpausedNoPreemption && 0 < turn.activeLeft
       -- Every new first forward needs at least one token and one input. Its
       -- actual padding and page cost can change when it moves to another batch.
-      if available && turn.hasStockForward && needed ≤ stock.sealedNs - turn.sealedNs &&
+      if available && turn.hasStockForward && possibleReady ≤ turn.openedNs && s.earlyEnough turn.openedNs &&
+          needed ≤ stock.sealedNs - turn.sealedNs &&
           0 < turn.tokensLeft && 0 < turn.inputsLeft then
         candidates := seq :: candidates
       next := turn
