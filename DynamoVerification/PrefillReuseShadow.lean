@@ -80,6 +80,46 @@ theorem StoreLookupTiming.elapsedBreakdown (lookup : StoreLookupTiming) (created
   obtain ⟨⟨⟨⟨⟨_, queue⟩, operation⟩, observation⟩, consume⟩, _⟩ := checked
   omega
 
+structure PendingGateSample where
+  observedNs : Nat
+  reason : String
+  activeCount : Nat
+  activeLimit : Nat
+  tokenBudget : Int
+  inputBudget : Int
+  draftSlots : Nat
+  undrainedOutput : Bool
+  priorLoadReportPending : Bool
+  loraLimit : Bool
+  deriving FromJson
+
+private def PendingGateSample.noComputeBudget (s : PendingGateSample) : Bool :=
+  s.activeLimit ≤ s.activeCount || s.tokenBudget ≤ 0 || s.inputBudget ≤ (s.draftSlots : Int)
+
+def PendingGateSample.classify (s : PendingGateSample) : String :=
+  if s.noComputeBudget then "no_compute_budget"
+  else if s.undrainedOutput then "undrained_output"
+  else if s.priorLoadReportPending then "prior_load_report_pending"
+  else if s.loraLimit then "lora_limit"
+  else "initial_gates_clear"
+
+theorem PendingGateSample.clearHasComputeBudget (s : PendingGateSample)
+    (clear : s.classify = "initial_gates_clear") :
+    s.activeCount < s.activeLimit ∧ 0 < s.tokenBudget ∧ (s.draftSlots : Int) < s.inputBudget := by
+  have budget : s.noComputeBudget = false := by
+    cases h : s.noComputeBudget
+    · rfl
+    · simp [classify, h] at clear
+  simp only [noComputeBudget, Bool.or_eq_false_iff, decide_eq_false_iff_not] at budget
+  omega
+
+private def validPendingGates (samples : List PendingGateSample) (spans : List TimingSpan) : Bool :=
+  decide (samples.map (·.reason)).Nodup &&
+  (samples.zip samples.tail).all (fun (a, b) => a.observedNs ≤ b.observedNs) &&
+  samples.all (fun s =>
+    s.reason == s.classify && spans.any (fun span =>
+      span.kind == "remotePending" && span.startNs ≤ s.observedNs && s.observedNs ≤ span.endNs))
+
 structure StageTiming where
   createdNs : Nat
   enqueuedNs : Nat
@@ -87,12 +127,14 @@ structure StageTiming where
   scheduledNs : Nat
   spans : List TimingSpan
   storeLookupTiming : Option StoreLookupTiming
+  pendingGates : Option (List PendingGateSample)
   deriving FromJson
 
 def StageTiming.valid (timing : StageTiming) : Bool :=
   timing.createdNs ≤ timing.enqueuedNs && timing.enqueuedNs ≤ timing.consideredNs &&
   timing.consideredNs ≤ timing.scheduledNs && timing.spans.length ≤ 64 &&
   timing.storeLookupTiming.all (·.valid timing.createdNs timing.scheduledNs) &&
+  timing.pendingGates.all (validPendingGates · timing.spans) &&
   spansValid timing.scheduledNs timing.consideredNs timing.spans
 
 def StageTiming.totalFor (timing : StageTiming) (kind : String) : Nat :=
@@ -186,6 +228,17 @@ private def storeTimingSummary (sample : List StageTiming) : List (String × Jso
     ("returnToFirstObservedP90Ns", p90 (jobs.map fun job => job.observedNs - job.returnedNs)),
     ("firstObservedToConsumeP90Ns", p90 (jobs.map fun job => job.consumedNs - job.observedNs))])]
 
+private def pendingGatesSummary (sample : List StageTiming) : List (String × Json) :=
+  let byOffer := sample.filterMap (·.pendingGates)
+  if byOffer.isEmpty then []
+  else
+    let reasons := ["no_compute_budget", "undrained_output", "prior_load_report_pending", "lora_limit",
+      "initial_gates_clear"]
+    let coverage := [("observerOffers", toJson byOffer.length),
+      ("sampledOffers", toJson (byOffer.countP (!·.isEmpty)))]
+    [("pendingQueueGates", Json.mkObj (coverage ++ reasons.map (fun reason =>
+      (reason, toJson (byOffer.countP (fun samples => samples.any (·.reason == reason)))))))]
+
 private def timingSummary (natives : List NativeReuse) : Json :=
   let sample := natives.filterMap (·.timing)
   let stageP90 := fun (duration : StageTiming → Nat) => p90 (sample.map duration)
@@ -201,7 +254,8 @@ private def timingSummary (natives : List NativeReuse) : Json :=
     ("externalLookupP90Ns", stageP90 (·.totalFor "externalLookup")),
     ("remotePendingP90Ns", stageP90 (·.totalFor "remotePending")),
     ("otherAfterConsiderationP90Ns", stageP90 (fun t =>
-      t.scheduledNs - t.consideredNs - (t.spans.map TimingSpan.elapsedNs).sum))] ++ storeTimingSummary sample
+      t.scheduledNs - t.consideredNs - (t.spans.map TimingSpan.elapsedNs).sum))] ++
+    storeTimingSummary sample ++ pendingGatesSummary sample
 
 def summarize (rows : List Row) : List (String × Json) :=
   let routerZeros := rows.filter (fun row => row.routerSelectedTokens == some 0)

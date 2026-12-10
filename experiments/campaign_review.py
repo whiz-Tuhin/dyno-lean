@@ -81,7 +81,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm-c640-first-token-provenance", "kimi-mooncake-stage-ceiling", "kimi-store-rank-holdout",
+    "modelling": ("glm-c640-first-token-provenance", "kimi-store-exposed-wait", "kimi-prefill-queue-gates-fixture",
+                  "kimi-mooncake-stage-ceiling", "kimi-store-rank-holdout",
                   "kimi-k31-mooncake-timing-fixture",
                   "kimi-prefill-stage-timing-fixture", "kimi-prefill-stage-budget-replay",
                   "kimi-cold-prefill-idle-spill-replay", "kimi-k31-gb300-cold-prefill-replay",
@@ -99,7 +100,8 @@ AREA_PRIORITY = {
                 collect_gb300_nixl_receive.QUEUE_KIND, collect_gb300_nixl_receive.CORE_KIND, collect_gb300_nixl_receive.KIND, "gb300-trtllm",
                 "gb300-decode-readiness", "vera-rubin-scheduler-issue",
                 "gb300-sglang", "engine-replay-trtllm"),
-    "serving": ("glm-c640-arrival-replay", "glm-prefill-observer-envelope-qualification", "glm-c640-joint-host-packet", "glm-first-token-queue-vote-qualification",
+    "serving": ("kimi-prefill-queue-gates-fixture", "kimi-store-exposed-wait",
+                "glm-c640-arrival-replay", "glm-prefill-observer-envelope-qualification", "glm-c640-joint-host-packet", "glm-first-token-queue-vote-qualification",
                 "glm-c640-full-prefill-host-packet", "glm-prefill-host-scale-qualification",
                 "glm-rubin-model-token-pair", "glm-c640-first-token-sidecar-packet", "glm-openengine-trace-context", "glm-openengine-arm64", "glm-rubin-model-token-smoke", "glm-c640-frontend-arm64", "glm-c640-frontend-wire-qualification", "glm-agentx-first-content-qualification", "glm-c640-first-token", "glm-c640-prefill-attribution-qualification", "glm-c640-workspace-engagement", "glm-c640-pair-witness-qualification", "glm-c640-serving-verifier-qualification", "glm-c640-overlap-serving-qualification",
                 "glm-rubin-c504-overlap-qualification",
@@ -283,7 +285,7 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-prefill-reuse-shadow-native-fixture.json", "kimi-k31-mooncake-lookup-audit.json",
         "kimi-k31-mooncake-provenance-fixture.json", "kimi-k31-mooncake-timing-fixture.json",
         "kimi-mooncake-stage-ceiling.json",
-        "kimi-store-rank-holdout.json",
+        "kimi-store-rank-holdout.json", "kimi-store-exposed-wait.json", "kimi-prefill-queue-gates-fixture.json",
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
         "kimi-k31-ranked-native-forward-qualification.json", "kimi-k31-ranked-nixl-push-qualification.json",
         "kimi-k31-ranked-first-decode-validation.json",
@@ -765,6 +767,12 @@ def receipt_summary(path: Path) -> dict:
                        } for window in record["windows"]])
     if record.get("kind") == "kimi-store-rank-holdout":
         summary.update({key: record[key] for key in ("scope", "discoveryWindowSeconds", "heldOutWindowSeconds", "leanVerdict")})
+    if record.get("kind") == "kimi-store-exposed-wait":
+        summary.update({key: record[key] for key in ("scope", "windowsMs", "archiveLeanVerdict", "negativeControls")})
+    if record.get("kind") == "kimi-prefill-queue-gates-fixture":
+        summary.update(scope=record["scope"], engineRevision=record["manifest"]["engineRevision"],
+                       counts=record["leanVerdict"]["details"]["timingByReuse"]["cacheHit"]["pendingQueueGates"],
+                       matchedNativeOutcomes=record["matchedNativeOutcomes"], negativeControls=record["negativeControls"])
     if record.get("kind") == "dynamo-admission-expiry-cpu":
         summary.update(scope=record["measurementScope"], upstreamQueueSha=record["publicMainQueueBlobSha"],
                        upstreamUnitTests=record["upstreamUnitTests"],

@@ -1,0 +1,187 @@
+{
+  "cases": {
+    "active_limit": {
+      "log": "DYNO_LEAN_PREFILL_NATIVE {\"schemaVersion\":1,\"requestId\":\"active_limit\",\"attemptId\":\"attempt-active_limit\",\"scope\":\"fixture-kimi-prefill\",\"engineDpRank\":0,\"promptTokens\":32,\"localCachedTokens\":0,\"externalCachedTokens\":16,\"timing\":{\"createdNs\":100,\"enqueuedNs\":100,\"consideredNs\":200,\"scheduledNs\":1000,\"spans\":[{\"kind\":\"remotePending\",\"startNs\":200,\"endNs\":600}],\"pendingGates\":[{\"observedNs\":300,\"reason\":\"no_compute_budget\",\"activeCount\":4,\"activeLimit\":4,\"tokenBudget\":64,\"inputBudget\":64,\"draftSlots\":4,\"undrainedOutput\":false,\"priorLoadReportPending\":false,\"loraLimit\":false}]}}",
+      "nativeVisits": [
+        [],
+        [],
+        []
+      ]
+    },
+    "initial_gates_clear": {
+      "log": "DYNO_LEAN_PREFILL_NATIVE {\"schemaVersion\":1,\"requestId\":\"initial_gates_clear\",\"attemptId\":\"attempt-initial_gates_clear\",\"scope\":\"fixture-kimi-prefill\",\"engineDpRank\":0,\"promptTokens\":32,\"localCachedTokens\":0,\"externalCachedTokens\":16,\"timing\":{\"createdNs\":100,\"enqueuedNs\":100,\"consideredNs\":200,\"scheduledNs\":1000,\"spans\":[{\"kind\":\"remotePending\",\"startNs\":200,\"endNs\":600}],\"pendingGates\":[{\"observedNs\":300,\"reason\":\"initial_gates_clear\",\"activeCount\":0,\"activeLimit\":4,\"tokenBudget\":64,\"inputBudget\":64,\"draftSlots\":4,\"undrainedOutput\":false,\"priorLoadReportPending\":false,\"loraLimit\":false}]}}",
+      "nativeVisits": [
+        [
+          "skip"
+        ],
+        [
+          "skip"
+        ],
+        [
+          "pass"
+        ]
+      ]
+    },
+    "input_reserved_for_drafts": {
+      "log": "DYNO_LEAN_PREFILL_NATIVE {\"schemaVersion\":1,\"requestId\":\"input_reserved_for_drafts\",\"attemptId\":\"attempt-input_reserved_for_drafts\",\"scope\":\"fixture-kimi-prefill\",\"engineDpRank\":0,\"promptTokens\":32,\"localCachedTokens\":0,\"externalCachedTokens\":16,\"timing\":{\"createdNs\":100,\"enqueuedNs\":100,\"consideredNs\":200,\"scheduledNs\":1000,\"spans\":[{\"kind\":\"remotePending\",\"startNs\":200,\"endNs\":600}],\"pendingGates\":[{\"observedNs\":300,\"reason\":\"no_compute_budget\",\"activeCount\":0,\"activeLimit\":4,\"tokenBudget\":64,\"inputBudget\":4,\"draftSlots\":4,\"undrainedOutput\":false,\"priorLoadReportPending\":false,\"loraLimit\":false}]}}",
+      "nativeVisits": [
+        [],
+        [],
+        []
+      ]
+    },
+    "lora_limit": {
+      "log": "DYNO_LEAN_PREFILL_NATIVE {\"schemaVersion\":1,\"requestId\":\"lora_limit\",\"attemptId\":\"attempt-lora_limit\",\"scope\":\"fixture-kimi-prefill\",\"engineDpRank\":0,\"promptTokens\":32,\"localCachedTokens\":0,\"externalCachedTokens\":16,\"timing\":{\"createdNs\":100,\"enqueuedNs\":100,\"consideredNs\":200,\"scheduledNs\":1000,\"spans\":[{\"kind\":\"remotePending\",\"startNs\":200,\"endNs\":600}],\"pendingGates\":[{\"observedNs\":300,\"reason\":\"lora_limit\",\"activeCount\":0,\"activeLimit\":4,\"tokenBudget\":64,\"inputBudget\":64,\"draftSlots\":4,\"undrainedOutput\":false,\"priorLoadReportPending\":false,\"loraLimit\":true}]}}",
+      "nativeVisits": [
+        [
+          "skip"
+        ],
+        [
+          "skip"
+        ],
+        [
+          "skip"
+        ]
+      ]
+    },
+    "previous_load": {
+      "log": "DYNO_LEAN_PREFILL_NATIVE {\"schemaVersion\":1,\"requestId\":\"previous_load\",\"attemptId\":\"attempt-previous_load\",\"scope\":\"fixture-kimi-prefill\",\"engineDpRank\":0,\"promptTokens\":32,\"localCachedTokens\":0,\"externalCachedTokens\":16,\"timing\":{\"createdNs\":100,\"enqueuedNs\":100,\"consideredNs\":200,\"scheduledNs\":1000,\"spans\":[{\"kind\":\"remotePending\",\"startNs\":200,\"endNs\":600}],\"pendingGates\":[{\"observedNs\":300,\"reason\":\"prior_load_report_pending\",\"activeCount\":0,\"activeLimit\":4,\"tokenBudget\":64,\"inputBudget\":64,\"draftSlots\":4,\"undrainedOutput\":false,\"priorLoadReportPending\":true,\"loraLimit\":false}]}}",
+      "nativeVisits": [
+        [
+          "skip"
+        ],
+        [
+          "skip"
+        ],
+        [
+          "skip"
+        ]
+      ]
+    },
+    "stale_output": {
+      "log": "DYNO_LEAN_PREFILL_NATIVE {\"schemaVersion\":1,\"requestId\":\"stale_output\",\"attemptId\":\"attempt-stale_output\",\"scope\":\"fixture-kimi-prefill\",\"engineDpRank\":0,\"promptTokens\":32,\"localCachedTokens\":0,\"externalCachedTokens\":16,\"timing\":{\"createdNs\":100,\"enqueuedNs\":100,\"consideredNs\":200,\"scheduledNs\":1000,\"spans\":[{\"kind\":\"remotePending\",\"startNs\":200,\"endNs\":600}],\"pendingGates\":[{\"observedNs\":300,\"reason\":\"undrained_output\",\"activeCount\":0,\"activeLimit\":4,\"tokenBudget\":64,\"inputBudget\":64,\"draftSlots\":4,\"undrainedOutput\":true,\"priorLoadReportPending\":false,\"loraLimit\":false}]}}",
+      "nativeVisits": [
+        [
+          "skip"
+        ],
+        [
+          "skip"
+        ],
+        [
+          "skip"
+        ]
+      ]
+    },
+    "zero_token_budget": {
+      "log": "DYNO_LEAN_PREFILL_NATIVE {\"schemaVersion\":1,\"requestId\":\"zero_token_budget\",\"attemptId\":\"attempt-zero_token_budget\",\"scope\":\"fixture-kimi-prefill\",\"engineDpRank\":0,\"promptTokens\":32,\"localCachedTokens\":0,\"externalCachedTokens\":16,\"timing\":{\"createdNs\":100,\"enqueuedNs\":100,\"consideredNs\":200,\"scheduledNs\":1000,\"spans\":[{\"kind\":\"remotePending\",\"startNs\":200,\"endNs\":600}],\"pendingGates\":[{\"observedNs\":300,\"reason\":\"no_compute_budget\",\"activeCount\":0,\"activeLimit\":4,\"tokenBudget\":0,\"inputBudget\":64,\"draftSlots\":4,\"undrainedOutput\":false,\"priorLoadReportPending\":false,\"loraLimit\":false}]}}",
+      "nativeVisits": [
+        [],
+        [],
+        []
+      ]
+    }
+  },
+  "kind": "kimi-prefill-queue-gates-fixture",
+  "leanVerdict": {
+    "details": {
+      "checkedOffers": 7,
+      "joinedTimingOffers": 7,
+      "nativeStatsPresent": 7,
+      "routeZeroWorkerZeroWithoutNativeStats": 0,
+      "routerEstimateMissing": 0,
+      "routerZeroOffers": 7,
+      "routerZerosWithCheckedStoreHit": 0,
+      "routerZerosWithExternalReuse": 7,
+      "routerZerosWithNativeReuse": 7,
+      "routerZerosWithNativeZero": 0,
+      "routerZerosWithNativeZeroAndCheckedStoreMiss": 0,
+      "routerZerosWithNativeZeroWithoutCheckedStoreMiss": 0,
+      "routerZerosWithoutNativeStats": 0,
+      "timingByReuse": {
+        "cacheHit": {
+          "createdToEnqueueP90Ns": 0,
+          "createdToScheduleP90Ns": 900,
+          "enqueueToFirstConsiderationP90Ns": 100,
+          "externalLookupP90Ns": 0,
+          "firstConsiderationToScheduleP90Ns": 800,
+          "localLookupP90Ns": 0,
+          "nativeOffers": 7,
+          "otherAfterConsiderationP90Ns": 400,
+          "pendingQueueGates": {
+            "initial_gates_clear": 1,
+            "lora_limit": 1,
+            "no_compute_budget": 3,
+            "observerOffers": 7,
+            "prior_load_report_pending": 1,
+            "sampledOffers": 7,
+            "undrained_output": 1
+          },
+          "remotePendingOffers": 7,
+          "remotePendingP90Ns": 400,
+          "timedOffers": 7
+        },
+        "checkedMiss": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 0,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        },
+        "unconfirmedZero": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 0,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        }
+      },
+      "wireReuseDisagreesWithNative": 0,
+      "workerReportsMissing": 7
+    },
+    "reason": "prefill_stage_timing_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "manifest": {
+    "engineRevision": "2b096412faa28485e8c1c2b9dac8e0ba803927c6",
+    "overlaySha256": {
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "d9278e030cddf7f75503a26fad0be942fc41150eaf1d131e6c63b805a5fea48d",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "95f3d1c2e52820b69a48c793160fa4d324e427fab24b8a6c02b6ebfb971d3ec3",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "668ee13ccfd0936f6b53eba1b2a4b090abd4ad7c46ae165f242883167eeb2635",
+      "vllm/v1/core/sched/scheduler.py": "d931bd09dad6662fd11bbcae065270b52bf611b094d4541decaf0fcfa5b44054",
+      "vllm/v1/dyno_lean_prefill_reuse_shadow.py": "8face03297abad55f9db662df271d3a6eaedbb89916de885ba438776373e06d4",
+      "vllm/v1/request.py": "d1762ae6c80e0df54b6ace67d861c41853800c2e3576d87c10f893d432fe88ee"
+    },
+    "queueGates": true,
+    "sourceSha256": {
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "aadc251144c41829f65486556660e565e8d7f83abdcea2e31de0f20639c234f6",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/protocol.py": "b4f57dd47f147a556890a1dd8183f56ec8a6b66ee8dc4a8c96d092f5a1cc2373",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "471ed485035ccd07eda3ab5f1d18c7df0f1599531546dd794e9fba5b9d73e464",
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "11d89d85a166b442347240b859bfad786ec741b9e6ca3b1b0500b34e4e3347e8",
+      "vllm/v1/core/sched/request_queue.py": "db8d25daf9580d581f18c6b631a6576dfaa7d1474398cd8dc4db1d29745c214d",
+      "vllm/v1/core/sched/scheduler.py": "f88ea608b49dd8ca651812e36446e64b61b3e4684d228df766781067a61e09b8",
+      "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204"
+    },
+    "stageTiming": true
+  },
+  "matchedNativeOutcomes": true,
+  "negativeControls": {
+    "probe_after_receive": "invalid_prefill_reuse_shadow_evidence",
+    "relabelled_stop": "invalid_prefill_reuse_shadow_evidence"
+  },
+  "schemaVersion": 1,
+  "scope": "Pinned waiting-queue excerpts with scripted requests and one scheduler clock"
+}

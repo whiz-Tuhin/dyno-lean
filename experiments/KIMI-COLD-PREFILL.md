@@ -155,3 +155,18 @@ python3 -B -m experiments.audit_kimi_store_exposed_wait /path/to/ht1_burst_prefi
 jq '.scriptedClockFixtures.hidden_by_worker.input' /tmp/kimi-store-exposed-wait.json > /tmp/kimi-hidden-wait.json
 .lake/build/bin/dyno-lean check-kimi-store-exposed-wait /tmp/kimi-hidden-wait.json
 ```
+
+#### Read the scheduling gates before the store returns
+
+The opt-in queue observer samples the native waiting queue on the pinned Kimi engine while an asynchronous load is pending. At normal queue inspection it records capacity, stale output, an earlier same-step load still outstanding, and the LoRA limit before the native KV check. When the loop cannot admit compute because it lacks an active slot, token budget, or input budget after draft slots, it also peeks at the head of the KV-holding queue. The pinned queue peek leaves the queue unchanged. Only the first observation of each reason per native attempt is retained.
+
+Lean recomputes the reason from the captured counters and flags, and accepts a sample only inside that attempt's observed remote wait. One blocked poll shows that instant had another gate. An initial-clear poll leaves later chunk shaping, memory allocation, and GPU issue unresolved. The observer does not see every pending request, including those behind the head or those whose load returns without an intervening poll. Report the observed and sampled offer counts and keep missing evidence in the replay population.
+
+The exact stock and instrumented queue excerpts made the same skip or proceed decisions in seven scripted cases. Three distinguish full active slots, zero token budget, and input slots reserved for drafts. The others cover stale output, a previous load report, LoRA, and the case where the initial checks pass after KV readiness. Lean rejected a relabelled reason and a timestamp after the receive. [Native-source fixture](results/kimi-prefill-queue-gates-fixture.json)
+
+```sh
+python3 -B -m experiments.stage_kimi_prefill_reuse /path/to/int96c /tmp/kimi-queue-gates --queue-gates
+python3 -B -m experiments.qualify_kimi_prefill_queue_gates /path/to/int96c /tmp/kimi-queue-gates-fixture.json
+```
+
+Enable `DYNO_LEAN_PREFILL_QUEUE_GATES=1` and `DYNO_LEAN_PREFILL_STAGE_TIMING=1` with the existing scoped shadow. Join the capture with the same native attempt and verify the observer against fresh stock repeats. The pinned engine's `VLLM_K31_LOAD_TRACE_DIR=step` trace publishes host-wall-clock load queue, completion and drain timestamps. These timestamps need clock alignment and per-worker success and coverage before supplying a store-ready bound. The lease used in the exposed-wait calculation is the destination KV allocation's validity through GPU issue. A source store lease that expires after a successful copy does not establish its lifetime.

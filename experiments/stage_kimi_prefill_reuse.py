@@ -11,9 +11,12 @@ from .vllm_nixl_receive_probe import patch_source
 
 
 PROBE = "vllm/v1/dyno_lean_prefill_reuse_shadow.py"
+REQUEST_QUEUE = "vllm/v1/core/sched/request_queue.py"
+REQUEST_QUEUE_SHA256 = "db8d25daf9580d581f18c6b631a6576dfaa7d1474398cd8dc4db1d29745c214d"
 
 
-def stage(source, output, stage_timing=False):
+def stage(source, output, stage_timing=False, queue_gates=False):
+    stage_timing = stage_timing or queue_gates
     probe = Path(__file__).with_name("vllm_prefill_reuse_shadow.py").read_bytes()
     files = {PROBE: probe}
     request_begin = "        return cls(\n            request_id=request.request_id,"
@@ -69,12 +72,37 @@ def stage(source, output, stage_timing=False):
              "                self.finished_recving_kv_req_ids.add(req_id)\n"),
         )
         edits[SCHEDULER] += hooks
+    if queue_gates:
+        before_kv = "                ready_to_schedule = self._handle_blocked_waiting_request(request)\n"
+        choose_queue = "                if not loads_only:\n                    # Requests holding KV blocks"
+        edits[SCHEDULER] += (
+            (choose_queue,
+             "                if (\n"
+             "                    dyno_lean_prefill_reuse_shadow.CAPTURE_QUEUE_GATES\n"
+             "                    and (loads_only or input_budget <= draft_slots)\n"
+             "                    and self.kv_holding_waiting\n"
+             "                ):\n"
+             "                    dyno_lean_prefill_reuse_shadow.pending_gate(\n"
+             "                        self.kv_holding_waiting.peek_request(), self, RequestStatus.WAITING_FOR_REMOTE_KVS,\n"
+             "                        num_running, token_budget, input_budget, draft_slots, scheduled_loras,\n"
+             "                    )\n"
+             + choose_queue),
+            (before_kv,
+             "                if dyno_lean_prefill_reuse_shadow.CAPTURE_QUEUE_GATES:\n"
+             "                    dyno_lean_prefill_reuse_shadow.pending_gate(\n"
+             "                        request, self, RequestStatus.WAITING_FOR_REMOTE_KVS,\n"
+             "                        num_running, token_budget, input_budget, draft_slots, scheduled_loras,\n"
+             "                    )\n"
+             + before_kv),
+        )
     edits.update({f"{mooncake.STORE_PATH}/{name}": replacements for name, replacements in mooncake.EDITS.items()})
     if stage_timing:
         for name, replacements in mooncake.TIMING_EDITS.items():
             edits[f"{mooncake.STORE_PATH}/{name}"] += replacements
     sources = {name: SOURCE[name] for name in (REQUEST, SCHEDULER)}
     sources.update({f"{mooncake.STORE_PATH}/{name}": digest for name, digest in mooncake.SOURCE.items()})
+    if queue_gates:
+        sources[REQUEST_QUEUE] = REQUEST_QUEUE_SHA256
     for name, digest in sources.items():
         raw = (source / name).read_bytes()
         if sha256(raw).hexdigest() != digest:
@@ -90,6 +118,8 @@ def stage(source, output, stage_timing=False):
         path.write_bytes(raw)
     manifest = {"engineRevision": REVISION, "stageTiming": stage_timing, "sourceSha256": sources,
                 "overlaySha256": {name: sha256(raw).hexdigest() for name, raw in files.items()}}
+    if queue_gates:
+        manifest["queueGates"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
@@ -99,8 +129,9 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--stage-timing", action="store_true")
+    parser.add_argument("--queue-gates", action="store_true", help="include the optional prefill pending gate observer")
     args = parser.parse_args()
-    stage(args.source, args.output, args.stage_timing)
+    stage(args.source, args.output, args.stage_timing, args.queue_gates)
 
 
 if __name__ == "__main__":

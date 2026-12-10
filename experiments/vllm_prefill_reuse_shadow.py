@@ -9,6 +9,7 @@ from time import monotonic_ns
 SCOPE = os.environ.get("DYNO_LEAN_PREFILL_REUSE_SCOPE")
 CAPTURE_STORE = bool(SCOPE) and os.environ.get("DYNO_LEAN_MOONCAKE_PROVENANCE") == "1"
 CAPTURE_TIMING = bool(SCOPE) and os.environ.get("DYNO_LEAN_PREFILL_STAGE_TIMING") == "1"
+CAPTURE_QUEUE_GATES = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_QUEUE_GATES") == "1"
 MARKER = "DYNO_LEAN_PREFILL_NATIVE "
 LOGGER = logging.getLogger("vllm.dyno_lean.prefill_shadow")
 LOOKUP_EXTENSION = b"dyno-lean-lookup-provenance-v1"
@@ -29,6 +30,7 @@ class PrefillTiming:
         self.store_lookup = None
         self.incomplete = None
         self.spans = []
+        self.first_pending_gates = {}
 
     def add_span(self, kind, start_ns):
         if len(self.spans) == MAX_TIMING_SPANS:
@@ -48,6 +50,8 @@ class PrefillTiming:
                   "spans": self.spans}
         if self.store_lookup is not None:
             timing["storeLookupTiming"] = self.store_lookup
+        if CAPTURE_QUEUE_GATES:
+            timing["pendingGates"] = list(self.first_pending_gates.values())
         return {"timing": timing}
 
 
@@ -149,6 +153,37 @@ def remote_reported(request):
         else:
             timing.add_span("remotePending", timing.remote_started_ns)
             timing.remote_started_ns = None
+
+
+def pending_gate(request, scheduler, remote_status, active_count, token_budget, input_budget,
+                 draft_slots, scheduled_loras):
+    timing = active_timing(request)
+    if (timing is None or timing.remote_started_ns is None or request.status != remote_status
+            or request.request_id in scheduler.finished_recving_kv_req_ids):
+        return
+    active_limit = scheduler.max_num_active_reqs
+    stale = bool(request.num_stale_output_tokens and not request.drop_stale_output)
+    prior_load = bool(scheduler._k31_ss_fresh and request.request_id in scheduler._k31_ss_fresh)
+    lora = bool(scheduler.lora_config and request.lora_request
+                and len(scheduled_loras) == scheduler.lora_config.max_loras
+                and request.lora_request.lora_int_id not in scheduled_loras)
+    if active_count >= active_limit or token_budget <= 0 or input_budget <= draft_slots:
+        reason = "no_compute_budget"
+    elif stale:
+        reason = "undrained_output"
+    elif prior_load:
+        reason = "prior_load_report_pending"
+    elif lora:
+        reason = "lora_limit"
+    else:
+        reason = "initial_gates_clear"
+    if reason not in timing.first_pending_gates:
+        timing.first_pending_gates[reason] = {
+            "observedNs": monotonic_ns(), "reason": reason, "activeCount": active_count,
+            "activeLimit": active_limit, "tokenBudget": token_budget, "inputBudget": input_budget,
+            "draftSlots": draft_slots, "undrainedOutput": stale, "priorLoadReportPending": prior_load,
+            "loraLimit": lora,
+        }
 
 
 class StoreProbe:

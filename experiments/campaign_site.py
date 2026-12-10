@@ -2066,6 +2066,16 @@ def snapshot(state: Path) -> dict:
                                            "Lean checked queue, lookup and remote completion spans · loaded capture pending"),
                                 "state": "CHECKED", "collection": "Pinned engine code with a scripted clock",
                                 **recorded_receipt(stage_timing_receipt)})
+    gate_receipt = "kimi-prefill-queue-gates-fixture.json"
+    gate_fixture = read(campaign_dashboard.RESULTS / gate_receipt)
+    gate_verdict = gate_fixture.get("leanVerdict", {})
+    if gate_verdict.get("reason") == "prefill_stage_timing_checked" and gate_fixture.get("matchedNativeOutcomes"):
+        gates = gate_verdict["details"]["timingByReuse"]["cacheHit"]["pendingQueueGates"]
+        hardware_checks.append({"title": "Kimi scheduler gates during pending KV", "state": "CHECKED",
+                                "collection": "Pinned vLLM waiting-queue excerpts with scripted requests",
+                                "status": (f"{gates['sampledOffers']} matched cases · separates capacity stops from "
+                                           "polls that clear initial queue checks · loaded capture pending"),
+                                **recorded_receipt(gate_receipt)})
     store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
     store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
     windows = store_ceiling.get("windows", [])
