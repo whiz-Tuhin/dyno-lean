@@ -57,18 +57,31 @@ def checkedWireTokens (stock diagnostic : List WireFrame) (expected : List Nat) 
     stock.map (·.response) == diagnostic.map (·.response) &&
     diagnostic.flatMap (fun frame => frame.tokenIds.getD []) == expected
 
+structure BeforeReceivePost where
+  activatedNs : Nat
+  admittedNs : Nat
+  releasedNs : Nat
+  peerOpenNs : Nat
+  deriving FromJson
+
+def BeforeReceivePost.valid (row : BeforeReceivePost) (received posted : Nat) : Bool :=
+  received ≤ row.activatedNs && row.activatedNs ≤ row.admittedNs &&
+    row.admittedNs ≤ row.releasedNs && row.releasedNs ≤ row.peerOpenNs && row.peerOpenNs ≤ posted
+
 structure ReceiveStages where
   postedNs : Nat
   localCompleteNs : Nat
   publishedNs : Nat
   pickedNs : Nat
   localReadyNs : Option Nat := none
+  beforePost : Option BeforeReceivePost := none
   deriving FromJson
 
 def ReceiveStages.valid (row : ReceiveStages) (received imported : Nat) : Bool :=
   received ≤ row.postedNs && row.postedNs ≤ row.localCompleteNs &&
     row.localCompleteNs ≤ row.publishedNs && row.publishedNs ≤ row.pickedNs && row.pickedNs ≤ imported &&
-    row.localReadyNs.all (fun ready => row.postedNs ≤ ready && ready ≤ row.localCompleteNs)
+    row.localReadyNs.all (fun ready => row.postedNs ≤ ready && ready ≤ row.localCompleteNs) &&
+    row.beforePost.all (·.valid received row.postedNs)
 
 /-- The prefill and decode durations are measured on separate, internally bound clocks. -/
 structure FirstTokenChain where
@@ -106,6 +119,12 @@ theorem splitReceiveStages {received posted localReady published picked imported
     (posted - received) + (localReady - posted) + (published - localReady) +
       (picked - published) + (imported - picked) = imported - received := by omega
 
+theorem splitBeforeReceivePost {received activated admitted released peerOpen posted : Nat}
+    (a : received ≤ activated) (b : activated ≤ admitted) (c : admitted ≤ released)
+    (d : released ≤ peerOpen) (e : peerOpen ≤ posted) :
+    (activated - received) + (admitted - activated) + (released - admitted) +
+      (peerOpen - released) + (posted - peerOpen) = posted - received := by omega
+
 /-- Splitting the decoder-local delay does not double-count its elapsed time. -/
 theorem splitImportToRpc {imported result yielded : Nat}
     (importBeforeResult : imported ≤ result) (resultBeforeYield : result ≤ yielded) :
@@ -114,6 +133,8 @@ theorem splitImportToRpc {imported result yielded : Nat}
 def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json) :=
   let observed := rows.filterMap fun row => row.receiveStages.map fun stage => (row, stage)
   let observedLocalReady := observed.filterMap fun (_, stage) => stage.localReadyNs.map fun ready => (stage, ready)
+  let observedBeforePost := observed.filterMap fun (row, stage) =>
+    stage.beforePost.map fun phases => (row, stage, phases)
   [("joinedOffers", toJson rows.length),
    ("prefillResultToHandoffP90Ns", toJson (p90 (rows.map fun r => r.prefillHandoffNs - r.prefillResultNs))),
    ("decodeReceiveToImportP90Ns", toJson (p90 (rows.map fun r => r.decodeImportNs - r.decodeReceiveNs))),
@@ -133,10 +154,19 @@ def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json)
        ("successfulWaitToPublication", toJson (s.publishedNs - s.localCompleteNs)),
        ("publicationToPickup", toJson (s.pickedNs - s.publishedNs)),
        ("pickupToImport", toJson (r.decodeImportNs - s.pickedNs))]))] ++
-      if observedLocalReady.isEmpty then [] else
+    (if observedLocalReady.isEmpty then [] else
       [("localReadyStageOffers", toJson observedLocalReady.length),
        ("postToLocalReadyP90Ns", toJson (p90 (observedLocalReady.map fun (s, ready) => ready - s.postedNs))),
-       ("localReadyToSuccessfulWaitP90Ns", toJson (p90 (observedLocalReady.map fun (s, ready) => s.localCompleteNs - ready)))]
+       ("localReadyToSuccessfulWaitP90Ns", toJson (p90 (observedLocalReady.map fun (s, ready) => s.localCompleteNs - ready)))]) ++
+    if observedBeforePost.isEmpty then [] else
+      [("beforePostOffers", toJson observedBeforePost.length),
+       ("beforePostIntervalsNs", toJson (observedBeforePost.map fun (row, stage, phases) => Json.mkObj [
+         ("offerId", toJson row.offerId),
+         ("receiveToActivation", toJson (phases.activatedNs - row.decodeReceiveNs)),
+         ("activationToAdmission", toJson (phases.admittedNs - phases.activatedNs)),
+         ("admissionToRelease", toJson (phases.releasedNs - phases.admittedNs)),
+         ("releaseToPeerOpen", toJson (phases.peerOpenNs - phases.releasedNs)),
+         ("peerOpenToPost", toJson (stage.postedNs - phases.peerOpenNs))]))]
 
 structure IdleBatchArm where
   firstTokenP90Ns : Nat

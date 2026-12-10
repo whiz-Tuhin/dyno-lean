@@ -216,6 +216,21 @@ class ModelProvenanceTest(unittest.TestCase):
             stages[-1]["pid"] = 2
             stages[-1]["timestampNs"] = 61
             self.assertEqual(checked_stages()["status"], "rejected")
+            stages[-1]["timestampNs"] = 64
+
+            phases = [("GenActivated", 50), ("GenAdmitted", 50), ("GenReleased", 50), ("GenPeerOpen", 51)]
+            stages.extend(dict(event(name, i, "decode", 2, tick, "native"), nativeId=9)
+                          for i, (name, tick) in enumerate(phases, start=11))
+            expanded = checked_stages()["hostTrace"]["chainLeanVerdict"]["details"]
+            before_post, = expanded["beforePostIntervalsNs"]
+            self.assertEqual(before_post.pop("offerId"), offer)
+            self.assertEqual(sum(before_post.values()), expanded["receiveToPostP90Ns"])
+            self.assertEqual(expanded["beforePostOffers"], 1)
+            stages[-1]["pid"] = 10
+            self.assertNotIn("beforePostOffers", checked_stages()["hostTrace"]["chainLeanVerdict"]["details"])
+            stages[-1]["pid"] = 2
+            stages[-1]["timestampNs"] = 52
+            self.assertEqual(checked_stages()["status"], "rejected")
 
             doc["resourceSpans"][-1]["scopeSpans"][0]["spans"][2]["spanId"] = "9" * 16
             native_trace.write_text(json.dumps(doc) + "\n")

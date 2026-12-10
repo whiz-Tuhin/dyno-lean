@@ -46,6 +46,7 @@ from .collect_glm_rubin_base import (
 )
 from .collect_glm_frontend_arm64 import (
     HANDOFF_LOAD_TRACKER as GLM_RUBIN_HANDOFF_LOAD, HANDOFF_STAGES_TRACKER as GLM_RUBIN_HANDOFF_STAGES,
+    HANDOFF_PHASES_TRACKER as GLM_RUBIN_HANDOFF_PHASES,
     IDLE_BATCH_TRACKER as GLM_RUBIN_IDLE_BATCH,
     MODEL_TRACKER as GLM_RUBIN_MODEL_TOKEN,
     PAIR_TRACKER as GLM_RUBIN_MODEL_PAIR,
@@ -1657,7 +1658,8 @@ def snapshot(state: Path) -> dict:
                                 "collection": tracker["collection"], "status": label,
                                 **recorded_receipt(f"{GLM_RUBIN_MODEL_PAIR}-{job_id}.json")})
     for name, title in ((GLM_RUBIN_HANDOFF_LOAD, "Rhea GLM first-token handoff at two loads"),
-                        (GLM_RUBIN_HANDOFF_STAGES, "Rhea GLM receive and scheduler timing on warmed traffic")):
+                        (GLM_RUBIN_HANDOFF_STAGES, "Rhea GLM receive and scheduler timing on warmed traffic"),
+                        (GLM_RUBIN_HANDOFF_PHASES, "Rhea GLM timing before the KV fetch")):
         if not (handoff := cluster_job(state, f"{name}.json")):
             continue
         job_id = handoff["jobId"]
@@ -1675,7 +1677,7 @@ def snapshot(state: Path) -> dict:
                 parity_label = ("some background completions differed" if result.get("focalCompletionParity")
                                 else "completion parity failed")
                 label += f" · {parity_label}"
-            if name == GLM_RUBIN_HANDOFF_STAGES:
+            if name in (GLM_RUBIN_HANDOFF_STAGES, GLM_RUBIN_HANDOFF_PHASES):
                 complete = sum(block["leanVerdict"]["details"].get("receiveStageOffers", 0) for block in result["blocks"])
                 label += f" · {complete}/{total} complete receive-stage traces"
                 if tracker.get("requireLocalReady"):
@@ -1683,7 +1685,11 @@ def snapshot(state: Path) -> dict:
                     label += f" · {ready}/{total} observed before rank consensus"
                 if result.get("focalCompletionParity"):
                     label += " · focal output matched"
-                if result["status"] == "timing_checked" and tracker.get("requireLocalReady"):
+                if name == GLM_RUBIN_HANDOFF_PHASES:
+                    details = [block["leanVerdict"]["details"] for block in result["blocks"]]
+                    coverage = sum(item.get("beforePostOffers", 0) for item in details)
+                    label += f" · {coverage}/{total} traced through activation, admission and peer setup"
+                elif result["status"] == "timing_checked" and tracker.get("requireLocalReady"):
                     for mode in ("serial", "burst"):
                         rows = [row for block in result["blocks"] if block["mode"] == mode
                                 for row in block["leanVerdict"]["details"]["receiveStageIntervalsNs"]]
@@ -3717,6 +3723,8 @@ def main() -> None:
                             partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_LOAD)),)
         if (args.state / f"{GLM_RUBIN_HANDOFF_STAGES}.json").is_file():
             collectors += (("GLM warmed receive stages", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_STAGES)),)
+        if (args.state / f"{GLM_RUBIN_HANDOFF_PHASES}.json").is_file():
+            collectors += (("GLM timings before KV fetch", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_PHASES)),)
         if (args.state / f"{GLM_RUBIN_IDLE_BATCH}.json").is_file():
             collectors += (("GLM idle intake batching", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_IDLE_BATCH)),)
         if (args.state / f"{GLM_OPENENGINE_ARM64}.json").is_file():

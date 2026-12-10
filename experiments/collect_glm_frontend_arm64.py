@@ -25,7 +25,9 @@ MODEL_TRACKER = "glm-rubin-model-token-smoke"
 PAIR_TRACKER = PAIR_KIND
 HANDOFF_LOAD_TRACKER = "glm-rubin-handoff-load"
 HANDOFF_STAGES_TRACKER = "glm-rubin-handoff-stages"
+HANDOFF_PHASES_TRACKER = "glm-rubin-handoff-phases"
 IDLE_BATCH_TRACKER = "glm-rubin-idle-batch"
+HANDOFF_TRACKERS = (HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER, HANDOFF_PHASES_TRACKER, IDLE_BATCH_TRACKER)
 ACCOUNT = "coreai_mlperf_inference"
 IMAGE = ("nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@"
          "sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4")
@@ -97,7 +99,7 @@ def verified_files(raw, job, *, model=False):
 
 
 def collect(state=DEFAULT_STATE, *, name=TRACKER):
-    if name not in (TRACKER, MODEL_TRACKER, PAIR_TRACKER, HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER, IDLE_BATCH_TRACKER):
+    if name not in (TRACKER, MODEL_TRACKER, PAIR_TRACKER, *HANDOFF_TRACKERS):
         raise ValueError("unknown ARM64 frontend diagnostic")
     tracker = state / f"{name}.json"
     with (state / f"{name}.lock").open("a") as lock:
@@ -115,17 +117,19 @@ def collect_locked(state, tracker, name):
     identifier, digest = job["jobId"], job["inputManifestSha256"]
     model = name != TRACKER
     paired = name == PAIR_TRACKER
-    handoff = name in (HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER, IDLE_BATCH_TRACKER)
+    handoff = name in HANDOFF_TRACKERS
     idle_batch = name == IDLE_BATCH_TRACKER
+    handoff_phases = name == HANDOFF_PHASES_TRACKER
     experiment = {TRACKER: "frontend-wire", MODEL_TRACKER: "model-token", PAIR_TRACKER: "model-token-pair",
                   HANDOFF_LOAD_TRACKER: "handoff-load", HANDOFF_STAGES_TRACKER: "handoff-stages",
-                  IDLE_BATCH_TRACKER: "idle-batch"}[name]
+                  HANDOFF_PHASES_TRACKER: "handoff-phases", IDLE_BATCH_TRACKER: "idle-batch"}[name]
     remote = f"/lustre/fsw/{ACCOUNT}/tkhare/research/dyno-lean-glm-{experiment}-{digest[:12]}"
     identity = (job["cluster"], job["account"], job["partition"], job["remoteStage"], job["image"])
     if (identity != ("rhea", ACCOUNT, "backfill", remote, IMAGE) or
             not re.fullmatch(r"[0-9]+", identifier) or not re.fullmatch(r"[0-9a-f]{64}", digest)
             or paired != bool(job.get("sidecarPair"))
-            or (name in (HANDOFF_STAGES_TRACKER, IDLE_BATCH_TRACKER)) != bool(job.get("receiveStages"))
+            or (handoff and name != HANDOFF_LOAD_TRACKER) != bool(job.get("receiveStages"))
+            or (handoff_phases and not job.get("requireLocalReady"))
             or idle_batch != bool(job.get("idleBatchTrial"))
             or handoff != bool(re.fullmatch(r"[0-9a-f]{64}", job.get("sidecarSha256", "")))):
         raise ValueError("unexpected ARM64 frontend job identity")
@@ -169,7 +173,8 @@ def collect_locked(state, tracker, name):
         elif handoff:
             verdict = verify_handoff_load(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean",
                                           receive_stages=bool(job.get("receiveStages")),
-                                          require_local_ready=bool(job.get("requireLocalReady")))
+                                          require_local_ready=bool(job.get("requireLocalReady")),
+                                          handoff_phases=handoff_phases)
         else:
             python = job["verifierPython"]
             if not Path(python).is_absolute():
@@ -205,8 +210,7 @@ def collect_locked(state, tracker, name):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
-    parser.add_argument("--name", choices=(TRACKER, MODEL_TRACKER, PAIR_TRACKER, HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER,
-                                           IDLE_BATCH_TRACKER),
+    parser.add_argument("--name", choices=(TRACKER, MODEL_TRACKER, PAIR_TRACKER, *HANDOFF_TRACKERS),
                         default=TRACKER)
     args = parser.parse_args()
     print(json.dumps(collect(args.state, name=args.name), sort_keys=True))

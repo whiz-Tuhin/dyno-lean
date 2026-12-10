@@ -147,7 +147,8 @@ def confirmed_load(intervals, mode):
     return all(end <= start for (_, end), (start, _) in zip(intervals, intervals[1:]))
 
 
-def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_local_ready=False, arm=None):
+def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_local_ready=False,
+           handoff_phases=False, arm=None):
     from .audit_glm_c640 import serving_spans, traces
     from .check_glm_first_token_tap import percentiles, summarize
     from .check_glm_prefill_trace import read_events
@@ -234,8 +235,10 @@ def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_l
                              for result in results)
         local_ready_coverage = all(result["leanVerdict"]["details"].get("localReadyStageOffers") == len(PROMPTS)
                                    for result in results)
+        before_post_coverage = all(result["leanVerdict"]["details"].get("beforePostOffers") == len(PROMPTS)
+                                   for result in results)
         checked = (complete and stage_coverage and focal_parity and length_and_finish and warmup_load_confirmed
-                   and (local_ready_coverage or not require_local_ready))
+                   and (local_ready_coverage or not require_local_ready) and (before_post_coverage or not handoff_phases))
         return {"kind": "glm-rubin-handoff-stages", "slurmJobId": job, "exactCompletionParity": parity,
                 "focalCompletionParity": focal_parity, "allOffersMatchedLengthAndFinish": length_and_finish,
                 "status": "timing_checked" if checked else "inconclusive", "warmupBlocks": len(warmups),
@@ -302,7 +305,10 @@ if __name__ == "__main__":
     parser.add_argument("--receive-stages", action="store_true", help="warm both loads and require the receive-stage trace")
     parser.add_argument("--require-local-ready", action="store_true", help="require an observation before rank consensus")
     parser.add_argument("--idle-batch-trial", action="store_true")
+    parser.add_argument("--handoff-phases", action="store_true", help="trace activation, admission and fetch handoff")
     args = parser.parse_args()
+    if args.handoff_phases and (not args.receive_stages or args.idle_batch_trial):
+        parser.error("handoff phases require the warmed single-arm receive-stage profile")
     if args.stage:
         if args.idle_batch_trial:
             select_arm(args.output, "stock", "primer")
@@ -310,9 +316,10 @@ if __name__ == "__main__":
                 workload=idle_batch_workload, receive_stages=True, idle_batch_mode=args.output / "idle-batch-mode")
         else:
             run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
-                workload=partial(workload, receive_stages=args.receive_stages), receive_stages=args.receive_stages)
+                workload=partial(workload, receive_stages=args.receive_stages), receive_stages=args.receive_stages,
+                handoff_phases=args.handoff_phases)
     else:
         result = (verify_idle_batch(args.verify, args.sidecar_sha256, args.lean) if args.idle_batch_trial else
                   verify(args.verify, args.sidecar_sha256, args.lean, receive_stages=args.receive_stages,
-                         require_local_ready=args.require_local_ready))
+                         require_local_ready=args.require_local_ready, handoff_phases=args.handoff_phases))
         args.output.write_bytes(json_bytes(result))

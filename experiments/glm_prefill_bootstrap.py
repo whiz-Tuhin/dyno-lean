@@ -95,6 +95,9 @@ if FIRST_TOKEN:
     TRACE_MODULES["tensorrt_llm.executor.result"] = "tensorrt_llm/executor/result.py"
     if os.environ.get("DYNO_LEAN_GLM_RECEIVE_STAGES") == "1":
         TRACE_MODULES["tensorrt_llm._torch.disaggregation.transceiver"] = "tensorrt_llm/_torch/disaggregation/transceiver.py"
+    if os.environ.get("DYNO_LEAN_GLM_HANDOFF_PHASES") == "1":
+        coordinator = "tensorrt_llm._torch.disaggregation.orchestration.coordinator"
+        TRACE_MODULES[coordinator] = "tensorrt_llm/_torch/disaggregation/orchestration/coordinator.py"
     if os.environ.get("DYNO_LEAN_GLM_IDLE_BATCH_MODE"):
         TRACE_MODULES["tensorrt_llm._torch.pyexecutor.executor_request_queue"] = "tensorrt_llm/_torch/pyexecutor/executor_request_queue.py"
 

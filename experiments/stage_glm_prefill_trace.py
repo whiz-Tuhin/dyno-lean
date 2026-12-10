@@ -16,6 +16,8 @@ CONNECTOR = "tensorrt_llm/_torch/pyexecutor/connectors/kv_pool/__init__.py"
 GRPC = "tensorrt_llm/grpc/openengine/servicer.py"
 TRANSCEIVER = "tensorrt_llm/_torch/disaggregation/transceiver.py"
 TRANSCEIVER_SHA256 = "13e7e0212327f053b8bc394e0aab8af8a23f6fee04cc351a012ebf3fc2e2ee92"
+COORDINATOR = "tensorrt_llm/_torch/disaggregation/orchestration/coordinator.py"
+COORDINATOR_SHA256 = "f95e7f50415b6fad1245d7960c8931a4f745b0d9f2a71efab8a4fc44dd1ea187"
 REQUEST_QUEUE = "tensorrt_llm/_torch/pyexecutor/executor_request_queue.py"
 REQUEST_QUEUE_SHA256 = "e02c6a90d458b707af12b64f2789804ff680c18115f7146a358055bc9688b1c1"
 RESULT = "tensorrt_llm/executor/result.py"
@@ -89,6 +91,35 @@ TRANSCEIVER_RECEIVE_PATCHES = (
                                                 "                'firstTokenReceivePublished', req)\n"
                                                 "            del self._recv_reqs[rid]"),
 )
+ACTIVATION = "        self.active_requests.extend(validated_requests)"
+GEN_ADMISSION = "        if not admitted:\n            return\n        if defer and self._is_kv_manager_v2 and uses_async_gen_transfer():"
+GEN_START = "            self._transceiver.request_and_receive_async(req)"
+PEER_OPEN = "        fetches = self._open_peer_source(req)\n        # Claimed to be transferring"
+
+
+def handoff_phase_patch(source):
+    marker = "dyno_trace.first_token_receive_stage"
+    if source == EXECUTOR:
+        return ((ACTIVATION, ACTIVATION + "\n        if dyno_trace.HANDOFF_PHASES:\n"
+                        "            for req in validated_requests:\n"
+                        f"                {marker}('firstTokenGenActivated', req)"),)
+    if source == TRANSCEIVER:
+        return ((PEER_OPEN, "        if dyno_trace.HANDOFF_PHASES:\n"
+                           f"            {marker}('firstTokenGenPeerOpen', req)\n" + PEER_OPEN),)
+    return ((LOGGER, LOGGER + TRACE_IMPORT),
+            (GEN_ADMISSION, GEN_ADMISSION.replace("        if defer and", "        if dyno_trace.HANDOFF_PHASES:\n"
+                              "            for req in admitted:\n"
+                              f"                {marker}('firstTokenGenAdmitted', req)\n"
+                              "        if defer and")),
+            ("        for req in admitted:\n" + GEN_START, "        for req in admitted:\n"
+             "            if dyno_trace.HANDOFF_PHASES:\n"
+             f"                {marker}('firstTokenGenReleased', req)\n" + GEN_START),
+            ("            del self._unpublished_gen_receives[request_id]\n" + GEN_START,
+             "            del self._unpublished_gen_receives[request_id]\n"
+             "            if dyno_trace.HANDOFF_PHASES:\n"
+             f"                {marker}('firstTokenGenReleased', req)\n" + GEN_START))
+
+
 FETCH_QUEUE = '            if idle_tick is not None:\n                fetch_kwargs["idle_tick"] = idle_tick'
 BATCH_WAIT = ('        if not wait_for_batch or self.batch_wait_timeout_ms == 0:\n            return items\n\n'
               '        if len(items) >= self.max_batch_size:\n            return items\n\n'
@@ -289,7 +320,7 @@ def mirror_package(source, destination, replacements):
 
 
 def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False, first_token=False,
-          receive_stages=False, idle_batch_trial=False):
+          receive_stages=False, idle_batch_trial=False, handoff_phases=False):
     source_hashes = dict(SOURCES)
     originals = {name: (source / name).read_bytes() for name in source_hashes}
     patches = dict(PATCHES)
@@ -314,6 +345,13 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
         patches[EXECUTOR] += ((SCHEDULE_RECEIVES, SCHEDULE_RECEIVES + "\n        if dyno_trace.RECEIVE_STAGES:\n"
                              "            for req in completed_receives:\n"
                              "                dyno_trace.first_token_receive_stage('firstTokenReceivePicked', req)"),)
+    if handoff_phases:
+        if not receive_stages:
+            raise ValueError("handoff phases require receive-stage capture")
+        source_hashes[COORDINATOR] = COORDINATOR_SHA256
+        originals[COORDINATOR] = (source / COORDINATOR).read_bytes()
+        for name in (EXECUTOR, TRANSCEIVER, COORDINATOR):
+            patches[name] = patches.get(name, ()) + handoff_phase_patch(name)
     if idle_batch_trial:
         if not receive_stages:
             raise ValueError("idle batch trials require receive-stage capture")

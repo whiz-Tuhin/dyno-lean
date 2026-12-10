@@ -16,6 +16,8 @@ from .glm_fixed_offers import read_journals
 RECEIVE_STAGES = {"firstTokenReceivePosted": "postedNs", "firstTokenLocalComplete": "localCompleteNs",
                   "firstTokenReceivePublished": "publishedNs", "firstTokenReceivePicked": "pickedNs"}
 RECEIVE_LOCAL_READY = "firstTokenLocalReady"
+BEFORE_POST = {"firstTokenGenActivated": "activatedNs", "firstTokenGenAdmitted": "admittedNs",
+               "firstTokenGenReleased": "releasedNs", "firstTokenGenPeerOpen": "peerOpenNs"}
 
 
 def receive_stage_key(row):
@@ -32,6 +34,9 @@ def joined_receive_stages(observed):
         result[field] = min(row["timestampNs"] for row in rows)
     if rows := observed.get(RECEIVE_LOCAL_READY):
         result["localReadyNs"] = min(row["timestampNs"] for row in rows)
+    phases = {key: only(observed.get(event, ())) for event, key in BEFORE_POST.items()}
+    if all(row is not None for row in phases.values()):
+        result["beforePost"] = {key: row["timestampNs"] for key, row in phases.items()}
     return result
 
 
@@ -160,7 +165,7 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         if not event.startswith("firstToken"):
             continue
         inventory[event] += 1
-        if event in RECEIVE_STAGES or event == RECEIVE_LOCAL_READY:
+        if event in RECEIVE_STAGES or event == RECEIVE_LOCAL_READY or event in BEFORE_POST:
             receive_stages[receive_stage_key(row)][event].append(row)
             continue
         if event == "firstTokenImport":

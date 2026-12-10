@@ -201,7 +201,8 @@ def hardware_in_flight(state: Path) -> dict:
                  "deepseek-v41-1017-affinity-calibration", "deepseek-v41-1017-affinity-wheel-build",
                  "kvcr-journal-arm64", "kvcr-serving-arm64-preflight", "kvcr-engine-calibration", "vera-rubin-agentx-primer-budget",
                  "glm-rubin-model-token-smoke", "glm-rubin-model-token-pair", "glm-rubin-handoff-load",
-                 "glm-rubin-handoff-stages", "glm-rubin-idle-batch", "glm-openengine-arm64", SCALA_K3_RESIDENCY):
+                 "glm-rubin-handoff-stages", "glm-rubin-handoff-phases", "glm-rubin-idle-batch", "glm-openengine-arm64",
+                 SCALA_K3_RESIDENCY):
         groups[name] = [name]
     groups[collect_glm_nixl_native_drain.TRACKER] = [collect_glm_nixl_native_drain.TRACKER]
     groups[collect_glm_nixl_native_drain.PEER_TRACKER] = [collect_glm_nixl_native_drain.PEER_TRACKER]
@@ -436,7 +437,7 @@ def review_inputs(state: Path) -> list[Path]:
                     "scala-rubin-copy-*.json", "scala-k3-residency-*.json", "glm-rubin-model-token-smoke-*.json",
                     "glm-openengine-arm64-*.json", "glm-rubin-model-token-pair-*.json", "glm-rubin-handoff-load-*.json",
                     "glm-rubin-handoff-stages-*.json",
-                    "glm-rubin-idle-batch-*.json",
+                    "glm-rubin-handoff-phases-*.json", "glm-rubin-idle-batch-*.json",
                     "gb300-cohort-readiness-step-audit-*.json", "gb300-cohort-wait-headroom-*.json", "kvcr-journal-arm64-*.json",
                     "kvcr-engine-calibration-*.json", "kvcr-engine-timed-*.json", "kvcr-returning-turn-*.json",
                     "kvcr-selective-restore-*.json", "kvcr-loaded-restore-*.json", "kvcr-loaded-priming-diagnostic-*.json",
@@ -473,6 +474,7 @@ def review_inputs(state: Path) -> list[Path]:
     hardware.extend(sorted((state / "glm-rubin-handoff-load").glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "glm-rubin-handoff-stages").glob("*/result.json"))[-3:])
     hardware.extend(sorted((state / "glm-rubin-idle-batch").glob("*/result.json"))[-3:])
+    hardware.extend(sorted((state / "glm-rubin-handoff-phases").glob("*/result.json"))[-2:])
     hardware.extend(path for path in sorted((state / "scala-rubin-copy").glob("*/result.json"))[-3:]
                     if not (tracked / "results" / f"scala-rubin-copy-{path.parent.name}.json").is_file())
     hardware.extend(path for path in sorted((state / "scala-k3-residency").glob("*/result.json"))[-3:]
