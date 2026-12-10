@@ -81,7 +81,7 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("kimi-agentx-archived-decode-ceiling", "glm-c640-first-token-provenance", "kimi-agentx-worker-prefill-otel",
+    "modelling": ("glm-c640-decode-window-audit", "kimi-agentx-archived-decode-ceiling", "glm-c640-first-token-provenance", "kimi-agentx-worker-prefill-otel",
                   "kimi-agentx-archived-frontend-timing", "kimi-agentx-stock-prefill-fixture",
                   "kimi-agentx-store-get-fixture", "kimi-stock-prefill-screen-fixture", "kimi-store-exposed-wait",
                   "kimi-prefill-queue-gates-fixture",
@@ -326,6 +326,7 @@ def review_inputs(state: Path) -> list[Path]:
         "deepseek-affinity-peer-receipt-and-post-issue-control.json",
         "deepseek-affinity-stock-observer.json",
         "glm53-c640-serving-trace-tail.json",
+        "glm-c640-decode-window-audit.json",
         "glm-c640-first-token-provenance.json",
         "glm-c640-first-token-tap-qualification.json",
         "glm-agentx-first-content-qualification.json",
@@ -771,6 +772,12 @@ def receipt_summary(path: Path) -> dict:
                                                      "busyPeerCreditedZero", "missingPeerDataUncredited", "nextGate")})
         if record.get("partialRankEvidence"):
             summary["partialRankEvidence"] = record["partialRankEvidence"]
+    if record.get("kind") == "glm-c640-decode-window-audit":
+        summary.update({key: record[key] for key in ("measurementScope", "profiledOffers", "targetFirstOutputNs",
+                                                     "requiredAdditionalCrossings", "joinedPotentialCrossings",
+                                                     "unjoinedDeadlineMissesGrantedToCeiling", "joinedCandidatesToDisprove",
+                                                     "shortestWholeSecondWindows")})
+        summary["checkedFourMinuteOffers"] = record["checkedWindows"]["fourMinutes"]["offers"]
     if record.get("kind") == "glm-c640-rank-tape-scale":
         summary.update({key: record[key] for key in ("measurementScope", "tapeBytes", "matchedVectors", "targetVectors",
                                                      "median", "missingRankAndWrongIterationUncredited")})

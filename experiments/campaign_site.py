@@ -1609,6 +1609,19 @@ def snapshot(state: Path) -> dict:
                                         "state": "CHECKED", "collection": "Optimistic replay of archived client requests",
                                         **recorded_receipt(origin_receipt)})
         joint = origin.get("archive", {}).get("jointStageAdvance", {}).get("leanVerdict", {})
+        decode_window_receipt = "glm-c640-decode-window-audit.json"
+        window_audit = read(campaign_dashboard.RESULTS / decode_window_receipt)
+        checked_windows = window_audit.get("checkedWindows", {})
+        if (set(checked_windows) == {"fourMinutes", "observeEnoughCandidatesToReach", "observeEnoughCandidatesToExclude"}
+                and all(row.get("leanVerdict", {}).get("status") == "accepted" for row in checked_windows.values())):
+            four_min = checked_windows["fourMinutes"]
+            minimum = checked_windows["observeEnoughCandidatesToReach"]
+            hardware_checks.append({"title": "GLM-5.3 decode trace coverage needed for the first-output target",
+                                    "state": "CHECKED", "collection": "Archived GB300 AgentX offers · complete decode spans",
+                                    "status": (f"Best 4 minutes covers {four_min['offers']:,} candidates · "
+                                               f"{minimum['seconds']} s needed to observe {minimum['offers']:,} · "
+                                               f"{window_audit['joinedCandidatesToDisprove']:,} checked misses would rule out release alone"),
+                                    **recorded_receipt(decode_window_receipt)})
         if joint.get("reason") == "serving_stage_advance_checked":
             screen = joint["details"]["screen"]
             decode_cases = sorted(screen["decodeCases"], key=lambda case: case["decodeCapNs"])

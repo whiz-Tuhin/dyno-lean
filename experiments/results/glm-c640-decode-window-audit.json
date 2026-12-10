@@ -1,0 +1,290 @@
+{
+  "archivedJobId": "48819",
+  "checkedWindows": {
+    "fourMinutes": {
+      "leanInputSha256": "556bd3cb67437c9ecd11904565f3054ba2e7d918273e442a7a463741bcac2132",
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 916,
+            "allOffers": {
+              "caps": [
+                {
+                  "additionalCrossings": 2364,
+                  "capNs": 2000000000,
+                  "optimisticP90Ns": 6816054768
+                },
+                {
+                  "additionalCrossings": 10143,
+                  "capNs": 178850080084,
+                  "optimisticP90Ns": 0
+                }
+              ],
+              "maximumAdditionalCrossings": 10143,
+              "minimumCapForTargetNs": 706054768
+            },
+            "baselineAtOrBelowTarget": 82129,
+            "baselineP90Ns": 8816054768,
+            "joinedLongCacheRichCohort": {
+              "caps": [
+                {
+                  "additionalCrossings": 801,
+                  "capNs": 2000000000,
+                  "optimisticP90Ns": 8199300426
+                },
+                {
+                  "additionalCrossings": 1246,
+                  "capNs": 178850080084,
+                  "optimisticP90Ns": 7833947101
+                }
+              ],
+              "maximumAdditionalCrossings": 1246,
+              "minimumCapForTargetNs": 2659986687
+            },
+            "offers": 92272,
+            "selectedCommonCaptureWindow": {
+              "caps": [
+                {
+                  "additionalCrossings": 461,
+                  "capNs": 2000000000,
+                  "optimisticP90Ns": 8495139025
+                },
+                {
+                  "additionalCrossings": 780,
+                  "capNs": 178850080084,
+                  "optimisticP90Ns": 8251025131
+                }
+              ],
+              "maximumAdditionalCrossings": 780,
+              "minimumCapForTargetNs": null
+            },
+            "targetNs": 8110000000
+          }
+        },
+        "reason": "serving_advance_screen_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "offers": 780,
+      "seconds": 240,
+      "startRelativeToMeasuredNs": 310432230198
+    },
+    "observeEnoughCandidatesToExclude": {
+      "leanInputSha256": "8b8bd4b54bec508ebeae30e0d437d2192c960edfb70c7d7f7c5a729ec8fceaf8",
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 916,
+            "allOffers": {
+              "caps": [
+                {
+                  "additionalCrossings": 2364,
+                  "capNs": 2000000000,
+                  "optimisticP90Ns": 6816054768
+                },
+                {
+                  "additionalCrossings": 10143,
+                  "capNs": 178850080084,
+                  "optimisticP90Ns": 0
+                }
+              ],
+              "maximumAdditionalCrossings": 10143,
+              "minimumCapForTargetNs": 706054768
+            },
+            "baselineAtOrBelowTarget": 82129,
+            "baselineP90Ns": 8816054768,
+            "joinedLongCacheRichCohort": {
+              "caps": [
+                {
+                  "additionalCrossings": 801,
+                  "capNs": 2000000000,
+                  "optimisticP90Ns": 8199300426
+                },
+                {
+                  "additionalCrossings": 1246,
+                  "capNs": 178850080084,
+                  "optimisticP90Ns": 7833947101
+                }
+              ],
+              "maximumAdditionalCrossings": 1246,
+              "minimumCapForTargetNs": 2659986687
+            },
+            "offers": 92272,
+            "selectedCommonCaptureWindow": {
+              "caps": [
+                {
+                  "additionalCrossings": 166,
+                  "capNs": 2000000000,
+                  "optimisticP90Ns": 8684597020
+                },
+                {
+                  "additionalCrossings": 332,
+                  "capNs": 178850080084,
+                  "optimisticP90Ns": 8573358039
+                }
+              ],
+              "maximumAdditionalCrossings": 332,
+              "minimumCapForTargetNs": null
+            },
+            "targetNs": 8110000000
+          }
+        },
+        "reason": "serving_advance_screen_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "offers": 332,
+      "previousSecondOffers": 328,
+      "seconds": 75,
+      "startRelativeToMeasuredNs": 381428763082
+    },
+    "observeEnoughCandidatesToReach": {
+      "leanInputSha256": "a397c751cda26174e34acac50cee8126d74932b22743dcf5fcd6eeaef0b8ad06",
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 916,
+            "allOffers": {
+              "caps": [
+                {
+                  "additionalCrossings": 2364,
+                  "capNs": 2000000000,
+                  "optimisticP90Ns": 6816054768
+                },
+                {
+                  "additionalCrossings": 10143,
+                  "capNs": 178850080084,
+                  "optimisticP90Ns": 0
+                }
+              ],
+              "maximumAdditionalCrossings": 10143,
+              "minimumCapForTargetNs": 706054768
+            },
+            "baselineAtOrBelowTarget": 82129,
+            "baselineP90Ns": 8816054768,
+            "joinedLongCacheRichCohort": {
+              "caps": [
+                {
+                  "additionalCrossings": 801,
+                  "capNs": 2000000000,
+                  "optimisticP90Ns": 8199300426
+                },
+                {
+                  "additionalCrossings": 1246,
+                  "capNs": 178850080084,
+                  "optimisticP90Ns": 7833947101
+                }
+              ],
+              "maximumAdditionalCrossings": 1246,
+              "minimumCapForTargetNs": 2659986687
+            },
+            "offers": 92272,
+            "selectedCommonCaptureWindow": {
+              "caps": [
+                {
+                  "additionalCrossings": 564,
+                  "capNs": 2000000000,
+                  "optimisticP90Ns": 8429841496
+                },
+                {
+                  "additionalCrossings": 916,
+                  "capNs": 178850080084,
+                  "optimisticP90Ns": 8109994787
+                }
+              ],
+              "maximumAdditionalCrossings": 916,
+              "minimumCapForTargetNs": 13338027080
+            },
+            "targetNs": 8110000000
+          }
+        },
+        "reason": "serving_advance_screen_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "offers": 916,
+      "previousSecondOffers": 913,
+      "seconds": 324,
+      "startRelativeToMeasuredNs": 315359569763
+    }
+  },
+  "fixedDurations": [
+    {
+      "offers": 264,
+      "seconds": 60,
+      "startRelativeToMeasuredNs": 389976629139
+    },
+    {
+      "offers": 629,
+      "seconds": 180,
+      "startRelativeToMeasuredNs": 313588524205
+    },
+    {
+      "offers": 780,
+      "seconds": 240,
+      "startRelativeToMeasuredNs": 310432230198
+    },
+    {
+      "offers": 1020,
+      "seconds": 600,
+      "startRelativeToMeasuredNs": 291415565887
+    },
+    {
+      "offers": 1071,
+      "seconds": 900,
+      "startRelativeToMeasuredNs": 47287930199
+    },
+    {
+      "offers": 1097,
+      "seconds": 1200,
+      "startRelativeToMeasuredNs": 33439522127
+    },
+    {
+      "offers": 1117,
+      "seconds": 1800,
+      "startRelativeToMeasuredNs": 30712362951
+    },
+    {
+      "offers": 1143,
+      "seconds": 2700,
+      "startRelativeToMeasuredNs": 47397892219
+    },
+    {
+      "offers": 1171,
+      "seconds": 3600,
+      "startRelativeToMeasuredNs": 0
+    }
+  ],
+  "joinedCandidatesToDisprove": 331,
+  "joinedCohortBudgetScope": "Entire joined decode interval, or full first-output latency for unmatched offers",
+  "joinedPotentialCrossings": 1171,
+  "kind": "glm-c640-decode-window-audit",
+  "measurementScope": "Archived GB300 AgentX offers and complete decode spans, with fixed arrivals and other work",
+  "profiledOffers": 92272,
+  "rawInputSha256": {
+    "client": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
+    "trace": "9c1a08e3896df8b6a500d809037c45568a2db3fadc16b2a9fbb58a01752852d6"
+  },
+  "requiredAdditionalCrossings": 916,
+  "schemaVersion": 1,
+  "shortestWholeSecondWindows": {
+    "observeEnoughCandidatesToExclude": {
+      "offers": 332,
+      "previousSecondOffers": 328,
+      "seconds": 75,
+      "startRelativeToMeasuredNs": 381428763082
+    },
+    "observeEnoughCandidatesToReach": {
+      "offers": 916,
+      "previousSecondOffers": 913,
+      "seconds": 324,
+      "startRelativeToMeasuredNs": 315359569763
+    }
+  },
+  "targetFirstOutputNs": 8110000000,
+  "unjoinedDeadlineMissesGrantedToCeiling": 75,
+  "warmupOffersExcluded": 7085
+}
