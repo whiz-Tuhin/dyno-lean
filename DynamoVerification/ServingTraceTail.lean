@@ -125,7 +125,14 @@ def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json)
      ("postToLocalCompletionP90Ns", toJson (p90 (observed.map fun (_, s) => s.localCompleteNs - s.postedNs))),
      ("localCompletionToPublicationP90Ns", toJson (p90 (observed.map fun (_, s) => s.publishedNs - s.localCompleteNs))),
      ("publicationToSchedulerPickupP90Ns", toJson (p90 (observed.map fun (_, s) => s.pickedNs - s.publishedNs))),
-     ("schedulerPickupToImportP90Ns", toJson (p90 (observed.map fun (r, s) => r.decodeImportNs - s.pickedNs)))] ++
+     ("schedulerPickupToImportP90Ns", toJson (p90 (observed.map fun (r, s) => r.decodeImportNs - s.pickedNs))),
+     ("receiveStageIntervalsNs", toJson (observed.map fun (r, s) => Json.mkObj [
+       ("offerId", toJson r.offerId), ("receiveToPost", toJson (s.postedNs - r.decodeReceiveNs)),
+       ("postToLocalReady", toJson (s.localReadyNs.map (· - s.postedNs))),
+       ("localReadyToSuccessfulWait", toJson (s.localReadyNs.map (s.localCompleteNs - ·))),
+       ("successfulWaitToPublication", toJson (s.publishedNs - s.localCompleteNs)),
+       ("publicationToPickup", toJson (s.pickedNs - s.publishedNs)),
+       ("pickupToImport", toJson (r.decodeImportNs - s.pickedNs))]))] ++
       if observedLocalReady.isEmpty then [] else
       [("localReadyStageOffers", toJson observedLocalReady.length),
        ("postToLocalReadyP90Ns", toJson (p90 (observedLocalReady.map fun (s, ready) => ready - s.postedNs))),

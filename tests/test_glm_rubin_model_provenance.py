@@ -184,6 +184,9 @@ class ModelProvenanceTest(unittest.TestCase):
             self.assertEqual(expanded["postToLocalReadyP90Ns"], 2)
             self.assertEqual(expanded["localReadyToSuccessfulWaitP90Ns"], 1)
             self.assertEqual(expanded["publicationToSchedulerPickupP90Ns"], 2)
+            intervals, = expanded["receiveStageIntervalsNs"]
+            self.assertEqual(intervals.pop("offerId"), offer)
+            self.assertEqual(sum(intervals.values()), expanded["decodeReceiveToImportP90Ns"])
             stages[-1]["pid"] = 10
             self.assertNotIn("receiveStageOffers", checked_stages()["hostTrace"]["chainLeanVerdict"]["details"])
             stages[-1]["pid"] = 2
