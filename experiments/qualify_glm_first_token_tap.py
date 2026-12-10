@@ -82,7 +82,7 @@ def trace_attempt_fixture(trace_id, before, after):
     return attempts
 
 
-def response_gather_fixture(packet, source, *, require_transfer_queue=False):
+def response_gather_fixture(packet, source, *, require_transfer_queue=False, require_selective_flush=False):
     records = []
     logger = NS(info=lambda line: records.append(json.loads(line.removeprefix("DYNO_LEAN_GLM_PREFILL "))))
     spec = importlib.util.spec_from_file_location("response_gather_fixture", packet / "overlay" / PROBE)
@@ -96,9 +96,9 @@ def response_gather_fixture(packet, source, *, require_transfer_queue=False):
         raise ValueError("the response gather fixture needs the decode-only trace")
     tap.monotonic_ns = iter(range(1000, 1100)).__next__
 
-    def exercise(path, *, deferred, merge):
+    def exercise(path, *, deferred, merge, terminal=False):
         calls = []
-        response = NS(client_id=2, request_id=77, result=object())
+        response = NS(client_id=2, request_id=77, result=NS(is_final=terminal))
         request = NS(py_client_id=2, py_request_id=77, request_id=77, py_decoding_iter=1,
                      py_batch_idx=None, is_child=False, context_phase_params=NS(req_id=91, first_gen_tokens=[9329]))
 
@@ -143,6 +143,10 @@ def response_gather_fixture(packet, source, *, require_transfer_queue=False):
     for deferred, merge in ((False, False), (True, False), (True, True)):
         exercise(source / EXECUTOR, deferred=deferred, merge=merge)
         exercise(packet / "overlay" / EXECUTOR, deferred=deferred, merge=merge)
+    if require_selective_flush:
+        paths += ("merged-terminal-response",)
+        exercise(source / EXECUTOR, deferred=True, merge=True, terminal=True)
+        exercise(packet / "overlay" / EXECUTOR, deferred=True, merge=True, terminal=True)
     if len(records) != len(paths) or any(row["event"] != "firstTokenResponseGather" or row["nativeId"] != 77
                                or row["clientId"] != 2 or row["contextId"] != "91" or row["tokenId"] != 9329
                                or row["rank"] != 0 or row["mode"] != "tp-gather"
@@ -151,19 +155,23 @@ def response_gather_fixture(packet, source, *, require_transfer_queue=False):
     result = {"nativeCases": len(paths), "rankSynchronousGatherCallsPerCase": 1, "nativeDeliveryPreserved": True,
               "paths": list(paths)}
     if require_transfer_queue:
-        immediate, direct, merged = records
+        immediate, direct, merged = records[:3]
         queued = direct.get("transferQueue", {})
         retained = merged.get("transferQueue", {})
         if ("transferQueue" in immediate or set(queued) != {"queuedNs"} or
                 not direct["preparedNs"] < queued["queuedNs"] < direct["gatherStartNs"] or
-                set(retained) != {"queuedNs", "mergedNs"} or
+                not {"queuedNs", "mergedNs"} <= retained.keys() or
                 not merged["preparedNs"] < retained["queuedNs"] < retained["mergedNs"] < merged["gatherStartNs"]):
             raise ValueError("the native transfer flush was recorded on the wrong response or boundary")
         result["mergedFlushCeilingFixture"] = merged_flush_ceiling_fixture()
+        if require_selective_flush:
+            if retained.get("selectiveEligible") is not True or records[3]["transferQueue"].get("selectiveEligible") is not False:
+                raise ValueError("only the nonterminal prepared first token should be eligible for selective release")
+            result["selectiveFlushCostFixture"] = selective_flush_cost_fixture()
     return result
 
 
-def merged_flush_ceiling_fixture():
+def merged_flush_fixture_inputs():
     offers = {name: {"clientTtftNs": ttft, "clientTtfoNs": ttfo, "stages": {"decodeGenerateNs": 90}}
               for name, ttft, ttfo in (("same-output", 130, 130), ("later-output", 120, 140),
                                        ("formatter-hold", 110, 110), ("unobserved", 90, 90))}
@@ -174,10 +182,15 @@ def merged_flush_ceiling_fixture():
              "responseGather": {"preparedNs": 50, "startNs": 95, "doneNs": 101, "rank": 0, "iteration": 1,
                                 "mode": "tp-gather", "transferQueue": {"queuedNs": 55, "mergedNs": 60}}}
     chains = [
-        {**chain, "offerId": name,
+        {**deepcopy(chain), "offerId": name,
          "formatter": {"inputNs": 104 if held else 103, "doneNs": 105, "laterEngineUpdates": int(held)}}
         for name, held in (("same-output", False), ("later-output", False), ("formatter-hold", True))
     ]
+    return offers, chains
+
+
+def merged_flush_ceiling_fixture():
+    offers, chains = merged_flush_fixture_inputs()
     receipt = check_local_release_ceiling(offers, chains, 100)["details"]["mergedFlushCeiling"]
     if receipt != {"sameFormatterUpdateOffers": 2,
                    "firstContent": {"offers": 4, "baselineP90Ns": 130, "optimisticP90Ns": 110, "additionalCrossings": 2},
@@ -194,6 +207,32 @@ def merged_flush_ceiling_fixture():
         else:
             raise ValueError(f"the queue ceiling accepted an invalid {field}")
     return {"fixedOfferCeiling": receipt, "invalidQueueOrderRejected": True}
+
+
+def selective_flush_cost_fixture():
+    offers, chains = merged_flush_fixture_inputs()
+    for chain in chains:
+        chain["responseGather"]["transferQueue"]["selectiveEligible"] = True
+    scope = "selectiveFlushCostEnvelope"
+    result = check_local_release_ceiling(offers, chains, 110)["details"][scope]
+    content, output = result["firstContent"], result["firstOutput"]
+    if ((content["additionalCrossingsRequired"], content["additionalCrossingsWithFreeRelease"],
+         content["maxExtraCostOnNewCrossingsNs"], content["maxUniformExtraLatencyAcrossAllOffersNs"]) != (2, 2, 15, 0)
+            or output["classification"] != "free_release_misses_target" or output["maxExtraCostOnNewCrossingsNs"] is not None):
+        raise ValueError("the cost screen confused local cost slack with a fleet-wide penalty or later first output")
+    chains[1]["responseGather"]["transferQueue"]["selectiveEligible"] = False
+    held = check_local_release_ceiling(offers, chains, 110)["details"][scope]
+    if held["eligibleOffers"] != 2 or held["firstContent"]["classification"] != "free_release_misses_target":
+        raise ValueError("the cost screen credited an ineligible response")
+    del chains[1]["responseGather"]["transferQueue"]["mergedNs"]
+    try:
+        check_local_release_ceiling(offers, chains, 110)
+    except ValueError as error:
+        if "invalid_serving_first_token_evidence" not in str(error):
+            raise
+    else:
+        raise ValueError("the cost screen accepted selective eligibility without an observed transfer merge")
+    return {"eligibleAndHeldResponsesDifferentiated": True, "eligibilityWithoutMergeRejected": True, "fixedCostScreen": result}
 
 
 def tap_fixture(packet, source):

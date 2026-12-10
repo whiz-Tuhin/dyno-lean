@@ -149,15 +149,22 @@ def first_token_pending_transfer(executor, responses):
             match[1]["transferQueue"] = {"queuedNs": when}
 
 
-def first_token_transfer_merged(executor, responses):
+def first_token_transfer_merged(executor, responses, terminations):
     pending = getattr(executor, "_dyno_prepared_first_tokens", None)
     if not pending:
         return
     when = monotonic_ns()
-    for _, response in responses:
-        if (match := pending.get(id(response))) and match[0] is response:
-            if queue := match[1].get("transferQueue"):
-                queue.setdefault("mergedNs", when)
+    counts = {}
+    for request_id, _ in responses:
+        counts[request_id] = counts.get(request_id, 0) + 1
+    terminating = {request.py_request_id for request in terminations}
+    for request_id, response in responses:
+        match = pending.get(id(response))
+        if match and match[0] is response and (queue := match[1].get("transferQueue")) and "mergedNs" not in queue:
+            queue["mergedNs"] = when
+            queue["selectiveEligible"] = (counts[request_id] == 1 and request_id not in terminating
+                                          and executor._merged_transfer_flush is None and not executor._stage_responses
+                                          and response.result is not None and not response.result.is_final)
 
 
 def first_token_gather_started(executor, responses):

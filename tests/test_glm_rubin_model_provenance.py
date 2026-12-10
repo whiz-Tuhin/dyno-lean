@@ -413,10 +413,13 @@ class ModelProvenanceTest(unittest.TestCase):
             self.assertEqual(expanded["offersWithJoinedResponseGather"], 1)
             self.assertEqual([expanded[key] for key in ("importToResponsePreparationP90Ns", "responsePreparationToGatherP90Ns",
                                                        "responseGatherP90Ns", "responseGatherToEngineResultP90Ns")], [2, 4, 2, 2])
-            gathered["transferQueue"] = {"queuedNs": 73, "mergedNs": 75}
+            gathered["transferQueue"] = {"queuedNs": 73, "mergedNs": 75, "selectiveEligible": True}
             queued = checked_stages()["hostTrace"]
             self.assertEqual(queued["responseGatherCoverage"]["mergedTransferFlush"], 1)
             self.assertEqual(queued["chainLeanVerdict"]["details"]["offersWithJoinedResponseGather"], 1)
+            del gathered["transferQueue"]["mergedNs"]
+            with self.assertRaisesRegex(ValueError, "selective eligibility requires"):
+                checked_stages()
             gathered["transferQueue"]["mergedNs"] = 77
             with self.assertRaisesRegex(ValueError, "transfer merge is outside"):
                 checked_stages()

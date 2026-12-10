@@ -87,7 +87,8 @@ FIRST_TOKEN_GATHER_PATCHES = (
     (FIRST_TOKEN_TRANSFER_QUEUE, FIRST_TOKEN_TRANSFER_QUEUE + "            if dyno_trace.RESPONSE_GATHER:\n"
      "                dyno_trace.first_token_pending_transfer(self, new_responses)\n"),
     (FIRST_TOKEN_TRANSFER_MERGE, "            if dyno_trace.RESPONSE_GATHER:\n"
-     "                dyno_trace.first_token_transfer_merged(self, responses)\n" + FIRST_TOKEN_TRANSFER_MERGE),
+     "                dyno_trace.first_token_transfer_merged(self, responses, requests_to_terminate)\n"
+     + FIRST_TOKEN_TRANSFER_MERGE),
     (GATHER_INPUT, GATHER_INPUT + "        first_token_gather = (dyno_trace.first_token_gather_started(self, responses)\n"
                                  "                              if dyno_trace.RESPONSE_GATHER else None)\n"),
     (GATHER_OUTPUT, GATHER_OUTPUT + "        if first_token_gather is not None:\n"

@@ -340,6 +340,10 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
                                          release_profile=(outcomes, P90_TARGET_NS) if "hostPeerOverlapTargetNs" in payload else None)
         if planned.get("firstTokenFormatterBoundary") and any("formatter" not in chain for chain in checked_chains.values()):
             raise ValueError("a checked token chain is missing the sealed formatter boundary")
+        if planned.get("firstTokenSelectiveFlush") and any(
+                "mergedNs" in queue and "selectiveEligible" not in queue for queue in
+                (chain.get("responseGather", {}).get("transferQueue", {}) for chain in checked_chains.values())):
+            raise ValueError("a checked transfer merge is missing the sealed selective release observation")
         token_evidence = {"firstTokenEvidence": token_summary, "firstContentCoverage": content,
                           "tokenInputSha256": {str(path): audit.sha256(path) for path in
                                                (*decode_logs, *sorted(first_content.glob("*.jsonl")))}}

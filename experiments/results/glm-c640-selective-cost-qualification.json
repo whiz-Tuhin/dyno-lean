@@ -1,0 +1,94 @@
+{
+  "allocation": {
+    "concurrency": 640,
+    "gpus": 48,
+    "nodes": 12
+  },
+  "archiveCutoffNs": 8110000000,
+  "archiveRequiredCrossings": 916,
+  "archivedSlurmJobId": "48819",
+  "engineRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
+  "identicalStockControls": true,
+  "inputManifestSha256": "8108bea799a3b4fcc357d691a7575805081f8c5d87ffb2cf6d5195858e61d72a",
+  "kind": "glm-c640-selective-cost-qualification",
+  "measurementScope": "Pinned CPU response fixture, Lean cost sensitivity on scripted offers, and offline Slurm rendering",
+  "nativeFixture": {
+    "mergedFlushCeilingFixture": {
+      "fixedOfferCeiling": {
+        "firstContent": {
+          "additionalCrossings": 2,
+          "baselineP90Ns": 130,
+          "offers": 4,
+          "optimisticP90Ns": 110
+        },
+        "firstOutput": {
+          "additionalCrossings": 1,
+          "baselineP90Ns": 140,
+          "offers": 4,
+          "optimisticP90Ns": 140
+        },
+        "sameFormatterUpdateOffers": 2
+      },
+      "invalidQueueOrderRejected": true
+    },
+    "nativeCases": 4,
+    "nativeDeliveryPreserved": true,
+    "paths": [
+      "immediate",
+      "transfer-flush",
+      "merged-transfer-flush",
+      "merged-terminal-response"
+    ],
+    "rankSynchronousGatherCallsPerCase": 1,
+    "selectiveFlushCostFixture": {
+      "eligibilityWithoutMergeRejected": true,
+      "eligibleAndHeldResponsesDifferentiated": true,
+      "fixedCostScreen": {
+        "eligibleOffers": 3,
+        "firstContent": {
+          "additionalCrossingsRequired": 2,
+          "additionalCrossingsWithFreeRelease": 2,
+          "baselineP90Ns": 130,
+          "classification": "free_release_can_reach_target",
+          "freeReleaseP90Ns": 110,
+          "maxExtraCostOnNewCrossingsNs": 15,
+          "maxUniformExtraLatencyAcrossAllOffersNs": 0,
+          "offers": 4
+        },
+        "firstOutput": {
+          "additionalCrossingsRequired": 2,
+          "additionalCrossingsWithFreeRelease": 1,
+          "baselineP90Ns": 140,
+          "classification": "free_release_misses_target",
+          "freeReleaseP90Ns": 140,
+          "maxExtraCostOnNewCrossingsNs": null,
+          "maxUniformExtraLatencyAcrossAllOffersNs": null,
+          "offers": 4
+        },
+        "offersWithObservedEligibility": 3,
+        "targetNs": 110
+      }
+    }
+  },
+  "nextGate": "Use matched GB300 stock controls and the full offered ledger to measure how many independently bound eligible requests could cross the target. Test a selective gather only when sufficient timing margin survives plausible fleet latency and the added cost can be measured.",
+  "packetSha256": "6d904c64695d9670b222a689ea37d6bc5c066bc0730afffc13d4d6fa534cc9e3",
+  "renderedArms": {
+    "gpu-profile": {
+      "recipeSha256": "b981ed4910e91f93dccca419a7042d9ba5e906ab8c36f1202b67523cbeb8bd52",
+      "sbatchSha256": "63335fd526a1a2b05acc4be2503552ac2d84933d025b3f1e31e652411f083f63"
+    },
+    "host-trace": {
+      "recipeSha256": "ca633c35b4df29b36f7fdc9598511ed75f8eea271499fa52a07be3da47bdaa0d",
+      "sbatchSha256": "b9f6467ae18121423e8bc4ae3c5d473b78f554405c51dae7617e374933afc394"
+    },
+    "stock-after": {
+      "recipeSha256": "d806b8800cd77ade5adf17a13fc4bb54d92f5b32cc8a7762e536e4f43230221c",
+      "sbatchSha256": "4024a5a0b87eceeab5dd0c1734900aacc8481c96b9362ecd78a7513d0117aa38"
+    },
+    "stock-before": {
+      "recipeSha256": "d806b8800cd77ade5adf17a13fc4bb54d92f5b32cc8a7762e536e4f43230221c",
+      "sbatchSha256": "318db03c1b184171ec4f2938d1d5903b79c4e0780da29fa4ae82ba74c8115324"
+    }
+  },
+  "schemaVersion": 1
+}

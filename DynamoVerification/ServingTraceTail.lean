@@ -130,6 +130,7 @@ def FirstTokenFormatter.valid (row : FirstTokenFormatter) (first produced : Nat)
 structure FirstTokenTransferQueue where
   queuedNs : Nat
   mergedNs : Option Nat := none
+  selectiveEligible : Option Bool := none
   deriving FromJson
 
 structure FirstTokenResponseGather where
@@ -146,7 +147,8 @@ def FirstTokenResponseGather.valid (row : FirstTokenResponseGather) (imported re
   ["local", "tp-gather", "all-gather"].contains row.mode && imported ≤ row.preparedNs &&
     row.preparedNs ≤ row.startNs && row.startNs ≤ row.doneNs && row.doneNs ≤ result &&
     row.transferQueue.all (fun q => row.preparedNs ≤ q.queuedNs && q.queuedNs ≤ row.startNs &&
-      q.mergedNs.all (fun merged => row.mode == "tp-gather" && q.queuedNs ≤ merged && merged ≤ row.startNs))
+      q.mergedNs.all (fun merged => row.mode == "tp-gather" && q.queuedNs ≤ merged && merged ≤ row.startNs) &&
+      (q.selectiveEligible.isNone || q.mergedNs.isSome))
 
 /-- The prefill and decode durations are measured on separate, internally bound clocks. -/
 structure FirstTokenChain where
@@ -829,6 +831,48 @@ private def mergedFlushCeiling (offers : List FirstTokenOffer) (cutoff : Nat) : 
     [("mergedFlushCeiling", Json.mkObj ([("sameFormatterUpdateOffers", toJson matched),
       ("firstContent", firstContent)] ++ firstOutput))]
 
+/-- On a newly qualifying offer, the remaining timing margin is the largest extra local cost it can absorb. -/
+theorem selectiveFlushCostWithinMargin {revised cutoff cost : Nat} (reaches : revised ≤ cutoff) :
+    revised + cost ≤ cutoff ↔ cost ≤ cutoff - revised := by omega
+
+private def FirstTokenOffer.selectiveFlushEligibility (offer : FirstTokenOffer) : Option Bool := do
+  let chain ← offer.localChain
+  let gather ← chain.responseGather
+  let queue ← gather.transferQueue
+  queue.selectiveEligible
+
+private def selectiveFlushCost (elapsed advances : List Nat) (target : Nat) : Json :=
+  let revised := List.zipWith Nat.sub elapsed advances
+  let required := (90 * elapsed.length + 99) / 100 - elapsed.countP (· ≤ target)
+  let margins := ((elapsed.zip revised).filterMap fun (before, after) =>
+    if target < before && after ≤ target then some (target - after) else none).mergeSort (· ≥ ·)
+  let newP90 := p90 revised
+  let localMaximum := if required == 0 then none else margins[required - 1]?
+  let uniformMaximum := if required == 0 then none else newP90.bind fun value =>
+    if value ≤ target then some (target - value) else none
+  let classification := if required == 0 then "baseline_meets_target"
+    else if localMaximum.isSome then "free_release_can_reach_target" else "free_release_misses_target"
+  Json.mkObj [("offers", toJson elapsed.length), ("baselineP90Ns", toJson (p90 elapsed)),
+    ("freeReleaseP90Ns", toJson newP90), ("additionalCrossingsRequired", toJson required),
+    ("additionalCrossingsWithFreeRelease", toJson margins.length), ("classification", toJson classification),
+    ("maxExtraCostOnNewCrossingsNs", toJson localMaximum),
+    ("maxUniformExtraLatencyAcrossAllOffersNs", toJson uniformMaximum)]
+
+private def selectiveFlushCostEnvelope (offers : List FirstTokenOffer) (target : Nat) : List (String × Json) :=
+  let eligibility := offers.map (·.selectiveFlushEligibility)
+  if eligibility.all (·.isNone) then [] else
+    let advances := List.zipWith (fun offer eligible =>
+      if eligible == some true then offer.mergedFlushAdvance.getD 0 else 0) offers eligibility
+    let firstContent := selectiveFlushCost (offers.map (·.clientTtftNs)) advances target
+    let firstOutput := if offers.all (·.clientTtfoNs.isSome) then
+      let outputAdvances := List.zipWith (fun offer advance =>
+        if offer.clientTtfoNs == some offer.clientTtftNs then advance else 0) offers advances
+      [("firstOutput", selectiveFlushCost (offers.filterMap (·.clientTtfoNs)) outputAdvances target)]
+      else []
+    [("selectiveFlushCostEnvelope", Json.mkObj ([
+      ("targetNs", toJson target), ("offersWithObservedEligibility", toJson (eligibility.countP (·.isSome))),
+      ("eligibleOffers", toJson (eligibility.countP (· == some true))), ("firstContent", firstContent)] ++ firstOutput))]
+
 /-- Widening the clock and release bounds cannot lower the optimistic savings. -/
 theorem firstTokenClockAdvanceBounds {emitLo emitHi importLo importHi readyLo readyHi budget : Nat}
     (emitted : emitLo ≤ emitHi) (imported : importLo ≤ importHi) (ready : readyLo ≤ readyHi) :
@@ -897,7 +941,7 @@ def firstTokenReplay (offers : List FirstTokenOffer) (cutoff : Nat) (caps : List
      ("optimisticP90WithUnobservedJoinedIntervalsNs", toJson (p90 joinedOptimistic))]),
    ("afterImportCrossings", toJson (offers.countP (fun offer =>
      offer.clientTtftNs > cutoff && offer.clientTtftNs - offer.modeledAdvance ≤ cutoff)))] ++
-  mergedFlushCeiling offers cutoff ++
+  mergedFlushCeiling offers cutoff ++ selectiveFlushCostEnvelope offers cutoff ++
   (if outputTimes.isEmpty then [] else
     [("offersWithFirstOutput", toJson outputTimes.length),
      ("offersWithLaterFirstOutput", toJson (outputDelays.countP (· > 0))),

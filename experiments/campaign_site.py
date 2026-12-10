@@ -1971,6 +1971,16 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{details['cases']} cases · per-request order and terminal cleanup preserved · "
                                            f"{details['emptyEarlyGathers']} authorized cases gathered no early token"),
                                 **recorded_receipt(selective_flush_name)})
+    selective_cost_name = "glm-c640-selective-cost-qualification.json"
+    selective_cost = read(campaign_dashboard.RESULTS / selective_cost_name)
+    cost_fixture = selective_cost.get("nativeFixture", {}).get("selectiveFlushCostFixture", {})
+    if (cost_fixture.get("eligibleAndHeldResponsesDifferentiated") and cost_fixture.get("eligibilityWithoutMergeRejected")
+            and selective_cost.get("identicalStockControls") and len(selective_cost.get("renderedArms", {})) == 4):
+        hardware_checks.append({"title": "GLM c640 selective gather cost screen", "state": "CHECKED",
+                                "collection": "CPU fixture and offline recipes · GPU run pending",
+                                "status": (f"{selective_cost['archiveRequiredCrossings']:,} extra offers needed at the archived cutoff · "
+                                           "eligible first content and output checked against local and fleet-wide cost"),
+                                **recorded_receipt(selective_cost_name)})
     host_scale_receipt = "glm-prefill-host-scale-qualification.json"
     host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)
     if host_scale.get("fullLeanReplay", {}).get("reason") == "serving_trace_tail_checked":

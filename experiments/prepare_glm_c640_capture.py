@@ -325,7 +325,8 @@ if output_parity := os.environ.get({OUTPUT_ENV!r}):
                                             "eventsPerProcess": (FIRST_TOKEN_GATHER_EVENT_LIMIT if response_gather else
                                                                  FIRST_TOKEN_CHAIN_EVENT_LIMIT)}}
                  if capture_first_token_chain else {}),
-              **({"firstTokenResponseGather": True, "firstTokenTransferQueue": True} if response_gather else {}),
+              **({"firstTokenResponseGather": True, "firstTokenTransferQueue": True, "firstTokenSelectiveFlush": True}
+                 if response_gather else {}),
               **({"firstTokenSidecarPair": sidecar_pair} if sidecar_pair else {}),
               **({"fullPrefillHostCapture": {"stride": 1, "eventsPerProcess":
                                             JOINT_PREFILL_HOST_EVENT_LIMIT if joint else PREFILL_HOST_EVENT_LIMIT}}

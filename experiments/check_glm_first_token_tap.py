@@ -235,6 +235,10 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
                     raise ValueError("first-token transfer merge is outside its rank-synchronized response path")
                 gather["transferQueue"]["mergedNs"] = merged
                 producer_coverage["mergedTransferFlush"] += 1
+            if "selectiveEligible" in queue:
+                if type(queue["selectiveEligible"]) is not bool or "mergedNs" not in gather["transferQueue"]:
+                    raise ValueError("first-token selective eligibility requires a checked transfer merge")
+                gather["transferQueue"]["selectiveEligible"] = queue["selectiveEligible"]
         joined_gathers[key] = gather
     cohorts = defaultdict(list)
     formatter_wait, formatter_cost, post_format = [], [], []
