@@ -34,6 +34,12 @@ LOOKUP_SKIPS = (
     "        if request.num_tokens < self._lookup_align():\n"
     "            return 0, False\n"
 )
+WITH_SKIP_PROVENANCE = LOOKUP_SKIPS.replace(
+    "            return 0, False\n",
+    "            if prefill_shadow.CAPTURE_STORE:\n"
+    "                prefill_shadow.remember_store_lookup(request)\n"
+    "            return 0, False\n",
+)
 
 EDITS = {
     "data.py": ((RESULT_FIELDS, RESULT_FIELDS.replace(
@@ -78,15 +84,65 @@ EDITS = {
     ),
     "scheduler.py": (
         (IMPORT, WITH_SHADOW),
-        (LOOKUP_SKIPS, LOOKUP_SKIPS.replace(
-            "            return 0, False\n",
-            "            if prefill_shadow.CAPTURE_STORE:\n"
-            "                prefill_shadow.remember_store_lookup(request)\n"
-            "            return 0, False\n",
-        )),
+        (LOOKUP_SKIPS, WITH_SKIP_PROVENANCE),
         ("        num_external_hit_tokens = lookup_result.hit_length\n",
          "        if prefill_shadow.CAPTURE_STORE:\n"
          "            prefill_shadow.remember_store_lookup(request, lookup_result)\n"
          "        num_external_hit_tokens = lookup_result.hit_length\n"),
+    ),
+}
+
+
+PREFETCH_ARGS = (
+    "        self, req_id: str, num_tokens: int, block_hashes: list[BlockHash]\n"
+    "    ) -> bool:\n        \"\"\"Start a lookup for a newly added request;"
+)
+PEEK_RESULT = (
+    "        try:\n"
+    "            return future.result(timeout=0).hit_length\n"
+    "        except Exception:  # noqa: BLE001  (an error is the lookup path's to report)\n"
+    "            return None\n"
+)
+
+TIMING_EDITS = {
+    "worker.py": (
+        ("        non_block: bool = False,\n",
+         "        non_block: bool = False,\n        *,\n        observer_request=None,\n"),
+        ("                future=self.executor.submit(\n"
+         "                    self._lookup, num_tokens, list(block_hashes), deadline\n",
+         "                future=prefill_shadow.submit_lookup(\n"
+         "                    self.executor, self._lookup, observer_request, num_tokens, list(block_hashes), deadline\n"),
+        ("        result = state.result\n        if not non_block:\n",
+         "        result = state.result\n"
+         "        prefill_shadow.lookup_observed(observer_request, state.future, result, consumed=True)\n"
+         "        if not non_block:\n"),
+        ("    def peek(self, req_id: str) -> int | None:\n",
+         "    def peek(self, req_id: str, *, observer_request=None) -> int | None:\n"),
+        ("        if state.result is not None:\n            return state.result.hit_length\n",
+         "        if state.result is not None:\n"
+         "            prefill_shadow.lookup_observed(observer_request, state.future, state.result, consumed=False)\n"
+         "            return state.result.hit_length\n"),
+        (PEEK_RESULT, PEEK_RESULT.replace("return future.result(timeout=0).hit_length", "result = future.result(timeout=0)")
+         + "        prefill_shadow.lookup_observed(observer_request, future, result, consumed=False)\n"
+         "        return result.hit_length\n"),
+        (PREFETCH_ARGS, PREFETCH_ARGS.replace("BlockHash]\n", "BlockHash], *, observer_request=None\n")),
+        ("            future = self.executor.submit(\n"
+         "                self._lookup, num_tokens, list(block_hashes), deadline\n",
+         "            future = prefill_shadow.submit_lookup(\n"
+         "                self.executor, self._lookup, observer_request, num_tokens, list(block_hashes), deadline\n"),
+    ),
+    "scheduler.py": (
+        ("        self.client.prefetch(\n            request.request_id, request.num_tokens, request.block_hashes\n",
+         "        self.client.prefetch(\n"
+         "            request.request_id, request.num_tokens, request.block_hashes, observer_request=request\n"),
+        ("        return self.client.prefetch(\n            request.request_id, request.num_tokens, request.block_hashes\n",
+         "        return self.client.prefetch(\n"
+         "            request.request_id, request.num_tokens, request.block_hashes, observer_request=request\n"),
+        ("        return self.client.peek(request.request_id)\n",
+         "        return self.client.peek(request.request_id, observer_request=request)\n"),
+        (WITH_SKIP_PROVENANCE,
+         "        prefill_shadow.lookup_observed(request, None, None, consumed=True)\n" + WITH_SKIP_PROVENANCE),
+        ("            non_block=self.lookup_async,\n",
+         "            non_block=self.lookup_async,\n            observer_request=request,\n"),
     ),
 }

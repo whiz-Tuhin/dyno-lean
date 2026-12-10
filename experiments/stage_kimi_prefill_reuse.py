@@ -70,6 +70,9 @@ def stage(source, output, stage_timing=False):
         )
         edits[SCHEDULER] += hooks
     edits.update({f"{mooncake.STORE_PATH}/{name}": replacements for name, replacements in mooncake.EDITS.items()})
+    if stage_timing:
+        for name, replacements in mooncake.TIMING_EDITS.items():
+            edits[f"{mooncake.STORE_PATH}/{name}"] += replacements
     sources = {name: SOURCE[name] for name in (REQUEST, SCHEDULER)}
     sources.update({f"{mooncake.STORE_PATH}/{name}": digest for name, digest in mooncake.SOURCE.items()})
     for name, digest in sources.items():

@@ -99,3 +99,19 @@ python3 -B -m experiments.qualify_kimi_prefill_stage_timing /path/to/int96c /tmp
 ```
 
 Enable `DYNO_LEAN_PREFILL_STAGE_TIMING=1` only on the instrumented prefill starts and keep the existing scope, provenance, and rank registry. Pass `--require-stage-timing` to the shadow checker to require a joined timing record for every selected offer. A request whose reported spans exceed the capture limit or whose remote wait has an unmatched boundary cannot supply complete timing. Preserve the occurrence and reason for each failed or missing offer with the raw captures. On the fixed loaded AgentX workload, compare the observer start with fresh stock repeats before using the intervals to choose a patch. The diagnostic needs comparable offered traffic, exact outputs, and TTFT and ITL within stock variation. Report queue, lookup, and remote wait for the cache-hit cohort separately from checked and unconfirmed zeroes.
+
+### Distinguish lookup service from scheduler delay
+
+The pinned Mooncake client uses one executor for its request socket. Prefetch can put a lookup on that executor at admission or during the early-issue scan. A request can then reach first inspection while its lookup is still queued or running. Even after the result arrives, the scheduler may first see it in an early peek and consume it on a later matching call. The timing hooks follow the particular future and result object the native request consumed. A timed-out queued lookup or a result borrowed from another native request object supplies no lookup-service timing.
+
+```text
+Submitted → Executor starts → Client operation returns → Scheduler first sees result → Lookup consumes result
+```
+
+The matched fixture exercised six paths through the pinned client with a scripted executor, clock, and transport. A prefetch completed before first inspection in one case. In the signature-replacement case, an early peek saw the older result, and the observer credited only the replacement that the scheduler consumed. Zero fallback and another request object's reply supplied no timing. Lean checked four consumed lookup timelines and rejected observation before the operation returned or consumption after the first schedule. [Matched native outcomes and controls](results/kimi-k31-mooncake-timing-fixture.json)
+
+These timestamps can overlap the first-inspection queue interval and the scheduler's external-call spans. The checker reports them separately and counts lookups returned by first inspection. If long executor waits persist after inspection, test a bounded prefetch or lookup concurrency change on the matched load. If lookups usually return by inspection but consumption trails, measure admission and scheduler pickup under the same fixed load before changing the store. The fixture leaves the live distribution and timing overhead open.
+
+```sh
+python3 -B -m experiments.qualify_kimi_mooncake_timing /path/to/int96c /tmp/kimi-mooncake-timing.json
+```

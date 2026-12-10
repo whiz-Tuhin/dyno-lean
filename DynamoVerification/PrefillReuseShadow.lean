@@ -58,17 +58,41 @@ private def spansValid (scheduledNs : Nat) (previousNs : Nat) : List TimingSpan 
       previousNs ≤ span.startNs && span.startNs ≤ span.endNs && span.endNs ≤ scheduledNs &&
       spansValid scheduledNs span.endNs rest
 
+structure StoreLookupTiming where
+  submittedNs : Nat
+  startedNs : Nat
+  returnedNs : Nat
+  observedNs : Nat
+  consumedNs : Nat
+  deriving FromJson
+
+def StoreLookupTiming.valid (lookup : StoreLookupTiming) (createdNs scheduledNs : Nat) : Bool :=
+  createdNs ≤ lookup.submittedNs && lookup.submittedNs ≤ lookup.startedNs &&
+  lookup.startedNs ≤ lookup.returnedNs && lookup.returnedNs ≤ lookup.observedNs &&
+  lookup.observedNs ≤ lookup.consumedNs && lookup.consumedNs ≤ scheduledNs
+
+theorem StoreLookupTiming.elapsedBreakdown (lookup : StoreLookupTiming) (createdNs scheduledNs : Nat)
+    (checked : lookup.valid createdNs scheduledNs = true) :
+    (lookup.startedNs - lookup.submittedNs) + (lookup.returnedNs - lookup.startedNs) +
+      (lookup.observedNs - lookup.returnedNs) + (lookup.consumedNs - lookup.observedNs) =
+      lookup.consumedNs - lookup.submittedNs := by
+  simp only [StoreLookupTiming.valid, Bool.and_eq_true_iff, decide_eq_true_eq] at checked
+  obtain ⟨⟨⟨⟨⟨_, queue⟩, operation⟩, observation⟩, consume⟩, _⟩ := checked
+  omega
+
 structure StageTiming where
   createdNs : Nat
   enqueuedNs : Nat
   consideredNs : Nat
   scheduledNs : Nat
   spans : List TimingSpan
+  storeLookupTiming : Option StoreLookupTiming
   deriving FromJson
 
 def StageTiming.valid (timing : StageTiming) : Bool :=
   timing.createdNs ≤ timing.enqueuedNs && timing.enqueuedNs ≤ timing.consideredNs &&
   timing.consideredNs ≤ timing.scheduledNs && timing.spans.length ≤ 64 &&
+  timing.storeLookupTiming.all (·.valid timing.createdNs timing.scheduledNs) &&
   spansValid timing.scheduledNs timing.consideredNs timing.spans
 
 def StageTiming.totalFor (timing : StageTiming) (kind : String) : Nat :=
@@ -143,24 +167,41 @@ def valid (rows : List Row) : Bool :=
 def Row.hasJoinedTiming (row : Row) : Bool :=
   row.routerSelectedTokens.isSome && row.native.any (·.timing.isSome)
 
+private def p90 (sample : List Nat) : Json :=
+  let sorted := sample.mergeSort
+  toJson (sorted[(90 * sorted.length + 99) / 100 - 1]?)
+
+private def storeTimingSummary (sample : List StageTiming) : List (String × Json) :=
+  let inspections := sample.filterMap (fun t => t.storeLookupTiming.map (fun job => (job, t.consideredNs)))
+  let jobs := inspections.map Prod.fst
+  if jobs.isEmpty then []
+  else [("storeLookupPipeline", Json.mkObj [
+    ("timedLookups", toJson jobs.length),
+    ("returnedByFirstConsideration", toJson (inspections.countP (fun (job, consideredNs) =>
+      job.returnedNs ≤ consideredNs))),
+    ("returnAfterFirstConsiderationP90Ns", p90 (inspections.map (fun (job, consideredNs) =>
+      job.returnedNs - consideredNs))),
+    ("executorQueueP90Ns", p90 (jobs.map fun job => job.startedNs - job.submittedNs)),
+    ("clientOperationP90Ns", p90 (jobs.map fun job => job.returnedNs - job.startedNs)),
+    ("returnToFirstObservedP90Ns", p90 (jobs.map fun job => job.observedNs - job.returnedNs)),
+    ("firstObservedToConsumeP90Ns", p90 (jobs.map fun job => job.consumedNs - job.observedNs))])]
+
 private def timingSummary (natives : List NativeReuse) : Json :=
   let sample := natives.filterMap (·.timing)
-  let p90 := fun (duration : StageTiming → Nat) =>
-    let sorted := (sample.map duration).mergeSort
-    toJson (sorted[(90 * sorted.length + 99) / 100 - 1]?)
-  Json.mkObj [
+  let stageP90 := fun (duration : StageTiming → Nat) => p90 (sample.map duration)
+  Json.mkObj <| [
     ("nativeOffers", toJson natives.length),
     ("timedOffers", toJson sample.length),
     ("remotePendingOffers", toJson (sample.countP (fun t => t.spans.any (·.kind == "remotePending")))),
-    ("createdToScheduleP90Ns", p90 (fun t => t.scheduledNs - t.createdNs)),
-    ("createdToEnqueueP90Ns", p90 (fun t => t.enqueuedNs - t.createdNs)),
-    ("enqueueToFirstConsiderationP90Ns", p90 (fun t => t.consideredNs - t.enqueuedNs)),
-    ("firstConsiderationToScheduleP90Ns", p90 (fun t => t.scheduledNs - t.consideredNs)),
-    ("localLookupP90Ns", p90 (·.totalFor "localLookup")),
-    ("externalLookupP90Ns", p90 (·.totalFor "externalLookup")),
-    ("remotePendingP90Ns", p90 (·.totalFor "remotePending")),
-    ("otherAfterConsiderationP90Ns", p90 (fun t =>
-      t.scheduledNs - t.consideredNs - (t.spans.map TimingSpan.elapsedNs).sum))]
+    ("createdToScheduleP90Ns", stageP90 (fun t => t.scheduledNs - t.createdNs)),
+    ("createdToEnqueueP90Ns", stageP90 (fun t => t.enqueuedNs - t.createdNs)),
+    ("enqueueToFirstConsiderationP90Ns", stageP90 (fun t => t.consideredNs - t.enqueuedNs)),
+    ("firstConsiderationToScheduleP90Ns", stageP90 (fun t => t.scheduledNs - t.consideredNs)),
+    ("localLookupP90Ns", stageP90 (·.totalFor "localLookup")),
+    ("externalLookupP90Ns", stageP90 (·.totalFor "externalLookup")),
+    ("remotePendingP90Ns", stageP90 (·.totalFor "remotePending")),
+    ("otherAfterConsiderationP90Ns", stageP90 (fun t =>
+      t.scheduledNs - t.consideredNs - (t.spans.map TimingSpan.elapsedNs).sum))] ++ storeTimingSummary sample
 
 def summarize (rows : List Row) : List (String × Json) :=
   let routerZeros := rows.filter (fun row => row.routerSelectedTokens == some 0)

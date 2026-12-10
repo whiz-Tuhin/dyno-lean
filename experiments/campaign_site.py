@@ -1656,6 +1656,16 @@ def snapshot(state: Path) -> dict:
                                            "Lean checked queue, lookup and remote completion spans · loaded capture pending"),
                                 "state": "CHECKED", "collection": "Pinned engine code with a scripted clock",
                                 **recorded_receipt(stage_timing_receipt)})
+    lookup_timing_receipt = "kimi-k31-mooncake-timing-fixture.json"
+    lookup_timing = read(campaign_dashboard.RESULTS / lookup_timing_receipt)
+    lookup_verdict = lookup_timing.get("leanVerdict", {})
+    if lookup_verdict.get("reason") == "prefill_stage_timing_checked" and lookup_timing.get("matchedNativeOutcomes"):
+        summary = lookup_verdict["details"]["timingByReuse"]["cacheHit"]["storeLookupPipeline"]
+        hardware_checks.append({"title": "Kimi Mooncake executor and scheduler lookup timing",
+                                "status": (f"{summary['timedLookups']} consumed lookup timelines checked · "
+                                           "replacement and timeout controls passed · loaded capture pending"),
+                                "state": "CHECKED", "collection": "Pinned client with scripted transport and clock",
+                                **recorded_receipt(lookup_timing_receipt)})
     cold_receipt = "kimi-k31-gb300-cold-prefill-replay.json"
     cold_prefill = read(campaign_dashboard.RESULTS / cold_receipt)
     if cold_prefill.get("leanVerdict", {}).get("reason") == "cold_prefill_replay_checked":

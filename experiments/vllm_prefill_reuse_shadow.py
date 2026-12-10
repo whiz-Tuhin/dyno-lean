@@ -26,6 +26,7 @@ class PrefillTiming:
         self.considered_ns = None
         self.scheduled_ns = None
         self.remote_started_ns = None
+        self.store_lookup = None
         self.incomplete = None
         self.spans = []
 
@@ -42,14 +43,70 @@ class PrefillTiming:
             return {"timingOmitted": "remote_wait_open"}
         if None in (self.enqueued_ns, self.considered_ns, self.scheduled_ns):
             return {"timingOmitted": "missing_native_boundary"}
-        return {"timing": {"createdNs": self.created_ns, "enqueuedNs": self.enqueued_ns,
-                           "consideredNs": self.considered_ns, "scheduledNs": self.scheduled_ns,
-                           "spans": self.spans}}
+        timing = {"createdNs": self.created_ns, "enqueuedNs": self.enqueued_ns,
+                  "consideredNs": self.considered_ns, "scheduledNs": self.scheduled_ns,
+                  "spans": self.spans}
+        if self.store_lookup is not None:
+            timing["storeLookupTiming"] = self.store_lookup
+        return {"timing": timing}
 
 
 def active_timing(request):
     timing = getattr(request, "dyno_lean_prefill_timing", None)
     return timing if timing is not None and timing.scheduled_ns is None else None
+
+
+class LookupTiming:
+    """Carry one result's timing from the Mooncake executor back to the scheduler."""
+
+    def __init__(self, request_timing):
+        self.owner = request_timing
+        self.submitted_ns = monotonic_ns()
+        self.started_ns = None
+        self.returned_ns = None
+        self.observed_ns = None
+        self.consumed_ns = None
+        self.result = None
+
+    def run(self, lookup, *args):
+        self.started_ns = monotonic_ns()
+        result = lookup(*args)
+        self.returned_ns = monotonic_ns()
+        self.result = result
+        return result
+
+
+def submit_lookup(executor, lookup, request, *args):
+    timing = active_timing(request)
+    if timing is None:
+        return executor.submit(lookup, *args)
+    capture = LookupTiming(timing)
+    future = executor.submit(capture.run, lookup, *args)
+    future.dyno_lean_lookup_timing = capture
+    return future
+
+
+def lookup_observed(request, future, result, *, consumed):
+    timing = active_timing(request)
+    if timing is None:
+        return
+    capture = getattr(future, "dyno_lean_lookup_timing", None)
+    if (capture is None or capture.owner is not timing or capture.returned_ns is None
+            or capture.result is not result):
+        if consumed:
+            timing.store_lookup = None
+        return
+    if capture.observed_ns is None or (consumed and capture.consumed_ns is None):
+        now = monotonic_ns()
+        if capture.observed_ns is None:
+            capture.observed_ns = now
+        if consumed:
+            capture.consumed_ns = now
+    if consumed:
+        timing.store_lookup = {
+            "submittedNs": capture.submitted_ns, "startedNs": capture.started_ns, "returnedNs": capture.returned_ns,
+            "observedNs": capture.observed_ns, "consumedNs": capture.consumed_ns,
+        }
 
 
 def enqueued(request):

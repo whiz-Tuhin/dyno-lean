@@ -37,8 +37,9 @@ def load_native(source: Path, overlay: Path | None = None) -> dict:
     for cls, members in {
         "MooncakeStoreWorker": {"lookup", "_finish_lookup", "_older_tail_boundaries", "_k31_hier_ranges",
                                 "_k31_hier_exists", "_k31_hier_tail_round", "_k31_hier_lookup"},
-        "LookupKeyClient": {"_LookupExpired", "lookup", "_lookup"},
-        "MooncakeStoreScheduler": {"get_num_new_matched_tokens"},
+        "LookupKeyClient": {"_LookupExpired", "lookup", "_lookup", "prefetch", "peek", "discard"},
+        "MooncakeStoreScheduler": {"get_num_new_matched_tokens", "start_lookup_prefetch",
+                                   "k31_ensure_lookup", "peek_external_hit"},
     }.items():
         nodes[cls].body = [node for node in nodes[cls].body if getattr(node, "name", None) in members]
     server_init = next(node for node in nodes["LookupKeyServer"].body if getattr(node, "name", None) == "__init__")
