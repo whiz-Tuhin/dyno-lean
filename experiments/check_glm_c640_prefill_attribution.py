@@ -147,18 +147,19 @@ def prefill_capture_sessions(workers, hosts, job):
     return sessions
 
 
-def match_profile_observer(receipt, job, input_digests, send_digest):
-    arm = next((row for row in receipt["arms"] if row["phase"] == "gpu-profile"), None)
+def match_profile_observer(receipt, job, input_digests, send_digest, *, phase="gpu-profile"):
+    arm = next((row for row in receipt["arms"] if row["phase"] == phase), None)
     if (arm is None or arm["jobId"] != job or arm["inputSha256"] != input_digests
             or arm["sendReceiptSha256"] != send_digest):
-        return {"status": "inconclusive", "reason": "observer_evidence_for_a_different_profile"}
+        reason = "different_host_trace" if phase == "host-trace" else "different_profile"
+        return {"status": "inconclusive", "reason": f"observer_evidence_for_a_{reason}"}
     verdict = receipt["leanVerdict"]
     return {"status": verdict["status"], "reason": verdict["reason"],
             "classification": verdict["details"].get("classification"), "observerPacketSha256": receipt["packetSha256"]}
 
 
 def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean, *, profiles=(),
-            window_receipt=None, reader_catalog=None, send_journals=None, observer_runs=None):
+            window_receipt=None, reader_catalog=None, send_journals=None, observer_runs=None, host_ceiling=False):
     planned = read_json(packet / "packet.json")
     overlay_path = packet / "overlay/manifest.json"
     overlay_sha = audit.sha256(overlay_path)
@@ -166,6 +167,10 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
             or planned["allocation"] != {"nodes": 12, "gpus": 48, "concurrency": 640}
             or overlay_sha != planned["fileSha256"]["overlay/manifest.json"]):
         raise ValueError("expected a sealed stock c640 capture packet")
+    if host_ceiling and (profiles or not planned.get("fullPrefillHostCapture")
+                         or not planned.get("peerPairEligibilityObservations") or observer_runs is None
+                         or planned.get("outputParityJournal") != OUTPUT_DIRECTORY):
+        raise ValueError("the host ceiling needs the sealed full host trace and its exact-output stock controls")
     overlay = read_json(overlay_path)["overlaySha256"]
     if (MOVER in overlay) != planned.get("nativeTransferObservations", False):
         raise ValueError("stock NIXL transfer capture does not match the sealed recipe")
@@ -226,16 +231,17 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
         ("job", job_path), ("benchmark", benchmark_path), ("client", client))}
     comparison = {}
     measuring_overlap = bool(profiles and consumer_symbols and planned.get("nativeTransferObservations"))
-    if measuring_overlap:
+    if measuring_overlap or host_ceiling:
         comparison = {"status": "inconclusive", "reason": "missing_matched_stock_and_output_controls"}
         if observer_runs is not None and planned.get("outputParityJournal") == OUTPUT_DIRECTORY and http:
             try:
-                observers = qualify_observers(packet, observer_runs, lean)
+                observers = qualify_observers(packet, observer_runs, lean, host_only=host_ceiling)
             except (BadZipFile, OSError, KeyError, ValueError) as error:
                 comparison = {"status": "inconclusive", "reason": "observer_controls_unusable", "detail": str(error)}
             else:
                 comparison = match_profile_observer(observers, job_id, input_digests,
-                                                    http["observedHttpSends"]["sendReceiptSha256"])
+                                                    http["observedHttpSends"]["sendReceiptSha256"],
+                                                    phase="host-trace" if host_ceiling else "gpu-profile")
     worker_zero, = (path for path in logs if path.name.endswith("_prefill_w0.out"))
     workers = audit.prefill_logs(worker_zero, [path for path in logs if path != worker_zero])
     if len(workers) != 4 or len(logs) != 4:
@@ -294,7 +300,7 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
         {key: row.get(key) for key in ("clientTtftNs", "reportedPrompt", "stages", "prefillNative")}
         for row in outcomes.values()]}
     if comparison.get("status") == "accepted" and comparison.get("classification") == "within_stock_repeat_range":
-        payload["p90TargetNs"] = P90_TARGET_NS
+        payload["hostPeerOverlapTargetNs" if host_ceiling else "p90TargetNs"] = P90_TARGET_NS
     verdict = audit.check(lean, payload, "accepted")
     details = verdict["details"]
     if (details["joinedRequests"] != coverage.get("joined", 0)
@@ -320,18 +326,22 @@ def main():
     parser.add_argument("--profile-window-receipt", type=Path, help="bench-side acknowledged Nsight window")
     parser.add_argument("--send-journals", type=Path, help="native HTTP journal directory from the sealed client capture")
     parser.add_argument("--kv-reader-symbols", type=Path, help="attested offline catalog for a sealed launch-stream capture")
-    parser.add_argument("--observer-runs", type=Path, help="four matched arm directories with exact completion digests")
+    parser.add_argument("--observer-runs", type=Path, help="matched arm directories with exact completion digests")
+    parser.add_argument("--host-ceiling", action="store_true",
+                        help="screen peer overlap from the full host trace and two exact-output stock controls")
     parser.add_argument("--lean", type=Path, default=LEAN)
     args = parser.parse_args()
     fingerprints = {"prefillFingerprint": args.prefill_fingerprint, "decodeFingerprint": args.decode_fingerprint}
     result = qualify(args.packet, args.job, args.benchmark, args.client, args.trace, args.prefill_log,
                      fingerprints, args.lean, profiles=args.nsys, window_receipt=args.profile_window_receipt,
                      reader_catalog=args.kv_reader_symbols, send_journals=args.send_journals,
-                     observer_runs=args.observer_runs)
+                     observer_runs=args.observer_runs, host_ceiling=args.host_ceiling)
     args.output.write_bytes(json_bytes(result))
     details = result["leanVerdict"]["details"]
     if decision := details.get("peerOverlapP90Decision"):
         return int(decision["classification"] == "unresolved_by_capture")
+    if decision := details.get("hostPeerOverlapCeiling"):
+        return int(decision["classification"] == "target_remains_possible_under_host_ceiling")
     if result.get("matchedObserverComparison"):
         return 3
     checked = details.get("nativePrefill", {})

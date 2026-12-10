@@ -149,17 +149,18 @@ def checkPrefillPoolTiming (input : Json) : Verdict :=
       ⟨.accepted, "prefill_pool_timing_checked", PrefillPoolTiming.summarize measurements, none⟩
 
 def checkServingTraceTail (input : Json) : Verdict :=
-  let decoded : Except String (List ServingTraceTail.Row × Option Nat) := do
+  let decoded : Except String (List ServingTraceTail.Row × Option Nat × Option Nat) := do
     header input "serving-trace-tail"
-    return (← field input "rows", ← optionalField input "p90TargetNs")
+    return (← field input "rows", ← optionalField input "p90TargetNs", ← optionalField input "hostPeerOverlapTargetNs")
   match decoded with
   | .error message => invalidInput message
-  | .ok (measurements, target) =>
-    if target == some 0 || measurements.isEmpty || !(measurements.all ServingTraceTail.Row.valid) then
+  | .ok (measurements, target, hostTarget) =>
+    if target == some 0 || hostTarget == some 0 || measurements.isEmpty || !(measurements.all ServingTraceTail.Row.valid) then
       ⟨.rejected, "invalid_serving_trace_intervals", [], none⟩
     else
       let details := ServingTraceTail.summarize measurements ++
-        (target.map (fun cutoff => [("peerOverlapP90Decision", ServingTraceTail.peerOverlapP90Decision measurements cutoff)])).getD []
+        (target.map (fun cutoff => [("peerOverlapP90Decision", ServingTraceTail.peerOverlapP90Decision measurements cutoff)])).getD [] ++
+        (hostTarget.map (fun cutoff => [("hostPeerOverlapCeiling", ServingTraceTail.hostPeerOverlapCeiling measurements cutoff)])).getD []
       if !(measurements.any (·.stages.isSome)) then
         ⟨.inconclusive, "no_joined_serving_trace", details, none⟩
       else
@@ -282,12 +283,12 @@ def checkGlmArrivalReplay (input : Json) : Verdict :=
       ⟨.accepted, "glm_arrival_replay_checked", [("scenarios", GlmArrivalReplay.screen chains tolerance caps)], none⟩
 
 def checkPrefillObserverEnvelope (input : Json) : Verdict :=
-  let decoded : Except String (List ServingTraceTail.PrefillObserverArm) := do
+  let decoded : Except String (List ServingTraceTail.PrefillObserverArm × Bool) := do
     header input "prefill-observer-envelope"
-    field input "arms"
+    return (← field input "arms", (← optionalField input "requireExactOutputs" : Option Bool).getD false)
   match decoded with
   | .error message => invalidInput message
-  | .ok arms =>
+  | .ok (arms, requireExactOutputs) =>
     let valid := arms.all ServingTraceTail.PrefillObserverArm.valid &&
       (arms.map (·.jobId)).Nodup &&
       (arms.zip arms.tail).all fun (first, second) =>
@@ -300,8 +301,12 @@ def checkPrefillObserverEnvelope (input : Json) : Verdict :=
         if arms.map (·.phase) != ["stock-before", "host-trace", "stock-after"] then
           ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
         else
-          ⟨.accepted, "prefill_observer_envelope_checked",
-            (ServingTraceTail.prefillObserverEnvelope before observed after).2, none⟩
+          let (classification, details) := ServingTraceTail.prefillObserverEnvelope before observed after
+            (requireExactOutputs := requireExactOutputs)
+          if requireExactOutputs && classification != "within_stock_repeat_range" then
+            ⟨.inconclusive, "prefill_observer_comparison_unqualified", details, none⟩
+          else
+            ⟨.accepted, "prefill_observer_envelope_checked", details, none⟩
       | [before, observed, profile, after] =>
         if arms.map (·.phase) != ["stock-before", "host-trace", "gpu-profile", "stock-after"] then
           ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩

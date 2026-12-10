@@ -285,7 +285,19 @@
           "uncoveredPossiblyEligibleOffers": 60673
         },
         "scheduleNs": 38000000,
-        "wholeWorkloadP90Ns": 8816054768
+        "wholeWorkloadP90Ns": 8816054768,
+        "hostPeerOverlapCeiling": {
+          "additionalCrossingsPossible": 7327,
+          "additionalCrossingsRequired": 916,
+          "additionalCrossingsWithObservedHostPairs": 0,
+          "classification": "target_remains_possible_under_host_ceiling",
+          "model": "direct_adjacent_peer_overlap_at_fixed_service_times_on_parallel_ranks",
+          "offers": 92272,
+          "offersWithCompleteHostPairEvidence": 1,
+          "offersWithUnobservedHostAllowance": 60673,
+          "optimisticP90Ns": 3622345973,
+          "targetNs": 8110000000
+        }
       },
       "kvLimited": {
         "advanceWithFixedScheduleAndStreamNs": 8000000,
@@ -312,7 +324,19 @@
           "uncoveredPossiblyEligibleOffers": 60673
         },
         "scheduleNs": 20000000,
-        "wholeWorkloadP90Ns": 8815911348
+        "wholeWorkloadP90Ns": 8815911348,
+        "hostPeerOverlapCeiling": {
+          "additionalCrossingsPossible": 7327,
+          "additionalCrossingsRequired": 916,
+          "additionalCrossingsWithObservedHostPairs": 0,
+          "classification": "target_remains_possible_under_host_ceiling",
+          "model": "direct_adjacent_peer_overlap_at_fixed_service_times_on_parallel_ranks",
+          "offers": 92272,
+          "offersWithCompleteHostPairEvidence": 1,
+          "offersWithUnobservedHostAllowance": 60673,
+          "optimisticP90Ns": 3622345973,
+          "targetNs": 8110000000
+        }
       },
       "missingRankLease": {
         "advanceWithFixedScheduleAndStreamNs": 8000000,
@@ -339,7 +363,19 @@
           "uncoveredPossiblyEligibleOffers": 60673
         },
         "scheduleNs": 20000000,
-        "wholeWorkloadP90Ns": 8815911348
+        "wholeWorkloadP90Ns": 8815911348,
+        "hostPeerOverlapCeiling": {
+          "additionalCrossingsPossible": 7327,
+          "additionalCrossingsRequired": 916,
+          "additionalCrossingsWithObservedHostPairs": 0,
+          "classification": "target_remains_possible_under_host_ceiling",
+          "model": "direct_adjacent_peer_overlap_at_fixed_service_times_on_parallel_ranks",
+          "offers": 92272,
+          "offersWithCompleteHostPairEvidence": 1,
+          "offersWithUnobservedHostAllowance": 60673,
+          "optimisticP90Ns": 3622345973,
+          "targetNs": 8110000000
+        }
       },
       "splitDescriptorRejectsPair": {
         "advanceWithFixedScheduleAndStreamNs": 8000000,
@@ -366,7 +402,19 @@
           "uncoveredPossiblyEligibleOffers": 60673
         },
         "scheduleNs": 20000000,
-        "wholeWorkloadP90Ns": 8815911348
+        "wholeWorkloadP90Ns": 8815911348,
+        "hostPeerOverlapCeiling": {
+          "additionalCrossingsPossible": 7327,
+          "additionalCrossingsRequired": 916,
+          "additionalCrossingsWithObservedHostPairs": 0,
+          "classification": "target_remains_possible_under_host_ceiling",
+          "model": "direct_adjacent_peer_overlap_at_fixed_service_times_on_parallel_ranks",
+          "offers": 92272,
+          "offersWithCompleteHostPairEvidence": 1,
+          "offersWithUnobservedHostAllowance": 60673,
+          "optimisticP90Ns": 3622345973,
+          "targetNs": 8110000000
+        }
       }
     },
     "scope": "measured archived client and OTel timings with synthetic transfer, schedule, and stream events on one offer",

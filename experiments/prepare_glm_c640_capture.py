@@ -31,6 +31,7 @@ MODEL_REVISION = "e3b8f9f2fad29727dfa95e766c5cac18ea1414bf"
 FRAMEWORKS = {"dynamo": "1.7.0.dev20261030", "tensorrt_llm": "1.4.0rc5.dev202612011737"}
 PROFILE_ROOT = "/dyno-glm-c640"
 PHASES = ("stock-before", "host-trace", "gpu-profile", "stock-after")
+HOST_PHASES = ("stock-before", "host-trace", "stock-after")
 CLIENT_BOOTSTRAP = "phase-client-bootstrap"
 PHASE_ENV = "DYNO_LEAN_GLM_PHASE_LOG"
 NATIVE_COMMAND = "bash /infmax-workspace/benchmarks/srt_agentic.sh"

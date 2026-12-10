@@ -483,6 +483,41 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(unqualified["classification"], "unresolved_by_capture")
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
+    def test_host_ceiling_distinguishes_an_observed_zero_from_missing_rank_evidence(self):
+        ms = 1_000_000
+        offer = {"clientTtftNs": 105 * ms,
+                 "stages": {"serverTtftNs": 105 * ms, "prefillGenerateNs": 60 * ms,
+                            "decodeGenerateNs": 12 * ms, "decodeAdmissionNs": 2 * ms},
+                 "reportedPrompt": {"tokens": 65536, "cacheReadTokens": 32768},
+                 "prefillNative": simulated_ranks(38)}
+        for rank in offer["prefillNative"]:
+            del rank["gpuIssue"]
+        fast = {"clientTtftNs": 80 * ms}
+
+        def ceiling():
+            payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": [offer, fast],
+                       "hostPeerOverlapTargetNs": 100 * ms}
+            return check(LEAN, payload, "accepted")["details"]["hostPeerOverlapCeiling"]
+
+        split = ceiling()
+        self.assertEqual(split["classification"], "host_pair_ceiling_misses_target")
+        self.assertEqual(split["optimisticP90Ns"], 105 * ms)
+        self.assertEqual(split["offersWithCompleteHostPairEvidence"], 1)
+
+        # One pairable rank suffices for the optimistic bound. Scheduling is allowed to advance.
+        offer["prefillNative"][0] = simulated_ranks(38, single_descriptor=True)[0]
+        del offer["prefillNative"][0]["gpuIssue"]
+        pair = ceiling()
+        self.assertEqual(pair["classification"], "target_remains_possible_under_host_ceiling")
+        self.assertEqual(pair["optimisticP90Ns"], 97 * ms)
+
+        del offer["prefillNative"][-1]["peerReads"]["groups"][-1]["observedTransfers"]
+        partial = ceiling()
+        self.assertEqual(partial["additionalCrossingsPossible"], 1)
+        self.assertEqual(partial["offersWithCompleteHostPairEvidence"], 0)
+        self.assertEqual(partial["offersWithUnobservedHostAllowance"], 2)
+
+    @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_p90_target_respects_the_staged_candidates_pairing_constraints(self):
         ms = 1_000_000
         stages = {"serverTtftNs": 105 * ms, "prefillGenerateNs": 60 * ms,

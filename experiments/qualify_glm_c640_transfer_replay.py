@@ -63,7 +63,7 @@ def qualify(archive, lean):
                    and prompt["cacheReadTokens"] * 2 >= prompt["tokens"]]
     selected, = at_boundary
     payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": list(outcomes.values()),
-               "p90TargetNs": P90_TARGET_NS}
+               "p90TargetNs": P90_TARGET_NS, "hostPeerOverlapTargetNs": P90_TARGET_NS}
     cases = {}
     for key, schedule_ms, expected_ms, single_descriptor, with_lease in (
         ("kvLimited", 20, 8, True, True), ("fixedScheduleHolds", 38, 0, True, True),
@@ -77,6 +77,7 @@ def qualify(archive, lean):
         native = verdict["nativePrefill"]
         replay = native["nativeTransferDependencyReplay"]
         decision = verdict["peerOverlapP90Decision"]
+        host = verdict["hostPeerOverlapCeiling"]
         advance, p90 = replay["advanceWithObservedScheduleFixedNs"]["p90Ns"], replay["p90WithObservedScheduleFixedNs"]
         if ((verdict["clientP90Ns"], verdict["profiledRequests"], native["offersWithoutAllFourRanks"],
              replay["offersWithCompleteFourRankTransferCoverage"], replay["offersWithAllFourStreamPredecessors"],
@@ -91,6 +92,9 @@ def qualify(archive, lean):
                 or (decision["coveredConservativeP90Ns"] == baseline) != (
                     expected_ms == 0 or not single_descriptor or not with_lease)
                 or (decision["coveredOptimisticP90Ns"] == baseline) != (expected_ms == 0 or not single_descriptor)
+                or host["offersWithCompleteHostPairEvidence"] != 1
+                or host["additionalCrossingsWithObservedHostPairs"] != 0
+                or host["classification"] != "target_remains_possible_under_host_ceiling"
                 or decision["additionalCrossingsRequired"] != reference["profileTailCoverageAudit"]["additionalOffersRequired"]):
             raise ValueError(f"conditional replay misattributed {key}")
         cases[key] = {"scheduleNs": schedule_ms * MILLISECOND, "latestPollAdvanceNs": 8 * MILLISECOND,
@@ -98,7 +102,7 @@ def qualify(archive, lean):
                       "firstPeerDescriptors": 1 if single_descriptor else 2,
                       "completeRankLeases": with_lease,
                       "candidateWholeWorkloadP90Ns": decision["coveredConservativeP90Ns"],
-                      "peerOverlapP90Decision": decision}
+                      "peerOverlapP90Decision": decision, "hostPeerOverlapCeiling": host}
     return {"scope": "measured archived client and OTel timings with synthetic transfer, schedule, and stream events on one offer",
             "archivedJobId": reference["archivedJobId"], "archivedProfiledRequests": len(outcomes),
             "archivedWarmups": phases["warmup"], "archiveAttemptBindings": coverage["joined"],

@@ -178,6 +178,29 @@ class PrefillObserverEnvelopeTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing its pinned dataset or native AgentX client log"):
                 qualify(packet, root)
 
+    def test_host_ceiling_requires_exact_outputs_and_its_own_controls_without_a_gpu_run(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet, arm = fixture(root, output_parity=True)
+            arm("host-trace", 505)
+            receipt = qualify(packet, root, host_only=True)
+            self.assertTrue(receipt["requireExactOutputs"])
+            self.assertEqual(receipt["leanVerdict"]["status"], "accepted")
+            self.assertTrue(receipt["leanVerdict"]["details"]["exactOutputsMatched"])
+            host = receipt["arms"][1]
+            self.assertEqual(match_profile_observer(receipt, host["jobId"], host["inputSha256"],
+                                                    host["sendReceiptSha256"], phase="host-trace")["status"], "accepted")
+            self.assertEqual(match_profile_observer(receipt, host["jobId"], host["inputSha256"],
+                                                    "different", phase="host-trace")["status"], "inconclusive")
+
+            for ttft, edits, expected in ((505, {"changed_token": True}, "outputs_changed_or_missing"),
+                                          (530, {}, "outside_stock_repeat_range")):
+                with self.subTest(expected=expected):
+                    arm("host-trace", ttft, **edits)
+                    verdict = qualify(packet, root, host_only=True)["leanVerdict"]
+                    self.assertEqual(verdict["status"], "inconclusive")
+                    self.assertEqual(verdict["details"]["classification"], expected)
+
     def test_output_fingerprint_is_chunk_independent_and_requires_terminal_reason(self):
         def frame(ids=None, finish=None):
             data = {"object": "chat.completion.chunk", "choices": [{"index": 0, "finish_reason": finish}]}
@@ -234,6 +257,15 @@ class ObserverLaunchTest(unittest.TestCase):
             for command in (trace["preflight"], trace["submit"]):
                 self.assertIn("--nodelist=" + ",".join(hosts), command)
             self.assertEqual(trace["hosts"], hosts)
+            host_completed = completed.replace(name, phase_name(stock["packetSha256"], "host-trace"))
+            def read_host(command):
+                return host_completed if command[0] == "sacct" else read_allocation(command)
+
+            host_after = launch_plan(packet, rendered, "stock-after", "fixture_account", "900", run=read_host,
+                                     host_only=True)
+            self.assertEqual(host_after["hosts"], hosts)
+            with self.assertRaisesRegex(ValueError, "completed matching Slurm job"):
+                launch_plan(packet, rendered, "stock-after", "fixture_account", "900", run=read_host)
             with self.assertRaisesRegex(ValueError, "completed matching Slurm job"):
                 launch_plan(packet, rendered, "gpu-profile", "fixture_account", "900", run=read_allocation)
             for bad in (completed.replace("COMPLETED|0:0", "FAILED|1:0"), completed.replace("|12", "|10")):

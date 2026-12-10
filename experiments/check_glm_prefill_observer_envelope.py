@@ -16,12 +16,10 @@ from .glm_agentx_send_capture import JOURNAL_DIR, SENDS_DIR
 from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY, OUTPUT_JOURNAL, OUTPUT_KIND
 from .glm_fixed_offers import audit_observed_sends
 from .pin_glm_rubin_dataset import WORKLOAD, verify_markers
-from .prepare_glm_c640_capture import BASELINE_SHA
+from .prepare_glm_c640_capture import BASELINE_SHA, HOST_PHASES as PHASES, PHASES as PROFILE_PHASES
 from .prepare_glm_c640_overlap import REFERENCE_STACK
 
 
-PHASES = ("stock-before", "host-trace", "stock-after")
-PROFILE_PHASES = ("stock-before", "host-trace", "gpu-profile", "stock-after")
 COMMAND = "check-prefill-observer-envelope"
 CLIENT_LOG = "conc_640/benchmark.log"
 
@@ -101,7 +99,7 @@ def observed_arm(directory, phase, packet):
                             "benchmark": file_sha256(directory / "benchmark.json"), "client": file_sha256(client)}}
 
 
-def qualify(packet_dir, runs, lean=LEAN):
+def qualify(packet_dir, runs, lean=LEAN, *, host_only=False):
     raw = (packet_dir / "packet.json").read_bytes()
     packet = json.loads(raw)
     if (packet.get("kind") != "glm-c640-capture-packet" or packet.get("archivedConfigSha256") != BASELINE_SHA
@@ -110,15 +108,18 @@ def qualify(packet_dir, runs, lean=LEAN):
     output_parity = packet.get("outputParityJournal")
     if output_parity not in (None, OUTPUT_DIRECTORY):
         raise ValueError("unexpected exact output parity journal")
+    if host_only and output_parity is None:
+        raise ValueError("the host ceiling requires a sealed exact-output packet")
     if output_parity is not None and packet.get("workload") != WORKLOAD:
         raise ValueError("the four-arm prefill capture must pin the native AgentX workload")
-    phases = PROFILE_PHASES if output_parity is not None else PHASES
+    phases = PROFILE_PHASES if output_parity is not None and not host_only else PHASES
     for phase in phases:
         name = f"{phase}.yaml"
         if sha256((packet_dir / name).read_bytes()) != packet["fileSha256"][name]:
             raise ValueError(f"the sealed {phase} recipe changed")
     arms = [observed_arm(runs / phase, phase, packet) for phase in phases]
-    payload = {"schemaVersion": 1, "kind": "prefill-observer-envelope", "arms": arms}
+    payload = {"schemaVersion": 1, "kind": "prefill-observer-envelope", "arms": arms,
+               **({"requireExactOutputs": True} if host_only else {})}
     verdict = check(lean, payload, ("accepted", "rejected", "inconclusive"), command=COMMAND)
     return {**payload, "packetSha256": sha256(raw), "leanVerdict": verdict,
             "scope": ("Closed-loop comparison of a pinned AgentX corpus, observed bodies, exact outputs and stock p90 metrics"
@@ -131,8 +132,9 @@ def main():
     for name in ("packet", "runs", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--lean", type=Path, default=LEAN)
+    parser.add_argument("--host-only", action="store_true", help="check the exact-output host trace and its two stock controls")
     args = parser.parse_args()
-    result = qualify(args.packet, args.runs, args.lean)
+    result = qualify(args.packet, args.runs, args.lean, host_only=args.host_only)
     args.output.write_bytes(json_bytes(result))
     return int(result["leanVerdict"]["details"].get("classification") != "within_stock_repeat_range")
 

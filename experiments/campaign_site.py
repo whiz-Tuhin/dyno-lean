@@ -1231,6 +1231,14 @@ def snapshot(state: Path) -> dict:
                                                    f"{tail_decision['additionalCrossingsRequired']:,} crossings"),
                                         "state": "CHECKED", "collection": "Archived offers and simulated transfer events",
                                         **recorded_receipt(attribution)})
+            if host_ceiling := cases.get("kvLimited", {}).get("hostPeerOverlapCeiling"):
+                hardware_checks.append({"title": "GLM c640 peer overlap screen before GPU profiling",
+                                        "status": (f"{host_ceiling['offers']:,} archived offers · "
+                                                   f"{host_ceiling['offersWithCompleteHostPairEvidence']} simulated host join · "
+                                                   f"{host_ceiling['additionalCrossingsRequired']:,} crossings needed · "
+                                                   "awaiting the matched host trace"),
+                                        "state": "PREPARED", "collection": "Lean archive rehearsal",
+                                        **recorded_receipt(attribution)})
             if advance := rehearsal.get("directAdvanceScreen"):
                 cap = advance["nativeComponentContrastNs"]
                 checked = advance["leanVerdict"]["details"]["screen"]

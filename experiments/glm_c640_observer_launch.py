@@ -10,7 +10,7 @@ import subprocess
 
 from dynosim.capture import json_bytes
 from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY
-from .prepare_glm_c640_capture import ARM_TIME_LIMIT, BASELINE_SHA, PHASES
+from .prepare_glm_c640_capture import ARM_TIME_LIMIT, BASELINE_SHA, HOST_PHASES, PHASES
 
 
 NODES = 12
@@ -64,7 +64,7 @@ def checked_script(packet, rendered, phase, manifest):
     return script
 
 
-def launch_plan(packet, rendered, phase, account, previous_job=None, run=invoke):
+def launch_plan(packet, rendered, phase, account, previous_job=None, run=invoke, *, host_only=False):
     raw = (packet / "packet.json").read_bytes()
     manifest = json.loads(raw)
     packet_digest = sha256(raw).hexdigest()
@@ -75,7 +75,10 @@ def launch_plan(packet, rendered, phase, account, previous_job=None, run=invoke)
         raise ValueError("use the sealed four-arm GLM c640 packet")
     if not ACCOUNT.fullmatch(account):
         raise ValueError("expected an eligible Slurm account name")
-    position = PHASES.index(phase)
+    phases = HOST_PHASES if host_only else PHASES
+    if phase not in phases:
+        raise ValueError("the host-only sequence does not submit a GPU profile")
+    position = phases.index(phase)
     if bool(position) != (previous_job is not None):
         raise ValueError("supply the previous arm's Slurm job ID for every arm after stock-before")
     script = checked_script(packet, rendered, phase, manifest)
@@ -84,7 +87,7 @@ def launch_plan(packet, rendered, phase, account, previous_job=None, run=invoke)
     resources.extend(f"--{flag}={value}" for flag, value in DIRECTIVES.items())
     hosts = None
     if previous_job is not None:
-        hosts = allocation_hosts(previous_job, phase_name(packet_digest, PHASES[position - 1]), run)
+        hosts = allocation_hosts(previous_job, phase_name(packet_digest, phases[position - 1]), run)
         resources.append("--nodelist=" + ",".join(hosts))
     return {"packetSha256": packet_digest, "phase": phase, "previousJob": previous_job, "hosts": hosts,
             "preflight": ["sbatch", "--test-only", *resources, str(script)],
@@ -121,10 +124,11 @@ def main():
     parser.add_argument("--phase", choices=PHASES, required=True)
     parser.add_argument("--account", required=True)
     parser.add_argument("--previous-job")
+    parser.add_argument("--host-only", action="store_true", help="run the host trace between two stock controls")
     parser.add_argument("--action", choices=("show", "preflight", "submit"), default="show")
     args = parser.parse_args()
     try:
-        plan = launch_plan(args.packet, args.rendered, args.phase, args.account, args.previous_job)
+        plan = launch_plan(args.packet, args.rendered, args.phase, args.account, args.previous_job, host_only=args.host_only)
         if args.action == "preflight":
             plan["preflightOutput"] = invoke(plan["preflight"]).strip()
         if args.action == "submit":

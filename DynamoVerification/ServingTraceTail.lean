@@ -344,6 +344,41 @@ theorem crossings_le_optimistic_count (offers : List α) (target : Nat) (actual 
   intro offer present crossed
   exact decide_eq_true (Nat.le_trans (bound offer present) (of_decide_eq_true crossed))
 
+/-- Advancing parallel ranks by at most `cap` cannot move their last readiness by more than `cap`. -/
+theorem parallel_advance_le (beforeA beforeB afterA afterB cap : Nat)
+    (advanceA : beforeA ≤ afterA + cap) (advanceB : beforeB ≤ afterB + cap) :
+    max beforeA beforeB - max afterA afterB ≤ cap := by omega
+
+/-- A one-sided screen for the staged peer pairs. Give observed ranks their best
+pairing at fixed service times, and let every downstream dependency move freely.
+Without complete rank evidence the whole observed prefill remains available. -/
+def hostPeerOverlapCeiling (rows : List Row) (target : Nat) : Json :=
+  let budgets := rows.map fun row =>
+    if row.reportedPrompt.any (fun prompt => !prompt.eligibleForPeerOverlap) then
+      (row.clientTtftNs, 0, false, false)
+    else
+      let prefill := (row.stages.map (·.prefillGenerateNs)).getD row.clientTtftNs
+      let complete := row.prefillNative.bind fun ranks =>
+        (ranks.mapM PrefillPoolTiming.Row.observedCandidateOverlap).map maxNat
+      (row.clientTtftNs, min prefill (complete.getD prefill), complete.isSome, complete.isNone)
+  let baseline := budgets.countP fun (ttft, _, _, _) => ttft ≤ target
+  let needed := (90 * rows.length + 99) / 100
+  let adjusted := budgets.map fun (ttft, budget, _, _) => ttft - budget
+  let possible := adjusted.countP (· ≤ target)
+  let observedCrossings := budgets.countP fun (ttft, budget, complete, _) =>
+    complete && target < ttft && ttft - budget ≤ target
+  let classification := if needed ≤ baseline then "baseline_meets_target"
+    else if possible < needed then "host_pair_ceiling_misses_target"
+    else "target_remains_possible_under_host_ceiling"
+  Json.mkObj [("targetNs", toJson target), ("offers", toJson rows.length),
+    ("model", toJson "direct_adjacent_peer_overlap_at_fixed_service_times_on_parallel_ranks"),
+    ("classification", toJson classification), ("additionalCrossingsRequired", toJson (needed - baseline)),
+    ("additionalCrossingsPossible", toJson (possible - baseline)),
+    ("additionalCrossingsWithObservedHostPairs", toJson observedCrossings),
+    ("offersWithCompleteHostPairEvidence", toJson (budgets.countP fun (_, _, complete, _) => complete)),
+    ("offersWithUnobservedHostAllowance", toJson (budgets.countP fun (_, _, _, unobserved) => unobserved)),
+    ("optimisticP90Ns", toJson (p90 adjusted))]
+
 /-- Keep all client offers in the order statistic. The last scenario gives the
 uncovered offers every possible saving in the targeted prefill stage. -/
 def peerOverlapP90Decision (rows : List Row) (target : Nat) : Json :=
@@ -433,8 +468,10 @@ def PrefillObserverArm.valid (arm : PrefillObserverArm) : Bool :=
     arm.turnOutputsSha256.all (·.length == 64) && arm.workloadSourceSha256.all (·.length == 64) &&
     0 < arm.begunNs && arm.begunNs < arm.finishedNs && 0 < arm.offers && 0 < arm.ttftP90Ns && 0 < arm.itlP90Ns
 
-def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : Option PrefillObserverArm := none) :
+def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : Option PrefillObserverArm := none)
+    (requireExactOutputs : Bool := false) :
     String × List (String × Json) :=
+  let exact := gpu.isSome || requireExactOutputs
   let arms := [observed, after] ++ gpu.toList
   let matched := arms.all fun arm =>
     arm.turnBodyMultisetSha256 == before.turnBodyMultisetSha256 && arm.offers == before.offers
@@ -454,17 +491,18 @@ def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : 
   let (outsideHost, hostMetrics) := compare observed "hostTraceP90Ns"
   let (outsideGpu, gpuMetrics) := (gpu.map (compare · "gpuProfileP90Ns")).getD ([], Json.null)
   let classification :=
-    if gpu.isSome && !workloadSourceMatches then "workload_source_changed_or_missing"
+    if exact && !workloadSourceMatches then "workload_source_changed_or_missing"
     else if !matched then "workload_changed"
-    else if gpu.isSome && !outputsMatch then "outputs_changed_or_missing"
+    else if exact && !outputsMatch then "outputs_changed_or_missing"
     else if outsideHost.isEmpty && outsideGpu.isEmpty then "within_stock_repeat_range"
     else "outside_stock_repeat_range"
   (classification,
    [("workloadBodiesMatched", toJson matched), ("metrics", hostMetrics),
     ("metricsOutsideStockRange", toJson (if matched then outsideHost else [])),
     ("classification", toJson classification)] ++
-   (if gpu.isSome then [("workloadSourceMatched", toJson workloadSourceMatches),
-     ("exactOutputsMatched", toJson outputsMatch), ("gpuProfileMetrics", gpuMetrics),
+   (if exact then [("workloadSourceMatched", toJson workloadSourceMatches),
+     ("exactOutputsMatched", toJson outputsMatch)] else []) ++
+   (if gpu.isSome then [("gpuProfileMetrics", gpuMetrics),
      ("gpuProfileMetricsOutsideStockRange", toJson (if matched then outsideGpu else []))] else []))
 
 def StageAdvanceOffer.valid (offer : StageAdvanceOffer) : Bool :=
