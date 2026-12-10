@@ -1,0 +1,29 @@
+diff --git a/lib/backends/trtllm/src/client.rs b/lib/backends/trtllm/src/client.rs
+--- a/lib/backends/trtllm/src/client.rs
++++ b/lib/backends/trtllm/src/client.rs
+@@ -22,6 +22,7 @@
+     DEFAULT_MAX_GRPC_MESSAGE_SIZE, GrpcEndpoint, GrpcTransportConfig,
+ };
+ use dynamo_backend_common::{BackendError, DynamoError, ErrorType};
++use dynamo_runtime::logging::get_distributed_tracing_context;
+ use tonic::transport::Channel;
+ use tonic_health::pb::health_check_response::ServingStatus;
+ use tonic_health::pb::{HealthCheckRequest, health_client::HealthClient};
+@@ -170,6 +171,17 @@
+         parent_affinity: Option<(&str, &str)>,
+     ) -> Result<tonic::Streaming<pb::GenerateResponse>, DynamoError> {
+         let mut rpc = tonic::Request::new(request);
++        // Preserve the worker attempt's span at the OpenEngine boundary.
++        if let Some(context) = get_distributed_tracing_context()
++            && let Ok(traceparent) = context.create_traceparent().parse()
++        {
++            rpc.metadata_mut().insert("traceparent", traceparent);
++            if let Some(tracestate) = context.tracestate
++                && let Ok(tracestate) = tracestate.parse()
++            {
++                rpc.metadata_mut().insert("tracestate", tracestate);
++            }
++        }
+         if let Some(rank) = target_dp_rank {
+             rpc.metadata_mut().insert(
+                 TARGET_DP_RANK_METADATA_KEY,

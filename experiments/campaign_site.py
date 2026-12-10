@@ -1468,6 +1468,15 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**model_smoke, "title": "GLM-5.3 NVFP4 one-node token diagnostic", "cluster": "rhea",
                                 "collection": collection, "status": label,
                                 **recorded_receipt(f"{GLM_RUBIN_MODEL_TOKEN}-{job_id}.json")})
+    transport_receipt = "glm-openengine-trace-context.json"
+    transport = read(campaign_dashboard.RESULTS / transport_receipt)
+    if (transport.get("status") == "cpu_transport_checked"
+            and transport["stock"]["tracedCallsWithHeaders"] == 0
+            and transport["candidate"]["distinctWorkerSpansPreserved"]):
+        hardware_checks.append({"title": "Dynamo to OpenEngine trace propagation", "state": "CHECKED",
+                                "collection": "Native CPU loopback",
+                                "status": "Stock dropped both attempt headers · candidate delivered both and preserved request bodies",
+                                **recorded_receipt(transport_receipt)})
     for previous_id, cause in (("276924", "offline model registration"), ("276973", "prefill metrics port collision")):
         if model_smoke and model_smoke["jobId"] == previous_id:
             continue

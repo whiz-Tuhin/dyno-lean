@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-openengine-trace-context",
+  "status": "cpu_transport_checked",
+  "scope": "Native Dynamo TensorRT-LLM gRPC client and Tonic client transport, with a fake OpenEngine receiver on x86_64 loopback.",
+  "relatedHardwareJob": "277084",
+  "sourceRevision": "e78fed08a42ecde86725f316bb15991086b98f75",
+  "candidateRevision": "946b81d8c521ebe191de7bed0fe05e82ae0eb9cb",
+  "patchSha256": "669230da3776c7af72dc9a4992ba18c45614d9d5d2b2686d787349f1d78618aa",
+  "fixturePatchSha256": "bfe74bab4da3a75184e8fe4a17432558e33dad9ce6f8e843fe869a2d4a1852b9",
+  "rustVersion": "rustc 1.96.1 (31fca3adb 2026-06-26)",
+  "testName": "tests::generate_forwards_the_active_worker_attempt_trace",
+  "stock": {
+    "status": "reproduced",
+    "testExitCode": 101,
+    "tracedCallsWithHeaders": 0,
+    "tracedCalls": 2,
+    "logSha256": "e3281f63121ae9e2c9efc2f0eb22f85bb03914b2a45606570e253c4fd4c00429"
+  },
+  "candidate": {
+    "status": "passed",
+    "testExitCode": 0,
+    "tracedCallsWithHeaders": 2,
+    "tracedCalls": 2,
+    "untracedCallsWithoutHeaders": 1,
+    "distinctWorkerSpansPreserved": true,
+    "flagsAndTracestatePreserved": true,
+    "requestBodyAndRankPreserved": true,
+    "passed": 99,
+    "ignored": 7,
+    "logSha256": "60b48c40137e851fafc49ffe25066659d34b73886467baad4ce11716a220e28e"
+  }
+}
