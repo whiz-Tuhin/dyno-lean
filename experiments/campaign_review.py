@@ -81,7 +81,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm-c640-decode-window-audit", "kimi-agentx-archived-decode-ceiling", "glm-c640-first-token-provenance", "kimi-agentx-worker-prefill-otel",
+    "modelling": ("kimi-k31-gb300-decode-wait-audit", "glm-c640-decode-window-audit", "kimi-agentx-archived-decode-ceiling",
+                  "glm-c640-first-token-provenance", "kimi-agentx-worker-prefill-otel",
                   "kimi-agentx-archived-frontend-timing", "kimi-agentx-stock-prefill-fixture",
                   "kimi-agentx-store-get-fixture", "kimi-stock-prefill-screen-fixture", "kimi-store-exposed-wait",
                   "kimi-prefill-queue-gates-fixture",
@@ -91,7 +92,7 @@ AREA_PRIORITY = {
                   "kimi-k31-mooncake-timing-fixture",
                   "kimi-prefill-stage-timing-fixture", "kimi-prefill-stage-budget-replay",
                   "kimi-cold-prefill-idle-spill-replay", "kimi-k31-gb300-cold-prefill-replay",
-                  "glm53-c640-serving-trace-tail", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
+                  "glm53-c640-serving-trace-tail", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("scala-k3-residency", "scala-rubin-copy", "scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
                 "glm-nixl-native-pool-overlap", "glm-nixl-cross-host-overlap",
@@ -781,6 +782,12 @@ def receipt_summary(path: Path) -> dict:
                                                      "unjoinedDeadlineMissesGrantedToCeiling", "joinedCandidatesToDisprove",
                                                      "shortestWholeSecondWindows")})
         summary["checkedFourMinuteOffers"] = record["checkedWindows"]["fourMinutes"]["offers"]
+    if record.get("kind") == "kimi-k31-gb300-decode-wait-audit" and record.get("originalHt1"):
+        summary["originalHt1"] = {key: record["originalHt1"][key] for key in (
+            "run", "frontendAsReported", "engineOverlay", "roles", "concurrency", "profileSeconds",
+            "profilingOffersAsReported", "recipeBodyCapture", "packagedCsvHasExactOfferLedger")}
+        ht1 = next(cohort["leanVerdict"]["details"] for cohort in record["cohorts"] if cohort["concurrency"] == 1280)
+        summary.update({key: ht1[key] for key in ("screenedJoins", "screenedEndToEnd", "screenedPrefill")})
     if record.get("kind") == "glm-c640-rank-tape-scale":
         summary.update({key: record[key] for key in ("measurementScope", "tapeBytes", "matchedVectors", "targetVectors",
                                                      "median", "missingRankAndWrongIterationUncredited")})

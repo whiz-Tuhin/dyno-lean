@@ -71,6 +71,13 @@ def summarize (rows : List Row) : List (String × Json) :=
     ("p90WithoutReadyWaitNs", toJson (loseStage fun decode _ => decode.readyToScheduleNs.toNat)),
     ("p90WithoutPrefillWaitNs", toJson (loseStage fun _ other =>
       (other.prefillQueueLookupNs + other.prefillWaitNs).toNat))]
+  let prefill := if balanced.isEmpty then Json.null else Json.mkObj [
+    ("offersWithReportedStoreLoad", toJson (balanced.countP (fun (_, _, other) => 0 < other.storeCopyNs))),
+    ("p90WithoutStoreLoadNs", toJson (loseStage fun _ other => other.storeCopyNs.toNat)),
+    ("p90WithoutAdditionalPrefillWaitNs", toJson (loseStage fun _ other => other.prefillWaitNs.toNat)),
+    ("p90WithoutStoreLoadAndAdditionalPrefillWaitNs", toJson (loseStage fun _ other =>
+      (other.storeCopyNs + other.prefillWaitNs).toNat)),
+    ("p90WithoutQueueAndLookupNs", toJson (loseStage fun _ other => other.prefillQueueLookupNs.toNat))]
   [ ("exportRows", toJson rows.length), ("completeDecodeRows", toJson decoded.length),
     ("decodeCopyWitnesses", toJson localDecode.length), ("completeJoinsWithCopy", toJson both.length),
     ("negativeCrossStageRows", toJson (both.length - ordered.length)),
@@ -80,6 +87,6 @@ def summarize (rows : List Row) : List (String × Json) :=
     ("copy", distribution (localDecode.map (·.copyNs.toNat))),
     ("readyToSchedule", distribution (localDecode.map (·.readyToScheduleNs.toNat))),
     ("scheduleToToken", distribution (localDecode.map (·.scheduleToTokenNs.toNat))),
-    ("screenedEndToEnd", endToEnd)]
+    ("screenedEndToEnd", endToEnd), ("screenedPrefill", prefill)]
 
 end DynamoVerification.DecodeWaitAudit

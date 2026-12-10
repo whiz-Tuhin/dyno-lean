@@ -2619,6 +2619,18 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"AgentX c512 / c1280 · KV fetch report interval p90 {copy} ms · "
                                            f"reported ready to schedule p90 {ready} ms"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(kimi_wait_receipt)})
+        ht1 = kimi_wait.get("originalHt1", {})
+        initial = durations[1].get("screenedEndToEnd")
+        stages = durations[1].get("screenedPrefill")
+        if ht1 and initial and stages:
+            baseline = initial["observedP90Ns"] / 1e9
+            load = stages["p90WithoutStoreLoadNs"] / 1e9
+            queue = stages["p90WithoutQueueAndLookupNs"] / 1e9
+            hardware_checks.append({"title": "Kimi c1280 archived prefill queue and store-load sensitivity",
+                                    "state": "CHECKED", "collection": "SOLIS vLLM Rust frontend · partial archive joined by prompt length and time",
+                                    "status": (f"{durations[1]['screenedJoins']:,} offers · p90 {baseline:.3f} s · "
+                                               f"{load:.3f} s without reported store load · {queue:.3f} s without queue and lookup"),
+                                    **recorded_receipt(kimi_wait_receipt)})
     activity_receipt = "gb300-archived-decode-device-activity.json"
     activity_captures = read(campaign_dashboard.RESULTS / activity_receipt).get("captures", [])
     if len(activity_captures) == 4 and all(

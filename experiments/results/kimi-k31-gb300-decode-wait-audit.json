@@ -42,6 +42,7 @@
           },
           "screenedEndToEnd": null,
           "screenedJoins": 0,
+          "screenedPrefill": null,
           "timingSumMismatchRows": 0
         },
         "reason": "archived_decode_wait_arithmetic_checked",
@@ -91,6 +92,13 @@
             "p90WithoutReadyWaitNs": 51828291343
           },
           "screenedJoins": 1530,
+          "screenedPrefill": {
+            "offersWithReportedStoreLoad": 1319,
+            "p90WithoutAdditionalPrefillWaitNs": 51145141793,
+            "p90WithoutQueueAndLookupNs": 20727232313,
+            "p90WithoutStoreLoadAndAdditionalPrefillWaitNs": 50331141902,
+            "p90WithoutStoreLoadNs": 51330629071
+          },
           "timingSumMismatchRows": 0
         },
         "reason": "archived_decode_wait_arithmetic_checked",
@@ -99,5 +107,40 @@
         "status": "accepted"
       }
     }
-  ]
+  ],
+  "originalHt1": {
+    "run": "1129-0657-ht1-dep32-dep32-c1280-k00",
+    "sourceRevision": "5f368e82a9600bfa29a691a27179e85ac1896902",
+    "frontendAsReported": "SOLIS pd_router over vLLM Rust frontend",
+    "engineOverlay": "vllm-k31p-int-5",
+    "overlayRevisionAsReported": "1bf96013d",
+    "roles": {
+      "prefill": {
+        "nodes": 8,
+        "expertParallelSize": 32
+      },
+      "decode": {
+        "nodes": 8,
+        "expertParallelSize": 32
+      }
+    },
+    "concurrency": 1280,
+    "profileSeconds": 3600,
+    "warmupOffersAsReported": 14174,
+    "profilingOffersAsReported": 86941,
+    "recipeBodyCapture": {
+      "maxBodies": 12,
+      "routerProcesses": 4,
+      "capturingRouterProcess": 0,
+      "appliesMinimumBodySize": true
+    },
+    "packagedCsvHasExactOfferLedger": false,
+    "sourceSha256": {
+      "notes/serving/data/srv3/ttft_rows_official_partial.csv": "de2a7dd9bed851df7da3d34e2fd60cbfc4b5eb913f1550bf7dfebe90536e9418",
+      "campaign/cluster/e2e_specs/ht1_dep32_dep32_int5.json": "3477aafe951ae75e53ed007bec2e16c4da2cca78bed1e5e86d555db1e3293753",
+      "notes/serving/e2e_ht1.md": "54f22f2e3e70422a32b8d5e164400e2374fc5bcae05735c1be782e180bfa0a81",
+      "campaign/cluster/bin/e2e/pd_router.py": "1401135ee3c71218bdd109f112e708b90db7782c386fc6fb66a485a8fd0e695c",
+      "campaign/cluster/bin/e2e/e2e_node.py": "81624e3551963ca75668ee8f4968b7b26311a271c0f7caa4873f165655d07a89"
+    }
+  }
 }
