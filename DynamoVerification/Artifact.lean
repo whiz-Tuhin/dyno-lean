@@ -363,12 +363,13 @@ def checkGlmArrivalReplay (input : Json) : Verdict :=
       ⟨.accepted, "glm_arrival_replay_checked", [("scenarios", GlmArrivalReplay.screen chains tolerance caps)], none⟩
 
 def checkPrefillObserverEnvelope (input : Json) : Verdict :=
-  let decoded : Except String (List ServingTraceTail.PrefillObserverArm × Bool) := do
+  let decoded : Except String (List ServingTraceTail.PrefillObserverArm × Bool × Bool) := do
     header input "prefill-observer-envelope"
-    return (← field input "arms", (← optionalField input "requireExactOutputs" : Option Bool).getD false)
+    return (← field input "arms", (← optionalField input "requireExactOutputs" : Option Bool).getD false,
+            (← optionalField input "requireOfferTiming" : Option Bool).getD false)
   match decoded with
   | .error message => invalidInput message
-  | .ok (arms, requireExactOutputs) =>
+  | .ok (arms, requireExactOutputs, requireOfferTiming) =>
     let valid := arms.all ServingTraceTail.PrefillObserverArm.valid &&
       (arms.map (·.jobId)).Nodup &&
       (arms.zip arms.tail).all fun (first, second) =>
@@ -382,8 +383,8 @@ def checkPrefillObserverEnvelope (input : Json) : Verdict :=
           ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
         else
           let (classification, details) := ServingTraceTail.prefillObserverEnvelope before observed after
-            (requireExactOutputs := requireExactOutputs)
-          if requireExactOutputs && classification != "within_stock_repeat_range" then
+            (requireExactOutputs := requireExactOutputs) (requireOfferTiming := requireOfferTiming)
+          if (requireExactOutputs || requireOfferTiming) && classification != "within_stock_repeat_range" then
             ⟨.inconclusive, "prefill_observer_comparison_unqualified", details, none⟩
           else
             ⟨.accepted, "prefill_observer_envelope_checked", details, none⟩
@@ -392,6 +393,7 @@ def checkPrefillObserverEnvelope (input : Json) : Verdict :=
           ⟨.rejected, "invalid_prefill_observer_controls", [], none⟩
         else
           let (classification, details) := ServingTraceTail.prefillObserverEnvelope before observed after (some profile)
+            (requireOfferTiming := requireOfferTiming)
           if classification == "within_stock_repeat_range" then
             ⟨.accepted, "prefill_observer_envelope_checked", details, none⟩
           else

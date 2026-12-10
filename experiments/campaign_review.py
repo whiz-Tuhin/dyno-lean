@@ -307,6 +307,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-rubin-bootstrap-recovery-280149-280190.json",
         "glm-prefill-host-scale-qualification.json",
         "glm-prefill-observer-envelope-qualification.json",
+        "glm-c640-offer-timing-qualification.json",
         "glm-agentx-journal-write-qualification.json",
         "glm-c640-workspace-engagement.json",
         "glm-c640-rubin-nsys-canary-275359.json",
@@ -697,6 +698,10 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], links=record["links"], requestCounts=record["archiveRequestCounts"],
                        peakInFlightRequests=record["peakInFlightRequests"], toleranceNs=record["sendToleranceNs"],
                        scenarios=verdict["details"]["scenarios"], leanVerdict=verdict["reason"])
+    if record.get("kind") == "glm-c640-offer-timing-qualification":
+        summary.update(scope=record["scope"], offersByPhase=record["offersByPhase"],
+                       shiftedOffers=record["additionalGpuShiftedOffers"],
+                       arrivalClassification=record["outsideStock"]["details"]["classification"])
     if record.get("kind") == "glm-prefill-observer-envelope-qualification":
         summary.update(scope=record["scope"], packetSha256=record["packetSha256"], cases=record["cases"])
         if strict := record.get("profileOutputParityQualification"):

@@ -164,7 +164,7 @@ def read_journals(journals, job_id):
     return sends, origins
 
 
-def audit_observed_sends(journals, client, job_id, allocation, *, completion_digests=None):
+def audit_observed_sends(journals, client, job_id, allocation, *, completion_digests=None, capture_timing=False):
     """Check the native HTTP coverage of a closed-loop arm without assuming fixed arrivals."""
     sends, origins = read_journals(journals, job_id)
     start, end = allocation
@@ -208,11 +208,18 @@ def audit_observed_sends(journals, client, job_id, allocation, *, completion_dig
     if completions:
         raise ValueError("completion journal contains requests absent from the native profile")
     ledger = {"jobId": job_id, "phaseOriginsUnixNs": origins, "sends": sorted(captured)}
+    timing = {}
+    if capture_timing:
+        by_phase = defaultdict(list)
+        for _, phase, conversation, turn, sent, digest in captured:
+            by_phase[phase].append((conversation, turn, digest, sent - origins[phase]))
+        timing["arrivalOffsets"] = {phase: [offset for _, _, _, offset in sorted(by_phase[phase])] for phase in PHASES}
     return {"sendReceiptSha256": sha256(json_bytes(ledger)).hexdigest(), "capturedByPhase": counts,
             "turnBodyMultisetSha256": sha256(json_bytes(sorted(turn_bodies.items()))).hexdigest(),
             **({"turnOutputsSha256": sha256(json_bytes(sorted(turn_outputs.items()))).hexdigest()}
                if completions is not None else {}),
-            "missingCancelledOrOverflowByPhase": skipped, "phaseOriginsUnixNs": origins, "fixedArrivalsVerified": False}
+            "missingCancelledOrOverflowByPhase": skipped, "phaseOriginsUnixNs": origins, "fixedArrivalsVerified": False,
+            **timing}
 
 
 def normalize_journals(plan, journals, client, job_id, schedule_origin_ns=None):

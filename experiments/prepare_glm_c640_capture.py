@@ -302,7 +302,8 @@ if output_parity := os.environ.get({OUTPUT_ENV!r}):
               "nativeTransferObservations": mover is not None,
               **({"peerPairEligibilityObservations": True} if mover is not None else {}),
               **({"httpSendJournal": SENDS_DIR} if capture_sends else {}),
-              **({"outputParityJournal": OUTPUT_DIRECTORY, "workload": WORKLOAD} if capture_output_parity else {}),
+              **({"outputParityJournal": OUTPUT_DIRECTORY, "workload": WORKLOAD, "verifyOfferTiming": True}
+                 if capture_output_parity else {}),
               **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
               **({"firstTokenTracePhase": "host-trace", "firstContentJournal": FIRST_CONTENT_DIR}
                  if capture_first_token else {}),

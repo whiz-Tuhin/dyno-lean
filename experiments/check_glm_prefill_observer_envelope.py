@@ -80,7 +80,7 @@ def observed_arm(directory, phase, packet):
         raise ValueError(f"{phase} profiling window does not belong to the measured allocation")
     outcomes = read_completion_digests(directory / OUTPUT_JOURNAL, job) if "outputParityJournal" in packet else None
     sends = audit_observed_sends(directory / JOURNAL_DIR, client, job, (allocated, released),
-                                 completion_digests=outcomes)
+                                 completion_digests=outcomes, capture_timing=packet.get("verifyOfferTiming", False))
     counts, _, _, ttft, itl = profile_counts(client, None)
     accounting = benchmark["request_accounting"]
     if (counts["error"] or accounting["records_error_dropped"] or window["completed"] != counts["profiling"]
@@ -94,6 +94,7 @@ def observed_arm(directory, phase, packet):
             "ttftP90Ns": ttft, "itlP90Ns": itl, "stackSha256": sha256(json_bytes(stack)),
             "turnBodyMultisetSha256": sends["turnBodyMultisetSha256"], "sendReceiptSha256": sends["sendReceiptSha256"],
             "turnOutputsSha256": sends.get("turnOutputsSha256"),
+            **({"arrivalOffsets": sends["arrivalOffsets"]} if "arrivalOffsets" in sends else {}),
             **({"workloadSourceSha256": workload["traceSha256"]} if workload is not None else {}),
             "inputSha256": {"job": file_sha256(directory / "job.json"),
                             "benchmark": file_sha256(directory / "benchmark.json"), "client": file_sha256(client)}}
@@ -108,6 +109,9 @@ def qualify(packet_dir, runs, lean=LEAN, *, host_only=False):
     output_parity = packet.get("outputParityJournal")
     if output_parity not in (None, OUTPUT_DIRECTORY):
         raise ValueError("unexpected exact output parity journal")
+    offer_timing = packet.get("verifyOfferTiming", False)
+    if type(offer_timing) is not bool or (offer_timing and output_parity is None):
+        raise ValueError("the offer timing control requires the sealed exact-output packet")
     if host_only and output_parity is None:
         raise ValueError("the host ceiling requires a sealed exact-output packet")
     if output_parity is not None and packet.get("workload") != WORKLOAD:
@@ -119,9 +123,17 @@ def qualify(packet_dir, runs, lean=LEAN, *, host_only=False):
             raise ValueError(f"the sealed {phase} recipe changed")
     arms = [observed_arm(runs / phase, phase, packet) for phase in phases]
     payload = {"schemaVersion": 1, "kind": "prefill-observer-envelope", "arms": arms,
-               **({"requireExactOutputs": True} if host_only else {})}
+               **({"requireExactOutputs": True} if host_only else {}),
+               **({"requireOfferTiming": True} if offer_timing else {})}
     verdict = check(lean, payload, ("accepted", "rejected", "inconclusive"), command=COMMAND)
+    timing_receipt = {}
+    if offer_timing:
+        # The raw timing vectors can be rebuilt from the native profile and journal.
+        timing_receipt["leanInputSha256"] = sha256(json_bytes(payload))
+        for arm in arms:
+            arm["arrivalOffsetsSha256"] = sha256(json_bytes(arm.pop("arrivalOffsets")))
     return {**payload, "packetSha256": sha256(raw), "leanVerdict": verdict,
+            **timing_receipt,
             "scope": ("Closed-loop comparison of a pinned AgentX corpus, observed bodies, exact outputs and stock p90 metrics"
                       if output_parity is not None else
                       "Closed-loop comparison using observed stock repeats, request body multisets, and native p90 metrics")}

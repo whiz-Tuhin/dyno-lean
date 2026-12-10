@@ -45,7 +45,7 @@ def fixture(root, packet=None, *, output_parity=False):
     phases = PROFILE_PHASES if output_parity else PHASES
 
     def arm(phase, ttft, *, changed_body=False, nodes="fixture-nodes", changed_token=False, changed_stop=False,
-            workload_marker=None, omit_workload_marker=False):
+            workload_marker=None, omit_workload_marker=False, arrival_shift_ns=0):
         index = phases.index(phase)
         directory = root / phase
         journals = directory / JOURNAL_DIR
@@ -70,7 +70,7 @@ def fixture(root, packet=None, *, output_parity=False):
         completions = []
         for i, section in enumerate(("warmup", "profiling", "profiling")):
             request = f"{job}/{i}"
-            begins = origins[section] + i + 10
+            begins = origins[section] + i + 10 + (arrival_shift_ns if i == 2 else 0)
             # Two measured offers deliberately reuse the same conversation and turn with different bodies.
             body = "changed" if changed_body and i == 2 else str(i)
             sends.append({"kind": KIND, "jobId": job, "requestId": request, "sentUnixNs": begins + 1,
@@ -110,6 +110,30 @@ def fixture(root, packet=None, *, output_parity=False):
 
 @unittest.skipUnless(LEAN.is_file(), "build the Lean CLI first")
 class PrefillObserverEnvelopeTest(unittest.TestCase):
+    def test_equal_bodies_and_metrics_cannot_hide_changed_offer_timing(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            packet, arm = fixture(root, output_parity=True)
+            manifest = packet / "packet.json"
+            manifest.write_bytes(json_bytes({**json.loads(manifest.read_bytes()), "verifyOfferTiming": True}))
+            arm("stock-after", 510, arrival_shift_ns=20_000_000)
+            arm("host-trace", 505, arrival_shift_ns=10_000_000)
+            arm("gpu-profile", 506, arrival_shift_ns=15_000_000)
+            stable = qualify(packet, root)
+            self.assertEqual(stable["leanVerdict"]["status"], "accepted")
+            self.assertTrue(all("arrivalOffsetsSha256" in row and "arrivalOffsets" not in row for row in stable["arms"]))
+            profiled = stable["leanVerdict"]["details"]["offerTiming"]["profiling"]
+            self.assertEqual(profiled["stockRepeatDifference"]["p99Ns"], 20_000_000)
+            self.assertEqual(profiled["comparisons"][1]["stockAfterDifference"]["p99Ns"], 5_000_000)
+
+            arm("gpu-profile", 506, arrival_shift_ns=50_000_000)
+            changed = qualify(packet, root)
+            verdict = changed["leanVerdict"]
+            self.assertEqual(verdict["status"], "inconclusive")
+            self.assertEqual(verdict["details"]["classification"], "offer_timing_outside_stock_repeat")
+            self.assertTrue(verdict["details"]["workloadBodiesMatched"])
+            self.assertEqual(verdict["details"]["gpuProfileMetricsOutsideStockRange"], [])
+
     def test_bootstrap_is_sealed_to_the_prepared_overlay(self):
         with TemporaryDirectory() as scratch:
             packet = Path(scratch)

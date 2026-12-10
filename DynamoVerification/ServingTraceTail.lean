@@ -848,6 +848,11 @@ structure StageAdvanceOffer where
   decodeBudgetNs : Nat
   deriving FromJson
 
+structure PrefillArrivalOffsets where
+  warmup : List Nat
+  profiling : List Nat
+  deriving FromJson
+
 structure PrefillObserverArm where
   phase : String
   jobId : String
@@ -860,15 +865,55 @@ structure PrefillObserverArm where
   itlP90Ns : Nat
   turnOutputsSha256 : Option String := none
   workloadSourceSha256 : Option String := none
+  arrivalOffsets : Option PrefillArrivalOffsets := none
   deriving FromJson
 
 def PrefillObserverArm.valid (arm : PrefillObserverArm) : Bool :=
   !arm.jobId.isEmpty && arm.turnBodyMultisetSha256.length == 64 && arm.stackSha256.length == 64 &&
     arm.turnOutputsSha256.all (·.length == 64) && arm.workloadSourceSha256.all (·.length == 64) &&
+    arm.arrivalOffsets.all (fun times => !times.warmup.isEmpty && times.profiling.length == arm.offers) &&
     0 < arm.begunNs && arm.begunNs < arm.finishedNs && 0 < arm.offers && 0 < arm.ttftP90Ns && 0 < arm.itlP90Ns
 
+private structure ArrivalDrift where
+  p90Ns : Nat
+  p99Ns : Nat
+  maxNs : Nat
+  deriving ToJson
+
+private def arrivalDrift (before after : List Nat) : ArrivalDrift :=
+  let distances := ((before.zip after).map fun (a, b) => max a b - min a b).mergeSort
+  ⟨(percentile 90 distances).getD 0, (percentile 99 distances).getD 0, distances.getLast?.getD 0⟩
+
+private def ArrivalDrift.within (observed stock : ArrivalDrift) : Bool :=
+  observed.p90Ns ≤ stock.p90Ns && observed.p99Ns ≤ stock.p99Ns
+
+private def prefillArrivalEnvelope (before after : PrefillObserverArm) (diagnostics : List PrefillObserverArm) :
+    Option (Bool × Json) := do
+  let first ← before.arrivalOffsets
+  let last ← after.arrivalOffsets
+  let shifts ← diagnostics.mapM fun arm => arm.arrivalOffsets.map (arm.phase, ·)
+  let phases := [("warmup", PrefillArrivalOffsets.warmup), ("profiling", PrefillArrivalOffsets.profiling)]
+  let phaseReports ← phases.mapM fun (name, select) => do
+    let beginning := select first
+    let ending := select last
+    if beginning.length != ending.length ||
+        shifts.any (fun (_, timing) => (select timing).length != beginning.length) then none
+    else
+      let stock := arrivalDrift beginning ending
+      let compared := shifts.map fun (phase, timing) =>
+        let arrivals := select timing
+        let fromFirst := arrivalDrift beginning arrivals
+        let fromLast := arrivalDrift ending arrivals
+        let within := fromFirst.within stock && fromLast.within stock
+        (within, Json.mkObj [("phase", toJson phase), ("stockBeforeDifference", toJson fromFirst),
+                            ("stockAfterDifference", toJson fromLast), ("withinStock", toJson within)])
+      let within := compared.all Prod.fst
+      return (name, within, Json.mkObj [("offers", toJson beginning.length), ("stockRepeatDifference", toJson stock),
+                                      ("comparisons", toJson (compared.map Prod.snd))])
+  return (phaseReports.all (fun (_, within, _) => within), Json.mkObj (phaseReports.map fun (name, _, report) => (name, report)))
+
 def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : Option PrefillObserverArm := none)
-    (requireExactOutputs : Bool := false) :
+    (requireExactOutputs : Bool := false) (requireOfferTiming : Bool := false) :
     String × List (String × Json) :=
   let exact := gpu.isSome || requireExactOutputs
   let arms := [observed, after] ++ gpu.toList
@@ -889,10 +934,13 @@ def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : 
     (outside, Json.mkObj comparisons)
   let (outsideHost, hostMetrics) := compare observed "hostTraceP90Ns"
   let (outsideGpu, gpuMetrics) := (gpu.map (compare · "gpuProfileP90Ns")).getD ([], Json.null)
+  let arrival := if matched && requireOfferTiming then prefillArrivalEnvelope before after ([observed] ++ gpu.toList) else none
   let classification :=
     if exact && !workloadSourceMatches then "workload_source_changed_or_missing"
     else if !matched then "workload_changed"
     else if exact && !outputsMatch then "outputs_changed_or_missing"
+    else if requireOfferTiming && arrival.isNone then "offer_timing_missing_or_unmatched"
+    else if arrival.any (fun (within, _) => !within) then "offer_timing_outside_stock_repeat"
     else if outsideHost.isEmpty && outsideGpu.isEmpty then "within_stock_repeat_range"
     else "outside_stock_repeat_range"
   (classification,
@@ -901,6 +949,7 @@ def prefillObserverEnvelope (before observed after : PrefillObserverArm) (gpu : 
     ("classification", toJson classification)] ++
    (if exact then [("workloadSourceMatched", toJson workloadSourceMatches),
      ("exactOutputsMatched", toJson outputsMatch)] else []) ++
+   (if requireOfferTiming then [("offerTiming", (arrival.map Prod.snd).getD Json.null)] else []) ++
    (if gpu.isSome then [("gpuProfileMetrics", gpuMetrics),
      ("gpuProfileMetricsOutsideStockRange", toJson (if matched then outsideGpu else []))] else []))
 

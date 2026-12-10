@@ -1,0 +1,261 @@
+{
+  "additionalGpuShiftNs": 40000000,
+  "additionalGpuShiftedOffers": 18455,
+  "archivedJobId": "48819",
+  "capturePacket": {
+    "allocation": {
+      "concurrency": 640,
+      "gpus": 48,
+      "nodes": 12
+    },
+    "nativeServingCaptures": 0,
+    "renderedArms": [
+      "stock-before",
+      "host-trace",
+      "gpu-profile",
+      "stock-after"
+    ],
+    "sha256": "c088bbacff38cfdc958032c7ed060c6946caefe917334497029a384665c02200"
+  },
+  "clientExportSha256": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
+  "kind": "glm-c640-offer-timing-qualification",
+  "offersByPhase": {
+    "profiling": 92272,
+    "warmup": 7085
+  },
+  "outsideStock": {
+    "details": {
+      "classification": "offer_timing_outside_stock_repeat",
+      "exactOutputsMatched": true,
+      "gpuProfileMetrics": {
+        "ITL": {
+          "gpuProfileP90Ns": 4920000,
+          "stockAfterP90Ns": 4920000,
+          "stockBeforeP90Ns": 4920000
+        },
+        "TTFT": {
+          "gpuProfileP90Ns": 8816054768,
+          "stockAfterP90Ns": 8816054768,
+          "stockBeforeP90Ns": 8816054768
+        }
+      },
+      "gpuProfileMetricsOutsideStockRange": [],
+      "metrics": {
+        "ITL": {
+          "hostTraceP90Ns": 4920000,
+          "stockAfterP90Ns": 4920000,
+          "stockBeforeP90Ns": 4920000
+        },
+        "TTFT": {
+          "hostTraceP90Ns": 8816054768,
+          "stockAfterP90Ns": 8816054768,
+          "stockBeforeP90Ns": 8816054768
+        }
+      },
+      "metricsOutsideStockRange": [],
+      "offerTiming": {
+        "profiling": {
+          "comparisons": [
+            {
+              "phase": "host-trace",
+              "stockAfterDifference": {
+                "maxNs": 10000000,
+                "p90Ns": 10000000,
+                "p99Ns": 10000000
+              },
+              "stockBeforeDifference": {
+                "maxNs": 10000000,
+                "p90Ns": 10000000,
+                "p99Ns": 10000000
+              },
+              "withinStock": true
+            },
+            {
+              "phase": "gpu-profile",
+              "stockAfterDifference": {
+                "maxNs": 35000000,
+                "p90Ns": 35000000,
+                "p99Ns": 35000000
+              },
+              "stockBeforeDifference": {
+                "maxNs": 55000000,
+                "p90Ns": 55000000,
+                "p99Ns": 55000000
+              },
+              "withinStock": false
+            }
+          ],
+          "offers": 92272,
+          "stockRepeatDifference": {
+            "maxNs": 20000000,
+            "p90Ns": 20000000,
+            "p99Ns": 20000000
+          }
+        },
+        "warmup": {
+          "comparisons": [
+            {
+              "phase": "host-trace",
+              "stockAfterDifference": {
+                "maxNs": 10000000,
+                "p90Ns": 10000000,
+                "p99Ns": 10000000
+              },
+              "stockBeforeDifference": {
+                "maxNs": 10000000,
+                "p90Ns": 10000000,
+                "p99Ns": 10000000
+              },
+              "withinStock": true
+            },
+            {
+              "phase": "gpu-profile",
+              "stockAfterDifference": {
+                "maxNs": 5000000,
+                "p90Ns": 5000000,
+                "p99Ns": 5000000
+              },
+              "stockBeforeDifference": {
+                "maxNs": 15000000,
+                "p90Ns": 15000000,
+                "p99Ns": 15000000
+              },
+              "withinStock": true
+            }
+          ],
+          "offers": 7085,
+          "stockRepeatDifference": {
+            "maxNs": 20000000,
+            "p90Ns": 20000000,
+            "p99Ns": 20000000
+          }
+        }
+      },
+      "workloadBodiesMatched": true,
+      "workloadSourceMatched": true
+    },
+    "reason": "prefill_observer_comparison_unqualified",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "inconclusive"
+  },
+  "schemaVersion": 1,
+  "scope": "Native archived request-start offsets with deliberate synthetic observer and stock timing shifts",
+  "status": "checked",
+  "withinStock": {
+    "details": {
+      "classification": "within_stock_repeat_range",
+      "exactOutputsMatched": true,
+      "gpuProfileMetrics": {
+        "ITL": {
+          "gpuProfileP90Ns": 4920000,
+          "stockAfterP90Ns": 4920000,
+          "stockBeforeP90Ns": 4920000
+        },
+        "TTFT": {
+          "gpuProfileP90Ns": 8816054768,
+          "stockAfterP90Ns": 8816054768,
+          "stockBeforeP90Ns": 8816054768
+        }
+      },
+      "gpuProfileMetricsOutsideStockRange": [],
+      "metrics": {
+        "ITL": {
+          "hostTraceP90Ns": 4920000,
+          "stockAfterP90Ns": 4920000,
+          "stockBeforeP90Ns": 4920000
+        },
+        "TTFT": {
+          "hostTraceP90Ns": 8816054768,
+          "stockAfterP90Ns": 8816054768,
+          "stockBeforeP90Ns": 8816054768
+        }
+      },
+      "metricsOutsideStockRange": [],
+      "offerTiming": {
+        "profiling": {
+          "comparisons": [
+            {
+              "phase": "host-trace",
+              "stockAfterDifference": {
+                "maxNs": 10000000,
+                "p90Ns": 10000000,
+                "p99Ns": 10000000
+              },
+              "stockBeforeDifference": {
+                "maxNs": 10000000,
+                "p90Ns": 10000000,
+                "p99Ns": 10000000
+              },
+              "withinStock": true
+            },
+            {
+              "phase": "gpu-profile",
+              "stockAfterDifference": {
+                "maxNs": 5000000,
+                "p90Ns": 5000000,
+                "p99Ns": 5000000
+              },
+              "stockBeforeDifference": {
+                "maxNs": 15000000,
+                "p90Ns": 15000000,
+                "p99Ns": 15000000
+              },
+              "withinStock": true
+            }
+          ],
+          "offers": 92272,
+          "stockRepeatDifference": {
+            "maxNs": 20000000,
+            "p90Ns": 20000000,
+            "p99Ns": 20000000
+          }
+        },
+        "warmup": {
+          "comparisons": [
+            {
+              "phase": "host-trace",
+              "stockAfterDifference": {
+                "maxNs": 10000000,
+                "p90Ns": 10000000,
+                "p99Ns": 10000000
+              },
+              "stockBeforeDifference": {
+                "maxNs": 10000000,
+                "p90Ns": 10000000,
+                "p99Ns": 10000000
+              },
+              "withinStock": true
+            },
+            {
+              "phase": "gpu-profile",
+              "stockAfterDifference": {
+                "maxNs": 5000000,
+                "p90Ns": 5000000,
+                "p99Ns": 5000000
+              },
+              "stockBeforeDifference": {
+                "maxNs": 15000000,
+                "p90Ns": 15000000,
+                "p99Ns": 15000000
+              },
+              "withinStock": true
+            }
+          ],
+          "offers": 7085,
+          "stockRepeatDifference": {
+            "maxNs": 20000000,
+            "p90Ns": 20000000,
+            "p99Ns": 20000000
+          }
+        }
+      },
+      "workloadBodiesMatched": true,
+      "workloadSourceMatched": true
+    },
+    "reason": "prefill_observer_envelope_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  }
+}

@@ -1876,6 +1876,15 @@ def snapshot(state: Path) -> dict:
                                 "state": "CHECKED", "collection": "Matched synthetic collector benchmark",
                                 **recorded_receipt(host_scale_receipt)})
     observer_receipt = "glm-prefill-observer-envelope-qualification.json"
+    timing_qualification_name = "glm-c640-offer-timing-qualification.json"
+    timing_qualification = read(campaign_dashboard.RESULTS / timing_qualification_name)
+    if timing_qualification.get("status") == "checked":
+        timing = timing_qualification["outsideStock"]["details"]["offerTiming"]["profiling"]
+        hardware_checks.append({"title": "GB300 GLM AgentX matched offer timing",
+                                "state": "CHECKED", "collection": "Archived starts with synthetic timing shifts",
+                                "status": (f"{timing['offers']:,} profiled offers checked · "
+                                           f"{timing_qualification['additionalGpuShiftedOffers']:,} shifted offers made the capture inconclusive"),
+                                **recorded_receipt(timing_qualification_name)})
     observer_record = read(campaign_dashboard.RESULTS / observer_receipt)
     observer = observer_record.get("cases", {})
     if (observer.get("observerDelayed", {}).get("details", {}).get("metricsOutsideStockRange") == ["TTFT"]
