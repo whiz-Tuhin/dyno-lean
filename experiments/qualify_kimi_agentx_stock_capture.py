@@ -1,4 +1,4 @@
-"""Check matched 1P3D recipes and prefill overlay activation before cluster submission."""
+"""Check matched archived recipes and prefill overlay activation before cluster submission."""
 
 import argparse
 from copy import deepcopy
@@ -14,7 +14,7 @@ from .audit_kimi_agentx_frontend import frontend_rows
 from .glm_agentx_send_capture import HARNESS_VERSION, SENDS_DIR, SENDS_ENV
 from .kimi_agentx_prefill_import import ENGINE_REVISION, ORIGINALS
 from .kimi_agentx_single_prefill import layout_from_worker_log
-from .stage_kimi_agentx_stock_capture import ARMS, CONCURRENCY, FRONTEND_TRACE, PACKET_MOUNT, PREFILL_SCOPE
+from .stage_kimi_agentx_stock_capture import ARCHIVED_RECIPES, ARMS, CONCURRENCY, FRONTEND_TRACE, PACKET_MOUNT, PREFILL_SCOPE
 
 
 PREFILL_ENV = {
@@ -30,6 +30,7 @@ FRONTEND_ENV = {
     "DYN_REQUEST_TRACE_FILE_FORMAT": "jsonl", "DYN_REQUEST_TRACE_FILE_PATH": FRONTEND_TRACE,
 }
 SRT_REVISION = "2d9079c678e059c41d9186bbb7b14a16c414b8bc"
+RESULTS = Path(__file__).with_name("results")
 LOADER_TEST = """
 from importlib.util import find_spec
 from pathlib import Path
@@ -64,7 +65,9 @@ def verify_recipes(packet, manifest, reference):
     if manifest["armOrder"] != list(ARMS) or manifest["engineRevision"] != ENGINE_REVISION:
         raise ValueError("the packet is not the pinned AgentX stock bracket")
     reference_raw = reference.read_bytes()
-    if sha256(reference_raw) != manifest["referenceRecipeSha256"]:
+    digest = sha256(reference_raw)
+    if (digest != manifest["referenceRecipeSha256"]
+            or ARCHIVED_RECIPES.get(digest) != (manifest["referenceSlurmJobId"], manifest["layout"])):
         raise ValueError("archived recipe differs from the packet reference")
     original = yaml.safe_load(reference_raw)
     recipes = {arm: yaml.safe_load((packet / "recipes" / f"{arm}.yaml").read_text()) for arm in ARMS}
@@ -76,6 +79,12 @@ def verify_recipes(packet, manifest, reference):
         if (recipe["benchmark"]["env"][SENDS_ENV] != SENDS_DIR or recipe["benchmark"]["env"]["TZ"] != "UTC"
                 or "DYNO_LEAN_KIMI_PREFILL_OVERLAY" in recipe["roles"]["decode"]["env"]):
             raise ValueError(f"{name} has invalid benchmark or decode instrumentation")
+        benchmark, archived = recipe["benchmark"], original["benchmark"]
+        if (any(benchmark[key] != value for key, value in archived.items() if key != "env")
+                or any(benchmark["env"].get(key) != value for key, value in archived["env"].items()
+                       if key != "ENABLE_AGENTX_POWER")
+                or benchmark["env"].get("ENABLE_AGENTX_POWER") != "0"):
+            raise ValueError(f"{name} changed an archived benchmark setting beyond power collection")
     aligned = deepcopy(recipes)
     observed = aligned["observed"]
     for actual, expected in ((observed["roles"]["prefill"]["env"], PREFILL_ENV),
@@ -123,13 +132,16 @@ def verify_loader(packet, engine):
             raise ValueError("a different vLLM build did not stop before executing the prefill process")
 
 
-def verify_dry_run(packet, directory):
+def verify_dry_run(packet, directory, nodes):
     for arm in ARMS:
         output = (directory / f"pinned-{arm}.txt").read_text()
         recipe = (packet / "recipes" / f"{arm}.yaml").read_text()
         name_line = next(line for line in recipe.splitlines() if line.startswith("name: "))
+        flags = {line.split("#SBATCH ", 1)[1].split("│", 1)[0].strip()
+                 for line in output.splitlines() if "#SBATCH " in line}
+        expected = {f"--nodes={nodes}", f"--segment={nodes}", "--partition=gb300", "--exclusive"}
         if (name_line.removeprefix("name: ") not in output or "DRY-RUN (orchestrator mode)" not in output
-                or not all(flag in output for flag in ("#SBATCH --nodes=8", "#SBATCH --segment=8", "#SBATCH --partition=gb300"))
+                or not expected.issubset(flags)
                 or "#SBATCH --gpus-per-node" in output or str(PACKET_MOUNT) not in output
                 or ("DYNO_LEAN_KIMI_PREFILL_" in output) != (arm == "observed")):
             raise ValueError(f"offline rendered Slurm request differs from the qualified {arm} recipe")
@@ -141,12 +153,24 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         if sha256((packet / name).read_bytes()) != digest:
             raise ValueError(f"sealed packet file has changed: {name}")
     roles = verify_recipes(packet, manifest, reference)
+    nodes = sum(role["nodes"] for role in roles.values())
+    if manifest["gpuCount"] != 4 * nodes:
+        raise ValueError("manifest GPU count differs from the four-GPU GB300 nodes")
     verify_loader(packet, engine)
-    verify_dry_run(packet, dry_run_dir)
+    verify_dry_run(packet, dry_run_dir, nodes)
     raw_worker = worker_log.read_bytes()
+    archive_rows = json.loads((RESULTS / "kimi-agentx-archived-frontend-timing.json").read_bytes())["points"]
+    worker_rows = json.loads((RESULTS / "kimi-agentx-worker-prefill-otel.json").read_bytes())["points"]
+    job_id = manifest["referenceSlurmJobId"]
+    archive, = (row for row in archive_rows if row["slurmJobId"] == job_id)
+    worker_point, = (row for row in worker_rows if row["slurmJobId"] == job_id)
+    if ((sha256(frontend_log.read_bytes()), sha256(raw_worker)) !=
+            (archive["sources"]["frontendLogSha256"], worker_point["prefillRegistrationSha256"])):
+        raise ValueError("worker or frontend log is from a different archived serving point")
     (worker, rank), = layout_from_worker_log(raw_worker).values()
     completions = [event for events in frontend_rows(frontend_log).values() for event in events if event.kind == "completed"]
-    if not completions or any(event.fields.get("prefill_worker_id") != str(worker) for event in completions) or rank != 0:
+    if (len(completions) != archive["matchedFrontendOffers"]
+            or any(event.fields.get("prefill_worker_id") != str(worker) for event in completions) or rank != 0):
         raise ValueError("the archived frontend prefill worker disagrees with independent discovery evidence")
     try:
         layout_from_worker_log(raw_worker.replace(b"data_parallel_size=1", b"data_parallel_size=2"))
@@ -156,13 +180,14 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         raise ValueError("a multi-DP log qualified for a single implied rank")
     return {
         "schemaVersion": 1, "kind": "kimi-agentx-lyris-stock-launch-fixture",
-        "scope": "Archived 1P3D recipe validation and CPU import against pinned engine source files",
-        "referenceSlurmJobId": manifest["referenceSlurmJobId"], "engineRevision": ENGINE_REVISION,
+        "scope": f"Archived {manifest['layout']} recipe validation and CPU import against pinned engine source files",
+        "referenceSlurmJobId": job_id, "layout": manifest["layout"], "engineRevision": ENGINE_REVISION,
         "clientVersion": HARNESS_VERSION, "windowPlanSha256": manifest["windowPlanSha256"],
-        "armOrder": list(ARMS), "roles": roles, "slurmNodes": sum(role["nodes"] for role in roles.values()),
-        "allocatedGpus": 4 * sum(role["nodes"] for role in roles.values()),
+        "armOrder": list(ARMS), "roles": roles, "slurmNodes": nodes,
+        "allocatedGpus": 4 * nodes,
         "localSlurmDryRunPassed": True, "localSlurmRendererRevision": SRT_REVISION,
         "archiveSettingsPreserved": True, "onlyTracedArmInstrumentsPrefill": True,
+        "powerCollectionEnabled": False,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,
         "workerRegistrationLogSha256": sha256(raw_worker),

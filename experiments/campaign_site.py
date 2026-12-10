@@ -2149,16 +2149,16 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{full['completeOffers']}/{full['offers']} fixture offers joined · refused "
                                            f"connection retained · affected p90 windows inconclusive{stage_check}"),
                                 **recorded_receipt(agentx_attempt_receipt)})
-    agentx_launch_receipt = "kimi-agentx-lyris-stock-launch-fixture.json"
-    agentx_launch = read(campaign_dashboard.RESULTS / agentx_launch_receipt)
-    if (agentx_launch.get("archiveSettingsPreserved") and agentx_launch.get("installedSourceDriftRejected")
-            and agentx_launch.get("localSlurmDryRunPassed")
-            and agentx_launch.get("archivedFrontendCompletionsJoinedToOneWorker")):
-        hardware_checks.append({"title": "Kimi GB300 AgentX 1P3D stock launch", "state": "CHECKED",
-                                "collection": "Offline Slurm render, engine import and archived registration check",
-                                "status": (f"{agentx_launch['slurmNodes']} nodes · {agentx_launch['allocatedGpus']} GPUs per arm · "
-                                           "stock, observer, stock · live Lyris allocation pending"),
-                                **recorded_receipt(agentx_launch_receipt)})
+    for layout, receipt in (("1P3D", "kimi-agentx-lyris-stock-launch-fixture.json"),
+                            ("1P5D", "kimi-agentx-lyris-1p5d-stock-launch-fixture.json")):
+        launch = read(campaign_dashboard.RESULTS / receipt)
+        if (launch.get("archiveSettingsPreserved") and launch.get("installedSourceDriftRejected")
+                and launch.get("localSlurmDryRunPassed") and launch.get("archivedFrontendCompletionsJoinedToOneWorker")):
+            hardware_checks.append({"title": f"Kimi GB300 AgentX {layout} stock launch", "state": "CHECKED",
+                                    "collection": "Offline Slurm render, engine import and archived registration check",
+                                    "status": (f"{launch['slurmNodes']} nodes · {launch['allocatedGpus']} GPUs per arm · "
+                                               "stock, observer, stock · live Lyris allocation pending"),
+                                    **recorded_receipt(receipt)})
     agentx_get_receipt = "kimi-agentx-store-get-fixture.json"
     agentx_get = read(campaign_dashboard.RESULTS / agentx_get_receipt)
     get_verdict = agentx_get.get("leanVerdict", {})

@@ -1,0 +1,44 @@
+{
+  "allocatedGpus": 48,
+  "archiveSettingsPreserved": true,
+  "archivedFrontendCompletionsJoinedToOneWorker": 10501,
+  "armOrder": [
+    "stock-before",
+    "observed",
+    "stock-after"
+  ],
+  "clientVersion": "1.0.14",
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "installedFilesUnchanged": true,
+  "installedSourceDriftRejected": true,
+  "kind": "kimi-agentx-lyris-stock-launch-fixture",
+  "layout": "1P5D",
+  "localSlurmDryRunPassed": true,
+  "localSlurmRendererRevision": "2d9079c678e059c41d9186bbb7b14a16c414b8bc",
+  "multiDpLogRejected": true,
+  "onlyTracedArmInstrumentsPrefill": true,
+  "powerCollectionEnabled": false,
+  "recipesSha256": {
+    "observed": "0302c66dd841c3a6527a86e4330596989e85e4f173b1e7f2f62cad9871f29b33",
+    "stock-after": "d1fc3651f1f88342be488d0bf1f0b7d7ffc37261eef2cd4dc9322c36dabbefd6",
+    "stock-before": "ebcbdeb954504b48fc0aa13a553e5c49abff15b30d151e5bc09c51b4c8a970e9"
+  },
+  "referenceSlurmJobId": "45722",
+  "roles": {
+    "decode": {
+      "gpus": 8,
+      "nodes": 10,
+      "workers": 5
+    },
+    "prefill": {
+      "gpus": 8,
+      "nodes": 2,
+      "workers": 1
+    }
+  },
+  "schemaVersion": 1,
+  "scope": "Archived 1P5D recipe validation and CPU import against pinned engine source files",
+  "slurmNodes": 12,
+  "windowPlanSha256": "4cca616d4df01ccd80f683c69bec40718f7dd6a738017534ae2fd060983ef2ba",
+  "workerRegistrationLogSha256": "2051aef5d556ff520c2ea1f8652d9cf66365dc4a92af5380da1d3020c73713d4"
+}

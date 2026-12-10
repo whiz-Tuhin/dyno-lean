@@ -14,19 +14,24 @@ from .stage_kimi_prefill_reuse import stage
 
 MODEL = "moonshotai/Kimi-K3.1-Pro"
 CONCURRENCY = 56
-REFERENCE_SHA256 = "9fa9f022dd34d1788d0b66f704da18396973c23c1c3199a83acd1df18b593451"
+ARCHIVED_RECIPES = {
+    "9fa9f022dd34d1788d0b66f704da18396973c23c1c3199a83acd1df18b593451": ("45687", "1P3D"),
+    "847bcf225d561cd2818eff5d4be780b032df4e0b83e51610d5c6444a43e3c896": ("45722", "1P5D"),
+}
 LYRIS_TEMPLATE_SHA256 = "60cf68f4472649f37c5929120eed5a61866fbd5462d0fb0450180bb918b0c6d9"
 PACKET_MOUNT = PurePosixPath("/dyno-lean-kimi-stock")
 FRONTEND_TRACE = "/logs/dyno-lean-frontend.jsonl"
 ARMS = ("stock-before", "observed", "stock-after")
 
 
-def load_roles(reference, platform, mounted_packet, account, duration_seconds, nodelist):
+def load_recipes(reference, platform, mounted_packet, account, duration_seconds, nodelist):
     import yaml
 
     reference_raw, platform_raw = reference.read_bytes(), platform.read_bytes()
-    if sha256(reference_raw) != REFERENCE_SHA256 or sha256(platform_raw) != LYRIS_TEMPLATE_SHA256:
-        raise ValueError("expected the archived 1P3D job 45687 recipe and the reviewed Lyris AgentX template")
+    reference_digest = sha256(reference_raw)
+    if reference_digest not in ARCHIVED_RECIPES or sha256(platform_raw) != LYRIS_TEMPLATE_SHA256:
+        raise ValueError("expected archived job 45687 or 45722 and the reviewed Lyris AgentX template")
+    job_id, layout = ARCHIVED_RECIPES[reference_digest]
     mount = PurePosixPath(mounted_packet)
     if not mount.is_absolute() or ":" in mounted_packet or ".." in mount.parts:
         raise ValueError("use the absolute shared path where the launch packet will be mounted")
@@ -35,6 +40,7 @@ def load_roles(reference, platform, mounted_packet, account, duration_seconds, n
     if nodelist and not re.fullmatch(r"[A-Za-z0-9_,\[\]-]+", nodelist):
         raise ValueError("invalid Slurm nodelist")
     stock, template = (yaml.safe_load(raw) for raw in (reference_raw, platform_raw))
+    gpu_count = stock["resources"]["gpus_per_node"] * sum(role["nodes"] for role in stock["roles"].values())
     for key in ("path", "container"):
         stock["model"][key] = template["model"][key]
     stock["slurm"].update(account=account, partition="gb300")
@@ -54,8 +60,8 @@ def load_roles(reference, platform, mounted_packet, account, duration_seconds, n
     recipes = {}
     for name in ARMS:
         config = deepcopy(stock)
-        config["name"] = f"{account}-dyno-lean.kimi-agentx-1p3d-c56-{name}"
-        config["benchmark"]["env"]["RESULT_FILENAME"] = f"dyno_lean_kimi_1p3d_{name.replace('-', '_')}"
+        config["name"] = f"{account}-dyno-lean.kimi-agentx-{layout.lower()}-c56-{name}"
+        config["benchmark"]["env"]["RESULT_FILENAME"] = f"dyno_lean_kimi_{layout.lower()}_{name.replace('-', '_')}"
         if name == "observed":
             config["frontend"]["env"].update({
                 "DYN_REQUEST_TRACE_RECORDS": "request_end", "DYN_REQUEST_TRACE_SINKS": "file",
@@ -71,7 +77,9 @@ def load_roles(reference, platform, mounted_packet, account, duration_seconds, n
                 "DYNO_LEAN_KIMI_PREFILL_OVERLAY": str(PACKET_MOUNT / "prefill-overlay"),
             })
         recipes[name] = yaml.safe_dump(config, sort_keys=False, width=200)
-    return recipes
+    return recipes, {"referenceSlurmJobId": job_id, "layout": layout, "gpuCount": gpu_count,
+                     "armOrder": list(recipes), "referenceRecipeSha256": reference_digest,
+                     "platformTemplateSha256": LYRIS_TEMPLATE_SHA256}
 
 
 def write_bootstrap(path, source_name, startup):
@@ -82,7 +90,7 @@ def write_bootstrap(path, source_name, startup):
     (path / "sitecustomize.py").write_text(startup)
 
 
-def prepare(source, output, duration_seconds, burst_offset_us, recipes=None):
+def prepare(source, output, duration_seconds, burst_offset_us, launch=None):
     if duration_seconds < 120 or not 0 <= burst_offset_us <= (duration_seconds - 120) * 1_000_000:
         raise ValueError("the profiling phase must contain the full predeclared 120-second burst window")
     overlay = stage(source, output / "prefill-overlay", store_load_timing=True, agentx_stock=True)
@@ -106,7 +114,8 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
         raise SystemExit(f"Could not initialize the pinned Kimi prefill observer: {error}") from error
 """
     write_bootstrap(output / "prefill-bootstrap", "kimi_agentx_prefill_import.py", prefill_startup)
-    if recipes:
+    if launch:
+        recipes, reference = launch
         folder = output / "recipes"
         folder.mkdir()
         for name, recipe in recipes.items():
@@ -117,11 +126,10 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
     files = {path.relative_to(output).as_posix(): sha256(path.read_bytes())
              for path in sorted(output.rglob("*")) if path.is_file()}
     manifest = {"schemaVersion": 1, "kind": KIND + "-capture-packet", "engineRevision": overlay["engineRevision"],
-                "clientVersion": HARNESS_VERSION, "referenceSlurmJobId": "45687",
+                "clientVersion": HARNESS_VERSION,
                 "windowPlanSha256": sha256(plan), "filesSha256": files}
-    if recipes:
-        manifest.update(layout="1P3D", gpuCount=32, armOrder=list(recipes),
-                        referenceRecipeSha256=REFERENCE_SHA256, platformTemplateSha256=LYRIS_TEMPLATE_SHA256)
+    if launch:
+        manifest.update(reference)
     (output / "capture-manifest.json").write_bytes(json_bytes(manifest))
     return manifest
 
@@ -132,7 +140,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--duration-seconds", type=int, default=3600)
     parser.add_argument("--burst-offset-us", type=int, default=0)
-    parser.add_argument("--reference-config", type=Path, help="the submitted 1P3D job 45687 config.yaml")
+    parser.add_argument("--reference-config", type=Path, help="the submitted 1P3D job 45687 or 1P5D job 45722 config.yaml")
     parser.add_argument("--lyris-template", type=Path, help="the validated AX-K31-TOKFIX armA.yaml")
     parser.add_argument("--mounted-packet", help="the absolute Lyris path that will hold the prepared packet")
     parser.add_argument("--account", help="the selected Lyris Slurm account")
@@ -143,8 +151,8 @@ def main():
     platform = (args.reference_config, args.lyris_template, args.mounted_packet, args.account)
     if (any(platform) or args.nodelist) and not all(platform):
         parser.error("recipe generation requires --reference-config, --lyris-template, --mounted-packet, and --account")
-    recipes = load_roles(*platform, args.duration_seconds, args.nodelist) if all(platform) else None
-    result = prepare(args.source, args.output, args.duration_seconds, args.burst_offset_us, recipes)
+    launch = load_recipes(*platform, args.duration_seconds, args.nodelist) if all(platform) else None
+    result = prepare(args.source, args.output, args.duration_seconds, args.burst_offset_us, launch)
     print(result["windowPlanSha256"])
 
 
