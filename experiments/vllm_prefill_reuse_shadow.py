@@ -473,6 +473,7 @@ class PrefillTiming:
         self.remote_started_ns = None
         self.store_lookup = None
         self.lookup_poll = None
+        self.consumed_lookup_in_pass = None
         self.incomplete = None
         self.spans = []
         self.first_pending_gates = {}
@@ -527,6 +528,7 @@ class LookupTiming:
         self.last_pending_ns = None
         self.pending_polls = 0
         self.gates = []
+        self.admission = None
 
     def run(self, lookup, *args):
         self.started_ns = monotonic_ns()
@@ -582,6 +584,7 @@ def lookup_observed(request, future, result, *, consumed):
             or capture.result is not result):
         if consumed:
             timing.store_lookup = None
+            timing.consumed_lookup_in_pass = None
         return
     if capture.observed_ns is None or (consumed and capture.consumed_ns is None):
         now = monotonic_ns()
@@ -590,6 +593,7 @@ def lookup_observed(request, future, result, *, consumed):
         if consumed:
             capture.consumed_ns = now
     if consumed:
+        timing.consumed_lookup_in_pass = capture
         timing.store_lookup = {
             "submittedNs": capture.submitted_ns, "startedNs": capture.started_ns, "returnedNs": capture.returned_ns,
             "observedNs": capture.observed_ns, "consumedNs": capture.consumed_ns,
@@ -599,6 +603,19 @@ def lookup_observed(request, future, result, *, consumed):
         if capture.pending_polls:
             timing.store_lookup["pending"] = {"firstNs": capture.first_pending_ns, "lastNs": capture.last_pending_ns,
                                                "polls": capture.pending_polls, "gates": capture.gates}
+        if capture.admission is not None:
+            timing.store_lookup["admission"] = capture.admission
+
+
+def lookup_admitted(request, load_async, external_tokens):
+    timing = active_timing(request)
+    if timing is None or timing.consumed_lookup_in_pass is None or timing.store_lookup is None:
+        return
+    capture = timing.consumed_lookup_in_pass
+    if capture.admission is None:
+        capture.admission = {"observedNs": monotonic_ns(), "loadAsync": load_async,
+                             "externalTokens": external_tokens}
+        timing.store_lookup["admission"] = capture.admission
 
 
 def enqueued(request):
@@ -610,6 +627,7 @@ def considered(request):
     if timing := active_timing(request):
         if CAPTURE_LOOKUP_SERVICE:
             timing.lookup_poll = None
+            timing.consumed_lookup_in_pass = None
         if timing.considered_ns is None:
             timing.considered_ns = monotonic_ns()
 

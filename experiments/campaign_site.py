@@ -2671,9 +2671,12 @@ def snapshot(state: Path) -> dict:
         if (ht1_build.get("verifiedOverlaySourceTree") and ht1_lookup.get("matchedNativeOutcomes") is True
                 and ht1_lookup.get("engineRevision") == ht1_build.get("overlayRevision")
                 and ht1_lookup.get("leanVerdict", {}).get("status") == "accepted"):
+            mode = ht1_lookup.get("lookupCapacityCeiling", {}).get("screen", {}).get("heldOut", {}).get("stockMode")
+            lookup_status = " · compute and async-load gates checked" if mode else ""
             hardware_checks.append({"title": "Original Kimi AgentX c1280 lookup observer",
                                     "state": "STAGED", "collection": "Exact vLLM source from the SOLIS bundle · CPU replay",
-                                    "status": (f"Overlay {ht1_lookup['engineRevision'][:9]} · {len(ht1_lookup['cases'])} native CPU cases · "
+                                    "status": (f"Overlay {ht1_lookup['engineRevision'][:9]} · {len(ht1_lookup['cases'])} native CPU cases"
+                                               f"{lookup_status} · "
                                                "live image receipt and exact offer ledger pending"),
                                     **recorded_receipt(ht1_lookup_name)})
         ht1_handoff_name = "kimi-ht1-handoff-identity-qualification.json"

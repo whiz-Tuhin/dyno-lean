@@ -85,25 +85,26 @@ theorem LookupCapacity.bothBlocked (g : LookupCapacity) (compute : g.computeBloc
     (load : g.loadBlocked = true) (asyncLoad : Bool) : g.blocksProgress asyncLoad = true := by
   cases asyncLoad <;> simp [blocksProgress, compute, load]
 
-private def earliestLookupCapacity (stockConsumeNs : Nat) : List LookupCapacity → Nat
+private def LookupCapacity.blocksMode (gate : LookupCapacity) (mode : Option Bool) : Bool :=
+  mode.elim (gate.computeBlocked && gate.loadBlocked) gate.blocksProgress
+
+private def earliestLookupCapacity (stockConsumeNs : Nat) (mode : Option Bool) : List LookupCapacity → Nat
   | [] => stockConsumeNs
   | gate :: rest =>
-    let later := earliestLookupCapacity stockConsumeNs rest
-    if gate.computeBlocked && gate.loadBlocked then later else min gate.observedNs later
+    let later := earliestLookupCapacity stockConsumeNs mode rest
+    if gate.blocksMode mode then later else min gate.observedNs later
 
-/-- An examined poll that could admit either kind of work is no earlier than the bound. -/
-theorem earliestLookupCapacity_le_possiblePoll (stockConsumeNs : Nat) (samples : List LookupCapacity)
-    (gate : LookupCapacity) (observed : gate ∈ samples) (asyncLoad : Bool)
-    (canProgress : gate.blocksProgress asyncLoad = false) :
-    earliestLookupCapacity stockConsumeNs samples ≤ gate.observedNs := by
+/-- An examined poll open for the chosen mode is no earlier than the bound. -/
+theorem earliestLookupCapacity_le_possiblePoll (stockConsumeNs : Nat) (mode : Option Bool)
+    (samples : List LookupCapacity) (gate : LookupCapacity) (observed : gate ∈ samples)
+    (canProgress : gate.blocksMode mode = false) :
+    earliestLookupCapacity stockConsumeNs mode samples ≤ gate.observedNs := by
   induction samples with
   | nil => simp at observed
   | cons first rest ih =>
     rcases List.mem_cons.mp observed with same | later
     · subst first
-      have openGate : (gate.computeBlocked && gate.loadBlocked) = false := by
-        cases asyncLoad <;> simp [LookupCapacity.blocksProgress] at canProgress <;> simp [canProgress]
-      simp only [earliestLookupCapacity, openGate, Bool.false_eq_true, if_false]
+      simp only [earliestLookupCapacity, canProgress, Bool.false_eq_true, if_false]
       exact Nat.min_le_left ..
     · have bound := ih later
       unfold earliestLookupCapacity
@@ -126,6 +127,12 @@ private def LookupPending.validGates (pending : LookupPending) (gates : List Loo
     g.stepLoadLimit.all (0 < ·)) &&
   decide (gates.Pairwise fun earlier later => earlier.poll < later.poll ∧ earlier.observedNs ≤ later.observedNs)
 
+structure LookupAdmission where
+  observedNs : Nat
+  loadAsync : Bool
+  externalTokens : Nat
+  deriving FromJson
+
 structure StoreLookupTiming where
   submittedNs : Nat
   startedNs : Nat
@@ -134,6 +141,7 @@ structure StoreLookupTiming where
   consumedNs : Nat
   origin : Option String
   pending : Option LookupPending
+  admission : Option LookupAdmission
   deriving FromJson
 
 def StoreLookupTiming.valid (lookup : StoreLookupTiming) (createdNs scheduledNs : Nat) : Bool :=
@@ -143,7 +151,9 @@ def StoreLookupTiming.valid (lookup : StoreLookupTiming) (createdNs scheduledNs 
   lookup.origin.all (fun origin => origin == "prefetch" || origin == "admission") &&
   lookup.pending.all (fun pending => lookup.origin.isSome && pending.polls > 0 &&
     lookup.submittedNs ≤ pending.firstNs && pending.firstNs ≤ pending.lastNs && pending.lastNs ≤ lookup.observedNs &&
-    pending.gates.all pending.validGates)
+    pending.gates.all pending.validGates) &&
+  lookup.admission.all (fun step => lookup.origin.isSome && lookup.consumedNs ≤ step.observedNs &&
+    step.observedNs ≤ scheduledNs && (!step.loadAsync || 0 < step.externalTokens))
 
 theorem StoreLookupTiming.elapsedBreakdown (lookup : StoreLookupTiming) (createdNs scheduledNs : Nat)
     (checked : lookup.valid createdNs scheduledNs = true) :
@@ -151,7 +161,7 @@ theorem StoreLookupTiming.elapsedBreakdown (lookup : StoreLookupTiming) (created
       (lookup.observedNs - lookup.returnedNs) + (lookup.consumedNs - lookup.observedNs) =
       lookup.consumedNs - lookup.submittedNs := by
   simp only [StoreLookupTiming.valid, Bool.and_eq_true_iff, decide_eq_true_eq] at checked
-  obtain ⟨⟨⟨⟨⟨⟨⟨_, queue⟩, operation⟩, observation⟩, consume⟩, _⟩, _⟩, _⟩ := checked
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨_, queue⟩, operation⟩, observation⟩, consume⟩, _⟩, _⟩, _⟩, _⟩ := checked
   omega
 
 theorem StoreLookupTiming.pendingBreakdown (lookup : StoreLookupTiming) (first : Nat)
@@ -824,6 +834,7 @@ private structure LookupScreenRow where
   ttftNs : Nat
   maxAdvanceNs : Nat
   coverage : String
+  stockModeAdvanceNs : Option Nat
 
 private def Row.lookupScreenRow (row : Row) : Option LookupScreenRow := do
   let timing ← row.native.bind (·.timing)
@@ -834,12 +845,20 @@ private def Row.lookupScreenRow (row : Row) : Option LookupScreenRow := do
       match wait.gates with
       | some gates =>
         if gates.length == wait.polls then
-          (earliestLookupCapacity lookup.consumedNs gates,
+          (earliestLookupCapacity lookup.consumedNs none gates,
             if gates.all (fun g => g.computeBlocked && g.loadBlocked) then "all_closed" else "open_poll")
         else (wait.firstNs, "partial")
       | none => (wait.firstNs, "partial")
     | _, _ => (timing.enqueuedNs, "unresolved")
-  return ⟨ttft, timing.scheduledNs - max timing.enqueuedNs earliest, coverage⟩
+  let cap := fun ns => timing.scheduledNs - max timing.enqueuedNs ns
+  let stockMode := do
+    let lookup ← timing.storeLookupTiming
+    let admission ← lookup.admission
+    let wait ← pending
+    let gates ← wait.gates
+    if gates.length == wait.polls then some (cap (earliestLookupCapacity lookup.consumedNs (some admission.loadAsync) gates))
+    else none
+  return ⟨ttft, cap earliest, coverage, stockMode⟩
 
 private def lookupWindowScreen (offers : List Row) : Json :=
   let sample := offers.filterMap Row.lookupScreenRow
@@ -853,6 +872,14 @@ private def lookupWindowScreen (offers : List Row) : Json :=
     let baseline := initial.mergeSort[rank]?.getD 0
     let target := baseline * 90 / 100
     let optimistic := revised.mergeSort[rank]?.getD 0
+    let stockModeOffers := sample.countP (·.stockModeAdvanceNs.isSome)
+    let modeReport := if stockModeOffers == 0 then [] else
+      let byMode := sample.map (fun row => row.ttftNs - row.stockModeAdvanceNs.getD row.maxAdvanceNs)
+      let byModeP90 := byMode.mergeSort[rank]?.getD 0
+      [("stockMode", Json.mkObj [("offersWithObservedModeAndCompletePolls", toJson stockModeOffers),
+        ("optimisticP90Ns", toJson byModeP90),
+        ("additionalCrossings", toJson ((initial.zip byMode).countP (fun (a, b) => target < a && b ≤ target))),
+        ("decision", toJson (if byModeP90 > target then "even_optimistic_ceiling_misses_target" else "headroom_unresolved"))])]
     Json.mkObj (counts ++ [
       ("observedP90Ns", toJson baseline), ("targetP90Ns", toJson target),
       ("crossingsNeeded", toJson (rank + 1 - initial.countP (· ≤ target))),
@@ -862,7 +889,7 @@ private def lookupWindowScreen (offers : List Row) : Json :=
       ("openPollOffers", toJson (sample.countP (·.coverage == "open_poll"))),
       ("partialOffers", toJson (sample.countP (·.coverage == "partial"))),
       ("unresolvedOffers", toJson (sample.countP (·.coverage == "unresolved"))),
-      ("decision", toJson (if optimistic > target then "even_optimistic_ceiling_misses_target" else "headroom_unresolved"))])
+      ("decision", toJson (if optimistic > target then "even_optimistic_ceiling_misses_target" else "headroom_unresolved"))] ++ modeReport)
 
 private def stockPrefillScreen (rows : List Row) (profiling : Option StockProfilingWindow) : List (String × Json) :=
   let anchors := storeAnchors rows

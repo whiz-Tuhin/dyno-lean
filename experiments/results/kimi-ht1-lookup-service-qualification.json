@@ -16,6 +16,11 @@
       "rpcs": 17,
       "skips": 2,
       "timing": {
+        "admission": {
+          "externalTokens": 16,
+          "loadAsync": true,
+          "observedNs": 710
+        },
         "consumedNs": 700,
         "observedNs": 700,
         "origin": "admission",
@@ -86,6 +91,11 @@
       "rpcs": 1,
       "skips": 2,
       "timing": {
+        "admission": {
+          "externalTokens": 16,
+          "loadAsync": true,
+          "observedNs": 710
+        },
         "consumedNs": 700,
         "observedNs": 700,
         "origin": "prefetch",
@@ -140,6 +150,11 @@
       "rpcs": 1,
       "skips": 0,
       "timing": {
+        "admission": {
+          "externalTokens": 16,
+          "loadAsync": true,
+          "observedNs": 710
+        },
         "consumedNs": 230,
         "observedNs": 230,
         "origin": "prefetch",
@@ -177,6 +192,11 @@
       "rpcs": 2,
       "skips": 9,
       "timing": {
+        "admission": {
+          "externalTokens": 16,
+          "loadAsync": true,
+          "observedNs": 710
+        },
         "consumedNs": 700,
         "observedNs": 700,
         "origin": "admission",
@@ -394,7 +414,7 @@
     "status": "accepted"
   },
   "lookupCapacityCeiling": {
-    "leanInputSha256": "a6bda139f2fd6095ea4d7a5d42c3afbb9be9772dda6322a9e79f063414d1bd8f",
+    "leanInputSha256": "6167766a36a7988383ef141241782c0bfbb7beb2c00d8ac88bcfb425eef65dd3",
     "missingEndpoint": {
       "completeOffers": 6,
       "decision": "inconclusive_missing_native_endpoints",
@@ -426,6 +446,12 @@
         "openPollOffers": 0,
         "optimisticP90Ns": 1500,
         "partialOffers": 0,
+        "stockMode": {
+          "additionalCrossings": 0,
+          "decision": "even_optimistic_ceiling_misses_target",
+          "offersWithObservedModeAndCompletePolls": 1,
+          "optimisticP90Ns": 1500
+        },
         "targetP90Ns": 1440,
         "unresolvedOffers": 0
       },
@@ -440,6 +466,12 @@
         "openPollOffers": 1,
         "optimisticP90Ns": 1500,
         "partialOffers": 1,
+        "stockMode": {
+          "additionalCrossings": 5,
+          "decision": "even_optimistic_ceiling_misses_target",
+          "offersWithObservedModeAndCompletePolls": 2,
+          "optimisticP90Ns": 1500
+        },
         "targetP90Ns": 1440,
         "unresolvedOffers": 4
       },
@@ -454,6 +486,12 @@
         "openPollOffers": 1,
         "optimisticP90Ns": 1070,
         "partialOffers": 1,
+        "stockMode": {
+          "additionalCrossings": 5,
+          "decision": "even_optimistic_ceiling_misses_target",
+          "offersWithObservedModeAndCompletePolls": 1,
+          "optimisticP90Ns": 1500
+        },
         "targetP90Ns": 1440,
         "unresolvedOffers": 4
       }
@@ -462,7 +500,10 @@
   "matchedNativeOutcomes": true,
   "measurementScope": "pinned HT1 lookup client, waiting branch and wire codec with scripted capacity, clocks and replies",
   "negativeControls": {
+    "admissionBeforeLookupConsumption": "invalid_prefill_reuse_shadow_evidence",
+    "admissionInLaterPass": "no_admission_evidence",
     "afterConsume": "invalid_prefill_reuse_shadow_evidence",
+    "asyncAdmissionWithoutExternalTokens": "invalid_prefill_reuse_shadow_evidence",
     "beforeConsideration": "invalid_prefill_reuse_shadow_evidence",
     "duplicatePoll": "invalid_prefill_reuse_shadow_evidence",
     "noPolls": "invalid_prefill_reuse_shadow_evidence",
@@ -471,12 +512,12 @@
     "unsealedTimingOnly": "rejected"
   },
   "nextGate": "Recover the original independent offer ledger, loaded-image manifest, and output evidence. Verify the SOLIS Rust frontend to engine attempt join on a small stock diagnostic. With stock controls, time native capacity, the assigned-rank GPU issue, and the first client token on the full AgentX point before comparing a change.",
-  "observerManifestSha256": "72dc964f3270eb7d2c277a4347f364e290e0179b578bc999ed7377617912c110",
+  "observerManifestSha256": "9b36571a7adc32c072e85836cc3970d50154af7f4a1055efc8600ddd8d6ac7c6",
   "overlaySha256": {
     "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "48cbe37296af9e239dde4a408b23858c7bbebc7faf3ffc6d88156044a9da6284",
     "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "d77a901c1ddae3c60f5277288789ee58f323e253d40684eaa4c25991cb28e6cb",
-    "vllm/v1/core/sched/scheduler.py": "602c9eea0f210dcb10d25c13fbe09b0bc808cc4a324cf7c3557c4af58ba6cf04",
-    "vllm/v1/dyno_lean_prefill_reuse_shadow.py": "b5da3bdd7b39f14de9305be3db6bf1278404b07ec47b60cd27b0fdd88c6be19b",
+    "vllm/v1/core/sched/scheduler.py": "b157f8868b7dc7689faa1c9d237f3f81fd0a61fbe67e3005d886053c1a5fd394",
+    "vllm/v1/dyno_lean_prefill_reuse_shadow.py": "355e4e2eb58d7e79c5b1c29f6eee153aa93d36add9f7afe4e1ee588d22afd519",
     "vllm/v1/request.py": "d1762ae6c80e0df54b6ace67d861c41853800c2e3576d87c10f893d432fe88ee"
   },
   "overlaySourceTree": "1dbfeccb2bf50e7364001c604d8800b14ff41365",

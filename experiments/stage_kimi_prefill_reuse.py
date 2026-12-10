@@ -260,6 +260,15 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         if ht1_lookup:
             revision = HT1_REVISION
             sources.update(HT1_LOOKUP_SOURCE)
+            admission = ("                if did_prefix_cache_lookup:\n"
+                         "                    self.kv_cache_manager.record_prefix_cache_stats(\n"
+                         "                        request, num_new_local_computed_tokens\n"
+                         "                    )\n")
+            edits[SCHEDULER] += ((admission, admission +
+                "                    if dyno_lean_prefill_reuse_shadow.CAPTURE_LOOKUP_SERVICE:\n"
+                "                        dyno_lean_prefill_reuse_shadow.lookup_admitted(\n"
+                "                            request, load_kv_async, num_external_computed_tokens,\n"
+                "                        )\n"),)
         for path, replacements in agentx_lookup_service_edits(imports).items():
             prior = edits.get(path, ())
             edits[path] = prior + (replacements[1:] if prior else replacements)
@@ -400,6 +409,8 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         manifest["storePressure"] = True
     if lookup_service:
         manifest["lookupService"] = True
+    if ht1_lookup:
+        manifest["lookupAdmission"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 

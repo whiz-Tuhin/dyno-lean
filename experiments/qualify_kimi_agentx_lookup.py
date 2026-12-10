@@ -77,8 +77,16 @@ def waiting_paths(source, overlay=None, *, scheduler_sha=AGENTX_SCHEDULER_SHA256
     module = ast.parse("""def pending(self, request, request_queue, ext_tokens, num_running, token_budget,
             input_budget, draft_slots, num_async_kv_loads, skip_request):
     return False
+
+def after_allocation(self, request, load_kv_async, num_external_computed_tokens):
+    did_prefix_cache_lookup = True
+    num_new_local_computed_tokens = 0
 """)
     module.body[0].body.insert(0, skip)
+    prefix, = [node for node in ast.walk(schedule) if isinstance(node, ast.If)
+               and ast.unparse(node.test) == "did_prefix_cache_lookup"
+               and "record_prefix_cache_stats" in ast.unparse(node)]
+    module.body[1].body.append(prefix)
     module.body.append(limit)
     native = {"dyno_lean_prefill_reuse_shadow": shadow, "KV_FETCH_IN_PROGRESS": "loading",
               "KV_FETCH_COMPLETED_WAITING": "loaded"}
@@ -106,7 +114,7 @@ class Executor:
                 future.set_result(result)
 
 
-def exercise(native, waiting, case, capture):
+def exercise(native, waiting, case, capture, *, advance_pass_before_commit=False):
     now = NS(ns=100)
     native["time"] = NS(monotonic=lambda: now.ns / 1e9)
     client = native["LookupKeyClient"]()
@@ -126,7 +134,8 @@ def exercise(native, waiting, case, capture):
     sent, log = [], []
     service = NS(ns=20)
     engine = NS(max_num_active_reqs=32, scheduler_config=NS(max_async_kv_loads_per_step=2, max_num_inflight_kv_loads=4),
-                _kv_fetch_counts={"loading": 3, "loaded": 0}, _aborted_kv_loads=[])
+                _kv_fetch_counts={"loading": 3, "loaded": 0}, _aborted_kv_loads=[],
+                kv_cache_manager=NS(record_prefix_cache_stats=lambda request, local: (request, local)))
     engine._admits_inflight_kv_load = MethodType(waiting["_admits_inflight_kv_load"], engine)
     skips = []
 
@@ -208,7 +217,13 @@ def exercise(native, waiting, case, capture):
             service.ns = 100
             client.executor.step()
         now.ns = 700
+        shadow.considered(offer)
         final = scheduler.get_num_new_matched_tokens(offer, 0)
+        now.ns = 710
+        engine._aborted_kv_loads.clear()
+        if advance_pass_before_commit:
+            shadow.considered(offer)
+        waiting["after_allocation"](engine, offer, final[1], final[0])
         now.ns = 730
         repeated = scheduler.get_num_new_matched_tokens(offer, 0)
         now.ns = 800
@@ -233,6 +248,7 @@ def qualify(source, packet, lean, *, ht1_overlay=False):
     manifest = json.loads(raw_manifest)
     if ht1_overlay:
         if (manifest.get("engineRevision") != HT1_REVISION or manifest.get("lookupService") is not True
+                or manifest.get("lookupAdmission") is not True
                 or manifest.get("sourceSha256") != HT1_LOOKUP_SOURCE):
             raise ValueError("expected the exact HT1 lookup overlay")
         if not all(sha256((source / name).read_bytes()) == digest for name, digest in HT1_LOOKUP_SOURCE.items()):
@@ -355,6 +371,36 @@ def qualify(source, packet, lean, *, ht1_overlay=False):
     if missing_screen != {"offers": len(window_rows), "completeOffers": len(window_rows) - 1,
                           "decision": "inconclusive_missing_native_endpoints"}:
         raise ValueError(f"A missing endpoint escaped the window census: {missing_screen}")
+
+    if ht1_overlay:
+        admitted = cases["cap-fallback"]["timing"]["admission"]
+        if admitted != {"observedNs": 710, "loadAsync": True, "externalTokens": 16}:
+            raise ValueError(f"HT1 did not tie native allocation to the consumed lookup: {admitted}")
+        stale_line, later_pass = exercise(observed, observed_waiting, "cap-fallback", True,
+                                          advance_pass_before_commit=True)
+        if (timing(stale_line).get("admission") is not None
+                or any(value != cases["cap-fallback"][key] for key, value in later_pass.items())):
+            raise ValueError("HT1 attributed an allocation to a lookup consumed in a different pass")
+        negatives["admissionInLaterPass"] = "no_admission_evidence"
+        conditional = held["stockMode"]
+        if (conditional["offersWithObservedModeAndCompletePolls"], conditional["optimisticP90Ns"],
+                conditional["additionalCrossings"], conditional["decision"]) != (
+                1, 1500, 5, "even_optimistic_ceiling_misses_target"):
+            raise ValueError(f"The stock-mode bound treated an open compute gate as an open load gate: {conditional}")
+        alternate = deepcopy(window)
+        case = next(row for row in alternate["offers"] if row["offerId"] == "cap-fallback")
+        admission = case["native"]["timing"]["storeLookupTiming"]["admission"]
+        admission.update(loadAsync=False, externalTokens=0)
+        comparison = check(lean, alternate, "accepted", command="check-prefill-reuse-shadow")
+        alternate_mode = comparison["details"]["lookupFrontendTtftScreen"]["heldOut"]["stockMode"]
+        if alternate_mode["optimisticP90Ns"] != held["optimisticP90Ns"]:
+            raise ValueError("The hypothetical compute branch did not regain the open poll")
+        admission["loadAsync"] = True
+        negatives["asyncAdmissionWithoutExternalTokens"] = check(
+            lean, alternate, "rejected", command="check-prefill-reuse-shadow")["reason"]
+        admission.update(observedNs=699, externalTokens=16)
+        negatives["admissionBeforeLookupConsumption"] = check(
+            lean, alternate, "rejected", command="check-prefill-reuse-shadow")["reason"]
 
     return {"kind": kind, "schemaVersion": 1, **pins,
             "lookupCapacityCeiling": {"leanInputSha256": sha256(json_bytes(window)), "screen": ceiling,
