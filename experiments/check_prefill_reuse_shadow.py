@@ -124,7 +124,7 @@ def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=
 
 def check(plan_path, frontend_path, router_path, native_paths, topology_path, count, checker,
           require_stage_timing=False, store_worker_topology=None, store_worker_logs=(), screen_stock_prefill=False):
-    plan, plan_digest = load_plan(plan_path)
+    plan, plan_digest = load_plan(plan_path, allow_fixed_factors=screen_stock_prefill)
     if not 0 < count <= len(plan["requests"]):
         raise ValueError("capture requires a nonempty fixed prefix of the sealed plan")
     offers = {row["id"]: row for row in plan["requests"][:count]}
@@ -143,7 +143,9 @@ def check(plan_path, frontend_path, router_path, native_paths, topology_path, co
     if frontend.keys() != offers.keys():
         raise ValueError("frontend trace does not cover every selected offer")
     raw_topology = topology_path.read_bytes()
-    raw_router = router_path.read_bytes()
+    if router_path is None and not screen_stock_prefill:
+        raise ValueError("router evidence is required outside the stock prefill screen")
+    raw_router = router_path.read_bytes() if router_path else b""
     raw_native = [path.read_bytes() for path in native_paths]
     worker_digest = {}
     store_capture = None
@@ -165,7 +167,7 @@ def check(plan_path, frontend_path, router_path, native_paths, topology_path, co
     verdict = json.loads(result.stdout)
     return {"kind": "prefill-reuse-shadow-check", "schemaVersion": 1, "matchedRouterRows": route_rows,
             "sources": {"planSha256": plan_digest, "frontendTraceSha256": trace_digest["sha256"],
-                        "topologySha256": sha256(raw_topology), "routerLogSha256": sha256(raw_router),
+                        "topologySha256": sha256(raw_topology), "routerLogSha256": sha256(raw_router) if router_path else None,
                         "engineLogSha256": [sha256(raw) for raw in raw_native], **worker_digest}, "leanVerdict": verdict}
 
 
@@ -176,7 +178,7 @@ def main():
     parser.add_argument("--require-stage-timing", action="store_true")
     parser.add_argument("--screen-stock-prefill", action="store_true")
     parser.add_argument("--frontend-trace", type=Path, required=True)
-    parser.add_argument("--router-log", type=Path, required=True)
+    parser.add_argument("--router-log", type=Path, help="required except for a stock prefill screen")
     parser.add_argument("--native-log", type=Path, action="append", default=[])
     parser.add_argument("--store-worker-topology", type=Path)
     parser.add_argument("--store-worker-log", type=Path, action="append", default=[])
@@ -186,6 +188,8 @@ def main():
     args = parser.parse_args()
     if args.store_worker_log and args.store_worker_topology is None:
         parser.error("--store-worker-log requires --store-worker-topology")
+    if args.router_log is None and not args.screen_stock_prefill:
+        parser.error("--router-log is required unless --screen-stock-prefill is set")
     result = check(args.plan, args.frontend_trace, args.router_log, args.native_log, args.topology, args.count,
                    args.checker.resolve(), args.require_stage_timing, args.store_worker_topology,
                    args.store_worker_log, args.screen_stock_prefill)

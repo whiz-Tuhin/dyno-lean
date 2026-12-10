@@ -2126,6 +2126,16 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{sum(window['completeOffers'] for window in checked.values())} scripted native "
                                            "endpoints · read-only ceiling and whole pending interval checked separately"),
                                 **recorded_receipt(stock_screen_receipt)})
+    agentx_stock_receipt = "kimi-agentx-stock-prefill-fixture.json"
+    agentx_stock = read(campaign_dashboard.RESULTS / agentx_stock_receipt)
+    agentx_verdict = agentx_stock.get("receipt", {}).get("leanVerdict", {})
+    if agentx_verdict.get("reason") == "prefill_stock_screen_checked" and agentx_stock.get("matchedNativeOutcomes"):
+        checked = agentx_verdict["details"]["stockPrefillScreen"]
+        hardware_checks.append({"title": "Kimi GB300 AgentX stock prefill observer", "state": "CHECKED",
+                                "collection": "AgentX image scheduler revision with scripted arrivals",
+                                "status": (f"{sum(window['completeOffers'] for window in checked.values())} scripted native "
+                                           "endpoints · full async wait ceiling only · loaded GB300 result pending"),
+                                **recorded_receipt(agentx_stock_receipt)})
     store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
     store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
     windows = store_ceiling.get("windows", [])

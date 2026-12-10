@@ -1,4 +1,4 @@
-"""Stage a prefill-only diagnostic overlay for the pinned Kimi int-96c engine."""
+"""Stage a prefill-only diagnostic overlay for a pinned Kimi engine."""
 
 import argparse
 from hashlib import sha256
@@ -20,10 +20,16 @@ BLOCK_POOL = "vllm/v1/core/block_pool.py"
 BLOCK_POOL_SHA256 = "30d66bd2ee5c79974e17e883aeaddb19fdc66137d7deddd68211b9ef782ab8f1"
 KV_CACHE_MANAGER = "vllm/v1/core/kv_cache_manager.py"
 KV_CACHE_MANAGER_SHA256 = "fd237b8fb838dbda01ce76b6a1efb2428c43892b95cea73812ea685c4eed77f7"
+AGENTX_REVISION = "dbbc9e310d9b1bf6f9499bc27136686245acc7c7"
+AGENTX_SCHEDULER_SHA256 = "78634984c4feac96c7fa6141edac420e34b635112a156420f057f6e47aedc369"
 
 
 def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False, causal_store_clocks=False,
-          destination=False, device_forward=False, prefill_window=False):
+          destination=False, device_forward=False, prefill_window=False, *, agentx_stock=False):
+    if agentx_stock:
+        if queue_gates or store_load_timing or causal_store_clocks or destination or device_forward:
+            raise ValueError("the AgentX stock pin supports scheduler timing and the prefill endpoint only")
+        prefill_window = True
     destination = destination or device_forward
     store_load_timing = store_load_timing or causal_store_clocks or destination
     stage_timing = stage_timing or queue_gates or store_load_timing or prefill_window
@@ -113,10 +119,17 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
             "                            request, new_token_ids, output_is_stale, request.status == RequestStatus.FINISHED_ERROR,\n"
             "                        )\n"
             "                    prefill_stats.finalize("),)
-    edits.update({f"{mooncake.STORE_PATH}/{name}": replacements for name, replacements in mooncake.EDITS.items()})
-    if stage_timing:
-        for name, replacements in mooncake.TIMING_EDITS.items():
-            edits[f"{mooncake.STORE_PATH}/{name}"] += replacements
+    sources = {name: SOURCE[name] for name in (REQUEST, SCHEDULER)}
+    revision = REVISION
+    if agentx_stock:
+        revision = AGENTX_REVISION
+        sources[SCHEDULER] = AGENTX_SCHEDULER_SHA256
+    else:
+        sources.update({f"{mooncake.STORE_PATH}/{name}": digest for name, digest in mooncake.SOURCE.items()})
+        edits.update({f"{mooncake.STORE_PATH}/{name}": replacements for name, replacements in mooncake.EDITS.items()})
+        if stage_timing:
+            for name, replacements in mooncake.TIMING_EDITS.items():
+                edits[f"{mooncake.STORE_PATH}/{name}"] += replacements
     if store_load_timing:
         submit = "            _K31_LT.stamp(request.req_id, 0)\n"
         start = "        _K31_LT.stamp(req_id, 1)\n"
@@ -138,8 +151,6 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
              "                    prefill_shadow.store_load_returned(req_meta, len(key_list_c))\n"
              "        except")),
         )
-    sources = {name: SOURCE[name] for name in (REQUEST, SCHEDULER)}
-    sources.update({f"{mooncake.STORE_PATH}/{name}": digest for name, digest in mooncake.SOURCE.items()})
     if queue_gates:
         sources[REQUEST_QUEUE] = REQUEST_QUEUE_SHA256
     if causal_store_clocks:
@@ -218,7 +229,7 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
     for name, digest in sources.items():
         raw = (source / name).read_bytes()
         if sha256(raw).hexdigest() != digest:
-            raise ValueError(f"{name} differs from Kimi vLLM {REVISION}")
+            raise ValueError(f"{name} differs from Kimi vLLM {revision}")
         if name in edits:
             files[name] = patch_source(raw.decode(), edits[name], name)
     for name, raw in files.items():
@@ -228,7 +239,7 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(raw)
-    manifest = {"engineRevision": REVISION, "stageTiming": stage_timing, "sourceSha256": sources,
+    manifest = {"engineRevision": revision, "stageTiming": stage_timing, "sourceSha256": sources,
                 "overlaySha256": {name: sha256(raw).hexdigest() for name, raw in files.items()}}
     if queue_gates:
         manifest["queueGates"] = True
@@ -257,9 +268,10 @@ def main():
     parser.add_argument("--destination", action="store_true", help="include allocator and model input table observations")
     parser.add_argument("--device-forward", action="store_true", help="include bounded CUDA stream checkpoints")
     parser.add_argument("--prefill-window", action="store_true", help="include the native first prefill result marker")
+    parser.add_argument("--agentx-stock", action="store_true", help="stage the scheduler-only window on the pinned GB300 AgentX engine")
     args = parser.parse_args()
     stage(args.source, args.output, args.stage_timing, args.queue_gates, args.store_load_timing,
-          args.causal_store_clocks, args.destination, args.device_forward, args.prefill_window)
+          args.causal_store_clocks, args.destination, args.device_forward, args.prefill_window, agentx_stock=args.agentx_stock)
 
 
 if __name__ == "__main__":

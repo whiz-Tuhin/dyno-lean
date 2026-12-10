@@ -2,6 +2,7 @@
 
 import argparse
 import ast
+from contextlib import nullcontext
 from copy import deepcopy
 import json
 import logging
@@ -17,14 +18,14 @@ from .stage_kimi_first_decode import SCHEDULER
 from .stage_kimi_prefill_reuse import stage
 
 
-def scheduler_parts(path):
+def scheduler_parts(path, prefill_window=False):
     tree = ast.parse(path.read_bytes())
     scheduler = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Scheduler")
     methods = {node.name: node for node in scheduler.body if isinstance(node, ast.FunctionDef)}
     names = ("add_request", "_update_from_kv_xfer_finished")
     namespace = {
         "dyno_lean_prefill_reuse_shadow": shadow, "logger": logging.getLogger(__name__),
-        "RequestStatus": SimpleNamespace(WAITING_FOR_REMOTE_KVS="remote"),
+        "RequestStatus": SimpleNamespace(WAITING_FOR_REMOTE_KVS="remote", FINISHED_ERROR="failed"),
         "KV_FETCH_COMPLETED_WAITING": "reported",
     }
     future = ast.parse("from __future__ import annotations").body
@@ -54,15 +55,28 @@ def scheduler_parts(path):
         if isinstance(following, ast.Expr) and ast.unparse(following).startswith("dyno_lean_prefill_reuse_shadow."):
             statements.append(following)
         excerpts[name] = compile(ast.Module(body=statements, type_ignores=[]), str(path), "exec")
+    if prefill_window:
+        finalize, = [
+            node for node in ast.walk(methods["update_from_output"]) if isinstance(node, ast.If)
+            and ast.unparse(node.test) == "prefill_stats is not None"
+            and any(isinstance(child, ast.Expr) and ast.unparse(child).startswith("prefill_stats.finalize(")
+                    for child in node.body)
+        ]
+        endpoint = []
+        for node in finalize.body:
+            endpoint.append(node)
+            if isinstance(node, ast.Expr) and ast.unparse(node).startswith("prefill_stats.finalize("):
+                break
+        excerpts["result"] = compile(ast.Module(body=endpoint, type_ignores=[]), str(path), "exec")
     return namespace, excerpts
 
 
-def exercise(parts, offer, capture_timing):
+def exercise(parts, offer, capture_timing, *, completed_ns=None, stale=False):
     namespace, excerpts = parts
     now = 100
     retry = False
     queued, reports, log = [], [], []
-    hit = offer == "hit"
+    hit = offer == "hit" or offer.startswith("hit-")
     native = SimpleNamespace(request_id=f"attempt-{offer}", resumable=False, kv_transfer_params=None,
                              num_preemptions=0, num_prompt_tokens=32, status="waiting")
 
@@ -90,10 +104,14 @@ def exercise(parts, offer, capture_timing):
         _k31_ss=None, _k31_ss_unreported={}, finished_recving_kv_req_ids=set(),
         _set_kv_fetch_stage=lambda request, state: reports.append((request.request_id, state)),
         parallel_config=SimpleNamespace(data_parallel_index=0),
+        kv_cache_manager=SimpleNamespace(estimate_cached_tokens=lambda _: 16 if hit else 0),
     )
     context = dict(namespace, self=scheduler, request=native, request_queue=SimpleNamespace(
         peek_request=lambda: queued[0]), max_cache_hit_length=None, block_aligned_local=0, scheduled_new_reqs=[])
     with (patch.object(shadow, "SCOPE", "fixture-prefill"), patch.object(shadow, "CAPTURE_TIMING", capture_timing),
+          patch.object(shadow, "CAPTURE_PREFILL_WINDOW", capture_timing and completed_ns is not None),
+          (patch.object(shadow, "clock_domain", return_value="d" * 64)
+           if completed_ns is not None else nullcontext()),
           patch.object(shadow, "monotonic_ns", side_effect=lambda: now),
           patch.object(shadow.LOGGER, "info", side_effect=lambda _, marker, body: log.append(marker + body))):
         shadow.remember(native, SimpleNamespace(external_req_id=offer, resumable=False))
@@ -126,6 +144,12 @@ def exercise(parts, offer, capture_timing):
             shadow.remember_store_lookup(native, SimpleNamespace(dyno_lean_lookup="checked_miss", hit_length=0))
         shadow.record(scheduler, SimpleNamespace(scheduled_new_reqs=[
             SimpleNamespace(req_id=request.request_id) for request in context["scheduled_new_reqs"]]))
+        if completed_ns is not None:
+            now = completed_ns
+            context.update(prefill_stats=SimpleNamespace(finalize=lambda tokens: reports.append(("finalize", tokens))),
+                           new_token_ids=[17], output_is_stale=stale)
+            exec(excerpts["result"], context)
+            return log, (first_lookup, context["ext_tokens"], context["load_kv_async"], reports)
     record, = log
     return record, {"firstLookup": first_lookup, "lastLookup": (context["ext_tokens"], context["load_kv_async"]),
                     "remoteReports": reports, "nativeRecord": json.loads(record.removeprefix(shadow.MARKER))}

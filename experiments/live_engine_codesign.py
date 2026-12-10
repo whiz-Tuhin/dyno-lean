@@ -86,7 +86,7 @@ def early_receive_factors(arm: str, capacity_trial: bool = False, fixed_limit: i
     return "vllm-prefill-token-budget:512", engine
 
 
-def load_plan(path: Path) -> tuple[dict, str]:
+def load_plan(path: Path, *, allow_fixed_factors: bool = False) -> tuple[dict, str]:
     raw = path.read_bytes()
     plan = json.loads(raw)
     if plan.get("schemaVersion") != 1 or plan.get("kind") != "codesign-http-plan":
@@ -274,8 +274,11 @@ def load_plan(path: Path) -> tuple[dict, str]:
                 or not plan.get("splitRoleBudgets") or not plan.get("captureTokenIds")
                 or crossover or plan.get("captureDecodeReadiness") or plan["gpuCount"] != 2):
             raise ValueError("expected an opposed-order conditional route trial at fixed P512/D512")
-    elif plan["routerBaseline"] == plan["routerCandidate"] or plan["engineBaseline"] == plan["engineCandidate"]:
-        raise ValueError("both factors must change in their candidate conditions")
+    else:
+        fixed_router = plan["routerBaseline"] == plan["routerCandidate"]
+        fixed_engine = plan["engineBaseline"] == plan["engineCandidate"]
+        if (fixed_router or fixed_engine) and not (allow_fixed_factors and fixed_router and fixed_engine):
+            raise ValueError("both factors must change in their candidate conditions")
     if "earlyReceiveReference" in plan:
         if (plan["earlyReceiveReference"] is not True or not early or holdout_load is not None
                 or plan["concurrency"] != 1 or len(plan["requests"]) != 48

@@ -423,7 +423,7 @@ def Row.hasJoinedTiming (row : Row) : Bool :=
   row.routerSelectedTokens.isSome && row.native.any (·.timing.isSome)
 
 def Row.hasPrefillEndpoint (row : Row) : Bool :=
-  row.hasJoinedTiming && row.native.any (fun n => n.timing.any (·.completedNs.isSome))
+  row.native.any (fun n => n.timing.any (·.completedNs.isSome))
 
 private def p90 (sample : List Nat) : Json :=
   let sorted := sample.mergeSort
