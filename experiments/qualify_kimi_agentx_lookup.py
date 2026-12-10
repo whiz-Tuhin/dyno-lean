@@ -1,4 +1,4 @@
-"""Qualify the C56 Mooncake lookup timing against the pinned stock paths on CPU."""
+"""Qualify Mooncake lookup timing on the C56 or original HT1 stock paths on CPU."""
 
 import argparse
 import ast
@@ -22,30 +22,30 @@ from .check_prefill_reuse_shadow import ROUTER_MARKER, join
 from .qualify_kimi_agentx_stock_capture import verify_loader
 from .stage_kimi_prefill_reuse import (
     AGENTX_REVISION, AGENTX_SCHEDULER_SHA256, AGENTX_STORE_DATA_SHA256, AGENTX_STORE_SCHEDULER_SHA256,
-    AGENTX_STORE_WORKER_SHA256, SCHEDULER, STORE_DATA, STORE_SCHEDULER, STORE_WORKER,
+    AGENTX_STORE_WORKER_SHA256, HT1_LOOKUP_SOURCE, HT1_REVISION, PROBE, REQUEST, SCHEDULER, STORE_DATA,
+    STORE_PROTOCOL, STORE_SCHEDULER, STORE_WORKER,
 )
 
 
 SCOPE = "fixture-lookup-service"
-PROTOCOL = str(Path(STORE_WORKER).with_name("protocol.py"))
 SOURCES = {STORE_WORKER: AGENTX_STORE_WORKER_SHA256, STORE_SCHEDULER: AGENTX_STORE_SCHEDULER_SHA256,
-           STORE_DATA: AGENTX_STORE_DATA_SHA256, PROTOCOL: "cc477258561c116c37d9f69d2f6bd8238ff54fc4be26634b5d93871a31035a4a"}
+           STORE_DATA: AGENTX_STORE_DATA_SHA256, STORE_PROTOCOL: HT1_LOOKUP_SOURCE[STORE_PROTOCOL]}
 CASES = ("prefetched-pending", "prefetched-ready", "cap-fallback", "signature-changed",
          "different-owner", "queued-expiry", "transport-timeout")
 
 
-def native_methods(source, overlay=None):
+def native_methods(source, overlay=None, *, source_hashes=SOURCES):
     selected = {STORE_WORKER: {"LookupKeyClient", "LookupState", "_lookup_signature"},
                 STORE_SCHEDULER: {"MooncakeStoreScheduler"}, STORE_DATA: {"TailKeyBoundary", "MooncakeLookupResult", "LoadSpec"},
-                PROTOCOL: {"LOOKUP_MSG", "TAIL_KEY_BOUNDARY_ENTRY_SIZE", "OLDER_TAIL_FLAG", "encode_lookup_response",
+                STORE_PROTOCOL: {"LOOKUP_MSG", "TAIL_KEY_BOUNDARY_ENTRY_SIZE", "OLDER_TAIL_FLAG", "encode_lookup_response",
                            "decode_lookup_response"}}
     functions = {"LookupKeyClient": {"_LookupExpired", "_lookup", "lookup", "prefetch", "discard"},
                  "MooncakeStoreScheduler": {"_lookup_align", "start_lookup_prefetch", "get_num_new_matched_tokens"}}
     body = ast.parse("from __future__ import annotations").body
-    for name, digest in SOURCES.items():
+    for name in selected:
         raw = (source / name).read_bytes()
-        if sha256(raw) != digest:
-            raise ValueError(f"{name} differs from C56 vLLM")
+        if sha256(raw) != source_hashes[name]:
+            raise ValueError(f"{name} differs from the pinned vLLM source")
         if overlay is not None and name in (STORE_WORKER, STORE_SCHEDULER):
             raw = (overlay / name).read_bytes()
         for node in ast.parse(raw).body:
@@ -62,10 +62,10 @@ def native_methods(source, overlay=None):
     return native
 
 
-def waiting_paths(source, overlay=None):
+def waiting_paths(source, overlay=None, *, scheduler_sha=AGENTX_SCHEDULER_SHA256):
     raw = (source / SCHEDULER).read_bytes()
-    if sha256(raw) != AGENTX_SCHEDULER_SHA256:
-        raise ValueError("expected the pinned C56 vLLM scheduler")
+    if sha256(raw) != scheduler_sha:
+        raise ValueError("expected the pinned vLLM scheduler")
     tree = ast.parse((overlay / SCHEDULER).read_bytes() if overlay is not None else raw)
     scheduler, = [node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Scheduler"]
     schedule, = [node for node in scheduler.body if getattr(node, "name", None) == "schedule"]
@@ -227,17 +227,36 @@ def exercise(native, waiting, case, capture):
     return line, {"initialMatch": first, "finalMatch": final, "rpcs": len(sent), "breaker": breaker, "skips": len(skips)}
 
 
-def qualify(source, packet, lean):
+def qualify(source, packet, lean, *, ht1_overlay=False):
     packet = packet.resolve()
-    raw_manifest = (packet / "capture-manifest.json").read_bytes()
+    raw_manifest = (packet / ("prefill-reuse-manifest.json" if ht1_overlay else "capture-manifest.json")).read_bytes()
     manifest = json.loads(raw_manifest)
-    if manifest.get("lookupService") is not True or manifest.get("lookupCapacity") is not True:
-        raise ValueError("expected a C56 packet with lookup service observation")
-    verify_loader(packet, source, False, False, False, store_pressure=bool(manifest.get("storePressure")), lookup_service=True)
-    stock = native_methods(source)
-    observed = native_methods(source, packet / "prefill-overlay")
-    stock_waiting = waiting_paths(source)
-    observed_waiting = waiting_paths(source, packet / "prefill-overlay")
+    if ht1_overlay:
+        if (manifest.get("engineRevision") != HT1_REVISION or manifest.get("lookupService") is not True
+                or manifest.get("sourceSha256") != HT1_LOOKUP_SOURCE):
+            raise ValueError("expected the exact HT1 lookup overlay")
+        if not all(sha256((source / name).read_bytes()) == digest for name, digest in HT1_LOOKUP_SOURCE.items()):
+            raise ValueError("HT1 stock source differs from the published pin")
+        edited = manifest["overlaySha256"]
+        if (edited.keys() != {REQUEST, SCHEDULER, STORE_WORKER, STORE_SCHEDULER, PROBE}
+                or not all(sha256((packet / name).read_bytes()) == digest for name, digest in edited.items())):
+            raise ValueError("HT1 overlay files differ from the staged digests")
+        overlay, sources, scheduler_sha = packet, HT1_LOOKUP_SOURCE, HT1_LOOKUP_SOURCE[SCHEDULER]
+        kind, build = "kimi-ht1-lookup-service-qualification", "HT1"
+        pins = {"engineRevision": HT1_REVISION, "observerManifestSha256": sha256(raw_manifest),
+                "sourceSha256": HT1_LOOKUP_SOURCE, "overlaySha256": edited}
+    else:
+        if manifest.get("lookupService") is not True or manifest.get("lookupCapacity") is not True:
+            raise ValueError("expected a C56 packet with lookup service observation")
+        verify_loader(packet, source, False, False, False, store_pressure=bool(manifest.get("storePressure")), lookup_service=True)
+        overlay, sources, scheduler_sha = packet / "prefill-overlay", SOURCES, AGENTX_SCHEDULER_SHA256
+        kind, build = "kimi-agentx-lookup-service-qualification", "C56"
+        pins = {"engineRevision": AGENTX_REVISION, "windowPlanSha256": manifest["windowPlanSha256"],
+                "captureManifestSha256": sha256(raw_manifest)}
+    stock = native_methods(source, source_hashes=sources)
+    observed = native_methods(source, overlay, source_hashes=sources)
+    stock_waiting = waiting_paths(source, scheduler_sha=scheduler_sha)
+    observed_waiting = waiting_paths(source, overlay, scheduler_sha=scheduler_sha)
     cases, lines = {}, []
 
     def timing(marker):
@@ -248,7 +267,7 @@ def qualify(source, packet, lean):
         silent, disabled = exercise(observed, observed_waiting, name, False)
         line, enabled = exercise(observed, observed_waiting, name, True)
         if baseline != enabled or baseline != disabled or timing(silent) is not None:
-            raise ValueError(f"lookup observation changed C56 behavior in {name}")
+            raise ValueError(f"lookup observation changed {build} behavior in {name}")
         lines.append(line)
         cases[name] = {**enabled, "timing": timing(line)}
     expected = {"prefetched-pending": ("prefetch", 120, 450, 550, 700, 230, 270, 2),
@@ -310,7 +329,7 @@ def qualify(source, packet, lean):
     for i, row in enumerate(window_rows):
         row["prefillArrivalUs"] = 0 if row["offerId"] == "prefetched-pending" else 20_000_000 + i
         row["frontendTtftNs"] = 1600
-        row["native"]["timing"].update(completedNs=900, schedulerClock=sha256(b"scripted C56 host clock"))
+        row["native"]["timing"].update(completedNs=900, schedulerClock=sha256(f"scripted {build} host clock".encode()))
     window = {"schemaVersion": 1, "kind": "prefill-reuse-shadow", "offers": window_rows,
               "stockProfilingWindow": {"durationUs": 120_000_000, "burstOffsetUs": 0, "lookupCapacity": True}}
     checked = check(lean, window, "accepted", command="check-prefill-reuse-shadow")
@@ -337,12 +356,10 @@ def qualify(source, packet, lean):
                           "decision": "inconclusive_missing_native_endpoints"}:
         raise ValueError(f"A missing endpoint escaped the window census: {missing_screen}")
 
-    return {"kind": "kimi-agentx-lookup-service-qualification", "schemaVersion": 1,
+    return {"kind": kind, "schemaVersion": 1, **pins,
             "lookupCapacityCeiling": {"leanInputSha256": sha256(json_bytes(window)), "screen": ceiling,
                                       "omittedPoll": opening, "missingEndpoint": missing_screen},
-            "measurementScope": "pinned C56 lookup client, waiting branch and wire codec with scripted capacity, clocks and replies",
-            "engineRevision": AGENTX_REVISION, "windowPlanSha256": manifest["windowPlanSha256"],
-            "captureManifestSha256": sha256(raw_manifest),
+            "measurementScope": f"pinned {build} lookup client, waiting branch and wire codec with scripted capacity, clocks and replies",
             "matchedNativeOutcomes": True, "cases": cases, "negativeControls": negatives, "leanVerdict": verdict}
 
 
@@ -351,5 +368,6 @@ if __name__ == "__main__":
     for name in ("source", "packet", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--lean", type=Path, default=LEAN)
+    parser.add_argument("--ht1-overlay", action="store_true", help="qualify the original HT1 observer directory")
     args = parser.parse_args()
-    args.output.write_bytes(json_bytes(qualify(args.source, args.packet, args.lean)))
+    args.output.write_bytes(json_bytes(qualify(args.source, args.packet, args.lean, ht1_overlay=args.ht1_overlay)))

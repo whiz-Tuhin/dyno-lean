@@ -124,6 +124,13 @@
         "expertParallelSize": 32
       }
     },
+    "documentedBuild": {
+      "overlayRevision": "1bf96013d1142f6296784af854d810bd27d6972b",
+      "baseImageAsDocumented": "vllm/vllm-openai:kimi-k31-mc-f4c9618@sha256:01257a77db1a749f97a542431d40c89cbec750c2f1585282e5975b4872ea7b19",
+      "bundleHead": "bba25cb0e889f7e40dcf549f2abaccac1e0cc4fc",
+      "runtimeManifestAvailable": false,
+      "verifiedOverlaySourceTree": "1dbfeccb2bf50e7364001c604d8800b14ff41365"
+    },
     "concurrency": 1280,
     "profileSeconds": 3600,
     "warmupOffersAsReported": 14174,
@@ -135,12 +142,19 @@
       "capturingRouterProcess": 0,
       "appliesMinimumBodySize": true
     },
+    "clientRequestIdForwarding": {
+      "requiresSharedIdOption": true,
+      "sharedIdEnabledInPackagedRecipe": false
+    },
     "packagedCsvHasExactOfferLedger": false,
     "sourceSha256": {
       "notes/serving/data/srv3/ttft_rows_official_partial.csv": "de2a7dd9bed851df7da3d34e2fd60cbfc4b5eb913f1550bf7dfebe90536e9418",
       "campaign/cluster/e2e_specs/ht1_dep32_dep32_int5.json": "3477aafe951ae75e53ed007bec2e16c4da2cca78bed1e5e86d555db1e3293753",
       "notes/serving/e2e_ht1.md": "54f22f2e3e70422a32b8d5e164400e2374fc5bcae05735c1be782e180bfa0a81",
       "notes/modelling/model_v7.md": "8bb530c49c25b7bdaf05079fd951c7f7366abf0960e905fb1ad81a1b5e8ba9e6",
+      "REPRODUCE.md": "9e3a0dd2729a1452dedb6f395432ce85200435c561a850b7ac39981a6551f2fb",
+      "notes/integration/jitseed_deleted_0505.txt": "5403e35edc315b38374a5e5ef63afe28826e643de72a57e822b7842c3d736ec6",
+      "code/vllm/k31p-int-88.bundle": "3ea78134d62e93183ee42ae3c513844f933d2df56d3d431f1e0d1ec8db7adb42",
       "campaign/cluster/bin/e2e/pd_router.py": "1401135ee3c71218bdd109f112e708b90db7782c386fc6fb66a485a8fd0e695c",
       "campaign/cluster/bin/e2e/e2e_node.py": "81624e3551963ca75668ee8f4968b7b26311a271c0f7caa4873f165655d07a89"
     }

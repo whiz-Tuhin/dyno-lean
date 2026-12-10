@@ -2665,6 +2665,17 @@ def snapshot(state: Path) -> dict:
                                                f"{load:.3f} s without reported store load · {queue:.3f} s without queue and lookup"
                                                f"{full_context}"),
                                     **recorded_receipt(kimi_wait_receipt)})
+        ht1_build = ht1.get("documentedBuild", {})
+        ht1_lookup_name = "kimi-ht1-lookup-service-qualification.json"
+        ht1_lookup = read(campaign_dashboard.RESULTS / ht1_lookup_name)
+        if (ht1_build.get("verifiedOverlaySourceTree") and ht1_lookup.get("matchedNativeOutcomes") is True
+                and ht1_lookup.get("engineRevision") == ht1_build.get("overlayRevision")
+                and ht1_lookup.get("leanVerdict", {}).get("status") == "accepted"):
+            hardware_checks.append({"title": "Original Kimi AgentX c1280 lookup observer",
+                                    "state": "STAGED", "collection": "Exact vLLM source from the SOLIS bundle · CPU replay",
+                                    "status": (f"Overlay {ht1_lookup['engineRevision'][:9]} · {len(ht1_lookup['cases'])} native CPU cases · "
+                                               "live image receipt and exact offer ledger pending"),
+                                    **recorded_receipt(ht1_lookup_name)})
     store_pressure_receipt = "kimi-mooncake-store-pressure.json"
     store_pressure = read(campaign_dashboard.RESULTS / store_pressure_receipt)
     store_pressure_verdict = store_pressure.get("leanVerdict", {})

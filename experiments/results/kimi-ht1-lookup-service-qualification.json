@@ -1,0 +1,492 @@
+{
+  "baseImageAsDocumented": "vllm/vllm-openai:kimi-k31-mc-f4c9618@sha256:01257a77db1a749f97a542431d40c89cbec750c2f1585282e5975b4872ea7b19",
+  "cases": {
+    "cap-fallback": {
+      "breaker": [
+        "success"
+      ],
+      "finalMatch": [
+        16,
+        true
+      ],
+      "initialMatch": [
+        null,
+        false
+      ],
+      "rpcs": 17,
+      "skips": 2,
+      "timing": {
+        "consumedNs": 700,
+        "observedNs": 700,
+        "origin": "admission",
+        "pending": {
+          "firstNs": 230,
+          "gates": [
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 230,
+              "poll": 1,
+              "running": 32,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 64
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": false,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 270,
+              "poll": 2,
+              "running": 31,
+              "stepLoadLimit": null,
+              "stepLoads": 2,
+              "tokenBudget": 64
+            }
+          ],
+          "lastNs": 270,
+          "polls": 2
+        },
+        "returnedNs": 630,
+        "startedNs": 530,
+        "submittedNs": 230
+      }
+    },
+    "different-owner": {
+      "breaker": [
+        "success"
+      ],
+      "finalMatch": [
+        16,
+        true
+      ],
+      "initialMatch": [
+        16,
+        true
+      ],
+      "rpcs": 1,
+      "skips": 0,
+      "timing": null
+    },
+    "prefetched-pending": {
+      "breaker": [
+        "success"
+      ],
+      "finalMatch": [
+        16,
+        true
+      ],
+      "initialMatch": [
+        null,
+        false
+      ],
+      "rpcs": 1,
+      "skips": 2,
+      "timing": {
+        "consumedNs": 700,
+        "observedNs": 700,
+        "origin": "prefetch",
+        "pending": {
+          "firstNs": 230,
+          "gates": [
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 230,
+              "poll": 1,
+              "running": 32,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 64
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 270,
+              "poll": 2,
+              "running": 32,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 64
+            }
+          ],
+          "lastNs": 270,
+          "polls": 2
+        },
+        "returnedNs": 550,
+        "startedNs": 450,
+        "submittedNs": 120
+      }
+    },
+    "prefetched-ready": {
+      "breaker": [
+        "success"
+      ],
+      "finalMatch": [
+        16,
+        true
+      ],
+      "initialMatch": [
+        16,
+        true
+      ],
+      "rpcs": 1,
+      "skips": 0,
+      "timing": {
+        "consumedNs": 230,
+        "observedNs": 230,
+        "origin": "prefetch",
+        "returnedNs": 150,
+        "startedNs": 130,
+        "submittedNs": 120
+      }
+    },
+    "queued-expiry": {
+      "breaker": [],
+      "finalMatch": [
+        0,
+        false
+      ],
+      "initialMatch": [
+        0,
+        false
+      ],
+      "rpcs": 0,
+      "skips": 0,
+      "timing": null
+    },
+    "signature-changed": {
+      "breaker": [
+        "success"
+      ],
+      "finalMatch": [
+        16,
+        true
+      ],
+      "initialMatch": [
+        null,
+        false
+      ],
+      "rpcs": 2,
+      "skips": 9,
+      "timing": {
+        "consumedNs": 700,
+        "observedNs": 700,
+        "origin": "admission",
+        "pending": {
+          "firstNs": 230,
+          "gates": [
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 230,
+              "poll": 1,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 270,
+              "poll": 2,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 301,
+              "poll": 3,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 302,
+              "poll": 4,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 303,
+              "poll": 5,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 304,
+              "poll": 6,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 305,
+              "poll": 7,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            },
+            {
+              "activeLimit": 32,
+              "admitsInflight": true,
+              "draftSlots": 1,
+              "inputBudget": 64,
+              "observedNs": 306,
+              "poll": 8,
+              "running": 31,
+              "stepLoadLimit": 2,
+              "stepLoads": 2,
+              "tokenBudget": 0
+            }
+          ],
+          "lastNs": 307,
+          "polls": 9
+        },
+        "returnedNs": 550,
+        "startedNs": 450,
+        "submittedNs": 230
+      }
+    },
+    "transport-timeout": {
+      "breaker": [
+        "failure"
+      ],
+      "finalMatch": [
+        0,
+        false
+      ],
+      "initialMatch": [
+        null,
+        false
+      ],
+      "rpcs": 1,
+      "skips": 2,
+      "timing": null
+    }
+  },
+  "engineRevision": "1bf96013d1142f6296784af854d810bd27d6972b",
+  "kind": "kimi-ht1-lookup-service-qualification",
+  "leanVerdict": {
+    "details": {
+      "checkedOffers": 7,
+      "joinedTimingOffers": 7,
+      "nativeStatsPresent": 7,
+      "routeZeroWorkerZeroWithoutNativeStats": 0,
+      "routerEstimateMissing": 0,
+      "routerZeroOffers": 7,
+      "routerZerosWithCheckedStoreHit": 0,
+      "routerZerosWithExternalReuse": 5,
+      "routerZerosWithNativeReuse": 5,
+      "routerZerosWithNativeZero": 2,
+      "routerZerosWithNativeZeroAndCheckedStoreMiss": 0,
+      "routerZerosWithNativeZeroWithoutCheckedStoreMiss": 2,
+      "routerZerosWithoutNativeStats": 0,
+      "timingByReuse": {
+        "cacheHit": {
+          "createdToEnqueueP90Ns": 25,
+          "createdToScheduleP90Ns": 700,
+          "enqueueToFirstConsiderationP90Ns": 75,
+          "externalLookupP90Ns": 0,
+          "firstConsiderationToScheduleP90Ns": 600,
+          "localLookupP90Ns": 0,
+          "nativeOffers": 5,
+          "otherAfterConsiderationP90Ns": 600,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": 0,
+          "storeLookupPipeline": {
+            "admissionLookups": 2,
+            "capacitySamples": 12,
+            "clientOperationAfterFirstPendingP90Ns": 100,
+            "clientOperationP90Ns": 100,
+            "executorQueueAfterFirstPendingP90Ns": 300,
+            "executorQueueP90Ns": 330,
+            "firstObservedToConsumeP90Ns": 0,
+            "firstPendingToConsumeP90Ns": 470,
+            "fullySampledLookupsBlockedAtAllPolls": 1,
+            "lookupsWithAnOpenCapacityGate": 1,
+            "lookupsWithIncompleteCapacitySamples": 1,
+            "observedPendingLookups": 3,
+            "pendingPolls": 13,
+            "pollsWithBothCapacityGatesClosed": 11,
+            "prefetchedLookups": 2,
+            "returnAfterFirstConsiderationP90Ns": 430,
+            "returnToFirstObservedP90Ns": 150,
+            "returnedByFirstConsideration": 1,
+            "schedulerPickupAfterFirstPendingP90Ns": 150,
+            "timedLookups": 4
+          },
+          "timedOffers": 5
+        },
+        "checkedMiss": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 0,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        },
+        "unconfirmedZero": {
+          "createdToEnqueueP90Ns": 25,
+          "createdToScheduleP90Ns": 700,
+          "enqueueToFirstConsiderationP90Ns": 75,
+          "externalLookupP90Ns": 0,
+          "firstConsiderationToScheduleP90Ns": 600,
+          "localLookupP90Ns": 0,
+          "nativeOffers": 2,
+          "otherAfterConsiderationP90Ns": 600,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": 0,
+          "timedOffers": 2
+        }
+      },
+      "wireReuseDisagreesWithNative": 0,
+      "workerReportsMissing": 7
+    },
+    "reason": "prefill_stage_timing_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "lookupCapacityCeiling": {
+    "leanInputSha256": "a6bda139f2fd6095ea4d7a5d42c3afbb9be9772dda6322a9e79f063414d1bd8f",
+    "missingEndpoint": {
+      "completeOffers": 6,
+      "decision": "inconclusive_missing_native_endpoints",
+      "offers": 7
+    },
+    "omittedPoll": {
+      "additionalCrossings": 1,
+      "allClosedOffers": 0,
+      "completeOffers": 1,
+      "crossingsNeeded": 1,
+      "decision": "headroom_unresolved",
+      "observedP90Ns": 1600,
+      "offers": 1,
+      "openPollOffers": 0,
+      "optimisticP90Ns": 1030,
+      "partialOffers": 1,
+      "targetP90Ns": 1440,
+      "unresolvedOffers": 0
+    },
+    "screen": {
+      "discovery": {
+        "additionalCrossings": 0,
+        "allClosedOffers": 1,
+        "completeOffers": 1,
+        "crossingsNeeded": 1,
+        "decision": "even_optimistic_ceiling_misses_target",
+        "observedP90Ns": 1600,
+        "offers": 1,
+        "openPollOffers": 0,
+        "optimisticP90Ns": 1500,
+        "partialOffers": 0,
+        "targetP90Ns": 1440,
+        "unresolvedOffers": 0
+      },
+      "fullRun": {
+        "additionalCrossings": 6,
+        "allClosedOffers": 1,
+        "completeOffers": 7,
+        "crossingsNeeded": 7,
+        "decision": "even_optimistic_ceiling_misses_target",
+        "observedP90Ns": 1600,
+        "offers": 7,
+        "openPollOffers": 1,
+        "optimisticP90Ns": 1500,
+        "partialOffers": 1,
+        "targetP90Ns": 1440,
+        "unresolvedOffers": 4
+      },
+      "heldOut": {
+        "additionalCrossings": 6,
+        "allClosedOffers": 0,
+        "completeOffers": 6,
+        "crossingsNeeded": 6,
+        "decision": "headroom_unresolved",
+        "observedP90Ns": 1600,
+        "offers": 6,
+        "openPollOffers": 1,
+        "optimisticP90Ns": 1070,
+        "partialOffers": 1,
+        "targetP90Ns": 1440,
+        "unresolvedOffers": 4
+      }
+    }
+  },
+  "matchedNativeOutcomes": true,
+  "measurementScope": "pinned HT1 lookup client, waiting branch and wire codec with scripted capacity, clocks and replies",
+  "negativeControls": {
+    "afterConsume": "invalid_prefill_reuse_shadow_evidence",
+    "beforeConsideration": "invalid_prefill_reuse_shadow_evidence",
+    "duplicatePoll": "invalid_prefill_reuse_shadow_evidence",
+    "noPolls": "invalid_prefill_reuse_shadow_evidence",
+    "unlimitedEncodedAsZero": "invalid_prefill_reuse_shadow_evidence",
+    "unorderedGate": "invalid_prefill_reuse_shadow_evidence",
+    "unsealedTimingOnly": "rejected"
+  },
+  "nextGate": "Recover the original independent offer ledger, loaded-image manifest, and output evidence. Verify the SOLIS Rust frontend to engine attempt join on a small stock diagnostic. With stock controls, time native capacity, the assigned-rank GPU issue, and the first client token on the full AgentX point before comparing a change.",
+  "observerManifestSha256": "72dc964f3270eb7d2c277a4347f364e290e0179b578bc999ed7377617912c110",
+  "overlaySha256": {
+    "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "48cbe37296af9e239dde4a408b23858c7bbebc7faf3ffc6d88156044a9da6284",
+    "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "d77a901c1ddae3c60f5277288789ee58f323e253d40684eaa4c25991cb28e6cb",
+    "vllm/v1/core/sched/scheduler.py": "602c9eea0f210dcb10d25c13fbe09b0bc808cc4a324cf7c3557c4af58ba6cf04",
+    "vllm/v1/dyno_lean_prefill_reuse_shadow.py": "b5da3bdd7b39f14de9305be3db6bf1278404b07ec47b60cd27b0fdd88c6be19b",
+    "vllm/v1/request.py": "d1762ae6c80e0df54b6ace67d861c41853800c2e3576d87c10f893d432fe88ee"
+  },
+  "overlaySourceTree": "1dbfeccb2bf50e7364001c604d8800b14ff41365",
+  "schemaVersion": 1,
+  "sourceSha256": {
+    "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/data.py": "d3da573968a4260ec9975aa76ea6565f9108c8becaa323d8d2c6129eb5757579",
+    "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/protocol.py": "cc477258561c116c37d9f69d2f6bd8238ff54fc4be26634b5d93871a31035a4a",
+    "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/scheduler.py": "b14ef86c0e07974ca275d87b48259cdeb8e05928c81097830cae92e05c2445a1",
+    "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "d3c47bb2285d0e7b469e2d47653cefd23fa393a8a040db6e60d79ace3f14a9df",
+    "vllm/v1/core/sched/scheduler.py": "f8e8b960d19d6888c0642c75b4fd74431041297183a359a14797d86e9e6c7f68",
+    "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204"
+  }
+}

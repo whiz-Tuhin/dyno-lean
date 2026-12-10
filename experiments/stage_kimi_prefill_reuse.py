@@ -31,6 +31,16 @@ STORE_DATA = f"{mooncake.STORE_PATH}/data.py"
 AGENTX_STORE_DATA_SHA256 = "fb34104f4778d18740d6a511875580d696054cdefd852ccda5c3dcc6c42bb159"
 STORE_SCHEDULER = f"{mooncake.STORE_PATH}/scheduler.py"
 AGENTX_STORE_SCHEDULER_SHA256 = "639657d67571c0dbc242e2b0dad78cf1d3d900caa9e883716484d3e108760ed5"
+STORE_PROTOCOL = f"{mooncake.STORE_PATH}/protocol.py"
+HT1_REVISION = "1bf96013d1142f6296784af854d810bd27d6972b"
+HT1_LOOKUP_SOURCE = {
+    REQUEST: "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204",
+    SCHEDULER: "f8e8b960d19d6888c0642c75b4fd74431041297183a359a14797d86e9e6c7f68",
+    STORE_WORKER: "d3c47bb2285d0e7b469e2d47653cefd23fa393a8a040db6e60d79ace3f14a9df",
+    STORE_SCHEDULER: "b14ef86c0e07974ca275d87b48259cdeb8e05928c81097830cae92e05c2445a1",
+    STORE_DATA: "d3da573968a4260ec9975aa76ea6565f9108c8becaa323d8d2c6129eb5757579",
+    STORE_PROTOCOL: "cc477258561c116c37d9f69d2f6bd8238ff54fc4be26634b5d93871a31035a4a",
+}
 
 
 def agentx_store_edits():
@@ -69,7 +79,12 @@ def agentx_store_edits():
 
 def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False, causal_store_clocks=False,
           destination=False, device_forward=False, prefill_window=False, *, agentx_stock=False, prefix_forward=False,
-          store_pressure=False, lookup_service=False):
+          store_pressure=False, lookup_service=False, ht1_lookup=False):
+    if ht1_lookup:
+        if agentx_stock or any((queue_gates, store_load_timing, causal_store_clocks, destination, device_forward,
+                                prefix_forward, store_pressure)):
+            raise ValueError("the original HT1 pin supports lookup service, scheduler timing and prefill endpoints")
+        agentx_stock = lookup_service = True
     if prefix_forward and not agentx_stock:
         raise ValueError("prefix forward observation requires the pinned AgentX engine")
     if store_pressure and not agentx_stock:
@@ -242,6 +257,9 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         edits.update(agentx_store_pressure_edits(imports))
     if lookup_service:
         sources.update({STORE_WORKER: AGENTX_STORE_WORKER_SHA256, STORE_SCHEDULER: AGENTX_STORE_SCHEDULER_SHA256})
+        if ht1_lookup:
+            revision = HT1_REVISION
+            sources.update(HT1_LOOKUP_SOURCE)
         for path, replacements in agentx_lookup_service_edits(imports).items():
             prior = edits.get(path, ())
             edits[path] = prior + (replacements[1:] if prior else replacements)
@@ -544,11 +562,12 @@ def main():
     parser.add_argument("--prefix-forward", action="store_true", help="include first prefill batch and CUDA stream evidence")
     parser.add_argument("--store-pressure", action="store_true", help="include the prefill allocation and store pin observer")
     parser.add_argument("--lookup-service", action="store_true", help="follow the C56 lookup executor and scheduler polls")
+    parser.add_argument("--ht1-lookup", action="store_true", help="stage lookup and prefill timing on the original HT1 overlay")
     args = parser.parse_args()
     stage(args.source, args.output, args.stage_timing, args.queue_gates, args.store_load_timing,
           args.causal_store_clocks, args.destination, args.device_forward, args.prefill_window,
           agentx_stock=args.agentx_stock, prefix_forward=args.prefix_forward, store_pressure=args.store_pressure,
-          lookup_service=args.lookup_service)
+          lookup_service=args.lookup_service, ht1_lookup=args.ht1_lookup)
 
 
 if __name__ == "__main__":

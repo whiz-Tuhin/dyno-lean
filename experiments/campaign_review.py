@@ -81,7 +81,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("kimi-agentx-lookup-service-qualification", "kimi-k31-gb300-decode-wait-audit",
+    "modelling": ("kimi-ht1-lookup-service-qualification", "kimi-k31-gb300-decode-wait-audit",
+                  "kimi-agentx-lookup-service-qualification",
                   "kimi-mooncake-pressure-observer-qualification",
                   "kimi-mooncake-store-pressure", "glm-c640-decode-window-audit", "kimi-agentx-archived-decode-ceiling",
                   "glm-c640-first-token-provenance", "kimi-agentx-worker-prefill-otel",
@@ -320,7 +321,8 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
         "kimi-k31-ranked-native-forward-qualification.json", "kimi-k31-ranked-nixl-push-qualification.json",
         "kimi-k31-ranked-first-decode-validation.json",
-        "kimi-agentx-lookup-service-qualification.json", "kimi-mooncake-pressure-observer-qualification.json",
+        "kimi-agentx-lookup-service-qualification.json", "kimi-ht1-lookup-service-qualification.json",
+        "kimi-mooncake-pressure-observer-qualification.json",
         "kimi-mooncake-store-pressure.json",
         "gb300-sglang-qwen8b-compact-reference-stage.json",
         "gb300-sglang-qwen8b-compact-comparison-fixture.json",
@@ -797,7 +799,8 @@ def receipt_summary(path: Path) -> dict:
         summary["originalHt1"] = {key: record["originalHt1"][key] for key in (
             "run", "frontendAsReported", "engineOverlay", "roles", "concurrency", "profileSeconds",
             "profilingOffersAsReported", "fullProfileTtftP90NsAsReported", "recipeBodyCapture",
-            "packagedCsvHasExactOfferLedger") if key in record["originalHt1"]}
+            "packagedCsvHasExactOfferLedger", "documentedBuild", "clientRequestIdForwarding")
+            if key in record["originalHt1"]}
         ht1 = next(cohort["leanVerdict"]["details"] for cohort in record["cohorts"] if cohort["concurrency"] == 1280)
         summary.update({key: ht1[key] for key in ("screenedJoins", "screenedEndToEnd", "screenedPrefill")})
     if record.get("kind") == "kimi-mooncake-store-pressure":
@@ -813,6 +816,9 @@ def receipt_summary(path: Path) -> dict:
         summary["scriptedLookupPipeline"] = record["leanVerdict"]["details"]["timingByReuse"]["cacheHit"]["storeLookupPipeline"]
         summary["launchQualification"] = {key: record["launchQualification"][key] for key in (
             "layout", "allocatedGpus", "engineRevision", "referenceSlurmJobId", "localSlurmDryRunPassed", "lookupService")}
+    if record.get("kind") == "kimi-ht1-lookup-service-qualification":
+        summary.update({key: record[key] for key in ("engineRevision", "measurementScope", "matchedNativeOutcomes",
+                                                     "negativeControls", "lookupCapacityCeiling", "nextGate")})
     if record.get("kind") == "gb300-sglang-qwen8b-compact-holdout-reference-stage":
         summary.update({key: record[key] for key in ("measurementScope", "referenceOffers", "holdoutOffers",
                                                      "kvTokensPerWorker", "checks", "nextGate")})
