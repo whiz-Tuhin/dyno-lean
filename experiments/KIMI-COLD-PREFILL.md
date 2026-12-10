@@ -291,3 +291,23 @@ python3 -B -m experiments.qualify_kimi_store_load_timing /path/to/agentx/site-pa
 ```
 
 Set `DYNO_LEAN_PREFILL_STORE_LOAD_TIMING=1` with the scheduler observer's environment. Supply the worker startup layout using `--store-worker-topology` and preserve each worker log using `--store-worker-log`. In five scripted two-rank cases, Lean found all-rank returns only in the successful case. The malformed-response, failed-return, transport-exception and split-batch controls each left incomplete evidence. The checker still uses the whole scheduler pending interval as its savings ceiling for this image. Porting the allocation-to-forward and clock witnesses would let it narrow that ceiling using the per-worker reads when those reads supplied the KV that the winning prefill attempt consumed. [AgentX worker fixture](results/kimi-agentx-store-get-fixture.json)
+
+#### Retain attempts in the full-run TTFT screen
+
+The 02:00 Astra review selected the archived 1P3D job `45687` as the full-run comparison point. A 10% improvement on that point's frontend p90 requires **268** additional offers to finish first-token work by **1.534068 s**. Even removing each whole prefill interval on all reported-reuse offers gives only an optimistic ceiling. Use the live stock window to measure the much smaller part that faster asynchronous reads could advance. Anchor comparison runs to the same placement, model and draft revisions, request bodies, decoding settings, and load schedule. Use each new run's measured baseline for its own ceiling.
+
+```sh
+python3 -B -m experiments.stage_kimi_agentx_stock_capture /path/to/agentx/site-packages /tmp/kimi-agentx-stock-capture
+```
+
+The packet contains the prefill overlay, a client bootstrap, and a sealed window plan for an hour at concurrency 56. Record the printed plan digest at launch. For the benchmark process, set `TZ=UTC`, prepend `client-bootstrap` to `PYTHONPATH`, and set `DYNO_LEAN_AGENTX_HTTP_SENDS` to a fresh per-job directory. The bootstrap uses `SLURM_JOB_ID` and the pinned AgentX 1.0.14 HTTP client. The client records an attempt before connecting and keeps successful body digests separately. Preserve the native profile and summary, the journal, the Dynamo frontend trace, and the independently registered prefill layout.
+
+```sh
+python3 -B -m experiments.check_kimi_agentx_stock_prefill \
+  --job "$SLURM_JOB_ID" --plan /path/to/packet/window-plan.json --plan-sha256 "$WINDOW_PLAN_SHA256" \
+  --journals /path/to/http-journal --profile /path/to/profile_export.jsonl \
+  --summary /path/to/profile_export_aiperf.json --frontend-trace /path/to/frontend.jsonl \
+  --native-log /path/to/prefill.log --topology /path/to/prefill-layout.json --output /path/to/checked-prefill.json
+```
+
+The checker joins the native profile, independent attempt records and Dynamo placement before sending the timing evidence to Lean. It calculates the whole-run frontend TTFT ceiling and both predeclared arrival-window ceilings. The first token must come after the matched native prefill interval on that request. Missing attempts, reports or native endpoints cannot produce a passing percentile for an affected window. An actual refused connection over CPU loopback remained in both the opening and whole-run denominators, including when its client export row was removed. The unrelated later window still checked out. The prefill and frontend timings in this fixture are scripted. A loaded GB300 run is needed to validate the live join and observer overhead. [HTTP attempt fixture](results/kimi-agentx-stock-prefill-attempt-fixture.json)

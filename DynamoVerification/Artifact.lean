@@ -692,19 +692,19 @@ def checkColdPrefillSpill (input : Json) : Verdict :=
     | some details => ⟨.accepted, "cold_prefill_spill_schedule_checked", details, none⟩
 
 def checkPrefillReuseShadow (input : Json) : Verdict :=
-  let decoded : Except String (Bool × List PrefillReuseShadow.Row) := do
+  let decoded : Except String (Bool × Option PrefillReuseShadow.StockProfilingWindow × List PrefillReuseShadow.Row) := do
     header input "prefill-reuse-shadow"
     let requireTiming : Option Bool ← optionalField input "requireStageTiming"
-    return (requireTiming.getD false, ← rows input "offers" fromJson?)
+    return (requireTiming.getD false, ← optionalField input "stockProfilingWindow", ← rows input "offers" fromJson?)
   match decoded with
   | .error message => invalidInput message
-  | .ok (requireTiming, offers) =>
-    if !PrefillReuseShadow.valid offers then
+  | .ok (requireTiming, profiling, offers) =>
+    if !PrefillReuseShadow.valid offers profiling then
       ⟨.rejected, "invalid_prefill_reuse_shadow_evidence", [], none⟩
     else
-      let summary := PrefillReuseShadow.summarize offers
+      let summary := PrefillReuseShadow.summarize offers profiling
       if offers.any (·.prefillArrivalUs.isSome) then
-        if offers.all PrefillReuseShadow.Row.hasPrefillEndpoint then
+        if offers.all (·.hasPrefillEndpoint profiling.isSome) then
           ⟨.accepted, "prefill_stock_screen_checked", summary, none⟩
         else
           ⟨.inconclusive, "prefill_stock_screen_incomplete", summary, none⟩

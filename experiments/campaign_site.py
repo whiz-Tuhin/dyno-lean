@@ -2136,6 +2136,17 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{sum(window['completeOffers'] for window in checked.values())} scripted native "
                                            "endpoints · full async wait ceiling only · loaded GB300 result pending"),
                                 **recorded_receipt(agentx_stock_receipt)})
+    agentx_attempt_receipt = "kimi-agentx-stock-prefill-attempt-fixture.json"
+    attempts = read(campaign_dashboard.RESULTS / agentx_attempt_receipt)
+    if (attempts.get("completeControlVerdict", {}).get("reason") == "prefill_stock_screen_checked"
+            and attempts.get("refusedRetainedWithAndWithoutClientRecord")):
+        windows = attempts["refusedControlVerdict"]["details"]["stockFrontendTtftScreen"]
+        full = windows["fullRun"]
+        hardware_checks.append({"title": "Kimi AgentX full-run stock offer coverage", "state": "CHECKED",
+                                "collection": "Pinned client over CPU loopback with scripted worker endpoints",
+                                "status": (f"{full['completeOffers']}/{full['offers']} fixture offers joined · refused "
+                                           "connection retained · affected p90 windows inconclusive"),
+                                **recorded_receipt(agentx_attempt_receipt)})
     agentx_get_receipt = "kimi-agentx-store-get-fixture.json"
     agentx_get = read(campaign_dashboard.RESULTS / agentx_get_receipt)
     get_verdict = agentx_get.get("leanVerdict", {})

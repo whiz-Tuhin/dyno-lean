@@ -22,6 +22,8 @@ RUBIN_TRANSPORT_SHA256 = "6a4f8aa529e6c72780773f2b5a71b4103b2e8b695e68eec14ae679
 RUBIN_CLIENT_VERSION = "0.12.0"
 KIND = "agentx-aiohttp-send"
 PHASE_KIND = "agentx-phase-start"
+ATTEMPT_KIND = "agentx-aiohttp-attempt"
+ATTEMPTS_DIR = "attempts"
 JOURNAL_DIR = "dyno-lean-http-sends"
 SENDS_ENV = "DYNO_LEAN_AGENTX_HTTP_SENDS"
 SENDS_DIR = f"/logs/agentic/{JOURNAL_DIR}"
@@ -59,7 +61,7 @@ def append_journals(job_id, output, *, kind=KIND):
     return emit, close
 
 
-def capture_factory(factory, emit):
+def capture_factory(factory, emit=None, emit_attempt=None):
     """Attach a recorder to each real ClientSession created by AIPerf."""
     def wrapped(trace, **kwargs):
         config = factory(trace, **kwargs)
@@ -74,6 +76,9 @@ def capture_factory(factory, emit):
                 request_id = params.headers.get("X-Request-ID")
                 if not request_id or type(expected_bytes) is not int or expected_bytes <= 0:
                     raise ValueError("profiled AgentX request lacks identity or a declared serialized body size")
+                if emit_attempt is not None:
+                    started = trace.reference_time_ns + (trace.request_send_start_perf_ns - trace.reference_perf_ns)
+                    emit_attempt({"kind": ATTEMPT_KIND, "requestId": request_id, "startedUnixNs": started})
 
         async def chunk(_session, _context, params):
             nonlocal received
@@ -90,8 +95,9 @@ def capture_factory(factory, emit):
             emit({"requestId": request_id, "bodySha256": digest.hexdigest(), "sentUnixNs": sent})
 
         config.on_request_start.append(start)
-        config.on_request_chunk_sent.append(chunk)
-        config.on_request_end.append(end)
+        if emit is not None:
+            config.on_request_chunk_sent.append(chunk)
+            config.on_request_end.append(end)
         return config
 
     return wrapped
@@ -121,7 +127,8 @@ def install_preconnect(transport, health_path):
     transport._init_aiohttp_client = initialize
 
 
-def install(output, job_id, preconnect_path=None, *, capture_http=True, rubin=False, phase_mirror=None):
+def install(output, job_id, preconnect_path=None, *, capture_http=True, capture_attempts=False, rubin=False,
+            phase_mirror=None):
     from aiperf.timing.phase import publisher
     from aiperf.transports import aiohttp_client, aiohttp_trace
 
@@ -150,8 +157,17 @@ def install(output, job_id, preconnect_path=None, *, capture_http=True, rubin=Fa
         phase_mirror.mkdir(mode=0o700, parents=True, exist_ok=True)
     emit, close_journals = append_journals(job_id, output)
 
-    if capture_http:
-        aiohttp_client.create_aiohttp_trace_config = capture_factory(aiohttp_trace.create_aiohttp_trace_config, emit)
+    attempt_dir = output / ATTEMPTS_DIR
+    if capture_attempts:
+        attempt_dir.mkdir(mode=0o700, exist_ok=True)
+
+    def emit_attempt(row):
+        emit(row, attempt_dir)
+
+    if capture_http or capture_attempts:
+        aiohttp_client.create_aiohttp_trace_config = capture_factory(
+            aiohttp_trace.create_aiohttp_trace_config, emit if capture_http else None,
+            emit_attempt if capture_attempts else None)
     original_publish = publisher.PhasePublisher.publish_phase_start
 
     async def publish_phase_start(self, config, stats):

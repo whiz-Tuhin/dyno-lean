@@ -1,0 +1,214 @@
+"""Check a live AgentX stock prefill window against the independent HTTP attempt ledger."""
+
+import argparse
+from collections import Counter
+from decimal import Decimal
+import json
+from pathlib import Path
+
+from dynosim.capture import json_bytes, sha256
+from .audit_glm_c640 import check, sha256 as file_sha256
+from .audit_kimi_agentx_frontend import NANO, wall_ns
+from .check_glm_pair_witness import LEAN
+from .check_prefill_reuse_shadow import join, registry
+from .glm_agentx_send_capture import ATTEMPT_KIND, ATTEMPTS_DIR, HARNESS_VERSION
+from .glm_fixed_offers import PHASES, read_journals
+from .kimi_store_load_join import capture_join, worker_registry
+
+
+KIND = "kimi-agentx-stock-prefill"
+
+
+def load_window(path, expected_sha, summary):
+    raw = path.read_bytes()
+    plan = json.loads(raw)
+    if sha256(raw) != expected_sha or (plan.get("schemaVersion"), plan.get("kind")) != (1, KIND):
+        raise ValueError("expected the window plan sealed before the AgentX job")
+    start, duration, concurrency, model = (plan[key] for key in ("burstOffsetNs", "durationSeconds", "concurrency", "model"))
+    if (type(start) is not int or start % 1000 or type(duration) is not int or not 0 <= start <= (duration - 120) * NANO
+            or type(concurrency) is not int or concurrency <= 0 or not isinstance(model, str) or not model):
+        raise ValueError("invalid AgentX load point or 120-second window")
+    config = summary["input_config"]
+    phase, = config["phases"]
+    models = [item["name"] for item in config["models"]["items"]]
+    if (summary["aiperf_version"], phase["kind"], phase["timing_mode"], phase["duration"], phase["concurrency"], models) != (
+            HARNESS_VERSION, "profiling", "agentic_replay", duration, concurrency, [model]):
+        raise ValueError("AgentX profile schedule differs from the sealed window plan")
+    return plan
+
+
+def load_attempts(journals, job):
+    _, origins = read_journals(journals, job)
+    if origins.keys() != PHASES or origins["warmup"] >= origins["profiling"]:
+        raise ValueError("AgentX has no ordered native phase origins")
+    attempts, digests = {}, []
+    for path in sorted((journals / ATTEMPTS_DIR).glob("*.jsonl")):
+        raw = path.read_bytes()
+        digests.append(sha256(raw))
+        for line in raw.splitlines():
+            row = json.loads(line)
+            request, start = row["requestId"], row["startedUnixNs"]
+            if (row["kind"] != ATTEMPT_KIND or row["jobId"] != job or not isinstance(request, str) or not request
+                    or request in attempts or type(start) is not int or start < origins["warmup"]):
+                raise ValueError("HTTP attempt ledger has a duplicate, invalid, or foreign offer")
+            attempts[request] = start
+    if not attempts:
+        raise ValueError("the stock check needs an independent HTTP attempt ledger")
+    return attempts, origins, digests
+
+
+def token_usage(metrics, key, *, allow_zero=False):
+    value = metrics[key]
+    if value["unit"] != "tokens" or type(value["value"]) is not int or value["value"] < int(not allow_zero):
+        raise ValueError(f"invalid native client usage {key}")
+    return value["value"]
+
+
+def profile(path, summary, attempts, origin, end):
+    expected_count = summary["request_count"]
+    if expected_count["unit"] != "requests":
+        raise ValueError("expected the native AgentX count of successful requests")
+    rows = {}
+    for line in path.read_bytes().splitlines():
+        row = json.loads(line)
+        meta = row["metadata"]
+        request, phase = meta["x_request_id"], meta["benchmark_phase"]
+        if not isinstance(request, str) or not request or request in rows or phase not in PHASES:
+            raise ValueError("native client profile has a missing, duplicate or unclassified offer")
+        skipped = meta["was_cancelled"] or meta["context_overflow_skip"]
+        failed = skipped or bool(row.get("error"))
+        started = meta["request_start_ns"]
+        transport = attempts.get(request)
+        if transport is not None and (
+                type(started) is not int or not 0 < started <= transport
+                or (phase == "warmup") != (transport < origin)
+                or (phase == "profiling" and not origin <= transport < end)):
+            raise ValueError("native client and HTTP attempt timestamps or phases disagree")
+        if transport is None and phase == "profiling" and not skipped and (type(started) is not int or not origin <= started < end):
+            raise ValueError("profile offer with no transport record cannot be assigned to a measured window")
+        tokens = None if failed else (token_usage(row["metrics"], "usage_prompt_tokens"),
+                                      token_usage(row["metrics"], "usage_completion_tokens", allow_zero=True))
+        rows[request] = (phase, started, skipped, tokens)
+    successes = sum(phase == "profiling" and tokens is not None for phase, _, _, tokens in rows.values())
+    if successes != expected_count["avg"]:
+        raise ValueError("native per-request results differ from the summary's completed count")
+    return rows
+
+
+def profiling_offers(attempts, profiles, origin, end):
+    planned = {}
+    for request, transport in attempts.items():
+        if transport >= end:
+            raise ValueError("a recorded HTTP attempt starts after the profiling offer window")
+        if origin <= transport < end:
+            planned[request] = ((transport - origin) // 1000, None, "no_client_profile")
+    for request, (phase, started, skipped, tokens) in profiles.items():
+        if request in planned:
+            planned[request] = (planned[request][0], tokens, "client_error" if tokens is None else None)
+        elif request not in attempts and phase == "profiling":
+            if type(started) is int and origin <= started < end:
+                # Cancelled or overflowed rows without a proven send still occupy a
+                # slot if the client recorded a start inside this window.
+                planned[request] = ((started - origin) // 1000, None, "no_transport_attempt")
+            elif not skipped and type(started) is not int:
+                raise ValueError("cannot place the incomplete client offer")
+    return planned
+
+
+def frontend_rows(raw, offered):
+    rows = {}
+    for line in raw.splitlines():
+        envelope = json.loads(line)
+        record = envelope.get("event", envelope)
+        trace = record.get("request") or {}
+        request = trace.get("x_request_id")
+        if record.get("event_type") != "request_end" or request not in offered:
+            continue
+        if request in rows:
+            raise ValueError("more than one Dynamo frontend terminal trace for an offered request")
+        rows[request] = trace
+    return rows
+
+
+def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, frontend_path, native_paths,
+           topology_path, lean, *, store_topology=None, store_logs=()):
+    summary = json.loads(summary_path.read_bytes())
+    plan = load_window(plan_path, plan_sha, summary)
+    attempts, origins, attempt_digests = load_attempts(journals, job)
+    origin = origins["profiling"]
+    if abs(wall_ns(summary["start_time"]) - origin) >= 1000:
+        raise ValueError("native profiling origin differs from the summary timestamp")
+    end = origin + plan["durationSeconds"] * NANO
+    profiles = profile(profile_path, summary, attempts, origin, end)
+    planned = profiling_offers(attempts, profiles, origin, end)
+    raw_frontend = frontend_path.read_bytes()
+    frontend = frontend_rows(raw_frontend, planned)
+    complete, missing = {}, {}
+    for request, (_, tokens, reason) in planned.items():
+        trace = frontend.get(request)
+        if reason is None and trace is not None and all((trace.get("worker") or {}).get(key) is not None
+                                                       for key in ("prefill_worker_id", "prefill_dp_rank")):
+            if (trace.get("input_tokens"), trace.get("output_tokens")) != tokens:
+                raise ValueError("native client and Dynamo frontend usage disagree")
+            complete[request] = trace
+        else:
+            missing[request] = reason or "no_frontend_placement"
+    native = [path.read_bytes() for path in native_paths]
+    store_capture = None
+    sources = {"planSha256": plan_sha, "attemptJournalSha256": attempt_digests, "profileSha256": file_sha256(profile_path),
+               "summarySha256": file_sha256(summary_path), "frontendSha256": sha256(raw_frontend),
+               "topologySha256": file_sha256(topology_path), "nativeLogSha256": [sha256(raw) for raw in native],
+               "phaseJournalSha256": [file_sha256(path) for path in sorted(journals.glob("*.jsonl"))]}
+    if store_topology is not None:
+        store_capture = capture_join(worker_registry(json.loads(store_topology.read_bytes())),
+                                     [path.read_bytes() for path in store_logs], native)
+        sources.update(storeTopologySha256=file_sha256(store_topology),
+                       storeLogSha256=[file_sha256(path) for path in store_logs])
+    joined, _ = join(complete, b"", native, registry(json.loads(topology_path.read_bytes())), store_capture,
+                     {request: planned[request][0] for request in complete})
+    rows = {row["offerId"]: row for row in joined}
+    for request, trace in complete.items():
+        ttft = trace.get("ttft_ms")
+        if ttft is None:
+            continue
+        if type(ttft) not in (int, float):
+            raise ValueError("invalid frontend TTFT")
+        ns = Decimal(str(ttft)) * 1_000_000
+        if not ns.is_finite() or not 0 < ns:
+            raise ValueError("invalid frontend TTFT")
+        rows[request]["frontendTtftNs"] = round(ns)
+    for request in missing:
+        rows[request] = {"offerId": request, "prefillArrivalUs": planned[request][0]}
+    artifact = {"kind": "prefill-reuse-shadow", "schemaVersion": 1,
+                "stockProfilingWindow": {"burstOffsetUs": plan["burstOffsetNs"] // 1000,
+                                         "durationUs": plan["durationSeconds"] * 1_000_000},
+                "offers": [rows[request] for request in sorted(rows)]}
+    verdict = check(lean, artifact, ("accepted", "inconclusive"), command="check-prefill-reuse-shadow")
+    return {"kind": KIND + "-check", "schemaVersion": 1, "jobId": job, "phaseOriginsUnixNs": origins,
+            "profilingOffers": len(rows), "frontendPlacementsJoined": len(complete),
+            "missingBeforeNativeJoin": dict(Counter(missing.values())), "sources": sources,
+            "leanInputSha256": sha256(json_bytes(artifact)), "leanVerdict": verdict}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("plan", "journals", "profile", "summary", "frontend-trace", "topology", "output"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--plan-sha256", required=True)
+    parser.add_argument("--job", required=True)
+    parser.add_argument("--native-log", type=Path, action="append", default=[])
+    parser.add_argument("--store-worker-topology", type=Path)
+    parser.add_argument("--store-worker-log", type=Path, action="append", default=[])
+    parser.add_argument("--lean", type=Path, default=LEAN)
+    args = parser.parse_args()
+    if args.store_worker_log and not args.store_worker_topology:
+        parser.error("--store-worker-log requires --store-worker-topology")
+    result = verify(args.plan, args.plan_sha256, args.job, args.journals, args.profile, args.summary, args.frontend_trace,
+                    args.native_log, args.topology, args.lean, store_topology=args.store_worker_topology,
+                    store_logs=args.store_worker_log)
+    args.output.write_text(json.dumps(result, indent=2) + "\n")
+    raise SystemExit(0 if result["leanVerdict"]["status"] == "accepted" else 1)
+
+
+if __name__ == "__main__":
+    main()

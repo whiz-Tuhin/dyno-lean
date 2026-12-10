@@ -336,24 +336,30 @@ theorem unavailableStoreCannotConfirmMiss (lookup : StoreLookup) (unavailable : 
 
 structure Row where
   offerId : String
-  promptTokens : Nat
+  promptTokens : Option Nat
   routerSelectedTokens : Option Nat
   routerBestTokens : Option Nat
   workerReportedTokens : Option Nat
   native : Option NativeReuse
   prefillArrivalUs : Option Nat
+  frontendTtftNs : Option Nat
   deriving FromJson
 
 def Row.valid (row : Row) : Bool :=
-  !row.offerId.isEmpty && row.promptTokens > 0 &&
-  row.native.all (fun native =>
-    native.total ≤ row.promptTokens && native.storeLookup.all (·.valid row.promptTokens) &&
-    native.timing.all StageTiming.valid &&
-    native.storeTransfers.all (fun capture => native.timing.any capture.valid)) &&
-  match row.routerSelectedTokens, row.routerBestTokens with
-  | some selected, some best => selected ≤ best && best ≤ row.promptTokens
-  | none, none => true
-  | _, _ => false
+  !row.offerId.isEmpty && match row.promptTokens with
+  | none =>
+      row.prefillArrivalUs.isSome && row.native.isNone && row.routerSelectedTokens.isNone &&
+        row.routerBestTokens.isNone && row.workerReportedTokens.isNone && row.frontendTtftNs.isNone
+  | some promptTokens =>
+      promptTokens > 0 &&
+      row.native.all (fun native =>
+        native.total ≤ promptTokens && native.storeLookup.all (·.valid promptTokens) &&
+        native.timing.all StageTiming.valid &&
+        native.storeTransfers.all (fun capture => native.timing.any capture.valid)) &&
+      match row.routerSelectedTokens, row.routerBestTokens with
+      | some selected, some best => selected ≤ best && best ≤ promptTokens
+      | none, none => true
+      | _, _ => false
 
 /-- Both zeroes are required for corroboration after execution. This is not a pre-dispatch certificate. -/
 def Row.corroboratedZero (row : Row) : Bool :=
@@ -409,21 +415,44 @@ private def Row.hasValidCausalWitnesses (row : Row) (anchors : Std.HashMap Store
     capture.loads.all fun load => load.causalWitness.all fun witness =>
       (causalBounds anchors ⟨row.offerId, load.index⟩ witness).isSome
 
-def valid (rows : List Row) : Bool :=
+structure StockProfilingWindow where
+  durationUs : Nat
+  burstOffsetUs : Nat
+  deriving FromJson
+
+private def StockProfilingWindow.inOpening (window : StockProfilingWindow) (arrival : Nat) : Bool :=
+  window.burstOffsetUs ≤ arrival && arrival < window.burstOffsetUs + 20000000
+
+private def StockProfilingWindow.inHeldOut (window : StockProfilingWindow) (arrival : Nat) : Bool :=
+  window.burstOffsetUs + 20000000 ≤ arrival && arrival < window.burstOffsetUs + 120000000
+
+def valid (rows : List Row) (profiling : Option StockProfilingWindow := none) : Bool :=
   if rows.isEmpty || (Std.HashSet.ofList (rows.map (·.offerId))).size != rows.length ||
       !rows.all Row.valid then false
   else
     let anchors := storeAnchors rows
     let arrivals := rows.filterMap (·.prefillArrivalUs)
-    (arrivals.isEmpty || (arrivals.length == rows.length && arrivals.all (· < 120000000) &&
-      arrivals.any (· < 20000000) && arrivals.any (· ≥ 20000000))) &&
+    (match profiling with
+    | none => arrivals.isEmpty || (arrivals.length == rows.length && arrivals.all (· < 120000000) &&
+        arrivals.any (· < 20000000) && arrivals.any (· ≥ 20000000))
+    | some window => arrivals.length == rows.length && window.burstOffsetUs + 120000000 ≤ window.durationUs &&
+        arrivals.all (· < window.durationUs) && arrivals.any window.inOpening && arrivals.any window.inHeldOut) &&
     rows.all (·.hasValidCausalWitnesses anchors)
 
 def Row.hasJoinedTiming (row : Row) : Bool :=
   row.routerSelectedTokens.isSome && row.native.any (·.timing.isSome)
 
-def Row.hasPrefillEndpoint (row : Row) : Bool :=
-  row.native.any (fun n => n.timing.any (·.completedNs.isSome))
+private def Row.screenDuration (row : Row) (frontend : Bool) : Option Nat := do
+  let timing ← row.native.bind (·.timing)
+  let done ← timing.completedNs
+  let duration := done - timing.enqueuedNs
+  if frontend then
+    let ttft ← row.frontendTtftNs
+    if ttft > 0 && duration ≤ ttft then some ttft else none
+  else some duration
+
+def Row.hasPrefillEndpoint (row : Row) (frontend : Bool := false) : Bool :=
+  (row.screenDuration frontend).isSome
 
 private def p90 (sample : List Nat) : Json :=
   let sorted := sample.mergeSort
@@ -467,16 +496,17 @@ private structure PrefillScreenRow where
   pendingCap : Nat
   qualifiedRead : Bool
 
-private def Row.prefillScreenRow (row : Row) (anchors : Std.HashMap StoreReference StoreAnchor) :
+private def Row.prefillScreenRow (row : Row) (anchors : Std.HashMap StoreReference StoreAnchor) (frontend : Bool) :
     Option PrefillScreenRow := do
   let timing ← row.native.bind (·.timing)
-  let done ← timing.completedNs
+  let duration ← row.screenDuration frontend
   let cap := min (timing.scheduledNs - timing.enqueuedNs) (timing.totalFor "remotePending")
   let known := row.readCeiling anchors
-  return ⟨done - timing.enqueuedNs, min cap (known.getD cap), cap, known.isSome⟩
+  return ⟨duration, min cap (known.getD cap), cap, known.isSome⟩
 
-private def prefillWindowScreen (offers : List Row) (anchors : Std.HashMap StoreReference StoreAnchor) : Json :=
-  let sample := offers.filterMap (·.prefillScreenRow anchors)
+private def prefillWindowScreen (offers : List Row) (anchors : Std.HashMap StoreReference StoreAnchor)
+    (frontend : Bool := false) : Json :=
+  let sample := offers.filterMap (·.prefillScreenRow anchors frontend)
   if sample.length != offers.length then Json.mkObj [
     ("offers", toJson offers.length), ("completeOffers", toJson sample.length),
     ("decision", toJson "inconclusive_missing_native_endpoints")]
@@ -498,10 +528,17 @@ private def prefillWindowScreen (offers : List Row) (anchors : Std.HashMap Store
       ("crossingsNeeded", toJson (rank + 1 - initial.countP (· ≤ target))),
       ("readService", evaluate (·.readCap)), ("wholePendingInterval", evaluate (·.pendingCap))]
 
-private def stockPrefillScreen (rows : List Row) : List (String × Json) :=
-  if !rows.any (·.prefillArrivalUs.isSome) then []
-  else
-    let anchors := storeAnchors rows
+private def stockPrefillScreen (rows : List Row) (profiling : Option StockProfilingWindow) : List (String × Json) :=
+  let anchors := storeAnchors rows
+  match profiling with
+  | some window =>
+    let discovery := rows.filter (fun row => row.prefillArrivalUs.any window.inOpening)
+    let heldOut := rows.filter (fun row => row.prefillArrivalUs.any window.inHeldOut)
+    [("stockFrontendTtftScreen", Json.mkObj [
+      ("fullRun", prefillWindowScreen rows anchors true),
+      ("discovery", prefillWindowScreen discovery anchors true), ("heldOut", prefillWindowScreen heldOut anchors true)])]
+  | none =>
+    if !rows.any (·.prefillArrivalUs.isSome) then [] else
     let discovery := rows.filter (fun r => r.prefillArrivalUs.any (· < 20000000))
     let heldOut := rows.filter (fun r => r.prefillArrivalUs.any (· ≥ 20000000))
     [("stockPrefillScreen", Json.mkObj [
@@ -631,7 +668,7 @@ private def timingSummary (natives : List NativeReuse) : Json :=
       t.scheduledNs - t.consideredNs - (t.spans.map TimingSpan.elapsedNs).sum))] ++
     storeTimingSummary sample ++ pendingGatesSummary sample ++ storeTransferSummary natives ++ destinationSummary natives
 
-def summarize (rows : List Row) : List (String × Json) :=
+def summarize (rows : List Row) (profiling : Option StockProfilingWindow := none) : List (String × Json) :=
   let routerZeros := rows.filter (fun row => row.routerSelectedTokens == some 0)
   let verified := rows.filter (fun row => row.native.isSome)
   let natives := rows.filterMap (·.native)
@@ -662,6 +699,6 @@ def summarize (rows : List Row) : List (String × Json) :=
      ("checkedMiss", timingSummary (natives.filter NativeReuse.zeroWithCheckedStoreMiss)),
      ("unconfirmedZero", timingSummary (natives.filter (fun native =>
        native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++
-    causalDeliverySummary rows ++ deviceStreamEvidence rows ++ stockPrefillScreen rows
+    causalDeliverySummary rows ++ deviceStreamEvidence rows ++ stockPrefillScreen rows profiling
 
 end DynamoVerification.PrefillReuseShadow
