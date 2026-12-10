@@ -2,17 +2,22 @@
 
 import argparse
 import ast
+from bisect import bisect_left
 from collections import defaultdict
 from contextlib import nullcontext
 from copy import deepcopy
+from decimal import Decimal
 import json
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
+from zipfile import ZipFile
 
 from dynosim.capture import json_bytes
 from . import audit_glm_c640 as audit
 from .check_glm_pair_witness import LEAN
+from .glm_c640_tail_coverage import crossing_window
+from .glm_phase_profile_control import NS as NS_PER_SECOND
 from .prepare_glm_c640_capture import BASELINE_SHA, read_baseline
 from .qualify_glm_c640_workspace import native_function
 from .stage_glm_prefill_trace import EXECUTOR, RESULT_SHA256, REVISION, SOURCES
@@ -198,7 +203,60 @@ def prefill_worker_advance(offers, payload, screen, lean):
     return {"decodeCapNs": ILLUSTRATIVE_DECODE_CAP_NS, "prefillCrossingsRequired": needed, "caps": sweep}
 
 
-def joint_stage_advance(offers, lean):
+def shared_prefill_windows(payload, placement, spans, measured, lean):
+    """Bound a common profiler window after the illustrative decode advance."""
+    decode_cap = placement["decodeCapNs"]
+    required = placement["prefillCrossingsRequired"]
+    if not required:
+        return []
+    results = []
+    duration = (measured[1] - measured[0]) // NS_PER_SECOND
+    for cell in placement["caps"]:
+        cap = cell["prefillCapNs"]
+        if cell["fewestWorkersForTarget"] is None:
+            continue
+        candidates = []
+        for row in payload["offers"]:
+            needed = (row["clientTtftNs"] - min(decode_cap, row["decodeBudgetNs"]) - payload["targetNs"])
+            if 0 < needed <= min(cap, row["prefillBudgetNs"]):
+                candidates.append((*spans[row["offerId"]], needed))
+        if len(candidates) != cell["bestCrossingsByWorkerCount"][-1]:
+            raise ValueError("wrong prefill candidates for the checked all-worker budget")
+        for contain in (False, True):
+            def best(seconds):
+                return crossing_window(candidates, seconds * NS_PER_SECOND, measured, contain=contain)
+
+            durations = range(1, duration + 1)
+            index = bisect_left(durations, required, key=lambda seconds: best(seconds)["offers"])
+            minimum = durations[index] if index < len(durations) else None
+            settings = {seconds for seconds in (60, 180, 240, minimum) if seconds and seconds <= duration}
+            tested = [{"durationSeconds": seconds, **best(seconds)} for seconds in sorted(settings)]
+            if minimum is not None:
+                selected = next(row for row in tested if row["durationSeconds"] == minimum)
+                start = measured[0] + selected["startRelativeToMeasuredNs"]
+                end = start + minimum * NS_PER_SECOND
+                clipped = []
+                for row in payload["offers"]:
+                    budget = 0
+                    if row["prefillBudgetNs"]:
+                        first, last = spans[row["offerId"]]
+                        if not contain or start <= first <= last <= end:
+                            budget = max(0, min(last, end) - max(first, start))
+                    clipped.append({**row, "prefillBudgetNs": budget})
+                verdict = audit.check(lean, {**payload, "offers": clipped, "prefillCapsNs": [cap],
+                                             "decodeCapsNs": [decode_cap]}, "accepted", command=CHECK_STAGES)
+                case, = verdict["details"]["screen"]["decodeCases"]
+                measured_cap, = case["prefillAfterDecode"]["caps"]
+                if (measured_cap["additionalCrossings"] != selected["offers"]
+                        or (minimum > 1 and best(minimum - 1)["offers"] >= required)):
+                    raise ValueError("Lean and the minimum common profiler window disagree")
+                selected["optimisticP90Ns"] = measured_cap["optimisticP90Ns"]
+            results.append({"prefillCapNs": cap, "requiresFullPrefillSpan": contain,
+                            "minimumWindowSeconds": minimum, "testedWindows": tested})
+    return results
+
+
+def joint_stage_advance(offers, spans, measured, lean):
     rows = []
     for offer_id, offer in offers.items():
         prompt = offer["reportedPrompt"]
@@ -231,10 +289,12 @@ def joint_stage_advance(offers, lean):
             if (combination["optimisticP90Ns"], combination["additionalCrossings"]) != (
                     projected[rank - 1], crossings - baseline_at_target - capped["additionalDecodeOnlyCrossings"]):
                 raise ValueError("Lean and the direct per-offer replay disagree on combined savings")
+    placement = prefill_worker_advance(offers, payload, screen, lean)
     return {"scope": "Optimistic direct advances in joined engine intervals with all other work fixed. "
                      "Prefill credit is limited to >=65,536-token prompts with at least half reported as cache reads. "
                      "A single Rubin interval motivates one hypothetical decode cap.", "leanVerdict": verdict,
-            "physicalPrefillWorkers": prefill_worker_advance(offers, payload, screen, lean)}
+            "physicalPrefillWorkers": placement,
+            "sharedPrefillWindows": shared_prefill_windows(payload, placement, spans, measured, lean)}
 
 
 def archive_replay(archive, lean, reference):
@@ -259,12 +319,21 @@ def archive_replay(archive, lean, reference):
     groups, spans = audit.traces(paths["trace"], outcomes, fields=fields)
     attempts = {}
     coverage, placement = audit.correlate(groups, outcomes, audit.prefill_endpoints(workers), first_token_attempts=attempts)
+    prefill_spans = {}
+    for (trace_id, _), attempt in attempts.items():
+        span, = groups[trace_id][("engine.generate", "prefill")]
+        prefill_spans[attempt["offerId"]] = (span.start, span.end)
     del groups
     if (coverage != reference["clientJoinCoverage"] or placement != reference["prefillPlacementCoverage"]
             or placement.get("joined") != coverage.get("joined") or spans != reference["traceSpanCounts"] or
             len(attempts) != coverage["joined"] or len({attempt["offerId"] for attempt in attempts.values()}) != len(attempts) or
             any(attempt["prefillSpanId"] == attempt["decodeSpanId"] for attempt in attempts.values())):
         raise ValueError("first-token replay did not preserve the original archive join")
+    with ZipFile(paths["client"]) as client:
+        window = json.loads(client.read(audit.PROFILE_WINDOW), parse_float=Decimal)
+    measured = tuple(round(window[f"benchmark_{key}_time_unix"] * NS_PER_SECOND) for key in ("start", "end"))
+    if measured[0] >= measured[1] or window["completed"] != len(outcomes):
+        raise ValueError("the measured profiling window must account for every archived offer")
     rows = [{"offerId": offer_id, "clientTtftNs": row["clientTtftNs"],
              "clientTtfoNs": row.get("clientTtfoNs"),
              "decodeIntervalNs": row["stages"]["decodeGenerateNs"] if row["stages"] is not None else None}
@@ -292,7 +361,8 @@ def archive_replay(archive, lean, reference):
             "image": reference["image"], "recipeFingerprint": reference["recipeFingerprint"], "configSha256": BASELINE_SHA,
             "archiveInputSha256": hashes, "clientRecordsByPhase": dict(phases), "traceSpanCounts": dict(spans),
             "independentlyBoundBackendAttempts": len(attempts),
-            "jointStageAdvance": {**joint_stage_advance(outcomes, lean), "prefillWorkerLogsSha256": worker_hashes},
+            "jointStageAdvance": {**joint_stage_advance(outcomes, prefill_spans, measured, lean),
+                                  "prefillWorkerLogsSha256": worker_hashes},
             "observedFields": {key: sorted(values) for key, values in fields.items()}, "leanVerdict": verdict}
 
 

@@ -314,7 +314,121 @@
         "prefillWorker2": "19e90688f24bf05b5e10fc4ae272e2881909508c1dd097d728a55147f5f7a814",
         "prefillWorker3": "1128241d00d5c7b832da62edb72aca5c3cc93c76d0b1167bbccccb80b375a406"
       },
-      "scope": "Optimistic direct advances in joined engine intervals with all other work fixed. Prefill credit is limited to >=65,536-token prompts with at least half reported as cache reads. A single Rubin interval motivates one hypothetical decode cap."
+      "scope": "Optimistic direct advances in joined engine intervals with all other work fixed. Prefill credit is limited to >=65,536-token prompts with at least half reported as cache reads. A single Rubin interval motivates one hypothetical decode cap.",
+      "sharedPrefillWindows": [
+        {
+          "minimumWindowSeconds": 2907,
+          "prefillCapNs": 1000000000,
+          "requiresFullPrefillSpan": false,
+          "testedWindows": [
+            {
+              "durationSeconds": 60,
+              "offers": 84,
+              "startRelativeToMeasuredNs": 457615336510
+            },
+            {
+              "durationSeconds": 180,
+              "offers": 190,
+              "startRelativeToMeasuredNs": 361548899322
+            },
+            {
+              "durationSeconds": 240,
+              "offers": 232,
+              "startRelativeToMeasuredNs": 361679217325
+            },
+            {
+              "durationSeconds": 2907,
+              "offers": 810,
+              "optimisticP90Ns": 8110000000,
+              "startRelativeToMeasuredNs": 286928610152
+            }
+          ]
+        },
+        {
+          "minimumWindowSeconds": 2923,
+          "prefillCapNs": 1000000000,
+          "requiresFullPrefillSpan": true,
+          "testedWindows": [
+            {
+              "durationSeconds": 60,
+              "offers": 76,
+              "startRelativeToMeasuredNs": 475174647160
+            },
+            {
+              "durationSeconds": 180,
+              "offers": 183,
+              "startRelativeToMeasuredNs": 357624311009
+            },
+            {
+              "durationSeconds": 240,
+              "offers": 227,
+              "startRelativeToMeasuredNs": 360489401816
+            },
+            {
+              "durationSeconds": 2923,
+              "offers": 810,
+              "optimisticP90Ns": 8109984156,
+              "startRelativeToMeasuredNs": 278866092950
+            }
+          ]
+        },
+        {
+          "minimumWindowSeconds": 1017,
+          "prefillCapNs": 2000000000,
+          "requiresFullPrefillSpan": false,
+          "testedWindows": [
+            {
+              "durationSeconds": 60,
+              "offers": 125,
+              "startRelativeToMeasuredNs": 457773502277
+            },
+            {
+              "durationSeconds": 180,
+              "offers": 315,
+              "startRelativeToMeasuredNs": 362121078034
+            },
+            {
+              "durationSeconds": 240,
+              "offers": 402,
+              "startRelativeToMeasuredNs": 361679217325
+            },
+            {
+              "durationSeconds": 1017,
+              "offers": 810,
+              "optimisticP90Ns": 8110000000,
+              "startRelativeToMeasuredNs": 287634284010
+            }
+          ]
+        },
+        {
+          "minimumWindowSeconds": 1033,
+          "prefillCapNs": 2000000000,
+          "requiresFullPrefillSpan": true,
+          "testedWindows": [
+            {
+              "durationSeconds": 60,
+              "offers": 113,
+              "startRelativeToMeasuredNs": 467491207148
+            },
+            {
+              "durationSeconds": 180,
+              "offers": 305,
+              "startRelativeToMeasuredNs": 357624311009
+            },
+            {
+              "durationSeconds": 240,
+              "offers": 395,
+              "startRelativeToMeasuredNs": 361159542902
+            },
+            {
+              "durationSeconds": 1033,
+              "offers": 810,
+              "optimisticP90Ns": 8106895010,
+              "startRelativeToMeasuredNs": 299387507264
+            }
+          ]
+        }
+      ]
     },
     "leanVerdict": {
       "details": {

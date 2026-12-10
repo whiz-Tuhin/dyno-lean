@@ -1417,6 +1417,19 @@ def snapshot(state: Path) -> dict:
                                                    f"of {placement['prefillCrossingsRequired']:,} remaining crossings"),
                                         "state": "CHECKED", "collection": "Optimistic replay with physical worker binding",
                                         **recorded_receipt(origin_receipt)})
+            joint_receipt = origin["archive"]["jointStageAdvance"]
+            windows = [case for case in joint_receipt.get("sharedPrefillWindows", ()) if case["requiresFullPrefillSpan"]]
+            if windows:
+                first = windows[0]
+                short = next((case for case in first["testedWindows"] if case["durationSeconds"] == 60), None)
+                minimum = first["minimumWindowSeconds"]
+                if short is not None and minimum is not None:
+                    hardware_checks.append({"title": "GLM-5.3 shared GPU profile coverage",
+                                            "status": (f"Best 60 s profile covers {short['offers']:,} of "
+                                                       f"{placement['prefillCrossingsRequired']:,} remaining crossings · "
+                                                       f"{minimum:,} s minimum at a {first['prefillCapNs'] / 1e9:g} s prefill cap"),
+                                            "state": "CHECKED", "collection": "Optimistic replay with a common window on all four workers",
+                                            **recorded_receipt(origin_receipt)})
         first_token_tap = "glm-c640-first-token-tap-qualification.json"
         tap = read(campaign_dashboard.RESULTS / first_token_tap).get("firstTokenTapFixture", {})
         if tap.get("stockChunksPreserved") is True and tap.get("differentClockRejected") is True:

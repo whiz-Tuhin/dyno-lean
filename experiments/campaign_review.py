@@ -946,6 +946,12 @@ def receipt_summary(path: Path) -> dict:
                           for case in screen["decodeCases"]]}
             if placement := joint.get("physicalPrefillWorkers"):
                 summary["archiveJointStageScreen"]["physicalPrefillWorkers"] = placement
+            if windows := joint.get("sharedPrefillWindows"):
+                summary["archiveJointStageScreen"]["sharedPrefillWindows"] = [
+                    {"prefillCapNs": case["prefillCapNs"], "completeSpan": case["requiresFullPrefillSpan"],
+                     "minimumWindowSeconds": case["minimumWindowSeconds"],
+                     "optimisticCrossingsAt60Seconds": next((item["offers"] for item in case["testedWindows"]
+                                                            if item["durationSeconds"] == 60), None)} for case in windows]
     if record.get("firstTokenTracePhase") == "host-trace":
         summary.update(firstTokenTapFixture=record["firstTokenTapFixture"],
                        firstTokenOverlayManifestSha256=record["firstTokenOverlayManifestSha256"])
