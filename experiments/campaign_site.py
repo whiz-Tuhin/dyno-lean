@@ -1520,7 +1520,8 @@ def snapshot(state: Path) -> dict:
                                collection, "Pinned SRT staged and login renderer checked · validating ARM64 launcher")
             hardware_checks.append({"title": "Rubin AgentX SRT runtime", "status": description,
                                     "collection": collection, "cluster": "Rhea", **runtime,
-                                    **recorded_receipt("glm-rubin-srt-runtime-staging.json")})
+                                    **(recorded_receipt(f"glm-rubin-srt-runtime-{runtime['jobId']}.json")
+                                       or recorded_receipt("glm-rubin-srt-runtime-staging.json"))})
         if dependencies := cluster_job(state, f"{GLM_RUBIN_RELEASE_DEPENDENCIES}.json"):
             collection = read(state / f"{GLM_RUBIN_RELEASE_DEPENDENCIES}.json").get("collection", "pending")
             description = {
@@ -1853,6 +1854,18 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**batch, "title": "Rhea GLM idle intake batching", "collection": tracker["collection"],
                                 "status": label, **recorded_receipt(f"{GLM_RUBIN_IDLE_BATCH}-{job_id}.json")})
     hardware_checks.extend(glm_rubin_handoff_rows(state))
+    padding_headroom_name = "glm-rubin-padding-headroom-280256.json"
+    padding_headroom = read(campaign_dashboard.RESULTS / padding_headroom_name)
+    if padding_headroom.get("status") == "checked_archive":
+        bursts = padding_headroom["bursts"]
+        gaps = [row["remainingGapToObservedNs"] / 1e6 for row in bursts]
+        followers = [offer for row in bursts for offer in row["offers"] if not offer["stockFirstPost"]]
+        overlapping = sum(offer["stock"]["overlapWithRealWorkForwardNs"] > 0 for offer in followers)
+        hardware_checks.append({"title": "Rubin GLM padding skip and deferred receives", "state": "CHECKED",
+                                "collection": "Native archive replay",
+                                "status": (f"{overlapping}/{len(followers)} stock follower waits overlapped useful forwards · "
+                                           f"direct pad deletion left {min(gaps):.1f}–{max(gaps):.1f} ms of the observed p90 change"),
+                                **recorded_receipt(padding_headroom_name)})
     dep16_name = "glm-rubin-dep16-padding-qualification.json"
     dep16 = read(campaign_dashboard.RESULTS / dep16_name)
     if dep16.get("leanVerdict", {}).get("status") == "accepted":

@@ -38,7 +38,10 @@ def checked_intake_windows(events, capture, checked_blocks):
 
 
 def padding_witness(events, capture, checked_blocks):
-    offers, run_start, last_import = checked_intake_windows(events, capture, checked_blocks)
+    return forward_witness(events, *checked_intake_windows(events, capture, checked_blocks))
+
+
+def forward_witness(events, offers, run_start, last_import):
     clock, = {offer["clock"] for offer in offers}
     first = min(offer["receivedNs"] for offer in offers)
     last = max(offer["activatedNs"] for offer in offers)

@@ -1,0 +1,10 @@
+{
+  "kind": "glm-rubin-srt-arm64-runtime",
+  "slurmJobId": "280553",
+  "architecture": "aarch64",
+  "sourceRevision": "d02c43a305981443ec612fe968b1693bb831d05d",
+  "runtimeArchiveSha256": "6b435909934ee1de712ab87b0b6304d83733a435e03465adf3e200df47c7dea8",
+  "dependencyLockSha256": "3b64264f771042900f9b563e64529e7e3578e6d83d88aa584fe0ca473e27cce1",
+  "pythonVersion": "3.12.16",
+  "logSha256": "47a8027239e752ca4e08ba71cac26a28c20998784570147c8030f13590da6d20"
+}

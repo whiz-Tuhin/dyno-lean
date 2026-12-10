@@ -1,0 +1,450 @@
+{
+  "bursts": [
+    {
+      "block": 1,
+      "directDeletionP90Ns": 420810399,
+      "leanScreen": {
+        "additionalCrossingsRequired": 4,
+        "allOffers": {
+          "caps": [
+            {
+              "additionalCrossings": 1,
+              "capNs": 79072960,
+              "optimisticP90Ns": 420810399
+            }
+          ],
+          "maximumAdditionalCrossings": 4,
+          "minimumCapForTargetNs": 160606713
+        },
+        "baselineAtOrBelowTarget": 0,
+        "baselineP90Ns": 499883359,
+        "joinedLongCacheRichCohort": {
+          "caps": [
+            {
+              "additionalCrossings": 1,
+              "capNs": 79072960,
+              "optimisticP90Ns": 420810399
+            }
+          ],
+          "maximumAdditionalCrossings": 1,
+          "minimumCapForTargetNs": null
+        },
+        "offers": 4,
+        "selectedCommonCaptureWindow": {
+          "caps": [
+            {
+              "additionalCrossings": 1,
+              "capNs": 79072960,
+              "optimisticP90Ns": 420810399
+            }
+          ],
+          "maximumAdditionalCrossings": 1,
+          "minimumCapForTargetNs": null
+        },
+        "targetNs": 339276646
+      },
+      "observedSkipP90Ns": 339276646,
+      "offers": [
+        {
+          "skip": {
+            "admissionToReleaseNs": 88039,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b1-p0",
+          "skipTtftNs": 258045037,
+          "stock": {
+            "admissionToReleaseNs": 86143915,
+            "overlapWithRealWorkForwardNs": 85442156
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b1-p0",
+          "stockTtftNs": 499883359
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 319078,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b1-p1",
+          "skipTtftNs": 339276646,
+          "stock": {
+            "admissionToReleaseNs": 86134555,
+            "overlapWithRealWorkForwardNs": 85620464
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b1-p1",
+          "stockTtftNs": 499764903
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 56724,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b1-p2",
+          "skipTtftNs": 339107395,
+          "stock": {
+            "admissionToReleaseNs": 85833781,
+            "overlapWithRealWorkForwardNs": 85268820
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b1-p2",
+          "stockTtftNs": 499452816
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 109975,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b1-p3",
+          "skipTtftNs": 339084320,
+          "stock": {
+            "admissionToReleaseNs": 81057,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "stockFirstPost": true,
+          "stockOfferId": "glm-load-280256-stock-b1-p3",
+          "stockTtftNs": 339755985
+        }
+      ],
+      "remainingGapToObservedNs": 81533753,
+      "removedAllPaddingVoteToEndNs": 79072960,
+      "stockP90Ns": 499883359
+    },
+    {
+      "block": 2,
+      "directDeletionP90Ns": 415142888,
+      "leanScreen": {
+        "additionalCrossingsRequired": 3,
+        "allOffers": {
+          "caps": [
+            {
+              "additionalCrossings": 2,
+              "capNs": 80134827,
+              "optimisticP90Ns": 415142888
+            }
+          ],
+          "maximumAdditionalCrossings": 3,
+          "minimumCapForTargetNs": 154450750
+        },
+        "baselineAtOrBelowTarget": 1,
+        "baselineP90Ns": 495277715,
+        "joinedLongCacheRichCohort": {
+          "caps": [
+            {
+              "additionalCrossings": 2,
+              "capNs": 80134827,
+              "optimisticP90Ns": 415142888
+            }
+          ],
+          "maximumAdditionalCrossings": 2,
+          "minimumCapForTargetNs": null
+        },
+        "offers": 4,
+        "selectedCommonCaptureWindow": {
+          "caps": [
+            {
+              "additionalCrossings": 2,
+              "capNs": 80134827,
+              "optimisticP90Ns": 415142888
+            }
+          ],
+          "maximumAdditionalCrossings": 2,
+          "minimumCapForTargetNs": null
+        },
+        "targetNs": 340826965
+      },
+      "observedSkipP90Ns": 340826965,
+      "offers": [
+        {
+          "skip": {
+            "admissionToReleaseNs": 81132,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b2-p0",
+          "skipTtftNs": 259616902,
+          "stock": {
+            "admissionToReleaseNs": 79499410,
+            "overlapWithRealWorkForwardNs": 78820438
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b2-p0",
+          "stockTtftNs": 495277715
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 299662,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b2-p1",
+          "skipTtftNs": 340672528,
+          "stock": {
+            "admissionToReleaseNs": 78407220,
+            "overlapWithRealWorkForwardNs": 77883000
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b2-p1",
+          "stockTtftNs": 415669525
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 53835,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b2-p2",
+          "skipTtftNs": 340826965,
+          "stock": {
+            "admissionToReleaseNs": 78081540,
+            "overlapWithRealWorkForwardNs": 77506708
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b2-p2",
+          "stockTtftNs": 415595293
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 99704,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b2-p3",
+          "skipTtftNs": 340702696,
+          "stock": {
+            "admissionToReleaseNs": 75871,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "stockFirstPost": true,
+          "stockOfferId": "glm-load-280256-stock-b2-p3",
+          "stockTtftNs": 334850273
+        }
+      ],
+      "remainingGapToObservedNs": 74315923,
+      "removedAllPaddingVoteToEndNs": 80134827,
+      "stockP90Ns": 495277715
+    },
+    {
+      "block": 4,
+      "directDeletionP90Ns": 421411910,
+      "leanScreen": {
+        "additionalCrossingsRequired": 4,
+        "allOffers": {
+          "caps": [
+            {
+              "additionalCrossings": 1,
+              "capNs": 80748483,
+              "optimisticP90Ns": 421411910
+            }
+          ],
+          "maximumAdditionalCrossings": 4,
+          "minimumCapForTargetNs": 160991460
+        },
+        "baselineAtOrBelowTarget": 0,
+        "baselineP90Ns": 502160393,
+        "joinedLongCacheRichCohort": {
+          "caps": [
+            {
+              "additionalCrossings": 1,
+              "capNs": 80748483,
+              "optimisticP90Ns": 421411910
+            }
+          ],
+          "maximumAdditionalCrossings": 1,
+          "minimumCapForTargetNs": null
+        },
+        "offers": 4,
+        "selectedCommonCaptureWindow": {
+          "caps": [
+            {
+              "additionalCrossings": 1,
+              "capNs": 80748483,
+              "optimisticP90Ns": 421411910
+            }
+          ],
+          "maximumAdditionalCrossings": 1,
+          "minimumCapForTargetNs": null
+        },
+        "targetNs": 341168933
+      },
+      "observedSkipP90Ns": 341168933,
+      "offers": [
+        {
+          "skip": {
+            "admissionToReleaseNs": 273410,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b4-p0",
+          "skipTtftNs": 341168933,
+          "stock": {
+            "admissionToReleaseNs": 78739272,
+            "overlapWithRealWorkForwardNs": 78000187
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b4-p0",
+          "stockTtftNs": 422644046
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 71390,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b4-p1",
+          "skipTtftNs": 260114354,
+          "stock": {
+            "admissionToReleaseNs": 76714,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "stockFirstPost": true,
+          "stockOfferId": "glm-load-280256-stock-b4-p1",
+          "stockTtftNs": 343454685
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 57807,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b4-p2",
+          "skipTtftNs": 341017468,
+          "stock": {
+            "admissionToReleaseNs": 80694872,
+            "overlapWithRealWorkForwardNs": 79953602
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b4-p2",
+          "stockTtftNs": 502160393
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 99085,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b4-p3",
+          "skipTtftNs": 340993589,
+          "stock": {
+            "admissionToReleaseNs": 78423379,
+            "overlapWithRealWorkForwardNs": 77631247
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b4-p3",
+          "stockTtftNs": 422853947
+        }
+      ],
+      "remainingGapToObservedNs": 80242977,
+      "removedAllPaddingVoteToEndNs": 80748483,
+      "stockP90Ns": 502160393
+    },
+    {
+      "block": 7,
+      "directDeletionP90Ns": 413783802,
+      "leanScreen": {
+        "additionalCrossingsRequired": 3,
+        "allOffers": {
+          "caps": [
+            {
+              "additionalCrossings": 0,
+              "capNs": 79517097,
+              "optimisticP90Ns": 413783802
+            }
+          ],
+          "maximumAdditionalCrossings": 3,
+          "minimumCapForTargetNs": 152064703
+        },
+        "baselineAtOrBelowTarget": 1,
+        "baselineP90Ns": 493300899,
+        "joinedLongCacheRichCohort": {
+          "caps": [
+            {
+              "additionalCrossings": 0,
+              "capNs": 79517097,
+              "optimisticP90Ns": 413783802
+            }
+          ],
+          "maximumAdditionalCrossings": 0,
+          "minimumCapForTargetNs": null
+        },
+        "offers": 4,
+        "selectedCommonCaptureWindow": {
+          "caps": [
+            {
+              "additionalCrossings": 0,
+              "capNs": 79517097,
+              "optimisticP90Ns": 413783802
+            }
+          ],
+          "maximumAdditionalCrossings": 0,
+          "minimumCapForTargetNs": null
+        },
+        "targetNs": 341236196
+      },
+      "observedSkipP90Ns": 341236196,
+      "offers": [
+        {
+          "skip": {
+            "admissionToReleaseNs": 300189,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b7-p0",
+          "skipTtftNs": 341236196,
+          "stock": {
+            "admissionToReleaseNs": 78300915,
+            "overlapWithRealWorkForwardNs": 77822511
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b7-p0",
+          "stockTtftNs": 493117184
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 54797,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b7-p1",
+          "skipTtftNs": 340183811,
+          "stock": {
+            "admissionToReleaseNs": 74686,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "stockFirstPost": true,
+          "stockOfferId": "glm-load-280256-stock-b7-p1",
+          "stockTtftNs": 333904367
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 73687,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b7-p2",
+          "skipTtftNs": 259948593,
+          "stock": {
+            "admissionToReleaseNs": 78277081,
+            "overlapWithRealWorkForwardNs": 77614795
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b7-p2",
+          "stockTtftNs": 493300899
+        },
+        {
+          "skip": {
+            "admissionToReleaseNs": 103556,
+            "overlapWithRealWorkForwardNs": 0
+          },
+          "skipOfferId": "glm-load-280256-skip-b7-p3",
+          "skipTtftNs": 340124115,
+          "stock": {
+            "admissionToReleaseNs": 77995383,
+            "overlapWithRealWorkForwardNs": 77465330
+          },
+          "stockFirstPost": false,
+          "stockOfferId": "glm-load-280256-stock-b7-p3",
+          "stockTtftNs": 492964719
+        }
+      ],
+      "remainingGapToObservedNs": 72547606,
+      "removedAllPaddingVoteToEndNs": 79517097,
+      "stockP90Ns": 493300899
+    }
+  ],
+  "kind": "glm-rubin-padding-headroom",
+  "schemaVersion": 1,
+  "scope": "Paired burst timing on two decode ranks, with only observed padding vote-to-end intervals removed in the replay",
+  "slurmJobId": "280256",
+  "sourceReceiptSha256": "073e94f2b40eff5c7c3eecf8196b7c91ef01c11b9847ba31e5813e4c83753f3f",
+  "status": "checked_archive"
+}
