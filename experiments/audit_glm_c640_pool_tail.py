@@ -112,7 +112,7 @@ def screen(outcomes, intervals, reports, measured, cutoff_ms, lean):
             'windowCoverage': dict(totals), 'workers': stats, **results}
 
 
-def qualify(archive, lean):
+def read_prefill_archive(archive):
     reference = json.loads(REFERENCE.read_bytes())
     extracted = archive / 'extracted'
     client, trace = archive / 'client.zip', extracted / 'otel/traces.jsonl'
@@ -143,6 +143,11 @@ def qualify(archive, lean):
         if offer in intervals or span.span_id != attempt['prefillSpanId']:
             raise ValueError('the prefill window lacks a unique winning request')
         intervals[offer] = worker, span.start, span.end
+    return reference, logs, raw, measured, outcomes, intervals
+
+
+def qualify(archive, lean):
+    reference, logs, raw, measured, outcomes, intervals = read_prefill_archive(archive)
     reports = {worker: pool_log_windows(path) for worker, path in logs.items()}
     return {'schemaVersion': 1, 'kind': 'glm-c640-pool-read-tail-screen', 'archivedSlurmJobId': reference['slurmJobId'],
             'measurementScope': 'Real archived rank-window counters and client offers, with optimistic direct prefill replay',

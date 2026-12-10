@@ -1,0 +1,289 @@
+{
+  "archivedSlurmJobId": "48819",
+  "kind": "glm-c640-pool-control-screen",
+  "logClockPaddingNs": 1000000000,
+  "measurementScope": "Archived executor-rank timers and client offers with optimistic direct prefill replay",
+  "profiledOffers": 92272,
+  "rawInputSha256": {
+    "client": "c3712b0a147f2ff920230312b554c73668b3898594c5207b280a6bd7c194b408",
+    "prefillWorker0": "27bdbd2003f5fc25399d182d63bfc45eb8528b4c97b0d3aa1cadad96475a3047",
+    "prefillWorker1": "4f18de6607856de191f800dd8d000ed80c0cb4ad420388ca1812b6e10b3d6a59",
+    "prefillWorker2": "19e90688f24bf05b5e10fc4ae272e2881909508c1dd097d728a55147f5f7a814",
+    "prefillWorker3": "1128241d00d5c7b832da62edb72aca5c3cc93c76d0b1167bbccccb80b375a406",
+    "trace": "9c1a08e3896df8b6a500d809037c45568a2db3fadc16b2a9fbb58a01752852d6"
+  },
+  "schemaVersion": 1,
+  "screens": [
+    {
+      "fullTimerCapNs": 178850080084,
+      "leanInputSha256": "232af058edc9ec7de2c75f99d4452e5d9db118a66c9a8d5204925defa2bd3484",
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 916,
+            "baselineP90Ns": 8816054768,
+            "decodeCases": [
+              {
+                "additionalDecodeOnlyCrossings": 0,
+                "decodeCapNs": 0,
+                "decodeOnlyP90Ns": 8816054768,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 111,
+                      "capNs": 84100000,
+                      "optimisticP90Ns": 8731954768
+                    },
+                    {
+                      "additionalCrossings": 336,
+                      "capNs": 250000000,
+                      "optimisticP90Ns": 8566054768
+                    },
+                    {
+                      "additionalCrossings": 660,
+                      "capNs": 500000000,
+                      "optimisticP90Ns": 8323475294
+                    },
+                    {
+                      "additionalCrossings": 1050,
+                      "capNs": 1000000000,
+                      "optimisticP90Ns": 8007300764
+                    },
+                    {
+                      "additionalCrossings": 1285,
+                      "capNs": 2000000000,
+                      "optimisticP90Ns": 7822894218
+                    },
+                    {
+                      "additionalCrossings": 1364,
+                      "capNs": 178850080084,
+                      "optimisticP90Ns": 7756716841
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 1364,
+                  "minimumCapForTargetNs": 787521957
+                },
+                "remainingCrossingsRequired": 916
+              }
+            ],
+            "decodeEligibleOffers": 0,
+            "offers": 92272,
+            "prefillEligibleOffers": 92272,
+            "targetNs": 8110000000
+          }
+        },
+        "reason": "serving_stage_advance_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "logCoveredOffers": 92178,
+      "maxOneCallNs": 84100000,
+      "timer": "poll_orders",
+      "uncoveredOffersGrantedFullPrefill": 94,
+      "workers": {
+        "prefillWorker0": {
+          "calls": 28538,
+          "elapsedRankNs": 111161900000,
+          "maxOneCallNs": 84100000
+        },
+        "prefillWorker1": {
+          "calls": 30892,
+          "elapsedRankNs": 107781800000,
+          "maxOneCallNs": 49400000
+        },
+        "prefillWorker2": {
+          "calls": 31916,
+          "elapsedRankNs": 79878100000,
+          "maxOneCallNs": 27900000
+        },
+        "prefillWorker3": {
+          "calls": 26384,
+          "elapsedRankNs": 86907500000,
+          "maxOneCallNs": 28500000
+        }
+      }
+    },
+    {
+      "fullTimerCapNs": 178850080084,
+      "leanInputSha256": "502eae968c0ca820dfab5cf47b2b1e661fbe29832e44deb8f3c5481c93fcc111",
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 916,
+            "baselineP90Ns": 8816054768,
+            "decodeCases": [
+              {
+                "additionalDecodeOnlyCrossings": 0,
+                "decodeCapNs": 0,
+                "decodeOnlyP90Ns": 8816054768,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 227,
+                      "capNs": 164200000,
+                      "optimisticP90Ns": 8652821426
+                    },
+                    {
+                      "additionalCrossings": 331,
+                      "capNs": 250000000,
+                      "optimisticP90Ns": 8567467313
+                    },
+                    {
+                      "additionalCrossings": 467,
+                      "capNs": 500000000,
+                      "optimisticP90Ns": 8471506546
+                    },
+                    {
+                      "additionalCrossings": 486,
+                      "capNs": 1000000000,
+                      "optimisticP90Ns": 8455826793
+                    },
+                    {
+                      "additionalCrossings": 487,
+                      "capNs": 2000000000,
+                      "optimisticP90Ns": 8455393132
+                    },
+                    {
+                      "additionalCrossings": 561,
+                      "capNs": 178850080084,
+                      "optimisticP90Ns": 8394453325
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 561,
+                  "minimumCapForTargetNs": null
+                },
+                "remainingCrossingsRequired": 916
+              }
+            ],
+            "decodeEligibleOffers": 0,
+            "offers": 92272,
+            "prefillEligibleOffers": 92272,
+            "targetNs": 8110000000
+          }
+        },
+        "reason": "serving_stage_advance_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "logCoveredOffers": 92178,
+      "maxOneCallNs": 164200000,
+      "timer": "poll_reports",
+      "uncoveredOffersGrantedFullPrefill": 94,
+      "workers": {
+        "prefillWorker0": {
+          "calls": 28538,
+          "elapsedRankNs": 34903700000,
+          "maxOneCallNs": 10600000
+        },
+        "prefillWorker1": {
+          "calls": 30892,
+          "elapsedRankNs": 34847600000,
+          "maxOneCallNs": 164200000
+        },
+        "prefillWorker2": {
+          "calls": 31916,
+          "elapsedRankNs": 33006600000,
+          "maxOneCallNs": 80100000
+        },
+        "prefillWorker3": {
+          "calls": 26384,
+          "elapsedRankNs": 34861600000,
+          "maxOneCallNs": 62800000
+        }
+      }
+    },
+    {
+      "fullTimerCapNs": 178850080084,
+      "leanInputSha256": "90c3239d4de8a278534abb865fa7d9886f4612b3f1937ffb879c6f901ea72525",
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 916,
+            "baselineP90Ns": 8816054768,
+            "decodeCases": [
+              {
+                "additionalDecodeOnlyCrossings": 0,
+                "decodeCapNs": 0,
+                "decodeOnlyP90Ns": 8816054768,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 71,
+                      "capNs": 50600000,
+                      "optimisticP90Ns": 8765454768
+                    },
+                    {
+                      "additionalCrossings": 336,
+                      "capNs": 250000000,
+                      "optimisticP90Ns": 8566054768
+                    },
+                    {
+                      "additionalCrossings": 658,
+                      "capNs": 500000000,
+                      "optimisticP90Ns": 8320841475
+                    },
+                    {
+                      "additionalCrossings": 1026,
+                      "capNs": 1000000000,
+                      "optimisticP90Ns": 8034391853
+                    },
+                    {
+                      "additionalCrossings": 1208,
+                      "capNs": 2000000000,
+                      "optimisticP90Ns": 7888103110
+                    },
+                    {
+                      "additionalCrossings": 1282,
+                      "capNs": 178850080084,
+                      "optimisticP90Ns": 7827340512
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 1282,
+                  "minimumCapForTargetNs": 812355853
+                },
+                "remainingCrossingsRequired": 916
+              }
+            ],
+            "decodeEligibleOffers": 0,
+            "offers": 92272,
+            "prefillEligibleOffers": 92272,
+            "targetNs": 8110000000
+          }
+        },
+        "reason": "serving_stage_advance_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "logCoveredOffers": 92178,
+      "maxOneCallNs": 50600000,
+      "timer": "release",
+      "uncoveredOffersGrantedFullPrefill": 94,
+      "workers": {
+        "prefillWorker0": {
+          "calls": 38426,
+          "elapsedRankNs": 104881600000,
+          "maxOneCallNs": 50600000
+        },
+        "prefillWorker1": {
+          "calls": 38069,
+          "elapsedRankNs": 101138400000,
+          "maxOneCallNs": 47700000
+        },
+        "prefillWorker2": {
+          "calls": 43351,
+          "elapsedRankNs": 70587600000,
+          "maxOneCallNs": 22400000
+        },
+        "prefillWorker3": {
+          "calls": 34905,
+          "elapsedRankNs": 76202000000,
+          "maxOneCallNs": 22400000
+        }
+      }
+    }
+  ],
+  "targetNs": 8110000000
+}

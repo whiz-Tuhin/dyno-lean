@@ -2012,6 +2012,18 @@ def snapshot(state: Path) -> dict:
                                            f"{longest / 1e9:.2f} s largest recorded read · "
                                            f"{screen['additionalCrossingsRequired']:,} needed"),
                                 **recorded_receipt(pool_tail_name)})
+    pool_control_name = "glm-c640-pool-control-screen.json"
+    pool_control = read(campaign_dashboard.RESULTS / pool_control_name)
+    reports = next((row for row in pool_control.get("screens", []) if row["timer"] == "poll_reports"), None)
+    if reports and reports.get("leanVerdict", {}).get("status") == "accepted":
+        screen = reports["leanVerdict"]["details"]["screen"]
+        maximum = screen["decodeCases"][0]["prefillAfterDecode"]["maximumAdditionalCrossings"]
+        hardware_checks.append({"title": "GLM c640 pool executor timers", "state": "CHECKED",
+                                "collection": "Archived GB300 counters and Lean counterfactual",
+                                "status": (f"Eliminating observed report draining credits at most {maximum:,} of "
+                                           f"{screen['additionalCrossingsRequired']:,} crossings · "
+                                           "order handling and release need repeated exposed waits"),
+                                **recorded_receipt(pool_control_name)})
     host_scale_receipt = "glm-prefill-host-scale-qualification.json"
     host_scale = read(campaign_dashboard.RESULTS / host_scale_receipt)
     if host_scale.get("fullLeanReplay", {}).get("reason") == "serving_trace_tail_checked":
