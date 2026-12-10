@@ -2012,10 +2012,22 @@ def snapshot(state: Path) -> dict:
                             == "incomplete_observations_can_change_target_decision"
                             and partial.get("withInsufficientProducerWait", {}).get("coverageDecision")
                             == "optimistic_selective_release_misses_target")
+        groups = rank_timing.get("clockGroupEvidence", {})
+        verified_groups = (rank_timing["fixture"].get("sameClockTimestampsPreserved")
+                           and groups.get("latePeerOnSameClock", {}).get("coverageDecision")
+                           == "optimistic_selective_release_misses_target"
+                           and groups.get("peerOnIndependentClock", {}).get("coverageDecision")
+                           == "incomplete_observations_can_change_target_decision"
+                           and groups.get("earlyPeerOnSameClock", {}).get("coverageDecision")
+                           == "covered_free_release_reaches_target")
+        status = "Requires all 32 rank timings for the modeled advance"
+        if verified_ceiling:
+            status = "All 32 timings required for the modeled advance · producer wait caps the optimistic gain"
+        if verified_groups:
+            status = "Shared-clock rank order tightens the bound · independent clocks retain uncertainty"
         hardware_checks.append({"title": "GLM c640 slowest-rank gather check", "state": "CHECKED",
                                 "collection": "CPU fixtures and offline recipes · GPU run awaiting submission",
-                                "status": ("All 32 timings required for the modeled advance · producer wait caps the optimistic gain"
-                                           if verified_ceiling else "Requires all 32 rank timings for the modeled advance"),
+                                "status": status,
                                 **recorded_receipt(rank_timing_name)})
     rank_scale_name = "glm-c640-rank-tape-scale.json"
     rank_scale = read(campaign_dashboard.RESULTS / rank_scale_name)

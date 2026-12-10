@@ -26,7 +26,7 @@ STRIDE = int(os.environ.get("DYNO_LEAN_GLM_PREFILL_STRIDE", "8")) if ENABLED els
 FIRST_TOKEN_STRIDE = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE", "8")) if FIRST_TOKEN else 8
 RESPONSE_GATHER = FIRST_TOKEN and os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_RESPONSE_GATHER") == "1"
 RANK_TIMING_DIRECTORY = os.environ.get("DYNO_LEAN_GLM_RANK_TIMING_DIR") if RESPONSE_GATHER else None
-RANK_TIMING_ROW = Struct("<QQQ")
+RANK_TIMING_ROW = Struct("<QQQQ")
 RECEIVE_STAGES = FIRST_TOKEN and os.environ.get("DYNO_LEAN_GLM_RECEIVE_STAGES") == "1"
 RECEIVE_POLL_BRACKETS = RECEIVE_STAGES and os.environ.get("DYNO_LEAN_GLM_RECEIVE_POLL_BRACKETS") == "1"
 HANDOFF_PHASES = RECEIVE_STAGES and os.environ.get("DYNO_LEAN_GLM_HANDOFF_PHASES") == "1"
@@ -220,8 +220,8 @@ def rank_gather_wait(executor, ordinal, start):
             tape = (directory / filename).open("xb", buffering=65_536)
             executor._dyno_rank_tape = tape
             atexit.register(tape.close)
-            emit("firstTokenRankTimingTape", rank=rank, filename=filename)
-        tape.write(RANK_TIMING_ROW.pack(ordinal, mark[0], start - mark[1]))
+            emit("firstTokenRankTimingTape", rank=rank, filename=filename, format=2, clock=FIRST_TOKEN_CLOCK)
+        tape.write(RANK_TIMING_ROW.pack(ordinal, mark[0], mark[1], start))
     except OSError:
         executor._dyno_rank_tape = False
         emit("firstTokenRankTimingLost", rank=int(executor.dist.rank))

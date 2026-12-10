@@ -140,6 +140,12 @@ structure FirstTokenGatherOwner where
   contributors : List Nat
   deriving FromJson
 
+structure FirstTokenRankStamp where
+  clock : String
+  mergedNs : Nat
+  startNs : Nat
+  deriving FromJson
+
 structure FirstTokenResponseGather where
   preparedNs : Nat
   startNs : Nat
@@ -152,6 +158,7 @@ structure FirstTokenResponseGather where
   uniqueOwner : Option FirstTokenGatherOwner := none
   rankWaitNs : Option (List Nat) := none
   observedRankWaitNs : Option (List (Option Nat)) := none
+  rankGatherStamps : Option (List FirstTokenRankStamp) := none
   deriving FromJson
 
 def FirstTokenResponseGather.valid (row : FirstTokenResponseGather) (imported result : Nat) : Bool :=
@@ -166,6 +173,11 @@ def FirstTokenResponseGather.valid (row : FirstTokenResponseGather) (imported re
       waits.length == 32 && waits.any (·.isSome) && waits.any (·.isNone) &&
       (row.transferQueue.bind (·.mergedNs)).any (fun merged =>
         (waits[row.rank]?.join).all (· == row.startNs - merged))) &&
+    row.rankGatherStamps.all (fun stamps => stamps.length == 32 && row.rankWaitNs.any (fun waits =>
+      (stamps.zip waits).all (fun (stamp, wait) => !stamp.clock.isEmpty && 0 < stamp.mergedNs &&
+        stamp.mergedNs ≤ stamp.startNs && stamp.startNs - stamp.mergedNs == wait)) &&
+      (stamps[row.rank]?).any (fun stamp => stamp.startNs == row.startNs &&
+        (row.transferQueue.bind (·.mergedNs)) == some stamp.mergedNs)) &&
     row.transferQueue.all (fun q => row.preparedNs ≤ q.queuedNs && q.queuedNs ≤ row.startNs &&
       q.mergedNs.all (fun merged => row.mode == "tp-gather" && q.queuedNs ≤ merged && merged ≤ row.startNs) &&
       (q.selectiveEligible.isNone || q.mergedNs.isSome))
@@ -202,7 +214,8 @@ def FirstTokenChain.valid (row : FirstTokenChain) : Bool :=
     row.decodeImportNs ≤ row.engineResultNs && row.engineResultNs ≤ row.rpcYieldNs &&
     row.receiveStages.all (·.valid row.decodeReceiveNs row.decodeImportNs) &&
     row.formatter.all (·.valid row.engineResultNs row.rpcYieldNs) &&
-    row.responseGather.all (·.valid row.decodeImportNs row.engineResultNs)
+    row.responseGather.all (fun gather => gather.valid row.decodeImportNs row.engineResultNs &&
+      gather.rankGatherStamps.all (fun stamps => stamps[gather.rank]?.any (·.clock == row.decodeClock)))
 
 theorem splitReceiveStages {received posted localReady published picked imported : Nat}
     (a : received ≤ posted) (b : posted ≤ localReady) (c : localReady ≤ published)
@@ -860,6 +873,11 @@ theorem rankArrivalShift {earlyA earlyB stockA stockB slack : Nat}
     (a : earlyA + slack ≤ stockA) (b : earlyB + slack ≤ stockB) :
     max earlyA earlyB + slack ≤ max stockA stockB := by omega
 
+/-- Readiness of the last rank advances by at most the largest local group advance. -/
+theorem rankArrivalShiftUpper {earlyA earlyB stockA stockB cap : Nat}
+    (a : stockA ≤ earlyA + cap) (b : stockB ≤ earlyB + cap) :
+    max stockA stockB ≤ max earlyA earlyB + cap := by omega
+
 /-- The same local waits can put either rank on the collective's critical path. -/
 theorem rankLocalWaitsDoNotFixCollectiveAdvance :
     0 - 0 = 35 - 35 ∧ 35 - 0 = 35 - 0 ∧
@@ -874,20 +892,28 @@ private def FirstTokenOffer.selectiveFlushEligibility (offer : FirstTokenOffer) 
 private def FirstTokenOffer.hasGatherOwner (offer : FirstTokenOffer) : Bool :=
   offer.localChain.any fun chain => chain.responseGather.any (·.uniqueOwner.isSome)
 
+private def FirstTokenResponseGather.clockGroupWaits (gather : FirstTokenResponseGather) : Option (List Nat) := do
+  let stamps ← gather.rankGatherStamps
+  let groups := stamps.foldl (init := ({} : Std.HashMap String (Nat × Nat))) fun groups stamp =>
+    let (early, stock) := (groups[stamp.clock]?).getD (0, 0)
+    groups.insert stamp.clock (max early stamp.mergedNs, max stock stamp.startNs)
+  return groups.toList.map fun (_, early, stock) => stock - early
+
 private def FirstTokenOffer.rankLocalFlushAdvance (offer : FirstTokenOffer) : Option Nat := do
   let chain ← offer.localChain
   let gather ← chain.responseGather
   let waits ← gather.rankWaitNs
   let producer ← offer.mergedFlushAdvance
-  return waits.foldl min producer
+  return (gather.clockGroupWaits.getD waits).foldl min producer
 
 private def FirstTokenOffer.selectiveFlushCeiling (offer : FirstTokenOffer) (eligible : Option Bool) : Nat :=
   if eligible == some false || offer.localChain.any (fun chain =>
       chain.formatter.any (fun formatter => 0 < formatter.laterEngineUpdates)) then 0
-  else
-    -- Only the producing rank's pre-gather interval is removed in this model.
-    -- A peer's local wait cannot bound the collective above without a shared arrival clock.
-    offer.mergedFlushAdvance.getD (offer.optimisticAdvance.getD (offer.decodeIntervalNs.getD offer.clientTtftNs))
+  else match offer.mergedFlushAdvance with
+    | none => offer.optimisticAdvance.getD (offer.decodeIntervalNs.getD offer.clientTtftNs)
+    | some producer =>
+      let groups := offer.localChain.bind (·.responseGather) |>.bind (·.clockGroupWaits)
+      groups.elim producer (fun waits => min producer (waits.foldl max 0))
 
 private def selectiveFlushCost (elapsed advances ceilings : List Nat) (target : Nat) : Json :=
   let revised := List.zipWith Nat.sub elapsed advances
@@ -936,6 +962,8 @@ private def selectiveFlushCostEnvelope (offers : List FirstTokenOffer) (target :
         flag == some true && offer.localChain.any (fun chain => chain.responseGather.any (·.rankWaitNs.isSome))))),
       ("eligibleOffersWithPartialRankWaits", toJson (offers.countP (fun offer =>
         offer.localChain.any (fun chain => chain.responseGather.any (·.observedRankWaitNs.isSome))))),
+      ("eligibleOffersWithClockGroupBounds", toJson (offers.countP (fun offer =>
+        offer.localChain.any (fun chain => chain.responseGather.any (·.rankGatherStamps.isSome))))),
       ("firstContent", firstContent)] ++ firstOutput))]
 
 /-- Widening the clock and release bounds cannot lower the optimistic savings. -/

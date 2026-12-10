@@ -209,7 +209,11 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
                 expected = f"rank-{rank:02d}-{row['hostname']}-{row['pid']}.bin"
                 if row.get("filename") != expected or Path(expected).name != expected:
                     raise ValueError("rank timing tape name does not match its recorded process")
-                tape_files[rank].append(expected)
+                version, clock = row.get("format", 1), row.get("clock")
+                if version not in (1, 2) or (clock is not None and (
+                        not isinstance(clock, str) or not clock.startswith(f"{row['hostname']}/"))):
+                    raise ValueError("rank timing tape has an unsupported format or clock")
+                tape_files[rank].append((expected, version, clock))
             continue
         if event in (GATHER_OWNERS, GATHER_OWNERS_GAP):
             root_sessions.add(position[:3])
@@ -299,23 +303,30 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         joined_gathers[key] = gather
     tape_hashes = {}
     if rank_timing is not None:
-        files = {rank: names[0] for rank, names in tape_files.items() if len(names) == 1 and rank not in failed_tapes}
+        sources = {rank: rows[0] for rank, rows in tape_files.items() if len(rows) == 1 and rank not in failed_tapes}
+        files = {rank: name for rank, (name, _, _) in sources.items()}
+        clocks = {rank: clock for rank, (_, version, clock) in sources.items() if version == 2}
         targets = {(row["producerOrdinal"], row["iteration"]) for row in joined_gathers.values()
                    if "uniqueOwner" in row and row.get("transferQueue", {}).get("selectiveEligible")}
-        waits, tape_hashes = join_rank_tapes(rank_timing, files, targets, keep_partial=True)
+        waits, tape_hashes = join_rank_tapes(rank_timing, files, targets, keep_partial=True, clock_rows=clocks)
         for gather in joined_gathers.values():
             queue = gather.get("transferQueue", {})
             if ("uniqueOwner" in gather and queue.get("selectiveEligible")
                     and (vector := waits.get((gather["producerOrdinal"], gather["iteration"]))) is not None):
-                producer = vector[gather["rank"]]
+                durations = [item[2] - item[1] if isinstance(item, tuple) else item for item in vector]
+                producer = durations[gather["rank"]]
                 if producer is not None and producer != gather["startNs"] - queue["mergedNs"]:
                     producer_coverage["rankTapeProducerDisagrees"] += 1
-                elif None in vector:
-                    gather["observedRankWaitNs"] = vector
+                elif None in durations:
+                    gather["observedRankWaitNs"] = durations
                     producer_coverage["partialRankWaitsVerified"] += 1
                 else:
-                    gather["rankWaitNs"] = vector
+                    gather["rankWaitNs"] = durations
                     producer_coverage["allRankWaitsVerified"] += 1
+                    if all(isinstance(item, tuple) for item in vector):
+                        gather["rankGatherStamps"] = [{"clock": clock, "mergedNs": merged, "startNs": start}
+                                                      for clock, merged, start in vector]
+                        producer_coverage["allRankClockStampsVerified"] += 1
     cohorts = defaultdict(list)
     formatter_wait, formatter_cost, post_format = [], [], []
     imported_to_result = []

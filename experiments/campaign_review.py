@@ -772,6 +772,9 @@ def receipt_summary(path: Path) -> dict:
                                                      "busyPeerCreditedZero", "missingPeerDataUncredited", "nextGate")})
         if record.get("partialRankEvidence"):
             summary["partialRankEvidence"] = record["partialRankEvidence"]
+        if record.get("clockGroupEvidence"):
+            summary["clockGroupEvidence"] = {key: value["coverageDecision"] if isinstance(value, dict) else value
+                                             for key, value in record["clockGroupEvidence"].items()}
     if record.get("kind") == "glm-c640-decode-window-audit":
         summary.update({key: record[key] for key in ("measurementScope", "profiledOffers", "targetFirstOutputNs",
                                                      "requiredAdditionalCrossings", "joinedPotentialCrossings",

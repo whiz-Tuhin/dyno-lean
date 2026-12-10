@@ -317,13 +317,51 @@ def selective_flush_cost_fixture():
             "busyPeerCreditedZero": True, "missingPeerDataUncredited": True,
             "partialEvidence": {"withoutPeerTiming": partial_content, "withZeroWaitPeer": slow_peer["firstContent"],
                                 "withInsufficientProducerWait": producer_limited,
-                                "inconsistentProducerRejected": True}}
+                                "inconsistentProducerRejected": True}, "clockGroupBounds": rank_clock_groups_fixture()}
+
+
+def rank_clock_groups_fixture():
+    offers, chains = merged_flush_fixture_inputs()
+    for chain in chains:
+        gather = chain["responseGather"]
+        gather["transferQueue"]["selectiveEligible"] = True
+        gather["producerOrdinal"] = 12
+        gather["uniqueOwner"] = {"world": 32, "rootOrdinal": 12, "rootIteration": 1, "contributors": [0]}
+        gather["rankWaitNs"] = [35] * 32
+    target = chains[1]["responseGather"]
+    target["rankWaitNs"][1] = 0
+    stamps = [{"clock": "b", "mergedNs": 60, "startNs": 95} for _ in range(32)]
+    stamps[1].update(mergedNs=98, startNs=98)
+    target["rankGatherStamps"] = stamps
+
+    def result():
+        return check_local_release_ceiling(offers, chains, 110)["details"]["selectiveFlushCostEnvelope"]["firstContent"]
+
+    late = result()
+    stamps[1]["clock"] = "other-clock"
+    separate = result()
+    stamps[1].update(clock="b", mergedNs=65, startNs=65)
+    early = result()
+    if (late["coverageDecision"] != "optimistic_selective_release_misses_target"
+            or separate["coverageDecision"] != "incomplete_observations_can_change_target_decision"
+            or early["coverageDecision"] != "covered_free_release_reaches_target"):
+        raise ValueError("the gather checker confused local timestamps and separate rank clocks")
+    stamps[0]["clock"] = "wrong-producer-clock"
+    try:
+        result()
+    except ValueError as error:
+        if "invalid_serving_first_token_evidence" not in str(error):
+            raise
+    else:
+        raise ValueError("the gather checker accepted a producer in a different clock domain")
+    return {"latePeerOnSameClock": late, "peerOnIndependentClock": separate,
+            "earlyPeerOnSameClock": early, "wrongProducerClockRejected": True}
 
 
 def rank_timing_fixture(tap):
     from tempfile import TemporaryDirectory
 
-    from .glm_first_token_rank_tape import join_rank_tapes
+    from .glm_first_token_rank_tape import CLOCK_ROW, join_rank_tapes
 
     with TemporaryDirectory(prefix="dyno-glm-rank-tape-") as directory, patch.object(tap, "RANK_TIMING_DIRECTORY", directory):
         files = {}
@@ -333,19 +371,23 @@ def rank_timing_fixture(tap):
             tape = worker._dyno_rank_tape
             files[rank] = Path(tape.name).name
             tape.close()
-        joined, hashes = join_rank_tapes(Path(directory), files, {(12, 4), (12, 5)})
-        if joined != {(12, 4): [35] * 31 + [0]} or len(hashes) != 32:
+        native_v2 = tap.RANK_TIMING_ROW.size == CLOCK_ROW.size
+        clocks = {rank: f"clock-{rank // 4}" for rank in range(32)} if native_v2 else {}
+        expected = [(clocks[rank], 100 if rank == 31 else 65, 100) for rank in range(32)] if native_v2 else [35] * 31 + [0]
+        joined, hashes = join_rank_tapes(Path(directory), files, {(12, 4), (12, 5)}, clock_rows=clocks)
+        if joined != {(12, 4): expected} or len(hashes) != 32:
             raise ValueError("the rank tapes changed a producer gap or joined the wrong iteration")
         (Path(directory) / files[31]).write_bytes(b"partial")
-        partial, _ = join_rank_tapes(Path(directory), files, {(12, 4)})
+        partial, _ = join_rank_tapes(Path(directory), files, {(12, 4)}, clock_rows=clocks)
         if partial:
             raise ValueError("a partial rank tape must give the collective zero credit")
         del files[29]
-        partial, hashes = join_rank_tapes(Path(directory), files, {(12, 4)}, keep_partial=True)
-        if partial != {(12, 4): [35] * 29 + [None, 35, None]} or len(hashes) != 31:
+        partial, hashes = join_rank_tapes(Path(directory), files, {(12, 4)}, keep_partial=True, clock_rows=clocks)
+        expected[29] = expected[31] = None
+        if partial != {(12, 4): expected} or len(hashes) != 31:
             raise ValueError("the optimistic join lost valid peer timings around a missing or partial tape")
     return {"completeRankVectorVerified": True, "busyPeerRecorded": True, "partialTapeUncredited": True,
-            "partialPeersPreservedForCeiling": True}
+            "partialPeersPreservedForCeiling": True, "sameClockTimestampsPreserved": native_v2}
 
 
 def tap_fixture(packet, source):

@@ -5,19 +5,62 @@
     "nodes": 12
   },
   "busyPeerCreditedZero": true,
+  "clockGroupEvidence": {
+    "earlyPeerOnSameClock": {
+      "additionalCrossingsRequired": 2,
+      "additionalCrossingsWithFreeRelease": 2,
+      "baselineP90Ns": 130,
+      "classification": "free_release_can_reach_target",
+      "coverageDecision": "covered_free_release_reaches_target",
+      "freeReleaseP90Ns": 110,
+      "maxExtraCostOnNewCrossingsNs": 15,
+      "maxUniformExtraLatencyAcrossAllOffersNs": 0,
+      "offers": 4,
+      "optimisticAdditionalCrossings": 2,
+      "optimisticReleaseP90Ns": 110
+    },
+    "latePeerOnSameClock": {
+      "additionalCrossingsRequired": 2,
+      "additionalCrossingsWithFreeRelease": 1,
+      "baselineP90Ns": 130,
+      "classification": "free_release_misses_target",
+      "coverageDecision": "optimistic_selective_release_misses_target",
+      "freeReleaseP90Ns": 120,
+      "maxExtraCostOnNewCrossingsNs": null,
+      "maxUniformExtraLatencyAcrossAllOffersNs": null,
+      "offers": 4,
+      "optimisticAdditionalCrossings": 1,
+      "optimisticReleaseP90Ns": 120
+    },
+    "peerOnIndependentClock": {
+      "additionalCrossingsRequired": 2,
+      "additionalCrossingsWithFreeRelease": 1,
+      "baselineP90Ns": 130,
+      "classification": "free_release_misses_target",
+      "coverageDecision": "incomplete_observations_can_change_target_decision",
+      "freeReleaseP90Ns": 120,
+      "maxExtraCostOnNewCrossingsNs": null,
+      "maxUniformExtraLatencyAcrossAllOffersNs": null,
+      "offers": 4,
+      "optimisticAdditionalCrossings": 2,
+      "optimisticReleaseP90Ns": 110
+    },
+    "wrongProducerClockRejected": true
+  },
   "fixture": {
     "busyPeerRecorded": true,
     "completeRankVectorVerified": true,
     "partialPeersPreservedForCeiling": true,
-    "partialTapeUncredited": true
+    "partialTapeUncredited": true,
+    "sameClockTimestampsPreserved": true
   },
   "identicalStockControls": true,
-  "inputManifestSha256": "00c22d34e870d7aee0b6454155b35e98578298c55a2f01f2594c9090a70411ee",
+  "inputManifestSha256": "ca4d965487c82566e55b59e4621318e0d4aadd4045a21339772a96a46471a48c",
   "kind": "glm-c640-rank-timing-qualification",
   "measurementScope": "Pinned executor CPU fixture, 32 buffered rank journals, Lean replay of scripted offsets, and offline Slurm rendering",
   "missingPeerDataUncredited": true,
-  "nextGate": "Run the matched 48-GPU stock bracket. Use complete rank vectors for the free-release witness and the producer pre-gather wait for the optimistic ceiling. Price a selective release only when the covered witness reaches the target.",
-  "packetSha256": "c37f7fa1a818cdde7d97746e98160de40e9d3fea9c1dffc4575f72efda1e0db1",
+  "nextGate": "Run the matched 48-GPU stock bracket. Use complete rank timing to bound the first-release window by shared clocks. Measure actual observer overhead and keep clock domains independent.",
+  "packetSha256": "da9296e01355760fc32fcc7848636c90a7e0c1ca2e5bf745c72a13a84c608522",
   "partialRankEvidence": {
     "inconsistentProducerRejected": true,
     "withInsufficientProducerWait": {
@@ -61,10 +104,10 @@
     }
   },
   "renderedArmsSha256": {
-    "gpu-profile": "b018e2f90023f3ef4de187b9e76f6eeb100ff19284e96720a3217116cf1ce18d",
-    "host-trace": "56201d711f7bad22e07298d3081835954ab6abc65a3a0bd337be3410094ea814",
-    "stock-after": "29f173f3edb38ce5f61cc3e218eaec3b335c3b3f1d42932863cf69b780724371",
-    "stock-before": "56b4b856abe937833e915facb61e5dec8bdad3d7ef354c5dc46912b6395efa5f"
+    "gpu-profile": "3e1a36c7d1ea7110eb40361f83c3f39d98ec8b66e0cad15c2ddf649e3167ec6a",
+    "host-trace": "fd3d036bfe064ef6c444338244b9abeec1ac37d994d4640aa8b56b5e248cc35e",
+    "stock-after": "11b8a9b0db2855196870c6b5f51937a2bde42ad24d2599a4c118edd0e6c116a2",
+    "stock-before": "eb6460b409cba2e84ac8b57ba49f8251f1e60a4227d0738da851f84a98e581e7"
   },
   "schemaVersion": 1
 }
