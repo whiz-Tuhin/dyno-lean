@@ -156,6 +156,34 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
     if agentx_stock:
         revision = AGENTX_REVISION
         sources[SCHEDULER] = AGENTX_SCHEDULER_SHA256
+        sync_end = "                        num_computed_tokens -= num_replay_tokens\n"
+        remote_decision = (
+            "        num_replay_tokens = self._mark_prefix_replay(\n"
+            "            request,\n"
+            "            request.num_computed_tokens,\n"
+            "            window_loaded=not load_failed\n"
+            "            and self._load_restores_replay_window(request),\n"
+            "        )\n"
+        )
+        edits[SCHEDULER] += (
+            (sync_end, sync_end +
+             "                        if dyno_lean_prefill_reuse_shadow.CAPTURE_PREFILL_WINDOW:\n"
+             "                            dyno_lean_prefill_reuse_shadow.prefix_replay_decision(\n"
+             "                                request, self.prefix_replay_tokens, num_computed_tokens + num_replay_tokens,\n"
+             "                                window_loaded, num_replay_tokens, 0, remote=False, load_failed=False,\n"
+             "                            )\n"),
+            (remote_decision,
+             "        hit_tokens = request.num_computed_tokens\n"
+             "        window_loaded = not load_failed and self._load_restores_replay_window(request)\n"
+             "        num_replay_tokens = self._mark_prefix_replay(request, hit_tokens, window_loaded=window_loaded)\n"),
+            ("        self.finished_recving_kv_req_ids.remove(request.request_id)\n",
+             "        if dyno_lean_prefill_reuse_shadow.CAPTURE_PREFILL_WINDOW:\n"
+             "            dyno_lean_prefill_reuse_shadow.prefix_replay_decision(\n"
+             "                request, self.prefix_replay_tokens, hit_tokens, window_loaded, num_replay_tokens,\n"
+             "                hit_tokens - num_replay_tokens - request.num_computed_tokens, remote=True, load_failed=load_failed,\n"
+             "            )\n"
+             "        self.finished_recving_kv_req_ids.remove(request.request_id)\n"),
+        )
     else:
         sources.update({f"{mooncake.STORE_PATH}/{name}": digest for name, digest in mooncake.SOURCE.items()})
         edits.update({f"{mooncake.STORE_PATH}/{name}": replacements for name, replacements in mooncake.EDITS.items()})
@@ -288,6 +316,8 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         manifest["deviceForward"] = True
     if prefill_window:
         manifest["prefillWindow"] = True
+    if agentx_stock:
+        manifest["prefixReplayDecision"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 

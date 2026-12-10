@@ -2157,8 +2157,19 @@ def snapshot(state: Path) -> dict:
             hardware_checks.append({"title": f"Kimi GB300 AgentX {layout} stock launch", "state": "CHECKED",
                                     "collection": "Offline Slurm render, engine import and archived registration check",
                                     "status": (f"{launch['slurmNodes']} nodes · {launch['allocatedGpus']} GPUs per arm · "
-                                               "stock, observer, stock · live Lyris allocation pending"),
+                                               "stock, observer, stock · awaiting Lyris preflight and submission"),
                                     **recorded_receipt(receipt)})
+    prefix_replay_receipt = "kimi-agentx-prefix-replay-fixture.json"
+    prefix_replay = read(campaign_dashboard.RESULTS / prefix_replay_receipt)
+    if (prefix_replay.get("stockBehaviorPreserved") and prefix_replay.get("invalidTokenPositionRejected")
+            and prefix_replay.get("invalidReplayCountRejected")
+            and prefix_replay.get("leanVerdict", {}).get("status") == "accepted"):
+        decisions = prefix_replay["leanVerdict"]["details"]["prefixReplay"]
+        hardware_checks.append({"title": "Kimi AgentX prefill prefix replay classification", "state": "CHECKED",
+                                "collection": "Pinned vLLM scheduler paths with scripted request and store state",
+                                "status": (f"{decisions['schedulerDecisions']} native decisions checked · cache window replay, "
+                                           "restored windows, failed reads and last-token sampling distinguished"),
+                                **recorded_receipt(prefix_replay_receipt)})
     agentx_get_receipt = "kimi-agentx-store-get-fixture.json"
     agentx_get = read(campaign_dashboard.RESULTS / agentx_get_receipt)
     get_verdict = agentx_get.get("leanVerdict", {})

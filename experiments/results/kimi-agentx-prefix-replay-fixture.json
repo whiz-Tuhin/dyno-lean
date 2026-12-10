@@ -1,0 +1,155 @@
+{
+  "decisions": {
+    "cold": {
+      "contextTokens": 64,
+      "firstScheduledPosition": 0,
+      "hitTokens": 0,
+      "loadFailed": false,
+      "remote": false,
+      "replayTokens": 0,
+      "samplingTokens": 0,
+      "scheduledTokens": 8,
+      "windowLoaded": false,
+      "windowTokens": 8
+    },
+    "local-bounded": {
+      "contextTokens": 64,
+      "firstScheduledPosition": 40,
+      "hitTokens": 48,
+      "loadFailed": false,
+      "remote": false,
+      "replayTokens": 8,
+      "samplingTokens": 0,
+      "scheduledTokens": 6,
+      "windowLoaded": false,
+      "windowTokens": 8
+    },
+    "remote-bounded": {
+      "contextTokens": 64,
+      "firstScheduledPosition": 40,
+      "hitTokens": 48,
+      "loadFailed": false,
+      "remote": true,
+      "replayTokens": 8,
+      "samplingTokens": 0,
+      "scheduledTokens": 16,
+      "windowLoaded": false,
+      "windowTokens": 8
+    },
+    "remote-failed": {
+      "contextTokens": 64,
+      "firstScheduledPosition": 8,
+      "hitTokens": 16,
+      "loadFailed": true,
+      "remote": true,
+      "replayTokens": 8,
+      "samplingTokens": 0,
+      "scheduledTokens": 12,
+      "windowLoaded": false,
+      "windowTokens": 8
+    },
+    "remote-full-hit": {
+      "contextTokens": 64,
+      "firstScheduledPosition": 63,
+      "hitTokens": 64,
+      "loadFailed": false,
+      "remote": true,
+      "replayTokens": 0,
+      "samplingTokens": 1,
+      "scheduledTokens": 1,
+      "windowLoaded": true,
+      "windowTokens": 8
+    },
+    "remote-restored": {
+      "contextTokens": 64,
+      "firstScheduledPosition": 48,
+      "hitTokens": 48,
+      "loadFailed": false,
+      "remote": true,
+      "replayTokens": 0,
+      "samplingTokens": 0,
+      "scheduledTokens": 16,
+      "windowLoaded": true,
+      "windowTokens": 8
+    }
+  },
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "invalidReplayCountRejected": true,
+  "invalidTokenPositionRejected": true,
+  "kind": "kimi-agentx-prefix-replay-fixture",
+  "leanVerdict": {
+    "details": {
+      "checkedOffers": 6,
+      "joinedTimingOffers": 0,
+      "nativeStatsPresent": 6,
+      "prefixReplay": {
+        "boundedReplay": 3,
+        "failedRemoteLoad": 1,
+        "firstBatchPrefixOverlapTokens": 23,
+        "restoredWindow": 2,
+        "samplingToken": 1,
+        "schedulerDecisions": 6
+      },
+      "routeZeroWorkerZeroWithoutNativeStats": 0,
+      "routerEstimateMissing": 0,
+      "routerZeroOffers": 6,
+      "routerZerosWithCheckedStoreHit": 0,
+      "routerZerosWithExternalReuse": 4,
+      "routerZerosWithNativeReuse": 5,
+      "routerZerosWithNativeZero": 1,
+      "routerZerosWithNativeZeroAndCheckedStoreMiss": 0,
+      "routerZerosWithNativeZeroWithoutCheckedStoreMiss": 1,
+      "routerZerosWithoutNativeStats": 0,
+      "timingByReuse": {
+        "cacheHit": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 5,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        },
+        "checkedMiss": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 0,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        },
+        "unconfirmedZero": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 1,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        }
+      },
+      "wireReuseDisagreesWithNative": 0,
+      "workerReportsMissing": 6
+    },
+    "reason": "prefill_reuse_shadow_classification_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "schemaVersion": 1,
+  "scope": "Pinned native scheduler decisions executed with scripted request state and store results",
+  "stockBehaviorPreserved": true
+}

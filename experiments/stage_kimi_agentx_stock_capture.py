@@ -126,7 +126,7 @@ if overlay := os.environ.get("DYNO_LEAN_KIMI_PREFILL_OVERLAY"):
     files = {path.relative_to(output).as_posix(): sha256(path.read_bytes())
              for path in sorted(output.rglob("*")) if path.is_file()}
     manifest = {"schemaVersion": 1, "kind": KIND + "-capture-packet", "engineRevision": overlay["engineRevision"],
-                "clientVersion": HARNESS_VERSION,
+                "clientVersion": HARNESS_VERSION, "prefixReplayDecision": overlay["prefixReplayDecision"],
                 "windowPlanSha256": sha256(plan), "filesSha256": files}
     if launch:
         manifest.update(reference)

@@ -156,6 +156,10 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
     nodes = sum(role["nodes"] for role in roles.values())
     if manifest["gpuCount"] != 4 * nodes:
         raise ValueError("manifest GPU count differs from the four-GPU GB300 nodes")
+    scheduler = packet / "prefill-overlay/vllm/v1/core/sched/scheduler.py"
+    has_prefix_replay = scheduler.read_bytes().count(b"dyno_lean_prefill_reuse_shadow.prefix_replay_decision(") == 2
+    if bool(manifest.get("prefixReplayDecision")) != has_prefix_replay:
+        raise ValueError("staged scheduler does not match the manifest's prefix replay setting")
     verify_loader(packet, engine)
     verify_dry_run(packet, dry_run_dir, nodes)
     raw_worker = worker_log.read_bytes()
@@ -188,6 +192,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "localSlurmDryRunPassed": True, "localSlurmRendererRevision": SRT_REVISION,
         "archiveSettingsPreserved": True, "onlyTracedArmInstrumentsPrefill": True,
         "powerCollectionEnabled": False,
+        "prefixReplayDecision": has_prefix_replay,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,
         "workerRegistrationLogSha256": sha256(raw_worker),

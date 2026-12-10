@@ -293,12 +293,41 @@ theorem causalReturnBounds (mappedLow mappedReturn mappedHigh coordinatorLow coo
     coordinatorLow ≤ mappedReturn ∧ mappedReturn ≤ coordinatorHigh :=
   ⟨Nat.le_trans precedes localLow, Nat.le_trans localHigh follows⟩
 
+structure PrefixReplayDecision where
+  contextTokens : Nat
+  windowTokens : Nat
+  hitTokens : Nat
+  windowLoaded : Bool
+  replayTokens : Nat
+  samplingTokens : Nat
+  remote : Bool
+  loadFailed : Bool
+  firstScheduledPosition : Nat
+  scheduledTokens : Nat
+  deriving FromJson
+
+def PrefixReplayDecision.valid (d : PrefixReplayDecision) (promptTokens : Nat) : Bool :=
+  let replay := if d.windowLoaded then 0 else min d.windowTokens d.hitTokens
+  let sampling := if d.remote && replay == 0 && d.hitTokens == d.contextTokens then 1 else 0
+  d.contextTokens == promptTokens && 0 < d.contextTokens && d.hitTokens ≤ d.contextTokens &&
+    (!d.loadFailed || (d.remote && !d.windowLoaded)) &&
+    d.replayTokens == replay && d.samplingTokens == sampling &&
+    d.firstScheduledPosition + replay + sampling == d.hitTokens && 0 < d.scheduledTokens
+
+def PrefixReplayDecision.overlapTokens (d : PrefixReplayDecision) : Nat :=
+  min d.scheduledTokens (d.hitTokens - d.firstScheduledPosition)
+
+theorem PrefixReplayDecision.overlapBound (d : PrefixReplayDecision) :
+    d.overlapTokens ≤ d.scheduledTokens ∧ d.overlapTokens ≤ d.hitTokens - d.firstScheduledPosition := by
+  exact ⟨Nat.min_le_left _ _, Nat.min_le_right _ _⟩
+
 structure NativeReuse where
   localTokens : Nat
   externalTokens : Nat
   storeLookup : Option StoreLookup
   timing : Option StageTiming
   storeTransfers : Option StoreTransfers
+  prefixReplay : Option PrefixReplayDecision
   deriving FromJson
 
 def NativeReuse.total (native : NativeReuse) : Nat := native.localTokens + native.externalTokens
@@ -354,6 +383,7 @@ def Row.valid (row : Row) : Bool :=
       promptTokens > 0 &&
       row.native.all (fun native =>
         native.total ≤ promptTokens && native.storeLookup.all (·.valid promptTokens) &&
+        native.prefixReplay.all (·.valid promptTokens) &&
         native.timing.all StageTiming.valid &&
         native.storeTransfers.all (fun capture => native.timing.any capture.valid)) &&
       match row.routerSelectedTokens, row.routerBestTokens with
@@ -664,6 +694,16 @@ private def deviceStreamEvidence (rows : List Row) : List (String × Json) :=
       return Json.mkObj [("offerId", toJson row.offerId), ("ranks", toJson ranks)]
   if bounded.isEmpty then [] else [("deviceStreamBounds", toJson bounded)]
 
+private def prefixReplaySummary (natives : List NativeReuse) : List (String × Json) :=
+  let records := natives.filterMap (·.prefixReplay)
+  if records.isEmpty then [] else
+    [("prefixReplay", Json.mkObj [
+      ("schedulerDecisions", toJson records.length), ("restoredWindow", toJson (records.countP (·.windowLoaded))),
+      ("boundedReplay", toJson (records.countP (fun d => d.replayTokens > 0))),
+      ("samplingToken", toJson (records.countP (fun d => d.samplingTokens > 0))),
+      ("failedRemoteLoad", toJson (records.countP (·.loadFailed))),
+      ("firstBatchPrefixOverlapTokens", toJson ((records.map (·.overlapTokens)).sum))])]
+
 private def timingSummary (natives : List NativeReuse) : Json :=
   let sample := natives.filterMap (·.timing)
   let stageP90 := fun (duration : StageTiming → Nat) => p90 (sample.map duration)
@@ -713,6 +753,6 @@ def summarize (rows : List Row) (profiling : Option StockProfilingWindow := none
      ("checkedMiss", timingSummary (natives.filter NativeReuse.zeroWithCheckedStoreMiss)),
      ("unconfirmedZero", timingSummary (natives.filter (fun native =>
        native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++
-    causalDeliverySummary rows ++ deviceStreamEvidence rows ++ stockPrefillScreen rows profiling
+    prefixReplaySummary natives ++ causalDeliverySummary rows ++ deviceStreamEvidence rows ++ stockPrefillScreen rows profiling
 
 end DynamoVerification.PrefillReuseShadow

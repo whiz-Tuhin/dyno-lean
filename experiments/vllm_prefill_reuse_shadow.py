@@ -465,6 +465,15 @@ def prefill_result(request, tokens, stale, failed):
     LOGGER.info("%s%s", PREFILL_RESULT_MARKER, json.dumps(event, separators=(",", ":")))
 
 
+def prefix_replay_decision(request, window, hit, window_loaded, replay, sample, *, remote, load_failed):
+    if getattr(request, "dyno_lean_prefill_external", None) and not request.num_preemptions:
+        request.dyno_lean_prefix_replay = {
+            "contextTokens": request.num_tokens, "windowTokens": window, "hitTokens": hit,
+            "windowLoaded": window_loaded, "replayTokens": replay, "samplingTokens": sample,
+            "remote": remote, "loadFailed": load_failed,
+        }
+
+
 def record(scheduler, output):
     for entry in output.scheduled_new_reqs:
         request = scheduler.requests.get(entry.req_id)
@@ -487,6 +496,10 @@ def record(scheduler, output):
         }
         if lookup := getattr(request, "dyno_lean_store_lookup", None):
             evidence["storeLookup"] = lookup
+        if replay := getattr(request, "dyno_lean_prefix_replay", None):
+            evidence["prefixReplay"] = {**replay, "firstScheduledPosition": entry.num_computed_tokens,
+                                        "scheduledTokens": output.num_scheduled_tokens[entry.req_id]}
+            request.dyno_lean_prefix_replay = None
         if timing is not None:
             evidence.update(timing.evidence())
         if CAPTURE_PREFILL_WINDOW and "timing" in evidence:

@@ -97,6 +97,8 @@ def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=
             rows[request]["native"] = {"localTokens": event["localCachedTokens"],
                                        "externalTokens": event["externalCachedTokens"],
                                        "storeLookup": event.get("storeLookup"), "timing": event.get("timing")}
+            if "prefixReplay" in event:
+                rows[request]["native"]["prefixReplay"] = event["prefixReplay"]
             if store_capture is not None:
                 rows[request]["native"]["storeTransfers"] = store_capture(event)
             if prefill_arrivals is not None:
