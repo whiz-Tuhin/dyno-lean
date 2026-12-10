@@ -23,6 +23,7 @@ from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
 from .glm_phase_profile_control import seconds_ns
 from .prepare_glm_c640_capture import (
+    ARM_TIME_LIMIT,
     CLIENT_BOOTSTRAP, FIRST_TOKEN_CHAIN_EVENT_LIMIT, PHASES, PREFILL_HOST_EVENT_LIMIT, checked_sidecar_pair,
     read_baseline, recipes,
 )
@@ -129,6 +130,9 @@ def qualify(packet, baseline_path, *, source=None):
     baseline = read_baseline(baseline_path)
     configs = {phase: yaml.safe_load((packet / f"{phase}.yaml").read_bytes()) for phase in PHASES}
     delay, duration = manifest["profileDelaySecs"], manifest["profileDurationSecs"]
+    arm_time_limit = manifest.get("armTimeLimit")
+    if arm_time_limit is not None and arm_time_limit != ARM_TIME_LIMIT:
+        raise ValueError("capture arms must retain the reserved benchmark time")
     has_catalog = "kv-reader-symbols.json" in manifest["fileSha256"]
     observe_transfers = manifest.get("nativeTransferObservations", False)
     phase_relative = manifest.get("profileWindowBasis") == "agentx-profiling-phase"
@@ -173,7 +177,7 @@ def qualify(packet, baseline_path, *, source=None):
                        phase_relative=phase_relative, graph_launch_streams=graph_streams, capture_sends=capture_sends,
                        capture_first_token=capture_first_token, capture_first_content=capture_first_content,
                        capture_first_token_chain=chain is not None, matched_sidecars=sidecar_pair is not None,
-                       full_prefill_host_capture=full_prefill is not None)
+                       full_prefill_host_capture=full_prefill is not None, arm_time_limit=arm_time_limit)
     if configs != expected:
         raise ValueError("a capture phase changed the measured serving or workload configuration")
     counterexample = deepcopy(configs["gpu-profile"])
@@ -195,6 +199,7 @@ def qualify(packet, baseline_path, *, source=None):
     return {"schemaVersion": 1, "kind": "glm-c640-capture-packet-qualification", "archivedConfigSha256": manifest["archivedConfigSha256"],
             "sourceRevision": manifest["sourceRevision"], "archivedRuntimeIdentity": baseline["identity"],
             "phases": manifest["phases"], "allocation": manifest["allocation"],
+            **({"armTimeLimit": arm_time_limit} if arm_time_limit is not None else {}),
             "identicalStockControls": configs["stock-before"] == configs["stock-after"],
             "matchedServingAndWorkload": True, "acceptedDraftSettingDriftRejected": True,
             **({"phaseOffsetNs": seconds_ns(delay)} if phase_relative else {}),

@@ -473,6 +473,15 @@ class GlmPrefillAttributionTest(unittest.TestCase):
         self.assertEqual(no_credit["coveredConservativeP90Ns"], 105 * ms)
         self.assertEqual(no_credit["classification"], "unresolved_by_capture")
 
+        no_lease = deepcopy(known)
+        del no_lease["prefillNative"][-1]["leaseDeadlineNs"]
+        unqualified = decision(100, [no_lease, fast])
+        self.assertEqual(unqualified["coveredEligibleOffers"], 1)
+        self.assertEqual(unqualified["coveredOffersWithLeaseAndEligibility"], 0)
+        self.assertEqual(unqualified["coveredConservativeP90Ns"], 105 * ms)
+        self.assertEqual(unqualified["coveredOptimisticP90Ns"], 97 * ms)
+        self.assertEqual(unqualified["classification"], "unresolved_by_capture")
+
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_p90_target_respects_the_staged_candidates_pairing_constraints(self):
         ms = 1_000_000
@@ -496,6 +505,7 @@ class GlmPrefillAttributionTest(unittest.TestCase):
             reads = row["peerReads"]
             reads["localPeer"] = 2
             reads["bytes"] += 1024
+            reads["groups"][0]["nextPairEligible"] = False
             reads["groups"][1]["peer"] = 3
             reads["groups"][1]["startNs"] = 22 * ms
             reads["groups"].insert(1, {"peer": 2, "tier": "gpu", "bytes": 1024,
@@ -514,8 +524,18 @@ class GlmPrefillAttributionTest(unittest.TestCase):
                 start = end
             row["peerReads"] = {"localPeer": 0, "bytes": 4096, "groups": groups}
         best_pair = decision(rivals)
-        self.assertEqual(best_pair["classification"], "covered_model_reaches_target")
-        self.assertEqual(best_pair["coveredConservativeP90Ns"], 100 * ms)
+        self.assertEqual(best_pair["classification"], "unresolved_by_capture")
+        self.assertEqual(best_pair["coveredOptimisticP90Ns"], 100 * ms)
+        self.assertEqual(best_pair["coveredConservativeP90Ns"], 105 * ms)
+
+        for row in rivals:
+            groups = row["peerReads"]["groups"]
+            for group in groups:
+                group["nextPairEligible"] = group is not groups[-1]
+        greedy = decision(rivals)
+        self.assertEqual(greedy["coveredOffersWithLeaseAndEligibility"], 1)
+        self.assertEqual(greedy["coveredConservativeP90Ns"], 103 * ms)
+        self.assertEqual(greedy["coveredOptimisticP90Ns"], 100 * ms)
 
     @unittest.skipUnless(LEAN.is_file(), "build the Lean executable first")
     def test_only_correlated_nsys_forward_markers_contribute_device_issue_bounds(self):

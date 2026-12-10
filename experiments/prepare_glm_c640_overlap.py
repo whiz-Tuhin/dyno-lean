@@ -10,7 +10,9 @@ import yaml
 
 from .glm_agentx_send_capture import SENDS_DIR, SENDS_ENV
 from .glm_fixed_offers import PLAN_FILE, read_plan
-from .prepare_glm_c640_capture import BASELINE_SHA, MODEL_REVISION, PROFILE_ROOT, check_mount, read_baseline, seal
+from .prepare_glm_c640_capture import (
+    ARM_TIME_LIMIT, BASELINE_SHA, MODEL_REVISION, PROFILE_ROOT, check_mount, read_baseline, seal,
+)
 from .stage_glm_peer_overlap import ENABLE, WITNESS_EVERY, stage
 from .stage_glm_prefill_trace import REVISION
 
@@ -18,7 +20,6 @@ from .stage_glm_prefill_trace import REVISION
 MODES = {"serial-before": "0", "overlap-first": "1", "overlap-repeat": "1", "serial-after": "0"}
 REVERSE_ORDER = ("overlap-first", "serial-before", "serial-after", "overlap-repeat")
 SNAPSHOT = f"/hf/hub/models--nvidia--GLM-5.3-NVFP4/snapshots/{MODEL_REVISION}"
-ARM_TIME_LIMIT = "02:15:00"
 WITNESS_STRIDE = 128
 CLIENT_BOOTSTRAP = "client-bootstrap"
 CLIENT_STARTUP = f"{CLIENT_BOOTSTRAP}/sitecustomize.py"

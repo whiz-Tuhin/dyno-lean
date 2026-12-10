@@ -308,6 +308,7 @@ private structure P90Credit where
   allowanceWithoutCoverage : Nat := 0
   covered : Bool := false
   possible : Bool := false
+  leaseAndEligibilityObserved : Bool := false
 
 /-- For an uncovered offer, full measured prefill is the optimistic allowance. If
 the prefill span is absent, the whole client interval is the only available cap. -/
@@ -319,10 +320,14 @@ private def Row.p90Credit (row : Row) : P90Credit :=
       let ranks ← row.prefillNative
       let replay ← transferReplay ranks PrefillPoolTiming.Row.observedCandidateOverlap
       let (lowerFloor, upperFloor) ← replay.readerDependency
-      return (min prefillBudget (replay.advance (max replay.schedule upperFloor)),
-              min prefillBudget (replay.advance (max replay.schedule lowerFloor)))
+      let qualified := transferReplay ranks PrefillPoolTiming.Row.leaseQualifiedCandidateOverlap
+      let conservative := qualified.map fun (ready : TransferReplay) =>
+        min prefillBudget (ready.advance (max ready.schedule upperFloor))
+      return (conservative, min prefillBudget (replay.advance (max replay.schedule lowerFloor)))
     match observed, row.reportedPrompt with
-    | some (conservative, optimistic), some _ => ⟨conservative, optimistic, 0, true, true⟩
+    | some (conservative, optimistic), some _ =>
+      {modeledConservative := conservative.getD 0, modeledOptimistic := optimistic,
+       covered := true, possible := true, leaseAndEligibilityObserved := conservative.isSome}
     | _, _ => {allowanceWithoutCoverage := prefillBudget, possible := true}
 
 theorem uncertaintyWidensReplay (ttft budget conservative optimistic : Nat)
@@ -365,6 +370,7 @@ def peerOverlapP90Decision (rows : List Row) (target : Nat) : Json :=
     ("baselineAtOrBelowTarget", toJson withoutSavings),
     ("additionalCrossingsRequired", toJson (needed - withoutSavings)),
     ("coveredEligibleOffers", toJson covered),
+    ("coveredOffersWithLeaseAndEligibility", toJson (values.countP (fun (_, credit) => credit.leaseAndEligibilityObserved))),
     ("uncoveredPossiblyEligibleOffers", toJson (values.countP (fun (_, credit) => credit.possible) - covered)),
     ("coveredCrossingsAtConservativeEstimate", toJson (projected - withoutSavings)),
     ("coveredCrossingsAtOptimisticEstimate", toJson (modeledBest - withoutSavings)),

@@ -44,6 +44,24 @@ def selected(native_id):
     return ENABLED and _in_sample(native_id)
 
 
+def mark_pair_eligibility(plans, local_peer):
+    """Record only the result of the staged mover's eligibility checks."""
+    for index, (group, geometry) in enumerate(plans):
+        if group is None:
+            continue
+        eligible = False
+        if geometry is not None and index + 1 < len(plans):
+            following, next_geometry = plans[index + 1]
+            if (following is not None and next_geometry is not None and
+                    group["peer"] != local_peer and following["peer"] not in (local_peer, group["peer"])):
+                owner, spans = geometry
+                next_owner, next_spans = next_geometry
+                if owner != next_owner:
+                    ordered = sorted(spans + next_spans)
+                    eligible = all(end <= next_start for (_, end), (next_start, _) in zip(ordered, ordered[1:]))
+        group["nextPairEligible"] = eligible
+
+
 def emit(event, **fields):
     global _pid, _epoch, _rows
     if not (ENABLED or FIRST_TOKEN):

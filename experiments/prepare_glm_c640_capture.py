@@ -34,6 +34,7 @@ PHASE_ENV = "DYNO_LEAN_GLM_PHASE_LOG"
 NATIVE_COMMAND = "bash /infmax-workspace/benchmarks/srt_agentic.sh"
 FIRST_TOKEN_CHAIN_EVENT_LIMIT = 600_000
 PREFILL_HOST_EVENT_LIMIT = 800_000
+ARM_TIME_LIMIT = "02:15:00"
 
 
 def read_baseline(path):
@@ -63,8 +64,11 @@ def profile_settings(delay, duration, *, observe_reader_events=False):
 def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False,
             observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False,
             capture_first_token=False, capture_first_content=False, capture_first_token_chain=False,
-            matched_sidecars=False, full_prefill_host_capture=False):
+            matched_sidecars=False, full_prefill_host_capture=False, arm_time_limit=ARM_TIME_LIMIT):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
+    if arm_time_limit is not None:
+        for config in by_phase.values():
+            config.setdefault("slurm", {})["time_limit"] = arm_time_limit
     for phase in ("host-trace", "gpu-profile"):
         config = by_phase[phase]
         config.setdefault("container_mounts", {})[str(mounted_packet)] = PROFILE_ROOT
@@ -262,10 +266,12 @@ if first_content := os.environ.get({FIRST_CONTENT_ENV!r}):
     record = {"schemaVersion": 1, "kind": "glm-c640-capture-packet", "sourceRevision": REVISION,
               "archivedConfigSha256": BASELINE_SHA, "identity": configs["stock-before"]["identity"],
               "phases": list(PHASES), "mountedPacket": str(args.mounted_packet),
+              "armTimeLimit": ARM_TIME_LIMIT,
               "profileDelaySecs": delay, "profileDurationSecs": args.duration_secs,
               **({"profileWindowBasis": "agentx-profiling-phase", "nsysBinary": f"{PROFILE_ROOT}/nsys-phase"}
                  if phase_relative else {}),
               "nativeTransferObservations": mover is not None,
+              **({"peerPairEligibilityObservations": True} if mover is not None else {}),
               **({"httpSendJournal": SENDS_DIR} if capture_sends else {}),
               **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
               **({"firstTokenTracePhase": "host-trace", "firstContentJournal": FIRST_CONTENT_DIR}

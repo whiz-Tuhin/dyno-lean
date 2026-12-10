@@ -971,6 +971,7 @@ def receipt_summary(path: Path) -> dict:
                        collectorScaleQualification=record.get("collectorScaleQualification"),
                        phaseRelativeControlQualification=record.get("phaseRelativeControlQualification"),
                        graphLaunchStreamPreparation=record.get("graphLaunchStreamPreparation"),
+                       peerPairEligibilityPacketPreparation=record.get("peerPairEligibilityPacketPreparation"),
                        profileTailCoverageAudit=record.get("profileTailCoverageAudit"),
                        directAdvanceScreen=record.get("directAdvanceScreen"),
                        profileWindowQualification=record.get("profileWindowQualification"))

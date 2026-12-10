@@ -20,6 +20,7 @@ structure PeerGroup where
   endNs : Nat
   bytes : Nat
   observedTransfers : Option (List TransferPollWindow) := none
+  nextPairEligible : Option Bool := none
   deriving FromJson
 
 structure PeerReads where
@@ -125,6 +126,7 @@ structure Row where
   forwardNs : Nat
   peerReads : Option PeerReads := none
   gpuIssue : Option AnchoredGpuIssue := none
+  leaseDeadlineNs : Option Nat := none
   deriving FromJson
 
 private def sequential : List PeerGroup → Bool
@@ -144,10 +146,24 @@ private def PeerGroup.transfersValid (group : PeerGroup) (localPeer : Nat) : Boo
       row.submitAfterNs ≤ row.terminalObservedNs && row.terminalObservedNs ≤ group.endNs &&
       row.lastPendingBeforeNs.all (fun pending => row.submitAfterNs ≤ pending && pending ≤ row.terminalObservedNs)
 
+private def PeerGroup.singleTransfer (group : PeerGroup) : Option TransferPollWindow :=
+  match group.observedTransfers with
+  | some [window] => some window
+  | _ => none
+
+private def markedPairsValid (localPeer : Nat) : List PeerGroup → Bool
+  | [] => true
+  | [last] => last.nextPairEligible != some true
+  | first :: second :: rest =>
+    (first.nextPairEligible != some true ||
+      (first.peer != localPeer && second.peer != localPeer && first.peer != second.peer &&
+       first.singleTransfer.isSome && second.singleTransfer.isSome)) &&
+    markedPairsValid localPeer (second :: rest)
+
 private def PeerReads.valid (reads : PeerReads) (start stop : Nat) : Bool :=
   let ids := reads.groups.map fun g => (g.peer, g.tier)
   reads.bytes > 0 && (reads.groups.map (·.bytes)).sum == reads.bytes &&
-    ids.eraseDups == ids && sequential reads.groups &&
+    ids.eraseDups == ids && sequential reads.groups && markedPairsValid reads.localPeer reads.groups &&
     reads.groups.all fun g =>
       (g.tier == "gpu" || g.tier == "host") && g.bytes > 0 &&
         start ≤ g.startNs && g.startNs ≤ g.endNs && g.endNs ≤ stop && g.transfersValid reads.localPeer
@@ -156,6 +172,7 @@ def Row.valid (r : Row) : Bool :=
   r.queuedNs ≤ r.dequeuedNs && r.dequeuedNs ≤ r.slotReadyNs && r.slotReadyNs ≤ r.readFinishedNs &&
   r.readFinishedNs ≤ r.publishedNs && r.publishedNs ≤ r.polledNs &&
   r.polledNs ≤ r.forwardNs && r.scheduledNs ≤ r.forwardNs &&
+  r.leaseDeadlineNs.all (r.readFinishedNs < ·) &&
   r.peerReads.all (·.valid r.slotReadyNs r.readFinishedNs) &&
   r.gpuIssue.all (fun timing => r.forwardNs ≤ timing.markerPushedNs && timing.profiler.valid)
 
@@ -262,22 +279,59 @@ private theorem pairPlanBound (plan : PairPlan saving groups actual) :
     simpa only [adjacentPairBounds, List.head?_cons, Option.map_some, Option.getD_some] using
       Nat.le_trans add (Nat.le_max_right _ _)
 
-/-- Fixed-service ceiling for the staged candidate. A local group or a group
-with multiple descriptors stays in the order but cannot take part in a pair.
-The bound allows any selection of the remaining adjacent pairs. Alias checks
-and the runtime's greedy order can only remove choices from this model. -/
-def Row.observedCandidateOverlap (row : Row) : Option Nat := do
+private structure CandidateGroup where
+  peer : Nat
+  outstandingNs : Nat
+  nextPairEligible : Option Bool
+
+private def Row.candidateGroups (row : Row) : Option (List CandidateGroup) := do
   let reads ← row.peerReads
-  let groups ← reads.groups.mapM fun group => do
-    if group.peer == reads.localPeer then
-      return (group.peer, 0)
-    let transfers ← group.observedTransfers
-    return (group.peer, match transfers with
-      | [read] => read.terminalObservedNs - read.submitBeforeNs
-      | _ => 0)
-  let saving (left right : Nat × Nat) :=
-    if left.1 == right.1 then 0 else min left.2 right.2
-  return (adjacentPairBounds saving groups).1
+  reads.groups.mapM fun group => do
+    if group.peer != reads.localPeer && group.observedTransfers.isNone then none
+    else
+      let duration := (group.singleTransfer.map fun read =>
+        read.terminalObservedNs - read.submitBeforeNs).getD 0
+      return ⟨group.peer, duration, group.nextPairEligible⟩
+
+private def pairSaving (left right : CandidateGroup) : Nat :=
+  if left.peer == right.peer || left.nextPairEligible == some false then 0
+  else min left.outstandingNs right.outstandingNs
+
+/-- A local or split-descriptor read stays in the order without a pair credit.
+Unknown eligibility still contributes to this fixed-service ceiling. -/
+def Row.observedCandidateOverlap (row : Row) : Option Nat :=
+  row.candidateGroups.map fun groups => (adjacentPairBounds pairSaving groups).1
+
+private def greedyOverlap : List CandidateGroup → Nat
+  | [] | [_] => 0
+  | first :: second :: rest =>
+    if first.nextPairEligible == some true then
+      pairSaving first second + greedyOverlap rest
+    else greedyOverlap (second :: rest)
+
+private theorem greedyIsPairPlan (groups : List CandidateGroup) :
+    PairPlan pairSaving groups (greedyOverlap groups) := by
+  match groups with
+  | [] => exact .done
+  | [group] => exact .skip (.done)
+  | first :: second :: rest =>
+    simp only [greedyOverlap]
+    split
+    · exact .pair (Nat.le_refl _) (greedyIsPairPlan rest)
+    · exact .skip (greedyIsPairPlan (second :: rest))
+
+private theorem greedyOverlap_le_bound (groups : List CandidateGroup) :
+    greedyOverlap groups ≤ (adjacentPairBounds pairSaving groups).1 :=
+  pairPlanBound (greedyIsPairPlan groups)
+
+/-- Replay the staged candidate's greedy order when the stock capture observed
+each descriptor eligibility decision and the destination read lease. -/
+def Row.leaseQualifiedCandidateOverlap (row : Row) : Option Nat := do
+  let deadline ← row.leaseDeadlineNs
+  let groups ← row.candidateGroups
+  if row.readFinishedNs < deadline && groups.all (·.nextPairEligible.isSome) then
+    some (greedyOverlap groups)
+  else none
 
 def summarizeTransferWindows (rows : List Row) : List (String × Json) :=
   let peerGroups := (rows.filterMap (·.peerReads)).flatMap (·.groups)

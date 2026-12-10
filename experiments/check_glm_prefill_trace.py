@@ -168,6 +168,8 @@ def join(events, expected_requests=None, *, marker_identities=None, workspace_ro
         if "peerGroups" in load:
             accepted[-1]["peerReads"] = {"localPeer": load["localPeer"], "bytes": load["bytes"],
                                         "groups": load["peerGroups"]}
+        if load.get("leaseDeadlineNs") is not None:
+            accepted[-1]["leaseDeadlineNs"] = load["leaseDeadlineNs"]
         if marker and device_anchors is not None and forward.get("markerPushedNs") is not None:
             anchor = (host, forward["pid"], forward["threadId"], forward["timestampNs"], forward["markerPushedNs"])
             if device_anchors.setdefault(marker, anchor) != anchor:

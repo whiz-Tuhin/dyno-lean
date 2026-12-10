@@ -242,6 +242,11 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     else:
         events = (row for _, worker_rows in worker_events for row in worker_rows)
         _, native = join(events, attempts=attempts, linked_rows=linked, device_anchors=anchors, workspace_rows=workspace_rows)
+    if planned.get("peerPairEligibilityObservations") and any(
+            row.get("leaseDeadlineNs") is None or not (reads := row.get("peerReads")) or
+            any(type(group.get("nextPairEligible")) is not bool for group in reads["groups"])
+            for _, _, row in linked):
+        raise ValueError("the sealed stock observer omitted lease or pair eligibility evidence")
     workspace = ({"workspaceLeanVerdict": verify(lean, workspace_rows, kind="prefill-workspace")}
                  if workspace_rows else {})
     profiler = {}

@@ -24,12 +24,13 @@ def simulated_ranks(schedule_ms, *, single_descriptor=False):
                   [transfer(12, 13, 19, 2048), transfer(14, 15, 20, 2048)])
     return [{"rank": rank, "queuedNs": 5 * MILLISECOND, "dequeuedNs": 7 * MILLISECOND,
              "slotReadyNs": 12 * MILLISECOND, "readFinishedNs": 32 * MILLISECOND, "publishedNs": 33 * MILLISECOND,
+             "leaseDeadlineNs": 100 * MILLISECOND,
              "polledNs": 35 * MILLISECOND, "scheduledNs": schedule_ms * MILLISECOND, "forwardNs": 42 * MILLISECOND,
              "peerReads": {"localPeer": 0, "bytes": 8192, "groups": [
                  {"peer": 1, "tier": "gpu", "bytes": 4096, "startNs": 12 * MILLISECOND, "endNs": 20 * MILLISECOND,
-                  "observedTransfers": first_peer},
+                  "observedTransfers": first_peer, "nextPairEligible": single_descriptor},
                  {"peer": 2, "tier": "gpu", "bytes": 4096, "startNs": 20 * MILLISECOND, "endNs": 32 * MILLISECOND,
-                  "observedTransfers": [transfer(22, 23, 30, 4096)]}]},
+                  "observedTransfers": [transfer(22, 23, 30, 4096)], "nextPairEligible": False}]},
              "gpuIssue": {"markerPushedNs": 44 * MILLISECOND, "profiler": {
                  "markerStartNs": 1000 * MILLISECOND, "markerEndNs": 1010 * MILLISECOND,
                  "apiStartNs": 1001 * MILLISECOND, "apiEndNs": 1004 * MILLISECOND,
@@ -64,11 +65,14 @@ def qualify(archive, lean):
     payload = {"schemaVersion": 1, "kind": "serving-trace-tail", "rows": list(outcomes.values()),
                "p90TargetNs": P90_TARGET_NS}
     cases = {}
-    for key, schedule_ms, expected_ms, single_descriptor in (
-        ("kvLimited", 20, 8, True), ("fixedScheduleHolds", 38, 0, True),
-        ("splitDescriptorRejectsPair", 20, 8, False),
+    for key, schedule_ms, expected_ms, single_descriptor, with_lease in (
+        ("kvLimited", 20, 8, True, True), ("fixedScheduleHolds", 38, 0, True, True),
+        ("splitDescriptorRejectsPair", 20, 8, False, True), ("missingRankLease", 20, 8, True, False),
     ):
-        selected["prefillNative"] = simulated_ranks(schedule_ms, single_descriptor=single_descriptor)
+        ranks = simulated_ranks(schedule_ms, single_descriptor=single_descriptor)
+        if not with_lease:
+            del ranks[-1]["leaseDeadlineNs"]
+        selected["prefillNative"] = ranks
         verdict = audit.check(lean, payload, "accepted")["details"]
         native = verdict["nativePrefill"]
         replay = native["nativeTransferDependencyReplay"]
@@ -83,12 +87,16 @@ def qualify(archive, lean):
                 != (p90, p90)
                 or decision["classification"] != "unresolved_by_capture"
                 or decision["coveredEligibleOffers"] != 1
-                or (decision["coveredConservativeP90Ns"] == baseline) != (expected_ms == 0 or not single_descriptor)
+                or decision["coveredOffersWithLeaseAndEligibility"] != int(with_lease)
+                or (decision["coveredConservativeP90Ns"] == baseline) != (
+                    expected_ms == 0 or not single_descriptor or not with_lease)
+                or (decision["coveredOptimisticP90Ns"] == baseline) != (expected_ms == 0 or not single_descriptor)
                 or decision["additionalCrossingsRequired"] != reference["profileTailCoverageAudit"]["additionalOffersRequired"]):
             raise ValueError(f"conditional replay misattributed {key}")
         cases[key] = {"scheduleNs": schedule_ms * MILLISECOND, "latestPollAdvanceNs": 8 * MILLISECOND,
                       "advanceWithFixedScheduleAndStreamNs": advance, "wholeWorkloadP90Ns": p90,
                       "firstPeerDescriptors": 1 if single_descriptor else 2,
+                      "completeRankLeases": with_lease,
                       "candidateWholeWorkloadP90Ns": decision["coveredConservativeP90Ns"],
                       "peerOverlapP90Decision": decision}
     return {"scope": "measured archived client and OTel timings with synthetic transfer, schedule, and stream events on one offer",

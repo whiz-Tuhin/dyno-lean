@@ -106,6 +106,10 @@ PATCHES = {
     ADAPTER: (("from ...logger import logger\n", "from ...logger import logger\n" + TRACE_IMPORT),
               ("    def _read(self, grant, dst) -> int:",
                "    def _read(self, grant, dst, peer_groups=None) -> int:"),
+              ("        info = {}\n        for r in np.unique(src).tolist():",
+               "        info = {}\n"
+               "        observed_pairs = [] if peer_groups is not None and dyno_trace.NATIVE_TRANSFERS else None\n"
+               "        for r in np.unique(src).tolist():"),
               (PEER_GROUP_START, "                t0 = time.monotonic()\n"
                                  "                group_start = time.monotonic_ns() if peer_groups is not None else None\n"
                                  "                if r == me:"),
@@ -113,11 +117,19 @@ PATCHES = {
                             "                        info['dyno_lean_transfer_windows'] = []\n" + REMOTE_MOVE),
               (PEER_GROUP_END, "                if peer_groups is not None:\n"
                                "                    observed = info.pop('dyno_lean_transfer_windows', None)\n"
+                               "                    group = None\n"
                                "                    if nbytes:\n"
-                               "                        peer_groups.append(dict(peer=int(r), tier='gpu' if k == ON_GPU else 'host',\n"
-                               "                                                startNs=group_start, endNs=time.monotonic_ns(),\n"
-                               "                                                bytes=int(nbytes), observedTransfers=observed))\n"
+                               "                        group = dict(peer=int(r), tier='gpu' if k == ON_GPU else 'host',\n"
+                               "                                     startNs=group_start, endNs=time.monotonic_ns(),\n"
+                               "                                     bytes=int(nbytes), observedTransfers=observed)\n"
+                               "                        peer_groups.append(group)\n"
+                               "                    if observed_pairs is not None:\n"
+                               "                        observed_pairs.append((group, info.pop('dyno_lean_pair_geometry', None)))\n"
                                + PEER_GROUP_END),
+              ("        with self._lock:\n            s = self._stats\n            s.from_gpu_bytes",
+               "        if observed_pairs is not None:\n"
+               "            dyno_trace.mark_pair_eligibility(observed_pairs, me)\n"
+               "        with self._lock:\n            s = self._stats\n            s.from_gpu_bytes"),
               ("    def load_finished(self, started_ids):\n"
                "        \"\"\"Requests whose blocks have arrived (or failed to), among the ones the engine parked.\"\"\"\n"
                "        with self._lock:",
@@ -153,7 +165,9 @@ PATCHES = {
                "                                    dequeuedNs=dequeued, slotReadyNs=slot_ready,\n"
                "                                    readFinishedNs=read_finished, timestampNs=published_at,\n"
                "                                    failed=failed, bytes=int(nbytes), localPeer=int(self.link.rank),\n"
-               "                                    peerGroups=peer_groups)\n")),
+               "                                    peerGroups=peer_groups,\n"
+               "                                    leaseDeadlineNs=round(grant.deadline * 1_000_000_000)\n"
+               "                                    if dyno_trace.NATIVE_TRANSFERS else None)\n")),
 }
 
 ORDERING_WAIT_PATCHES = (
@@ -185,6 +199,11 @@ MOVER_WAIT = """        for st in pending:
                     failed = failed or f"transfer state {state}"
                     break
                 time.sleep(self.poll_s)"""
+MOVER_SUCCESS = """        if failed:
+            raise TransferFailed(
+                f"{self.name}: {op} of {la.size} ranges with {remote.owner} failed: {failed}"
+            )
+        return total"""
 MOVER_PATCHES = (
     (MOVER_SUBMIT, "        observed = info.get('dyno_lean_transfer_windows') if info is not None and op == READ else None\n"
                    + MOVER_SUBMIT),
@@ -209,6 +228,11 @@ MOVER_PATCHES = (
                 if transfer_window is not None:
                     transfer_window['lastPendingBeforeNs'] = polling
                 time.sleep(self.poll_s)"""),
+    (MOVER_SUCCESS, MOVER_SUCCESS.removesuffix("        return total") +
+     "        if observed is not None and self._import_delay is None and la.size <= self.max_ranges:\n"
+     "            spans = [(int(start), int(start) + int(length)) for start, length in zip(la, nb, strict=True)]\n"
+     "            info['dyno_lean_pair_geometry'] = (remote.owner, spans)\n"
+     "        return total"),
 )
 
 

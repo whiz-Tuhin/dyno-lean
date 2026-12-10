@@ -1174,6 +1174,15 @@ def snapshot(state: Path) -> dict:
                 fixture = "clock, rank, and same-stream controls checked"
             if rehearsal.get("nativeTransferTimingQualification"):
                 fixture += " · submit and poll timestamps checked with CPU stand-ins"
+            readiness = rehearsal.get("nativeTransferTimingQualification", {}).get("pairEligibilityCases")
+            packet = rehearsal.get("peerPairEligibilityPacketPreparation", {})
+            if readiness and packet.get("nativeServingCaptures") == 0:
+                hardware_checks.append({"title": "GLM c640 read leases and pair eligibility",
+                                        "status": (f"{len(readiness)} stock observer cases agreed with the staged mover · "
+                                                   f"{len(packet['renderedArms'])} capture configurations rendered locally "
+                                                   f"with {packet['armTimeLimit']} per arm"),
+                                        "state": "CHECKED", "collection": "Pinned stock and candidate code with CPU stand-ins",
+                                        **recorded_receipt(attribution)})
             cases = rehearsal.get("nativeTransferDependencyReplayQualification", {}).get("controls", {})
             if cases:
                 kv = cases["kvLimited"]["advanceWithFixedScheduleAndStreamNs"] / 1_000_000

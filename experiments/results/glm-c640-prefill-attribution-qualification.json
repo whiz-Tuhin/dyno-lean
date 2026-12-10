@@ -263,6 +263,7 @@
       "fixedScheduleHolds": {
         "advanceWithFixedScheduleAndStreamNs": 0,
         "candidateWholeWorkloadP90Ns": 8816054768,
+        "completeRankLeases": true,
         "firstPeerDescriptors": 1,
         "latestPollAdvanceNs": 8000000,
         "peerOverlapP90Decision": {
@@ -274,6 +275,7 @@
           "coveredCrossingsAtConservativeEstimate": 0,
           "coveredCrossingsAtOptimisticEstimate": 0,
           "coveredEligibleOffers": 1,
+          "coveredOffersWithLeaseAndEligibility": 1,
           "coveredOptimisticP90Ns": 8816054768,
           "offers": 92272,
           "offersRequiredAtOrBelowTarget": 83045,
@@ -288,6 +290,7 @@
       "kvLimited": {
         "advanceWithFixedScheduleAndStreamNs": 8000000,
         "candidateWholeWorkloadP90Ns": 8815911348,
+        "completeRankLeases": true,
         "firstPeerDescriptors": 1,
         "latestPollAdvanceNs": 8000000,
         "peerOverlapP90Decision": {
@@ -299,6 +302,34 @@
           "coveredCrossingsAtConservativeEstimate": 0,
           "coveredCrossingsAtOptimisticEstimate": 0,
           "coveredEligibleOffers": 1,
+          "coveredOffersWithLeaseAndEligibility": 1,
+          "coveredOptimisticP90Ns": 8815911348,
+          "offers": 92272,
+          "offersRequiredAtOrBelowTarget": 83045,
+          "optimisticP90WithUncoveredAllowanceNs": 3622345973,
+          "pairingModel": "disjoint_adjacent_single_descriptor_remote_groups_at_fixed_service_time",
+          "targetNs": 8110000000,
+          "uncoveredPossiblyEligibleOffers": 60673
+        },
+        "scheduleNs": 20000000,
+        "wholeWorkloadP90Ns": 8815911348
+      },
+      "missingRankLease": {
+        "advanceWithFixedScheduleAndStreamNs": 8000000,
+        "candidateWholeWorkloadP90Ns": 8816054768,
+        "completeRankLeases": false,
+        "firstPeerDescriptors": 1,
+        "latestPollAdvanceNs": 8000000,
+        "peerOverlapP90Decision": {
+          "additionalCrossingsAllowedForUncoveredOffers": 7327,
+          "additionalCrossingsRequired": 916,
+          "baselineAtOrBelowTarget": 82129,
+          "classification": "unresolved_by_capture",
+          "coveredConservativeP90Ns": 8816054768,
+          "coveredCrossingsAtConservativeEstimate": 0,
+          "coveredCrossingsAtOptimisticEstimate": 0,
+          "coveredEligibleOffers": 1,
+          "coveredOffersWithLeaseAndEligibility": 0,
           "coveredOptimisticP90Ns": 8815911348,
           "offers": 92272,
           "offersRequiredAtOrBelowTarget": 83045,
@@ -313,6 +344,7 @@
       "splitDescriptorRejectsPair": {
         "advanceWithFixedScheduleAndStreamNs": 8000000,
         "candidateWholeWorkloadP90Ns": 8816054768,
+        "completeRankLeases": true,
         "firstPeerDescriptors": 2,
         "latestPollAdvanceNs": 8000000,
         "peerOverlapP90Decision": {
@@ -324,6 +356,7 @@
           "coveredCrossingsAtConservativeEstimate": 0,
           "coveredCrossingsAtOptimisticEstimate": 0,
           "coveredEligibleOffers": 1,
+          "coveredOffersWithLeaseAndEligibility": 1,
           "coveredOptimisticP90Ns": 8816054768,
           "offers": 92272,
           "offersRequiredAtOrBelowTarget": 83045,
@@ -343,27 +376,144 @@
     }
   },
   "nativeTransferTimingQualification": {
-    "allocation": {
-      "concurrency": 640,
-      "gpus": 48,
-      "nodes": 12
-    },
-    "checkedNativeGlmGpuCaptures": 0,
-    "nativeCallsIdenticalWithObservation": 15,
-    "negativeControlVerdicts": {
+    "controls": {
       "byteCountChanged": "invalid_prefill_pool_timing",
       "pendingBeforeSubmit": "invalid_prefill_pool_timing",
+      "readAtLeaseExpiry": "invalid_prefill_pool_timing",
+      "splitDescriptorMarkedEligible": "invalid_prefill_pool_timing",
       "terminalOutsideRead": "invalid_prefill_pool_timing"
     },
-    "observedTransferHandles": 6,
-    "overlayManifestSha256": "c327f35b523954bd72cfef24e2ccd0b0796301778a31eebf0c679b1b2a51ca8f",
-    "packetInputsSha256": "75f8ed90ef26fb03b849753e4348e660fe42a3b7b9ba5bed35ab2eb4f9ab93f3",
-    "remotePeerGroups": 3,
-    "renderedScriptSha256": {
-      "gpu-profile": "8c411fd4a10c5106702e89bd8386ada38f0b8b95fef1a4dd41923d2ff5ad17b5",
-      "host-trace": "dce26239b9109d218643e256b7181a6329f32d02cf1bc6f9ccbe5d58b1a46e04",
-      "stock-after": "fbf43336c5ba30576a3e4d661a6e2ece10842e4546ff2854168157a6bca0d522",
-      "stock-before": "b860b4393eb279f2de1f92024e0f24450e8db0978882f70387bd8e7211455c4a"
+    "leanVerdict": {
+      "details": {
+        "checkedRankLoads": 1,
+        "loadsWithMultipleRemotePeers": 1,
+        "loadsWithPeerGroups": 1,
+        "moverQueue": {
+          "maxNs": 100000,
+          "p50Ns": 100000,
+          "p90Ns": 100000,
+          "p99Ns": 100000
+        },
+        "multiPeerIdealOverlapSavings": {
+          "maxNs": 1300000,
+          "p50Ns": 1300000,
+          "p90Ns": 1300000,
+          "p99Ns": 1300000
+        },
+        "multiPeerSerialReadTime": {
+          "maxNs": 3900000,
+          "p50Ns": 3900000,
+          "p90Ns": 3900000,
+          "p99Ns": 3900000
+        },
+        "observedNativeTransfers": 6,
+        "observedOutstandingUnionPerPeerGroupNs": {
+          "maxNs": 900000,
+          "p50Ns": 900000,
+          "p90Ns": 900000,
+          "p99Ns": 900000
+        },
+        "pollToSchedule": {
+          "maxNs": 100000,
+          "p50Ns": 100000,
+          "p90Ns": 100000,
+          "p99Ns": 100000
+        },
+        "publishToPoll": {
+          "maxNs": 100000,
+          "p50Ns": 100000,
+          "p90Ns": 100000,
+          "p99Ns": 100000
+        },
+        "read": {
+          "maxNs": 5300000,
+          "p50Ns": 5300000,
+          "p90Ns": 5300000,
+          "p99Ns": 5300000
+        },
+        "readToPublish": {
+          "maxNs": 300000,
+          "p50Ns": 300000,
+          "p90Ns": 300000,
+          "p99Ns": 300000
+        },
+        "readyAndScheduledToHostForward": {
+          "maxNs": 100000,
+          "p50Ns": 100000,
+          "p90Ns": 100000,
+          "p99Ns": 100000
+        },
+        "remoteGroupsWithNativeTransferWindows": 3,
+        "scheduledBeforePoll": 0,
+        "slotFence": {
+          "maxNs": 400000,
+          "p50Ns": 400000,
+          "p90Ns": 400000,
+          "p99Ns": 400000
+        }
+      },
+      "reason": "prefill_pool_timing_checked",
+      "reward": null,
+      "schemaVersion": 1,
+      "status": "accepted"
+    },
+    "nativeCallsIdenticalWithObservation": 15,
+    "pairEligibilityCases": {
+      "aliasedDestinations": {
+        "candidatePaired": false,
+        "eligibleWithNext": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "leaseDeadlineNs": 1000000000000,
+        "stockCallsUnchanged": 8
+      },
+      "disjointDestinations": {
+        "candidatePaired": true,
+        "eligibleWithNext": [
+          false,
+          false,
+          true,
+          false
+        ],
+        "leaseDeadlineNs": 1000000000000,
+        "stockCallsUnchanged": 8
+      },
+      "importDelay": {
+        "candidatePaired": false,
+        "eligibleWithNext": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "leaseDeadlineNs": 1000000000000,
+        "stockCallsUnchanged": 8
+      },
+      "sharedTransportOwner": {
+        "candidatePaired": false,
+        "eligibleWithNext": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "leaseDeadlineNs": 1000000000000,
+        "stockCallsUnchanged": 8
+      },
+      "splitDescriptor": {
+        "candidatePaired": false,
+        "eligibleWithNext": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "leaseDeadlineNs": 1000000000000,
+        "stockCallsUnchanged": 15
+      }
     },
     "scope": "staged stock NIXL mover and pool adapter with CPU stand-in handles"
   },
@@ -1157,5 +1307,40 @@
     "selectedOffsetNs": 300615316540,
     "windowDurationNs": 180000000000,
     "independentArchiveReplayMatched": true
+  },
+  "peerPairEligibilityPacketPreparation": {
+    "scope": "source-sealed capture and local SRT rendering with cluster preflight deferred",
+    "archiveJobId": "48819",
+    "archivedSlurmElapsedSeconds": 6474,
+    "armTimeLimit": "02:15:00",
+    "allocation": {
+      "concurrency": 640,
+      "gpus": 48,
+      "nodes": 12
+    },
+    "profileDelaySecs": "300.61531654",
+    "profileDurationSecs": 180,
+    "packetSha256": "9db21ae351a55a4bf1bca5b12f874a65dabeff75895031c91c1292f42be378da",
+    "overlayManifestSha256": "78bd6e51fe398edb05e378e468670e23339dfd879b98157eae6c063506fdbe2f",
+    "srtRevision": "e2b674a7c3b1b0d01cef607fdeff823a06253b58",
+    "renderedArms": {
+      "stock-before": {
+        "configSha256": "1dea00e027c7f88694172a8e3729779169bd2e21e6a7f9ce09aecfca5739489f",
+        "sbatchSha256": "dcaa07ba99fe40b0ad521087f6c4317ac5d4722a116982d4929c6614b8a1157c"
+      },
+      "host-trace": {
+        "configSha256": "83184502170e95ab0e94fee3327c8ab05b3b16cc2ea9f69ebca5239442deda9c",
+        "sbatchSha256": "d639d57fdf76a5744cce39127bfad936d56fb00d4c7fb40a84c0b47bf373c940"
+      },
+      "gpu-profile": {
+        "configSha256": "5efba2914c60c955b32bf15bc57c60d107aca5f21e7f51c09a8e4461ea9a0470",
+        "sbatchSha256": "08c7c1f161c707f9f8ac16ca7687590ed385a4990a39776adb60c8366521c325"
+      },
+      "stock-after": {
+        "configSha256": "1dea00e027c7f88694172a8e3729779169bd2e21e6a7f9ce09aecfca5739489f",
+        "sbatchSha256": "ba6f0517eef7070e1e4e5befbf0163c60566196b3ed30be6db242ecf1805b73e"
+      }
+    },
+    "nativeServingCaptures": 0
   }
 }
