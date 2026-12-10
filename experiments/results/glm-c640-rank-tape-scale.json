@@ -1,0 +1,105 @@
+{
+  "archivedSlurmJobId": "48819",
+  "candidateSourceSha256": "a2ff377528a03d56785987e5542d012ce591998eda3b955140826675be676835",
+  "cpuAffinity": [
+    23
+  ],
+  "decodeLogSha256": "c37c828535fa37906d91db991a5b75a0d1d3f49d377da50c4d75ae2d6f3c7f24",
+  "inputSha256": {
+    "rank-00.bin": "890c04897badfe005c1f49cf11a7bfe6bd40d63e47a7a4e2c7f37460c85b7aab",
+    "rank-01.bin": "089a4500e91b3a52fdc619d7178380d3a5179e41b831cc3efb0195dc550c96c3",
+    "rank-02.bin": "0973c50b4bfe334306b1d94f224ef716a89fbfd977c2cd98369d4b7a0da60ed1",
+    "rank-03.bin": "47b075fbcb44495bd02cd97735c982a3b76817905c5840e57532da8b5fdc20cb",
+    "rank-04.bin": "dff04879e42726d36db75c192cc9d4a7f81057d16bfcffd5efa0f53979ca7886",
+    "rank-05.bin": "cf26e991aca5ef785d1d0db8c06e0be745aa5f1cd1ef71eda1497b941c5cabe0",
+    "rank-06.bin": "e548de1d36bcbd318dbfbe27a5a34b73c506adb82224766b52773e445b5fb35b",
+    "rank-07.bin": "344b1837962ad96220e95412bd9e83e5581d90458934ad88e23e884587927a06",
+    "rank-08.bin": "66c7f40ff9aec4104ed371f2a49a45a5a62ee649aceebc0f776bdfcd5b81e0b7",
+    "rank-09.bin": "95c02ddf8486d0bb610ff6d3d8beaeddce66c8a987eb95543d8fd618c1be0bec",
+    "rank-10.bin": "9e3565ee16f35bb0e9a4f60ff9a41c2ef8d2f80d6e124e3992b5b953f7d4f571",
+    "rank-11.bin": "abc351364afbc384ff112f7c678f19423f6c5270e950a7631c7aa8ad8f1741e1",
+    "rank-12.bin": "59d8a95305937a20171be25af27146d142c73b62267d59f559ebae863ab501f6",
+    "rank-13.bin": "48546b32a5c0d8a3d045173d4c5dc9a6ea6fb2f2de0d82234532f945fcbda93a",
+    "rank-14.bin": "921fb802a79899816f0be2db02907d3f6e921055ef869683c6c8b1a7fe1a778f",
+    "rank-15.bin": "beb7f749daa4d21611b4fb1ab9f3e9f220180dfd29074e02887214b0eb7a65e3",
+    "rank-16.bin": "9f2d96edc49ff801038286b6425e0df15930bd18ca1b6370436573c3ea6773b5",
+    "rank-17.bin": "37104f4c9d45976c5660861adb77ada11f85f6e6cc61f12773136c0bee425fc8",
+    "rank-18.bin": "60c7ddb016cbaeeb88e6af3ba51dc4fbee25c98f8bea781710c484cb96fc2768",
+    "rank-19.bin": "20b97929ffafadd2e307df5441f6d46b4edda64782aa86c7d1b6573eebfa353c",
+    "rank-20.bin": "e6277178f4bf54b1d33f50aa3c73aacf6c1f8aa75bb509bff6ca572a812d628f",
+    "rank-21.bin": "c198b664b1ed68ffff928bf529d6307512a25c2ec983754b792b39b7c6ff5d22",
+    "rank-22.bin": "67317606c3c63133cea14413fc8c54c73c77ca547099e02821eb12b631aac74f",
+    "rank-23.bin": "d055f12dec664d464059e354b1bbc02151a0eba154d7a083dcad07fa26bf2a7b",
+    "rank-24.bin": "7057d872af27a0da4eef3062259459ded39456ee91e2b83711cda3da0d31e5bf",
+    "rank-25.bin": "2724a362da4b5ebb6876a04ac845056f467815fac8d4310bf10a87cdb65346e5",
+    "rank-26.bin": "874ad224b45be36faedf65fc47db765557ff3b9fdd9a5dea143f85efabcefa8c",
+    "rank-27.bin": "95c29986c60d49853fef1c1e95208b4daeb3ac202cc13e0bdb75e9dac95f0cbb",
+    "rank-28.bin": "0a336e68938baa122e5a3431f1349947419e17ba06e130654f9602ca3fc62b23",
+    "rank-29.bin": "951926df6b963456dd67207aedaed0c896bc65167ecc2c2f997b16b5ac0acd2b",
+    "rank-30.bin": "1b246f7e79bf5e8acc2f3ad5e1284b734a53f0516c0f25c2afe944bf6d42acb6",
+    "rank-31.bin": "15e3ad4ae8aa576db6f3cf518186e329ac6cb6f315b8876af46a555d01d3e4a1"
+  },
+  "joinedSha256": "6df5e88cf0bd15faf1c7a8f6c475b91c1813fa384f3b3e79700b3ef8c1ba64c8",
+  "kind": "glm-c640-rank-tape-scale",
+  "matchedVectors": 92270,
+  "measurementScope": "Matched desk CPU runs on synthetic rank tapes sized by the real archived decode iteration log",
+  "median": {
+    "dense": {
+      "cpuNs": 2143060522,
+      "peakRssKiB": 189308,
+      "wallNs": 2143705427
+    },
+    "stock": {
+      "cpuNs": 2064848504,
+      "peakRssKiB": 296264,
+      "wallNs": 2065441622
+    }
+  },
+  "missingRankAndWrongIterationUncredited": true,
+  "sampledIterationMaximaByRank": {
+    "0": 286040,
+    "8": 286040,
+    "16": 286040,
+    "24": 286040
+  },
+  "schemaVersion": 1,
+  "stockRevision": "c287f3b",
+  "tapeBytes": 219678703,
+  "targetVectors": 92272,
+  "timings": {
+    "dense": [
+      {
+        "cpuNs": 2220344134,
+        "peakRssKiB": 189200,
+        "wallNs": 2220956665
+      },
+      {
+        "cpuNs": 1825747391,
+        "peakRssKiB": 189404,
+        "wallNs": 1826223050
+      },
+      {
+        "cpuNs": 2143060522,
+        "peakRssKiB": 189308,
+        "wallNs": 2143705427
+      }
+    ],
+    "stock": [
+      {
+        "cpuNs": 1867181900,
+        "peakRssKiB": 296276,
+        "wallNs": 1867670436
+      },
+      {
+        "cpuNs": 2568859619,
+        "peakRssKiB": 296264,
+        "wallNs": 2569533180
+      },
+      {
+        "cpuNs": 2064848504,
+        "peakRssKiB": 296088,
+        "wallNs": 2065441622
+      }
+    ]
+  }
+}

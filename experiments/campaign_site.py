@@ -1998,6 +1998,16 @@ def snapshot(state: Path) -> dict:
                                 "collection": "CPU fixtures and offline recipes · GPU run awaiting submission",
                                 "status": "Requires all 32 rank timings · zero credit for a busy peer or missing record",
                                 **recorded_receipt(rank_timing_name)})
+    rank_scale_name = "glm-c640-rank-tape-scale.json"
+    rank_scale = read(campaign_dashboard.RESULTS / rank_scale_name)
+    if rank_scale.get("missingRankAndWrongIterationUncredited"):
+        stock, dense = (rank_scale["median"][arm] for arm in ("stock", "dense"))
+        hardware_checks.append({"title": "GLM rank timing collector scale", "state": "CHECKED",
+                                "collection": "Matched desk CPU runs with archive-sized synthetic journals",
+                                "status": (f"{rank_scale['matchedVectors']:,} identical vectors · peak memory "
+                                           f"{stock['peakRssKiB'] / 1024:.0f} to {dense['peakRssKiB'] / 1024:.0f} MiB · "
+                                           f"{stock['wallNs'] / 1e9:.2f} to {dense['wallNs'] / 1e9:.2f} s"),
+                                **recorded_receipt(rank_scale_name)})
     bracket_name = "glm-c640-host-bracket-launch-qualification.json"
     bracket = read(campaign_dashboard.RESULTS / bracket_name)
     if (bracket.get("sameHostsInBothFollowups") and bracket.get("failedOrMismatchedArmStoppedAdvance")

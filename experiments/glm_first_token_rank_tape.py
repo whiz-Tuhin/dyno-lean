@@ -31,6 +31,9 @@ def join_rank_tapes(directory, files, targets):
                     previous = ordinal
                     key = ordinal, iteration
                     if key in targets:
-                        joined.setdefault(key, {})[rank] = wait
+                        waits = joined.get(key)
+                        if waits is None:
+                            waits = joined[key] = [None] * WORLD
+                        waits[rank] = wait
         hashes[name] = digest.hexdigest()
-    return {key: [waits[rank] for rank in range(WORLD)] for key, waits in joined.items() if len(waits) == WORLD}, hashes
+    return {key: waits for key, waits in joined.items() if None not in waits}, hashes
