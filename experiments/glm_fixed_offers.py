@@ -124,6 +124,61 @@ def audit_profile_turns(client):
             "gapsBelowMs": {str(milliseconds): count for milliseconds, count in gaps.items()}}
 
 
+def read_journals(journals, job_id):
+    sends, origins = {}, {}
+    for path in sorted(journals.glob("*.jsonl")):
+        with path.open("rb") as stream:
+            for line in stream:
+                row = json.loads(line)
+                if row["jobId"] != job_id:
+                    raise ValueError("HTTP journal belongs to another Slurm job")
+                if row["kind"] == PHASE_KIND:
+                    phase, origin = row["phase"], row["originUnixNs"]
+                    if phase not in PHASES or phase in origins or type(origin) is not int or origin <= 0:
+                        raise ValueError("HTTP journal has an unexpected or duplicate scheduler phase")
+                    origins[phase] = origin
+                    continue
+                request_id, sent, digest = (row[key] for key in ("requestId", "sentUnixNs", "bodySha256"))
+                if (row["kind"] != JOURNAL_KIND or not isinstance(request_id, str) or not request_id or request_id in sends
+                        or type(sent) is not int or sent <= 0 or not isinstance(digest, str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+                    raise ValueError("HTTP journal has an invalid or duplicate send")
+                sends[request_id] = (sent, digest)
+    return sends, origins
+
+
+def audit_observed_sends(journals, client, job_id, allocation):
+    """Check the native HTTP coverage of a closed-loop arm without assuming fixed arrivals."""
+    sends, origins = read_journals(journals, job_id)
+    start, end = allocation
+    if set(origins) != PHASES or not start <= origins["warmup"] < origins["profiling"] < end:
+        raise ValueError("HTTP capture needs ordered warmup and profiling clocks inside the allocation")
+    counts = dict.fromkeys(sorted(PHASES), 0)
+    skipped = dict.fromkeys(sorted(PHASES), 0)
+    captured = []
+    request_ids = set()
+    for meta in profile_metadata(client):
+        phase, conversation, turn = native_key(meta)
+        request_id = meta["x_request_id"]
+        if not isinstance(request_id, str) or not request_id or request_id in request_ids:
+            raise ValueError("each native profile request needs a distinct HTTP identity")
+        request_ids.add(request_id)
+        witness = sends.pop(request_id, None)
+        if witness is None and (meta["was_cancelled"] or meta["context_overflow_skip"]):
+            skipped[phase] += 1
+            continue
+        began, latest = meta["request_start_ns"], origins["profiling"] if phase == "warmup" else end
+        if witness is None or type(began) is not int or not origins[phase] <= began <= witness[0] < latest:
+            raise ValueError("the native client and HTTP journal disagree about a request or its phase clock")
+        counts[phase] += 1
+        captured.append((request_id, phase, conversation, turn, witness[0], witness[1]))
+    if sends or not all(counts.values()):
+        raise ValueError("the native client and the HTTP capture have different coverage")
+    ledger = {"jobId": job_id, "phaseOriginsUnixNs": origins, "sends": sorted(captured)}
+    return {"sendReceiptSha256": sha256(json_bytes(ledger)).hexdigest(), "capturedByPhase": counts,
+            "missingCancelledOrOverflowByPhase": skipped, "phaseOriginsUnixNs": origins, "fixedArrivalsVerified": False}
+
+
 def normalize_journals(plan, journals, client, job_id, schedule_origin_ns=None):
     """Join each captured body to its native phase, conversation and turn."""
     plan_digest, _, offers = plan
@@ -136,30 +191,11 @@ def normalize_journals(plan, journals, client, job_id, schedule_origin_ns=None):
             raise ValueError("the native profile differs from the sealed conversation turn identities")
         request_to_offer[request_id] = offer_id
 
-    sends = []
-    seen = set()
-    origins = {}
-    for path in sorted(journals.glob("*.jsonl")):
-        with path.open("rb") as stream:
-            for line in stream:
-                row = json.loads(line)
-                if row["jobId"] != job_id:
-                    raise ValueError("HTTP journal belongs to another Slurm job")
-                if row["kind"] == PHASE_KIND:
-                    phase = row["phase"]
-                    if phase not in PHASES or phase in origins:
-                        raise ValueError("HTTP journal has an unexpected or duplicate scheduler phase")
-                    origins[phase] = row["originUnixNs"]
-                    continue
-                request_id = row["requestId"]
-                offer_id = request_to_offer.pop(request_id, None)
-                if row["kind"] != JOURNAL_KIND or offer_id is None or offer_id in seen:
-                    raise ValueError("HTTP journal has a duplicate or unprofiled send")
-                seen.add(offer_id)
-                sends.append({"offerId": offer_id, "requestId": request_id,
-                              "sentUnixNs": row["sentUnixNs"], "bodySha256": row["bodySha256"]})
-    if by_turn or request_to_offer or seen != offers.keys():
+    matched, origins = read_journals(journals, job_id)
+    if by_turn or matched.keys() != request_to_offer.keys():
         raise ValueError("HTTP journals and the native profile do not cover all sealed offers")
+    sends = [{"offerId": request_to_offer[request_id], "requestId": request_id, "sentUnixNs": sent, "bodySha256": digest}
+             for request_id, (sent, digest) in matched.items()]
     if schedule_origin_ns is not None:
         if origins:
             raise ValueError("use the recorded native scheduler phase origins")

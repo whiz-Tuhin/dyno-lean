@@ -947,8 +947,12 @@ def snapshot(state: Path) -> dict:
                 probe_status += " · compute-budget and workspace-gate probe checked in the CPU fixture"
             if packet.get("peerGroupFixtureLoads", 0) > 0:
                 probe_status += " · per-peer KV timing and overlap bound checked in the CPU fixture"
+            status = "12-node recipes rendered with the archived SRT revision · allocation pending"
+            if exact := packet.get("exactPhaseCapture"):
+                status = (f"12-node recipes rendered · {exact['profileDurationSecs']} s capture planned at "
+                          f"{exact['phaseOffsetNs'] / 1e9:.3f} s · HTTP send capture in all four arms · allocation pending")
             hardware_checks.append({"title": "GLM c640 matched capture packet",
-                                    "status": "12-node recipes rendered with the archived SRT revision · allocation pending",
+                                    "status": status,
                                     "state": "COMPLETED", "collection": "checked", **recorded_receipt(packet_receipt)})
         cohorts = glm.get("prefillPlacementCohorts", {})
         if len(cohorts) == 4 and glm.get("prefillPlacementCoverage", {}).get("joined") == details["joinedRequests"]:

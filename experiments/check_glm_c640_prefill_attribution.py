@@ -13,9 +13,11 @@ from . import audit_glm_c640 as audit
 from .check_glm_c640_serving_result import read_json
 from .check_glm_pair_witness import LEAN
 from .check_glm_prefill_trace import RANK_EVENTS, join, profile_path, read_events
+from .glm_agentx_send_capture import SENDS_DIR
 from .glm_c640_tail_coverage import P90_TARGET_NS
+from .glm_fixed_offers import audit_observed_sends
 from .glm_nsys_prefill import attested_symbols, collect_by_marker
-from .glm_phase_profile_control import NS, checked_window
+from .glm_phase_profile_control import NS, checked_window, seconds_ns
 from .prepare_glm_c640_overlap import REFERENCE_STACK
 from .stage_glm_prefill_trace import ADAPTER, EXECUTOR, GRAPH_LAUNCH_PROBE, GRPC, MOVER, PROBE, REVISION
 
@@ -118,7 +120,7 @@ def prefill_capture_sessions(workers, hosts, job):
 
 
 def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints, lean, *, profiles=(),
-            window_receipt=None, reader_catalog=None):
+            window_receipt=None, reader_catalog=None, send_journals=None):
     planned = read_json(packet / "packet.json")
     overlay_path = packet / "overlay/manifest.json"
     overlay_sha = audit.sha256(overlay_path)
@@ -175,6 +177,13 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
                 accounting["records_profiled"], accounting["records_warmup_dropped"], accounting["records_total"])
             or not slurm_start <= start < end <= slurm_end):
         raise ValueError("the completed client ledger must match the Slurm benchmark window")
+    capture = planned.get("httpSendJournal")
+    if capture not in (None, SENDS_DIR) or (capture is not None) != (send_journals is not None):
+        raise ValueError("supply native HTTP journals for the sealed client capture")
+    http = {}
+    if send_journals is not None:
+        allocation = (round(slurm_start * NS), round(slurm_end * NS))
+        http = {"observedHttpSends": audit_observed_sends(send_journals, client, job_id, allocation)}
     worker_zero, = (path for path in logs if path.name.endswith("_prefill_w0.out"))
     workers = audit.prefill_logs(worker_zero, [path for path in logs if path != worker_zero])
     if len(workers) != 4 or len(logs) != 4:
@@ -185,7 +194,7 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     if profiles and planned.get("profileWindowBasis") == "agentx-profiling-phase":
         if window_receipt is None or len(set(hosts.values())) != 4 or {host for host, _ in profiles} != set(hosts.values()):
             raise ValueError("the phase-relative trace needs a window receipt and profiler input from all four prefill hosts")
-        window_check = checked_window(read_json(window_receipt), job_id, planned["profileDelaySecs"] * NS,
+        window_check = checked_window(read_json(window_receipt), job_id, seconds_ns(planned["profileDelaySecs"]),
                                       planned["profileDurationSecs"] * NS, measured=(round(start * NS), round(end * NS)))
         prefill_sessions = prefill_capture_sessions(workers, hosts, job_id)
         if not prefill_sessions <= set(window_check["acknowledgedSessions"]):
@@ -231,7 +240,7 @@ def qualify(packet, job_path, benchmark_path, client, trace, logs, fingerprints,
     return {"schemaVersion": 1, "kind": "glm-c640-prefill-attribution", "slurmJobId": job_id,
             "measurementScope": "stock client and native prefill host timings",
             "clientCoverage": coverage, "placementCoverage": placement, "nativeCoverage": native,
-            "rankCoverage": rank_coverage, "leanVerdict": verdict, "overlayManifestSha256": overlay_sha, **profiler,
+            "rankCoverage": rank_coverage, "leanVerdict": verdict, "overlayManifestSha256": overlay_sha, **http, **profiler,
             "inputSha256": {name: audit.sha256(path) for name, path in (
                 ("job", job_path), ("benchmark", benchmark_path), ("client", client), ("trace", trace),
                 *workers.items(), *fingerprints.items())}}
@@ -244,13 +253,14 @@ def main():
     parser.add_argument("--prefill-log", type=Path, action="append", required=True)
     parser.add_argument("--nsys", type=profile_path, action="append", default=[], metavar="HOST=SQLITE")
     parser.add_argument("--profile-window-receipt", type=Path, help="bench-side acknowledged Nsight window")
+    parser.add_argument("--send-journals", type=Path, help="native HTTP journal directory from the sealed client capture")
     parser.add_argument("--kv-reader-symbols", type=Path, help="attested offline catalog for a sealed launch-stream capture")
     parser.add_argument("--lean", type=Path, default=LEAN)
     args = parser.parse_args()
     fingerprints = {"prefillFingerprint": args.prefill_fingerprint, "decodeFingerprint": args.decode_fingerprint}
     result = qualify(args.packet, args.job, args.benchmark, args.client, args.trace, args.prefill_log,
                      fingerprints, args.lean, profiles=args.nsys, window_receipt=args.profile_window_receipt,
-                     reader_catalog=args.kv_reader_symbols)
+                     reader_catalog=args.kv_reader_symbols, send_journals=args.send_journals)
     args.output.write_bytes(json_bytes(result))
     details = result["leanVerdict"]["details"]
     if decision := details.get("peerOverlapP90Decision"):

@@ -10,10 +10,10 @@ import re
 
 import yaml
 
-from .glm_agentx_send_capture import JOURNAL_DIR
+from .glm_agentx_send_capture import JOURNAL_DIR, SENDS_ENV
 from .pin_glm_rubin_dataset import WORKLOAD
 from .prepare_glm_c640_capture import PROFILE_ROOT, check_mount, seal
-from .prepare_glm_c640_overlap import MODES, REVERSE_ORDER, SENDS_ENV, WITNESS_STRIDE
+from .prepare_glm_c640_overlap import MODES, REVERSE_ORDER, WITNESS_STRIDE
 from .stage_glm_peer_overlap import ENABLE, WITNESS_EVERY, stage
 
 

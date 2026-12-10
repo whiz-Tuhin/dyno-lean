@@ -2,6 +2,7 @@
 
 import argparse
 from copy import deepcopy
+from decimal import Decimal
 from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
@@ -10,9 +11,10 @@ from shlex import join
 import yaml
 
 from dynosim.capture import json_bytes
+from .glm_agentx_send_capture import SENDS_DIR, SENDS_ENV
 from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
-from .glm_phase_profile_control import PHASE_LOG
+from .glm_phase_profile_control import NS, PHASE_LOG, seconds_ns
 from .stage_glm_prefill_trace import REVISION, TRANSFER_ENV, stage
 
 
@@ -22,6 +24,9 @@ MODEL_REVISION = "e3b8f9f2fad29727dfa95e766c5cac18ea1414bf"
 FRAMEWORKS = {"dynamo": "1.7.0.dev20261030", "tensorrt_llm": "1.4.0rc5.dev202612011737"}
 PROFILE_ROOT = "/dyno-glm-c640"
 PHASES = ("stock-before", "host-trace", "gpu-profile", "stock-after")
+CLIENT_BOOTSTRAP = "phase-client-bootstrap"
+PHASE_ENV = "DYNO_LEAN_GLM_PHASE_LOG"
+NATIVE_COMMAND = "bash /infmax-workspace/benchmarks/srt_agentic.sh"
 
 
 def read_baseline(path):
@@ -49,7 +54,7 @@ def profile_settings(delay, duration, *, observe_reader_events=False):
 
 
 def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False,
-            observe_reader_events=False, phase_relative=False, graph_launch_streams=False):
+            observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     for phase in ("host-trace", "gpu-profile"):
         config = by_phase[phase]
@@ -60,9 +65,20 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
                    DYNO_LEAN_GLM_PREFILL_NVTX="1" if phase == "gpu-profile" else "0")
         if observe_transfers:
             env[TRANSFER_ENV] = "1"
+    for phase, config in by_phase.items():
+        phase_clock = phase == "gpu-profile" and phase_relative
+        if capture_sends or phase_clock:
+            config.setdefault("container_mounts", {})[str(mounted_packet)] = PROFILE_ROOT
+            env = config["benchmark"]["env"]
+            previous = env.get("PYTHONPATH")
+            env["PYTHONPATH"] = f"{PROFILE_ROOT}/{CLIENT_BOOTSTRAP}" + (f":{previous}" if previous else "")
+            if capture_sends:
+                env[SENDS_ENV] = SENDS_DIR
+            if phase_clock:
+                env[PHASE_ENV] = PHASE_LOG
     gpu = by_phase["gpu-profile"]
     if phase_relative:
-        if gpu["benchmark"]["command"] != "bash /infmax-workspace/benchmarks/srt_agentic.sh":
+        if gpu["benchmark"]["command"] != NATIVE_COMMAND:
             raise ValueError("the phase-relative wrapper expects the pinned native AgentX benchmark command")
         gpu["profiling"] = {"type": "none"}
         gpu.setdefault("observability", {}).update(enabled=True, nsys={"enabled": True,
@@ -70,10 +86,6 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
         gpu["benchmark"]["command"] = join(["python3", "-B", "-S", f"{PROFILE_ROOT}/glm_phase_profile_control.py",
                                            "--offset-secs", str(delay), "--duration-secs", str(duration),
                                            "--", "bash", "/infmax-workspace/benchmarks/srt_agentic.sh"])
-        env = gpu["benchmark"]["env"]
-        previous = env.get("PYTHONPATH")
-        env["PYTHONPATH"] = f"{PROFILE_ROOT}/phase-client-bootstrap" + (f":{previous}" if previous else "")
-        env["DYNO_LEAN_GLM_PHASE_LOG"] = PHASE_LOG
         gpu["roles"]["prefill"]["env"]["DYNO_LEAN_GLM_PHASE_EVENT_TRACE"] = str(int(observe_reader_events))
         if graph_launch_streams:
             gpu["roles"]["prefill"]["env"]["DYNO_LEAN_GLM_GRAPH_LAUNCH_STREAMS"] = "1"
@@ -108,19 +120,24 @@ def seal(output, configs, record):
 
 def prepare(args):
     check_mount(args.mounted_packet)
-    if args.delay_secs < 0 or args.duration_secs <= 0:
+    delay_ns = seconds_ns(args.delay_secs)
+    if delay_ns < 0 or args.duration_secs <= 0:
         raise ValueError("the launch-relative profile window must have nonnegative delay and positive duration")
     mover = getattr(args, "mover", None)
     window_path = getattr(args, "profile_window_plan", None)
     phase_relative = getattr(args, "from_benchmark_phase", False)
     graph_launch_streams = getattr(args, "graph_launch_streams", False)
-    if phase_relative and (window_path is not None or args.duration_secs > 240 or args.delay_secs + args.duration_secs + 5 > 3600):
+    capture_sends = getattr(args, "capture_sends", False)
+    if not phase_relative and delay_ns % NS:
+        raise ValueError("fractional offsets require the benchmark phase clock")
+    delay = format(Decimal(delay_ns) / NS, "f") if delay_ns % NS else delay_ns // NS
+    if phase_relative and (window_path is not None or args.duration_secs > 240 or delay_ns + (args.duration_secs + 5) * NS > 3600 * NS):
         raise ValueError("phase-relative capture must fit inside measured traffic without a worker-launch window plan")
     if graph_launch_streams and (not phase_relative or mover is None):
         raise ValueError("graph launch-stream markers require the phase-relative profile with native transfer observations")
     window = json.loads(window_path.read_bytes()) if window_path else None
     if window is not None:
-        check_profile_window(window, args.delay_secs, args.duration_secs)
+        check_profile_window(window, delay, args.duration_secs)
     baseline = read_baseline(args.baseline)
     catalog_path = getattr(args, "kv_reader_symbols", None)
     catalog = json.loads(catalog_path.read_bytes()) if catalog_path else None
@@ -128,31 +145,34 @@ def prepare(args):
         if mover is None:
             raise ValueError("KV-reader attribution requires stock transfer observations")
         attested_symbols(catalog, REVISION, baseline["identity"]["container"]["image"])
-    configs = recipes(baseline, args.mounted_packet, args.delay_secs, args.duration_secs, args.pythonpath_tail,
+    configs = recipes(baseline, args.mounted_packet, delay, args.duration_secs, args.pythonpath_tail,
                       observe_transfers=mover is not None,
                       observe_reader_events=catalog is not None or graph_launch_streams,
-                      phase_relative=phase_relative, graph_launch_streams=graph_launch_streams)
+                      phase_relative=phase_relative, graph_launch_streams=graph_launch_streams, capture_sends=capture_sends)
     args.output.mkdir(parents=True, exist_ok=False)
     stage(args.source, args.output / "overlay", mover=mover, graph_launch_streams=graph_launch_streams)
     if window is not None:
         (args.output / "profile-window.json").write_bytes(json_bytes(window))
     if catalog is not None:
         (args.output / "kv-reader-symbols.json").write_bytes(json_bytes(catalog))
-    if phase_relative:
+    if phase_relative or capture_sends:
         parent = Path(__file__).resolve().parent
-        phase_bootstrap = args.output / "phase-client-bootstrap"
+        phase_bootstrap = args.output / CLIENT_BOOTSTRAP
         phase_bootstrap.mkdir()
         recorder = parent / "glm_agentx_send_capture.py"
         (phase_bootstrap / recorder.name).write_bytes(recorder.read_bytes())
-        (phase_bootstrap / "sitecustomize.py").write_text("""import os
+        (phase_bootstrap / "sitecustomize.py").write_text(f"""import os
 
-if destination := os.environ.get('DYNO_LEAN_GLM_PHASE_LOG'):
+http = os.environ.get({SENDS_ENV!r})
+phase = os.environ.get({PHASE_ENV!r})
+if destination := http or phase:
     try:
         from glm_agentx_send_capture import install
-        install(destination, os.environ['SLURM_JOB_ID'], capture_http=False)
+        install(destination, os.environ['SLURM_JOB_ID'], capture_http=bool(http), phase_mirror=phase if http else None)
     except Exception as error:
-        raise SystemExit(f'Could not record the sealed AgentX phase origin: {error}') from error
+        raise SystemExit(f'Could not initialize sealed AgentX capture: {{error}}') from error
 """)
+    if phase_relative:
         controller = parent / "glm_phase_profile_control.py"
         (args.output / controller.name).write_bytes(controller.read_bytes())
         wrapper = args.output / "nsys-phase"
@@ -161,10 +181,11 @@ if destination := os.environ.get('DYNO_LEAN_GLM_PHASE_LOG'):
     record = {"schemaVersion": 1, "kind": "glm-c640-capture-packet", "sourceRevision": REVISION,
               "archivedConfigSha256": BASELINE_SHA, "identity": configs["stock-before"]["identity"],
               "phases": list(PHASES), "mountedPacket": str(args.mounted_packet),
-              "profileDelaySecs": args.delay_secs, "profileDurationSecs": args.duration_secs,
+              "profileDelaySecs": delay, "profileDurationSecs": args.duration_secs,
               **({"profileWindowBasis": "agentx-profiling-phase", "nsysBinary": f"{PROFILE_ROOT}/nsys-phase"}
                  if phase_relative else {}),
               "nativeTransferObservations": mover is not None,
+              **({"httpSendJournal": SENDS_DIR} if capture_sends else {}),
               **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
               "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}
     return seal(args.output, configs, record)
@@ -175,7 +196,7 @@ def main():
     for arg in ("baseline", "source", "output"):
         parser.add_argument("--" + arg, type=Path, required=True)
     parser.add_argument("--mounted-packet", type=PurePosixPath, required=True)
-    parser.add_argument("--delay-secs", type=int, required=True)
+    parser.add_argument("--delay-secs", type=Decimal, required=True)
     parser.add_argument("--duration-secs", type=int, required=True)
     parser.add_argument("--pythonpath-tail", default="", help="original in-image PYTHONPATH if it is nonempty")
     parser.add_argument("--mover", type=Path, help="pinned stock NIXL mover for transfer timing")
@@ -183,6 +204,7 @@ def main():
     parser.add_argument("--kv-reader-symbols", type=Path, help="exact CUDA kernel symbols with pinned source attestations")
     parser.add_argument("--from-benchmark-phase", action="store_true", help="start the GPU capture relative to native AgentX profiling")
     parser.add_argument("--graph-launch-streams", action="store_true", help="mark host graph launches and collect CUDA event completion")
+    parser.add_argument("--capture-sends", action="store_true", help="record native HTTP sends in every benchmark stage")
     args = parser.parse_args()
     print(json.dumps(prepare(args), sort_keys=True))
 

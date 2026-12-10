@@ -826,7 +826,8 @@ def receipt_summary(path: Path) -> dict:
         summary.update(renderedRecipes=record.get("renderedRecipes"), renderScope=record.get("renderScope"),
                        workspaceFixtureVerdict=record.get("workspaceFixtureVerdict"),
                        peerGroupFixtureLoads=record.get("peerGroupFixtureLoads"),
-                       matchedServingAndWorkload=record.get("matchedServingAndWorkload"))
+                       matchedServingAndWorkload=record.get("matchedServingAndWorkload"),
+                       exactPhaseCapture=record.get("exactPhaseCapture"))
     if record.get("kind") == "glm-c640-overlap-serving-qualification":
         summary.update({key: record[key] for key in ("orderedArms", "allocation", "sameOverlayBothModes",
                                                       "readbackFixture", "nativeClusterPreflight", "servingRuns")})

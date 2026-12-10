@@ -11,7 +11,8 @@ from zipfile import ZipFile
 
 from experiments.audit_glm_c640 import PROFILE, PROFILE_WINDOW
 from experiments.check_glm_c640_serving_result import normalize_arm, profile_counts
-from experiments.glm_fixed_offers import PlannedOffer, check_sends, phase_origins, read_plan
+from experiments.glm_agentx_send_capture import KIND as HTTP_KIND, PHASE_KIND
+from experiments.glm_fixed_offers import PlannedOffer, audit_observed_sends, check_sends, phase_origins, read_plan
 from experiments.pin_glm_rubin_dataset import MARKER, WORKLOAD, install
 from experiments.prepare_glm_rubin_overlap import ALLOCATION, PACKET_KIND
 
@@ -216,6 +217,30 @@ class GlmServingProfileTest(unittest.TestCase):
         for invalid in ({"warmup": 1000}, {"warmup": 2000, "profiling": 1000}):
             with self.assertRaises(ValueError):
                 phase_origins({"phaseOriginsUnixNs": invalid}, offers)
+
+    def test_observed_capture_audits_both_phases_without_a_fixed_plan(self):
+        phases = {"warmup": 1000, "profiling": 2000}
+        records = [{"metadata": {"x_request_id": phase, "conversation_id": "fixture", "turn_index": 0,
+                                 "benchmark_phase": phase, "request_start_ns": origin + 10,
+                                 "was_cancelled": False, "context_overflow_skip": False}}
+                   for phase, origin in phases.items()]
+        rows = [{"jobId": "500", "kind": PHASE_KIND, "phase": phase, "originUnixNs": origin}
+                for phase, origin in phases.items()]
+        rows.extend({"jobId": "500", "kind": HTTP_KIND, "requestId": phase,
+                     "sentUnixNs": origin + 11, "bodySha256": "a" * 64} for phase, origin in phases.items())
+        with tempfile.TemporaryDirectory(prefix="glm-observed-capture-") as directory:
+            root = Path(directory)
+            client, journal = root / "client.zip", root / "client.jsonl"
+            with ZipFile(client, "w") as archive:
+                archive.writestr(PROFILE, "\n".join(json.dumps(row) for row in records))
+            journal.write_text("\n".join(json.dumps(row) for row in rows))
+            result = audit_observed_sends(root, client, "500", (500, 3000))
+            self.assertEqual(result["capturedByPhase"], {"warmup": 1, "profiling": 1})
+            self.assertFalse(result["fixedArrivalsVerified"])
+            rows[2]["sentUnixNs"] = phases["profiling"] + 10
+            journal.write_text("\n".join(json.dumps(row) for row in rows))
+            with self.assertRaisesRegex(ValueError, "phase clock"):
+                audit_observed_sends(root, client, "500", (500, 3000))
 
     def test_native_profile_recomputes_tokens_quantiles_and_qualified_count(self):
         row = {"metadata": {"x_request_id": "offer-1", "benchmark_phase": "profiling",

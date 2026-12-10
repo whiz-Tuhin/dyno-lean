@@ -19,6 +19,7 @@ from .glm_agentx_send_capture import HARNESS_VERSION, JOURNAL_DIR, RUBIN_CLIENT_
 from .glm_fixed_offers import (
     MAX_SEND_TOLERANCE_NS, audit_profile_turns, check_sends, normalize_journals, profile_metadata, read_plan,
 )
+from .glm_phase_profile_control import phase_origin
 
 
 def inputs(directory, *, two_turns=False):
@@ -103,6 +104,7 @@ def native_replay(directory, tokenizer, *, preconnect, rubin=False, two_turns=Fa
     job = "789"
     artifacts = directory / "artifacts"
     journals = directory / JOURNAL_DIR
+    mirror = directory / "phase-clock"
     with LoopbackServer(("127.0.0.1", 0), Handler) as server:
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
@@ -132,10 +134,12 @@ def native_replay(directory, tokenizer, *, preconnect, rubin=False, two_turns=Fa
         (bootstrap / "sitecustomize.py").write_text(
             "import os\nfrom experiments.glm_agentx_send_capture import install\n"
             "install(os.environ['DYNO_AGENTX_SCHEDULE_TEST'], os.environ['SLURM_JOB_ID'], "
-            f"os.environ.get('DYNO_AGENTX_PRECONNECT_PATH'), rubin={rubin!r})\n")
+            f"os.environ.get('DYNO_AGENTX_PRECONNECT_PATH'), rubin={rubin!r}, "
+            "phase_mirror=os.environ['DYNO_AGENTX_FIXTURE_PHASE_MIRROR'])\n")
         repo = Path(__file__).resolve().parents[1]
         path = os.pathsep.join((str(bootstrap), str(repo), os.environ.get("PYTHONPATH", "")))
         env = {**os.environ, "PYTHONPATH": path, "DYNO_AGENTX_SCHEDULE_TEST": str(journals), "SLURM_JOB_ID": job,
+               "DYNO_AGENTX_FIXTURE_PHASE_MIRROR": str(mirror),
                "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
                "AIPERF_DATASET_MMAP_CACHE_DIR": str(directory / "dataset-cache")}
         if rubin:
@@ -172,6 +176,9 @@ def summarize(directory, *, rubin=False):
         archive.write(native_export, PROFILE)
     server = json.loads((directory / "server.json").read_bytes())
     receipt = normalize_journals(plan, directory / JOURNAL_DIR, client, "789")
+    mirror = directory / "phase-clock"
+    if mirror.is_dir() and phase_origin(mirror, "789") != receipt["phaseOriginsUnixNs"]["profiling"]:
+        raise ValueError("the phase-only profiler mirror disagrees with the HTTP recorder's native phase origin")
     sends = receipt["sends"]
     if {row["requestId"]: row["bodySha256"] for row in sends} != server["digests"]:
         raise ValueError("the independent receiver read a different HTTP body")

@@ -1,6 +1,7 @@
 """Drive the pinned SRT interactive profiler from AgentX's measured phase clock."""
 
 import argparse
+from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 import json
 import os
@@ -15,6 +16,16 @@ NS = 1_000_000_000
 SRT_CONTROL_SHA256 = "8d4da9ec6f4764b4b4f900ea1d80cbb151415d3835e71d49b431b593ff45808a"
 PHASE_LOG = "/logs/profiles/glm-phase-clock"
 RECEIPT = "glm-phase-window.json"
+
+
+def seconds_ns(value):
+    try:
+        ns = Decimal(str(value)) * NS
+    except InvalidOperation as error:
+        raise ValueError("use a valid number of seconds") from error
+    if not ns.is_finite() or ns != ns.to_integral_value():
+        raise ValueError("use a time precise to whole nanoseconds")
+    return int(ns)
 
 
 def phase_origin(journals, job):
@@ -150,11 +161,11 @@ def run(command, delay, duration):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--offset-secs", type=int, required=True)
+    parser.add_argument("--offset-secs", type=seconds_ns, required=True)
     parser.add_argument("--duration-secs", type=int, required=True)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command or args.offset_secs < 0 or not 0 < args.duration_secs <= 240:
         parser.error("use a benchmark command, nonnegative offset, and a duration of 1 to 240 seconds")
-    raise SystemExit(run(command, args.offset_secs * NS, args.duration_secs * NS))
+    raise SystemExit(run(command, args.offset_secs, args.duration_secs * NS))

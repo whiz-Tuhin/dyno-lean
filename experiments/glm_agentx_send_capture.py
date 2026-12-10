@@ -21,6 +21,8 @@ RUBIN_CLIENT_VERSION = "0.12.0"
 KIND = "agentx-aiohttp-send"
 PHASE_KIND = "agentx-phase-start"
 JOURNAL_DIR = "dyno-lean-http-sends"
+SENDS_ENV = "DYNO_LEAN_AGENTX_HTTP_SENDS"
+SENDS_DIR = f"/logs/agentic/{JOURNAL_DIR}"
 
 
 def capture_factory(factory, emit):
@@ -85,7 +87,7 @@ def install_preconnect(transport, health_path):
     transport._init_aiohttp_client = initialize
 
 
-def install(output, job_id, preconnect_path=None, *, capture_http=True, rubin=False):
+def install(output, job_id, preconnect_path=None, *, capture_http=True, rubin=False, phase_mirror=None):
     from aiperf.timing.phase import publisher
     from aiperf.transports import aiohttp_client, aiohttp_trace
 
@@ -107,10 +109,15 @@ def install(output, job_id, preconnect_path=None, *, capture_http=True, rubin=Fa
         install_preconnect(aiohttp_transport.AioHttpTransport, preconnect_path)
     output = Path(output)
     output.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if phase_mirror is not None:
+        phase_mirror = Path(phase_mirror)
+        if phase_mirror == output:
+            raise ValueError("the phase mirror needs its own directory")
+        phase_mirror.mkdir(mode=0o700, parents=True, exist_ok=True)
     prefix = f"{job_id}-{socket.gethostname()}-{time_ns()}"
 
-    def emit(row):
-        path = output / f"{prefix}-{os.getpid()}.jsonl"
+    def emit(row, destination=output):
+        path = destination / f"{prefix}-{os.getpid()}.jsonl"
         line = json.dumps({"kind": KIND, "jobId": job_id, **row}, separators=(",", ":")).encode() + b"\n"
         fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         with os.fdopen(fd, "wb", buffering=0) as journal:
@@ -123,7 +130,10 @@ def install(output, job_id, preconnect_path=None, *, capture_http=True, rubin=Fa
     async def publish_phase_start(self, config, stats):
         if type(stats.start_ns) is not int or stats.start_ns <= 0:
             raise ValueError("AgentX phase did not report its native scheduler clock origin")
-        emit({"kind": PHASE_KIND, "phase": config.phase.value, "originUnixNs": stats.start_ns})
+        row = {"kind": PHASE_KIND, "phase": config.phase.value, "originUnixNs": stats.start_ns}
+        emit(row)
+        if phase_mirror is not None:
+            emit(row, phase_mirror)
         return await original_publish(self, config, stats)
 
     publisher.PhasePublisher.publish_phase_start = publish_phase_start

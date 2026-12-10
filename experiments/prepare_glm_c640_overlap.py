@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-from .glm_agentx_send_capture import JOURNAL_DIR
+from .glm_agentx_send_capture import SENDS_DIR, SENDS_ENV
 from .glm_fixed_offers import PLAN_FILE, read_plan
 from .prepare_glm_c640_capture import BASELINE_SHA, MODEL_REVISION, PROFILE_ROOT, check_mount, read_baseline, seal
 from .stage_glm_peer_overlap import ENABLE, WITNESS_EVERY, stage
@@ -22,8 +22,6 @@ ARM_TIME_LIMIT = "02:15:00"
 WITNESS_STRIDE = 128
 CLIENT_BOOTSTRAP = "client-bootstrap"
 CLIENT_STARTUP = f"{CLIENT_BOOTSTRAP}/sitecustomize.py"
-SENDS_ENV = "DYNO_LEAN_AGENTX_HTTP_SENDS"
-SENDS_DIR = f"/logs/agentic/{JOURNAL_DIR}"
 PRECONNECT_ENV = "DYNO_LEAN_AGENTX_PRECONNECT_PATH"
 PRECONNECT_PATH = "/health"
 REFERENCE_STACK = {"inferencex": "32329f7d7f3d72d0f81adc7f9d1b6c8bf0ef26b6",

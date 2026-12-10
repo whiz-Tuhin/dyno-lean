@@ -21,7 +21,7 @@ from experiments.glm_graph_launch_marker import (
     GRAPH_STREAM_PREFIX, ORDERING_WAIT_PREFIX, TORCH_CANARY_VERSION, mark_graph_replays,
 )
 from experiments.glm_nsys_prefill import PREFIX, Timeline, collect_by_marker, ranges
-from experiments.glm_phase_profile_control import checked_window
+from experiments.glm_phase_profile_control import checked_window, seconds_ns
 from experiments.qualify_glm_kv_reader import MARKER as GRAPH_FIXTURE_MARKER, SYMBOL as GRAPH_FIXTURE_SYMBOL
 from experiments.qualify_glm_kv_reader import qualify as qualify_kv_reader, write_reader_fixture
 from experiments.qualify_glm_c640_transfer_replay import simulated_ranks
@@ -87,6 +87,15 @@ class GlmPrefillAttributionTest(unittest.TestCase):
                   "startAcknowledgedUnixNs": 401 * NS, "stopRequestedUnixNs": 581 * NS,
                   "stopAcknowledgedUnixNs": 582 * NS, "commonMonotonicCaptureNs": 180 * NS}
         self.assertEqual(checked_window(record, "123", 300 * NS, 180 * NS, measured=(101 * NS, 700 * NS)), record)
+        offset = seconds_ns("300.615316540")
+        self.assertEqual(offset, 300_615_316_540)
+        with self.assertRaisesRegex(ValueError, "acknowledged capture"):
+            checked_window(record, "123", offset, 180 * NS)
+        start = record["phaseOriginUnixNs"] + offset
+        exact = {**record, "startRequestedUnixNs": start}
+        self.assertEqual(checked_window(exact, "123", offset, 180 * NS), exact)
+        with self.assertRaisesRegex(ValueError, "whole nanoseconds"):
+            seconds_ns("300.6153165401")
         for key, value in (("jobId", "122"), ("stopRequestedUnixNs", 580 * NS),
                            ("startAcknowledgedUnixNs", 406 * NS), ("commonMonotonicCaptureNs", 181 * NS)):
             with self.subTest(key=key), self.assertRaises(ValueError):

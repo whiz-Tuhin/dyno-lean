@@ -65,5 +65,33 @@
   "rendererSourceRevision": "e2b674a7c3b1b0d01cef607fdeff823a06253b58",
   "schemaVersion": 1,
   "sourceRevision": "095d87ef8f5402c8e436749da04f4b0d28d086bd",
-  "workspaceFixtureVerdict": "prefill_workspace_policy_checked"
+  "workspaceFixtureVerdict": "prefill_workspace_policy_checked",
+  "exactPhaseCapture": {
+    "scope": "Pinned local 12-node recipe renders, SRT control fixture and pinned AgentX CPU loopback",
+    "phaseOffsetNs": 300615316540,
+    "profileDurationSecs": 180,
+    "httpCaptureArms": [
+      "stock-before",
+      "host-trace",
+      "gpu-profile",
+      "stock-after"
+    ],
+    "httpSendJournal": "/logs/agentic/dyno-lean-http-sends",
+    "prefillAckFixtureWorkers": 4,
+    "httpLoopback": {
+      "agentxVersion": "1.0.14",
+      "bodyDigestsMatched": 12,
+      "maxDeviationNs": 3906296,
+      "sendReceiptSha256": "8e199e7f3583ca7b9bf1c40bf5dd424671f43913795d1fc95467ac560efe32c6"
+    },
+    "phaseMirrorMatched": true,
+    "inputManifestSha256": "4d7f142acef55cd4383c88651157e6078dbeed7c472306460de78db557f23205",
+    "renderedScriptSha256": {
+      "stock-before": "deeb726f846c3f5fe5c85f4bfef1c3049cb10f8f3fa3a7d0f220fca43dffaa5f",
+      "host-trace": "28a33d7168d8b6a71d329b1f2192d627eea488538c34bbfd0176f0789dd254da",
+      "gpu-profile": "b3e9edc9107cf16803c31c79573e0f1be5e156ffbf7d16d36e3c9e15438f738a",
+      "stock-after": "72099b260565fa24243007ef596af3d287bed93fe32dd8aa616e2a7e28b80185"
+    },
+    "hardwareCaptureRuns": 0
+  }
 }
