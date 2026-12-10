@@ -2657,6 +2657,17 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"Full-request and per-step gates checked · {launch['layout']} on "
                                            f"{launch['allocatedGpus']} GB300 GPUs per arm · live submission pending"),
                                 **recorded_receipt(store_observer_receipt)})
+    lookup_receipt = "kimi-agentx-lookup-service-qualification.json"
+    lookup_observer = read(campaign_dashboard.RESULTS / lookup_receipt)
+    lookup_launch = lookup_observer.get("launchQualification", {})
+    if (lookup_launch.get("localSlurmDryRunPassed") and lookup_launch.get("lookupService")
+            and lookup_observer.get("matchedNativeOutcomes")
+            and lookup_observer.get("leanVerdict", {}).get("status") == "accepted"):
+        hardware_checks.append({"title": "Kimi AgentX Mooncake lookup timing",
+                                "state": "STAGED", "collection": "C56 CPU replay and local Slurm dry run",
+                                "status": (f"{len(lookup_observer['cases'])} native CPU cases checked · "
+                                           f"{lookup_launch['allocatedGpus']} GB300 GPUs per arm · live submission pending"),
+                                **recorded_receipt(lookup_receipt)})
     sglang_reference_receipt = "gb300-sglang-qwen8b-compact-reference-stage.json"
     sglang_reference = read(campaign_dashboard.RESULTS / sglang_reference_receipt)
     if reference_job := cluster_job(state, SGLANG_QWEN8B + "reference.json"):

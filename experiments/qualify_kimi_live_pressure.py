@@ -22,7 +22,7 @@ def qualify(source, packet, lean):
     manifest = json.loads((packet / "capture-manifest.json").read_bytes())
     if not manifest.get("storePressure") or manifest.get("decodeHandoff") or manifest.get("prefixForward"):
         raise ValueError("expected the isolated pressure packet")
-    verify_loader(packet, source, False, False, False, True)
+    verify_loader(packet, source, False, False, False, True, bool(manifest.get("lookupService")))
     overlay = packet / "prefill-overlay"
     spec = spec_from_file_location("kimi_store_pressure_fixture_probe", overlay / PROBE)
     observer = module_from_spec(spec)

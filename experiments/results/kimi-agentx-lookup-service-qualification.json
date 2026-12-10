@@ -1,0 +1,300 @@
+{
+  "cases": {
+    "cap-fallback": {
+      "breaker": [
+        "success"
+      ],
+      "finalMatch": [
+        16,
+        true
+      ],
+      "initialMatch": [
+        null,
+        false
+      ],
+      "rpcs": 17,
+      "timing": {
+        "consumedNs": 700,
+        "observedNs": 700,
+        "origin": "admission",
+        "pending": {
+          "firstNs": 230,
+          "lastNs": 270,
+          "polls": 2
+        },
+        "returnedNs": 630,
+        "startedNs": 530,
+        "submittedNs": 230
+      }
+    },
+    "different-owner": {
+      "breaker": [
+        "success"
+      ],
+      "finalMatch": [
+        16,
+        true
+      ],
+      "initialMatch": [
+        16,
+        true
+      ],
+      "rpcs": 1,
+      "timing": null
+    },
+    "prefetched-pending": {
+      "breaker": [
+        "success"
+      ],
+      "finalMatch": [
+        16,
+        true
+      ],
+      "initialMatch": [
+        null,
+        false
+      ],
+      "rpcs": 1,
+      "timing": {
+        "consumedNs": 700,
+        "observedNs": 700,
+        "origin": "prefetch",
+        "pending": {
+          "firstNs": 230,
+          "lastNs": 270,
+          "polls": 2
+        },
+        "returnedNs": 550,
+        "startedNs": 450,
+        "submittedNs": 120
+      }
+    },
+    "prefetched-ready": {
+      "breaker": [
+        "success"
+      ],
+      "finalMatch": [
+        16,
+        true
+      ],
+      "initialMatch": [
+        16,
+        true
+      ],
+      "rpcs": 1,
+      "timing": {
+        "consumedNs": 230,
+        "observedNs": 230,
+        "origin": "prefetch",
+        "returnedNs": 150,
+        "startedNs": 130,
+        "submittedNs": 120
+      }
+    },
+    "queued-expiry": {
+      "breaker": [],
+      "finalMatch": [
+        0,
+        false
+      ],
+      "initialMatch": [
+        0,
+        false
+      ],
+      "rpcs": 0,
+      "timing": null
+    },
+    "signature-changed": {
+      "breaker": [
+        "success"
+      ],
+      "finalMatch": [
+        16,
+        true
+      ],
+      "initialMatch": [
+        null,
+        false
+      ],
+      "rpcs": 2,
+      "timing": {
+        "consumedNs": 700,
+        "observedNs": 700,
+        "origin": "admission",
+        "pending": {
+          "firstNs": 230,
+          "lastNs": 270,
+          "polls": 2
+        },
+        "returnedNs": 550,
+        "startedNs": 450,
+        "submittedNs": 230
+      }
+    },
+    "transport-timeout": {
+      "breaker": [
+        "failure"
+      ],
+      "finalMatch": [
+        0,
+        false
+      ],
+      "initialMatch": [
+        null,
+        false
+      ],
+      "rpcs": 1,
+      "timing": null
+    }
+  },
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "kind": "kimi-agentx-lookup-service-qualification",
+  "launchQualification": {
+    "allocatedGpus": 48,
+    "archiveSettingsPreserved": true,
+    "archivedFrontendCompletionsJoinedToOneWorker": 10501,
+    "armOrder": [
+      "stock-before",
+      "observed",
+      "stock-after"
+    ],
+    "captureManifestSha256": "2c4a7e4968f2b81c8e9c96731528770bd2083449cd6d22728e5c3c1d6fb1fa31",
+    "clientVersion": "1.0.14",
+    "decodeCapacity": false,
+    "decodeCapacityCoverage": false,
+    "decodeHandoff": false,
+    "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+    "installedFilesUnchanged": true,
+    "installedSourceDriftRejected": true,
+    "kind": "kimi-agentx-lyris-stock-launch-fixture",
+    "layout": "1P5D",
+    "localSlurmDryRunPassed": true,
+    "localSlurmRendererRevision": "2d9079c678e059c41d9186bbb7b14a16c414b8bc",
+    "lookupService": true,
+    "multiDpLogRejected": true,
+    "onlyTracedArmInstrumentsPrefill": true,
+    "outputParityEnabledInAllArms": true,
+    "powerCollectionEnabled": false,
+    "prefixCausalReports": false,
+    "prefixDestination": false,
+    "prefixForward": false,
+    "prefixReplayDecision": true,
+    "promptEndFixedDrafts": false,
+    "promptEndForward": false,
+    "recipesSha256": {
+      "observed": "ffd8396857e8b50e23cec861584c7f32e2a4800cf06d715b78ea0b5b13d21dad",
+      "stock-after": "f8f6c26b95d315b60eb9057c32c5423a27fa1f9c8d34e1225ab1b4353aace5fc",
+      "stock-before": "e5443242c4d5af123a423fe26eff778937ee7538dfb520448fcba457ffb201c8"
+    },
+    "referenceSlurmJobId": "45722",
+    "roles": {
+      "decode": {
+        "gpus": 8,
+        "nodes": 10,
+        "workers": 5
+      },
+      "prefill": {
+        "gpus": 8,
+        "nodes": 2,
+        "workers": 1
+      }
+    },
+    "schemaVersion": 1,
+    "scope": "Archived 1P5D recipe validation and CPU import against pinned engine source files",
+    "slurmNodes": 12,
+    "storePressure": false,
+    "windowPlanSha256": "d8d53d37d21dd2420d26ec9bc7ef6c6db9bf8dc72cd2005868509c5435f76ae5",
+    "workerRegistrationLogSha256": "2051aef5d556ff520c2ea1f8652d9cf66365dc4a92af5380da1d3020c73713d4"
+  },
+  "leanVerdict": {
+    "details": {
+      "checkedOffers": 7,
+      "joinedTimingOffers": 7,
+      "nativeStatsPresent": 7,
+      "routeZeroWorkerZeroWithoutNativeStats": 0,
+      "routerEstimateMissing": 0,
+      "routerZeroOffers": 7,
+      "routerZerosWithCheckedStoreHit": 0,
+      "routerZerosWithExternalReuse": 5,
+      "routerZerosWithNativeReuse": 5,
+      "routerZerosWithNativeZero": 2,
+      "routerZerosWithNativeZeroAndCheckedStoreMiss": 0,
+      "routerZerosWithNativeZeroWithoutCheckedStoreMiss": 2,
+      "routerZerosWithoutNativeStats": 0,
+      "timingByReuse": {
+        "cacheHit": {
+          "createdToEnqueueP90Ns": 25,
+          "createdToScheduleP90Ns": 700,
+          "enqueueToFirstConsiderationP90Ns": 75,
+          "externalLookupP90Ns": 0,
+          "firstConsiderationToScheduleP90Ns": 600,
+          "localLookupP90Ns": 0,
+          "nativeOffers": 5,
+          "otherAfterConsiderationP90Ns": 600,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": 0,
+          "storeLookupPipeline": {
+            "admissionLookups": 2,
+            "clientOperationAfterFirstPendingP90Ns": 100,
+            "clientOperationP90Ns": 100,
+            "executorQueueAfterFirstPendingP90Ns": 300,
+            "executorQueueP90Ns": 330,
+            "firstObservedToConsumeP90Ns": 0,
+            "firstPendingToConsumeP90Ns": 470,
+            "observedPendingLookups": 3,
+            "pendingPolls": 6,
+            "prefetchedLookups": 2,
+            "returnAfterFirstConsiderationP90Ns": 430,
+            "returnToFirstObservedP90Ns": 150,
+            "returnedByFirstConsideration": 1,
+            "schedulerPickupAfterFirstPendingP90Ns": 150,
+            "timedLookups": 4
+          },
+          "timedOffers": 5
+        },
+        "checkedMiss": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 0,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        },
+        "unconfirmedZero": {
+          "createdToEnqueueP90Ns": 25,
+          "createdToScheduleP90Ns": 700,
+          "enqueueToFirstConsiderationP90Ns": 75,
+          "externalLookupP90Ns": 0,
+          "firstConsiderationToScheduleP90Ns": 600,
+          "localLookupP90Ns": 0,
+          "nativeOffers": 2,
+          "otherAfterConsiderationP90Ns": 600,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": 0,
+          "timedOffers": 2
+        }
+      },
+      "wireReuseDisagreesWithNative": 0,
+      "workerReportsMissing": 7
+    },
+    "reason": "prefill_stage_timing_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "matchedNativeOutcomes": true,
+  "measurementScope": "pinned C56 Mooncake client, scheduler and wire codec with scripted clocks and replies",
+  "negativeControls": {
+    "afterConsume": "invalid_prefill_reuse_shadow_evidence",
+    "beforeConsideration": "invalid_prefill_reuse_shadow_evidence",
+    "noPolls": "invalid_prefill_reuse_shadow_evidence"
+  },
+  "nextGate": "Replay on the pinned recipe and join the exact offer, engine attempt, and lookup future. Credit only pending lookup time that overlaps an earlier eligible prefill batch with token and KV-block budget. Measure observer overhead against both stock arms before choosing a serving candidate.",
+  "schemaVersion": 1,
+  "windowPlanSha256": "d8d53d37d21dd2420d26ec9bc7ef6c6db9bf8dc72cd2005868509c5435f76ae5"
+}

@@ -67,6 +67,9 @@ def install(overlay):
     if metadata.get("storePressure"):
         expected_originals |= {KV_CACHE_MANAGER, STORE_SCHEDULER}
         expected_staged |= {KV_CACHE_MANAGER, STORE_SCHEDULER}
+    if metadata.get("lookupService"):
+        expected_originals |= {STORE_SCHEDULER}
+        expected_staged |= {STORE_SCHEDULER}
     if (metadata["engineRevision"] != ENGINE_REVISION or originals.keys() != expected_originals
             or staged.keys() != expected_staged):
         raise ValueError("expected the pinned AgentX prefill overlay")

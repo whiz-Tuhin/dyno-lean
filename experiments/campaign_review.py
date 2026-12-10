@@ -81,7 +81,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("kimi-mooncake-pressure-observer-qualification", "kimi-k31-gb300-decode-wait-audit",
+    "modelling": ("kimi-agentx-lookup-service-qualification", "kimi-k31-gb300-decode-wait-audit",
+                  "kimi-mooncake-pressure-observer-qualification",
                   "kimi-mooncake-store-pressure", "glm-c640-decode-window-audit", "kimi-agentx-archived-decode-ceiling",
                   "glm-c640-first-token-provenance", "kimi-agentx-worker-prefill-otel",
                   "kimi-agentx-archived-frontend-timing", "kimi-agentx-stock-prefill-fixture",
@@ -319,7 +320,8 @@ def review_inputs(state: Path) -> list[Path]:
         "kimi-k31-ranked-worker-scope-validation.json", "gb300-ranked-dispatch-validation.json",
         "kimi-k31-ranked-native-forward-qualification.json", "kimi-k31-ranked-nixl-push-qualification.json",
         "kimi-k31-ranked-first-decode-validation.json",
-        "kimi-mooncake-pressure-observer-qualification.json", "kimi-mooncake-store-pressure.json",
+        "kimi-agentx-lookup-service-qualification.json", "kimi-mooncake-pressure-observer-qualification.json",
+        "kimi-mooncake-store-pressure.json",
         "gb300-sglang-qwen8b-compact-reference-stage.json",
         "gb300-sglang-qwen8b-compact-comparison-fixture.json",
         "kimi-k31-gb300-decode-wait-audit.json", "gb300-archived-decode-submission-gaps.json",
@@ -798,6 +800,11 @@ def receipt_summary(path: Path) -> dict:
     if record.get("kind") == "kimi-mooncake-pressure-observer-qualification":
         summary.update({key: record[key] for key in ("measurementScope", "windows", "negativeControls",
                                                      "joinedProfilingWindows", "launchQualification")})
+    if record.get("kind") == "kimi-agentx-lookup-service-qualification":
+        summary.update({key: record[key] for key in ("measurementScope", "cases", "negativeControls", "nextGate")})
+        summary["scriptedLookupPipeline"] = record["leanVerdict"]["details"]["timingByReuse"]["cacheHit"]["storeLookupPipeline"]
+        summary["launchQualification"] = {key: record["launchQualification"][key] for key in (
+            "layout", "allocatedGpus", "engineRevision", "referenceSlurmJobId", "localSlurmDryRunPassed", "lookupService")}
     if record.get("kind") == "gb300-sglang-qwen8b-compact-holdout-reference-stage":
         summary.update({key: record[key] for key in ("measurementScope", "referenceOffers", "holdoutOffers",
                                                      "kvTokensPerWorker", "checks", "nextGate")})

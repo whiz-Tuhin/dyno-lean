@@ -69,11 +69,13 @@ def agentx_store_edits():
 
 def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False, causal_store_clocks=False,
           destination=False, device_forward=False, prefill_window=False, *, agentx_stock=False, prefix_forward=False,
-          store_pressure=False):
+          store_pressure=False, lookup_service=False):
     if prefix_forward and not agentx_stock:
         raise ValueError("prefix forward observation requires the pinned AgentX engine")
     if store_pressure and not agentx_stock:
         raise ValueError("store pressure observation requires the pinned AgentX engine")
+    if lookup_service and not agentx_stock:
+        raise ValueError("lookup service observation requires the pinned AgentX engine")
     if agentx_stock:
         if queue_gates or causal_store_clocks or destination or device_forward:
             raise ValueError("the AgentX stock pin supports scheduler timing, prefill endpoints and worker GETs")
@@ -238,6 +240,11 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         edits[SCHEDULER] += ((allocate, allocate +
             "                    dyno_lean_scheduler=(self if dyno_lean_prefill_reuse_shadow.CAPTURE_STORE_PRESSURE else None),\n"),)
         edits.update(agentx_store_pressure_edits(imports))
+    if lookup_service:
+        sources.update({STORE_WORKER: AGENTX_STORE_WORKER_SHA256, STORE_SCHEDULER: AGENTX_STORE_SCHEDULER_SHA256})
+        for path, replacements in agentx_lookup_service_edits(imports).items():
+            prior = edits.get(path, ())
+            edits[path] = prior + (replacements[1:] if prior else replacements)
     if queue_gates:
         sources[REQUEST_QUEUE] = REQUEST_QUEUE_SHA256
     if causal_store_clocks:
@@ -373,6 +380,8 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         manifest["prefixCausalReports"] = True
     if store_pressure:
         manifest["storePressure"] = True
+    if lookup_service:
+        manifest["lookupService"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
@@ -406,6 +415,51 @@ def agentx_store_pressure_edits(imports):
             (imports, imports + observer),
             (released, released + "            if prefill_shadow.CAPTURE_STORE_PRESSURE:\n"
                                   "                prefill_shadow.store_save_retired(self, pool, store_job_id, block_ids)\n"),
+        ),
+    }
+
+
+def agentx_lookup_service_edits(imports):
+    # This C56 client has no peek method or early-issue scan. Preserve the
+    # native two submission sites and the same nonblocking future decision.
+    worker_import = (mooncake.IMPORT, mooncake.WITH_SHADOW)
+    scheduler_import = (imports, imports + "from vllm.v1 import dyno_lean_prefill_reuse_shadow as prefill_shadow\n")
+    prefetch_args = (
+        "        self, req_id: str, num_tokens: int, block_hashes: list[BlockHash]\n"
+        "    ) -> bool:\n        \"\"\"Start a lookup for a newly added request;"
+    )
+    return {
+        STORE_WORKER: (worker_import,
+            ("        non_block: bool = False,\n", "        non_block: bool = False,\n        *,\n        observer_request=None,\n"),
+            ("                future=self.executor.submit(\n"
+             "                    self._lookup, num_tokens, list(block_hashes), deadline\n",
+             "                future=prefill_shadow.submit_lookup(\n"
+             "                    self.executor, self._lookup, observer_request,\n"
+             "                    num_tokens, list(block_hashes), deadline, origin='admission',\n"),
+            ("            if non_block and not state.future.done() and remaining_s > 0:\n                return None\n",
+             "            checked_ns = prefill_shadow.monotonic_ns() if observer_request is not None and non_block else None\n"
+             "            if non_block and not state.future.done() and remaining_s > 0:\n"
+             "                if checked_ns is not None:\n"
+             "                    prefill_shadow.lookup_pending(observer_request, state.future, checked_ns)\n"
+             "                return None\n"),
+            ("        result = state.result\n        if not non_block:\n",
+             "        result = state.result\n"
+             "        prefill_shadow.lookup_observed(observer_request, state.future, result, consumed=True)\n"
+             "        if not non_block:\n"),
+            (prefetch_args, prefetch_args.replace("BlockHash]\n", "BlockHash], *, observer_request=None\n")),
+            ("            future = self.executor.submit(\n"
+             "                self._lookup, num_tokens, list(block_hashes), deadline\n",
+             "            future = prefill_shadow.submit_lookup(\n"
+             "                self.executor, self._lookup, observer_request,\n"
+             "                num_tokens, list(block_hashes), deadline, origin='prefetch',\n"),
+        ),
+        STORE_SCHEDULER: (scheduler_import,
+            ("            request.request_id, request.num_tokens, request.block_hashes\n",
+             "            request.request_id, request.num_tokens, request.block_hashes,\n"
+             "            observer_request=request if prefill_shadow.CAPTURE_LOOKUP_SERVICE else None,\n"),
+            ("            non_block=self.lookup_async,\n",
+             "            non_block=self.lookup_async,\n"
+             "            observer_request=request if prefill_shadow.CAPTURE_LOOKUP_SERVICE else None,\n"),
         ),
     }
 
@@ -479,10 +533,12 @@ def main():
     parser.add_argument("--agentx-stock", action="store_true", help="stage the scheduler-only window on the pinned GB300 AgentX engine")
     parser.add_argument("--prefix-forward", action="store_true", help="include first prefill batch and CUDA stream evidence")
     parser.add_argument("--store-pressure", action="store_true", help="include the prefill allocation and store pin observer")
+    parser.add_argument("--lookup-service", action="store_true", help="follow the C56 lookup executor and scheduler polls")
     args = parser.parse_args()
     stage(args.source, args.output, args.stage_timing, args.queue_gates, args.store_load_timing,
           args.causal_store_clocks, args.destination, args.device_forward, args.prefill_window,
-          agentx_stock=args.agentx_stock, prefix_forward=args.prefix_forward, store_pressure=args.store_pressure)
+          agentx_stock=args.agentx_stock, prefix_forward=args.prefix_forward, store_pressure=args.store_pressure,
+          lookup_service=args.lookup_service)
 
 
 if __name__ == "__main__":

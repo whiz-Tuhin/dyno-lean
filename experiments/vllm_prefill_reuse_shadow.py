@@ -24,6 +24,7 @@ CAPTURE_DEVICE_FORWARD = CAPTURE_DESTINATION and os.environ.get("DYNO_LEAN_PREFI
 CAPTURE_PREFILL_WINDOW = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_WINDOW") == "1"
 CAPTURE_PREFIX_FORWARD = CAPTURE_PREFILL_WINDOW and os.environ.get("DYNO_LEAN_PREFILL_PREFIX_FORWARD") == "1"
 CAPTURE_STORE_PRESSURE = bool(SCOPE) and os.environ.get("DYNO_LEAN_PREFILL_STORE_PRESSURE") == "1"
+CAPTURE_LOOKUP_SERVICE = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_LOOKUP_SERVICE") == "1"
 MARKER = "DYNO_LEAN_PREFILL_NATIVE "
 PREFILL_RESULT_MARKER = "DYNO_LEAN_PREFILL_RESULT "
 STORE_LOAD_MARKER = "DYNO_LEAN_PREFILL_STORE_LOAD "
@@ -512,14 +513,18 @@ def active_timing(request):
 class LookupTiming:
     """Carry one result's timing from the Mooncake executor back to the scheduler."""
 
-    def __init__(self, request_timing):
+    def __init__(self, request_timing, origin):
         self.owner = request_timing
+        self.origin = origin
         self.submitted_ns = monotonic_ns()
         self.started_ns = None
         self.returned_ns = None
         self.observed_ns = None
         self.consumed_ns = None
         self.result = None
+        self.first_pending_ns = None
+        self.last_pending_ns = None
+        self.pending_polls = 0
 
     def run(self, lookup, *args):
         self.started_ns = monotonic_ns()
@@ -529,14 +534,25 @@ class LookupTiming:
         return result
 
 
-def submit_lookup(executor, lookup, request, *args):
+def submit_lookup(executor, lookup, request, *args, origin=None):
     timing = active_timing(request)
     if timing is None:
         return executor.submit(lookup, *args)
-    capture = LookupTiming(timing)
+    capture = LookupTiming(timing, origin)
     future = executor.submit(capture.run, lookup, *args)
     future.dyno_lean_lookup_timing = capture
     return future
+
+
+def lookup_pending(request, future, checked_ns):
+    timing = active_timing(request)
+    capture = getattr(future, "dyno_lean_lookup_timing", None)
+    if timing is None or capture is None or capture.owner is not timing:
+        return
+    if capture.first_pending_ns is None:
+        capture.first_pending_ns = checked_ns
+    capture.last_pending_ns = checked_ns
+    capture.pending_polls += 1
 
 
 def lookup_observed(request, future, result, *, consumed):
@@ -560,6 +576,11 @@ def lookup_observed(request, future, result, *, consumed):
             "submittedNs": capture.submitted_ns, "startedNs": capture.started_ns, "returnedNs": capture.returned_ns,
             "observedNs": capture.observed_ns, "consumedNs": capture.consumed_ns,
         }
+        if capture.origin is not None:
+            timing.store_lookup["origin"] = capture.origin
+        if capture.pending_polls:
+            timing.store_lookup["pending"] = {"firstNs": capture.first_pending_ns, "lastNs": capture.last_pending_ns,
+                                               "polls": capture.pending_polls}
 
 
 def enqueued(request):

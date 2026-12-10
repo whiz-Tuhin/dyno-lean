@@ -59,18 +59,29 @@ private def spansValid (scheduledNs : Nat) (previousNs : Nat) : List TimingSpan 
       previousNs ≤ span.startNs && span.startNs ≤ span.endNs && span.endNs ≤ scheduledNs &&
       spansValid scheduledNs span.endNs rest
 
+structure LookupPending where
+  firstNs : Nat
+  lastNs : Nat
+  polls : Nat
+  deriving FromJson
+
 structure StoreLookupTiming where
   submittedNs : Nat
   startedNs : Nat
   returnedNs : Nat
   observedNs : Nat
   consumedNs : Nat
+  origin : Option String
+  pending : Option LookupPending
   deriving FromJson
 
 def StoreLookupTiming.valid (lookup : StoreLookupTiming) (createdNs scheduledNs : Nat) : Bool :=
   createdNs ≤ lookup.submittedNs && lookup.submittedNs ≤ lookup.startedNs &&
   lookup.startedNs ≤ lookup.returnedNs && lookup.returnedNs ≤ lookup.observedNs &&
-  lookup.observedNs ≤ lookup.consumedNs && lookup.consumedNs ≤ scheduledNs
+  lookup.observedNs ≤ lookup.consumedNs && lookup.consumedNs ≤ scheduledNs &&
+  lookup.origin.all (fun origin => origin == "prefetch" || origin == "admission") &&
+  lookup.pending.all (fun pending => lookup.origin.isSome && pending.polls > 0 &&
+    lookup.submittedNs ≤ pending.firstNs && pending.firstNs ≤ pending.lastNs && pending.lastNs ≤ lookup.observedNs)
 
 theorem StoreLookupTiming.elapsedBreakdown (lookup : StoreLookupTiming) (createdNs scheduledNs : Nat)
     (checked : lookup.valid createdNs scheduledNs = true) :
@@ -78,8 +89,23 @@ theorem StoreLookupTiming.elapsedBreakdown (lookup : StoreLookupTiming) (created
       (lookup.observedNs - lookup.returnedNs) + (lookup.consumedNs - lookup.observedNs) =
       lookup.consumedNs - lookup.submittedNs := by
   simp only [StoreLookupTiming.valid, Bool.and_eq_true_iff, decide_eq_true_eq] at checked
-  obtain ⟨⟨⟨⟨⟨_, queue⟩, operation⟩, observation⟩, consume⟩, _⟩ := checked
+  obtain ⟨⟨⟨⟨⟨⟨⟨_, queue⟩, operation⟩, observation⟩, consume⟩, _⟩, _⟩, _⟩ := checked
   omega
+
+theorem StoreLookupTiming.pendingBreakdown (lookup : StoreLookupTiming) (first : Nat)
+    (starts : lookup.startedNs ≤ lookup.returnedNs) (returns : lookup.returnedNs ≤ lookup.consumedNs)
+    (pending : first ≤ lookup.consumedNs) :
+    (lookup.startedNs - first) + (lookup.returnedNs - max lookup.startedNs first) +
+      (lookup.consumedNs - max lookup.returnedNs first) = lookup.consumedNs - first := by
+  by_cases beforeStart : first ≤ lookup.startedNs
+  · rw [Nat.max_eq_left beforeStart, Nat.max_eq_left (Nat.le_trans beforeStart starts)]
+    omega
+  · rw [Nat.max_eq_right (by omega : lookup.startedNs ≤ first)]
+    by_cases beforeReturn : first ≤ lookup.returnedNs
+    · rw [Nat.max_eq_left beforeReturn]
+      omega
+    · rw [Nat.max_eq_right (by omega : lookup.returnedNs ≤ first)]
+      omega
 
 structure PendingGateSample where
   observedNs : Nat
@@ -158,7 +184,8 @@ structure StageTiming where
 def StageTiming.valid (timing : StageTiming) : Bool :=
   timing.createdNs ≤ timing.enqueuedNs && timing.enqueuedNs ≤ timing.consideredNs &&
   timing.consideredNs ≤ timing.scheduledNs && timing.spans.length ≤ 64 &&
-  timing.storeLookupTiming.all (·.valid timing.createdNs timing.scheduledNs) &&
+  timing.storeLookupTiming.all (fun lookup => lookup.valid timing.createdNs timing.scheduledNs &&
+    lookup.pending.all (fun pending => timing.consideredNs ≤ pending.firstNs)) &&
   timing.pendingGates.all (validPendingGates · timing.spans) &&
   timing.schedulerClock.all RouteCalibration.isDigest &&
   timing.destination.all DestinationObservation.valid &&
@@ -783,7 +810,21 @@ private def storeTimingSummary (sample : List StageTiming) : List (String × Jso
   let inspections := sample.filterMap (fun t => t.storeLookupTiming.map (fun job => (job, t.consideredNs)))
   let jobs := inspections.map Prod.fst
   if jobs.isEmpty then []
-  else [("storeLookupPipeline", Json.mkObj [
+  else
+    let classified := jobs.filter (·.origin.isSome)
+    let pending := classified.filterMap fun job => job.pending.map (job, ·)
+    let detail := if classified.isEmpty then [] else [
+      ("prefetchedLookups", toJson (classified.countP fun job => job.origin == some "prefetch")),
+      ("admissionLookups", toJson (classified.countP fun job => job.origin == some "admission")),
+      ("observedPendingLookups", toJson pending.length),
+      ("pendingPolls", toJson ((pending.map fun (_, p) => p.polls).sum)),
+      ("executorQueueAfterFirstPendingP90Ns", p90 (pending.map fun (job, p) => job.startedNs - p.firstNs)),
+      ("clientOperationAfterFirstPendingP90Ns", p90 (pending.map fun (job, p) =>
+        job.returnedNs - max job.startedNs p.firstNs)),
+      ("schedulerPickupAfterFirstPendingP90Ns", p90 (pending.map fun (job, p) =>
+        job.consumedNs - max job.returnedNs p.firstNs)),
+      ("firstPendingToConsumeP90Ns", p90 (pending.map fun (job, p) => job.consumedNs - p.firstNs))]
+    [("storeLookupPipeline", Json.mkObj ([
     ("timedLookups", toJson jobs.length),
     ("returnedByFirstConsideration", toJson (inspections.countP (fun (job, consideredNs) =>
       job.returnedNs ≤ consideredNs))),
@@ -792,7 +833,7 @@ private def storeTimingSummary (sample : List StageTiming) : List (String × Jso
     ("executorQueueP90Ns", p90 (jobs.map fun job => job.startedNs - job.submittedNs)),
     ("clientOperationP90Ns", p90 (jobs.map fun job => job.returnedNs - job.startedNs)),
     ("returnToFirstObservedP90Ns", p90 (jobs.map fun job => job.observedNs - job.returnedNs)),
-    ("firstObservedToConsumeP90Ns", p90 (jobs.map fun job => job.consumedNs - job.observedNs))])]
+    ("firstObservedToConsumeP90Ns", p90 (jobs.map fun job => job.consumedNs - job.observedNs))] ++ detail))]
 
 private def pendingGatesSummary (sample : List StageTiming) : List (String × Json) :=
   let byOffer := sample.filterMap (·.pendingGates)
