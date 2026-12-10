@@ -76,6 +76,7 @@ structure Cut where
   sourceOffers : List String
   sourceTurns : List CutTurn
   matching : List Claim
+  holdTurns : Option (List CutTurn)
   deriving FromJson
 
 private abbrev TurnKey := String × String × Nat × Nat
@@ -244,7 +245,36 @@ theorem crossingCutUpper (outside inside outsideOffers insideCapacity : Nat)
     (outsideBound : outside ≤ outsideOffers) (insideBound : inside ≤ insideCapacity) :
     outside + inside ≤ outsideOffers + insideCapacity := Nat.add_le_add outsideBound insideBound
 
-private def checkCut (offers : List Offer) (byTurn : Std.HashMap TurnKey Turn) (target : Nat) (cut : Cut) :
+/-- If the latest possible start still occupies the active slot at this turn,
+every earlier possible start occupies it as well. -/
+theorem mandatoryHold (start latest turn stock : Nat) (feasible : start ≤ latest)
+    (begun : latest ≤ turn) (held : turn < stock) : start ≤ turn ∧ turn < stock :=
+  ⟨Nat.le_trans feasible begun, held⟩
+
+private def checkHoldCut (edges : Std.HashMap String (List TurnKey)) (byOffer : Std.HashMap String Offer)
+    (byTurn : Std.HashMap TurnKey Turn) (chosen : List CutTurn) : Option (Nat × Json) := do
+  if (Std.HashSet.ofList (chosen.map (·.key))).size != chosen.length then none else
+    let mut capacity := 0
+    for turn in chosen do
+      let stockTurn ← byTurn[turn.key]?
+      capacity := capacity + stockTurn.activeLeft
+    let mut uncovered := 0
+    let mut covered := 0
+    for (offerId, available) in edges.toList do
+      if let some (_, _, _, latest) := available.getLast? then
+        let offer ← byOffer[offerId]?
+        let stock ← offer.stock
+        if chosen.any (fun turn => stock.keyAt turn.seq == turn.key && latest ≤ turn.seq && turn.seq < stock.seq) then
+          covered := covered + 1
+        else
+          uncovered := uncovered + 1
+    let upper := uncovered + capacity
+    return (upper, Json.mkObj [("pricedTurns", toJson chosen.length), ("coveredLateOffers", toJson covered),
+      ("uncoveredPossibleOffers", toJson uncovered), ("activeSlots", toJson capacity),
+      ("possibleCrossings", toJson upper)])
+
+private def checkCut (offers : List Offer) (byOffer : Std.HashMap String Offer)
+    (byTurn : Std.HashMap TurnKey Turn) (target : Nat) (cut : Cut) :
     Option Json := do
   let mut incomplete := 0
   let mut edges : Std.HashMap String (List TurnKey) := {}
@@ -277,8 +307,11 @@ private def checkCut (offers : List Offer) (byTurn : Std.HashMap TurnKey Turn) (
       matched := matched.insert assignment.offerId
       used := used.insert key (before + 1)
     if matched.size != cost then none else
-      return Json.mkObj [("checkedLateOffers", toJson edges.size), ("unscoredLateOffersGranted", toJson incomplete),
-        ("relaxedPlacementCrossings", toJson cost), ("maxAdditionalCrossings", toJson (cost + incomplete))]
+      let hold ← cut.holdTurns.mapM (checkHoldCut edges byOffer byTurn)
+      let best := min cost ((hold.map (·.1)).getD cost)
+      return Json.mkObj <| [("checkedLateOffers", toJson edges.size), ("unscoredLateOffersGranted", toJson incomplete),
+        ("relaxedPlacementCrossings", toJson cost), ("maxAdditionalCrossings", toJson (best + incomplete))] ++
+        ((hold.map (fun result => [("mandatorySlotHold", result.2)])).getD [])
 
 /-- A checked placement uses only stock slack and holds the extra active slot until stock admission. -/
 def check (offers : List Offer) (turns : List Turn) (claims : List Claim) (cut : Option Cut := none) : Option Json := do
@@ -301,7 +334,7 @@ def check (offers : List Offer) (turns : List Turn) (claims : List Claim) (cut :
     let target := baseline * 9 / 10
     let revised := offers.map fun o => o.frontendTtftNs - (advanced[o.offerId]?.getD 0)
     let atTarget := offers.countP (fun o => o.frontendTtftNs ≤ target)
-    let upper ← cut.mapM (checkCut offers byTurn target)
+    let upper ← cut.mapM (checkCut offers byOffer byTurn target)
     let witnessed := offers.filterMap fun o => o.stock.bind (·.pendingPull) |>.filter (·.bounds.isSome)
     let anchors := if witnessed.isEmpty then [] else [("rankClockAnchors", Json.mkObj [
       ("offersWithBounds", toJson witnessed.length),

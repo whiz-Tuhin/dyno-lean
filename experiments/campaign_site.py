@@ -2391,10 +2391,18 @@ def snapshot(state: Path) -> dict:
             and capacity.get("missingTurnUpperBound", {}).get("unscoredLateOffersGranted") == 2
             and capacity.get("invalidCutAndOverbookedMatchingRejected")
             and capacity.get("variablePaddingPreservedInUpperBound")):
+        hold = capacity.get("mandatorySlotHold", {})
+        threshold = hold.get("twoCrossingsRequired", {})
+        upper = threshold.get("crossingUpperBound", {})
+        status = ("Two contenders and one spare turn bound to one crossing · alternate placement "
+                  "can recover both · missing turns receive optimistic credit")
+        if (threshold.get("crossingsNeeded") == 2 and upper.get("relaxedPlacementCrossings") == 2
+                and upper.get("maxAdditionalCrossings") == 1 and hold.get("foreignEngineCannotConstrain")):
+            status = ("Two earlier batches compete for the same slot on a later turn · one of two needed "
+                      "crossings possible in the fixture · missing turns receive optimistic credit")
         hardware_checks.append({"title": "Kimi AgentX upper bound across earlier decode placements", "state": "CHECKED",
-                                "collection": "Pinned scheduler fixture and matching certificates checked in Lean",
-                                "status": ("Two contenders and one spare turn bound to one crossing · alternate placement "
-                                           "can recover both · missing turns receive optimistic credit"),
+                                "collection": "Pinned scheduler fixture and capacity certificates checked in Lean",
+                                "status": status,
                                 **recorded_receipt(capacity_receipt)})
     before_report = capacity.get("beforeReport", {})
     decode_launch = capacity.get("beforeReportLaunch", {})

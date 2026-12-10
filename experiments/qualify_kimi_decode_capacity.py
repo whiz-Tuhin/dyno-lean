@@ -282,6 +282,41 @@ def qualify(source, lean):
     if augmented["maxAdditionalCrossings"] != 2 or augmented["relaxedPlacementCrossings"] != 2:
         raise ValueError("the relaxed placement failed to reassign a flexible offer")
 
+    hold_stock_turns = [{**turn, "tokensLeft": 0} if turn["seq"] == 3 else turn for turn in turns]
+    hold_cut = maximum_crossing_cut(alternate, hold_stock_turns)
+    hold = verify_cut(alternate, hold_stock_turns, cut=hold_cut)["details"]["replay"]["crossingUpperBound"]
+    if (hold["maxAdditionalCrossings"] != 1 or hold_cut["holdTurns"][0]["seq"] != 2
+            or hold["mandatorySlotHold"] != {"pricedTurns": 1, "coveredLateOffers": 2,
+                                            "uncoveredPossibleOffers": 0, "activeSlots": 1, "possibleCrossings": 1}):
+        raise ValueError("different possible start turns overbooked an intervening active slot")
+    hold_turn, = hold_cut["holdTurns"]
+    if (verify_cut(alternate, hold_stock_turns, "rejected", cut={**hold_cut, "holdTurns": [hold_turn, hold_turn]})["reason"]
+            != "invalid_kimi_decode_capacity_witness"):
+        raise ValueError("Lean accepted duplicate hold pricing")
+    if (verify_cut(alternate, hold_stock_turns, "rejected", cut={**hold_cut, "holdTurns": [{**hold_turn, "seq": 99}]})["reason"]
+            != "invalid_kimi_decode_capacity_witness"):
+        raise ValueError("Lean accepted hold pricing on a missing turn")
+    same_sequence_other_engine = {**turns[1], "decodeEngine": "b" * 64, "activeLeft": 0}
+    unrelated = {**hold_turn, "decodeEngine": same_sequence_other_engine["decodeEngine"]}
+    foreign = verify_cut(alternate, [*hold_stock_turns, same_sequence_other_engine], cut={**hold_cut, "holdTurns": [unrelated]})
+    if foreign["details"]["replay"]["crossingUpperBound"]["maxAdditionalCrossings"] != 2:
+        raise ValueError("another decode engine's capacity was used to price these requests")
+
+    # The nearest-rank p90 needs two of the four late attempts to cross. The
+    # two far attempts have complete stock turns but never had enough time.
+    threshold_offers = [
+        {"offerId": f"fast-{i}", "frontendTtftNs": 500 + i, "stock": None} for i in range(16)
+    ] + alternate + [
+        {**row, "offerId": "far-" + row["offerId"], "frontendTtftNs": 3_000} for row in alternate
+    ]
+    threshold = verify_cut(threshold_offers, hold_stock_turns)["details"]["replay"]
+    if (threshold["crossingsNeeded"] != 2 or threshold["crossingUpperBound"]["maxAdditionalCrossings"] != 1
+            or threshold["crossingUpperBound"]["relaxedPlacementCrossings"] != 2):
+        raise ValueError("the hold-bound fixture did not distinguish possible start turns from the p90 target")
+    released = verify_cut(threshold_offers, [{**turn, "activeLeft": 2} for turn in hold_stock_turns])["details"]["replay"]
+    if released["crossingUpperBound"]["maxAdditionalCrossings"] != 2:
+        raise ValueError("the hold bound excluded feasible moves with two active slots")
+
     padding_relaxed = [{**turn, "tokensLeft": 1, "inputsLeft": 1, "pagesLeft": 0} if turn["seq"] == 1 else turn
                        for turn in limited]
     if propose(offers, padding_relaxed) or verify_cut(offers, padding_relaxed)["details"]["replay"]["crossingUpperBound"] != bound:
@@ -300,7 +335,10 @@ def qualify(source, lean):
             "missingTurnPauseAndDuplicateOfferRejected": True, "partialRanksWithheld": True,
             "sharedTurnUpperBound": bound, "alternatePlacementUpperBound": augmented,
             "missingTurnUpperBound": uncovered, "invalidCutAndOverbookedMatchingRejected": True,
-            "variablePaddingPreservedInUpperBound": True, "beforeReport": before_report}
+            "variablePaddingPreservedInUpperBound": True, "beforeReport": before_report,
+            "mandatorySlotHold": {"staggeredStarts": hold, "twoCrossingsRequired": threshold,
+                                  "twoSlotsControl": released["crossingUpperBound"],
+                                  "duplicateAndUnknownHoldRejected": True, "foreignEngineCannotConstrain": True}}
 
 
 if __name__ == "__main__":

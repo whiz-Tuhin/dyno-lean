@@ -178,11 +178,12 @@
       "observed",
       "stock-after"
     ],
-    "captureManifestSha256": "f22184fe8f67d80d6a5e0ddd201692aa016a47cd55a2b37d2b6d20d4eef63a91",
+    "captureManifestSha256": "df8fe3274c01e440d5fec328e37d6c9205b7fa46aa0cb7b24ce6f61345f8e7cc",
     "clientVersion": "1.0.14",
     "decodeBeforeReport": true,
     "decodeCapacity": true,
     "decodeCapacityCoverage": true,
+    "decodeDeviceForward": true,
     "decodeHandoff": true,
     "decodeRankClockAnchors": true,
     "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
@@ -205,9 +206,9 @@
     "promptEndFixedDrafts": true,
     "promptEndForward": true,
     "recipesSha256": {
-      "observed": "fb33cfb96d09c81067e787adefba437c3e2c2aea29370ccb450046fe7ec5521a",
-      "stock-after": "0383ac16091997414ffb9af406eba9b820f7a6606801ae99df23414c99ff1165",
-      "stock-before": "b6713cf1f0ccdda2e6bd64cf2396e14593f5aef7dcf8585e297d1380e4fbebae"
+      "observed": "cb25ffb09626c06055b61ca0034f67b9b25b52e1903cee73953c41b4cc62db1f",
+      "stock-after": "74e8be16e475efd3ff2640761636c2caaae9fa3f5e6889ba315ca7b50347d43d",
+      "stock-before": "2cf18341977d7eb4acc87954fd4704bc64aba93568cd9f9d85907f47c8b21827"
     },
     "referenceSlurmJobId": "45722",
     "roles": {
@@ -226,16 +227,62 @@
     "scope": "Archived 1P5D recipe validation and CPU import against pinned engine source files",
     "slurmNodes": 12,
     "storePressure": false,
-    "windowPlanSha256": "44b9d2663a671150ea9cc48247993d8903e51ea3c0707757421f035ef6f4f26f",
+    "windowPlanSha256": "4fce5668838164903df491d8e906bb4ebc8a950106f48131f88a0956c73cbb4e",
     "workerRegistrationLogSha256": "2051aef5d556ff520c2ea1f8652d9cf66365dc4a92af5380da1d3020c73713d4"
   },
   "decodeObserverSha256": {
     "vllm/v1/core/sched/scheduler.py": "69dd62340b7a3e05dfe08b717de4e0fd0c6875d7fe24a5a0d71db74fade8d828",
-    "vllm/v1/dyno_lean_kimi_decode_handoff.py": "e3d78cb661b7d1802073c0e7ac8c859a44c7324b081871e98907eb4a2b37cf30"
+    "vllm/v1/dyno_lean_kimi_decode_handoff.py": "3f7e0d72f35162b956599bf6f15f67b8eac86e7d1e76a55778558f633ea3a732"
   },
   "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
   "invalidCutAndOverbookedMatchingRejected": true,
   "kind": "kimi-agentx-decode-capacity-fixture",
+  "mandatorySlotHold": {
+    "duplicateAndUnknownHoldRejected": true,
+    "foreignEngineCannotConstrain": true,
+    "staggeredStarts": {
+      "checkedLateOffers": 2,
+      "mandatorySlotHold": {
+        "activeSlots": 1,
+        "coveredLateOffers": 2,
+        "possibleCrossings": 1,
+        "pricedTurns": 1,
+        "uncoveredPossibleOffers": 0
+      },
+      "maxAdditionalCrossings": 1,
+      "relaxedPlacementCrossings": 2,
+      "unscoredLateOffersGranted": 0
+    },
+    "twoCrossingsRequired": {
+      "additionalCrossings": 0,
+      "assignedEarlierTurns": 0,
+      "baselineP90Ns": 1010,
+      "crossingUpperBound": {
+        "checkedLateOffers": 4,
+        "mandatorySlotHold": {
+          "activeSlots": 1,
+          "coveredLateOffers": 2,
+          "possibleCrossings": 1,
+          "pricedTurns": 1,
+          "uncoveredPossibleOffers": 0
+        },
+        "maxAdditionalCrossings": 1,
+        "relaxedPlacementCrossings": 2,
+        "unscoredLateOffersGranted": 0
+      },
+      "crossingsNeeded": 2,
+      "offers": 20,
+      "projectedP90Ns": 1010,
+      "recordedTurns": 4,
+      "targetNs": 909
+    },
+    "twoSlotsControl": {
+      "checkedLateOffers": 4,
+      "maxAdditionalCrossings": 2,
+      "relaxedPlacementCrossings": 2,
+      "unscoredLateOffersGranted": 0
+    }
+  },
   "missingTurnPauseAndDuplicateOfferRejected": true,
   "missingTurnUpperBound": {
     "checkedLateOffers": 0,

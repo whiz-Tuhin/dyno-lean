@@ -2,6 +2,7 @@
 
 from bisect import bisect_left
 from collections import defaultdict, deque
+from heapq import heapify, heappop, heappush
 from itertools import groupby
 
 from dynosim.capture import json_bytes, sha256
@@ -193,13 +194,44 @@ def reach(root_offers, edges, occupants, limits):
     return offers, predecessor, None
 
 
+def mandatory_hold_cut(edges, stocks, active_slack, start_bound):
+    coverage = defaultdict(set)
+    for offer, starts in edges.items():
+        if starts:
+            *node, latest = starts[-1]
+            for seq in range(latest, stocks[offer]["seq"]):
+                coverage[(*node, seq)].add(offer)
+    # Each priced turn covers requests that would still hold a slot then,
+    # regardless of which of their possible starting turns was chosen.
+    queue = [(active_slack[turn] - len(members), turn) for turn, members in coverage.items()
+             if active_slack[turn] < len(members)]
+    heapify(queue)
+    selected, covered, capacity = [], set(), 0
+    while queue:
+        previous, turn = heappop(queue)
+        remaining = coverage[turn] - covered
+        cost = active_slack[turn] - len(remaining)
+        if cost >= 0:
+            continue
+        if cost != previous:
+            heappush(queue, (cost, turn))
+            continue
+        selected.append(turn)
+        covered.update(remaining)
+        capacity += active_slack[turn]
+    uncovered = sum(bool(starts) for starts in edges.values()) - len(covered)
+    return selected if uncovered + capacity < start_bound else []
+
+
 def maximum_crossing_cut(offers, turns):
     timeline = defaultdict(dict)
-    limits = {}
+    limits, active_slack = {}, {}
     for turn in turns:
         node = group(turn)
         timeline[node][turn["seq"]] = turn
-        limits[(*node, turn["seq"])] = min(turn["activeLeft"], turn["tokensLeft"], turn["inputsLeft"])
+        key = (*node, turn["seq"])
+        limits[key] = min(turn["activeLeft"], turn["tokensLeft"], turn["inputsLeft"])
+        active_slack[key] = turn["activeLeft"]
     target = nearest_p90(offer["frontendTtftNs"] for offer in offers) * 9 // 10
     edges = {}
     for offer in offers:
@@ -227,9 +259,13 @@ def maximum_crossing_cut(offers, turns):
     source_offers, source_turns, free = reach(edges.keys() - matching.keys(), edges, occupants, limits)
     if free is not None:
         raise ValueError("the decode assignment still has an augmenting path")
-    return {"sourceOffers": sorted(source_offers),
-            "sourceTurns": [dict(zip((*IDENTITY, "seq"), t, strict=True)) for t in sorted(source_turns)],
-            "matching": [{"offerId": offer, "earlierSeq": turn[-1]} for offer, turn in sorted(matching.items())]}
+    cut = {"sourceOffers": sorted(source_offers),
+           "sourceTurns": [dict(zip((*IDENTITY, "seq"), t, strict=True)) for t in sorted(source_turns)],
+           "matching": [{"offerId": offer, "earlierSeq": turn[-1]} for offer, turn in sorted(matching.items())]}
+    stocks = {offer["offerId"]: offer["stock"] for offer in offers if offer["offerId"] in edges}
+    if holds := mandatory_hold_cut(edges, stocks, active_slack, len(matching)):
+        cut["holdTurns"] = [dict(zip((*IDENTITY, "seq"), t, strict=True)) for t in sorted(holds)]
+    return cut
 
 
 def check_capacity(rows, turns, lean, *, before_report=False):
@@ -247,7 +283,7 @@ def check_capacity(rows, turns, lean, *, before_report=False):
     replay = verdict["details"]["replay"]
     maximum = replay["crossingUpperBound"]["maxAdditionalCrossings"]
     if replay["additionalCrossings"] > maximum:
-        raise ValueError("the checked placement exceeded the relaxed crossing bound")
+        raise ValueError("the checked placement exceeded the crossing upper bound")
     below_target = maximum < replay["crossingsNeeded"]
     return {"scope": ("Placement before stock report with all-rank return bounds and recorded scheduler budgets"
                       if before_report else "Greedy placement checked against the recorded stock scheduler budgets"),
