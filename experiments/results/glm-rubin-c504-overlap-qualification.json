@@ -58,5 +58,175 @@
     ],
     "exactRuntimeQualified": false
   },
-  "servingRuns": 0
+  "servingRuns": 0,
+  "rheaReleaseClientQualification": {
+    "aiperfWheelSha256": "a9d9451f966a5f97d5ba986861bf3492e1fd56840876b2f0997ff0afc5e215d6",
+    "capturePacketSha256": "fccccb95c8ab2c6a4f1a24a60afa77bf512a535b1b21d0f9d4005abc5741696a",
+    "clientRevision": "b7b16cf851885567988a643282266bce74e34437",
+    "explicitOrigin": {
+      "acceptedRepeats": 5,
+      "bodyDigestsMatched": 72,
+      "repeats": 6,
+      "runs": [
+        {
+          "firstSendsReusingHealthConnection": 0,
+          "fixedArrivalGate": "accepted",
+          "healthConnections": 0,
+          "lateFirstSends": 0,
+          "maxDeviationNs": 6288526,
+          "maxFirstSendDeviationNs": 6288526,
+          "nativeProfileSha256": "45bdc7d567d43e32ab4ec3259aa1566e330a6cb5afd029b6bb3474dc365c31ea",
+          "preconnectEnabled": false,
+          "sendReceiptSha256": "2ff7377a58b3e4296812bb25e2bbacd9ef30749e11cb854926c3e343b856d8f3",
+          "sendsReusingHealthConnection": 0,
+          "lateOfferCount": 0
+        },
+        {
+          "firstSendsReusingHealthConnection": 2,
+          "fixedArrivalGate": "accepted",
+          "healthConnections": 2,
+          "lateFirstSends": 0,
+          "maxDeviationNs": 4335990,
+          "maxFirstSendDeviationNs": 4335990,
+          "nativeProfileSha256": "d543c80449b595644400b0b353b199351adf7f908c755da385a4706e05e62177",
+          "preconnectEnabled": true,
+          "sendReceiptSha256": "52230f42e5c5a376522d33171264aa3741ac391eea217f9153590bcb90693b98",
+          "sendsReusingHealthConnection": 12,
+          "lateOfferCount": 0
+        },
+        {
+          "firstSendsReusingHealthConnection": 0,
+          "fixedArrivalGate": "rejected",
+          "healthConnections": 0,
+          "lateFirstSends": 2,
+          "maxDeviationNs": 11531901,
+          "maxFirstSendDeviationNs": 11531901,
+          "nativeProfileSha256": "0bc00af189a00b7caecb6476871ea052886841c116eb7900efaf7357cc18af2a",
+          "preconnectEnabled": false,
+          "sendReceiptSha256": "88f7de4292da89dc889a503edd4c8dcab551523bdf117e9d3cc03280c5bb1530",
+          "sendsReusingHealthConnection": 0,
+          "lateOfferCount": 2
+        },
+        {
+          "firstSendsReusingHealthConnection": 2,
+          "fixedArrivalGate": "accepted",
+          "healthConnections": 2,
+          "lateFirstSends": 0,
+          "maxDeviationNs": 5070436,
+          "maxFirstSendDeviationNs": 5070436,
+          "nativeProfileSha256": "a894703667ebb4a8b41775796cbce5c7c7a947488c594653d518880c0da594d5",
+          "preconnectEnabled": true,
+          "sendReceiptSha256": "f8f0114ef3e1562d1f33b422d25493419957fe85e3905ba104dc4bb3111dee2f",
+          "sendsReusingHealthConnection": 12,
+          "lateOfferCount": 0
+        },
+        {
+          "firstSendsReusingHealthConnection": 0,
+          "fixedArrivalGate": "accepted",
+          "healthConnections": 0,
+          "lateFirstSends": 0,
+          "maxDeviationNs": 9461636,
+          "maxFirstSendDeviationNs": 9461636,
+          "nativeProfileSha256": "711d148aa68ff88b746a3841539c87e02802bfbab1975bbe3e43ccef64d4e928",
+          "preconnectEnabled": false,
+          "sendReceiptSha256": "2b76ddf5da8f6215eefbb0ede04b0421176cbb021f55c56b017b2185196ab915",
+          "sendsReusingHealthConnection": 0,
+          "lateOfferCount": 0
+        },
+        {
+          "firstSendsReusingHealthConnection": 2,
+          "fixedArrivalGate": "accepted",
+          "healthConnections": 2,
+          "lateFirstSends": 0,
+          "maxDeviationNs": 2715077,
+          "maxFirstSendDeviationNs": 1666182,
+          "nativeProfileSha256": "cf73079873b3f20f233be9581967224ac34b5040fe1122fdf95650cf9a416ada",
+          "preconnectEnabled": true,
+          "sendReceiptSha256": "964af02507fc31620dabeb164d8eb91ff4eec1bd59e76d7f4848f2603a023a73",
+          "sendsReusingHealthConnection": 12,
+          "lateOfferCount": 0
+        }
+      ],
+      "sendDeviationRangeNs": [
+        34506,
+        11531901
+      ]
+    },
+    "explicitStartOffsetMs": 0,
+    "fullTraceQualified": false,
+    "implicitOrigin": {
+      "acceptedRepeats": 0,
+      "bodyDigestsMatched": 48,
+      "repeats": 4,
+      "runs": [
+        {
+          "firstSendsReusingHealthConnection": 0,
+          "fixedArrivalGate": "rejected",
+          "healthConnections": 0,
+          "lateFirstSends": 2,
+          "maxDeviationNs": 998806786,
+          "maxFirstSendDeviationNs": 996038441,
+          "nativeProfileSha256": "b63741fc8d57f8d23dbc8998fff0682f4d134b55c226ce29d6639110128c6b8a",
+          "preconnectEnabled": false,
+          "sendReceiptSha256": "bfa4609cbd0b57411d2ec944e75c227ed6f52798f9c44bf627a583d2fd55dbd1",
+          "sendsReusingHealthConnection": 0,
+          "lateOfferCount": 12
+        },
+        {
+          "firstSendsReusingHealthConnection": 2,
+          "fixedArrivalGate": "rejected",
+          "healthConnections": 2,
+          "lateFirstSends": 2,
+          "maxDeviationNs": 998494571,
+          "maxFirstSendDeviationNs": 998235891,
+          "nativeProfileSha256": "4395a8000c113597b65f18c3b5d4eb78c7f51343e1698b18c202222b7bad0764",
+          "preconnectEnabled": true,
+          "sendReceiptSha256": "5c928e51e6dbf6ef9b65b623e87fbe96401f3b84f630cc095f3d4ffe139e8bd3",
+          "sendsReusingHealthConnection": 12,
+          "lateOfferCount": 12
+        },
+        {
+          "firstSendsReusingHealthConnection": 0,
+          "fixedArrivalGate": "rejected",
+          "healthConnections": 0,
+          "lateFirstSends": 2,
+          "maxDeviationNs": 999028380,
+          "maxFirstSendDeviationNs": 993558688,
+          "nativeProfileSha256": "0ccc40c525fde86dab29ca167b125a134d9bc2e0ed5b889c1e0a0e01b28efab3",
+          "preconnectEnabled": false,
+          "sendReceiptSha256": "7b75a5113aaff2989eff447ef47a5a8665813e57a8d5e9e6ff81848553f8f27f",
+          "sendsReusingHealthConnection": 0,
+          "lateOfferCount": 12
+        },
+        {
+          "firstSendsReusingHealthConnection": 2,
+          "fixedArrivalGate": "rejected",
+          "healthConnections": 2,
+          "lateFirstSends": 2,
+          "maxDeviationNs": 999786104,
+          "maxFirstSendDeviationNs": 998184846,
+          "nativeProfileSha256": "c9b12a3a0fd1484835b6d3a0083de879762fc3f283e6f293c9877025a9e3840e",
+          "preconnectEnabled": true,
+          "sendReceiptSha256": "a6196e883d27207cac4db3f2e6499449e4952c6f97251595d66bcee7131c53b4",
+          "sendsReusingHealthConnection": 12,
+          "lateOfferCount": 12
+        }
+      ],
+      "sendDeviationRangeNs": [
+        -999786104,
+        -988755855
+      ]
+    },
+    "renderedArmsWithHttpCapture": 4,
+    "renderedScriptSha256": {
+      "overlap-first": "d63a676a09767b19a91c1104b81a8f1d344636cc1018a7bf4c5e13ebd322b577",
+      "overlap-repeat": "0b9e7bcb83b4d4dbedb6ccbf02054a297e6117e954ff01efea9dcc1e8dba78fc",
+      "serial-after": "7b71c1e46b4cd022a04790c85c82c51d9d218e391ef516bdb30f4551315b951c",
+      "serial-before": "f4b419ab1b850d4cb9010c09569ede1b9741bab877f3593aaaaa05ce86c3f666"
+    },
+    "scope": "CPU loopback with the pinned Rubin AIPerf client, 12 single-turn offers per repeat",
+    "servingRuns": 0,
+    "planSha256": "556af7195764c93eeb483eeca26d3fdd2cf4b5749a208f9a4d251da443255565",
+    "plannedToleranceNs": 10000000
+  }
 }

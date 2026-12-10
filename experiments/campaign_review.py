@@ -834,6 +834,9 @@ def receipt_summary(path: Path) -> dict:
         summary.update(orderedArms=record["orderedArms"], allocation=record["allocation"],
                        readbackFixture=record["overlayReadbackFixture"], leanFixture=record["leanFixture"],
                        nativeClusterPreflight=record["nativeClusterPreflight"], servingRuns=record["servingRuns"])
+        if replay := record.get("rheaReleaseClientQualification"):
+            summary.update(releaseClientLoopback={key: replay[key] for key in (
+                "scope", "implicitOrigin", "explicitOrigin", "fullTraceQualified", "servingRuns")})
     if record.get("kind") == "glm-c640-serving-verifier-qualification":
         summary.update(scope=record["measurementScope"], archivedBaseline=record["archivedBaseline"],
                        syntheticVerdict=record["syntheticLeanVerdict"]["reason"],

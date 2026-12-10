@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 from dynosim.capture import json_bytes, rows_bytes
 from .audit_glm_c640 import PROFILE
-from .glm_agentx_send_capture import HARNESS_VERSION, JOURNAL_DIR
+from .glm_agentx_send_capture import HARNESS_VERSION, JOURNAL_DIR, RUBIN_CLIENT_VERSION
 from .glm_fixed_offers import MAX_SEND_TOLERANCE_NS, check_sends, normalize_journals, profile_metadata, read_plan
 
 
@@ -46,7 +46,7 @@ class LoopbackServer(ThreadingHTTPServer):
             super().handle_error(request, address)
 
 
-def native_replay(directory, tokenizer, *, preconnect):
+def native_replay(directory, tokenizer, *, preconnect, rubin=False):
     file = inputs(directory)
     hashes = {}
     health_connections, requests_on_health_connections = set(), set()
@@ -92,34 +92,51 @@ def native_replay(directory, tokenizer, *, preconnect):
     with LoopbackServer(("127.0.0.1", 0), Handler) as server:
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
-        config = {"schemaVersion": "2.0", "randomSeed": 42, "benchmark": {
-            "model": "mock-model", "endpoint": {"url": f"http://127.0.0.1:{server.server_port}/v1/chat/completions",
-                                               "type": "chat", "streaming": True, "use_server_token_count": True},
-            "dataset": {"type": "file", "path": str(file), "format": "mooncake_trace"},
-            "phases": {"type": "fixed_schedule", "autoOffset": False, "concurrency": 4},
-            "runtime": {"workers": 2}, "tokenizer": {"name": str(tokenizer)},
-            "artifacts": {"dir": str(artifacts), "summary": ["json"], "records": ["jsonl"]}}}
-        profile = directory / "profile.json"
-        profile.write_bytes(json_bytes(config))
+        url = f"http://127.0.0.1:{server.server_port}"
+        if rubin:
+            command = [sys.executable, "-B", "-m", "aiperf", "profile", "--model", "mock-model",
+                       "--url", url, "--endpoint", "/v1/chat/completions", "--endpoint-type", "chat",
+                       "--tokenizer", str(tokenizer), "--streaming", "--use-server-token-count",
+                       "--input-file", str(file), "--custom-dataset-type", "mooncake_trace", "--fixed-schedule",
+                       "--fixed-schedule-start-offset", "0",
+                       "--concurrency", "4", "--workers-max", "2", "--random-seed", "42", "--no-gpu-telemetry",
+                       "--no-server-metrics",
+                       "--export-level", "records", "--output-artifact-dir", str(artifacts)]
+        else:
+            config = {"schemaVersion": "2.0", "randomSeed": 42, "benchmark": {
+                "model": "mock-model", "endpoint": {"url": url + "/v1/chat/completions", "type": "chat",
+                                                   "streaming": True, "use_server_token_count": True},
+                "dataset": {"type": "file", "path": str(file), "format": "mooncake_trace"},
+                "phases": {"type": "fixed_schedule", "autoOffset": False, "concurrency": 4},
+                "runtime": {"workers": 2}, "tokenizer": {"name": str(tokenizer)},
+                "artifacts": {"dir": str(artifacts), "summary": ["json"], "records": ["jsonl"]}}}
+            profile = directory / "profile.json"
+            profile.write_bytes(json_bytes(config))
+            command = [sys.executable, "-B", "-m", "agentx_cli", "profile", "--config", str(profile)]
         bootstrap = directory / "bootstrap"
         bootstrap.mkdir()
         (bootstrap / "sitecustomize.py").write_text(
             "import os\nfrom experiments.glm_agentx_send_capture import install\n"
             "install(os.environ['DYNO_AGENTX_SCHEDULE_TEST'], os.environ['SLURM_JOB_ID'], "
-            "os.environ.get('DYNO_AGENTX_PRECONNECT_PATH'))\n")
+            f"os.environ.get('DYNO_AGENTX_PRECONNECT_PATH'), rubin={rubin!r})\n")
         repo = Path(__file__).resolve().parents[1]
         path = os.pathsep.join((str(bootstrap), str(repo), os.environ.get("PYTHONPATH", "")))
         env = {**os.environ, "PYTHONPATH": path, "DYNO_AGENTX_SCHEDULE_TEST": str(journals), "SLURM_JOB_ID": job,
                "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
                "AIPERF_DATASET_MMAP_CACHE_DIR": str(directory / "dataset-cache")}
+        if rubin:
+            if not (tokenizer / "tokenizer.json").is_file():
+                raise ValueError("use a local tokenizer for the Rubin replay fixture")
+            # This release treats every offline tokenizer path as a Hub repository ID.
+            env.pop("HF_HUB_OFFLINE")
+            env.pop("TRANSFORMERS_OFFLINE")
         env.pop("DYNO_AGENTX_PRECONNECT_PATH", None)
         if preconnect:
             env["DYNO_AGENTX_PRECONNECT_PATH"] = "/health"
         started = time_ns()
         try:
             with (directory / "run.log").open("wb") as log:
-                subprocess.run([sys.executable, "-B", "-m", "agentx_cli", "profile", "--config", str(profile)],
-                               stdout=log, stderr=subprocess.STDOUT, env=env, timeout=60, check=True)
+                subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, env=env, timeout=60, check=True)
         finally:
             server.shutdown()
             worker.join()
@@ -128,10 +145,10 @@ def native_replay(directory, tokenizer, *, preconnect):
                       "healthConnections": len(health_connections),
                       "requestsOnHealthConnections": sorted(requests_on_health_connections)}
     (directory / "server.json").write_bytes(json_bytes(server_receipt))
-    return summarize(directory)
+    return summarize(directory, rubin=rubin)
 
 
-def summarize(directory):
+def summarize(directory, *, rubin=False):
     plan_path = directory / "fixed-offers.json"
     plan = read_plan(plan_path.read_bytes())
     native_export = directory / "artifacts/profile_export.jsonl"
@@ -174,7 +191,8 @@ def summarize(directory):
     warmed_offers = {row["offerId"] for row in sends if row["requestId"] in health_reuse}
     (directory / "observed-sends.json").write_bytes(raw)
     (directory / "send-delays.jsonl").write_bytes(rows_bytes(delays))
-    return {"source": "AgentX native fixed scheduler and record exporter on localhost", "agentxVersion": HARNESS_VERSION,
+    return {"source": "AgentX native fixed scheduler and record exporter on localhost",
+            "agentxVersion": RUBIN_CLIENT_VERSION if rubin else HARNESS_VERSION,
             "bodyDigestsMatched": len(sends), "plannedToleranceNs": MAX_SEND_TOLERANCE_NS,
             "maxDeviationNs": max(abs(row["bodySendDeviationNs"]) for row in ordered),
             "lateOffers": misses, "lateFirstSends": sum(row["offerId"] in first_by_worker.values() for row in misses),
@@ -193,9 +211,11 @@ if __name__ == "__main__":
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--tokenizer", type=Path, required=True)
     parser.add_argument("--preconnect", action="store_true", help="warm the pooled client per worker with an unmeasured readiness GET")
+    parser.add_argument("--rubin-client", action="store_true", help="use the private release's pinned AIPerf client")
     args = parser.parse_args()
-    if version("agentx-harness") != HARNESS_VERSION:
+    distribution, pinned_version = ("aiperf", RUBIN_CLIENT_VERSION) if args.rubin_client else ("agentx-harness", HARNESS_VERSION)
+    if version(distribution) != pinned_version:
         raise ValueError("use the serving packet's pinned AgentX harness")
     args.directory.mkdir(parents=True, exist_ok=False)
-    result = native_replay(args.directory.resolve(), args.tokenizer.resolve(), preconnect=args.preconnect)
+    result = native_replay(args.directory.resolve(), args.tokenizer.resolve(), preconnect=args.preconnect, rubin=args.rubin_client)
     (args.directory / "result.json").write_bytes(json_bytes(result))

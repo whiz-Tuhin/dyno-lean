@@ -1230,6 +1230,12 @@ def snapshot(state: Path) -> dict:
                                     "status": "Four 28-GPU arms rendered and staged · exact image access pending",
                                     "state": "PREPARED", "cluster": "Hecate", "collection": "checked",
                                     **recorded_receipt(rubin_packet_name)})
+        if replay := rubin_packet.get("rheaReleaseClientQualification"):
+            origin = replay["explicitOrigin"]
+            hardware_checks.append({"title": "Rubin GLM AgentX arrival checks",
+                                    "status": f"CPU loopback · {origin['acceptedRepeats']}/{origin['repeats']} repeats "
+                                              f"within 10 ms · {origin['bodyDigestsMatched']} HTTP body hashes matched",
+                                    "state": "CHECKED", "collection": "checked", **recorded_receipt(rubin_packet_name)})
         if base := cluster_job(state, f"{GLM_RUBIN_BASE}.json"):
             tracking = read(state / f"{GLM_RUBIN_BASE}.json")
             collection = tracking.get("collection", "pending")

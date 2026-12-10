@@ -10,9 +10,10 @@ import re
 
 import yaml
 
+from .glm_agentx_send_capture import JOURNAL_DIR
 from .pin_glm_rubin_dataset import WORKLOAD
 from .prepare_glm_c640_capture import PROFILE_ROOT, check_mount, seal
-from .prepare_glm_c640_overlap import MODES, REVERSE_ORDER, WITNESS_STRIDE
+from .prepare_glm_c640_overlap import MODES, REVERSE_ORDER, SENDS_ENV, WITNESS_STRIDE
 from .stage_glm_peer_overlap import ENABLE, WITNESS_EVERY, stage
 
 
@@ -30,6 +31,7 @@ SITE_SHA = "ab1dbbeaca69cca6ae2c27cc45f9bcc8fab83e98f1b9bbfac56176ce09b51875"
 UNRESOLVED = re.compile(r"__[A-Z0-9_]+__")
 ALLOCATION = {"nodes": 7, "gpus": 28, "prefillWorkers": 3, "ranksPerPrefillWorker": 4, "concurrency": 504}
 CLIENT_BOOTSTRAP = "rubin-client-bootstrap"
+RUBIN_SENDS_DIR = f"/logs/agentx/{JOURNAL_DIR}"
 
 
 def read_input(path, expected):
@@ -71,6 +73,9 @@ def rhea_engine_receipt(path):
 
 
 def stock_recipe(args, rhea_engine=None):
+    capture_sends = getattr(args, "capture_sends", False)
+    if capture_sends and not rhea_engine:
+        raise ValueError("Rubin HTTP capture requires the checked private release image")
     recipe = yaml.safe_load(read_input(args.recipe, RECIPE_SHA))
     model = yaml.safe_load(read_input(args.model_config, MODEL_CONFIG_SHA))
     acceptance = json.loads(read_input(args.acceptance, ACCEPTANCE_SHA), parse_float=Decimal)
@@ -106,6 +111,8 @@ def stock_recipe(args, rhea_engine=None):
         benchmark_env = stock["benchmark"]["env"]
         previous_path = benchmark_env.get("PYTHONPATH")
         benchmark_env["PYTHONPATH"] = f"{PROFILE_ROOT}/{CLIENT_BOOTSTRAP}" + (f":{previous_path}" if previous_path else "")
+        if capture_sends:
+            benchmark_env[SENDS_ENV] = RUBIN_SENDS_DIR
     return stock, accepted
 
 
@@ -138,7 +145,24 @@ def prepare(args):
         bootstrap.mkdir()
         module = Path(__file__).with_name("pin_glm_rubin_dataset.py")
         (bootstrap / module.name).write_bytes(module.read_bytes())
-        (bootstrap / "sitecustomize.py").write_text("from pin_glm_rubin_dataset import install_native\n\ninstall_native()\n")
+        startup = "from pin_glm_rubin_dataset import install_native\n\ninstall_native()\n"
+        if getattr(args, "capture_sends", False):
+            recorder = Path(__file__).with_name("glm_agentx_send_capture.py")
+            (bootstrap / recorder.name).write_bytes(recorder.read_bytes())
+            startup = f"""import os
+import sys
+
+# SRT runs its wrapper separately from the pinned benchmark client and workers.
+if sys.prefix == '/opt/agentx_aiperf_venv':
+    try:
+        from pin_glm_rubin_dataset import install_native
+        from glm_agentx_send_capture import install
+        install_native()
+        install(os.environ[{SENDS_ENV!r}], os.environ['SLURM_JOB_ID'], rubin=True)
+    except Exception as error:
+        raise SystemExit(f'Could not initialize sealed Rubin AgentX capture: {{error}}') from error
+"""
+        (bootstrap / "sitecustomize.py").write_text(startup)
     overlay = stage(args.mover, args.adapter, args.output / "overlay", rubin=True, rubin_witness=bool(rhea_engine))
     phases = {phase: arm_recipe(stock, args.mounted_packet, phase) for phase in MODES}
     result = seal(args.output, phases, {
@@ -150,6 +174,7 @@ def prepare(args):
         "image": stock["model"]["container"],
         **({"rheaEngineBuild": rhea_engine, "workload": WORKLOAD, "pairWitnessStride": WITNESS_STRIDE,
             "chronologicalPasses": {"forward": list(MODES), "reverse": list(REVERSE_ORDER)}} if rhea_engine else {}),
+        **({"sendJournalDir": RUBIN_SENDS_DIR} if getattr(args, "capture_sends", False) else {}),
         "forcedAcceptedTokens": accepted, "orderedArms": list(MODES), "prefillOverlapModeByArm": MODES,
         "traceScope": TRACE_SCOPE, "mountedPacket": str(args.mounted_packet), "overlaySha256": overlay["overlaySha256"],
     })
@@ -166,6 +191,8 @@ def check(args, manifest, rhea_engine=None):
         raise ValueError("the sealed Rubin runtime identity differs from the selected build")
     if rhea_engine and (manifest["workload"] != WORKLOAD or manifest["pairWitnessStride"] != WITNESS_STRIDE):
         raise ValueError("the sealed Rhea workload or pair sampling differs")
+    if manifest.get("sendJournalDir") != (RUBIN_SENDS_DIR if getattr(args, "capture_sends", False) else None):
+        raise ValueError("the sealed Rubin client capture settings differ")
     for name, digest in manifest["fileSha256"].items():
         if not (args.output / name).resolve().is_relative_to(args.output.resolve()) or sha256(
             (args.output / name).read_bytes()
@@ -187,6 +214,7 @@ def main():
     source.add_argument("--image")
     source.add_argument("--rhea-engine-receipt", type=Path, help="checked private alternate engine build")
     parser.add_argument("--rhea-account", default="coreai_comparch_inferencex")
+    parser.add_argument("--capture-sends", action="store_true", help="record actual HTTP sends for the Rhea release client")
     args = parser.parse_args()
     print(json.dumps(prepare(args), indent=2))
 

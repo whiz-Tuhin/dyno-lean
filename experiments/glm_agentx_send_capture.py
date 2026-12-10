@@ -16,6 +16,8 @@ CLIENT_SHA256 = "26a40b95c8cf83eb88381e0d9a676c02aba91abe2624f43367d2143c4270a27
 TRACE_SHA256 = "4bacf972b07ef4ee717760abb018fbb6576b358f7c69afea548272022c058e02"
 PHASE_SHA256 = "ba7ceeaf717e0c47d6eb2cd67077563ec55e5f9cea925d1cfff5813a66c38d1b"
 TRANSPORT_SHA256 = "9e95183f3750eda9605653ee31bd7db0bdf2de27b5581e88f46c215400c86760"
+RUBIN_TRANSPORT_SHA256 = "6a4f8aa529e6c72780773f2b5a71b4103b2e8b695e68eec14ae67907aba07157"
+RUBIN_CLIENT_VERSION = "0.12.0"
 KIND = "agentx-aiohttp-send"
 PHASE_KIND = "agentx-phase-start"
 JOURNAL_DIR = "dyno-lean-http-sends"
@@ -83,11 +85,12 @@ def install_preconnect(transport, health_path):
     transport._init_aiohttp_client = initialize
 
 
-def install(output, job_id, preconnect_path=None, *, capture_http=True):
+def install(output, job_id, preconnect_path=None, *, capture_http=True, rubin=False):
     from aiperf.timing.phase import publisher
     from aiperf.transports import aiohttp_client, aiohttp_trace
 
-    if (version("agentx-harness") != HARNESS_VERSION or any(
+    distribution, pinned_version = ("aiperf", RUBIN_CLIENT_VERSION) if rubin else ("agentx-harness", HARNESS_VERSION)
+    if (version(distribution) != pinned_version or any(
             sha256(Path(module.__file__).read_bytes()).hexdigest() != expected
             for module, expected in ((aiohttp_client, CLIENT_SHA256), (aiohttp_trace, TRACE_SHA256),
                                      (publisher, PHASE_SHA256)))
@@ -98,7 +101,8 @@ def install(output, job_id, preconnect_path=None, *, capture_http=True):
     if preconnect_path is not None:
         from aiperf.transports import aiohttp_transport
 
-        if sha256(Path(aiohttp_transport.__file__).read_bytes()).hexdigest() != TRANSPORT_SHA256:
+        transport_digest = RUBIN_TRANSPORT_SHA256 if rubin else TRANSPORT_SHA256
+        if sha256(Path(aiohttp_transport.__file__).read_bytes()).hexdigest() != transport_digest:
             raise ValueError("AgentX preconnect needs the pinned HTTP transport source")
         install_preconnect(aiohttp_transport.AioHttpTransport, preconnect_path)
     output = Path(output)
