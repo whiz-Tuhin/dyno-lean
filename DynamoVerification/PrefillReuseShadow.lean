@@ -112,6 +112,30 @@ theorem earliestLookupCapacity_le_possiblePoll (stockConsumeNs : Nat) (mode : Op
       · exact bound
       · exact Nat.le_trans (Nat.min_le_right ..) bound
 
+/-- Holding the admission mode fixed cannot expose an earlier poll than allowing both modes. -/
+theorem earliestLookupCapacity_either_le_stockMode (stockConsumeNs : Nat) (asyncLoad : Bool)
+    (samples : List LookupCapacity) :
+    earliestLookupCapacity stockConsumeNs none samples ≤
+      earliestLookupCapacity stockConsumeNs (some asyncLoad) samples := by
+  induction samples with
+  | nil => simp [earliestLookupCapacity]
+  | cons gate rest ih =>
+    cases both : gate.blocksMode none with
+    | false =>
+      cases chosen : gate.blocksMode (some asyncLoad) with
+      | false =>
+        simp only [earliestLookupCapacity, both, chosen, Bool.false_eq_true, if_false]
+        exact Nat.le_min_of_le_of_le (Nat.min_le_left ..) (Nat.le_trans (Nat.min_le_right ..) ih)
+      | true =>
+        simp only [earliestLookupCapacity, both, chosen, Bool.false_eq_true, if_false, if_true]
+        exact Nat.le_trans (Nat.min_le_right ..) ih
+    | true =>
+      have bothClosed : gate.computeBlocked = true ∧ gate.loadBlocked = true := by
+        simpa [LookupCapacity.blocksMode] using both
+      have chosen : gate.blocksMode (some asyncLoad) = true := by
+        exact gate.bothBlocked bothClosed.1 bothClosed.2 asyncLoad
+      simpa only [earliestLookupCapacity, both, chosen, if_true] using ih
+
 structure LookupPending where
   firstNs : Nat
   lastNs : Nat
