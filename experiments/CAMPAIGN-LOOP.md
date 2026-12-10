@@ -27,6 +27,8 @@ The source reader and designer receive the recent executor's evidence when a rou
 
 When the skeptic finds that the proposed experiment cannot answer its question, the controller records the missing control and ends the round before starting the executor. The next designer can use that result to pick a smaller diagnostic or a different mechanism. A usable plan can still include a focused control that fits the round.
 
+The skeptic receives the designer's proposal and the pinned source-reader findings together. It checks the decisive claim with the relevant source or receipt and returns a verdict before the executor starts. A replay of the December 10 03:40 Pacific round kept the same model, effort, and 180-second deadline. It produced a valid verdict in 41.75 seconds. The verdict held the serving candidate until the checker can show that the slowest decode rank permits an earlier gather.
+
 These thresholds shortlist local changes for a matched serving run. GPU runs are a separate execution step, where throughput and latency can be measured on real model workers. Each new designer receives recent outcomes and proposed follow-ups.
 
 ## Follow the work
