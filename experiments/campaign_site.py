@@ -47,6 +47,7 @@ from .collect_glm_rubin_base import (
 from .collect_glm_frontend_arm64 import (
     MODEL_TRACKER as GLM_RUBIN_MODEL_TOKEN, TRACKER as GLM_FRONTEND_ARM64, collect as collect_glm_frontend_arm64,
 )
+from .collect_glm_openengine_arm64 import TRACKER as GLM_OPENENGINE_ARM64, collect as collect_glm_openengine_arm64
 from .collect_kvcr_journal_arm64 import TRACKER as KVCR_ARM64, collect as collect_kvcr_arm64
 from .collect_kvcr_engine_calibration import TRACKER as KVCR_ENGINE_CALIBRATION, collect as collect_kvcr_engine
 from .collect_kvcr_engine_timed import TRACKER as KVCR_ENGINE_TIMED, collect as collect_kvcr_timed
@@ -1477,6 +1478,17 @@ def snapshot(state: Path) -> dict:
                                 "collection": "Native CPU loopback",
                                 "status": "Stock dropped both attempt headers · candidate delivered both and preserved request bodies",
                                 **recorded_receipt(transport_receipt)})
+    if build := cluster_job(state, f"{GLM_OPENENGINE_ARM64}.json"):
+        job_id = build["jobId"]
+        tracker = read(state / f"{GLM_OPENENGINE_ARM64}.json")
+        result = state / GLM_OPENENGINE_ARM64 / job_id / "result.json"
+        label = f"Slurm {job_id} {build['state'].lower()} · matched stock and candidate binaries"
+        if (tracker["collection"] == "checked" and result.is_file()
+                and hashlib.sha256(result.read_bytes()).hexdigest() == tracker.get("resultSha256")):
+            label = f"Slurm {job_id} completed · both ARM64 binary digests verified"
+        hardware_checks.append({**build, "title": "Rhea OpenEngine ARM64 sidecar build", "cluster": "rhea",
+                                "collection": tracker["collection"], "status": label,
+                                **recorded_receipt(f"{GLM_OPENENGINE_ARM64}-{job_id}.json")})
     for previous_id, cause in (("276924", "offline model registration"), ("276973", "prefill metrics port collision")):
         if model_smoke and model_smoke["jobId"] == previous_id:
             continue
@@ -3299,6 +3311,8 @@ def main() -> None:
             collectors += (("GLM ARM64 frontend token smoke", collect_glm_frontend_arm64),)
         if (args.state / f"{GLM_RUBIN_MODEL_TOKEN}.json").is_file():
             collectors += (("GLM model-backed token smoke", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_MODEL_TOKEN)),)
+        if (args.state / f"{GLM_OPENENGINE_ARM64}.json").is_file():
+            collectors += (("GLM matched OpenEngine sidecar build", collect_glm_openengine_arm64),)
 
         def refresh(item):
             name, collect = item

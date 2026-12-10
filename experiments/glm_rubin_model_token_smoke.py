@@ -2,7 +2,7 @@
 
 import argparse
 from contextlib import ExitStack
-from hashlib import sha256
+from hashlib import file_digest, sha256
 import http.client
 import json
 import os
@@ -24,16 +24,17 @@ ARMS = ("warmup", "stock-before", "diagnostic", "stock-after")
 TRACE_FILES = ("native-spans.jsonl", "first-token-events.log")
 
 
-def launch_commands(stage, ports, role):
+def launch_commands(stage, ports, role, sidecar_binary=None):
     grpc_port = ports[role]
     engine = [sys.executable, "-B", "-m", "tensorrt_llm.commands.serve", MODEL_PATH, "--grpc", "--grpc-protocol",
               "openengine", "--host", "127.0.0.1", "--port", str(grpc_port), "--openengine-metrics-port",
               str(ports[f"{role}-metrics"]), "--served_model_name", MODEL_NAME,
               "--extra_llm_api_options", str(stage / f"{role}.yaml"), "--tensor_parallel_size", "2",
               "--moe_expert_parallel_size", "2", "--pipeline_parallel_size", "1"]
-    sidecar = [sys.executable, "-B", "-m", "dynamo.trtllm.sidecar", "--model-path", MODEL_PATH,
-               "--grpc-endpoint", f"127.0.0.1:{grpc_port}", "--disaggregation-mode", role, "--context-length", "2048",
-               "--grpc-startup-deadline-secs", "420", "--discovery-backend", "file", "--request-plane", "tcp"]
+    sidecar = [str(sidecar_binary)] if sidecar_binary else [sys.executable, "-B", "-m", "dynamo.trtllm.sidecar"]
+    sidecar.extend(["--model-path", MODEL_PATH, "--grpc-endpoint", f"127.0.0.1:{grpc_port}",
+                    "--disaggregation-mode", role, "--context-length", "2048", "--grpc-startup-deadline-secs", "420",
+                    "--discovery-backend", "file", "--request-plane", "tcp"])
     return engine, sidecar
 
 
@@ -128,6 +129,13 @@ def run(stage, output, *, capture_traces=False):
     ports = {service: free_port() for service in ("prefill", "decode", "frontend", "prefill-metrics", "decode-metrics", "otel")}
     if len(set(ports.values())) != len(ports):
         raise RuntimeError("selected duplicate local ports")
+    sidecar_binary = stage / "dynamo-trtllm-sidecar"
+    sidecar_digest = None
+    if sidecar_binary.is_file():
+        with sidecar_binary.open("rb") as binary:
+            sidecar_digest = file_digest(binary, "sha256").hexdigest()
+    else:
+        sidecar_binary = None
     frontend = [sys.executable, "-B", "-m", "dynamo.frontend", "--discovery-backend", "file", "--request-plane", "tcp",
                 "--http-host", "127.0.0.1", "--http-port", str(ports["frontend"]), "--enforce-disagg"]
     observations = {}
@@ -135,7 +143,7 @@ def run(stage, output, *, capture_traces=False):
         trace_env = start_collector(stack, stage, output, env, ports["otel"]) if capture_traces else {}
         children = []
         for role, gpus in (("prefill", "0,1"), ("decode", "2,3")):
-            engine, sidecar = launch_commands(stage, ports, role)
+            engine, sidecar = launch_commands(stage, ports, role, sidecar_binary)
             children.append(stack.enter_context(process(engine, {**engine_env, "CUDA_VISIBLE_DEVICES": gpus},
                                                         output / f"{role}-engine.log")))
             children.append(stack.enter_context(process(sidecar, {**env, **trace_env, "CUDA_VISIBLE_DEVICES": "",
@@ -152,6 +160,8 @@ def run(stage, output, *, capture_traces=False):
         if capture_traces:
             time.sleep(2)
     record = {"schemaVersion": 1, "kind": "glm-rubin-model-token-smoke", "slurmJobId": job, "arms": observations}
+    if sidecar_digest is not None:
+        record["sidecarBinarySha256"] = sidecar_digest
     if capture_traces:
         from .check_glm_prefill_trace import MARKER, read_events
 

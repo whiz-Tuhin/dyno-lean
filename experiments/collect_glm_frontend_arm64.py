@@ -54,6 +54,8 @@ def verified_files(raw, job, *, model=False):
     if model:
         if (job.get("captureTraces") is True) != ("traceArtifacts" in capture):
             raise ValueError("model smoke tracing differs from the submitted capture mode")
+        if job.get("sidecarBinarySha256") != capture.get("sidecarBinarySha256"):
+            raise ValueError("model smoke used a different sidecar binary from its submission")
         inventory = files["gpus.csv"].decode().splitlines()[1:]
         if (len(inventory) != 4 or any(row.split(",")[2].strip() != "10.7" for row in inventory) or
                 files["model-check.log"].decode().splitlines() != ["config.json: OK", "model.safetensors.index.json: OK"]):
