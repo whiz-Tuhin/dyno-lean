@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "kind": "glm-rubin-model-token-smoke",
+  "status": "startup_failed",
+  "slurmJobId": "276924",
+  "slurmState": "FAILED",
+  "slurmExitCode": "1:0",
+  "node": "rhea0217",
+  "elapsed": "00:05:10",
+  "inputManifestSha256": "f1631588e104d2bc2cb173b7d131ff544c4f632fa34feac225ddc689a4a80dab",
+  "failureLogSha256": "f4de87a472dfd9f2cb7c3c0350124080185ba9ad310b9f62e7ecc278f9e9c760",
+  "measurementScope": "One Rhea Rubin node with two prefill and two decode GPUs. Serving stopped at sidecar registration before the request sequence.",
+  "failureReason": "The prefill sidecar tried to fetch the serving alias as a model source. Its offline lookup failed with: Model snapshots for 'GLM-5.3-NVFP4' not found in cache. The full checkpoint was mounted locally at /model."
+}

@@ -1453,6 +1453,14 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**model_smoke, "title": "GLM-5.3 NVFP4 one-node token diagnostic", "cluster": "rhea",
                                 "collection": collection, "status": label,
                                 **recorded_receipt(f"{GLM_RUBIN_MODEL_TOKEN}-{job_id}.json")})
+    previous_model_smoke = f"{GLM_RUBIN_MODEL_TOKEN}-276924.json"
+    if not model_smoke or model_smoke["jobId"] != "276924":
+        previous = read(campaign_dashboard.RESULTS / previous_model_smoke)
+        if previous.get("slurmState") == "FAILED":
+            hardware_checks.append({"title": "GLM-5.3 NVFP4 diagnostic startup", "cluster": "rhea", "jobId": "276924",
+                                    "state": "FAILED", "collection": "job_failed",
+                                    "status": "Slurm 276924 stopped during offline model registration",
+                                    **recorded_receipt(previous_model_smoke)})
     provenance_receipt = "kimi-k31-mooncake-provenance-fixture.json"
     provenance = read(campaign_dashboard.RESULTS / provenance_receipt)
     provenance_verdict = provenance.get("leanVerdict", {})

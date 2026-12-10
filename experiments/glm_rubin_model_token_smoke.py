@@ -17,6 +17,7 @@ from .qualify_glm_c640_frontend_wire import frames, inspect_stream, parsed_clien
 
 
 MODEL_NAME = "GLM-5.3-NVFP4"
+MODEL_PATH = "/model"
 FROZEN_BODY = {"model": MODEL_NAME, "messages": [{"role": "user", "content": "Name one primary color."}],
                "temperature": 0, "seed": 37, "stream": True, "max_tokens": 8}
 ARMS = ("warmup", "stock-before", "diagnostic", "stock-after")
@@ -24,11 +25,11 @@ ARMS = ("warmup", "stock-before", "diagnostic", "stock-after")
 
 def launch_commands(stage, ports, role):
     grpc_port = ports[role]
-    engine = [sys.executable, "-B", "-m", "tensorrt_llm.commands.serve", "/model", "--grpc", "--grpc-protocol",
+    engine = [sys.executable, "-B", "-m", "tensorrt_llm.commands.serve", MODEL_PATH, "--grpc", "--grpc-protocol",
               "openengine", "--host", "127.0.0.1", "--port", str(grpc_port), "--served_model_name", MODEL_NAME,
               "--extra_llm_api_options", str(stage / f"{role}.yaml"), "--tensor_parallel_size", "2",
               "--moe_expert_parallel_size", "2", "--pipeline_parallel_size", "1"]
-    sidecar = [sys.executable, "-B", "-m", "dynamo.trtllm.sidecar", "--model-path", MODEL_NAME,
+    sidecar = [sys.executable, "-B", "-m", "dynamo.trtllm.sidecar", "--model-path", MODEL_PATH,
                "--grpc-endpoint", f"127.0.0.1:{grpc_port}", "--disaggregation-mode", role, "--context-length", "2048",
                "--grpc-startup-deadline-secs", "420", "--discovery-backend", "file", "--request-plane", "tcp"]
     return engine, sidecar

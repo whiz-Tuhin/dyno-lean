@@ -92,8 +92,12 @@ def collect_locked(state, tracker, name):
     out = f"{remote}/job-{identifier}"
     local = state / name / identifier
     if slurm == "COMPLETED" and exit_code == "0:0":
-        expected = MODEL_FILES if model else OUTPUT_FILES
-        raw = subprocess.check_output([*ssh_command(), f"cd {out} && tar -cf - -- {' '.join(expected)}"], timeout=5)
+        if model:
+            capture_files = " ".join(file for file in MODEL_FILES if file != "inputs.sha256")
+            archive = f"tar -cf - -C {remote} inputs.sha256 -C {out} {capture_files}"
+        else:
+            archive = f"tar -cf - -C {out} {' '.join(OUTPUT_FILES)}"
+        raw = subprocess.check_output([*ssh_command(), archive], timeout=5)
         files = verified_files(raw, job, model=model)
         for name, content in files.items():
             path = local / name
