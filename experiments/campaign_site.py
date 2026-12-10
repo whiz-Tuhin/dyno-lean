@@ -228,7 +228,12 @@ def glm_rubin_handoff_rows(state: Path) -> list[dict]:
                 detail = receipt["leanVerdict"]["details"]
                 gains = [(pair["stock"]["firstTokenP90Ns"] - pair["skip"]["firstTokenP90Ns"]) / 1e6
                          for pair in pairs if pair["load"] == "burst"]
-                row.update(comparison=pairs, checkedPairs=detail["passingPairs"], criteria=receipt["criteria"])
+                deltas = detail["intakeSavingsNs"]
+                comparison = [{"load": pair["load"], "order": pair["order"], "intakeSavingsNs": delta,
+                               **{arm: {key: pair[arm][key] for key in ("firstTokenP90Ns", "responseP90Ns")}
+                                  for arm in ("stock", "skip")}}
+                              for pair, delta in zip(pairs, deltas, strict=True)]
+                row.update(comparison=comparison, checkedPairs=detail["passingPairs"], criteria=receipt["criteria"])
                 row["status"] += (f" · {detail['passingPairs']}/{len(pairs)} pairs passed"
                                   f" · {sum(detail['skippedPassesDuringIntake'])} checked skips during intake"
                                   f" · burst first-token p90 savings {min(gains):+.1f} to {max(gains):+.1f} ms")
