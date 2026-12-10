@@ -1,3 +1,4 @@
+from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -5,9 +6,11 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from experiments.check_glm_first_token_tap import check_local_release_ceiling
+from experiments.audit_glm_c640 import check
+from experiments.check_glm_first_token_tap import LEAN, check_local_release_ceiling
 from experiments.check_glm_prefill_trace import MARKER
 from experiments.collect_glm_openengine_arm64 import ACCOUNT, IMAGE, TRACKER, collect_locked
+from experiments.glm_rubin_handoff_load import ORDERS, arm_order
 from experiments.glm_rubin_model_token_smoke import ARMS, PAIR_KIND, TRACE_FILES, launch_commands, native_provenance, qualify_pair
 from experiments.prepare_glm_c640_capture import checked_sidecar_pair
 
@@ -17,6 +20,27 @@ def attributes(**values):
 
 
 class ModelProvenanceTest(unittest.TestCase):
+    def test_idle_batch_checks_each_pair_and_rejects_wrong_order(self):
+        stock = {"firstTokenP90Ns": 250_000_000, "responseP90Ns": 450_000_000, "maxIdleFetch": 1}
+        pairs = []
+        for i, load in enumerate(ORDERS):
+            candidate = {**stock, "firstTokenP90Ns": 220_000_000, "maxIdleFetch": 4} if load == "burst" else stock.copy()
+            pairs.append({"stock": stock.copy(), "idle4": candidate, "load": load, "order": list(arm_order(i))})
+
+        def verdict(rows, expected):
+            return check(LEAN, {"schemaVersion": 1, "kind": "glm-idle-batch-trial", "pairs": rows},
+                         expected, command="check-glm-idle-batch")
+
+        self.assertEqual(verdict(pairs, "accepted")["details"]["passingPairs"], 8)
+        for index, field, value in ((0, "firstTokenP90Ns", 261_000_000), (1, "maxIdleFetch", 1),
+                                    (1, "responseP90Ns", 466_000_000)):
+            with self.subTest(index=index, field=field):
+                changed = deepcopy(pairs)
+                changed[index]["idle4"][field] = value
+                self.assertEqual(verdict(changed, "rejected")["details"]["passingPairs"], 7)
+        pairs[0]["order"].reverse()
+        self.assertEqual(verdict(pairs, "rejected")["reason"], "invalid_idle_batch_plan")
+
     def test_loaded_packet_rejects_a_sidecar_that_differs_from_the_build_receipt(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)

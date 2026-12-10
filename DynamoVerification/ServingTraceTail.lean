@@ -138,6 +138,35 @@ def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json)
        ("postToLocalReadyP90Ns", toJson (p90 (observedLocalReady.map fun (s, ready) => ready - s.postedNs))),
        ("localReadyToSuccessfulWaitP90Ns", toJson (p90 (observedLocalReady.map fun (s, ready) => s.localCompleteNs - ready)))]
 
+structure IdleBatchArm where
+  firstTokenP90Ns : Nat
+  responseP90Ns : Nat
+  maxIdleFetch : Nat
+  deriving FromJson
+
+def IdleBatchArm.valid (row : IdleBatchArm) : Bool :=
+  row.firstTokenP90Ns > 0 && row.firstTokenP90Ns ≤ row.responseP90Ns &&
+    1 ≤ row.maxIdleFetch && row.maxIdleFetch ≤ 4
+
+structure IdleBatchPair where
+  load : String
+  order : List String
+  stock : IdleBatchArm
+  idle4 : IdleBatchArm
+  deriving FromJson
+
+def IdleBatchPair.passes (pair : IdleBatchPair) : Bool :=
+  pair.idle4.responseP90Ns ≤ pair.stock.responseP90Ns + 15000000 &&
+    if pair.load == "burst" then pair.stock.maxIdleFetch < pair.idle4.maxIdleFetch &&
+      pair.idle4.firstTokenP90Ns + 25000000 ≤ pair.stock.firstTokenP90Ns
+    else pair.idle4.firstTokenP90Ns ≤ pair.stock.firstTokenP90Ns + 10000000
+
+def idleBatchPlanValid (pairs : List IdleBatchPair) : Bool :=
+  pairs.map (·.load) == ["serial", "burst", "burst", "serial", "burst", "serial", "serial", "burst"] &&
+    (pairs.zipIdx).all fun (pair, position) =>
+      pair.stock.valid && pair.idle4.valid && pair.order ==
+        if position % 2 == 0 then ["stock", "idle4"] else ["idle4", "stock"]
+
 /-- Clock bounds use a common origin at the client offer and include calibration error. -/
 structure TokenObservation where
   offerId : String

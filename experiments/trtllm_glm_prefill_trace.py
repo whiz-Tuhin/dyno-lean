@@ -23,6 +23,7 @@ FIRST_TOKEN = os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN") == "1" and bool(SCOPE)
 STRIDE = int(os.environ.get("DYNO_LEAN_GLM_PREFILL_STRIDE", "8")) if ENABLED else 8
 FIRST_TOKEN_STRIDE = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE", "8")) if FIRST_TOKEN else 8
 RECEIVE_STAGES = FIRST_TOKEN and os.environ.get("DYNO_LEAN_GLM_RECEIVE_STAGES") == "1"
+IDLE_BATCH_MODE = os.environ.get("DYNO_LEAN_GLM_IDLE_BATCH_MODE") if RECEIVE_STAGES else None
 if not 1 <= STRIDE <= 256 or not 1 <= FIRST_TOKEN_STRIDE <= 256:
     raise ValueError("GLM trace sample strides must be between 1 and 256")
 WORKSPACE_STRIDE = 64
@@ -121,6 +122,23 @@ def first_token_receive_stage(event, req):
         return
     emit(event, clientId=int(req.py_client_id), nativeId=int(req.request_id),
          contextId=str(req.context_phase_params.req_id), clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns())
+
+
+def idle_batch_policy(items):
+    if not (IDLE_BATCH_MODE and items and all(item.is_normal_request for item in items)):
+        return None
+    label = Path(IDLE_BATCH_MODE).read_text().strip()
+    arm, separator, _ = label.partition(":")
+    if not separator or arm not in ("stock", "idle4"):
+        raise ValueError("invalid idle batch trial arm")
+    return label, 4 if arm == "idle4" else 0
+
+
+def finish_idle_batch(items, policy):
+    if policy is not None:
+        arm, timeout = policy
+        emit("idleGenBatch", arm=arm, timeoutMs=timeout, nativeIds=[item.id for item in items if item.is_normal_request])
+    return items
 
 
 class FirstTokenRpc:

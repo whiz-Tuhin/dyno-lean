@@ -16,6 +16,8 @@ CONNECTOR = "tensorrt_llm/_torch/pyexecutor/connectors/kv_pool/__init__.py"
 GRPC = "tensorrt_llm/grpc/openengine/servicer.py"
 TRANSCEIVER = "tensorrt_llm/_torch/disaggregation/transceiver.py"
 TRANSCEIVER_SHA256 = "13e7e0212327f053b8bc394e0aab8af8a23f6fee04cc351a012ebf3fc2e2ee92"
+REQUEST_QUEUE = "tensorrt_llm/_torch/pyexecutor/executor_request_queue.py"
+REQUEST_QUEUE_SHA256 = "e02c6a90d458b707af12b64f2789804ff680c18115f7146a358055bc9688b1c1"
 RESULT = "tensorrt_llm/executor/result.py"
 RESULT_SHA256 = "64d4636b914ade9bf04179125046b4628bfa391160112e59e61a01b859f87257"
 PROBE = "tensorrt_llm/dyno_lean_glm_prefill.py"
@@ -86,6 +88,23 @@ TRANSCEIVER_RECEIVE_PATCHES = (
     (RECEIVE_PUBLISHED, RECEIVE_COMPLETE_STATE + "            dyno_trace.first_token_receive_stage(\n"
                                                 "                'firstTokenReceivePublished', req)\n"
                                                 "            del self._recv_reqs[rid]"),
+)
+FETCH_QUEUE = '            if idle_tick is not None:\n                fetch_kwargs["idle_tick"] = idle_tick'
+BATCH_WAIT = ('        if not wait_for_batch or self.batch_wait_timeout_ms == 0:\n            return items\n\n'
+              '        if len(items) >= self.max_batch_size:\n            return items\n\n'
+              '        deadline = time.monotonic() + self.batch_wait_timeout_ms / 1000.0')
+QUEUE_PATCHES = (
+    ("from .llm_request import ExecutorRequest\n", "from .llm_request import ExecutorRequest\n" + TRACE_IMPORT),
+    ("        wait_for_batch: bool = True,\n", "        wait_for_batch: bool = True,\n        idle_batch_trial: bool = False,\n"),
+    (BATCH_WAIT, "        policy = (dyno_trace.idle_batch_policy(items) if idle_batch_trial and wait_for_batch else None)\n"
+                 "        timeout_ms = self.batch_wait_timeout_ms if policy is None else policy[1]\n"
+                 "        if not wait_for_batch or timeout_ms == 0 or len(items) >= self.max_batch_size:\n"
+                 "            return dyno_trace.finish_idle_batch(items, policy)\n\n"
+                 "        deadline = time.monotonic() + timeout_ms / 1000.0"),
+    ("                items.append(item)\n            except queue.Empty:\n                break\n\n        return items",
+     "                items.append(item)\n                if policy is not None and not item.is_normal_request:\n"
+     "                    break\n            except queue.Empty:\n                break\n\n"
+     "        return dyno_trace.finish_idle_batch(items, policy)"),
 )
 SLOT_WAIT = "                ready.synchronize()\n                t0 = time.monotonic()"
 POOL_READ = "                nbytes = self._read(grant, dst)"
@@ -270,7 +289,7 @@ def mirror_package(source, destination, replacements):
 
 
 def stage(source, output, *, shadow_package=False, mover=None, graph_launch_streams=False, first_token=False,
-          receive_stages=False):
+          receive_stages=False, idle_batch_trial=False):
     source_hashes = dict(SOURCES)
     originals = {name: (source / name).read_bytes() for name in source_hashes}
     patches = dict(PATCHES)
@@ -295,6 +314,15 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
         patches[EXECUTOR] += ((SCHEDULE_RECEIVES, SCHEDULE_RECEIVES + "\n        if dyno_trace.RECEIVE_STAGES:\n"
                              "            for req in completed_receives:\n"
                              "                dyno_trace.first_token_receive_stage('firstTokenReceivePicked', req)"),)
+    if idle_batch_trial:
+        if not receive_stages:
+            raise ValueError("idle batch trials require receive-stage capture")
+        source_hashes[REQUEST_QUEUE] = REQUEST_QUEUE_SHA256
+        originals[REQUEST_QUEUE] = (source / REQUEST_QUEUE).read_bytes()
+        patches[REQUEST_QUEUE] = QUEUE_PATCHES
+        patches[EXECUTOR] += ((FETCH_QUEUE, "            if dyno_trace.IDLE_BATCH_MODE is not None:\n"
+                             "                fetch_kwargs['idle_batch_trial'] = (total_num_live_requests == 0 and not waiting_queue)\n"
+                             + FETCH_QUEUE),)
     if mover is not None:
         source_hashes[MOVER] = MOVER_SHA256
         originals[MOVER] = mover.read_bytes()

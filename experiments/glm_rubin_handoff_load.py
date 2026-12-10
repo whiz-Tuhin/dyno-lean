@@ -18,6 +18,7 @@ from .qualify_glm_c640_frontend_wire import inspect_stream
 
 ORDERS = ("serial", "burst", "burst", "serial", "burst", "serial", "serial", "burst")
 WARMUP_ORDERS = ("serial", "burst", "burst", "serial")
+IDLE_BATCH_ARMS = ("stock", "idle4")
 FOCAL_OUTPUT = "662ecbbb0b0443e2b0b2d68ca442d819a2a684db437e9d33d53e60763941f880"
 PROMPTS = (
     "Name one primary color.",
@@ -102,6 +103,29 @@ def workload(port, job, directory, *, receive_stages=False):
     return record
 
 
+def arm_order(index):
+    return IDLE_BATCH_ARMS if index % 2 == 0 else IDLE_BATCH_ARMS[::-1]
+
+
+def select_arm(directory, arm, block):
+    flag = directory / "idle-batch-mode"
+    temporary = flag.with_suffix(".tmp")
+    temporary.write_text(f"{arm}:{block}\n")
+    temporary.replace(flag)
+
+
+def idle_batch_workload(port, job, directory):
+    capture(port, job, "warmup", directory)
+    arms = {arm: {"warmupBlocks": [], "blocks": []} for arm in IDLE_BATCH_ARMS}
+    for label, prefix, orders in (("warmupBlocks", "warm-b", WARMUP_ORDERS), ("blocks", "b", ORDERS)):
+        for ordinal, mode in enumerate(orders):
+            for arm in arm_order(ordinal):
+                name = f"{arm}-{prefix}{ordinal}"
+                select_arm(directory, arm, name)
+                arms[arm][label].append(capture_block(port, job, directory, name, mode))
+    return {"idleBatchArms": arms}
+
+
 def checked_offer(directory, job, row, key, prompt):
     identifier = f"glm-load-{job}-{key}"
     trace_id = sha256(identifier.encode()).hexdigest()[:32]
@@ -123,7 +147,7 @@ def confirmed_load(intervals, mode):
     return all(end <= start for (_, end), (start, _) in zip(intervals, intervals[1:]))
 
 
-def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_local_ready=False):
+def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_local_ready=False, arm=None):
     from .audit_glm_c640 import serving_spans, traces
     from .check_glm_first_token_tap import percentiles, summarize
     from .check_glm_prefill_trace import read_events
@@ -135,12 +159,14 @@ def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_l
     for name in TRACE_FILES:
         if sha256((directory / name).read_bytes()).hexdigest() != capture_record["traceArtifacts"][name]:
             raise ValueError("native traces differ from their capture")
-    blocks = capture_record["arms"]["blocks"]
+    capture = capture_record["arms"] if arm is None else capture_record["arms"]["idleBatchArms"][arm]
+    prefix = "" if arm is None else f"{arm}-"
+    blocks = capture["blocks"]
     if tuple(block["mode"] for block in blocks) != ORDERS:
         raise ValueError("the diagnostic needs both frozen load orders")
     warmups = []
     if receive_stages:
-        warmups = capture_record["arms"].get("warmupBlocks", ())
+        warmups = capture.get("warmupBlocks", ())
         if (tuple(block["mode"] for block in warmups) != WARMUP_ORDERS
                 or any(len(block["offers"]) != len(PROMPTS) for block in warmups)
                 or max(row["terminalNs"] for block in warmups for row in block["offers"])
@@ -153,7 +179,7 @@ def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_l
     for index, block in enumerate(warmups):
         intervals = []
         for prompt, row in enumerate(block["offers"]):
-            checked_offer(directory, job, row, f"warm-b{index}-p{prompt}", PROMPTS[prompt])
+            checked_offer(directory, job, row, f"{prefix}warm-b{index}-p{prompt}", PROMPTS[prompt])
             spans, _ = serving_spans(groups.get(row["traceId"], {}))
             if spans is not None and spans[0].identity == (row["requestId"],):
                 intervals.append((spans[0].start, spans[0].end))
@@ -169,7 +195,7 @@ def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_l
         if len(block["offers"]) != len(PROMPTS):
             raise ValueError("missing diagnostic offers")
         for prompt, row in enumerate(block["offers"]):
-            key = f"b{index}-p{prompt}"
+            key = f"{prefix}b{index}-p{prompt}"
             identifier, trace_id = row["requestId"], row["traceId"]
             identity, first = checked_offer(directory, job, row, key, PROMPTS[prompt])
             parity = parity and reference.setdefault(prompt, identity) == identity
@@ -192,6 +218,8 @@ def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_l
         result = {"mode": block["mode"], "clientFirstContentNs": percentiles(latency),
                   "offeredRequests": len(latency), "httpLoadConfirmed": confirmed_load(http_intervals, block["mode"]),
                   "leanVerdict": native["chainLeanVerdict"]}
+        if arm is not None:
+            result["responseNs"] = percentiles([row["terminalNs"] - row["sendNs"] for row in block["offers"]])
         if receive_stages and focal is not None:
             key, identifier = focal[:2], focal[2]
             focal_native = summarize(events, job, attempts={key: attempts[key]}, bound_tokens={identifier: tokens[identifier]},
@@ -218,6 +246,51 @@ def verify(directory, expected_sidecar, lean, *, receive_stages=False, require_l
             "scope": "GLM-5.3 first-token timing by client concurrency on one four-GPU Rubin tray"}
 
 
+def verify_idle_batch(directory, sidecar, lean):
+    from .audit_glm_c640 import check
+    from .check_glm_prefill_trace import read_events
+
+    capture = json.loads((directory / "capture.json").read_bytes())["arms"]["idleBatchArms"]
+    results = {arm: verify(directory, sidecar, lean, receive_stages=True, require_local_ready=True, arm=arm)
+               for arm in IDLE_BATCH_ARMS}
+    events = list(read_events((directory / TRACE_FILES[1],)))
+    queue_events = [row for row in events if row["event"] == "idleGenBatch"]
+    received = {row["traceparent"].split("-")[1]: row for row in events if row["event"] == "firstTokenHandoffReceive"}
+    imported = {(row["scope"], row["clientId"], row["clock"]): row["nativeId"]
+                for row in events if row["event"] == "firstTokenImport"}
+    pairs = []
+    for index, mode in enumerate(ORDERS):
+        first, second = (capture[arm]["blocks"][index]["offers"] for arm in arm_order(index))
+        if max(row["terminalNs"] for row in first) >= min(row["sendNs"] for row in second):
+            raise ValueError("the comparison arms overlapped or ran in the wrong order")
+        observed = {}
+        for arm, timeout in (("stock", 0), ("idle4", 4)):
+            block = results[arm]["blocks"][index]
+            batches = [row for row in queue_events if row["arm"] == f"{arm}:{arm}-b{index}" and row["nativeIds"]]
+            offers = [received[row["traceId"]] for row in capture[arm]["blocks"][index]["offers"] if row["traceId"] in received]
+            ids = {imported.get((row["scope"], row["clientId"], row["clock"])) for row in offers}
+            if not batches or any(row["timeoutMs"] != timeout or not set(row["nativeIds"]) <= ids for row in batches):
+                raise ValueError("the measured block lacks the intended native queue policy")
+            observed[arm] = {"firstTokenP90Ns": block["clientFirstContentNs"]["p90Ns"],
+                             "responseP90Ns": block["responseNs"]["p90Ns"],
+                             "focalFirstTokenNs": block.get("focalClientFirstContentNs"),
+                             "maxIdleFetch": max(len(row["nativeIds"]) for row in batches)}
+        pairs.append({"load": mode, "order": list(arm_order(index)), **observed,
+                      "firstTokenP90SavedNs": observed["stock"]["firstTokenP90Ns"] - observed["idle4"]["firstTokenP90Ns"]})
+    decision = check(lean, {"schemaVersion": 1, "kind": "glm-idle-batch-trial", "pairs": pairs},
+                     ("accepted", "rejected"), command="check-glm-idle-batch")
+    if decision["reason"] == "invalid_idle_batch_plan":
+        raise ValueError("invalid native idle batch plan")
+    outcome = "qualified_diagnostic_gain" if decision["status"] == "accepted" else "threshold_missed"
+    if any(result["status"] != "timing_checked" for result in results.values()):
+        outcome = "inconclusive"
+    return {"kind": "glm-rubin-idle-batch", "slurmJobId": results["stock"]["slurmJobId"], "status": outcome,
+            "scope": "Order-balanced idle-only four-millisecond batch wait on one warmed four-GPU Rubin tray",
+            "criteria": {"minimumBurstP90SavingsNs": 25_000_000, "maximumSerialP90RegressionNs": 10_000_000,
+                         "maximumResponseP90RegressionNs": 15_000_000},
+            "pairs": pairs, "arms": results, "leanVerdict": decision}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -228,11 +301,18 @@ if __name__ == "__main__":
     parser.add_argument("--lean", type=Path)
     parser.add_argument("--receive-stages", action="store_true", help="warm both loads and require the receive-stage trace")
     parser.add_argument("--require-local-ready", action="store_true", help="require an observation before rank consensus")
+    parser.add_argument("--idle-batch-trial", action="store_true")
     args = parser.parse_args()
     if args.stage:
-        run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
-            workload=partial(workload, receive_stages=args.receive_stages), receive_stages=args.receive_stages)
+        if args.idle_batch_trial:
+            select_arm(args.output, "stock", "primer")
+            run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
+                workload=idle_batch_workload, receive_stages=True, idle_batch_mode=args.output / "idle-batch-mode")
+        else:
+            run(args.stage, args.output, capture_traces=True, sidecar_binary=args.stage / "sidecars/candidate",
+                workload=partial(workload, receive_stages=args.receive_stages), receive_stages=args.receive_stages)
     else:
-        args.output.write_bytes(json_bytes(verify(args.verify, args.sidecar_sha256, args.lean,
-                                                 receive_stages=args.receive_stages,
-                                                 require_local_ready=args.require_local_ready)))
+        result = (verify_idle_batch(args.verify, args.sidecar_sha256, args.lean) if args.idle_batch_trial else
+                  verify(args.verify, args.sidecar_sha256, args.lean, receive_stages=args.receive_stages,
+                         require_local_ready=args.require_local_ready))
+        args.output.write_bytes(json_bytes(result))

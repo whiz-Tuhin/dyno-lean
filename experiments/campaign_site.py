@@ -46,6 +46,7 @@ from .collect_glm_rubin_base import (
 )
 from .collect_glm_frontend_arm64 import (
     HANDOFF_LOAD_TRACKER as GLM_RUBIN_HANDOFF_LOAD, HANDOFF_STAGES_TRACKER as GLM_RUBIN_HANDOFF_STAGES,
+    IDLE_BATCH_TRACKER as GLM_RUBIN_IDLE_BATCH,
     MODEL_TRACKER as GLM_RUBIN_MODEL_TOKEN,
     PAIR_TRACKER as GLM_RUBIN_MODEL_PAIR,
     TRACKER as GLM_FRONTEND_ARM64, collect as collect_glm_frontend_arm64,
@@ -1697,6 +1698,19 @@ def snapshot(state: Path) -> dict:
         hardware_checks.append({**handoff, "title": title,
                                 "collection": tracker["collection"], "status": label,
                                 **recorded_receipt(f"{name}-{job_id}.json")})
+    if batch := cluster_job(state, f"{GLM_RUBIN_IDLE_BATCH}.json"):
+        job_id = batch["jobId"]
+        tracker = read(state / f"{GLM_RUBIN_IDLE_BATCH}.json")
+        path = state / GLM_RUBIN_IDLE_BATCH / job_id / "result.json"
+        label = f"Slurm {job_id} {batch['state'].lower()} · stock vs. four milliseconds of idle intake batching"
+        if (tracker["collection"] == "checked" and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == tracker.get("resultSha256")):
+            receipt = read(path)
+            deltas = [row["firstTokenP90SavedNs"] / 1e6 for row in receipt["pairs"] if row["load"] == "burst"]
+            label = (f"{receipt['status'].replace('_', ' ')} · signed burst first-token p90 savings "
+                     f"{min(deltas):.1f} to {max(deltas):.1f} ms")
+        hardware_checks.append({**batch, "title": "Rhea GLM idle intake batching", "collection": tracker["collection"],
+                                "status": label, **recorded_receipt(f"{GLM_RUBIN_IDLE_BATCH}-{job_id}.json")})
     loaded_packet = "glm-c640-first-token-sidecar-packet.json"
     recipe = read(campaign_dashboard.RESULTS / loaded_packet)
     if recipe.get("status") == "recipe_schema_checked":
@@ -3697,6 +3711,8 @@ def main() -> None:
                             partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_LOAD)),)
         if (args.state / f"{GLM_RUBIN_HANDOFF_STAGES}.json").is_file():
             collectors += (("GLM warmed receive stages", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_HANDOFF_STAGES)),)
+        if (args.state / f"{GLM_RUBIN_IDLE_BATCH}.json").is_file():
+            collectors += (("GLM idle intake batching", partial(collect_glm_frontend_arm64, name=GLM_RUBIN_IDLE_BATCH)),)
         if (args.state / f"{GLM_OPENENGINE_ARM64}.json").is_file():
             collectors += (("GLM matched OpenEngine sidecar build", collect_glm_openengine_arm64),)
         if (args.state / f"{COHORT_FIRST_TOKEN}.json").is_file():

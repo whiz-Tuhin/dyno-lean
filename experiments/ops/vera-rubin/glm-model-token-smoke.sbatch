@@ -38,6 +38,9 @@ fi
 if [[ $1 == handoff-stages ]]; then
   exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output --receive-stages
 fi
+if [[ $1 == idle-batch ]]; then
+  exec python3 -B -m experiments.glm_rubin_handoff_load --stage /input --output /output --idle-batch-trial
+fi
 test "$1" = smoke
 trace_args=()
 if [[ -x /input/otelcol-contrib ]]; then

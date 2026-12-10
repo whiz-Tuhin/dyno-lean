@@ -213,6 +213,21 @@ def checkServingFirstToken (input : Json) : Verdict :=
       else
         ⟨.accepted, "serving_first_token_replay_checked", details, none⟩
 
+def checkIdleBatchTrial (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.IdleBatchPair) := do
+    header input "glm-idle-batch-trial"
+    field input "pairs"
+  match decoded with
+  | .error message => invalidInput message
+  | .ok pairs =>
+    if !ServingTraceTail.idleBatchPlanValid pairs then
+      ⟨.rejected, "invalid_idle_batch_plan", [], none⟩
+    else
+      let passes := pairs.map (·.passes)
+      let details := [("pairPasses", toJson passes), ("passingPairs", toJson (passes.countP id))]
+      if passes.all id then ⟨.accepted, "idle_batch_thresholds_met", details, none⟩
+      else ⟨.rejected, "idle_batch_thresholds_missed", details, none⟩
+
 def checkServingAdvanceScreen (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.AdvanceOffer × Nat × List Nat) := do
     header input "serving-advance-screen"

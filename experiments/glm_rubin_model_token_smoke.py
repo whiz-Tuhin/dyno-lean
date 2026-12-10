@@ -115,7 +115,8 @@ def start_collector(stack, stage, output, env, port):
             "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://127.0.0.1:{port}", "OTEL_BSP_SCHEDULE_DELAY": "250"}
 
 
-def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=None, receive_stages=False):
+def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=None, receive_stages=False,
+        idle_batch_mode=None):
     job = os.environ["SLURM_JOB_ID"]
     if not job.isascii() or not job.isdecimal():
         raise ValueError("expected a Slurm allocation")
@@ -152,8 +153,10 @@ def run(stage, output, *, capture_traces=False, sidecar_binary=None, workload=No
         children = []
         for role, gpus in (("prefill", "0,1"), ("decode", "2,3")):
             engine, sidecar = launch_commands(stage, ports, role, sidecar_binary)
-            children.append(stack.enter_context(process(engine, {**engine_env, "CUDA_VISIBLE_DEVICES": gpus},
-                                                        output / f"{role}-engine.log")))
+            role_env = {**engine_env, "CUDA_VISIBLE_DEVICES": gpus}
+            if role == "decode" and idle_batch_mode is not None:
+                role_env["DYNO_LEAN_GLM_IDLE_BATCH_MODE"] = str(idle_batch_mode)
+            children.append(stack.enter_context(process(engine, role_env, output / f"{role}-engine.log")))
             children.append(stack.enter_context(process(sidecar, {**env, **trace_env, "CUDA_VISIBLE_DEVICES": "",
                                                                   "OTEL_SERVICE_NAME": f"dynamo-{role}"},
                                                         output / f"{role}-sidecar.log")))

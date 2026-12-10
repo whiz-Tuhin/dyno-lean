@@ -13,7 +13,9 @@ from tarfile import TarError, open as open_tar
 
 from .campaign_loop import DEFAULT_STATE, now, write_json
 from .collect_scala_rubin_copy import TERMINAL_FAILURES, ssh_command
-from .glm_rubin_handoff_load import ORDERS, PROMPTS, WARMUP_ORDERS, verify as verify_handoff_load
+from .glm_rubin_handoff_load import (
+    IDLE_BATCH_ARMS, ORDERS, PROMPTS, WARMUP_ORDERS, verify as verify_handoff_load, verify_idle_batch,
+)
 from .glm_rubin_model_token_smoke import ARMS as MODEL_ARMS, PAIR_KIND, SIDECAR_ARMS, TRACE_FILES
 from .qualify_glm_c640_frontend_wire import CASES
 
@@ -23,6 +25,7 @@ MODEL_TRACKER = "glm-rubin-model-token-smoke"
 PAIR_TRACKER = PAIR_KIND
 HANDOFF_LOAD_TRACKER = "glm-rubin-handoff-load"
 HANDOFF_STAGES_TRACKER = "glm-rubin-handoff-stages"
+IDLE_BATCH_TRACKER = "glm-rubin-idle-batch"
 ACCOUNT = "coreai_mlperf_inference"
 IMAGE = ("nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@"
          "sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4")
@@ -42,6 +45,9 @@ def capture_files(job, model):
         measured = tuple(f"b{block}-p{prompt}.sse" for block in range(len(ORDERS)) for prompt in range(len(PROMPTS)))
         warmups = tuple(f"warm-b{block}-p{prompt}.sse" for block in range(len(WARMUP_ORDERS))
                         for prompt in range(len(PROMPTS))) if job.get("receiveStages") else ()
+        if job.get("idleBatchTrial"):
+            return (*MODEL_ATTESTATIONS, *TRACE_FILES,
+                    *(f"{arm}-{name}" for arm in IDLE_BATCH_ARMS for name in (*measured, *warmups)))
         return (*MODEL_ATTESTATIONS, *TRACE_FILES, *measured, *warmups)
     return MODEL_ATTESTATIONS + MODEL_RESPONSES + (TRACE_FILES if job.get("captureTraces") is True else ())
 
@@ -91,7 +97,7 @@ def verified_files(raw, job, *, model=False):
 
 
 def collect(state=DEFAULT_STATE, *, name=TRACKER):
-    if name not in (TRACKER, MODEL_TRACKER, PAIR_TRACKER, HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER):
+    if name not in (TRACKER, MODEL_TRACKER, PAIR_TRACKER, HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER, IDLE_BATCH_TRACKER):
         raise ValueError("unknown ARM64 frontend diagnostic")
     tracker = state / f"{name}.json"
     with (state / f"{name}.lock").open("a") as lock:
@@ -109,15 +115,18 @@ def collect_locked(state, tracker, name):
     identifier, digest = job["jobId"], job["inputManifestSha256"]
     model = name != TRACKER
     paired = name == PAIR_TRACKER
-    handoff = name in (HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER)
+    handoff = name in (HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER, IDLE_BATCH_TRACKER)
+    idle_batch = name == IDLE_BATCH_TRACKER
     experiment = {TRACKER: "frontend-wire", MODEL_TRACKER: "model-token", PAIR_TRACKER: "model-token-pair",
-                  HANDOFF_LOAD_TRACKER: "handoff-load", HANDOFF_STAGES_TRACKER: "handoff-stages"}[name]
+                  HANDOFF_LOAD_TRACKER: "handoff-load", HANDOFF_STAGES_TRACKER: "handoff-stages",
+                  IDLE_BATCH_TRACKER: "idle-batch"}[name]
     remote = f"/lustre/fsw/{ACCOUNT}/tkhare/research/dyno-lean-glm-{experiment}-{digest[:12]}"
     identity = (job["cluster"], job["account"], job["partition"], job["remoteStage"], job["image"])
     if (identity != ("rhea", ACCOUNT, "backfill", remote, IMAGE) or
             not re.fullmatch(r"[0-9]+", identifier) or not re.fullmatch(r"[0-9a-f]{64}", digest)
             or paired != bool(job.get("sidecarPair"))
-            or (name == HANDOFF_STAGES_TRACKER) != bool(job.get("receiveStages"))
+            or (name in (HANDOFF_STAGES_TRACKER, IDLE_BATCH_TRACKER)) != bool(job.get("receiveStages"))
+            or idle_batch != bool(job.get("idleBatchTrial"))
             or handoff != bool(re.fullmatch(r"[0-9a-f]{64}", job.get("sidecarSha256", "")))):
         raise ValueError("unexpected ARM64 frontend job identity")
     listing = subprocess.check_output([*ssh_command(),
@@ -155,7 +164,9 @@ def collect_locked(state, tracker, name):
             path = local / name
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             path.write_bytes(content)
-        if handoff:
+        if idle_batch:
+            verdict = verify_idle_batch(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean")
+        elif handoff:
             verdict = verify_handoff_load(local, job["sidecarSha256"], ROOT / ".lake/build/bin/dyno-lean",
                                           receive_stages=bool(job.get("receiveStages")),
                                           require_local_ready=bool(job.get("requireLocalReady")))
@@ -194,7 +205,8 @@ def collect_locked(state, tracker, name):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
-    parser.add_argument("--name", choices=(TRACKER, MODEL_TRACKER, PAIR_TRACKER, HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER),
+    parser.add_argument("--name", choices=(TRACKER, MODEL_TRACKER, PAIR_TRACKER, HANDOFF_LOAD_TRACKER, HANDOFF_STAGES_TRACKER,
+                                           IDLE_BATCH_TRACKER),
                         default=TRACKER)
     args = parser.parse_args()
     print(json.dumps(collect(args.state, name=args.name), sort_keys=True))
