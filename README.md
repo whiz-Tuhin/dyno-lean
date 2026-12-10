@@ -2,6 +2,8 @@
 
 Dyno-Lean checks NVIDIA Dynamo protocol traces and matched serving benchmarks. It uses CPU replay to screen changes, Lean to verify request accounting and invariants, and GPU runs to measure what improves serving.
 
+The [Dynamo engineering pitch](DYNAMO-PITCH.md) covers the measured findings, the generated testing harness, and a proposed adoption pilot.
+
 Start with the [experiment explainer](explainer.md) for a plain-language walkthrough of what Dyno-Lean tests and how to read the results.
 
 New to proof assistants? [Learn Lean through Dyno-Lean](LEARN-LEAN.md) starts with runnable examples and connects them to the current serving experiments.
