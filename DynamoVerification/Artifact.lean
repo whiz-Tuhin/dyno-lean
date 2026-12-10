@@ -293,6 +293,22 @@ def checkAdpElisionTrial (input : Json) : Verdict :=
       else if !engaged.all id then ⟨.inconclusive, "adp_elision_engagement_incomplete", details, none⟩
       else ⟨.rejected, "adp_elision_thresholds_missed", details, none⟩
 
+def checkDep16PaddingObserver (input : Json) : Verdict :=
+  let decoded : Except String (Nat × Nat × List ServingTraceTail.Dep16VoteBlock) := do
+    header input "glm-rubin-dep16-padding-observer"
+    return (← field input "profileStartUnixNs", ← field input "profileEndUnixNs", ← field input "blocks")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (start, finish, blocks) =>
+    if blocks.isEmpty then ⟨.inconclusive, "dep16_observer_no_blocks", [], none⟩
+    else if !ServingTraceTail.dep16VoteBlocksValid start finish blocks then
+      ⟨.rejected, "invalid_dep16_observer_blocks", [], none⟩
+    else
+      let details := ServingTraceTail.dep16VoteBlockSummary start finish blocks
+      if blocks.any (fun block => start ≤ block.startUnixNs && block.endUnixNs ≤ finish) then
+        ⟨.accepted, "dep16_padding_votes_checked", details, none⟩
+      else ⟨.inconclusive, "dep16_observer_no_measured_blocks", details, none⟩
+
 def checkServingAdvanceScreen (input : Json) : Verdict :=
   let decoded : Except String (List ServingTraceTail.AdvanceOffer × Nat × List Nat) := do
     header input "serving-advance-screen"

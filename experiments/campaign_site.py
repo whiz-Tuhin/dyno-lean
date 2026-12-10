@@ -1837,6 +1837,13 @@ def snapshot(state: Path) -> dict:
                                            f"{dep16['world']} simulated ranks · one 64-bit word per vote · awaiting serving validation"),
                                 "state": "CHECKED", "collection": "CPU qualification",
                                 **recorded_receipt(dep16_name)})
+    observer_rehearsal_name = "glm-rubin-dep16-observer-rehearsal.json"
+    observer_rehearsal = read(campaign_dashboard.RESULTS / observer_rehearsal_name)
+    if observer_rehearsal.get("status") == "locally_qualified":
+        hardware_checks.append({"title": "Rubin GLM AgentX padding opportunity capture",
+                                "status": "Stock / observe / stock rendered · seven matched hosts · verified image required to submit",
+                                "state": "CHECKED", "collection": "Local packet and trace rehearsal",
+                                **recorded_receipt(observer_rehearsal_name)})
     recovery_name = "glm-rubin-bootstrap-recovery-280149-280190.json"
     recovery = read(campaign_dashboard.RESULTS / recovery_name)
     if recovery.get("status") == "startup_failure_retried":

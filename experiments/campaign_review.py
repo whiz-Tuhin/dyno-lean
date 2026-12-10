@@ -305,6 +305,7 @@ def review_inputs(state: Path) -> list[Path]:
         "glm-c640-arrival-replay.json",
         "glm-adp-elision-cpu.json",
         "glm-rubin-dep16-padding-qualification.json",
+        "glm-rubin-dep16-observer-rehearsal.json",
         "glm-rubin-bootstrap-recovery-280149-280190.json",
         "glm-prefill-host-scale-qualification.json",
         "glm-prefill-observer-envelope-qualification.json",
@@ -671,6 +672,8 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], leanVerdict=record["leanVerdict"],
                        negativeControls={name: verdict["details"]["rejectedCases"]
                                          for name, verdict in record["negativeControls"].items()})
+    if record.get("kind") == "glm-rubin-dep16-observer-rehearsal":
+        summary.update({key: record[key] for key in ("scope", "allocation", "renderedArms", "launcher", "negativeControls")})
     if record.get("kind") == "glm-arm64-capture-check-failure":
         summary.update(status="check_failed", stage=record["stage"], reason=record["reason"])
     if record.get("kind") == "glm-c640-first-token-sidecar-packet":

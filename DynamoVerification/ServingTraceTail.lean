@@ -497,6 +497,45 @@ def adpElisionTrialPlanValid (pairs : List AdpElisionTrialPair) : Bool :=
       pair.stock.clock == pair.skip.clock && pair.stock.valid pair.load false && pair.skip.valid pair.load true &&
         pair.order == if position % 2 == 0 then ["stock", "skip"] else ["skip", "stock"]
 
+structure Dep16PaddingVote where
+  index : Nat
+  votes : List Int
+  hostForwardNs : Option Nat := none
+  deriving FromJson
+
+structure Dep16VoteBlock where
+  sequence : Nat
+  votes : Nat
+  startUnixNs : Nat
+  endUnixNs : Nat
+  elapsedNs : Nat
+  candidates : List Dep16PaddingVote
+  deriving FromJson
+
+def Dep16VoteBlock.valid (block : Dep16VoteBlock) : Bool :=
+  let wall := block.endUnixNs - block.startUnixNs
+  block.votes == 256 && 0 < block.startUnixNs && 0 < wall && 0 < block.elapsedNs &&
+    wall ≤ block.elapsedNs + 10000000 && block.elapsedNs ≤ wall + 10000000 &&
+    (block.candidates.map (·.index)).eraseDups.length == block.candidates.length &&
+    block.candidates.all fun vote =>
+      vote.index < block.votes && vote.votes == List.replicate 16 (-1) &&
+        vote.hostForwardNs.all (fun elapsed => 0 < elapsed && elapsed ≤ block.elapsedNs)
+
+def dep16VoteBlocksValid (start finish : Nat) (blocks : List Dep16VoteBlock) : Bool :=
+  0 < start && start < finish && !blocks.isEmpty && blocks.all (·.valid) &&
+    blocks.zipIdx.all (fun (block, index) => block.sequence == index) &&
+    (blocks.zip blocks.tail).all (fun (a, b) => a.endUnixNs ≤ b.startUnixNs)
+
+def dep16VoteBlockSummary (start finish : Nat) (blocks : List Dep16VoteBlock) : List (String × Json) :=
+  let measured := blocks.filter (fun block => start ≤ block.startUnixNs && block.endUnixNs ≤ finish)
+  let candidates := measured.flatMap (·.candidates)
+  let hostForwards := candidates.filterMap (·.hostForwardNs)
+  [("checkedBlocks", toJson measured.length), ("checkedVotes", toJson ((measured.map (·.votes)).sum)),
+   ("eligibleVotes", toJson candidates.length), ("observedForwards", toJson hostForwards.length),
+   ("hostForwardP90Ns", toJson (p90 hostForwards)), ("hostForwardSumNs", toJson hostForwards.sum),
+   ("checkedWallNs", toJson ((measured.map (fun block => block.endUnixNs - block.startUnixNs)).sum)),
+   ("windowNs", toJson (finish - start))]
+
 /-- Clock bounds use a common origin at the client offer and include calibration error. -/
 structure TokenObservation where
   offerId : String

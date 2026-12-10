@@ -1,0 +1,113 @@
+"""Check unanimous padding votes during native Rubin AgentX offers."""
+
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+
+from dynosim.capture import json_bytes
+from .audit_glm_c640 import check, sha256 as file_sha256
+from .check_glm_pair_witness import LEAN
+from .glm_fixed_offers import PHASES, read_journals
+from .prepare_glm_rubin_dep16_observer import EXECUTOR, HELPER, KIND, PHASES as ARMS, SCOPE, WORLD
+from .pin_glm_rubin_dataset import verify_log
+
+
+def marked_rows(paths, marker):
+    for path in paths:
+        with path.open(errors="replace") as stream:
+            for line in stream:
+                if marker in line:
+                    yield json.JSONDecoder().raw_decode(line.split(marker, 1)[1])[0]
+
+
+def timing_window(journals, profile, job_id):
+    sends, origins = read_journals(journals, job_id)
+    if set(origins) != PHASES or not origins["warmup"] < origins["profiling"]:
+        raise ValueError("both ordered AgentX phase origins must be observed")
+    profile_times = []
+    counts = dict.fromkeys(PHASES, 0)
+    seen = set()
+    with profile.open() as stream:
+        for line in stream:
+            meta = json.loads(line)["metadata"]
+            phase, request_id = meta["benchmark_phase"], meta["x_request_id"]
+            if phase not in PHASES or not isinstance(request_id, str) or not request_id or request_id in seen:
+                raise ValueError("native AgentX records must have distinct identities and classified phases")
+            seen.add(request_id)
+            observed = sends.pop(request_id, None)
+            if observed is None and (meta["was_cancelled"] or meta["context_overflow_skip"]):
+                continue
+            started = meta["request_start_ns"]
+            if (observed is None or type(started) is not int or not origins[phase] <= started <= observed[0]
+                    or (phase == "warmup" and observed[0] >= origins["profiling"])):
+                raise ValueError("the native AgentX profile and send ledger disagree")
+            counts[phase] += 1
+            if phase == "profiling":
+                profile_times.append(observed[0])
+    if sends or not all(counts.values()) or min(profile_times) >= max(profile_times):
+        raise ValueError("the client ledger must cover native traffic in both phases")
+    return min(profile_times), max(profile_times), counts
+
+
+def checked_packet(packet):
+    manifest = json.loads((packet / "packet.json").read_bytes())
+    if (manifest.get("kind") != KIND or tuple(manifest["orderedArms"]) != ARMS or manifest["decodeRanks"] != WORLD
+            or manifest["scope"] != SCOPE or manifest["paddingSkipEnabled"] is not False):
+        raise ValueError("expected a sealed stock DEP16 observer packet")
+    overlay = packet / "overlay/manifest.json"
+    if file_sha256(overlay) != manifest["fileSha256"]["overlay/manifest.json"]:
+        raise ValueError("the observer overlay manifest differs from its packet")
+    overlay = json.loads(overlay.read_bytes())["overlaySha256"]
+    if set(overlay) != {EXECUTOR, HELPER} or any(
+            overlay[name] != manifest["fileSha256"][f"overlay/{name}"]
+            or overlay[name] != file_sha256(packet / "overlay" / name) for name in overlay):
+        raise ValueError("the observer source differs from its packet")
+    return manifest, overlay
+
+
+def check_capture(packet, tape, client_log, decode_logs, journals, profile, lean):
+    manifest, overlay = checked_packet(packet)
+    with tape.open() as stream:
+        header = json.loads(stream.readline())
+        blocks = [json.loads(line) for line in stream]
+    job, host, boot = (header[key] for key in ("jobId", "host", "bootId"))
+    if (not isinstance(job, str) or not re.fullmatch(r"[0-9]+", job) or not host or not boot
+            or header["event"] != "start" or header["rank"] != 0 or header["world"] != WORLD
+            or any(row["event"] != "block" for row in blocks)):
+        raise ValueError("expected one journal from the 16-rank decode leader")
+    placements = {(row["jobId"], row["host"], row["bootId"])
+                  for row in marked_rows((client_log,), "DYNO_LEAN_RUBIN_CLIENT ")}
+    if placements != {(job, host, boot)}:
+        raise ValueError("the AgentX client and decode leader did not attest to the same host and boot")
+    verify_log(client_log, job, manifest["workload"])
+    modules = {"tensorrt_llm._torch.pyexecutor.py_executor": overlay[EXECUTOR],
+               "tensorrt_llm.dyno_lean_glm_dep16": overlay[HELPER]}
+    imports = {(row["module"], row["sha256"]) for row in marked_rows(decode_logs, "DYNO_LEAN_GLM_IMPORT ")
+               if row.get("scope") == f"{SCOPE}/{job}/{host}" and row.get("pid") == header["pid"]}
+    if imports != set(modules.items()):
+        raise ValueError("the decode leader did not load the sealed observer sources")
+    start, end, counts = timing_window(journals, profile, job)
+    witness = {"schemaVersion": 1, "kind": "glm-rubin-dep16-padding-observer", "profileStartUnixNs": start,
+               "profileEndUnixNs": end, "blocks": blocks}
+    verdict = check(lean, witness, ("accepted", "inconclusive", "rejected"), command="check-glm-dep16-padding-observer")
+    result = {"schemaVersion": 1, "kind": "glm-rubin-dep16-padding-capture", "slurmJobId": job,
+              "status": "checked_observation" if verdict["status"] == "accepted" else verdict["status"],
+              "scope": "Stock opportunity inside the timed HTTP send interval, with stock overhead controls still required",
+              "sourceSha256": file_sha256(tape), "clientProfileSha256": file_sha256(profile),
+              "witnessSha256": sha256(json_bytes(witness)).hexdigest(), "capturedOffers": counts, "leanVerdict": verdict}
+    return result, witness
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("packet", "tape", "client_log", "journals", "profile", "output", "witness"):
+        parser.add_argument("--" + key.replace("_", "-"), type=Path, required=True)
+    parser.add_argument("--decode-logs", nargs="+", type=Path, required=True)
+    parser.add_argument("--lean", default=LEAN, type=Path)
+    args = parser.parse_args()
+    result, witness = check_capture(args.packet, args.tape, args.client_log, args.decode_logs, args.journals,
+                                    args.profile, args.lean)
+    args.output.write_bytes(json_bytes(result))
+    args.witness.write_bytes(json_bytes(witness))

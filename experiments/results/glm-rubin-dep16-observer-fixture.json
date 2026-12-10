@@ -1,0 +1,80 @@
+{
+  "blocks": [
+    {
+      "candidates": [],
+      "elapsedNs": 258000,
+      "endUnixNs": 1800000000000260000,
+      "event": "block",
+      "sequence": 0,
+      "startUnixNs": 1800000000000002000,
+      "votes": 256
+    },
+    {
+      "candidates": [
+        {
+          "hostForwardNs": 2000,
+          "index": 94,
+          "votes": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ]
+        },
+        {
+          "hostForwardNs": null,
+          "index": 164,
+          "votes": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ]
+        }
+      ],
+      "elapsedNs": 263000,
+      "endUnixNs": 1800000000000525000,
+      "event": "block",
+      "sequence": 1,
+      "startUnixNs": 1800000000000262000,
+      "votes": 256
+    },
+    {
+      "candidates": [],
+      "elapsedNs": 258000,
+      "endUnixNs": 1800000000000785000,
+      "event": "block",
+      "sequence": 2,
+      "startUnixNs": 1800000000000527000,
+      "votes": 256
+    }
+  ],
+  "kind": "glm-rubin-dep16-padding-observer",
+  "profileEndUnixNs": 1800000000000527000,
+  "profileStartUnixNs": 1800000000000260000,
+  "schemaVersion": 1
+}

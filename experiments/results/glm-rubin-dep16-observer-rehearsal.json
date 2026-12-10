@@ -1,0 +1,51 @@
+{
+  "allocation": {
+    "concurrency": 504,
+    "gpus": 28,
+    "nodes": 7,
+    "prefillWorkers": 3,
+    "ranksPerPrefillWorker": 4
+  },
+  "checkedCases": {
+    "checkedBlocks": 1,
+    "checkedVotes": 256,
+    "checkedWallNs": 263000,
+    "eligibleVotes": 2,
+    "hostForwardP90Ns": 2000,
+    "hostForwardSumNs": 2000,
+    "observedForwards": 1,
+    "windowNs": 267000
+  },
+  "decodeRanks": 16,
+  "engineRevision": "e3962ebb5f04581625570c6ded90dace3485919a",
+  "fixtureWitnessSha256": "e490f1bcce20781864f2023288cc7bdea0025d34fcc065cd4ce5e3e4ec695f55",
+  "kind": "glm-rubin-dep16-observer-rehearsal",
+  "launcher": {
+    "armsPlanned": 3,
+    "matchedHostsInLaterArms": 7,
+    "pendingImageBuildRejected": true,
+    "wrongPredecessorRejected": true
+  },
+  "negativeControls": {
+    "clockJump": "invalid_dep16_observer_blocks",
+    "differentBoot": "rejected",
+    "duplicateCandidate": "invalid_dep16_observer_blocks",
+    "missingBlock": "invalid_dep16_observer_blocks",
+    "outOfWindow": "dep16_observer_no_measured_blocks",
+    "vetoedRank": "invalid_dep16_observer_blocks"
+  },
+  "overlaySha256": {
+    "tensorrt_llm/_torch/pyexecutor/py_executor.py": "f96fb8a400ff52cd563f783b199a15853f9300416e8d7a3ca31378bf0d1ef314",
+    "tensorrt_llm/dyno_lean_glm_dep16.py": "3c679665d3e8ae24df42574db43e7b7f86492704ddfba0b6a4fc2eed03360ee4"
+  },
+  "productionImagePending": true,
+  "renderedArms": [
+    "stock-before",
+    "observe",
+    "stock-after"
+  ],
+  "schemaVersion": 1,
+  "scope": "Pinned native scheduler methods, synthetic AgentX send and profile records, and SRT renders with a fixture engine receipt",
+  "sourceReadbackWrongDigestRejected": true,
+  "status": "locally_qualified"
+}

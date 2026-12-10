@@ -29,9 +29,13 @@ OVERLAP_MODULES = {
     "tensorrt_llm._torch.pyexecutor.kv_pool_adapter": "tensorrt_llm/_torch/pyexecutor/kv_pool_adapter.py",
 }
 OVERLAP_MODE = os.environ.get("DYNO_LEAN_GLM_PEER_OVERLAP")
+DEP16_OBSERVER = os.environ.get("DYNO_LEAN_GLM_DEP16_OBSERVER") == "1"
 if os.environ.get("DYNO_LEAN_GLM_NATIVE_TRANSFERS") == "1":
     TRACE_MODULES["kv_pool.mover.nixl"] = "kv_pool/mover/nixl.py"
 PATCHED = OVERLAP_MODULES if OVERLAP_MODE is not None else TRACE_MODULES
+if DEP16_OBSERVER:
+    PATCHED = {"tensorrt_llm._torch.pyexecutor.py_executor": TRACE_MODULES["tensorrt_llm._torch.pyexecutor.py_executor"]}
+    HELPERS = {"tensorrt_llm.dyno_lean_glm_dep16": "tensorrt_llm/dyno_lean_glm_dep16.py"}
 
 
 class SealedSource(SourceFileLoader):
@@ -102,7 +106,7 @@ if FIRST_TOKEN:
         TRACE_MODULES["tensorrt_llm._torch.pyexecutor.executor_request_queue"] = "tensorrt_llm/_torch/pyexecutor/executor_request_queue.py"
 
 
-if os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" or FIRST_TOKEN or OVERLAP_MODE is not None:
+if os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" or FIRST_TOKEN or OVERLAP_MODE is not None or DEP16_OBSERVER:
     # The TRT-LLM MPI launcher can forward role environment as literals. Compute the scope inside the worker.
     # A spawned worker can inherit its parent's already qualified scope.
     prefix = os.environ.setdefault("DYNO_LEAN_GLM_TRACE_BASE_SCOPE",

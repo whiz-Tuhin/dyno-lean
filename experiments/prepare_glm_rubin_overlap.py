@@ -131,11 +131,7 @@ def arm_recipe(common, mounted_packet, phase):
     return config
 
 
-def prepare(args):
-    check_mount(args.mounted_packet)
-    receipt = getattr(args, "rhea_engine_receipt", None)
-    rhea_engine = rhea_engine_receipt(receipt) if receipt is not None else None
-    stock, accepted = stock_recipe(args, rhea_engine)
+def stage_client(args, rhea_engine, *, record_placement=False):
     client = read_input(args.client, CLIENT_SHA)
     args.output.mkdir(parents=True, exist_ok=False)
     (args.output / "client").mkdir()
@@ -149,6 +145,10 @@ def prepare(args):
         if getattr(args, "capture_sends", False):
             recorder = Path(__file__).with_name("glm_agentx_send_capture.py")
             (bootstrap / recorder.name).write_bytes(recorder.read_bytes())
+            placement_hook = """        from glm_rubin_dep16_observer import placement
+        import json
+        print('DYNO_LEAN_RUBIN_CLIENT ' + json.dumps(placement()), file=sys.stderr, flush=True)
+""" if record_placement else ""
             startup = f"""import os
 import sys
 
@@ -159,10 +159,22 @@ if sys.prefix == '/opt/agentx_aiperf_venv':
         from glm_agentx_send_capture import install
         install_native()
         install(os.environ[{SENDS_ENV!r}], os.environ['SLURM_JOB_ID'], rubin=True)
-    except Exception as error:
+{placement_hook}    except Exception as error:
         raise SystemExit(f'Could not initialize sealed Rubin AgentX capture: {{error}}') from error
 """
+        if record_placement:
+            observer = Path(__file__).with_name("glm_rubin_dep16_observer.py")
+            (bootstrap / observer.name).write_bytes(observer.read_bytes())
+        compile(startup, "sitecustomize.py", "exec")
         (bootstrap / "sitecustomize.py").write_text(startup)
+
+
+def prepare(args):
+    check_mount(args.mounted_packet)
+    receipt = getattr(args, "rhea_engine_receipt", None)
+    rhea_engine = rhea_engine_receipt(receipt) if receipt is not None else None
+    stock, accepted = stock_recipe(args, rhea_engine)
+    stage_client(args, rhea_engine)
     overlay = stage(args.mover, args.adapter, args.output / "overlay", rubin=True, rubin_witness=bool(rhea_engine))
     phases = {phase: arm_recipe(stock, args.mounted_packet, phase) for phase in MODES}
     result = seal(args.output, phases, {
