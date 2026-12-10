@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+from collections import defaultdict
 from decimal import Decimal
 from hashlib import sha256
 from io import StringIO
@@ -62,6 +63,63 @@ def burst_summary(details):
             "guardedPreburstMoves": sum(preburst_moves)}
 
 
+def verify_warm_wait_budgets(offers, windows, models):
+    summaries = defaultdict(list)
+    for model in models:
+        rate = model["tokensPerRankSecond"]
+        floor_ms = model["perRequestFloorMs"]
+        for cell in model["warmWaitBudgetGates"]:
+            budget = cell["warmWaitBudgetMs"]
+            stock, active = [0] * RANKS, [0] * RANKS
+            worst = 0
+            window_id = 0
+            latencies = defaultdict(list)
+            moved = defaultdict(int)
+            for row in offers:
+                arrival, own = row["arrivalMs"], row["recordedRank"]
+                while arrival >= windows[window_id]["endMs"]:
+                    window_id += 1
+                window = windows[window_id]["label"]
+                uncached = row["uncachedTokens"]
+                service = (uncached * 1000 + rate - 1) // rate + floor_ms
+                cold = uncached == row["promptTokens"]
+                next_start = max(arrival, active[own])
+                rank = own
+                if cold and sum(available > arrival + 12_000 for available in active) >= RANKS // 2:
+                    options = [(max(arrival, available), peer) for peer, available in enumerate(active)]
+                    eligible = ((start, peer) for start, peer in options
+                                if start + 50 < next_start and start + service <= stock[peer] + budget)
+                    next_start, rank = min(eligible, default=(next_start, own))
+                active[rank] = next_start + service
+                stock[own] = max(arrival, stock[own]) + service
+                if not cold:
+                    worst = max(worst, active[own] - stock[own])
+                latencies[window].append(active[rank] - arrival)
+                moved[window] += rank != own
+            if worst > budget or worst != cell["maxModeledWarmExtraMs"]:
+                raise ValueError("the Kimi replay exceeded its per-request warm wait allowance")
+            for observed in cell["placement"]:
+                window = observed["window"]
+                ordered = sorted(latencies[window])
+                p90_ms = ordered[(90 * len(ordered) + 99) // 100 - 1]
+                if (observed["moved"], observed["movedCacheHits"], observed["modeledPrefill"]["p90Ns"]) != (
+                    moved[window], 0, p90_ms * 1_000_000):
+                    raise ValueError("Lean and the independent budgeted placement replay disagree")
+            stock_burst = next(row for row in model["recordedPlacement"] if row["window"] == "burst20s")
+            candidate_burst = next(row for row in cell["placement"] if row["window"] == "burst20s")
+            p90 = stock_burst["modeledPrefill"]["p90Ns"]
+            summaries[budget].append({"maxWarmExtraMs": worst, "burstMoves": candidate_burst["moved"],
+                                      "burstP90Reduction": (p90 - candidate_burst["modeledPrefill"]["p90Ns"]) / p90})
+    return {"pressureOnlyMaxWarmExtraRangeMs": [min(model["pressureOnlyMaxModeledWarmExtraMs"] for model in models),
+                                               max(model["pressureOnlyMaxModeledWarmExtraMs"] for model in models)],
+            "cases": [{"warmWaitBudgetMs": budget, "checkedCells": len(cells),
+                       "maxWarmExtraMs": max(cell["maxWarmExtraMs"] for cell in cells),
+                       "burstMovesRange": [min(cell["burstMoves"] for cell in cells), max(cell["burstMoves"] for cell in cells)],
+                       "burstP90ReductionRange": [min(cell["burstP90Reduction"] for cell in cells),
+                                                  max(cell["burstP90Reduction"] for cell in cells)]}
+                      for budget, cells in summaries.items()]}
+
+
 def audit(path, revision, checker):
     raw = path.read_bytes()
     offers, windows = load_trace(raw)
@@ -80,7 +138,8 @@ def audit(path, revision, checker):
             "scope": "archived_prefill_trace_and_fixed_rate_queue_model",
             "sourceRevision": revision, "sourceFile": path.name, "sourceSha256": digest,
             "windows": windows, "leanVerdict": verdict, "checkedReplay": details,
-            "prefillReplaySummary": burst_summary(details)}
+            "prefillReplaySummary": burst_summary(details),
+            "warmWaitBudgetScreen": verify_warm_wait_budgets(offers, windows, details["models"])}
 
 
 def main():

@@ -74,6 +74,33 @@ def replay (offers : List Offer) (ranks rate floorMs marginMs : Nat) (policy : R
     (ready.set! rank finish, { offer := offer, rank := rank, completionMs := finish } :: previous))
     (Array.replicate ranks 0, ([] : List Outcome)) |>.2
 
+/-- Each rank keeps its wait bound if work added to a peer fits the stock queue plus the allowance. -/
+theorem readinessBoundAfterOffer (arrival candidate stock duration budget : Nat)
+    (candidateAdmitted stockAdmitted : Bool) (bounded : candidate ≤ stock + budget)
+    (peerFits : candidateAdmitted = true → stockAdmitted = false → max arrival candidate + duration ≤ stock + budget) :
+    (if candidateAdmitted then max arrival candidate + duration else candidate) ≤
+      (if stockAdmitted then max arrival stock + duration else stock) + budget := by
+  cases candidateAdmitted <;> cases stockAdmitted <;> simp_all <;> omega
+
+private def boundedPeer (offer : Offer) (ready stock : Array Nat) (duration marginMs budgetMs : Nat) : Nat :=
+  let ownStart := start offer ready offer.recordedRank
+  let best : Option Nat := (List.range ready.size).foldl (fun incumbent peer =>
+    let peerStart := start offer ready peer
+    if peerStart + marginMs < ownStart && peerStart + duration ≤ stock[peer]! + budgetMs &&
+        incumbent.all (fun best => peerStart < start offer ready best) then some peer else incumbent) none
+  best.getD offer.recordedRank
+
+private def boundedReplay (offers : List Offer) (ranks rate floorMs marginMs pressureMs budgetMs : Nat) : List Outcome :=
+  offers.foldl (fun (ready, stock, previous) offer =>
+    let own := offer.recordedRank
+    let duration := (offer.uncachedTokens * 1000 + rate - 1) / rate + floorMs
+    let rank := if offer.uncachedTokens == offer.promptTokens && hasPoolPressure ready offer.arrivalMs pressureMs then
+      boundedPeer offer ready stock duration marginMs budgetMs else own
+    let finish := start offer ready rank + duration
+    let stockFinish := start offer stock own + duration
+    (ready.set! rank finish, stock.set! own stockFinish, {offer := offer, rank := rank, completionMs := finish} :: previous))
+    (Array.replicate ranks 0, Array.replicate ranks 0, ([] : List Outcome)) |>.2.2
+
 def Window.contains (window : Window) (offer : Offer) : Bool :=
   window.startMs ≤ offer.arrivalMs && offer.arrivalMs < window.endMs
 
@@ -114,11 +141,22 @@ private def replayWindow (outcome : List Outcome) (ranks : Nat) (window : Window
     ("modeledCacheHitPrefill", durationDistribution (hit.map elapsed))]
 
 private def model (offers : List Offer) (windows : List Window) (ranks marginMs rate floor : Nat) : Json :=
+  let recorded := replay offers ranks rate floor marginMs .recorded
+  let hitDelay := fun (candidate : List Outcome) => (recorded.zip candidate).foldl (fun worst (stock, actual) =>
+    if actual.offer.uncachedTokens < actual.offer.promptTokens then max worst (actual.completionMs - stock.completionMs)
+    else worst) 0
   let arm := fun policy => toJson (windows.map (replayWindow (replay offers ranks rate floor marginMs policy) ranks))
   let gates := [8000, 12000].map fun threshold =>
     Json.mkObj [("thresholdMs", toJson threshold), ("coldOnlyPlacement", arm (.underPressure threshold))]
+  let bounded := [250, 1000, 3000].map fun budget =>
+    let result := boundedReplay offers ranks rate floor marginMs 12000 budget
+    Json.mkObj [("warmWaitBudgetMs", toJson budget), ("maxModeledWarmExtraMs", toJson (hitDelay result)),
+      ("placement", toJson (windows.map (replayWindow result ranks)))]
   Json.mkObj [("tokensPerRankSecond", toJson rate), ("perRequestFloorMs", toJson floor),
-    ("recordedPlacement", arm .recorded), ("coldOnlyPlacement", arm .coldOnly), ("pressureGates", toJson gates)]
+    ("recordedPlacement", toJson (windows.map (replayWindow recorded ranks))),
+    ("coldOnlyPlacement", arm .coldOnly), ("pressureGates", toJson gates),
+    ("pressureOnlyMaxModeledWarmExtraMs", toJson (hitDelay (replay offers ranks rate floor marginMs (.underPressure 12000)))),
+    ("warmWaitBudgetGates", toJson bounded)]
 
 def summarize (offers : List Offer) (windows : List Window) (ranks : Nat) : List (String × Json) :=
   let marginMs := 50

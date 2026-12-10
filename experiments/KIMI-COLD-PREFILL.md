@@ -14,6 +14,16 @@ Prefill builds the KV cache from the input prompt. A warm request can reuse much
 
 The pressure-gated candidate keeps the original placement until at least half of the ranks have more than twelve seconds of modeled work waiting. It also requires the alternate rank’s start to beat the existing rank by more than 50 ms under the replay rule. Over eight fixed-rate settings it made **zero moves before the burst** and reduced **modeled** burst p90 by **11.7–24.4%**. The recorded-placement model itself predicted **100.83–229.09 s**, above the observed 71.63 s in every setting. The model serializes token work within each rank and uses the archived reuse result as an oracle. It lacks the actual engine’s batch execution, shared collectives, asynchronous cache reads and live placement information. The 12-second threshold is a setting to test after calibration. [Replay inputs, variants and outputs](results/kimi-k31-gb300-cold-prefill-replay.json)
 
+Looking at each modeled warm request separately changes the choice of policy. With just the pressure threshold, the worst warm request in each model cell took **99.8–237.2 s** longer than it did on recorded placement. The budgeted policy keeps a shadow queue for the recorded placement. It moves a cold request only if the destination can finish it within the destination’s shadow ready time plus the budget. Lean proves that the rule preserves the per-rank wait bound for one queue update. Lean and an independent Python replay agreed on the observed bound over **31,345 offers** in all eight model cells. [Checked warm-wait replay](results/kimi-k31-gb300-cold-prefill-replay.json) · [Queue update proof](../DynamoVerification/ColdPrefillReplay.lean#L78)
+
+| Extra warm wait allowed in the model | Cold moves in the burst | Modeled burst p90 reduction |
+| --- | ---: | ---: |
+| 250 ms | 0–38 | 0–2.0% |
+| 1 s | 61–94 | 1.5–6.7% |
+| 3 s | 109–132 | 7.0–10.2% |
+
+The 250 ms case gives a concrete screening result for the planned experiment. In this serial model, most of the original burst gain disappears when every warm request is protected. A live candidate needs measured queue and service-time estimates before the same rule can screen real moves. [Replay assumptions and cell results](results/kimi-k31-gb300-cold-prefill-replay.json)
+
 Lean recomputes the two placements on the exact same arrivals and token counts. It proves that a move has zero cached tokens in the model and that the destination’s start beats the model’s margin. It also proves that every request with any cached prefix keeps its recorded rank. These checks preserve the policy’s intended behavior across the replay. Location and freshness of a live prefix still need evidence from the real serving stack. [Lean replay and proofs](../DynamoVerification/ColdPrefillReplay.lean)
 
 ## Hardware experiment

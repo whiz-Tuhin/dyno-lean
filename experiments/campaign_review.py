@@ -80,8 +80,8 @@ token quality, tail latency and SLO-qualified goodput checks. Treat each backend
 }
 REVIEW_ERRORS = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 AREA_PRIORITY = {
-    "modelling": ("glm-c640-first-token-provenance", "glm53-c640-serving-trace-tail",
-                  "kimi-k31-gb300-cold-prefill-replay", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
+    "modelling": ("glm-c640-first-token-provenance", "kimi-k31-gb300-cold-prefill-replay",
+                  "glm53-c640-serving-trace-tail", "kimi-k31-gb300-decode-wait-audit", "vera-rubin-",
                   "gb300-loaded-decode-readiness", "gb300-prefill-probe-crossover"),
     "kernels": ("scala-k3-residency", "scala-rubin-copy", "scala-rhea-numa", "glm-nixl-native-pair-witness", "glm-nixl-rubin-source-overlap", "glm-nixl-pool-poll-contention", "glm-nixl-pool-poll", "glm-nixl-wide-pool-overlap",
                 "glm-nixl-native-pool-overlap", "glm-nixl-cross-host-overlap",
@@ -617,6 +617,8 @@ def receipt_summary(path: Path) -> dict:
                                                     "missingRankRejected", "fullLeanReplay")})
     if record.get("kind") == "glm-prefill-observer-envelope-qualification":
         summary.update(scope=record["scope"], packetSha256=record["packetSha256"], cases=record["cases"])
+    if record.get("kind") == "kimi-k31-gb300-cold-prefill-replay" and (budgets := record.get("warmWaitBudgetScreen")):
+        summary["warmWaitBudgetScreen"] = budgets
     if record.get("kind") == "glm-agentx-journal-write-qualification":
         summary.update({key: record[key] for key in ("scope", "sends", "median", "journalBytesIdentical", "nativeLoopback",
                                                     "forkIsolationChecked", "phaseMirrorChecked", "shortWriteRejected")})

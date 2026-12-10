@@ -1656,6 +1656,15 @@ def snapshot(state: Path) -> dict:
                                            f"{summary['observedPrefillP90Ns'] / 1e9:.2f} s observed prefill p90 · "
                                            "placement replay awaits live calibration"),
                                 "state": "COMPLETED", "collection": "checked", **recorded_receipt(cold_receipt)})
+        if wait_screen := cold_prefill.get("warmWaitBudgetScreen"):
+            first = wait_screen["cases"][0]
+            low, high = first["burstP90ReductionRange"]
+            worst = wait_screen["pressureOnlyMaxWarmExtraRangeMs"][1]
+            hardware_checks.append({"title": "Kimi cold placement with a warm wait limit",
+                                    "status": (f"{first['warmWaitBudgetMs']} ms warm wait limit · {low:.1%} to {high:.1%} "
+                                               f"modeled burst p90 reduction · pressure-only worst warm delay {worst / 1000:.1f} s"),
+                                    "state": "CHECKED", "collection": "Archived arrivals and fixed-rate queue model",
+                                    **recorded_receipt(cold_receipt)})
     ranked_receipt = "kimi-k31-ranked-worker-scope-validation.json"
     ranked = read(campaign_dashboard.RESULTS / ranked_receipt)
     if ranked.get("controlVerdicts") == {"withSyntheticCuda": "accepted", "nativeCpuOnly": "rejected",
