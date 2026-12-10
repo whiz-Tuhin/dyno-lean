@@ -19,6 +19,7 @@ from .stage_glm_prefill_trace import EXECUTOR, RESULT_SHA256, REVISION, SOURCES
 
 
 CHECK = "check-serving-first-token"
+CHECK_STAGES = "check-serving-stage-advance"
 TARGET_NS = 8_110_000_000
 REFERENCE = Path(__file__).with_name("results") / "glm53-c640-serving-trace-tail.json"
 
@@ -154,7 +155,54 @@ def verify_replay(lean):
     later = audit.check(lean, {**payload, "offers": [{**row, "clientTtfoNs": 113}]}, "accepted", command=CHECK)["details"]
     if later["firstOutputDelayP90Ns"] != 13 or later["offersWithLaterFirstOutput"] != 1:
         raise ValueError("replay did not preserve the paired delay from first content to first output")
+    joint = {"schemaVersion": 1, "kind": "serving-stage-advance", "targetNs": 80,
+             "prefillCapsNs": [9, 10], "decodeCapsNs": [0, 10],
+             "offers": [{"offerId": "offer", "clientTtftNs": 100, "prefillBudgetNs": 10, "decodeBudgetNs": 15}]}
+    joint_verdict = audit.check(lean, joint, "accepted", command=CHECK_STAGES)["details"]["screen"]
+    if (joint_verdict["decodeCases"][0]["prefillAfterDecode"]["minimumCapForTargetNs"] is not None
+            or joint_verdict["decodeCases"][1]["prefillAfterDecode"]["minimumCapForTargetNs"] != 10):
+        raise ValueError("joint replay assigned savings to different requests or exceeded a per-stage cap")
+    impossible = {**joint, "offers": [{**joint["offers"][0], "prefillBudgetNs": 95}]}
+    controls["combinedBudgetsExceedTtft"] = audit.check(lean, impossible, "rejected", command=CHECK_STAGES)["reason"]
     return {"leanVerdict": verdict, "rejectionControls": controls, "unobservedOfferRetained": True}
+
+
+def joint_stage_advance(offers, lean):
+    rows = []
+    for offer_id, offer in offers.items():
+        prompt = offer["reportedPrompt"]
+        stages = offer["stages"] or {}
+        prefill_cohort = (prompt is not None and prompt["tokens"] >= 65536
+                          and 2 * prompt["cacheReadTokens"] >= prompt["tokens"])
+        rows.append({"offerId": offer_id, "clientTtftNs": offer["clientTtftNs"],
+                     "prefillBudgetNs": stages.get("prefillGenerateNs", 0) if prefill_cohort else 0,
+                     "decodeBudgetNs": stages.get("decodeGenerateNs", 0)})
+    prefill_caps = [250_000_000, 500_000_000, 750_000_000, 1_000_000_000, 2_000_000_000]
+    decode_caps = [0, 78_934_774, 250_000_000, 500_000_000, 1_000_000_000]
+    payload = {"schemaVersion": 1, "kind": "serving-stage-advance", "targetNs": TARGET_NS,
+               "prefillCapsNs": prefill_caps, "decodeCapsNs": decode_caps, "offers": rows}
+    verdict = audit.check(lean, payload, "accepted", command=CHECK_STAGES)
+    screen = verdict["details"]["screen"]
+    rank = (90 * len(rows) + 99) // 100
+    baseline_at_target = sum(row["clientTtftNs"] <= TARGET_NS for row in rows)
+    for capped in screen["decodeCases"]:
+        after_decode = [(row["clientTtftNs"] - min(capped["decodeCapNs"], row["decodeBudgetNs"]), row["prefillBudgetNs"])
+                        for row in rows]
+        needed = max(0, rank - sum(ttft <= TARGET_NS for ttft, _ in after_decode))
+        gaps = sorted(ttft - TARGET_NS for ttft, budget in after_decode if 0 < ttft - TARGET_NS <= budget)
+        minimum = 0 if needed == 0 else gaps[needed - 1] if needed <= len(gaps) else None
+        if (capped["remainingCrossingsRequired"] != needed
+                or capped["prefillAfterDecode"]["minimumCapForTargetNs"] != minimum):
+            raise ValueError("Lean and the per-offer residual budget disagree")
+        for combination in capped["prefillAfterDecode"]["caps"]:
+            projected = sorted(ttft - min(combination["capNs"], budget) for ttft, budget in after_decode)
+            crossings = sum(ttft <= TARGET_NS for ttft in projected)
+            if (combination["optimisticP90Ns"], combination["additionalCrossings"]) != (
+                    projected[rank - 1], crossings - baseline_at_target - capped["additionalDecodeOnlyCrossings"]):
+                raise ValueError("Lean and the direct per-offer replay disagree on combined savings")
+    return {"scope": "Optimistic direct advances in joined engine intervals with all other work fixed. "
+                     "Prefill credit is limited to >=65,536-token prompts with at least half reported as cache reads. "
+                     "A single Rubin interval motivates one hypothetical decode cap.", "leanVerdict": verdict}
 
 
 def archive_replay(archive, lean, reference):
@@ -205,6 +253,7 @@ def archive_replay(archive, lean, reference):
             "image": reference["image"], "recipeFingerprint": reference["recipeFingerprint"], "configSha256": BASELINE_SHA,
             "archiveInputSha256": hashes, "clientRecordsByPhase": dict(phases), "traceSpanCounts": dict(spans),
             "independentlyBoundBackendAttempts": len(attempts),
+            "jointStageAdvance": joint_stage_advance(outcomes, lean),
             "observedFields": {key: sorted(values) for key, values in fields.items()}, "leanVerdict": verdict}
 
 

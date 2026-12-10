@@ -933,6 +933,14 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["measurementScope"], engineSourceReplay=record["engineSourceReplay"],
                        archiveFirstTokenReplay=record["archive"]["leanVerdict"],
                        independentlyBoundBackendAttempts=record["archive"].get("independentlyBoundBackendAttempts"))
+        if joint := record["archive"].get("jointStageAdvance"):
+            screen = joint["leanVerdict"]["details"]["screen"]
+            summary["archiveJointStageScreen"] = {"scope": joint["scope"], "targetNs": screen["targetNs"],
+                "baselineP90Ns": screen["baselineP90Ns"], "prefillEligibleOffers": screen["prefillEligibleOffers"],
+                "cases": [{"decodeCapNs": case["decodeCapNs"], "decodeOnlyP90Ns": case["decodeOnlyP90Ns"],
+                           "remainingCrossingsRequired": case["remainingCrossingsRequired"],
+                           "minimumPrefillCapForTargetNs": case["prefillAfterDecode"]["minimumCapForTargetNs"]}
+                          for case in screen["decodeCases"]]}
     if record.get("firstTokenTracePhase") == "host-trace":
         summary.update(firstTokenTapFixture=record["firstTokenTapFixture"],
                        firstTokenOverlayManifestSha256=record["firstTokenOverlayManifestSha256"])

@@ -1390,6 +1390,21 @@ def snapshot(state: Path) -> dict:
                                                    f"{checked['targetNs'] / 1e9:.3f} s target · {result}"),
                                         "state": "CHECKED", "collection": "Optimistic replay of archived client requests",
                                         **recorded_receipt(origin_receipt)})
+        joint = origin.get("archive", {}).get("jointStageAdvance", {}).get("leanVerdict", {})
+        if joint.get("reason") == "serving_stage_advance_checked":
+            screen = joint["details"]["screen"]
+            decode_cases = sorted(screen["decodeCases"], key=lambda case: case["decodeCapNs"])
+            advances = []
+            for case in decode_cases[:2]:
+                cap = case["decodeCapNs"] / 1e6
+                minimum = case["prefillAfterDecode"]["minimumCapForTargetNs"]
+                advance = (f"{minimum / 1e6:.1f} ms prefill cap required" if minimum is not None
+                           else "joined prefill intervals cannot reach the target")
+                advances.append(f"{advance} with a {cap:.1f} ms decode cap")
+            hardware_checks.append({"title": "GLM-5.3 combined prefill and decode sensitivity",
+                                    "status": (f"{screen['targetNs'] / 1e9:.3f} s p90 target · " + " · ".join(advances)),
+                                    "state": "CHECKED", "collection": "Optimistic replay of archived client requests",
+                                    **recorded_receipt(origin_receipt)})
         first_token_tap = "glm-c640-first-token-tap-qualification.json"
         tap = read(campaign_dashboard.RESULTS / first_token_tap).get("firstTokenTapFixture", {})
         if tap.get("stockChunksPreserved") is True and tap.get("differentClockRejected") is True:
@@ -1402,7 +1417,7 @@ def snapshot(state: Path) -> dict:
                 type(bound_attempts) is int):
             hardware_checks.append({"title": "GLM-5.3 first-token attempt join",
                                     "status": (f"{bound_attempts:,} archived backend attempts bound · seven token boundaries checked in a fixture · "
-                                               "model-backed token evidence pending"),
+                                               "loaded GB300 token evidence pending"),
                                     "state": "CHECKED", "collection": "Lean archive replay and pinned source fixture",
                                     **recorded_receipt(first_token_tap)})
         client_content_receipt = "glm-agentx-first-content-qualification.json"

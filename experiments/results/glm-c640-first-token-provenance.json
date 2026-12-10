@@ -13,6 +13,212 @@
     "configSha256": "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99",
     "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
     "independentlyBoundBackendAttempts": 92178,
+    "jointStageAdvance": {
+      "leanVerdict": {
+        "details": {
+          "screen": {
+            "additionalCrossingsRequired": 916,
+            "baselineP90Ns": 8816054768,
+            "decodeCases": [
+              {
+                "additionalDecodeOnlyCrossings": 0,
+                "decodeCapNs": 0,
+                "decodeOnlyP90Ns": 8816054768,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 248,
+                      "capNs": 250000000,
+                      "optimisticP90Ns": 8649865740
+                    },
+                    {
+                      "additionalCrossings": 481,
+                      "capNs": 500000000,
+                      "optimisticP90Ns": 8472642488
+                    },
+                    {
+                      "additionalCrossings": 684,
+                      "capNs": 750000000,
+                      "optimisticP90Ns": 8295203498
+                    },
+                    {
+                      "additionalCrossings": 890,
+                      "capNs": 1000000000,
+                      "optimisticP90Ns": 8138267542
+                    },
+                    {
+                      "additionalCrossings": 1652,
+                      "capNs": 2000000000,
+                      "optimisticP90Ns": 7489927346
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 7258,
+                  "minimumCapForTargetNs": 1034408590
+                },
+                "remainingCrossingsRequired": 916
+              },
+              {
+                "additionalDecodeOnlyCrossings": 106,
+                "decodeCapNs": 78934774,
+                "decodeOnlyP90Ns": 8739858489,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 240,
+                      "capNs": 250000000,
+                      "optimisticP90Ns": 8571434311
+                    },
+                    {
+                      "additionalCrossings": 472,
+                      "capNs": 500000000,
+                      "optimisticP90Ns": 8394688739
+                    },
+                    {
+                      "additionalCrossings": 673,
+                      "capNs": 750000000,
+                      "optimisticP90Ns": 8218718294
+                    },
+                    {
+                      "additionalCrossings": 873,
+                      "capNs": 1000000000,
+                      "optimisticP90Ns": 8060269354
+                    },
+                    {
+                      "additionalCrossings": 1617,
+                      "capNs": 2000000000,
+                      "optimisticP90Ns": 7415523366
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 7188,
+                  "minimumCapForTargetNs": 919560235
+                },
+                "remainingCrossingsRequired": 810
+              },
+              {
+                "additionalDecodeOnlyCrossings": 241,
+                "decodeCapNs": 250000000,
+                "decodeOnlyP90Ns": 8638142879,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 249,
+                      "capNs": 250000000,
+                      "optimisticP90Ns": 8460963910
+                    },
+                    {
+                      "additionalCrossings": 455,
+                      "capNs": 500000000,
+                      "optimisticP90Ns": 8286911613
+                    },
+                    {
+                      "additionalCrossings": 664,
+                      "capNs": 750000000,
+                      "optimisticP90Ns": 8118088711
+                    },
+                    {
+                      "additionalCrossings": 870,
+                      "capNs": 1000000000,
+                      "optimisticP90Ns": 7948852912
+                    },
+                    {
+                      "additionalCrossings": 1588,
+                      "capNs": 2000000000,
+                      "optimisticP90Ns": 7312225178
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 7112,
+                  "minimumCapForTargetNs": 759805762
+                },
+                "remainingCrossingsRequired": 675
+              },
+              {
+                "additionalDecodeOnlyCrossings": 363,
+                "decodeCapNs": 500000000,
+                "decodeOnlyP90Ns": 8548743614,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 242,
+                      "capNs": 250000000,
+                      "optimisticP90Ns": 8367043964
+                    },
+                    {
+                      "additionalCrossings": 455,
+                      "capNs": 500000000,
+                      "optimisticP90Ns": 8189533954
+                    },
+                    {
+                      "additionalCrossings": 649,
+                      "capNs": 750000000,
+                      "optimisticP90Ns": 8016140543
+                    },
+                    {
+                      "additionalCrossings": 853,
+                      "capNs": 1000000000,
+                      "optimisticP90Ns": 7862816776
+                    },
+                    {
+                      "additionalCrossings": 1569,
+                      "capNs": 2000000000,
+                      "optimisticP90Ns": 7216128937
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 7071,
+                  "minimumCapForTargetNs": 614060723
+                },
+                "remainingCrossingsRequired": 553
+              },
+              {
+                "additionalDecodeOnlyCrossings": 545,
+                "decodeCapNs": 1000000000,
+                "decodeOnlyP90Ns": 8389166016,
+                "prefillAfterDecode": {
+                  "caps": [
+                    {
+                      "additionalCrossings": 237,
+                      "capNs": 250000000,
+                      "optimisticP90Ns": 8216918694
+                    },
+                    {
+                      "additionalCrossings": 437,
+                      "capNs": 500000000,
+                      "optimisticP90Ns": 8058786747
+                    },
+                    {
+                      "additionalCrossings": 639,
+                      "capNs": 750000000,
+                      "optimisticP90Ns": 7884076309
+                    },
+                    {
+                      "additionalCrossings": 841,
+                      "capNs": 1000000000,
+                      "optimisticP90Ns": 7711332776
+                    },
+                    {
+                      "additionalCrossings": 1532,
+                      "capNs": 2000000000,
+                      "optimisticP90Ns": 7094077819
+                    }
+                  ],
+                  "maximumAdditionalCrossings": 7020,
+                  "minimumCapForTargetNs": 422577965
+                },
+                "remainingCrossingsRequired": 371
+              }
+            ],
+            "decodeEligibleOffers": 92178,
+            "offers": 92272,
+            "prefillEligibleOffers": 60589,
+            "targetNs": 8110000000
+          }
+        },
+        "reason": "serving_stage_advance_checked",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "accepted"
+      },
+      "scope": "Optimistic direct advances in joined engine intervals with all other work fixed. Prefill credit is limited to >=65,536-token prompts with at least half reported as cache reads. A single Rubin interval motivates one hypothetical decode cap."
+    },
     "leanVerdict": {
       "details": {
         "afterImportCrossings": 0,
@@ -310,6 +516,7 @@
       "status": "accepted"
     },
     "rejectionControls": {
+      "combinedBudgetsExceedTtft": "invalid_serving_stage_advance",
       "differentAttempt": "invalid_serving_first_token_evidence",
       "differentOffer": "invalid_serving_first_token_evidence",
       "differentToken": "invalid_serving_first_token_evidence",

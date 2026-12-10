@@ -223,6 +223,22 @@ def checkServingAdvanceScreen (input : Json) : Verdict :=
       ⟨.accepted, "serving_advance_screen_checked",
         [("screen", ServingTraceTail.directAdvanceScreen offers target caps)], none⟩
 
+def checkServingStageAdvance (input : Json) : Verdict :=
+  let decoded : Except String (List ServingTraceTail.StageAdvanceOffer × Nat × List Nat × List Nat) := do
+    header input "serving-stage-advance"
+    return (← field input "offers", ← field input "targetNs", ← field input "prefillCapsNs", ← field input "decodeCapsNs")
+  match decoded with
+  | .error message => invalidInput message
+  | .ok (offers, target, prefill, decode) =>
+    if offers.isEmpty || target == 0 || prefill.isEmpty || decode.isEmpty || prefill.length > 8 || decode.length > 8 ||
+        !prefill.Nodup || !decode.Nodup || !(prefill.all (· > 0)) ||
+        !(offers.all ServingTraceTail.StageAdvanceOffer.valid) ||
+        (Std.HashSet.ofList (offers.map (·.offerId))).size != offers.length then
+      ⟨.rejected, "invalid_serving_stage_advance", [], none⟩
+    else
+      ⟨.accepted, "serving_stage_advance_checked",
+        [("screen", ServingTraceTail.jointStageAdvanceScreen offers target prefill decode)], none⟩
+
 def checkPrefillWorkspace (input : Json) : Verdict :=
   let decoded : Except String (List PrefillWorkspace.Sample) := do
     header input "prefill-workspace"

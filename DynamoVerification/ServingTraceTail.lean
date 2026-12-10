@@ -398,6 +398,43 @@ def directAdvanceScreen (offers : List AdvanceOffer) (target : Nat) (caps : List
     ("allOffers", screen (·.clientTtftNs)), ("joinedLongCacheRichCohort", screen (·.joinedCohortBudgetNs)),
     ("selectedCommonCaptureWindow", screen (·.captureWindowBudgetNs))]
 
+structure StageAdvanceOffer where
+  offerId : String
+  clientTtftNs : Nat
+  prefillBudgetNs : Nat
+  decodeBudgetNs : Nat
+  deriving FromJson
+
+def StageAdvanceOffer.valid (offer : StageAdvanceOffer) : Bool :=
+  !offer.offerId.isEmpty && offer.clientTtftNs > 0 &&
+    offer.prefillBudgetNs + offer.decodeBudgetNs ≤ offer.clientTtftNs
+
+/-- Granting both caps gives an optimistic ceiling on direct savings, even when
+overlap or another dependency prevents the two advances from adding in practice. -/
+theorem jointStageAdvanceIsOptimistic {ttft preBudget decBudget preCap decCap preActual decActual : Nat}
+    (preWithinBudget : preActual ≤ preBudget) (decWithinBudget : decActual ≤ decBudget)
+    (preWithinCap : preActual ≤ preCap) (decWithinCap : decActual ≤ decCap) :
+    ttft - (min preBudget preCap + min decBudget decCap) ≤ ttft - (preActual + decActual) := by omega
+
+def jointStageAdvanceScreen (offers : List StageAdvanceOffer) (target : Nat)
+    (prefillCaps decodeCaps : List Nat) : Json :=
+  let baseline := offers.map (·.clientTtftNs)
+  let threshold := (90 * offers.length + 99) / 100
+  let baselineAtTarget := baseline.countP (· ≤ target)
+  let calls := decodeCaps.map fun cap =>
+    let afterDecode := offers.map fun offer =>
+      (offer.clientTtftNs - min cap offer.decodeBudgetNs, offer.prefillBudgetNs)
+    let decodeTimes := afterDecode.map Prod.fst
+    let atTarget := decodeTimes.countP (· ≤ target)
+    Json.mkObj [("decodeCapNs", toJson cap), ("decodeOnlyP90Ns", toJson (p90 decodeTimes)),
+      ("additionalDecodeOnlyCrossings", toJson (atTarget - baselineAtTarget)),
+      ("remainingCrossingsRequired", toJson (threshold - atTarget)),
+      ("prefillAfterDecode", cappedAdvanceBudget afterDecode target (threshold - atTarget) prefillCaps)]
+  Json.mkObj [("targetNs", toJson target), ("offers", toJson offers.length), ("baselineP90Ns", toJson (p90 baseline)),
+    ("prefillEligibleOffers", toJson (offers.countP (fun offer => offer.prefillBudgetNs > 0))),
+    ("decodeEligibleOffers", toJson (offers.countP (fun offer => offer.decodeBudgetNs > 0))),
+    ("additionalCrossingsRequired", toJson (threshold - baselineAtTarget)), ("decodeCases", toJson calls)]
+
 private def summarizeTransferReplay (rows : List Row) (tailCut : Nat) : List (String × Json) := Id.run do
   let estimates := rows.map fun row => (row.clientTtftNs, row.prefillNative.bind transferReplay)
   let covered := estimates.filterMap Prod.snd
