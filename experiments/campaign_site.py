@@ -938,6 +938,13 @@ def snapshot(state: Path) -> dict:
                                                f"{workspace_details['matchedRankForwardsWithOneFittingBackfill']} batch had room "
                                                "under both budgets · live frequency pending"),
                                     "state": "CHECKED", "collection": "CPU fixture", **recorded_receipt(glm_probe_receipt)})
+        workspace_receipt = "glm-c640-workspace-engagement.json"
+        engagement = read(campaign_dashboard.RESULTS / workspace_receipt)
+        if engagement.get("leanVerdict", {}).get("reason") == "prefill_workspace_policy_checked":
+            hardware_checks.append({"title": "GLM c640 workspace engagement",
+                                    "status": "Pinned FP8 DSA source replay predicts zero dense staging and an unset admission cap · native readback pending",
+                                    "state": "CHECKED", "collection": "Archived configuration and source replay",
+                                    **recorded_receipt(workspace_receipt)})
         glm_nsys_receipt = "glm-prefill-nsys-qualification.json"
         glm_nsys = read(campaign_dashboard.RESULTS / glm_nsys_receipt)
         probe_status = ""

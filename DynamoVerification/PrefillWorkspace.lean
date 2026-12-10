@@ -22,7 +22,7 @@ structure Sample where
   candidates : List Context
   admitted : List Nat
   issued : Option (List Nat)
-  measuredCandidates : List MeasuredCandidate := []
+  measuredCandidates : Option (List MeasuredCandidate) := none
   deriving FromJson
 
 private def fit (remaining : Nat) : List Context → List Context
@@ -40,13 +40,17 @@ def expected (candidates : List Context) (cap : Option Nat) : List Context :=
 theorem retains_first (first : Context) (rest : List Context) (cap : Option Nat) :
     (expected (first :: rest) cap).head? = some first := by cases cap <;> rfl
 
+theorem uncapped_keeps_all (candidates : List Context) : expected candidates none = candidates := by
+  cases candidates <;> rfl
+
 def valid (sample : Sample) : Bool :=
   let ids := sample.candidates.map (·.nativeId)
+  let measured := sample.measuredCandidates.getD []
   !ids.isEmpty && ids.eraseDups == ids && sample.tokenBudget > 0 &&
     sample.admitted == (expected sample.candidates sample.workspaceCap).map (·.nativeId) &&
     sample.issued.all (fun ids => ids.eraseDups == ids) &&
-    (sample.measuredCandidates.map (·.nativeId)).eraseDups.length == sample.measuredCandidates.length &&
-    sample.measuredCandidates.all (fun row => !row.offerId.isEmpty && ids.contains row.nativeId)
+    (measured.map (·.nativeId)).eraseDups.length == measured.length &&
+    measured.all (fun row => !row.offerId.isEmpty && ids.contains row.nativeId)
 
 def estimate (sample : Sample) : Nat :=
   (sample.candidates.take sample.admitted.length |>.map (·.estimatedCompute)).sum + sample.generationEstimate
@@ -86,11 +90,11 @@ def summarize (samples : List Sample) : List (String × Json) :=
   let capped := samples.filter (·.workspaceCap.isSome)
   let bounded := matched.filter fun sample => 10 * estimate sample ≥ 9 * sample.tokenBudget
   let backfill := matched.filterMap fun sample => (singleBackfill sample).map fun ctx => (sample, ctx)
-  let measured := samples.flatMap (·.measuredCandidates)
+  let measured := samples.flatMap fun sample => sample.measuredCandidates.getD []
   let measuredDeferred := matched.flatMap fun sample =>
-    sample.measuredCandidates.filter fun row => !sample.admitted.contains row.nativeId
+    (sample.measuredCandidates.getD []).filter fun row => !sample.admitted.contains row.nativeId
   let measuredBackfill := backfill.flatMap fun (sample, ctx) =>
-    sample.measuredCandidates.filter fun row => row.nativeId == ctx.nativeId
+    (sample.measuredCandidates.getD []).filter fun row => row.nativeId == ctx.nativeId
   [("rankSamples", toJson samples.length), ("samplesWithWorkspaceCap", toJson capped.length),
    ("samplesWithWorkspaceDeferrals", toJson (capped.countP fun s => s.admitted.length < s.candidates.length)),
    ("deferredContexts", toJson (capped.map fun s => s.candidates.length - s.admitted.length).sum),
