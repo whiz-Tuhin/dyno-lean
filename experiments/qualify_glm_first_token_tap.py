@@ -10,14 +10,15 @@ import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace as NS
-from typing import Any, Optional
-from unittest.mock import patch
+from typing import Any, Iterable, Optional, Tuple
+from unittest.mock import Mock, patch
 
 from google.protobuf import struct_pb2
 
 from .audit_glm_c640 import Span, correlate
 from .check_glm_first_token_tap import summarize
-from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, GRPC, PROBE, REVISION, RESULT, RESULT_SHA256
+from .qualify_glm_c640_workspace import native_function
+from .stage_glm_prefill_trace import EXECUTOR, FIRST_TOKEN_DEPENDENCIES, GRPC, PROBE, REVISION, RESULT, RESULT_SHA256
 
 
 class Message(NS):
@@ -78,6 +79,74 @@ def trace_attempt_fixture(trace_id, before, after):
     attempts = {}
     correlate(groups, {"offer": {"clientTtftNs": 109}}, {}, first_token_attempts=attempts)
     return attempts
+
+
+def response_gather_fixture(packet, source):
+    records = []
+    logger = NS(info=lambda line: records.append(json.loads(line.removeprefix("DYNO_LEAN_GLM_PREFILL "))))
+    spec = importlib.util.spec_from_file_location("response_gather_fixture", packet / "overlay" / PROBE)
+    tap = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, {"tensorrt_llm.logger": NS(logger=logger)}), patch.dict("os.environ", {
+        "DYNO_LEAN_GLM_PREFILL_TRACE": "0", "DYNO_LEAN_GLM_FIRST_TOKEN": "1", "DYNO_LEAN_GLM_TRACE_SCOPE": "fixture",
+        "DYNO_LEAN_GLM_FIRST_TOKEN_RESPONSE_GATHER": "1", "DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE": "1",
+    }):
+        spec.loader.exec_module(tap)
+    if not tap.RESPONSE_GATHER or not tap.FIRST_TOKEN_CLOCK or tap.ENABLED:
+        raise ValueError("the response gather fixture needs the decode-only trace")
+    tap.monotonic_ns = iter(range(1000, 1100)).__next__
+
+    def exercise(path, *, deferred):
+        calls = []
+        response = NS(client_id=2, request_id=77, result=object())
+        request = NS(py_client_id=2, py_request_id=77, request_id=77, py_decoding_iter=1,
+                     py_batch_idx=None, is_child=False, context_phase_params=NS(req_id=91, first_gen_tokens=[9329]))
+
+        def gather(responses):
+            calls.append(("gather", responses))
+            return [responses]
+
+        def route(responses):
+            calls.append(("route", responses))
+            return responses
+
+        def deliver(responses):
+            calls.append(("deliver", responses))
+
+        scope = dict(dyno_trace=tap, logger=Mock(is_debug_enabled=lambda: False),
+                     prepare_response=lambda *_args, **_kwargs: response,
+                     Iterable=Iterable, Tuple=Tuple, LlmResponse=object)
+        methods = {name: native_function(path, name, scope, "PyExecutor") for name in (
+            "_handle_first_token_response", "_flush_pending_transfer_responses", "_enqueue_responses",
+            "_gather_and_publish_responses")}
+        executor = NS(iter_counter=17, enable_attention_dp=True, gather_all_responses=False, _stage_responses=False,
+                      dist=NS(rank=0, world_size=32, mapping=NS(tp_group=range(32)), tp_gather=gather),
+                      _maybe_record_hang_diagnostic_phase=Mock(), _has_prepended_logits=lambda _: False,
+                      _response_channel=NS(route=route, deliver=deliver), _pending_response_terminations=[],
+                      _merged_transfer_flush=None, _pending_transfer_responses=[])
+        for name, fn in methods.items():
+            setattr(executor, name, fn.__get__(executor))
+        executor._handle_first_token_response(NS(generation_requests=[request]), ride_transfer_flush=deferred)
+        if deferred:
+            executor._flush_pending_transfer_responses(merge=True)
+            if calls or not executor._merged_transfer_flush:
+                raise ValueError("the merge path unexpectedly invoked the response collective")
+            executor._enqueue_responses([])
+        expected = [(name, [(77, response)]) for name in ("gather", "route", "deliver")]
+        if calls != expected or executor._merged_transfer_flush or executor._pending_transfer_responses:
+            raise ValueError("the observed response changed native buffering, gathering or delivery")
+        if getattr(executor, "_dyno_prepared_first_tokens", None):
+            raise ValueError("the observer retained the native response after the gather")
+
+    for deferred in (False, True):
+        exercise(source / EXECUTOR, deferred=deferred)
+        exercise(packet / "overlay" / EXECUTOR, deferred=deferred)
+    if len(records) != 2 or any(row["event"] != "firstTokenResponseGather" or row["nativeId"] != 77
+                               or row["clientId"] != 2 or row["contextId"] != "91" or row["tokenId"] != 9329
+                               or row["rank"] != 0 or row["mode"] != "tp-gather"
+                               or not row["preparedNs"] < row["gatherStartNs"] < row["timestampNs"] for row in records):
+        raise ValueError("the pinned executor did not observe one native gather per prepared token")
+    return {"nativeCases": 2, "rankSynchronousGatherCallsPerCase": 1, "nativeDeliveryPreserved": True,
+            "paths": ["immediate", "merged-transfer-flush"]}
 
 
 def tap_fixture(packet, source):

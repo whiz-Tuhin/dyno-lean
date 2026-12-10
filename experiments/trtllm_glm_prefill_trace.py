@@ -22,6 +22,7 @@ NATIVE_TRANSFERS = ENABLED and os.environ.get("DYNO_LEAN_GLM_NATIVE_TRANSFERS") 
 FIRST_TOKEN = os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN") == "1" and bool(SCOPE)
 STRIDE = int(os.environ.get("DYNO_LEAN_GLM_PREFILL_STRIDE", "8")) if ENABLED else 8
 FIRST_TOKEN_STRIDE = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE", "8")) if FIRST_TOKEN else 8
+RESPONSE_GATHER = FIRST_TOKEN and os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_RESPONSE_GATHER") == "1"
 RECEIVE_STAGES = FIRST_TOKEN and os.environ.get("DYNO_LEAN_GLM_RECEIVE_STAGES") == "1"
 RECEIVE_POLL_BRACKETS = RECEIVE_STAGES and os.environ.get("DYNO_LEAN_GLM_RECEIVE_POLL_BRACKETS") == "1"
 HANDOFF_PHASES = RECEIVE_STAGES and os.environ.get("DYNO_LEAN_GLM_HANDOFF_PHASES") == "1"
@@ -119,6 +120,49 @@ def first_token_imported(req, tokens):
     emit("firstTokenImport", clientId=int(req.py_client_id), nativeId=int(req.request_id),
          tokenId=int(tokens[0]), contextId=str(req.context_phase_params.req_id),
          clock=FIRST_TOKEN_CLOCK, timestampNs=monotonic_ns())
+
+
+def first_token_response_prepared(executor, req, response):
+    context = req.context_phase_params
+    if (context is None or len(context.first_gen_tokens or ()) != 1 or req.is_child
+            or req.py_client_id is None or response.client_id != req.py_client_id
+            or response.request_id != req.py_request_id or not _in_sample(req.py_client_id, FIRST_TOKEN_STRIDE)):
+        return
+    pending = executor.__dict__.setdefault("_dyno_prepared_first_tokens", {})
+    if len(pending) >= 4096:
+        emit("limit")
+        return
+    pending[id(response)] = (response, {
+        "clientId": int(req.py_client_id), "nativeId": int(req.request_id), "contextId": str(context.req_id),
+        "tokenId": int(context.first_gen_tokens[0]), "preparedNs": monotonic_ns(),
+        "rank": executor.dist.rank, "iteration": executor.iter_counter, "clock": FIRST_TOKEN_CLOCK,
+    })
+
+
+def first_token_gather_started(executor, responses):
+    pending = getattr(executor, "_dyno_prepared_first_tokens", None)
+    if not pending:
+        return None
+    tracked = []
+    for _, response in responses:
+        if match := pending.pop(id(response), None):
+            original, fields = match
+            if original is response:
+                tracked.append(fields)
+    if not tracked:
+        return None
+    mode = "local"
+    if executor.enable_attention_dp and executor.dist.world_size != 1:
+        mode = "all-gather" if executor.gather_all_responses else "tp-gather"
+    return monotonic_ns(), mode, tracked
+
+
+def first_token_gather_finished(capture):
+    if capture is not None:
+        start, mode, tracked = capture
+        done = monotonic_ns()
+        for fields in tracked:
+            emit("firstTokenResponseGather", **fields, gatherStartNs=start, timestampNs=done, mode=mode)
 
 
 def first_token_receive_stage(event, req, **observation):

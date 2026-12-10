@@ -20,6 +20,7 @@ RECEIVE_POLL_BRACKET = "firstTokenReceivePollBracket"
 BEFORE_POST = {"firstTokenGenActivated": "activatedNs", "firstTokenGenAdmitted": "admittedNs",
                "firstTokenGenReleased": "releasedNs", "firstTokenGenPeerOpen": "peerOpenNs"}
 EARLY_FENCE = "firstTokenGenEarlyFence"
+RESPONSE_GATHER = "firstTokenResponseGather"
 
 
 def receive_stage_key(row):
@@ -163,6 +164,7 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
     rpc = defaultdict(lambda: defaultdict(list))
     handoffs = defaultdict(list)
     imports = defaultdict(list)
+    producer_gathers = defaultdict(list)
     sources = defaultdict(list)
     receive_stages = defaultdict(lambda: defaultdict(list))
     inventory = Counter()
@@ -184,6 +186,9 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
         if event == "firstTokenImport":
             imports[row["scope"], row["clientId"]].append(row)
             continue
+        if event == RESPONSE_GATHER:
+            producer_gathers[receive_stage_key(row)].append(row)
+            continue
         if event == "firstTokenContextResult":
             sources[row["scope"], row["clientId"], row["contextId"]].append(row)
             continue
@@ -199,6 +204,25 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
     if not inventory:
         raise ValueError("host trace contained no first-token recorder events")
     coverage = Counter()
+    producer_coverage = Counter()
+    joined_gathers = {}
+    for key, candidates in producer_gathers.items():
+        scope, _, _, _, _, client, clock = key
+        sample = only(candidates)
+        imported = only(imports[scope, client])
+        if (sample is None or imported is None or "nativeId" not in imported or receive_stage_key(imported) != key or not clock
+                or imported["tokenId"] != sample["tokenId"]):
+            producer_coverage["missingOrAmbiguousProducerImport"] += 1
+            continue
+        edges = [sample.get(field) for field in ("preparedNs", "gatherStartNs", "timestampNs")]
+        if (any(type(value) is not int for value in (*edges, sample.get("rank"), sample.get("iteration")))
+                or not imported["timestampNs"] <= edges[0] <= edges[1] <= edges[2]
+                or sample["rank"] < 0 or sample["iteration"] < 0
+                or sample.get("mode") not in {"local", "tp-gather", "all-gather"}):
+            raise ValueError("the first-token response gather disagrees with its producing request")
+        producer_coverage["matchedProducerImport"] += 1
+        joined_gathers[key] = {"preparedNs": edges[0], "startNs": edges[1], "doneNs": edges[2],
+                               "rank": sample["rank"], "iteration": sample["iteration"], "mode": sample["mode"]}
     cohorts = defaultdict(list)
     formatter_wait, formatter_cost, post_format = [], [], []
     imported_to_result = []
@@ -247,6 +271,13 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
                     if receive_stages and (stages := joined_receive_stages(
                             receive_stages.get(receive_stage_key(imported), {}))) is not None:
                         chain["receiveStages"] = stages
+                    if (joined_gathers and "nativeId" in imported and
+                            (gather := joined_gathers.get(receive_stage_key(imported))) is not None):
+                        if gather["doneNs"] <= chain["engineResultNs"]:
+                            chain["responseGather"] = gather
+                            producer_coverage["joinedBeforeEngineResult"] += 1
+                        else:
+                            producer_coverage["gatherReturnOverlapsEngineResult"] += 1
                     chains.append(chain)
 
     report = {"schemaVersion": 1, "kind": "glm-c640-first-token-host-observations", "slurmJobId": job,
@@ -260,6 +291,8 @@ def summarize(events, job, *, attempts=None, bound_tokens=None, lean=LEAN, allow
     if formatter_wait:
         report["firstTokenFormatter"] = {"requests": len(formatter_wait), "waitingForEngineUpdate": percentiles(formatter_wait),
                                          "formatCall": percentiles(formatter_cost), "afterFormatToYield": percentiles(post_format)}
+    if producer_gathers:
+        report["responseGatherCoverage"] = dict(producer_coverage)
     if attempts is not None:
         payload = {"schemaVersion": 1, "kind": "serving-first-token-chain", "rows": chains}
         expected = ("accepted", "rejected") if allow_rejected else "accepted"

@@ -15,7 +15,7 @@
     "sourceReceipt": "glm-rubin-model-token-pair-277323.json"
   },
   "archivedSlurmJobId": "48819",
-  "inputManifestSha256": "4b690d4902d245bf3b96b0f2d77522d8d3e7bfc1b81f779a0b238db4d872e2a8",
+  "inputManifestSha256": "b074ee0977053d7bd7234c393590a7c7cda11605370ccfe8a25b417b5a2bd34b",
   "kind": "glm-c640-joint-host-packet",
   "nativeFixture": {
     "changedStopDetected": true,
@@ -56,16 +56,25 @@
     },
     "jointClientFirstTokenAndCompletionDigest": true,
     "postYieldFormatterRejected": true,
+    "responseGather": {
+      "nativeCases": 2,
+      "nativeDeliveryPreserved": true,
+      "paths": [
+        "immediate",
+        "merged-transfer-flush"
+      ],
+      "rankSynchronousGatherCallsPerCase": 1
+    },
     "sourceDriftRejected": true,
     "traceTruncationRejected": true
   },
-  "nextGate": "Verify the real 12-host GB300 site render, run the matched stock controls and the joint host arm, and measure diagnostic overhead before using the p90 ceilings.",
-  "packetSha256": "9bc39e627b017435fa3ead333deeb4f5c9375e52da7db133b7832f2b01f911f1",
+  "nextGate": "Render on the GB300 login, attach the same-host stock controls, then measure preparation, gather and release on the loaded AgentX requests.",
+  "packetSha256": "a021cd70859ebc83990fe72c0251d02403c0b100c10daaeaab5daf1a18a830e6",
   "recorderReadback": {
     "decodeHost": {
       "completionTokenIds": true,
       "decodeSamplingStride": 1,
-      "eventsPerProcess": 600000,
+      "eventsPerProcess": 750000,
       "httpSendJournal": "/logs/agentic/dyno-lean-http-sends"
     },
     "prefillHost": {

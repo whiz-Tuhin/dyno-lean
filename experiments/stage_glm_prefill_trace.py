@@ -27,6 +27,7 @@ GRAPH_LAUNCH_PROBE = "tensorrt_llm/dyno_lean_glm_graph_launch_marker.py"
 MOVER = "kv_pool/mover/nixl.py"
 TRANSFER_ENV = "DYNO_LEAN_GLM_NATIVE_TRANSFERS"
 FIRST_TOKEN_ENV = "DYNO_LEAN_GLM_FIRST_TOKEN"
+RESPONSE_GATHER_ENV = "DYNO_LEAN_GLM_FIRST_TOKEN_RESPONSE_GATHER"
 RECEIVE_STAGES_ENV = "DYNO_LEAN_GLM_RECEIVE_STAGES"
 FIRST_TOKEN_DEPENDENCIES = {
     "streaming.py": "e5e76917cd633661420cabffc08d2a1c09c70ce74025e725c041c9716bef3c62",
@@ -75,6 +76,17 @@ FIRST_TOKEN_GRPC_PATCHES = (
 )
 FIRST_TOKEN_EXECUTOR_PATCH = (IMPORT_TOKEN, IMPORT_TOKEN + "\n            if dyno_trace.FIRST_TOKEN:\n"
                                                           "                dyno_trace.first_token_imported(req, first_gen_tokens)")
+FIRST_TOKEN_RESPONSE = "                new_responses.append((req.py_request_id, response))"
+GATHER_INPUT = "        responses = list(responses)\n"
+GATHER_OUTPUT = "                    responses = gather_responses\n"
+FIRST_TOKEN_GATHER_PATCHES = (
+    (FIRST_TOKEN_RESPONSE, FIRST_TOKEN_RESPONSE + "\n                if dyno_trace.RESPONSE_GATHER:\n"
+                           "                    dyno_trace.first_token_response_prepared(self, req, response)"),
+    (GATHER_INPUT, GATHER_INPUT + "        first_token_gather = (dyno_trace.first_token_gather_started(self, responses)\n"
+                                 "                              if dyno_trace.RESPONSE_GATHER else None)\n"),
+    (GATHER_OUTPUT, GATHER_OUTPUT + "        if first_token_gather is not None:\n"
+                                   "            dyno_trace.first_token_gather_finished(first_token_gather)\n"),
+)
 SCHEDULE_RECEIVES = "        completed_receives = self.disagg.completed_gen_receives(scheduled_batch)"
 RECEIVE_FETCH = "            fetches.fetch(extent, expected_write_bytes=paged_bytes + state_bytes)\n        except Exception:"
 RECEIVE_LOCAL_READY = "        local_completed, local_failed = self._collect_done(self._recv_sessions, self._recv_reqs)"
@@ -400,7 +412,7 @@ def stage(source, output, *, shadow_package=False, mover=None, graph_launch_stre
                for name, digest in FIRST_TOKEN_DEPENDENCIES.items()):
             raise ValueError("first-token capture requires the pinned OpenEngine streaming and handoff sources")
         patches[GRPC] += FIRST_TOKEN_GRPC_PATCHES
-        patches[EXECUTOR] += (FIRST_TOKEN_EXECUTOR_PATCH,)
+        patches[EXECUTOR] += (FIRST_TOKEN_EXECUTOR_PATCH,) + FIRST_TOKEN_GATHER_PATCHES
         source_hashes[RESULT] = RESULT_SHA256
         originals[RESULT] = (source / RESULT).read_bytes()
         patches[RESULT] = FIRST_TOKEN_RESULT_PATCHES

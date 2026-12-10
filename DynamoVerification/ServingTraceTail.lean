@@ -127,6 +127,19 @@ def FirstTokenFormatter.valid (row : FirstTokenFormatter) (first produced : Nat)
   (if row.laterEngineUpdates == 0 then row.inputNs == first else first ≤ row.inputNs) &&
     row.inputNs ≤ row.doneNs && row.doneNs ≤ produced
 
+structure FirstTokenResponseGather where
+  preparedNs : Nat
+  startNs : Nat
+  doneNs : Nat
+  rank : Nat
+  iteration : Nat
+  mode : String
+  deriving FromJson
+
+def FirstTokenResponseGather.valid (row : FirstTokenResponseGather) (imported result : Nat) : Bool :=
+  ["local", "tp-gather", "all-gather"].contains row.mode && imported ≤ row.preparedNs &&
+    row.preparedNs ≤ row.startNs && row.startNs ≤ row.doneNs && row.doneNs ≤ result
+
 /-- The prefill and decode durations are measured on separate, internally bound clocks. -/
 structure FirstTokenChain where
   offerId : String
@@ -146,6 +159,7 @@ structure FirstTokenChain where
   rpcYieldNs : Nat
   receiveStages : Option ReceiveStages := none
   formatter : Option FirstTokenFormatter := none
+  responseGather : Option FirstTokenResponseGather := none
   deriving FromJson
 
 def FirstTokenChain.valid (row : FirstTokenChain) : Bool :=
@@ -157,7 +171,8 @@ def FirstTokenChain.valid (row : FirstTokenChain) : Bool :=
     0 < row.decodeReceiveNs && row.decodeReceiveNs ≤ row.decodeImportNs &&
     row.decodeImportNs ≤ row.engineResultNs && row.engineResultNs ≤ row.rpcYieldNs &&
     row.receiveStages.all (·.valid row.decodeReceiveNs row.decodeImportNs) &&
-    row.formatter.all (·.valid row.engineResultNs row.rpcYieldNs)
+    row.formatter.all (·.valid row.engineResultNs row.rpcYieldNs) &&
+    row.responseGather.all (·.valid row.decodeImportNs row.engineResultNs)
 
 theorem splitReceiveStages {received posted localReady published picked imported : Nat}
     (a : received ≤ posted) (b : posted ≤ localReady) (c : localReady ≤ published)
@@ -183,8 +198,13 @@ theorem splitFirstResultToRpc {first input done yielded : Nat}
 theorem postFormatterAdvanceLeImportToYield {imported done yielded : Nat}
     (ordered : imported ≤ done) : yielded - done ≤ yielded - imported := by omega
 
+theorem splitImportToEngineResult {imported prepared start done result : Nat}
+    (prep : imported ≤ prepared) (queued : prepared ≤ start) (gathered : start ≤ done) (ready : done ≤ result) :
+    (prepared - imported) + (start - prepared) + (done - start) + (result - done) = result - imported := by omega
+
 def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json) :=
   let formatter := rows.filterMap fun row => row.formatter.map fun stages => (row, stages)
+  let gather := rows.filterMap fun row => row.responseGather.map fun stages => (row, stages)
   let observed := rows.filterMap fun row => row.receiveStages.map fun stage => (row, stage)
   let observedLocalReady := observed.filterMap fun (_, stage) => stage.localReadyNs.map fun ready => (stage, ready)
   let observedBeforePost := observed.filterMap fun (row, stage) =>
@@ -202,6 +222,12 @@ def firstTokenChainSummary (rows : List FirstTokenChain) : List (String × Json)
        ("formatterWaitForEngineUpdateP90Ns", toJson (p90 (formatter.map fun (r, f) => f.inputNs - r.engineResultNs))),
        ("formatterCallP90Ns", toJson (p90 (formatter.map fun (_, f) => f.doneNs - f.inputNs))),
        ("formatterDoneToRpcYieldP90Ns", toJson (p90 (formatter.map fun (r, f) => r.rpcYieldNs - f.doneNs)))]) ++
+    (if gather.isEmpty then [] else
+      [("offersWithJoinedResponseGather", toJson gather.length),
+       ("importToResponsePreparationP90Ns", toJson (p90 (gather.map fun (r, g) => g.preparedNs - r.decodeImportNs))),
+       ("responsePreparationToGatherP90Ns", toJson (p90 (gather.map fun (_, g) => g.startNs - g.preparedNs))),
+       ("responseGatherP90Ns", toJson (p90 (gather.map fun (_, g) => g.doneNs - g.startNs))),
+       ("responseGatherToEngineResultP90Ns", toJson (p90 (gather.map fun (r, g) => r.engineResultNs - g.doneNs)))]) ++
     if observed.isEmpty then [] else
     [("receiveStageOffers", toJson observed.length),
      ("receiveToPostP90Ns", toJson (p90 (observed.map fun (r, s) => s.postedNs - r.decodeReceiveNs))),

@@ -67,7 +67,7 @@ def checked_events(path, host, job, overlay):
             required = RANK_MODULES
         elif native == "firstTokenContextResult":
             required |= {result_module}
-        elif native == "firstTokenImport":
+        elif native in ("firstTokenImport", "firstTokenResponseGather"):
             required |= {MODULES[EXECUTOR]}
         elif native.startswith("firstToken"):
             required = RPC_MODULES

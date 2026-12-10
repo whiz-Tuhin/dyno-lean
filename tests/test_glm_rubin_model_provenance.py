@@ -406,6 +406,25 @@ class ModelProvenanceTest(unittest.TestCase):
                 record["traceArtifacts"][TRACE_FILES[1]] = sha256(tape.read_bytes()).hexdigest()
                 return native_provenance(directory, record, 8)
 
+            gathered = dict(event("ResponseGather", 17, "decode", 2, 78, "native"), nativeId=9,
+                            preparedNs=72, gatherStartNs=76, rank=0, iteration=3, mode="tp-gather")
+            stages.append(gathered)
+            expanded = checked_stages()["hostTrace"]["chainLeanVerdict"]["details"]
+            self.assertEqual(expanded["offersWithJoinedResponseGather"], 1)
+            self.assertEqual([expanded[key] for key in ("importToResponsePreparationP90Ns", "responsePreparationToGatherP90Ns",
+                                                       "responseGatherP90Ns", "responseGatherToEngineResultP90Ns")], [2, 4, 2, 2])
+            gathered["timestampNs"] = 81
+            overlap = checked_stages()["hostTrace"]
+            self.assertEqual(overlap["responseGatherCoverage"]["gatherReturnOverlapsEngineResult"], 1)
+            self.assertNotIn("offersWithJoinedResponseGather", overlap["chainLeanVerdict"]["details"])
+            gathered["clock"] = "different-clock"
+            detached = checked_stages()["hostTrace"]
+            self.assertEqual(detached["responseGatherCoverage"]["missingOrAmbiguousProducerImport"], 1)
+            gathered["clock"], gathered["timestampNs"] = "decode", 75
+            with self.assertRaisesRegex(ValueError, "response gather disagrees"):
+                checked_stages()
+            stages.pop()
+
             expanded = checked_stages()["hostTrace"]["chainLeanVerdict"]["details"]
             self.assertEqual(expanded["receiveStageOffers"], 1)
             self.assertEqual(expanded["postToLocalCompletionP90Ns"], 3)

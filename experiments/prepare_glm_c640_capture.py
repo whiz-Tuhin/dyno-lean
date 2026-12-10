@@ -22,7 +22,7 @@ from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
 from .glm_phase_profile_control import NS, PHASE_LOG, seconds_ns
 from .pin_glm_rubin_dataset import WORKLOAD
-from .stage_glm_prefill_trace import FIRST_TOKEN_ENV, REVISION, TRANSFER_ENV, stage
+from .stage_glm_prefill_trace import FIRST_TOKEN_ENV, RESPONSE_GATHER_ENV, REVISION, TRANSFER_ENV, stage
 
 
 BASELINE_SHA = "55fc37ce89f815f6b8d43fc89a3fe14e0069ca1a445a998244ab4b20b216fc99"
@@ -36,6 +36,7 @@ CLIENT_BOOTSTRAP = "phase-client-bootstrap"
 PHASE_ENV = "DYNO_LEAN_GLM_PHASE_LOG"
 NATIVE_COMMAND = "bash /infmax-workspace/benchmarks/srt_agentic.sh"
 FIRST_TOKEN_CHAIN_EVENT_LIMIT = 600_000
+FIRST_TOKEN_GATHER_EVENT_LIMIT = 750_000
 PREFILL_HOST_EVENT_LIMIT = 800_000
 JOINT_PREFILL_HOST_EVENT_LIMIT = 1_000_000
 ARM_TIME_LIMIT = "02:15:00"
@@ -69,7 +70,7 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
             observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False,
             capture_first_token=False, capture_first_content=False, capture_first_token_chain=False,
             matched_sidecars=False, full_prefill_host_capture=False, arm_time_limit=ARM_TIME_LIMIT,
-            capture_output_parity=False):
+            capture_output_parity=False, response_gather=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     if arm_time_limit is not None:
         for config in by_phase.values():
@@ -99,6 +100,9 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
                     env["DYNO_LEAN_GLM_FIRST_TOKEN_EVENT_LIMIT"] = str(JOINT_PREFILL_HOST_EVENT_LIMIT)
                 else:
                     env["DYNO_LEAN_GLM_PREFILL_TRACE"] = "0"
+                if response_gather:
+                    decode_env.update({RESPONSE_GATHER_ENV: "1",
+                                       "DYNO_LEAN_GLM_FIRST_TOKEN_EVENT_LIMIT": str(FIRST_TOKEN_GATHER_EVENT_LIMIT)})
     for phase, config in by_phase.items():
         if matched_sidecars:
             config.setdefault("container_mounts", {})[str(mounted_packet)] = PROFILE_ROOT
@@ -199,6 +203,7 @@ def prepare(args):
     capture_first_token = getattr(args, "capture_first_token", False) or capture_first_token_chain
     full_prefill_host_capture = getattr(args, "full_prefill_host_capture", False)
     joint = full_prefill_host_capture and capture_first_token
+    response_gather = joint and capture_first_token_chain
     if full_prefill_host_capture and mover is None:
         raise ValueError("full prefill host capture requires native transfer observations")
     if capture_output_parity and not (full_prefill_host_capture and capture_sends and phase_relative):
@@ -232,7 +237,8 @@ def prepare(args):
                       phase_relative=phase_relative, graph_launch_streams=graph_launch_streams, capture_sends=capture_sends,
                       capture_first_token=capture_first_token, capture_first_content=capture_first_token,
                       capture_first_token_chain=capture_first_token_chain, matched_sidecars=sidecar_pair is not None,
-                      full_prefill_host_capture=full_prefill_host_capture, capture_output_parity=capture_output_parity)
+                      full_prefill_host_capture=full_prefill_host_capture, capture_output_parity=capture_output_parity,
+                      response_gather=response_gather)
     args.output.mkdir(parents=True, exist_ok=False)
     if sidecar_pair:
         sidecars = args.output / "sidecars"
@@ -316,8 +322,10 @@ if output_parity := os.environ.get({OUTPUT_ENV!r}):
                   "firstTokenFormatterBoundary": True}
                  if capture_first_token else {}),
               **({"firstTokenChainCapture": {"httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1,
-                                            "eventsPerProcess": FIRST_TOKEN_CHAIN_EVENT_LIMIT}}
+                                            "eventsPerProcess": (FIRST_TOKEN_GATHER_EVENT_LIMIT if response_gather else
+                                                                 FIRST_TOKEN_CHAIN_EVENT_LIMIT)}}
                  if capture_first_token_chain else {}),
+              **({"firstTokenResponseGather": True} if response_gather else {}),
               **({"firstTokenSidecarPair": sidecar_pair} if sidecar_pair else {}),
               **({"fullPrefillHostCapture": {"stride": 1, "eventsPerProcess":
                                             JOINT_PREFILL_HOST_EVENT_LIMIT if joint else PREFILL_HOST_EVENT_LIMIT}}

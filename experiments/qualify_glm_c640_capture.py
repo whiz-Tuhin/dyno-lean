@@ -25,7 +25,7 @@ from .glm_phase_profile_control import seconds_ns
 from .pin_glm_rubin_dataset import WORKLOAD
 from .prepare_glm_c640_capture import (
     ARM_TIME_LIMIT,
-    CLIENT_BOOTSTRAP, FIRST_TOKEN_CHAIN_EVENT_LIMIT, JOINT_PREFILL_HOST_EVENT_LIMIT, PHASES,
+    CLIENT_BOOTSTRAP, FIRST_TOKEN_CHAIN_EVENT_LIMIT, FIRST_TOKEN_GATHER_EVENT_LIMIT, JOINT_PREFILL_HOST_EVENT_LIMIT, PHASES,
     PREFILL_HOST_EVENT_LIMIT, checked_sidecar_pair, read_baseline, recipes,
 )
 from .glm_agentx_first_content_capture import OUTPUT_DIRECTORY
@@ -149,15 +149,18 @@ def qualify(packet, baseline_path, *, source=None):
     sidecar_pair = manifest.get("firstTokenSidecarPair")
     full_prefill = manifest.get("fullPrefillHostCapture")
     joint = full_prefill is not None and capture_first_token
+    response_gather = manifest.get("firstTokenResponseGather", False)
     host_limit = JOINT_PREFILL_HOST_EVENT_LIMIT if joint else PREFILL_HOST_EVENT_LIMIT
     if full_prefill is not None and (not observe_transfers or full_prefill != {
             "stride": 1, "eventsPerProcess": host_limit}):
         raise ValueError("full prefill host capture must use the sealed event budget and native transfer observations")
     if joint and (chain is None or sidecar_pair is None or not capture_output_parity):
         raise ValueError("joint host capture needs the complete token chain, matched sidecars and exact-output parity")
+    if response_gather and not joint:
+        raise ValueError("response gather observation requires the joint host capture")
     if chain is not None and (not capture_first_token or not capture_first_content or chain != {
             "httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1,
-            "eventsPerProcess": FIRST_TOKEN_CHAIN_EVENT_LIMIT}):
+            "eventsPerProcess": FIRST_TOKEN_GATHER_EVENT_LIMIT if response_gather else FIRST_TOKEN_CHAIN_EVENT_LIMIT}):
         raise ValueError("host trace must preserve full token-chain capture and its event budget")
     if sidecar_pair is not None and (chain is None or checked_sidecar_pair(packet / "sidecars") != sidecar_pair):
         raise ValueError("matched sidecars differ from the sealed build")
@@ -193,7 +196,7 @@ def qualify(packet, baseline_path, *, source=None):
                        capture_first_token=capture_first_token, capture_first_content=capture_first_content,
                        capture_first_token_chain=chain is not None, matched_sidecars=sidecar_pair is not None,
                        full_prefill_host_capture=full_prefill is not None, arm_time_limit=arm_time_limit,
-                       capture_output_parity=capture_output_parity)
+                       capture_output_parity=capture_output_parity, response_gather=response_gather)
     if configs != expected:
         raise ValueError("a capture phase changed the measured serving or workload configuration")
     counterexample = deepcopy(configs["gpu-profile"])
@@ -202,7 +205,7 @@ def qualify(packet, baseline_path, *, source=None):
         raise ValueError("changed accepted-draft setting was accepted")
     first_token_check = {}
     if capture_first_token:
-        from .qualify_glm_first_token_tap import tap_fixture
+        from .qualify_glm_first_token_tap import response_gather_fixture, tap_fixture
 
         overlay = json.loads((packet / "overlay/manifest.json").read_bytes())
         if source is None or overlay.get("firstTokenDependencySha256") != FIRST_TOKEN_DEPENDENCIES:
@@ -213,6 +216,8 @@ def qualify(packet, baseline_path, *, source=None):
                              **({"firstContentJournal": FIRST_CONTENT_DIR} if capture_first_content else {})}
         if manifest.get("firstTokenFormatterBoundary") and not first_token_check["firstTokenTapFixture"].get("postYieldFormatterRejected"):
             raise ValueError("the sealed first-token formatter boundaries were not exercised")
+        if response_gather:
+            first_token_check["responseGatherFixture"] = response_gather_fixture(packet, source)
     template = Path(__file__).with_name("glm_prefill_bootstrap.py").read_text()
     return {"schemaVersion": 1, "kind": "glm-c640-capture-packet-qualification", "archivedConfigSha256": manifest["archivedConfigSha256"],
             "sourceRevision": manifest["sourceRevision"], "archivedRuntimeIdentity": baseline["identity"],
