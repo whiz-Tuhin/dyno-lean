@@ -121,6 +121,26 @@ private def validPendingGates (samples : List PendingGateSample) (spans : List T
     s.reason == s.classify && spans.any (fun span =>
       span.kind == "remotePending" && span.startNs ≤ s.observedNs && s.observedNs ≤ span.endNs))
 
+structure AllocationFingerprint where
+  counts : List Nat
+  slots : String
+  generations : String
+  deriving FromJson, BEq
+
+private def AllocationFingerprint.valid (a : AllocationFingerprint) : Bool :=
+  a.counts.any (· > 0) && RouteCalibration.isDigest a.slots && RouteCalibration.isDigest a.generations
+
+structure DestinationObservation where
+  reserved : AllocationFingerprint
+  scheduled : Option AllocationFingerprint
+  deriving FromJson
+
+private def DestinationObservation.retained (d : DestinationObservation) : Bool :=
+  d.scheduled == some d.reserved
+
+private def DestinationObservation.valid (d : DestinationObservation) : Bool :=
+  d.reserved.valid && d.scheduled.all (fun a => a.valid && a.counts == d.reserved.counts)
+
 structure StageTiming where
   createdNs : Nat
   enqueuedNs : Nat
@@ -130,6 +150,7 @@ structure StageTiming where
   storeLookupTiming : Option StoreLookupTiming
   pendingGates : Option (List PendingGateSample)
   schedulerClock : Option String
+  destination : Option DestinationObservation
   deriving FromJson
 
 def StageTiming.valid (timing : StageTiming) : Bool :=
@@ -138,6 +159,7 @@ def StageTiming.valid (timing : StageTiming) : Bool :=
   timing.storeLookupTiming.all (·.valid timing.createdNs timing.scheduledNs) &&
   timing.pendingGates.all (validPendingGates · timing.spans) &&
   timing.schedulerClock.all RouteCalibration.isDigest &&
+  timing.destination.all DestinationObservation.valid &&
   spansValid timing.scheduledNs timing.consideredNs timing.spans
 
 def StageTiming.totalFor (timing : StageTiming) (kind : String) : Nat :=
@@ -174,6 +196,13 @@ structure CausalStoreWitness where
   upper : StoreReference
   deriving FromJson
 
+structure DestinationForward where
+  installedSlots : String
+  hostIssueNs : Nat
+  mode : String
+  scheduledTokens : Nat
+  deriving FromJson
+
 structure WorkerStoreLoad where
   index : Nat
   clock : Option String
@@ -183,6 +212,8 @@ structure WorkerStoreLoad where
   keys : Nat
   reportedNs : Option Nat
   causalWitness : Option CausalStoreWitness
+  loadedSlots : Option String
+  firstForward : Option DestinationForward
   deriving FromJson
 
 structure StoreTransfers where
@@ -198,6 +229,12 @@ private def StoreTransfers.valid (capture : StoreTransfers) (timing : StageTimin
   capture.loads.all (fun load =>
     load.index < capture.expectedWorkers && load.clock.all RouteCalibration.isDigest &&
     load.submittedNs ≤ load.startedNs && load.startedNs ≤ load.returnedNs &&
+    load.loadedSlots.all RouteCalibration.isDigest &&
+    load.firstForward.all (fun f =>
+      load.loadedSlots.isSome && RouteCalibration.isDigest f.installedSlots &&
+      ["full", "eager", "piecewise", "ubatch"].contains f.mode && 0 < f.scheduledTokens &&
+      load.returnedNs ≤ f.hostIssueNs &&
+      (timing.schedulerClock.isNone || timing.schedulerClock != load.clock || timing.scheduledNs ≤ f.hostIssueNs)) &&
     load.reportedNs.all (fun reported =>
       timing.schedulerClock.isSome && timing.singleRemoteWait.any (fun wait =>
         wait.startNs ≤ reported && reported ≤ wait.endNs &&
@@ -241,6 +278,22 @@ structure NativeReuse where
   deriving FromJson
 
 def NativeReuse.total (native : NativeReuse) : Nat := native.localTokens + native.externalTokens
+
+private def WorkerStoreLoad.installedMatches (load : WorkerStoreLoad) (slots : String) : Bool :=
+  load.loadedSlots == some slots && load.firstForward.any (·.installedSlots == slots)
+
+private def NativeReuse.destinationForwardMatches (native : NativeReuse) : Bool :=
+  (native.timing.bind (·.destination)).any fun observed =>
+    observed.retained && native.storeTransfers.any (fun capture =>
+      capture.complete && capture.loads.all (·.installedMatches observed.reserved.slots))
+
+theorem loadedSlotsAgreeThroughObservedForward (native : NativeReuse) (d : DestinationObservation)
+    (capture : StoreTransfers) (admitted : (native.timing.bind (·.destination)) = some d)
+    (loaded : native.storeTransfers = some capture) (matched : native.destinationForwardMatches = true)
+    (worker : WorkerStoreLoad) (present : worker ∈ capture.loads) :
+    worker.loadedSlots = some d.reserved.slots := by
+  simp only [NativeReuse.destinationForwardMatches, admitted, loaded, Option.any_some, Bool.and_eq_true_iff] at matched
+  exact beq_iff_eq.mp ((Bool.and_eq_true_iff.mp (List.all_eq_true.mp matched.2.2 worker present)).1)
 
 def NativeReuse.zeroWithCheckedStoreMiss (native : NativeReuse) : Bool :=
   native.total == 0 && native.storeLookup.any StoreLookup.checkedMiss
@@ -418,6 +471,15 @@ private def storeTransferSummary (natives : List NativeReuse) : List (String × 
         if l.keys > 0 then some (l.returnedNs - l.startedNs) else none)),
       ("lastRankReturnToSchedulerP90Ns", p90 delivery)])]
 
+private def destinationSummary (natives : List NativeReuse) : List (String × Json) :=
+  let captured := natives.filter (fun n => n.timing.any (·.destination.isSome))
+  if captured.isEmpty then []
+  else
+    let kept := captured.countP (fun n => n.timing.any (fun t => t.destination.any (·.retained)))
+    [("storeDestination", Json.mkObj [
+      ("offers", toJson captured.length), ("retainedAtSchedule", toJson kept),
+      ("allRanksMatchedFirstHostForward", toJson (captured.countP (·.destinationForwardMatches)))])]
+
 private def timingSummary (natives : List NativeReuse) : Json :=
   let sample := natives.filterMap (·.timing)
   let stageP90 := fun (duration : StageTiming → Nat) => p90 (sample.map duration)
@@ -434,7 +496,7 @@ private def timingSummary (natives : List NativeReuse) : Json :=
     ("remotePendingP90Ns", stageP90 (·.totalFor "remotePending")),
     ("otherAfterConsiderationP90Ns", stageP90 (fun t =>
       t.scheduledNs - t.consideredNs - (t.spans.map TimingSpan.elapsedNs).sum))] ++
-    storeTimingSummary sample ++ pendingGatesSummary sample ++ storeTransferSummary natives
+    storeTimingSummary sample ++ pendingGatesSummary sample ++ storeTransferSummary natives ++ destinationSummary natives
 
 def summarize (rows : List Row) : List (String × Json) :=
   let routerZeros := rows.filter (fun row => row.routerSelectedTokens == some 0)

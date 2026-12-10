@@ -199,6 +199,19 @@ python3 -B -m experiments.stage_kimi_prefill_reuse /path/to/int96c /tmp/kimi-pre
 python3 -B -m experiments.qualify_kimi_causal_store_clocks /path/to/int96c /tmp/kimi-causal-store-clocks.json
 ```
 
+#### Follow the allocated blocks into the host forward
+
+The engine may reuse a physical block ID after the last reference is dropped. The destination observer records an allocation generation at both async reservation and first schedule. The generation changes on a final free or unpin, including when the next allocation gets the same ID. It also fingerprints the ordered slots in Mooncake's prefix-cacheable groups. The worker records the projected slots it submitted to the actual block table after any runner remapping. A matching case requires the same prefix on the store load and in the table, a matching process and native attempt, and a real prefill row in the host forward on every registered rank. A longer suffix can coexist with a retained prefix.
+
+The pinned allocator and model-runner excerpts agreed with stock in all **eight** scripted cases. Lean accepted two cases with retention through first schedule and matching blocks at the first host forward. The other cases covered recycled block IDs, a remapped table, a changed load destination, a missing forward and an unqualified context-parallel path. Lean rejected a forward timestamp earlier than its store return. The epoch records physical slot retention to first schedule. The runner marker records the host call before model dispatch. Checking the destination bytes and the first dependent device operation still requires GPU observations. [Destination and forward fixture](results/kimi-store-destination-fixture.json)
+
+```sh
+python3 -B -m experiments.stage_kimi_prefill_reuse /path/to/int96c /tmp/kimi-prefill-observers --queue-gates --causal-store-clocks --destination
+python3 -B -m experiments.qualify_kimi_store_destination /path/to/int96c /tmp/kimi-store-destination.json
+```
+
+Enable `DYNO_LEAN_PREFILL_DESTINATION=1` along with stage and store-load timing. Use the same prefill scope and worker registry. The bounded worker observer retains up to 4,096 unmatched destinations per process. The receipt leaves missing evidence unqualified.
+
 ### Decision for a loaded residency test
 
 The December 10 Astra review prioritized one stock dependency capture over a residency comparison. Bracket the observer start with fresh stock repeats and check output parity, tail latency and qualified goodput. The historical HT1 jobs served vLLM int-5. The observer is qualified on int-96c. The HT1 export has no native attempt ID, so attach each observed wait to the offer from the run that produced it. To investigate the historical configuration, port the observer to the exact int-5 source and first reproduce its operating point. To run the int-96c observer, seal a new stock baseline and derive the crossing counts from that run's fixed burst and held-out arrival cohorts.

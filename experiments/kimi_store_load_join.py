@@ -57,7 +57,7 @@ def records(raw_logs, marker):
 def load_events(raw_logs):
     grouped = defaultdict(lambda: defaultdict(list))
     for row in records(raw_logs, STORE_LOAD_MARKER):
-        if (row["phase"] not in {"submitted", "returned"} or not nonnegative(row["dpRank"])
+        if (row["phase"] not in {"submitted", "returned", "first_forward"} or not nonnegative(row["dpRank"])
                 or not nonnegative(row["pid"]) or row["pid"] == 0):
             raise ValueError("invalid Kimi store load event")
         key = (row["scope"], row["dpRank"], row["attemptId"])
@@ -86,7 +86,20 @@ def matched_load(records):
         raise ValueError("store return does not match its submission and process")
     if not all(nonnegative(result[key]) for key in ("submittedNs", "startedNs", "returnedNs", "keys")):
         raise ValueError("store load timestamps and key count must be natural numbers")
-    return {key: result[key] for key in ("clock", "submittedNs", "startedNs", "returnedNs", "keys")}
+    load = {key: result[key] for key in ("clock", "submittedNs", "startedNs", "returnedNs", "keys")}
+    if "loadedSlots" in result:
+        if request.get("loadedSlots") != result["loadedSlots"]:
+            raise ValueError("the store return does not match the submitted destination")
+        load["loadedSlots"] = result["loadedSlots"]
+        forwards = [row for row in records if row["phase"] == "first_forward"]
+        if len(forwards) == 1:
+            forward, = forwards
+            identity = ("pid", "clock", "submittedNs", "loadedSlots")
+            if any(forward[key] != result[key] for key in identity):
+                raise ValueError("the first forward does not match the store load process and reservation")
+            load["firstForward"] = {key: forward[key] for key in ("installedSlots", "hostIssueNs",
+                                                                  "mode", "scheduledTokens")}
+    return load
 
 
 def capture_join(groups, logs, report_logs=()):

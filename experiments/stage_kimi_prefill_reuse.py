@@ -5,7 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from .stage_kimi_first_decode import REQUEST, REVISION, SCHEDULER, SOURCE
+from .stage_kimi_first_decode import MODEL_RUNNER, REQUEST, REVISION, SCHEDULER, SOURCE
 from . import stage_kimi_mooncake_provenance as mooncake
 from .vllm_nixl_receive_probe import patch_source
 
@@ -15,10 +15,15 @@ REQUEST_QUEUE = "vllm/v1/core/sched/request_queue.py"
 REQUEST_QUEUE_SHA256 = "db8d25daf9580d581f18c6b631a6576dfaa7d1474398cd8dc4db1d29745c214d"
 CONNECTOR_OUTPUT = "vllm/distributed/kv_transfer/kv_connector/utils.py"
 CONNECTOR_OUTPUT_SHA256 = "5a434875f17f9035771ad29f6b26569458fb81bfd41a6ea05f81e1e090164002"
+BLOCK_POOL = "vllm/v1/core/block_pool.py"
+BLOCK_POOL_SHA256 = "30d66bd2ee5c79974e17e883aeaddb19fdc66137d7deddd68211b9ef782ab8f1"
+KV_CACHE_MANAGER = "vllm/v1/core/kv_cache_manager.py"
+KV_CACHE_MANAGER_SHA256 = "fd237b8fb838dbda01ce76b6a1efb2428c43892b95cea73812ea685c4eed77f7"
 
 
-def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False, causal_store_clocks=False):
-    store_load_timing = store_load_timing or causal_store_clocks
+def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False, causal_store_clocks=False,
+          destination=False):
+    store_load_timing = store_load_timing or causal_store_clocks or destination
     stage_timing = stage_timing or queue_gates or store_load_timing
     probe = Path(__file__).with_name("vllm_prefill_reuse_shadow.py").read_bytes()
     files = {PROBE: probe}
@@ -142,6 +147,44 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
              "                prefill_shadow.store_worker_report(output_index, kv_output)\n"
              "            kv_outputs.append(kv_output)\n"),
         )
+    if destination:
+        sources.update({BLOCK_POOL: BLOCK_POOL_SHA256, KV_CACHE_MANAGER: KV_CACHE_MANAGER_SHA256,
+                        MODEL_RUNNER: SOURCE[MODEL_RUNNER]})
+        module_import = imports + "from vllm.v1 import dyno_lean_prefill_reuse_shadow as prefill_shadow\n"
+        zero_ref = "            if block.ref_cnt == 0:\n"
+        release = "                if prefill_shadow.CAPTURE_DESTINATION:\n                    prefill_shadow.allocation_released(self, block)\n"
+        edits[BLOCK_POOL] = ((imports, module_import),
+                             (zero_ref + "                released.append(block)",
+                              zero_ref + release + "                released.append(block)"),
+                             (zero_ref + "                if block.block_hash is None or not self.enable_caching or evict_first:",
+                              zero_ref + release + "                if block.block_hash is None or not self.enable_caching or evict_first:"))
+        reserved_anchor = "                    num_async_kv_loads += 1\n"
+        schedule_anchor = "                dyno_lean_prefill_reuse_shadow.scheduled(request)\n"
+        edits[SCHEDULER] += (
+            (reserved_anchor, "                    if dyno_lean_prefill_reuse_shadow.CAPTURE_DESTINATION:\n"
+             "                        dyno_lean_prefill_reuse_shadow.allocation_reserved(self, request)\n"
+             + reserved_anchor),
+            (schedule_anchor, "                if dyno_lean_prefill_reuse_shadow.CAPTURE_DESTINATION:\n"
+             "                    dyno_lean_prefill_reuse_shadow.allocation_scheduled(self, request)\n"
+             + schedule_anchor),
+        )
+        runner_blocks = "            self.block_tables.append_block_ids(req_index, block_ids, overwrite=True)\n"
+        edits[MODEL_RUNNER] = (
+            (imports, module_import),
+            (runner_blocks, runner_blocks + "            if prefill_shadow.CAPTURE_DESTINATION:\n"
+             "                prefill_shadow.store_blocks_installed(self, req_id, block_ids)\n"),
+        )
+        for indent, mode, call in (
+            (12, "full", "model_output = self.cudagraph_manager.run_fullgraph(batch_desc)\n"),
+            (20, "ubatch", "model_output = self.ubatch_runner.run(\n"),
+            (20, "piecewise", "model_output = self.cudagraph_manager.run_pw_graph(\n"),
+            (20, "eager", "model_output = self.model(**model_inputs)\n"),
+        ):
+            spaces = " " * indent
+            edits[MODEL_RUNNER] += ((spaces + call,
+                spaces + "if prefill_shadow.CAPTURE_DESTINATION and not dummy_run:\n"
+                + spaces + f"    prefill_shadow.store_first_forward(self, input_batch, scheduler_output, {mode!r})\n"
+                + spaces + call),)
     for name, digest in sources.items():
         raw = (source / name).read_bytes()
         if sha256(raw).hexdigest() != digest:
@@ -163,6 +206,8 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         manifest["storeLoadTiming"] = True
     if causal_store_clocks:
         manifest["causalStoreClocks"] = True
+    if destination:
+        manifest["destination"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
@@ -175,8 +220,10 @@ def main():
     parser.add_argument("--queue-gates", action="store_true", help="include the optional prefill pending gate observer")
     parser.add_argument("--store-load-timing", action="store_true", help="include rank-local store load timing")
     parser.add_argument("--causal-store-clocks", action="store_true", help="include per-worker receive reports in the scheduler process")
+    parser.add_argument("--destination", action="store_true", help="include allocator and model input table observations")
     args = parser.parse_args()
-    stage(args.source, args.output, args.stage_timing, args.queue_gates, args.store_load_timing, args.causal_store_clocks)
+    stage(args.source, args.output, args.stage_timing, args.queue_gates, args.store_load_timing,
+          args.causal_store_clocks, args.destination)
 
 
 if __name__ == "__main__":

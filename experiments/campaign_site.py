@@ -2096,6 +2096,16 @@ def snapshot(state: Path) -> dict:
                                 "status": (f"{bounds['offers']} offers bounded in the scheduler clock · "
                                            "missing or contradictory rank evidence gets no interval"),
                                 **recorded_receipt(cross_clock_receipt)})
+    destination_receipt = "kimi-store-destination-fixture.json"
+    destination = read(campaign_dashboard.RESULTS / destination_receipt)
+    destination_verdict = destination.get("leanVerdict", {})
+    if destination_verdict.get("reason") == "prefill_stage_timing_checked" and destination.get("matchedNativeOutcomes"):
+        matches = destination_verdict["details"]["timingByReuse"]["cacheHit"]["storeDestination"]
+        hardware_checks.append({"title": "Kimi loaded blocks at first host forward", "state": "CHECKED",
+                                "collection": "Pinned allocator and model-runner excerpts with scripted workers",
+                                "status": (f"{matches['allRanksMatchedFirstHostForward']} of {matches['offers']} cases "
+                                           "matched through host dispatch · recycled block IDs withheld"),
+                                **recorded_receipt(destination_receipt)})
     store_ceiling_receipt = "kimi-mooncake-stage-ceiling.json"
     store_ceiling = read(campaign_dashboard.RESULTS / store_ceiling_receipt)
     windows = store_ceiling.get("windows", [])

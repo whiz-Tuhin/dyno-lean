@@ -1,5 +1,6 @@
 """Read the scheduler's actual per-request cache statistics on the prefill role."""
 
+from collections import OrderedDict
 from functools import cache
 from hashlib import sha256
 import json
@@ -7,7 +8,9 @@ import logging
 import os
 from pathlib import Path
 from socket import gethostname
+from threading import Lock
 from time import monotonic_ns
+from uuid import uuid4
 
 
 SCOPE = os.environ.get("DYNO_LEAN_PREFILL_REUSE_SCOPE")
@@ -15,6 +18,7 @@ CAPTURE_STORE = bool(SCOPE) and os.environ.get("DYNO_LEAN_MOONCAKE_PROVENANCE") 
 CAPTURE_TIMING = bool(SCOPE) and os.environ.get("DYNO_LEAN_PREFILL_STAGE_TIMING") == "1"
 CAPTURE_QUEUE_GATES = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_QUEUE_GATES") == "1"
 CAPTURE_STORE_LOADS = CAPTURE_TIMING and os.environ.get("DYNO_LEAN_PREFILL_STORE_LOAD_TIMING") == "1"
+CAPTURE_DESTINATION = CAPTURE_STORE_LOADS and os.environ.get("DYNO_LEAN_PREFILL_DESTINATION") == "1"
 MARKER = "DYNO_LEAN_PREFILL_NATIVE "
 STORE_LOAD_MARKER = "DYNO_LEAN_PREFILL_STORE_LOAD "
 STORE_REPORT_MARKER = "DYNO_LEAN_PREFILL_STORE_REPORT "
@@ -23,6 +27,9 @@ LOOKUP_EXTENSION = b"dyno-lean-lookup-provenance-v1"
 REPLY_MAGIC = b"\x00DLP\x01"
 OUTCOMES = ("unavailable", "checked_miss", "checked_hit", "lease_lost")
 MAX_TIMING_SPANS = 64
+_forward_lock = Lock()
+_pending_forwards = OrderedDict()
+_FORWARD_CAPACITY = 4096
 
 
 @cache
@@ -41,6 +48,11 @@ def store_load_submitted(meta, worker, load_spec):
               "ppRank": worker.pp_rank, "pcpRank": worker.pcp_rank, "tpRank": worker.tp_rank,
               "pid": os.getpid(), "clock": clock_domain(), "submittedNs": monotonic_ns(),
               "sameStep": bool(getattr(load_spec, "k31_same_step", False))}
+    if CAPTURE_DESTINATION and not record["sameStep"]:
+        record["loadedSlots"] = slots_digest(meta.block_ids)
+        record["counts"] = [len(group) for group in meta.block_ids]
+        with _forward_lock:
+            _pending_forwards.pop(meta.req_id, None)
     meta.dyno_lean_store_load = record
     LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps({**record, "phase": "submitted"}, separators=(",", ":")))
 
@@ -53,6 +65,15 @@ def store_load_started(meta):
 def store_load_returned(meta, key_count):
     if capture := getattr(meta, "dyno_lean_store_load", None):
         row = {**capture, "phase": "returned", "returnedNs": monotonic_ns(), "keys": key_count}
+        if "loadedSlots" in capture:
+            if capture["loadedSlots"] == slots_digest(meta.block_ids):
+                with _forward_lock:
+                    _pending_forwards[meta.req_id] = dict(capture)
+                    _pending_forwards.move_to_end(meta.req_id)
+                    if len(_pending_forwards) > _FORWARD_CAPACITY:
+                        _pending_forwards.popitem(last=False)
+            else:
+                row.pop("loadedSlots")
         LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps(row, separators=(",", ":")))
 
 
@@ -65,6 +86,98 @@ def store_worker_report(output_index, result):
     for attempt in sorted(result.finished_recving):
         payload = {**row, "attemptId": attempt, "failed": attempt in failed}
         LOGGER.info("%s%s", STORE_REPORT_MARKER, json.dumps(payload, separators=(",", ":")))
+
+
+def slots_digest(groups):
+    return sha256(json.dumps(groups, separators=(",", ":")).encode()).hexdigest()
+
+
+def allocation_released(pool, block):
+    epochs = getattr(pool, "dyno_lean_release_epochs", None)
+    if epochs is None:
+        epochs = pool.dyno_lean_release_epochs = {}
+    epochs[block.block_id] = epochs.get(block.block_id, 0) + 1
+
+
+def allocation_snapshot(scheduler, request, counts=None):
+    indices = scheduler.kv_cache_config.prefix_cacheable_group_ids
+    blocks = scheduler.kv_cache_manager.get_blocks(request.request_id).blocks
+    groups = [blocks[index] for index in indices]
+    if counts is not None:
+        if len(groups) != len(counts) or any(len(group) < count for group, count in zip(groups, counts)):
+            return None
+        groups = [group[:count] for group, count in zip(groups, counts)]
+    slots, generations = [], []
+    for group in groups:
+        slots.append([])
+        generations.append([])
+        for block in group:
+            slots[-1].append(block.block_id)
+            if block.is_null:
+                generations[-1].append(None)
+                continue
+            pool = block.pool() if block.pool else None
+            if pool is None or block.ref_cnt <= 0:
+                return None
+            token = getattr(pool, "dyno_lean_pool_token", None)
+            if token is None:
+                token = pool.dyno_lean_pool_token = uuid4().hex
+            epoch = getattr(pool, "dyno_lean_release_epochs", {}).get(block.block_id, 0)
+            generations[-1].append((token, epoch))
+    if not any(any(generation is not None for generation in group) for group in generations):
+        return None
+    return {"counts": [len(group) for group in slots], "slots": slots_digest(slots),
+            "generations": slots_digest(generations)}
+
+
+def allocation_reserved(scheduler, request):
+    if timing := active_timing(request):
+        # A repeated load under the same request ID is ambiguous.
+        if timing.destination_seen:
+            timing.destination = None
+        else:
+            timing.destination_seen = True
+            timing.destination = allocation_snapshot(scheduler, request)
+
+
+def allocation_scheduled(scheduler, request):
+    if (timing := active_timing(request)) and timing.destination is not None:
+        before = timing.destination
+        after = allocation_snapshot(scheduler, request, before["counts"])
+        timing.destination = {"reserved": before, "scheduled": after}
+
+
+def store_blocks_installed(runner, attempt, block_ids):
+    with _forward_lock:
+        capture = _pending_forwards.get(attempt)
+        if capture is None:
+            return
+        groups = [block_ids[group] for group in runner.kv_cache_config.prefix_cacheable_group_ids]
+        counts = capture["counts"]
+        if len(groups) == len(counts) and all(len(group) >= count for group, count in zip(groups, counts)):
+            capture["installedSlots"] = slots_digest([group[:count] for group, count in zip(groups, counts)])
+
+
+def store_first_forward(runner, input_batch, output, mode):
+    marks = []
+    if not _pending_forwards or runner.pcp_manager is not None:
+        return
+    if len(input_batch.req_ids) != len(input_batch.is_prefilling_np) or len(input_batch.req_ids) != len(input_batch.num_scheduled_tokens):
+        return
+    with _forward_lock:
+        for attempt, prefill, tokens in zip(input_batch.req_ids, input_batch.is_prefilling_np,
+                                            input_batch.num_scheduled_tokens, strict=True):
+            capture = _pending_forwards.get(attempt)
+            if not capture or "installedSlots" not in capture:
+                continue
+            _pending_forwards.pop(attempt)
+            if bool(prefill) and tokens > 0 and output.num_scheduled_tokens.get(attempt, 0) > 0:
+                marks.append({**capture, "phase": "first_forward", "mode": mode, "scheduledTokens": int(tokens)})
+    if marks:
+        host_issue = monotonic_ns()
+        for mark in marks:
+            row = {**mark, "hostIssueNs": host_issue}
+            LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps(row, separators=(",", ":")))
 
 
 class PrefillTiming:
@@ -80,6 +193,8 @@ class PrefillTiming:
         self.incomplete = None
         self.spans = []
         self.first_pending_gates = {}
+        self.destination_seen = False
+        self.destination = None
 
     def add_span(self, kind, start_ns):
         if len(self.spans) == MAX_TIMING_SPANS:
@@ -103,6 +218,8 @@ class PrefillTiming:
             timing["pendingGates"] = list(self.first_pending_gates.values())
         if CAPTURE_STORE_LOADS:
             timing["schedulerClock"] = clock_domain()
+        if self.destination is not None and "scheduled" in self.destination:
+            timing["destination"] = self.destination
         return {"timing": timing}
 
 
