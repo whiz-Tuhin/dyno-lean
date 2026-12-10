@@ -1,0 +1,95 @@
+{
+  "discoveryWindowSeconds": [
+    0,
+    20
+  ],
+  "heldOutWindowSeconds": [
+    20,
+    120
+  ],
+  "kind": "kimi-store-rank-holdout",
+  "leanVerdict": {
+    "details": {
+      "scenarios": [
+        {
+          "capMs": 5000,
+          "discoveryAllRankCrossings": 5,
+          "discoveryBaselineP90Ms": 71633,
+          "discoveryCrossingsNeeded": 11,
+          "discoveryOffers": 1453,
+          "discoverySelectedCrossings": null,
+          "discoverySelectedP90Ms": null,
+          "discoveryTargetMs": 64469,
+          "heldOutAllRankCrossings": 51,
+          "heldOutBaselineP90Ms": 75976,
+          "heldOutBestSameCountCrossings": null,
+          "heldOutCrossingsNeeded": 89,
+          "heldOutMinimumRanksWithHindsight": null,
+          "heldOutOffers": 2323,
+          "heldOutSelectedCrossings": null,
+          "heldOutSelectedP90Ms": null,
+          "heldOutTargetMs": 68378,
+          "selectedRanks": null
+        },
+        {
+          "capMs": 8940,
+          "discoveryAllRankCrossings": 11,
+          "discoveryBaselineP90Ms": 71633,
+          "discoveryCrossingsNeeded": 11,
+          "discoveryOffers": 1453,
+          "discoverySelectedCrossings": 11,
+          "discoverySelectedP90Ms": 64469,
+          "discoveryTargetMs": 64469,
+          "heldOutAllRankCrossings": 74,
+          "heldOutBaselineP90Ms": 75976,
+          "heldOutBestSameCountCrossings": 43,
+          "heldOutCrossingsNeeded": 89,
+          "heldOutMinimumRanksWithHindsight": null,
+          "heldOutOffers": 2323,
+          "heldOutSelectedCrossings": 1,
+          "heldOutSelectedP90Ms": 75976,
+          "heldOutTargetMs": 68378,
+          "selectedRanks": [
+            8,
+            24
+          ]
+        },
+        {
+          "capMs": null,
+          "discoveryAllRankCrossings": 68,
+          "discoveryBaselineP90Ms": 71633,
+          "discoveryCrossingsNeeded": 11,
+          "discoveryOffers": 1453,
+          "discoverySelectedCrossings": 13,
+          "discoverySelectedP90Ms": 62087,
+          "discoveryTargetMs": 64469,
+          "heldOutAllRankCrossings": 228,
+          "heldOutBaselineP90Ms": 75976,
+          "heldOutBestSameCountCrossings": 25,
+          "heldOutCrossingsNeeded": 89,
+          "heldOutMinimumRanksWithHindsight": 4,
+          "heldOutOffers": 2323,
+          "heldOutSelectedCrossings": 5,
+          "heldOutSelectedP90Ms": 75418,
+          "heldOutTargetMs": 68378,
+          "selectedRanks": [
+            2
+          ]
+        }
+      ]
+    },
+    "reason": "kimi_store_rank_holdout_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "negativeControls": {
+    "duplicate_offer": "invalid_kimi_store_rank_holdout",
+    "pre_schedule_wait_exceeds_observed": "invalid_kimi_store_rank_holdout",
+    "rank_outside_archive": "invalid_kimi_store_rank_holdout"
+  },
+  "schemaVersion": 1,
+  "scope": "Archived GB300 Kimi prefill. Rank selection uses only 0\u201320 s. The next 100 s retain those ranks. Credits are capped pre-schedule waits for store-reuse requests at fixed placement.",
+  "sourceSha256": "dab310c29cfbdb85056b10a9e4755a3a5a14d5b159b09c48e5436f55fbadfbcc",
+  "targetReductionPct": 10
+}

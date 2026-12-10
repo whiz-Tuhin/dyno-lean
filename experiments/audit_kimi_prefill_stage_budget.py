@@ -28,7 +28,7 @@ def observed_rows(raw, start_ms=BURST_START_MS, end_ms=BURST_END_MS):
             raise ValueError("the Kimi trace contains invalid prefill stage ordering")
         if min(local, external, uncached) < 0 or prompt <= 0 or local + external + uncached != prompt:
             raise ValueError("the Kimi trace does not partition prompt tokens into cache tiers")
-        rows.append({"id": str(index), "arrivalMs": arrival, "prefillMs": finished - arrival,
+        rows.append({"id": str(index), "recordedRank": int(row["dp"]), "arrivalMs": arrival, "prefillMs": finished - arrival,
                      "beforeFirstSchedule": scheduled - arrival, "afterFirstSchedule": finished - scheduled,
                      "cold": uncached == prompt, "storeReuse": external > 0})
     return rows

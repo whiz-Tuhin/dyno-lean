@@ -133,6 +133,12 @@ A related historical configuration measured roughly **2.7 s p90** from the async
 
 Lean independently recomputes the percentile and crossing count at each cap and at the smallest successful cap and its preceding millisecond. A loaded capture can replace these uniform credits with each request's measured queue and lookup intervals. If the same request-level ceiling still misses, measure changes that alter batch admission or relieve rank pressure across multiple requests before spending a full serving pair on store transfer time alone.
 
+#### Does a rank chosen in the burst help after it?
+
+Freeze the smallest set of ranks that reaches the 10% target in **0–20 s**. Test those ranks on the **20–120 s** arrivals. With the discovery ceiling of **8.940 s** per store-reuse offer, ranks **8 and 24** account for all **11** required discovery crossings. The same ranks contribute **1 of 89** in the held-out window and leave p90 at **75.976 s**. At that cap even all 32 ranks achieve only **74 of 89**. This rules out reselecting a few ranks as a way to reach the held-out target under the same ceiling. [Lean-checked rank holdout](results/kimi-store-rank-holdout.json)
+
+Giving every selected store hit its full pre-schedule wait, a still more generous ceiling, selects rank **2** for the burst. It yields **13 of 11** crossings there and **5 of 89** in the held-out window. The best single held-out rank with hindsight contributes **25**, and even with hindsight at least **four** ranks are needed under this ceiling. Lean recomputed the rank choices and the percentiles over all **1,453** discovery and **2,323** held-out offers. The export provides rank, arrival, first schedule, completion and token counts by cache tier. Exact per-attempt store completion and GPU eligibility still require the native logs. Use the first window to test the exposed-wait estimate and keep the second window for confirmation under the original placement. [Reproduction](audit_kimi_store_rank_holdout.py) · [Native capture contract](#measure-before-first-scheduling)
+
 ```sh
 python3 -B -m experiments.audit_kimi_mooncake_stage_ceiling /path/to/ht1_burst_prefill.csv /tmp/kimi-mooncake-ceiling.json
 ```

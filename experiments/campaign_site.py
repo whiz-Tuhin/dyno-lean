@@ -2080,6 +2080,16 @@ def snapshot(state: Path) -> dict:
                                            f"{misses}/{len(windows)} archived windows"),
                                 "state": "CHECKED", "collection": "Original ranks and all other observed time held fixed",
                                 **recorded_receipt(store_ceiling_receipt)})
+    store_rank_name = "kimi-store-rank-holdout.json"
+    store_rank = read(campaign_dashboard.RESULTS / store_rank_name).get("leanVerdict", {})
+    if store_rank.get("status") == "accepted":
+        capped = next(cell for cell in store_rank["details"]["scenarios"] if cell["capMs"] == 8940)
+        hardware_checks.append({"title": "Kimi rank selection on held-out arrivals", "state": "CHECKED",
+                                "collection": "Checked archive replay · fixed placement and per-request savings ceiling",
+                                "status": (f"Two ranks reach the burst target · same ranks cross "
+                                           f"{capped['heldOutSelectedCrossings']} of {capped['heldOutCrossingsNeeded']} "
+                                           f"held out · all ranks cross {capped['heldOutAllRankCrossings']}"),
+                                **recorded_receipt(store_rank_name)})
     lookup_timing_receipt = "kimi-k31-mooncake-timing-fixture.json"
     lookup_timing = read(campaign_dashboard.RESULTS / lookup_timing_receipt)
     lookup_verdict = lookup_timing.get("leanVerdict", {})

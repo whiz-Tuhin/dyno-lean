@@ -211,4 +211,74 @@ def checkSpill (offers : List Offer) (windows : List Window) (ranks rate floorMs
         ("recordedPlacement", toJson (windows.map (replayWindow stock.toList ranks))),
         ("spillPlacement", toJson (windows.map (replayWindow candidate ranks)))]
 
+structure StoreRankOffer where
+  offerId : Nat
+  arrivalMs : Nat
+  rank : Nat
+  beforeFirstScheduleMs : Nat
+  prefillMs : Nat
+  storeReuse : Bool
+  deriving FromJson
+
+private def storeRankP90 (values : List Nat) : Nat :=
+  values.mergeSort[(90 * values.length + 99) / 100 - 1]?.getD 0
+
+private def StoreRankOffer.credit (offer : StoreRankOffer) (cap : Option Nat) : Nat :=
+  if offer.storeReuse then min offer.beforeFirstScheduleMs (cap.getD offer.beforeFirstScheduleMs) else 0
+
+private def storeCrossingsByRank (offers : List StoreRankOffer) (cap : Option Nat) (target : Nat) : Array Nat :=
+  offers.foldl (fun counts offer =>
+    if target < offer.prefillMs && offer.prefillMs - offer.credit cap ≤ target then counts.modify offer.rank (· + 1)
+    else counts) (Array.replicate 32 0)
+
+private def storeRankOrdering (counts : Array Nat) : List (Nat × Nat) :=
+  counts.toList.zipIdx |>.mergeSort fun (countA, rankA) (countB, rankB) =>
+    countA > countB || (countA == countB && rankA ≤ rankB)
+
+private def minimumPrefix (ordered : List (Nat × Nat)) (needed : Nat) : Option (List Nat) :=
+  if needed == 0 then some [] else
+  match ordered with
+  | [] => none
+  | (count, rank) :: rest => (minimumPrefix rest (needed - count)).map (rank :: ·)
+
+private def storeRankScreen (discovery heldOut : List StoreRankOffer) (cap : Option Nat) : Json :=
+  let discoveryP90 := storeRankP90 (discovery.map (·.prefillMs))
+  let heldOutP90 := storeRankP90 (heldOut.map (·.prefillMs))
+  let discoveryTarget := discoveryP90 * 90 / 100
+  let heldOutTarget := heldOutP90 * 90 / 100
+  let needed (offers : List StoreRankOffer) (target : Nat) :=
+    (90 * offers.length + 99) / 100 - offers.countP (·.prefillMs ≤ target)
+  let discoveryNeeded := needed discovery discoveryTarget
+  let heldOutNeeded := needed heldOut heldOutTarget
+  let discoveryCounts := storeCrossingsByRank discovery cap discoveryTarget
+  let heldOutCounts := storeCrossingsByRank heldOut cap heldOutTarget
+  let heldOutOrder := storeRankOrdering heldOutCounts
+  let selected := minimumPrefix (storeRankOrdering discoveryCounts) discoveryNeeded
+  let selectedCrossings (counts : Array Nat) := selected.map fun ranks =>
+    (ranks.map (fun rank => counts[rank]?.getD 0)).sum
+  let replay (offers : List StoreRankOffer) := selected.map fun ranks =>
+    storeRankP90 (offers.map fun offer => offer.prefillMs - if ranks.contains offer.rank then offer.credit cap else 0)
+  Json.mkObj [
+    ("capMs", toJson cap), ("discoveryOffers", toJson discovery.length), ("heldOutOffers", toJson heldOut.length),
+    ("discoveryBaselineP90Ms", toJson discoveryP90), ("heldOutBaselineP90Ms", toJson heldOutP90),
+    ("discoveryTargetMs", toJson discoveryTarget), ("heldOutTargetMs", toJson heldOutTarget),
+    ("discoveryCrossingsNeeded", toJson discoveryNeeded), ("heldOutCrossingsNeeded", toJson heldOutNeeded),
+    ("discoveryAllRankCrossings", toJson discoveryCounts.toList.sum),
+    ("heldOutAllRankCrossings", toJson heldOutCounts.toList.sum), ("selectedRanks", toJson selected),
+    ("discoverySelectedCrossings", toJson (selectedCrossings discoveryCounts)),
+    ("heldOutSelectedCrossings", toJson (selectedCrossings heldOutCounts)),
+    ("heldOutBestSameCountCrossings", toJson (selected.map fun ranks =>
+      ((heldOutOrder.take ranks.length).map (·.1)).sum)),
+    ("heldOutMinimumRanksWithHindsight", toJson ((minimumPrefix heldOutOrder heldOutNeeded).map List.length)),
+    ("discoverySelectedP90Ms", toJson (replay discovery)), ("heldOutSelectedP90Ms", toJson (replay heldOut))]
+
+def storeRankHoldout (offers : List StoreRankOffer) (caps : List (Option Nat)) : Option (List Json) :=
+  let discovery := offers.filter (·.arrivalMs < 20000)
+  let heldOut := offers.filter (·.arrivalMs ≥ 20000)
+  if discovery.isEmpty || heldOut.isEmpty || caps.isEmpty || !caps.Nodup || caps.contains (some 0) ||
+      (Std.HashSet.ofList (offers.map (·.offerId))).size != offers.length ||
+      !offers.all (fun row => row.rank < 32 && row.arrivalMs < 120000 &&
+        0 < row.prefillMs && row.beforeFirstScheduleMs ≤ row.prefillMs) then none
+  else some (caps.map (storeRankScreen discovery heldOut))
+
 end DynamoVerification.ColdPrefillReplay
