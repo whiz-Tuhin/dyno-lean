@@ -97,7 +97,9 @@ if FIRST_TOKEN:
 
 if os.environ.get("DYNO_LEAN_GLM_PREFILL_TRACE") == "1" or FIRST_TOKEN or OVERLAP_MODE is not None:
     # The TRT-LLM MPI launcher can forward role environment as literals. Compute the scope inside the worker.
-    prefix = os.environ.get("DYNO_LEAN_GLM_TRACE_SCOPE", "glm-c640")
+    # A spawned worker can inherit its parent's already qualified scope.
+    prefix = os.environ.setdefault("DYNO_LEAN_GLM_TRACE_BASE_SCOPE",
+                                   os.environ.get("DYNO_LEAN_GLM_TRACE_SCOPE", "glm-c640"))
     job = os.environ.get("SLURM_JOB_ID", "local")
     os.environ["DYNO_LEAN_GLM_TRACE_SCOPE"] = f"{prefix}/{job}/{socket.gethostname()}"
     sys.meta_path.insert(0, Overlay())

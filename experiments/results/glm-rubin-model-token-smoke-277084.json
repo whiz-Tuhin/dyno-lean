@@ -1,0 +1,99 @@
+{
+  "arms": {
+    "diagnostic": {
+      "bodySha256": "add974cda7bc3f4527ba6f578d6fd269d11dc3054fe713ed163619baed722f61",
+      "requestId": "glm-smoke-277084-diagnostic",
+      "responseSha256": "32739ee2fa42a9b42580fae0241db257deacd53fc960c8e8c7bb1503ad457e81",
+      "sseFrames": 9,
+      "traceIdSent": "0d5ddb1d90dc830046ffad3a95a0a193"
+    },
+    "stock-after": {
+      "bodySha256": "ec8ed918bc76b1a1d26ca376b8b86ae69aa8ac514db41ec19961892b1701ace7",
+      "requestId": "glm-smoke-277084-stock-after",
+      "responseSha256": "e8f7288fe456499751738113b6e8b5d4bd67b83af7acc17226ec4da6503ac265",
+      "sseFrames": 9,
+      "traceIdSent": "157b41418f13439a2dc1993582e9e2fb"
+    },
+    "stock-before": {
+      "bodySha256": "ec8ed918bc76b1a1d26ca376b8b86ae69aa8ac514db41ec19961892b1701ace7",
+      "requestId": "glm-smoke-277084-stock-before",
+      "responseSha256": "98d004740a09e5d73cd416f06e847c85270a7f4ae7630e0fb286b305b336c049",
+      "sseFrames": 9,
+      "traceIdSent": "97ec4faf685b1489de34b9275e28cc28"
+    },
+    "warmup": {
+      "bodySha256": "ec8ed918bc76b1a1d26ca376b8b86ae69aa8ac514db41ec19961892b1701ace7",
+      "requestId": "glm-smoke-277084-warmup",
+      "responseSha256": "84522f48129479b700e47a872c949a3abac27e27ef1b4465ea5ec3ac85343138",
+      "sseFrames": 9,
+      "traceIdSent": "46a0f0530be4322fb939849532074f31"
+    }
+  },
+  "clientFirstContentTokenIds": [
+    785
+  ],
+  "diagnosticProjectionMatched": true,
+  "firstWirePositionVerified": true,
+  "kind": "glm-rubin-model-token-smoke",
+  "measurementScope": "One Rubin node, native GLM-5.3, separate prefill/decode roles, and a bounded diagnostic request",
+  "nativeFirstTokenProvenance": {
+    "duplicatedLocalScopeSuffixes": 4,
+    "hostTrace": {
+      "chainLeanVerdict": {
+        "details": {},
+        "reason": "no_independently_joined_first_token_chain",
+        "reward": null,
+        "schemaVersion": 1,
+        "status": "inconclusive"
+      },
+      "clientOffersWithBoundFirstWireToken": 1,
+      "coverage": {},
+      "engineToRpcByHoldbackAndUpdate": [],
+      "eventCounts": {
+        "firstTokenContextResult": 4,
+        "firstTokenImport": 4
+      },
+      "importToEngineResult": {
+        "requests": 0
+      },
+      "kind": "glm-c640-first-token-host-observations",
+      "measurementScope": "One instrumented host-trace arm. Each interval uses its recorder's local monotonic clock.",
+      "schemaVersion": 1,
+      "slurmJobId": "277084",
+      "status": "inconclusive"
+    },
+    "observedSpans": {
+      "engine.generate": 8,
+      "handle_payload": 8,
+      "http-request": 4,
+      "request.dispatch": 8,
+      "request.lifecycle": 4,
+      "request.preprocessing": 4,
+      "response.streaming": 4,
+      "response.streaming.decode": 4,
+      "response.streaming.prefill": 4,
+      "router.route_request": 8,
+      "worker.admission": 8,
+      "worker.operation.decode": 4,
+      "worker.operation.prefill": 4
+    },
+    "reason": "no_independently_joined_first_token_chain",
+    "status": "inconclusive"
+  },
+  "schemaVersion": 1,
+  "slurmJobId": "277084",
+  "status": "model_smoke_checked",
+  "stockFramesRepeated": true,
+  "traceArtifacts": {
+    "first-token-events.log": "fd3c400475addc8eba6e47ac107f0d94edecac5c4ca28fe3935b885d9b1c4231",
+    "native-spans.jsonl": "c70867ab9a25cbb53232ee869a2705e59be6a661f8ff903b9ef384faa92223e8"
+  },
+  "image": "nvcr.io/nvidia/tensorrt-llm/release:glm5.3-1.4.0rc5.dev202612011737@sha256:fb77e228e154560a4d4c6b524585a00c9cb34c055f9bd357e483675ec4706ca4",
+  "inputManifestSha256": "25429bb92a13f5b62ddc40fe2dd71233cb1eb157c3efba0e739d43550f9198d6",
+  "slurmState": "COMPLETED",
+  "slurmExitCode": "0:0",
+  "account": "coreai_mlperf_inference",
+  "partition": "backfill",
+  "node": "rhea0052",
+  "elapsed": "00:06:22"
+}

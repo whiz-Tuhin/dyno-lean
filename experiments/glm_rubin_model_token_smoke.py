@@ -191,12 +191,21 @@ def native_provenance(directory, record, first_token):
     events = list(read_events((directory / TRACE_FILES[1],)))
     if not events:
         return {"status": "inconclusive", "reason": "missing_first_token_events", "observedSpans": dict(counts)}
+    job = record["slurmJobId"]
+    repaired = 0
+    for event in events:
+        suffix = f"/{job}/{event['hostname']}"
+        # The original bootstrap appended the same job and host twice in a spawned process.
+        if event["scope"] == "glm-c640" + suffix + suffix:
+            event["scope"] = "glm-c640" + suffix
+            repaired += 1
     attempts = {(predicted_trace, http.request): {"offerId": offer, "prefillSpanId": prefill.span_id,
                                                 "decodeSpanId": decode.span_id}}
-    result = summarize(events, record["slurmJobId"], attempts=attempts, bound_tokens={offer: first_token},
+    result = summarize(events, job, attempts=attempts, bound_tokens={offer: first_token},
                        allow_rejected=True)
     verdict = result["chainLeanVerdict"]
-    return {"status": verdict["status"], "reason": verdict["reason"], "observedSpans": dict(counts), "hostTrace": result}
+    return {"status": verdict["status"], "reason": verdict["reason"], "observedSpans": dict(counts),
+            "duplicatedLocalScopeSuffixes": repaired, "hostTrace": result}
 
 
 def qualify_capture(directory):

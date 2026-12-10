@@ -62,6 +62,7 @@ class ModelProvenanceTest(unittest.TestCase):
                   event("Import", 2, "decode", 2, 7, "native"),
                   event("EngineResult", 3, "decode", 2, 8, "session"),
                   event("RpcYield", 4, "decode", 2, 10, "session")]
+        events[3]["scope"] += f"/{job}/node"
         with TemporaryDirectory() as scratch:
             directory = Path(scratch)
             native_trace, tape = (directory / name for name in TRACE_FILES)
@@ -72,6 +73,7 @@ class ModelProvenanceTest(unittest.TestCase):
                                          for name in TRACE_FILES}}
             verdict = native_provenance(directory, record, 8)
             self.assertEqual(verdict["status"], "accepted")
+            self.assertEqual(verdict["duplicatedLocalScopeSuffixes"], 1)
             self.assertEqual(verdict["hostTrace"]["chainLeanVerdict"]["details"]["joinedOffers"], 1)
             self.assertEqual(native_provenance(directory, record, 9)["status"], "rejected")
 
