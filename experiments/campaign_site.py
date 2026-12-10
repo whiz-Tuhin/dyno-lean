@@ -1548,10 +1548,13 @@ def snapshot(state: Path) -> dict:
     recipe = read(campaign_dashboard.RESULTS / loaded_packet)
     if recipe.get("status") == "recipe_schema_checked":
         plan = recipe["allocation"]
+        recorder = recipe.get("firstTokenRecorder", {})
+        recorder_status = (f" · {recorder['eventsPerProcess']:,} host events per process"
+                           if recorder.get("truncatedTraceRejected") else "")
         hardware_checks.append({"title": "GB300 GLM first-token trace recipe", "state": "CHECKED",
                                 "collection": "Sealed recipe · GPU run pending",
                                 "status": (f"{plan['gpus']} GPUs · concurrency {plan['concurrency']} · "
-                                           "matched sidecars and pinned SRT schema verified"),
+                                           f"matched sidecars and pinned SRT schema verified{recorder_status}"),
                                 **recorded_receipt(loaded_packet)})
     for previous_id, cause in (("276924", "offline model registration"), ("276973", "prefill metrics port collision")):
         if model_smoke and model_smoke["jobId"] == previous_id:

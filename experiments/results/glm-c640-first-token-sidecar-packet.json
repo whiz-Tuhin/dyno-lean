@@ -29,5 +29,15 @@
   "nativeEngineAndModelPreserved": true,
   "tokenIdOptInOnlyOnHostTrace": true,
   "expectedProfiledOffers": 92272,
-  "inputManifestSha256": "dd75d984245534ca739c5ae6514ca8166087deb35f6d57f20fccf93d4ea04cda"
+  "inputManifestSha256": "14e59042d8133a1712214d771fd36cc7fe9f78094328ce3b99dafef09fb7cb68",
+  "firstTokenRecorder": {
+    "eventsPerProcess": 600000,
+    "expectedWarmupOffers": 7085,
+    "fixtureReceiptSha256": "1eaaa19f1acdec5f50d9171cd57338235643c6c94f0505c63e30681a2dd875f6",
+    "nominalDecodeEvents": 496785,
+    "nominalDecodeEventsPerAttempt": 5,
+    "previousEventsPerProcess": 100000,
+    "truncatedTraceRejected": true
+  },
+  "retiredInputManifestSha256": "dd75d984245534ca739c5ae6514ca8166087deb35f6d57f20fccf93d4ea04cda"
 }

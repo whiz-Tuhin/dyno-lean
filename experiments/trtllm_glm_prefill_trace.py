@@ -25,7 +25,9 @@ FIRST_TOKEN_STRIDE = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE", STRI
 if not 1 <= FIRST_TOKEN_STRIDE <= 256:
     raise ValueError("first-token sample stride must be between 1 and 256")
 WORKSPACE_STRIDE = 64
-EVENT_LIMIT = 100_000
+EVENT_LIMIT = int(os.environ.get("DYNO_LEAN_GLM_FIRST_TOKEN_EVENT_LIMIT", "100000")) if FIRST_TOKEN else 100_000
+if not 1 <= EVENT_LIMIT <= 1_000_000:
+    raise ValueError("first-token recorder event limit must be between 1 and 1000000")
 _lock = Lock()
 _pid = None
 _epoch = None

@@ -32,6 +32,7 @@ PHASES = ("stock-before", "host-trace", "gpu-profile", "stock-after")
 CLIENT_BOOTSTRAP = "phase-client-bootstrap"
 PHASE_ENV = "DYNO_LEAN_GLM_PHASE_LOG"
 NATIVE_COMMAND = "bash /infmax-workspace/benchmarks/srt_agentic.sh"
+FIRST_TOKEN_CHAIN_EVENT_LIMIT = 600_000
 
 
 def read_baseline(path):
@@ -60,7 +61,7 @@ def profile_settings(delay, duration, *, observe_reader_events=False):
 
 def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe_transfers=False,
             observe_reader_events=False, phase_relative=False, graph_launch_streams=False, capture_sends=False,
-            capture_first_token=False, capture_first_content=False, capture_first_token_chain=False):
+            capture_first_token=False, capture_first_content=False, capture_first_token_chain=False, matched_sidecars=False):
     by_phase = {phase: deepcopy(common) for phase in PHASES}
     for phase in ("host-trace", "gpu-profile"):
         config = by_phase[phase]
@@ -80,7 +81,13 @@ def recipes(common, mounted_packet, delay, duration, pythonpath_tail, *, observe
             if capture_first_token_chain:
                 env.update(DYNO_LEAN_GLM_PREFILL_TRACE="0", DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE="1")
                 decode_env["DYNO_LEAN_GLM_FIRST_TOKEN_STRIDE"] = "1"
+                for role_env in (env, decode_env):
+                    role_env["DYNO_LEAN_GLM_FIRST_TOKEN_EVENT_LIMIT"] = str(FIRST_TOKEN_CHAIN_EVENT_LIMIT)
     for phase, config in by_phase.items():
+        if matched_sidecars:
+            config.setdefault("container_mounts", {})[str(mounted_packet)] = PROFILE_ROOT
+            arm = "candidate" if phase == "host-trace" else "stock"
+            config["dynamo"]["sidecar_binary"] = f"{PROFILE_ROOT}/sidecars/{arm}"
         phase_clock = phase == "gpu-profile" and phase_relative
         first_content = capture_first_content and phase == "host-trace"
         trace_token_ids = capture_first_token_chain and phase == "host-trace"
@@ -193,7 +200,7 @@ def prepare(args):
                       observe_reader_events=catalog is not None or graph_launch_streams,
                       phase_relative=phase_relative, graph_launch_streams=graph_launch_streams, capture_sends=capture_sends,
                       capture_first_token=capture_first_token, capture_first_content=capture_first_token,
-                      capture_first_token_chain=capture_first_token_chain)
+                      capture_first_token_chain=capture_first_token_chain, matched_sidecars=sidecar_pair is not None)
     args.output.mkdir(parents=True, exist_ok=False)
     if sidecar_pair:
         sidecars = args.output / "sidecars"
@@ -205,10 +212,6 @@ def prepare(args):
         (sidecars / "result.json").write_bytes((sidecar_directory / "result.json").read_bytes())
         if checked_sidecar_pair(sidecars) != sidecar_pair:
             raise ValueError("the ARM64 build receipt or binaries changed during staging")
-        for phase, config in configs.items():
-            config.setdefault("container_mounts", {})[str(args.mounted_packet)] = PROFILE_ROOT
-            arm = "candidate" if phase == "host-trace" else "stock"
-            config["dynamo"]["sidecar_binary"] = f"{PROFILE_ROOT}/sidecars/{arm}"
     stage(args.source, args.output / "overlay", mover=mover, graph_launch_streams=graph_launch_streams,
           first_token=capture_first_token)
     if window is not None:
@@ -259,7 +262,8 @@ if first_content := os.environ.get({FIRST_CONTENT_ENV!r}):
               **({"graphLaunchStreamMarkers": True} if graph_launch_streams else {}),
               **({"firstTokenTracePhase": "host-trace", "firstContentJournal": FIRST_CONTENT_DIR}
                  if capture_first_token else {}),
-              **({"firstTokenChainCapture": {"httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1}}
+              **({"firstTokenChainCapture": {"httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1,
+                                            "eventsPerProcess": FIRST_TOKEN_CHAIN_EVENT_LIMIT}}
                  if capture_first_token_chain else {}),
               **({"firstTokenSidecarPair": sidecar_pair} if sidecar_pair else {}),
               "allocation": {"nodes": 12, "gpus": 48, "concurrency": 640}}

@@ -19,7 +19,9 @@ from .glm_agentx_send_capture import SENDS_DIR
 from .glm_c640_profile_window import check_profile_window
 from .glm_nsys_prefill import attested_symbols
 from .glm_phase_profile_control import seconds_ns
-from .prepare_glm_c640_capture import CLIENT_BOOTSTRAP, PHASES, read_baseline, recipes
+from .prepare_glm_c640_capture import (
+    CLIENT_BOOTSTRAP, FIRST_TOKEN_CHAIN_EVENT_LIMIT, PHASES, checked_sidecar_pair, read_baseline, recipes,
+)
 from .stage_glm_prefill_trace import FIRST_TOKEN_DEPENDENCIES, FIRST_TOKEN_ENV, GRPC
 
 
@@ -109,6 +111,14 @@ def qualify(packet, baseline_path, *, source=None):
     capture_sends = "httpSendJournal" in manifest
     capture_first_token = manifest.get("firstTokenTracePhase") == "host-trace"
     capture_first_content = "firstContentJournal" in manifest
+    chain = manifest.get("firstTokenChainCapture")
+    sidecar_pair = manifest.get("firstTokenSidecarPair")
+    if chain is not None and (not capture_first_token or not capture_first_content or chain != {
+            "httpSendJournal": SENDS_DIR, "completionTokenIds": True, "decodeSamplingStride": 1,
+            "eventsPerProcess": FIRST_TOKEN_CHAIN_EVENT_LIMIT}):
+        raise ValueError("host trace must preserve full token-chain capture and its event budget")
+    if sidecar_pair is not None and (chain is None or checked_sidecar_pair(packet / "sidecars") != sidecar_pair):
+        raise ValueError("matched sidecars differ from the sealed build")
     if has_catalog and not observe_transfers:
         raise ValueError("the reader catalog requires transfer observations")
     if capture_sends and manifest["httpSendJournal"] != SENDS_DIR:
@@ -116,7 +126,7 @@ def qualify(packet, baseline_path, *, source=None):
     if capture_first_content and (not capture_first_token or manifest["firstContentJournal"] != FIRST_CONTENT_DIR or
                                   f"{CLIENT_BOOTSTRAP}/glm_agentx_first_content_capture.py" not in manifest["fileSha256"]):
         raise ValueError("the first-content journal requires its sealed observer and the host first-token trace")
-    if (phase_relative or capture_sends) and not {
+    if (phase_relative or capture_sends or chain is not None) and not {
         f"{CLIENT_BOOTSTRAP}/sitecustomize.py", f"{CLIENT_BOOTSTRAP}/glm_agentx_send_capture.py",
     } <= manifest["fileSha256"].keys():
         raise ValueError("the native client recorder is missing from the packet")
@@ -132,7 +142,8 @@ def qualify(packet, baseline_path, *, source=None):
     expected = recipes(baseline, PurePosixPath(manifest["mountedPacket"]), delay, duration, tail,
                        observe_transfers=observe_transfers, observe_reader_events=has_catalog or graph_streams,
                        phase_relative=phase_relative, graph_launch_streams=graph_streams, capture_sends=capture_sends,
-                       capture_first_token=capture_first_token, capture_first_content=capture_first_content)
+                       capture_first_token=capture_first_token, capture_first_content=capture_first_content,
+                       capture_first_token_chain=chain is not None, matched_sidecars=sidecar_pair is not None)
     if configs != expected:
         raise ValueError("a capture phase changed the measured serving or workload configuration")
     counterexample = deepcopy(configs["gpu-profile"])
@@ -158,6 +169,7 @@ def qualify(packet, baseline_path, *, source=None):
             "matchedServingAndWorkload": True, "acceptedDraftSettingDriftRejected": True,
             **({"phaseOffsetNs": seconds_ns(delay)} if phase_relative else {}),
             **({"httpCaptureArms": list(PHASES)} if capture_sends else {}),
+            **({"firstTokenChainCapture": chain} if chain is not None else {}),
             "profileDurationSecs": duration, "loader": loader_fixture(template, first_token=capture_first_token),
             **window_check, **first_token_check}
 

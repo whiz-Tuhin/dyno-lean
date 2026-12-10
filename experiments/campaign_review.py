@@ -602,6 +602,8 @@ def receipt_summary(path: Path) -> dict:
         summary.update(scope=record["scope"], sidecarPair=record["sidecarPair"], allocation=record["allocation"],
                        archivedSlurmJobId=record["archivedSlurmJobId"], sidecarByPhase=record["sidecarByPhase"],
                        expectedProfiledOffers=record["expectedProfiledOffers"])
+        if recorder := record.get("firstTokenRecorder"):
+            summary["firstTokenRecorder"] = recorder
     if record.get("kind") == "deepseek-affinity-native-tail-qualification":
         summary.update(scope=record["scope"], nativeQueueNs=[r["nativeQueueNs"] for r in record["warmCases"]],
                        coldCases=record["coldCases"], negativeControls=record["negativeControls"],

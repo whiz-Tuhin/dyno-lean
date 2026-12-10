@@ -188,8 +188,22 @@ def tap_fixture(packet, source):
             raise ValueError("the checker accepted a different client token")
         chain = {"chainLeanVerdict": proof, "wrongContextInconclusive": True, "wrongBackendAttemptInconclusive": True,
                  "wrongClientTokenRejected": True}
+    tap.EVENT_LIMIT = tap._rows + 1
+    tap.emit("lastTestObservation")
+    tap.emit("wouldTruncate")
+    tap.emit("stopped")
+    if len(records) != len(events) + 2 or [row["event"] for row in records[-2:]] != ["lastTestObservation", "limit"]:
+        raise ValueError("the native recorder did not stop with a single overflow marker")
+    limited = [{**row, "scope": f"glm-c640/48819/{row['hostname']}"} for row in records[-2:]]
+    try:
+        summarize(events + limited, "48819")
+    except ValueError as error:
+        if "reached a recorder limit" not in str(error):
+            raise
+    else:
+        raise ValueError("the checker accepted a truncated trace")
     return {"stockChunksPreserved": True, "twoTokenStopHoldsFirstChunk": True, "events": names,
             "sameTokenAcrossWireAndDecode": True, "decodeSamplesUseEngineClientId": True,
-            "differentClockRejected": True,
+            "differentClockRejected": True, "truncatedTraceRejected": True,
             "scope": "Pinned Python formatter and real protobuf Struct with stand-in RPC messages and engine outputs",
             **chain}
