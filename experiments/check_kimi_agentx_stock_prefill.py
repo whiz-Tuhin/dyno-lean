@@ -30,7 +30,10 @@ def prefix_forward_rows(logs, registration):
         key = row["scope"], row["dpRank"]
         if type(key[1]) is not int or key not in registration:
             raise ValueError("prefix forward came from outside the registered prefill group")
-        by_attempt[(*key, row["attemptId"])].append({name: row[name] for name in PREFIX_FIELDS})
+        forward = {name: row[name] for name in PREFIX_FIELDS}
+        if "installedStoreSlots" in row:
+            forward["installedStoreSlots"] = row["installedStoreSlots"]
+        by_attempt[(*key, row["attemptId"])].append(forward)
     return {attempt: sorted(ranks, key=lambda rank: rank["tpRank"]) for attempt, ranks in by_attempt.items()}
 
 
@@ -199,6 +202,12 @@ def verify(plan_path, plan_sha, job, journals, profile_path, summary_path, front
         raw_logs = [path.read_bytes() for path in prefix_forward_logs]
         forward_rows = prefix_forward_rows(raw_logs, layout)
         sources["prefixForwardLogSha256"] = [sha256(raw) for raw in raw_logs]
+        if store_capture is None:
+            # The independent leader log has established PP1, TP8 and DP1.
+            # The runner capture admits only PCP1 and verifies rank coordinates.
+            group, = layout
+            ranks = {(0, 0, tp): None for tp in range(8)}
+            store_capture = capture_join({group: ranks}, raw_logs)
     joined, _ = join(complete, b"", native, layout, store_capture,
                      {request: planned[request][0] for request in complete}, prefix_forwards=forward_rows)
     rows = {row["offerId"]: row for row in joined}

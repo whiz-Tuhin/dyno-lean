@@ -151,6 +151,7 @@ structure StageTiming where
   pendingGates : Option (List PendingGateSample)
   schedulerClock : Option String
   destination : Option DestinationObservation
+  destinationAtResult : Option AllocationFingerprint
   completedNs : Option Nat
   deriving FromJson
 
@@ -161,6 +162,8 @@ def StageTiming.valid (timing : StageTiming) : Bool :=
   timing.pendingGates.all (validPendingGates · timing.spans) &&
   timing.schedulerClock.all RouteCalibration.isDigest &&
   timing.destination.all DestinationObservation.valid &&
+  timing.destinationAtResult.all (fun f => f.valid && timing.completedNs.isSome &&
+    timing.destination.any (fun d => f.counts == d.reserved.counts)) &&
   timing.completedNs.all (fun endNs => timing.schedulerClock.isSome && timing.scheduledNs ≤ endNs &&
     timing.enqueuedNs < endNs) &&
   spansValid timing.scheduledNs timing.consideredNs timing.spans
@@ -228,11 +231,14 @@ structure DestinationForward where
 
 structure WorkerStoreLoad where
   index : Nat
+  tpRank : Option Nat
+  pid : Option Nat
   clock : Option String
   submittedNs : Nat
   startedNs : Nat
   returnedNs : Nat
   keys : Nat
+  getBatches : Option Nat
   reportedNs : Option Nat
   causalWitness : Option CausalStoreWitness
   loadedSlots : Option String
@@ -252,6 +258,7 @@ private def StoreTransfers.valid (capture : StoreTransfers) (timing : StageTimin
   capture.loads.all (fun load =>
     load.index < capture.expectedWorkers && load.clock.all RouteCalibration.isDigest &&
     load.submittedNs ≤ load.startedNs && load.startedNs ≤ load.returnedNs &&
+    load.getBatches.all (fun batches => 0 < batches && batches ≤ load.keys) &&
     load.loadedSlots.all RouteCalibration.isDigest &&
     load.firstForward.all (fun f =>
       load.loadedSlots.isSome && RouteCalibration.isDigest f.installedSlots &&
@@ -335,11 +342,13 @@ structure PrefixForwardRank where
   streamStartEnqueuedNs : Nat
   streamStartSeenNs : Nat
   streamEndSeenNs : Nat
+  installedStoreSlots : Option String
   deriving FromJson
 
 private def PrefixForwardRank.valid (rank : PrefixForwardRank) (decision : PrefixReplayDecision) : Bool :=
   rank.tpRank < 8 && rank.dcpRank < 8 && 0 < rank.pid &&
     RouteCalibration.isDigest rank.clock && RouteCalibration.isDigest rank.batchDigest &&
+    rank.installedStoreSlots.all RouteCalibration.isDigest &&
     (rank.mode == "eager" || rank.mode == "piecewise" || rank.mode == "full") &&
     rank.firstScheduledPosition == decision.firstScheduledPosition &&
     rank.scheduledTokens == decision.scheduledTokens && rank.scheduledTokens ≤ rank.batchTokens &&
@@ -376,6 +385,18 @@ private def NativeReuse.destinationForwardMatches (native : NativeReuse) : Bool 
 private def NativeReuse.destinationDeviceMatches (native : NativeReuse) : Bool :=
   native.destinationForwardMatches && native.storeTransfers.any (fun capture =>
     capture.loads.all (fun load => load.firstForward.any (·.device.isSome)))
+
+private def NativeReuse.prefixDestinationMatches (native : NativeReuse) : Bool :=
+  native.prefixReplay.any (fun d => d.remote && !d.loadFailed) &&
+    native.timing.any (fun t => t.destination.any (fun d => t.destinationAtResult == some d.reserved)) &&
+    native.destinationForwardMatches &&
+    native.prefixForward.any (fun ranks => ranks.length == 8 &&
+      native.storeTransfers.any (fun stores => stores.expectedWorkers == 8 &&
+        ranks.all (fun rank => stores.loads.any (fun load => load.tpRank == some rank.tpRank &&
+          load.clock == some rank.clock && load.pid == some rank.pid &&
+          load.loadedSlots.isSome && load.loadedSlots == rank.installedStoreSlots &&
+          load.firstForward.any (fun forward => forward.hostIssueNs == rank.hostIssueNs &&
+            forward.scheduledTokens == rank.scheduledTokens && forward.mode == rank.mode)))))
 
 theorem loadedSlotsAgreeThroughObservedForward (native : NativeReuse) (d : DestinationObservation)
     (capture : StoreTransfers) (admitted : (native.timing.bind (·.destination)) = some d)
@@ -543,7 +564,8 @@ private def Row.readCeiling (row : Row) (anchors : Std.HashMap StoreReference St
   let clock ← timing.schedulerClock
   let wait ← timing.singleRemoteWait
   let transfers ← native.storeTransfers
-  if !native.destinationForwardMatches then none
+  let matched := if native.prefixReplay.isSome then native.prefixDestinationMatches else native.destinationForwardMatches
+  if !matched then none
   else
     let caps ← transfers.loads.mapM fun load => do
       if load.clock == some clock then some (load.returnedNs - load.startedNs)
@@ -748,6 +770,17 @@ private def prefixForwardSummary (natives : List NativeReuse) : List (String × 
       ("allRankFirstBatchPrefixOverlapTokens",
         toJson ((allRanks.filterMap (·.prefixReplay)).map (·.overlapTokens)).sum)])]
 
+private def prefixDestinationSummary (natives : List NativeReuse) : List (String × Json) :=
+  let observed := natives.filter (fun n => n.prefixReplay.any (·.remote) && n.prefixForward.isSome)
+  let matched := observed.filter NativeReuse.prefixDestinationMatches
+  if observed.isEmpty then [] else
+    [("prefixDestination", Json.mkObj [
+      ("observedRemoteAttempts", toJson observed.length),
+      ("sameLeaseAndAllRankSlots", toJson matched.length),
+      ("restoredReplayWindow", toJson (matched.countP (fun n => n.prefixReplay.any (·.windowLoaded)))),
+      ("matchedSplitLoads", toJson (matched.countP (fun n =>
+        n.storeTransfers.any (fun stores => stores.loads.any (fun load => load.getBatches.any (· > 1))))))])]
+
 private def timingSummary (natives : List NativeReuse) : Json :=
   let sample := natives.filterMap (·.timing)
   let stageP90 := fun (duration : StageTiming → Nat) => p90 (sample.map duration)
@@ -797,7 +830,7 @@ def summarize (rows : List Row) (profiling : Option StockProfilingWindow := none
      ("checkedMiss", timingSummary (natives.filter NativeReuse.zeroWithCheckedStoreMiss)),
      ("unconfirmedZero", timingSummary (natives.filter (fun native =>
        native.total == 0 && !native.zeroWithCheckedStoreMiss)))])] ++
-    prefixReplaySummary natives ++ prefixForwardSummary natives ++
+    prefixReplaySummary natives ++ prefixForwardSummary natives ++ prefixDestinationSummary natives ++
     causalDeliverySummary rows ++ deviceStreamEvidence rows ++ stockPrefillScreen rows profiling
 
 end DynamoVerification.PrefillReuseShadow

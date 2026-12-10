@@ -13,6 +13,8 @@ ENGINE_REVISION = "dbbc9e310d9b1bf6f9499bc27136686245acc7c7"
 OBSERVER = "vllm/v1/dyno_lean_prefill_reuse_shadow.py"
 MODEL_RUNNER = "vllm/v1/worker/gpu/model_runner.py"
 FORWARD_EVENTS = "vllm/v1/vllm_ranked_forward_events.py"
+BLOCK_POOL = "vllm/v1/core/block_pool.py"
+KV_CACHE_MANAGER = "vllm/v1/core/kv_cache_manager.py"
 ORIGINALS = frozenset((
     "vllm/v1/request.py",
     "vllm/v1/core/sched/scheduler.py",
@@ -50,23 +52,26 @@ def install(overlay):
     overlay = Path(overlay)
     metadata = json.loads((overlay / "prefill-reuse-manifest.json").read_bytes())
     originals, staged = metadata["sourceSha256"], metadata["overlaySha256"]
-    expected_originals = ORIGINALS | {MODEL_RUNNER} if metadata.get("prefixForward") else ORIGINALS
+    expected_originals = ORIGINALS | {MODEL_RUNNER, BLOCK_POOL, KV_CACHE_MANAGER} if metadata.get("prefixDestination") else (
+        ORIGINALS | {MODEL_RUNNER} if metadata.get("prefixForward") else ORIGINALS)
     expected_modules = {OBSERVER, FORWARD_EVENTS} if metadata.get("prefixForward") else {OBSERVER}
+    expected_staged = (expected_originals - {KV_CACHE_MANAGER}) | expected_modules
     if (metadata["engineRevision"] != ENGINE_REVISION or originals.keys() != expected_originals
-            or staged.keys() != expected_originals | expected_modules):
+            or staged.keys() != expected_staged):
         raise ValueError("expected the pinned AgentX prefill overlay")
     vllm = PathFinder.find_spec("vllm")
     if vllm is None or not vllm.submodule_search_locations or len(vllm.submodule_search_locations) != 1:
         raise ValueError("expected one vLLM package in the prefill process")
     root = Path(vllm.submodule_search_locations[0]).resolve().parent
+    for name, digest in originals.items():
+        if sha256((root / name).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"installed vLLM file differs from the pinned image: {name}")
     modules = {}
     for name, expected in staged.items():
         candidate = overlay / name
         if sha256(candidate.read_bytes()).hexdigest() != expected:
             raise ValueError(f"staged prefill file differs from its manifest: {name}")
         original = (root / name).resolve() if name in originals else None
-        if original is not None and sha256(original.read_bytes()).hexdigest() != originals[name]:
-            raise ValueError(f"installed vLLM file differs from the pinned image: {name}")
         module = ".".join(Path(name).with_suffix("").parts)
         if module in sys.modules:
             raise ValueError(f"prefill instrumentation must start before importing {module}")

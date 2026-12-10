@@ -1,0 +1,45 @@
+{
+  "cases": {
+    "missing-worker": {
+      "matchedSplitLoads": 0,
+      "observedRemoteAttempts": 1,
+      "restoredReplayWindow": 0,
+      "sameLeaseAndAllRankSlots": 0
+    },
+    "released-after-schedule": {
+      "matchedSplitLoads": 0,
+      "observedRemoteAttempts": 1,
+      "restoredReplayWindow": 0,
+      "sameLeaseAndAllRankSlots": 0
+    },
+    "runner-remapped": {
+      "matchedSplitLoads": 0,
+      "observedRemoteAttempts": 1,
+      "restoredReplayWindow": 0,
+      "sameLeaseAndAllRankSlots": 0
+    },
+    "same-id-reallocated": {
+      "matchedSplitLoads": 0,
+      "observedRemoteAttempts": 1,
+      "restoredReplayWindow": 0,
+      "sameLeaseAndAllRankSlots": 0
+    },
+    "second-get-failed": {
+      "matchedSplitLoads": 0,
+      "observedRemoteAttempts": 1,
+      "restoredReplayWindow": 0,
+      "sameLeaseAndAllRankSlots": 0
+    },
+    "split-retained": {
+      "matchedSplitLoads": 1,
+      "observedRemoteAttempts": 1,
+      "restoredReplayWindow": 0,
+      "sameLeaseAndAllRankSlots": 1
+    }
+  },
+  "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+  "kind": "kimi-agentx-prefix-destination-fixture",
+  "nativeStoreOutcomesPreserved": true,
+  "schemaVersion": 1,
+  "scope": "Pinned scheduler, allocator, Mooncake worker and runner paths with scripted state and CUDA completion"
+}

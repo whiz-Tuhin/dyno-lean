@@ -40,9 +40,10 @@ def call_sites(path, observed):
     return compiled
 
 
-def run_call(code, rank, mode, *, capture=True, dummy=False, has_drafts=False, wrong_stream=False):
+def run_call(code, rank, mode, *, capture=True, dummy=False, has_drafts=False, wrong_stream=False,
+             offer=OFFER, installer=None, installed_block=7):
     emitted, calls = [], []
-    clock = count(100).__next__
+    clock = count(1500 if installer is not None else 100).__next__
     stream = object()
     complete = False
 
@@ -57,19 +58,23 @@ def run_call(code, rank, mode, *, capture=True, dummy=False, has_drafts=False, w
     runner = Record(device=rank, model=run, cudagraph_manager=Record(run_pw_graph=run, run_fullgraph=run),
                     dyno_lean_prefix_cuda=cuda, dyno_lean_prefix_capture=ForwardCompletionBounds(cuda, stream, 1, clock=clock),
                     dyno_lean_prefix_coordinates={"dpRank": 0, "tpRank": rank, "dcpRank": rank,
-                                                  "clock": "a" * 64, "pid": 1000 + rank})
-    batch = Record(req_ids=[OFFER, "other"], num_computed_tokens_np=[40, 64],
+                                                  "clock": "a" * 64, "pid": 1 + rank},
+                    kv_cache_config=Record(prefix_cacheable_group_ids=[0]), pcp_manager=None,
+                    block_tables=Record(append_block_ids=lambda *args, **kwargs: None))
+    batch = Record(req_ids=[offer, "other"], num_computed_tokens_np=[40, 64],
                    num_scheduled_tokens=[6, 4], is_prefilling_np=[True, False], is_padding=False, num_tokens=10)
-    schedule = Record(scheduled_new_reqs=[Record(req_id=OFFER)],
-                      scheduled_spec_decode_tokens={OFFER: [7]} if has_drafts else {})
+    schedule = Record(scheduled_new_reqs=[Record(req_id=offer)], num_scheduled_tokens={offer: 6},
+                      scheduled_spec_decode_tokens={offer: [7]} if has_drafts else {})
     env = {"prefill_shadow": shadow, "self": runner, "input_batch": batch, "scheduler_output": schedule,
            "dummy_run": dummy, "batch_desc": object(), "model_inputs": {}}
     with (patch.object(shadow, "SCOPE", SCOPE), patch.object(shadow, "CAPTURE_PREFIX_FORWARD", capture),
           patch.object(shadow, "monotonic_ns", clock),
           patch.object(shadow.LOGGER, "info", side_effect=lambda _, marker, body: emitted.append(marker + body))):
+        if installer is not None:
+            exec(installer, {**env, "req_index": 0, "req_id": offer, "new_req_data": Record(block_ids=([installed_block],))})
         exec(code, env)
         shadow.poll_prefix_forward(runner)
-        if emitted:
+        if any(line.startswith(shadow.PREFIX_FORWARD_MARKER) for line in emitted):
             raise ValueError("worker emitted a bracket before the scripted CUDA event completed")
         complete = True
         shadow.poll_prefix_forward(runner)

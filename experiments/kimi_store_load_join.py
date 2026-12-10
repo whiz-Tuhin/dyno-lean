@@ -87,10 +87,13 @@ def matched_load(records):
     if not all(nonnegative(result[key]) for key in ("submittedNs", "startedNs", "returnedNs", "keys")):
         raise ValueError("store load timestamps and key count must be natural numbers")
     load = {key: result[key] for key in ("clock", "submittedNs", "startedNs", "returnedNs", "keys")}
+    if "getBatches" in result:
+        load["getBatches"] = result["getBatches"]
     if "loadedSlots" in result:
         if request.get("loadedSlots") != result["loadedSlots"]:
             raise ValueError("the store return does not match the submitted destination")
         load["loadedSlots"] = result["loadedSlots"]
+        load["pid"] = result["pid"]
         forwards = [row for row in records if row["phase"] == "first_forward"]
         if len(forwards) == 1:
             forward, = forwards
@@ -137,6 +140,8 @@ def capture_join(groups, logs, report_logs=()):
                         raise ValueError("the same receive report joined multiple scheduler attempts")
                     joined_reports.add(key)
                     transfer["reportedNs"] = candidates[0]["observedNs"]
+                if "loadedSlots" in transfer:
+                    transfer["tpRank"] = rank[2]
                 workers.append({"index": index, **transfer})
         return {"expectedWorkers": len(expected), "loads": workers}
 

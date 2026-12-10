@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from dynosim.capture import json_bytes, sha256
 from .audit_kimi_agentx_frontend import frontend_rows
 from .glm_agentx_send_capture import HARNESS_VERSION, SENDS_DIR, SENDS_ENV
-from .kimi_agentx_prefill_import import ENGINE_REVISION, MODEL_RUNNER, ORIGINALS
+from .kimi_agentx_prefill_import import BLOCK_POOL, ENGINE_REVISION, KV_CACHE_MANAGER, MODEL_RUNNER, ORIGINALS
 from .kimi_agentx_single_prefill import layout_from_worker_log
 from .stage_kimi_agentx_stock_capture import ARCHIVED_RECIPES, ARMS, CONCURRENCY, FRONTEND_TRACE, PACKET_MOUNT, PREFILL_SCOPE
 
@@ -50,6 +50,8 @@ files = [
 ]
 if os.environ.get("DYNO_LEAN_FIXTURE_PREFIX_FORWARD") == "1":
     files.append(("vllm/v1/worker/gpu/model_runner.py", b"prefill_shadow.prefix_forward_region"))
+if os.environ.get("DYNO_LEAN_FIXTURE_PREFIX_DESTINATION") == "1":
+    files.append(("vllm/v1/core/block_pool.py", b"prefill_shadow.allocation_released"))
 for file, symbol in files:
     module = ".".join(Path(file).with_suffix("").parts)
     spec = find_spec(module)
@@ -93,6 +95,8 @@ def verify_recipes(packet, manifest, reference):
     prefill_env = {**PREFILL_ENV}
     if manifest.get("prefixForward"):
         prefill_env["DYNO_LEAN_PREFILL_PREFIX_FORWARD"] = "1"
+    if manifest.get("prefixDestination"):
+        prefill_env["DYNO_LEAN_PREFILL_DESTINATION"] = "1"
     for actual, expected in ((observed["roles"]["prefill"]["env"], prefill_env),
                              (observed["frontend"]["env"], FRONTEND_ENV)):
         for key, value in expected.items():
@@ -109,8 +113,10 @@ def verify_recipes(packet, manifest, reference):
             for role, item in original["roles"].items()}
 
 
-def verify_loader(packet, engine, prefix_forward):
+def verify_loader(packet, engine, prefix_forward, prefix_destination):
     originals = ORIGINALS | {MODEL_RUNNER} if prefix_forward else ORIGINALS
+    if prefix_destination:
+        originals = originals | {BLOCK_POOL, KV_CACHE_MANAGER}
     with TemporaryDirectory(prefix="kimi-agentx-import-") as directory:
         packages = Path(directory)
         for filename in originals:
@@ -124,7 +130,8 @@ def verify_loader(packet, engine, prefix_forward):
         env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(packet / "prefill-bootstrap"), directory)),
                "DYNO_LEAN_KIMI_PREFILL_OVERLAY": str(packet / "prefill-overlay"),
                "DYNO_LEAN_PREFILL_REUSE_SCOPE": "fixture-prefill", "DYNO_LEAN_FIXTURE_PACKAGES": directory,
-               "DYNO_LEAN_FIXTURE_PREFIX_FORWARD": str(int(prefix_forward))}
+               "DYNO_LEAN_FIXTURE_PREFIX_FORWARD": str(int(prefix_forward)),
+               "DYNO_LEAN_FIXTURE_PREFIX_DESTINATION": str(int(prefix_destination))}
         proc = subprocess.run([sys.executable, "-B", "-c", LOADER_TEST], env=env,
                               capture_output=True, text=True, timeout=10)
         if proc.returncode:
@@ -140,7 +147,7 @@ def verify_loader(packet, engine, prefix_forward):
             raise ValueError("a different vLLM build did not stop before executing the prefill process")
 
 
-def verify_dry_run(packet, directory, nodes, prefix_forward):
+def verify_dry_run(packet, directory, nodes, prefix_forward, prefix_destination):
     for arm in ARMS:
         output = (directory / f"pinned-{arm}.txt").read_text()
         recipe = (packet / "recipes" / f"{arm}.yaml").read_text()
@@ -152,6 +159,7 @@ def verify_dry_run(packet, directory, nodes, prefix_forward):
                 or not expected.issubset(flags)
                 or "#SBATCH --gpus-per-node" in output or str(PACKET_MOUNT) not in output
                 or ("DYNO_LEAN_PREFILL_PREFIX_FORWARD" in output) != (prefix_forward and arm == "observed")
+                or ("DYNO_LEAN_PREFILL_DESTINATION" in output) != (prefix_destination and arm == "observed")
                 or ("DYNO_LEAN_KIMI_PREFILL_" in output) != (arm == "observed")):
             raise ValueError(f"offline rendered Slurm request differs from the qualified {arm} recipe")
 
@@ -170,8 +178,9 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
     if bool(manifest.get("prefixReplayDecision")) != has_prefix_replay:
         raise ValueError("staged scheduler does not match the manifest's prefix replay setting")
     prefix_forward = bool(manifest.get("prefixForward"))
-    verify_loader(packet, engine, prefix_forward)
-    verify_dry_run(packet, dry_run_dir, nodes, prefix_forward)
+    prefix_destination = bool(manifest.get("prefixDestination"))
+    verify_loader(packet, engine, prefix_forward, prefix_destination)
+    verify_dry_run(packet, dry_run_dir, nodes, prefix_forward, prefix_destination)
     raw_worker = worker_log.read_bytes()
     archive_rows = json.loads((RESULTS / "kimi-agentx-archived-frontend-timing.json").read_bytes())["points"]
     worker_rows = json.loads((RESULTS / "kimi-agentx-worker-prefill-otel.json").read_bytes())["points"]
@@ -204,6 +213,7 @@ def qualify(packet, engine, reference, worker_log, frontend_log, dry_run_dir):
         "powerCollectionEnabled": False,
         "prefixReplayDecision": has_prefix_replay,
         "prefixForward": prefix_forward,
+        "prefixDestination": prefix_destination,
         "installedFilesUnchanged": True, "installedSourceDriftRejected": True,
         "archivedFrontendCompletionsJoinedToOneWorker": len(completions), "multiDpLogRejected": True,
         "workerRegistrationLogSha256": sha256(raw_worker),

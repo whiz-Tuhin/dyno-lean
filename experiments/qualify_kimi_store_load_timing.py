@@ -52,26 +52,31 @@ def worker_methods(path, *, agentx_stock=False):
     return env["start_load_kv"], env["_handle_request"]
 
 
-def exercise(methods, offer, rank, clock, result, observe, *, agentx_stock=False):
+def exercise(methods, offer, rank, clock, result, observe, *, agentx_stock=False, tensor_rank=False, scope=SCOPE):
     submit, handle = methods
     native, records, queued = [], [], []
     now = 100 + rank * 10
+    get_calls = 0
+    split = result in ("split", "split-failed")
     meta = Record(req_id=f"attempt-{offer}", num_prompt_tokens=32, block_hashes=[b"a"],
                   block_ids=([7],), load_spec=Record(can_load=True, kvpool_cached_tokens=16, vllm_cached_tokens=0,
                                                     lookup_num_tokens=32, tail_key_boundaries=()))
-    worker = Record(dp_rank=0, pp_rank=rank, pcp_rank=0, tp_rank=0, _capacity_only=False,
+    worker = Record(dp_rank=0, pp_rank=0 if tensor_rank else rank, pcp_rank=0,
+                    tp_rank=rank if tensor_rank else 0, _capacity_only=False,
                     load_async=True, recv_request_queue=Record(put=queued.append))
 
     def read(keys, *_):
-        nonlocal now
+        nonlocal now, get_calls
+        get_calls += 1
         native.append("get")
         if agentx_stock:
             now += 7
         if result == "exception":
             raise OSError("scripted transport failure")
-        return [] if result == "malformed" else [-1 if result == "failed" else 0] * len(keys)
+        failed = result == "failed" or (result == "split-failed" and get_calls == 2)
+        return [] if result == "malformed" else [-1 if failed else 0] * len(keys)
 
-    shards = ["shard-0", "shard-1"] if result == "split" else ["shard-0"]
+    shards = ["shard-0", "shard-1"] if split else ["shard-0"]
     layout = Record(block_size=16, local_shard_ids=shards, key_for=lambda shard, _: f"key-{shard}",
                     prepare_values=lambda chunks, *_: ([[8]] * len(chunks), [[16]] * len(chunks), [7] * len(chunks)))
     database = Record(store_layout=layout,
@@ -90,8 +95,8 @@ def exercise(methods, offer, rank, clock, result, observe, *, agentx_stock=False
         native.append(kwargs["status"])
 
     staging_budget = (handle.__globals__["_estimate_disk_offload_staging_bytes"]([16])
-                      if result == "split" else None)
-    receiver = Record(block_size=16, tp_rank=0, group_participates=[True], token_databases=[database],
+                      if split else None)
+    receiver = Record(block_size=16, tp_rank=rank if tensor_rank else 0, group_participates=[True], token_databases=[database],
                       coord=Record(load_mask=load_mask), disk_offload_buffer_budget_bytes=staging_budget,
                       usable_disk_offload_buffer_budget_bytes=staging_budget,
                       store=Record(batch_get_into_multi_buffers=read),
@@ -99,7 +104,7 @@ def exercise(methods, offer, rank, clock, result, observe, *, agentx_stock=False
                       _report_load_error=lambda *_: native.append("error_report"),
                       set_finished_request=lambda _: native.append("finished"),
                       request_queue=Record(task_done=lambda: native.append("task_done")))
-    with (patch.object(shadow, "SCOPE", SCOPE), patch.object(shadow, "CAPTURE_STORE_LOADS", observe),
+    with (patch.object(shadow, "SCOPE", scope), patch.object(shadow, "CAPTURE_STORE_LOADS", observe),
           patch.object(shadow, "clock_domain", return_value=clock),
           patch.object(shadow, "monotonic_ns", side_effect=lambda: now),
           patch.object(shadow.os, "getpid", return_value=1 + rank),

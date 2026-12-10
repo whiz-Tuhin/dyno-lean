@@ -2179,6 +2179,16 @@ def snapshot(state: Path) -> dict:
                                 "collection": "Pinned model-runner code with scripted CUDA events",
                                 "status": "Eager and both graph paths checked · missing rank stays incomplete · live device evidence pending",
                                 **recorded_receipt(prefix_forward_receipt)})
+    prefix_destination_receipt = "kimi-agentx-prefix-destination-fixture.json"
+    prefix_destination = read(campaign_dashboard.RESULTS / prefix_destination_receipt)
+    destination_cases = prefix_destination.get("cases", {})
+    if (prefix_destination.get("nativeStoreOutcomesPreserved") and len(destination_cases) == 6
+            and destination_cases.get("split-retained", {}).get("matchedSplitLoads") == 1
+            and sum(case["sameLeaseAndAllRankSlots"] for case in destination_cases.values()) == 1):
+        hardware_checks.append({"title": "Kimi AgentX prefill KV allocation and runner slots", "state": "CHECKED",
+                                "collection": "Pinned allocator, Mooncake worker and runner with scripted state",
+                                "status": "All-rank split load matched through first result · five broken or incomplete cases did not qualify",
+                                **recorded_receipt(prefix_destination_receipt)})
     agentx_get_receipt = "kimi-agentx-store-get-fixture.json"
     agentx_get = read(campaign_dashboard.RESULTS / agentx_get_receipt)
     get_verdict = agentx_get.get("leanVerdict", {})

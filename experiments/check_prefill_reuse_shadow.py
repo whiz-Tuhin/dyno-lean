@@ -120,6 +120,8 @@ def join(frontend, routes, native, layout, store_capture=None, prefill_arrivals=
                     raise ValueError("the native prefill result does not join to its first schedule and clock")
                 seen_results.add(name)
                 timing["completedNs"] = event["completedNs"]
+                if "destinationAtResult" in event:
+                    timing["destinationAtResult"] = event["destinationAtResult"]
     result = list(rows.values())
     if store_capture is not None:
         add_causal_witnesses(result)

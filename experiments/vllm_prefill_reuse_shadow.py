@@ -69,10 +69,12 @@ def store_load_started(meta):
         capture["startedNs"] = monotonic_ns()
 
 
-def store_load_returned(meta, key_count, *, returned_ns=None):
+def store_load_returned(meta, key_count, *, returned_ns=None, get_batches=None):
     if capture := getattr(meta, "dyno_lean_store_load", None):
         row = {**capture, "phase": "returned",
                "returnedNs": monotonic_ns() if returned_ns is None else returned_ns, "keys": key_count}
+        if get_batches is not None:
+            row["getBatches"] = get_batches
         if "loadedSlots" in capture:
             if capture["loadedSlots"] == slots_digest(meta.block_ids):
                 with _forward_lock:
@@ -172,7 +174,7 @@ def store_blocks_installed(runner, attempt, block_ids):
             capture["installedSlots"] = slots_digest([group[:count] for group, count in zip(groups, counts)])
 
 
-def store_first_forward(runner, input_batch, output, mode):
+def store_first_forward(runner, input_batch, output, mode, *, host_issue=None):
     marks = []
     if not _pending_forwards or runner.pcp_manager is not None:
         return marks
@@ -188,7 +190,7 @@ def store_first_forward(runner, input_batch, output, mode):
             if bool(prefill) and tokens > 0 and output.num_scheduled_tokens.get(attempt, 0) > 0:
                 marks.append({**capture, "phase": "first_forward", "mode": mode, "scheduledTokens": int(tokens)})
     if marks:
-        host_issue = monotonic_ns()
+        host_issue = monotonic_ns() if host_issue is None else host_issue
         for row in marks:
             row["hostIssueNs"] = host_issue
             LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps(row, separators=(",", ":")))
@@ -263,6 +265,12 @@ def prefix_forward_region(runner, batch, scheduler_output, mode, dummy_run):
                 for attempt, start, tokens, prefilling in rows if attempt in admitted and prefilling and tokens > 0]
     if not dispatch:
         return nullcontext()
+    if CAPTURE_DESTINATION:
+        stores = {row["attemptId"]: row["installedSlots"] for row in
+                  store_first_forward(runner, batch, scheduler_output, mode, host_issue=issue)}
+        for member in dispatch:
+            if member["attemptId"] in stores:
+                member["installedStoreSlots"] = stores[member["attemptId"]]
     stream = runner.dyno_lean_prefix_cuda.current_stream(runner.device)
     return capture.forward(mode, stream, dispatch)
 
@@ -509,12 +517,15 @@ def remember(request, engine_input):
             request.dyno_lean_prefill_timing = PrefillTiming()
 
 
-def prefill_result(request, tokens, stale, failed):
+def prefill_result(request, tokens, stale, failed, *, scheduler=None):
     identity = getattr(request, "dyno_lean_prefill_result", None)
     if identity is None or not tokens or stale or failed or request.num_preemptions:
         return
     request.dyno_lean_prefill_result = None
+    counts = identity.pop("destinationCounts", None)
     event = {"schemaVersion": 1, **identity, "clock": clock_domain(), "completedNs": monotonic_ns()}
+    if counts is not None and scheduler is not None:
+        event["destinationAtResult"] = allocation_snapshot(scheduler, request, counts)
     LOGGER.info("%s%s", PREFILL_RESULT_MARKER, json.dumps(event, separators=(",", ":")))
 
 
@@ -557,4 +568,6 @@ def record(scheduler, output):
             evidence.update(timing.evidence())
         if CAPTURE_PREFILL_WINDOW and "timing" in evidence:
             request.dyno_lean_prefill_result = {key: evidence[key] for key in ("requestId", "attemptId", "scope", "engineDpRank")}
+            if CAPTURE_DESTINATION and "destination" in evidence["timing"]:
+                request.dyno_lean_prefill_result["destinationCounts"] = evidence["timing"]["destination"]["reserved"]["counts"]
         LOGGER.info("%s%s", MARKER, json.dumps(evidence, separators=(",", ":")))

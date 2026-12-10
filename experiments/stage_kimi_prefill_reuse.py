@@ -25,6 +25,7 @@ AGENTX_SCHEDULER_SHA256 = "78634984c4feac96c7fa6141edac420e34b635112a156420f057f
 STORE_WORKER = f"{mooncake.STORE_PATH}/worker.py"
 AGENTX_STORE_WORKER_SHA256 = "224ec2363a386c18fac2941d49f046f61548964282a43bc1f5e1d2556d865723"
 AGENTX_MODEL_RUNNER_SHA256 = "98a68f1691fb593ed47275a31b7a7db425c5e427cf8bac9d0f5f6d1a0d4b3caa"
+AGENTX_KV_CACHE_MANAGER_SHA256 = "a7dc8d3967a1ba8d39af7870d724b4907271da1892a23881cb1158fd500124fa"
 
 
 def agentx_store_edits():
@@ -42,17 +43,21 @@ def agentx_store_edits():
                         "                prefill_shadow.store_empty_load(req_meta)\n"),
         ("        batch_bytes = 0\n        try:\n            for (",
          "        batch_bytes = 0\n"
-         "        dyno_lean_single_read = prefill_shadow.CAPTURE_STORE_LOADS and len(load_batches) == 1\n"
+         "        dyno_lean_capture_read = prefill_shadow.CAPTURE_STORE_LOADS and (\n"
+         "            len(load_batches) == 1 or prefill_shadow.CAPTURE_DESTINATION\n"
+         "        )\n"
+         "        dyno_lean_first_read = dyno_lean_capture_read\n"
          "        try:\n            for ("),
-        (read, "                if dyno_lean_single_read:\n"
-               "                    prefill_shadow.store_load_started(req_meta)\n" + read +
-               "                if dyno_lean_single_read:\n"
+        (read, "                if dyno_lean_first_read:\n"
+               "                    prefill_shadow.store_load_started(req_meta)\n"
+               "                    dyno_lean_first_read = False\n" + read +
+               "                if dyno_lean_capture_read:\n"
                "                    dyno_lean_read_end = prefill_shadow.monotonic_ns()\n"),
         (failure_exit, "                    break\n"
                        "            else:\n"
-                       "                if dyno_lean_single_read:\n"
+                       "                if dyno_lean_capture_read and not dyno_lean_first_read:\n"
                        "                    prefill_shadow.store_load_returned(req_meta, len(key_list_c), "
-                       "returned_ns=dyno_lean_read_end)\n"
+                       "returned_ns=dyno_lean_read_end, get_batches=len(load_batches))\n"
                        "        except Exception as e:\n            self._report_load_error(req_id, current_batch_block_ids)"),
     )
 
@@ -152,6 +157,7 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
             "                    if dyno_lean_prefill_reuse_shadow.CAPTURE_PREFILL_WINDOW:\n"
             "                        dyno_lean_prefill_reuse_shadow.prefill_result(\n"
             "                            request, new_token_ids, output_is_stale, request.status == RequestStatus.FINISHED_ERROR,\n"
+            "                            scheduler=self,\n"
             "                        )\n"
             "                    prefill_stats.finalize("),)
     sources = {name: SOURCE[name] for name in (REQUEST, SCHEDULER)}
@@ -234,9 +240,9 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
              "                prefill_shadow.store_worker_report(output_index, kv_output)\n"
              "            kv_outputs.append(kv_output)\n"),
         )
-    if destination:
-        sources.update({BLOCK_POOL: BLOCK_POOL_SHA256, KV_CACHE_MANAGER: KV_CACHE_MANAGER_SHA256,
-                        MODEL_RUNNER: SOURCE[MODEL_RUNNER]})
+    if destination or prefix_forward:
+        kv_manager_sha = AGENTX_KV_CACHE_MANAGER_SHA256 if prefix_forward else KV_CACHE_MANAGER_SHA256
+        sources.update({BLOCK_POOL: BLOCK_POOL_SHA256, KV_CACHE_MANAGER: kv_manager_sha})
         module_import = imports + "from vllm.v1 import dyno_lean_prefill_reuse_shadow as prefill_shadow\n"
         zero_ref = "            if block.ref_cnt == 0:\n"
         release = "                if prefill_shadow.CAPTURE_DESTINATION:\n                    prefill_shadow.allocation_released(self, block)\n"
@@ -255,6 +261,8 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
              "                    dyno_lean_prefill_reuse_shadow.allocation_scheduled(self, request)\n"
              + schedule_anchor),
         )
+    if destination:
+        sources[MODEL_RUNNER] = SOURCE[MODEL_RUNNER]
         runner_blocks = "            self.block_tables.append_block_ids(req_index, block_ids, overwrite=True)\n"
         edits[MODEL_RUNNER] = (
             (imports, module_import),
@@ -327,18 +335,24 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         manifest["prefixReplayDecision"] = True
     if prefix_forward:
         manifest["prefixForward"] = True
+        manifest["prefixDestination"] = True
     (output / "prefill-reuse-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 
 
 def agentx_prefix_forward_edits(imports):
     initialize = "            self.kv_connector = get_kv_connector(self.vllm_config, kv_caches_dict)\n"
+    install_blocks = ("            self.block_tables.append_block_ids(\n"
+                      "                req_index, new_req_data.block_ids, overwrite=True\n"
+                      "            )\n")
     poll = "        if not dummy_run:\n            self.draft_tokens_handler.begin_step(scheduler_output)\n"
     drain = "        torch.accelerator.synchronize()\n        if current_platform.is_rocm():\n"
     edits = [
         (imports, imports + "from vllm.v1 import dyno_lean_prefill_reuse_shadow as prefill_shadow\n"),
         (initialize, initialize + "            if prefill_shadow.CAPTURE_PREFIX_FORWARD:\n"
                      "                prefill_shadow.setup_prefix_forward(self)\n"),
+        (install_blocks, install_blocks + "            if prefill_shadow.CAPTURE_DESTINATION:\n"
+                         "                prefill_shadow.store_blocks_installed(self, req_id, new_req_data.block_ids)\n"),
         (poll, "        if prefill_shadow.CAPTURE_PREFIX_FORWARD:\n"
                "            prefill_shadow.poll_prefix_forward(self)\n" + poll),
         (drain, drain.replace("        if current_platform", "        if prefill_shadow.CAPTURE_PREFIX_FORWARD:\n"
