@@ -67,9 +67,10 @@ def store_load_started(meta):
         capture["startedNs"] = monotonic_ns()
 
 
-def store_load_returned(meta, key_count):
+def store_load_returned(meta, key_count, *, returned_ns=None):
     if capture := getattr(meta, "dyno_lean_store_load", None):
-        row = {**capture, "phase": "returned", "returnedNs": monotonic_ns(), "keys": key_count}
+        row = {**capture, "phase": "returned",
+               "returnedNs": monotonic_ns() if returned_ns is None else returned_ns, "keys": key_count}
         if "loadedSlots" in capture:
             if capture["loadedSlots"] == slots_digest(meta.block_ids):
                 with _forward_lock:
@@ -80,6 +81,12 @@ def store_load_returned(meta, key_count):
             else:
                 row.pop("loadedSlots")
         LOGGER.info("%s%s", STORE_LOAD_MARKER, json.dumps(row, separators=(",", ":")))
+
+
+def store_empty_load(meta):
+    if capture := getattr(meta, "dyno_lean_store_load", None):
+        capture["startedNs"] = monotonic_ns()
+        store_load_returned(meta, 0, returned_ns=capture["startedNs"])
 
 
 def store_worker_report(output_index, result):

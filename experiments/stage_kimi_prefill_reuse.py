@@ -22,13 +22,45 @@ KV_CACHE_MANAGER = "vllm/v1/core/kv_cache_manager.py"
 KV_CACHE_MANAGER_SHA256 = "fd237b8fb838dbda01ce76b6a1efb2428c43892b95cea73812ea685c4eed77f7"
 AGENTX_REVISION = "dbbc9e310d9b1bf6f9499bc27136686245acc7c7"
 AGENTX_SCHEDULER_SHA256 = "78634984c4feac96c7fa6141edac420e34b635112a156420f057f6e47aedc369"
+STORE_WORKER = f"{mooncake.STORE_PATH}/worker.py"
+AGENTX_STORE_WORKER_SHA256 = "224ec2363a386c18fac2941d49f046f61548964282a43bc1f5e1d2556d865723"
+
+
+def agentx_store_edits():
+    submit = "            self.recv_request_queue.put(request)\n"
+    empty = "        if not key_list:\n"
+    read = ("                res = self.store.batch_get_into_multi_buffers(\n"
+            "                    batch_keys, batch_addrs, batch_sizes\n"
+            "                )\n")
+    failure_exit = "                    break\n        except Exception as e:\n            self._report_load_error(req_id, current_batch_block_ids)"
+    return (
+        (mooncake.IMPORT, mooncake.WITH_SHADOW),
+        (submit, "            if prefill_shadow.CAPTURE_STORE_LOADS:\n"
+                 "                prefill_shadow.store_load_submitted(request, self, load_spec)\n" + submit),
+        (empty, empty + "            if prefill_shadow.CAPTURE_STORE_LOADS:\n"
+                        "                prefill_shadow.store_empty_load(req_meta)\n"),
+        ("        batch_bytes = 0\n        try:\n            for (",
+         "        batch_bytes = 0\n"
+         "        dyno_lean_single_read = prefill_shadow.CAPTURE_STORE_LOADS and len(load_batches) == 1\n"
+         "        try:\n            for ("),
+        (read, "                if dyno_lean_single_read:\n"
+               "                    prefill_shadow.store_load_started(req_meta)\n" + read +
+               "                if dyno_lean_single_read:\n"
+               "                    dyno_lean_read_end = prefill_shadow.monotonic_ns()\n"),
+        (failure_exit, "                    break\n"
+                       "            else:\n"
+                       "                if dyno_lean_single_read:\n"
+                       "                    prefill_shadow.store_load_returned(req_meta, len(key_list_c), "
+                       "returned_ns=dyno_lean_read_end)\n"
+                       "        except Exception as e:\n            self._report_load_error(req_id, current_batch_block_ids)"),
+    )
 
 
 def stage(source, output, stage_timing=False, queue_gates=False, store_load_timing=False, causal_store_clocks=False,
           destination=False, device_forward=False, prefill_window=False, *, agentx_stock=False):
     if agentx_stock:
-        if queue_gates or store_load_timing or causal_store_clocks or destination or device_forward:
-            raise ValueError("the AgentX stock pin supports scheduler timing and the prefill endpoint only")
+        if queue_gates or causal_store_clocks or destination or device_forward:
+            raise ValueError("the AgentX stock pin supports scheduler timing, prefill endpoints and worker GETs")
         prefill_window = True
     destination = destination or device_forward
     store_load_timing = store_load_timing or causal_store_clocks or destination
@@ -130,7 +162,10 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
         if stage_timing:
             for name, replacements in mooncake.TIMING_EDITS.items():
                 edits[f"{mooncake.STORE_PATH}/{name}"] += replacements
-    if store_load_timing:
+    if store_load_timing and agentx_stock:
+        sources[STORE_WORKER] = AGENTX_STORE_WORKER_SHA256
+        edits[STORE_WORKER] = agentx_store_edits()
+    elif store_load_timing:
         submit = "            _K31_LT.stamp(request.req_id, 0)\n"
         start = "        _K31_LT.stamp(req_id, 1)\n"
         no_keys = ("        if not key_list:\n"
@@ -138,7 +173,7 @@ def stage(source, output, stage_timing=False, queue_gates=False, store_load_timi
                    "            self.request_queue.task_done()\n"
                    "            return\n")
         stop = "                    break\n        except Exception as e:\n            self._report_load_error(req_id, current_batch_block_ids)"
-        edits[f"{mooncake.STORE_PATH}/worker.py"] += (
+        edits[STORE_WORKER] += (
             (submit, submit + "            if prefill_shadow.CAPTURE_STORE_LOADS:\n"
              "                prefill_shadow.store_load_submitted(request, self, load_spec)\n"),
             (start, start + "        if prefill_shadow.CAPTURE_STORE_LOADS:\n"

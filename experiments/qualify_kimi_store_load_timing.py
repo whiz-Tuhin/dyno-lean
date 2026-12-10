@@ -27,7 +27,7 @@ KIND = "kimi-store-load-timing-fixture"
 LEAN_COMMAND = "check-prefill-reuse-shadow"
 
 
-def worker_methods(path):
+def worker_methods(path, *, agentx_stock=False):
     tree = ast.parse(path.read_bytes())
     methods = {child.name: child for node in tree.body if isinstance(node, ast.ClassDef)
                for child in node.body if isinstance(child, ast.FunctionDef) and
@@ -40,11 +40,19 @@ def worker_methods(path):
            "envs": Record(VLLM_MOONCAKE_STORE_TIER_LOG=False), "logger": logging.getLogger(__name__),
            "time": Record(perf_counter=lambda: 0.0)}
     future = ast.parse("from __future__ import annotations").body
-    exec(compile(ast.Module(body=future + list(methods.values()), type_ignores=[]), str(path), "exec"), env)
+    helpers = []
+    if agentx_stock:
+        helpers = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.Assign))
+                   and (getattr(node, "name", None) in ("_align_up", "_estimate_disk_offload_staging_bytes",
+                                                        "_split_disk_offload_load_batches")
+                        or isinstance(node, ast.Assign) and any(
+                            isinstance(target, ast.Name) and target.id in ("_DIRECT_IO_ALIGNMENT", "_DIRECT_IO_PADDING_BYTES")
+                            for target in node.targets))]
+    exec(compile(ast.Module(body=future + helpers + list(methods.values()), type_ignores=[]), str(path), "exec"), env)
     return env["start_load_kv"], env["_handle_request"]
 
 
-def exercise(methods, offer, rank, clock, result, observe):
+def exercise(methods, offer, rank, clock, result, observe, *, agentx_stock=False):
     submit, handle = methods
     native, records, queued = [], [], []
     now = 100 + rank * 10
@@ -54,21 +62,40 @@ def exercise(methods, offer, rank, clock, result, observe):
     worker = Record(dp_rank=0, pp_rank=rank, pcp_rank=0, tp_rank=0, _capacity_only=False,
                     load_async=True, recv_request_queue=Record(put=queued.append))
 
-    def read(*_):
+    def read(keys, *_):
+        nonlocal now
         native.append("get")
+        if agentx_stock:
+            now += 7
         if result == "exception":
             raise OSError("scripted transport failure")
-        return [-1 if result == "failed" else 0]
+        return [] if result == "malformed" else [-1 if result == "failed" else 0] * len(keys)
 
-    layout = Record(block_size=16, local_shard_ids=["shard"], key_for=lambda *_: "key",
-                    prepare_values=lambda *_: ([[8]], [[16]], [7]) if result != "empty" else ([], [], []))
+    shards = ["shard-0", "shard-1"] if result == "split" else ["shard-0"]
+    layout = Record(block_size=16, local_shard_ids=shards, key_for=lambda shard, _: f"key-{shard}",
+                    prepare_values=lambda chunks, *_: ([[8]] * len(chunks), [[16]] * len(chunks), [7] * len(chunks)))
     database = Record(store_layout=layout,
                       process_tokens=lambda *_args, **_kwargs: [] if result == "empty" else [(0, 16, b"a")])
+
+    def load_mask(*_, **_kwargs):
+        nonlocal now
+        if agentx_stock:
+            now += 13
+        return [[True]]
+
+    def record_operation(*_, **kwargs):
+        nonlocal now
+        if agentx_stock:
+            now += 113
+        native.append(kwargs["status"])
+
+    staging_budget = (handle.__globals__["_estimate_disk_offload_staging_bytes"]([16])
+                      if result == "split" else None)
     receiver = Record(block_size=16, tp_rank=0, group_participates=[True], token_databases=[database],
-                      coord=Record(load_mask=lambda *_args, **_kwargs: [[True]]),
-                      usable_disk_offload_buffer_budget_bytes=None,
+                      coord=Record(load_mask=load_mask), disk_offload_buffer_budget_bytes=staging_budget,
+                      usable_disk_offload_buffer_budget_bytes=staging_budget,
                       store=Record(batch_get_into_multi_buffers=read),
-                      _record_operation=lambda *_, **kwargs: native.append(kwargs["status"]),
+                      _record_operation=record_operation,
                       _report_load_error=lambda *_: native.append("error_report"),
                       set_finished_request=lambda _: native.append("finished"),
                       request_queue=Record(task_done=lambda: native.append("task_done")))
@@ -79,14 +106,75 @@ def exercise(methods, offer, rank, clock, result, observe):
           patch.object(shadow.LOGGER, "info", side_effect=lambda _, marker, body: records.append(marker + body))):
         submit(worker, Record(requests=[meta]))
         now = 200 + rank * 10
-        # The script advances one tick for the return marker after the handler starts.
         def tick():
             nonlocal now
-            now += 1
+            if not agentx_stock:
+                now += 1
             return now
         with patch.object(shadow, "monotonic_ns", side_effect=tick):
             handle(receiver, queued.pop())
     return native, records
+
+
+def qualify_agentx(source, checker):
+    cases = {
+        "all-ranks": ("ok", "empty"),
+        "negative-return": ("ok", "failed"),
+        "transport-exception": ("ok", "exception"),
+        "malformed-response": ("ok", "malformed"),
+        "split-batch": ("ok", "split"),
+    }
+    logs = []
+    outcomes = {}
+    with TemporaryDirectory(prefix="kimi-agentx-store-") as folder:
+        overlay = Path(folder) / "overlay"
+        manifest = stage(source, overlay, agentx_stock=True, store_load_timing=True)
+        stock, observed = (worker_methods(root / STORE_PATH / "worker.py", agentx_stock=True)
+                           for root in (source, overlay))
+        for name, results in cases.items():
+            outcomes[name] = []
+            for rank, result in enumerate(results):
+                baseline, _ = exercise(stock, name, rank, CLOCK_A, result, False, agentx_stock=True)
+                disabled, off = exercise(observed, name, rank, CLOCK_A, result, False, agentx_stock=True)
+                enabled, events = exercise(observed, name, rank, CLOCK_A, result, True, agentx_stock=True)
+                returned = result in ("ok", "empty")
+                if baseline != enabled or baseline != disabled or off or len(events) != 1 + returned:
+                    raise ValueError(f"worker outcomes or accepted reads diverged for {result}")
+                if returned:
+                    event = json.loads(events[-1].removeprefix(shadow.STORE_LOAD_MARKER))
+                    start = 213 + rank * 10
+                    if (event["startedNs"], event["returnedNs"], event["keys"]) != (
+                            start, start + (7 if result == "ok" else 0), int(result == "ok")):
+                        raise ValueError(f"the GET observation included work outside the native RPC for {result}")
+                if result == "split" and baseline.count("get") != 2:
+                    raise ValueError("the control did not run two native sub-batches")
+                logs.extend(events)
+                outcomes[name].append(baseline)
+
+    topology = worker_registry({"schemaVersion": 1, "kind": "kimi-store-load-topology", "groups": [{
+        "scope": SCOPE, "engineDpRank": 0, "workers": [{"ppRank": rank, "pcpRank": 0, "tpRank": 0} for rank in (0, 1)],
+    }]})
+    capture = capture_join(topology, ["\n".join(logs).encode()])
+    rows = []
+    for index, name in enumerate(cases):
+        timing = {"schedulerClock": CLOCK_A, "createdNs": 0, "enqueuedNs": 20, "consideredNs": 40,
+                  "scheduledNs": 350, "completedNs": 400,
+                  "spans": [{"kind": "remotePending", "startNs": 80, "endNs": 300}]}
+        transfers = capture({"scope": SCOPE, "engineDpRank": 0, "attemptId": f"attempt-{name}", "timing": timing})
+        rows.append({"offerId": name, "promptTokens": 32, "prefillArrivalUs": index * 10_000_000,
+                     "native": {"localTokens": 0, "externalTokens": 16, "timing": timing, "storeTransfers": transfers}})
+    verdict = check(checker, {"schemaVersion": 1, "kind": "prefill-reuse-shadow", "offers": rows},
+                    "accepted", command=LEAN_COMMAND)
+    summary = verdict["details"]["timingByReuse"]["cacheHit"]["storeTransferTiming"]
+    if (summary["completeOffers"], summary["workerLoads"], summary["workerReadStartToReturnP90Ns"]) != (1, 6, 7):
+        raise ValueError(f"unexpected rank coverage or direct GET duration {summary}")
+    for window in verdict["details"]["stockPrefillScreen"].values():
+        if window["qualifiedReadOffers"] or window["wholePendingInterval"] != window["readService"]:
+            raise ValueError("GET timestamps alone narrowed the serving savings bound")
+    return {"schemaVersion": 1, "kind": "kimi-agentx-store-get-fixture", "manifest": manifest,
+            "scope": "Pinned Mooncake worker methods with scripted GETs and stock prefill endpoints",
+            "matchedNativeOutcomes": True, "nativeWorkerOutcomes": outcomes, "leanVerdict": verdict,
+            "rpcBoundariesChecked": True, "splitBatchWithheld": True}
 
 
 def qualify(source, checker):
@@ -152,8 +240,10 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--lean", type=Path, default=LEAN)
+    parser.add_argument("--agentx-stock", action="store_true")
     args = parser.parse_args()
-    args.output.write_bytes(json_bytes(qualify(args.source, args.lean)))
+    run = qualify_agentx if args.agentx_stock else qualify
+    args.output.write_bytes(json_bytes(run(args.source, args.lean)))
 
 
 if __name__ == "__main__":

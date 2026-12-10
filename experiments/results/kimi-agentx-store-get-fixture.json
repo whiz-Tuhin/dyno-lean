@@ -1,0 +1,211 @@
+{
+  "kind": "kimi-agentx-store-get-fixture",
+  "leanVerdict": {
+    "details": {
+      "checkedOffers": 5,
+      "joinedTimingOffers": 0,
+      "nativeStatsPresent": 5,
+      "routeZeroWorkerZeroWithoutNativeStats": 0,
+      "routerEstimateMissing": 5,
+      "routerZeroOffers": 0,
+      "routerZerosWithCheckedStoreHit": 0,
+      "routerZerosWithExternalReuse": 0,
+      "routerZerosWithNativeReuse": 0,
+      "routerZerosWithNativeZero": 0,
+      "routerZerosWithNativeZeroAndCheckedStoreMiss": 0,
+      "routerZerosWithNativeZeroWithoutCheckedStoreMiss": 0,
+      "routerZerosWithoutNativeStats": 0,
+      "stockPrefillScreen": {
+        "discovery": {
+          "completeOffers": 2,
+          "crossingsNeeded": 2,
+          "observedP90Ns": 380,
+          "offers": 2,
+          "qualifiedReadOffers": 0,
+          "readService": {
+            "additionalCrossings": 2,
+            "decision": "headroom_unresolved",
+            "optimisticP90Ns": 160
+          },
+          "targetP90Ns": 342,
+          "wholePendingInterval": {
+            "additionalCrossings": 2,
+            "decision": "headroom_unresolved",
+            "optimisticP90Ns": 160
+          }
+        },
+        "heldOut": {
+          "completeOffers": 3,
+          "crossingsNeeded": 3,
+          "observedP90Ns": 380,
+          "offers": 3,
+          "qualifiedReadOffers": 0,
+          "readService": {
+            "additionalCrossings": 3,
+            "decision": "headroom_unresolved",
+            "optimisticP90Ns": 160
+          },
+          "targetP90Ns": 342,
+          "wholePendingInterval": {
+            "additionalCrossings": 3,
+            "decision": "headroom_unresolved",
+            "optimisticP90Ns": 160
+          }
+        }
+      },
+      "timingByReuse": {
+        "cacheHit": {
+          "createdToEnqueueP90Ns": 20,
+          "createdToScheduleP90Ns": 350,
+          "enqueueToFirstConsiderationP90Ns": 20,
+          "externalLookupP90Ns": 0,
+          "firstConsiderationToScheduleP90Ns": 310,
+          "localLookupP90Ns": 0,
+          "nativeOffers": 5,
+          "otherAfterConsiderationP90Ns": 90,
+          "remotePendingOffers": 5,
+          "remotePendingP90Ns": 220,
+          "storeTransferTiming": {
+            "completeOffers": 1,
+            "lastRankReturnToSchedulerP90Ns": 77,
+            "offers": 5,
+            "sameClockDeliveryOffers": 1,
+            "workerLoads": 6,
+            "workerReadStartToReturnP90Ns": 7,
+            "workerSubmitToReadStartP90Ns": 113
+          },
+          "timedOffers": 5
+        },
+        "checkedMiss": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 0,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        },
+        "unconfirmedZero": {
+          "createdToEnqueueP90Ns": null,
+          "createdToScheduleP90Ns": null,
+          "enqueueToFirstConsiderationP90Ns": null,
+          "externalLookupP90Ns": null,
+          "firstConsiderationToScheduleP90Ns": null,
+          "localLookupP90Ns": null,
+          "nativeOffers": 0,
+          "otherAfterConsiderationP90Ns": null,
+          "remotePendingOffers": 0,
+          "remotePendingP90Ns": null,
+          "timedOffers": 0
+        }
+      },
+      "wireReuseDisagreesWithNative": 0,
+      "workerReportsMissing": 5
+    },
+    "reason": "prefill_stock_screen_checked",
+    "reward": null,
+    "schemaVersion": 1,
+    "status": "accepted"
+  },
+  "manifest": {
+    "engineRevision": "dbbc9e310d9b1bf6f9499bc27136686245acc7c7",
+    "overlaySha256": {
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "018cc432fed347442649a32da26197ef740e80c304df4f3edbc7cd9a341cfdd6",
+      "vllm/v1/core/sched/scheduler.py": "9c2ca6da495a184cc4e36841c1458f66394724c7a9d0f0a1ebba57298968d449",
+      "vllm/v1/dyno_lean_prefill_reuse_shadow.py": "74a6e2ab393fe60b1f8084f4146a333e0f56d7c1d484482ad5905e001b954b10",
+      "vllm/v1/request.py": "d1762ae6c80e0df54b6ace67d861c41853800c2e3576d87c10f893d432fe88ee"
+    },
+    "prefillWindow": true,
+    "sourceSha256": {
+      "vllm/distributed/kv_transfer/kv_connector/v1/mooncake_store/worker.py": "224ec2363a386c18fac2941d49f046f61548964282a43bc1f5e1d2556d865723",
+      "vllm/v1/core/sched/scheduler.py": "78634984c4feac96c7fa6141edac420e34b635112a156420f057f6e47aedc369",
+      "vllm/v1/request.py": "8f98093de8e61138a444ab3dfdb1a1cc77bced2d11363cf144a054fdae89c204"
+    },
+    "stageTiming": true,
+    "storeLoadTiming": true
+  },
+  "matchedNativeOutcomes": true,
+  "nativeWorkerOutcomes": {
+    "all-ranks": [
+      [
+        "get",
+        "ok",
+        "finished",
+        "task_done"
+      ],
+      [
+        "finished",
+        "task_done"
+      ]
+    ],
+    "malformed-response": [
+      [
+        "get",
+        "ok",
+        "finished",
+        "task_done"
+      ],
+      [
+        "get",
+        "error_report",
+        "error",
+        "finished",
+        "task_done"
+      ]
+    ],
+    "negative-return": [
+      [
+        "get",
+        "ok",
+        "finished",
+        "task_done"
+      ],
+      [
+        "get",
+        "partial_failure",
+        "error_report",
+        "finished",
+        "task_done"
+      ]
+    ],
+    "split-batch": [
+      [
+        "get",
+        "ok",
+        "finished",
+        "task_done"
+      ],
+      [
+        "get",
+        "ok",
+        "get",
+        "ok",
+        "finished",
+        "task_done"
+      ]
+    ],
+    "transport-exception": [
+      [
+        "get",
+        "ok",
+        "finished",
+        "task_done"
+      ],
+      [
+        "get",
+        "error_report",
+        "error",
+        "finished",
+        "task_done"
+      ]
+    ]
+  },
+  "rpcBoundariesChecked": true,
+  "schemaVersion": 1,
+  "scope": "Pinned Mooncake worker methods with scripted GETs and stock prefill endpoints",
+  "splitBatchWithheld": true
+}
